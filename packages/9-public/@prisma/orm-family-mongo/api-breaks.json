@@ -14,8 +14,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "665cc385c46314c6",
-    "reason": "It holds `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch."
+    "fingerprint": "d00bd75293d5e1db",
+    "reason": "It holds `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them."
   },
   {
     "path": "./contract-ts",
@@ -23,8 +23,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "e5570269b370d3aa",
-    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; code that switches over it already needs a default branch."
+    "fingerprint": "2f43c6dcc882807e",
+    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; code that switches over it already needs a default branch. Its kind `indexDuplicate` gains `firstSignature` and `equalByDefaultCollation`, which is safe for users: they receive refusals and do not build them."
   },
   {
     "path": "./contract-ts",
@@ -32,8 +32,8 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "bbb76e2f0144faaf",
-    "reason": "It returns `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch."
+    "fingerprint": "cc8a9a02bedb157e",
+    "reason": "It returns `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -41,8 +41,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "665cc385c46314c6",
-    "reason": "It holds `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch."
+    "fingerprint": "d00bd75293d5e1db",
+    "reason": "It holds `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -50,8 +50,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "e5570269b370d3aa",
-    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; code that switches over it already needs a default branch."
+    "fingerprint": "2f43c6dcc882807e",
+    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; code that switches over it already needs a default branch. Its kind `indexDuplicate` gains `firstSignature` and `equalByDefaultCollation`, which is safe for users: they receive refusals and do not build them."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -59,8 +59,8 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "bbb76e2f0144faaf",
-    "reason": "It returns `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch."
+    "fingerprint": "cc8a9a02bedb157e",
+    "reason": "It returns `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id, and two fields on `indexDuplicate`; code that switches over it already needs a default branch, and users receive refusals and do not build them."
   },
   {
     "path": "./value/mongodb-types",

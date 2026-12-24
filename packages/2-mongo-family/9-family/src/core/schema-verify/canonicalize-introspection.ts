@@ -70,9 +70,9 @@ function canonicalizeLiveCollection(
   liveColl: MongoSchemaCollection,
   expectedColl: MongoSchemaCollection | undefined,
 ): MongoSchemaCollection {
-  const expectedIndexes = expectedColl?.indexes ?? [];
+  const counterparts = pairIndexes(liveColl, expectedColl?.indexes ?? []);
   const indexes = liveColl.indexes.map((idx) =>
-    canonicalizeLiveIndex(idx, findExpectedIndexCounterpart(idx, expectedIndexes)),
+    canonicalizeLiveIndex(idx, counterparts.get(idx), liveColl.options?.collation),
   );
 
   const options = liveColl.options
@@ -97,7 +97,7 @@ function canonicalizeExpectedCollection(
   // canonicalize both sides to alphabetical text-key order. The order of
   // text fields within the text block is semantically irrelevant — relevance
   // is governed by `weights`, not key order.
-  const indexes = expectedColl.indexes.map(canonicalizeTextIndexKeyOrder);
+  const indexes = expectedColl.indexes.map((index) => canonicalizeExpectedIndex(index, liveColl));
 
   const options = expectedColl.options
     ? canonicalizeExpectedOptions(expectedColl.options, liveColl?.options)
@@ -121,9 +121,15 @@ function completeTextWeights(
   return Object.fromEntries(textFields.sort().map((field) => [field, weights[field] ?? 1]));
 }
 
-function canonicalizeTextIndexKeyOrder(index: MongoSchemaIndex): MongoSchemaIndex {
+function canonicalizeExpectedIndex(
+  index: MongoSchemaIndex,
+  liveColl: MongoSchemaCollection | undefined,
+): MongoSchemaIndex {
+  const collation = liveColl
+    ? canonicalIndexCollation(index.collation, liveColl.options?.collation)
+    : index.collation;
   const hasTextKey = index.keys.some((k) => k.direction === 'text');
-  if (!hasTextKey) return index;
+  if (!hasTextKey && collation === index.collation) return index;
   return new MongoSchemaIndexCtor({
     name: index.name,
     keys: sortTextKeys(index.keys),
@@ -132,7 +138,7 @@ function canonicalizeTextIndexKeyOrder(index: MongoSchemaIndex): MongoSchemaInde
     ...ifDefined('expireAfterSeconds', index.expireAfterSeconds),
     ...ifDefined('partialFilterExpression', index.partialFilterExpression),
     ...ifDefined('wildcardProjection', index.wildcardProjection),
-    ...ifDefined('collation', index.collation),
+    ...ifDefined('collation', collation),
     ...ifDefined('weights', completeTextWeights(index.keys, index.weights)),
     ...ifDefined('default_language', index.default_language),
     ...ifDefined('language_override', index.language_override),
@@ -172,11 +178,10 @@ function sortTextKeys(
 function canonicalizeLiveIndex(
   liveIndex: MongoSchemaIndex,
   expectedIndex: MongoSchemaIndex | undefined,
+  collectionCollation: MongoCollation | undefined,
 ): MongoSchemaIndex {
   const projectedKeys = sortTextKeys(projectTextIndexKeys(liveIndex));
-  const collation = liveIndex.collation
-    ? stripCollationFields(liveIndex.collation, expectedIndex?.collation)
-    : liveIndex.collation;
+  const collation = canonicalLiveIndexCollation(liveIndex, expectedIndex, collectionCollation);
 
   // Text-index server defaults: when the contract did not set
   // `weights`/`default_language`/`language_override`, MongoDB applies
@@ -215,20 +220,77 @@ function canonicalizeLiveIndex(
 }
 
 /**
- * Locate the contract-side index that corresponds to a live index for the
- * purpose of contract-aware normalization. We match by the *projected*
- * (contract-shaped) key list — so a live `_fts/_ftsx` index resolves to a
- * contract `{title: 'text', body: 'text'}` index. Of several contract indexes
- * on those keys, the one with the live index's name wins; without one, the
- * first. With no counterpart we fall back to no normalization for that index.
+ * Pairs each live index with the contract index it is compared with, each of which pairs once. The
+ * two have the same keys, in the contract's form, so a live `_fts/_ftsx` index pairs with a
+ * contract `{title: 'text', body: 'text'}` index. Of several on those keys, the one with the live
+ * index's name wins, then one whose collation the live index has.
  */
-function findExpectedIndexCounterpart(
-  liveIndex: MongoSchemaIndex,
+function pairIndexes(
+  liveColl: MongoSchemaCollection,
   expectedIndexes: ReadonlyArray<MongoSchemaIndex>,
-): MongoSchemaIndex | undefined {
-  const liveKeys = keyPatternOf(projectTextIndexKeys(liveIndex));
-  const sameKeys = expectedIndexes.filter((expected) => keyPatternOf(expected.keys) === liveKeys);
-  return sameKeys.find((expected) => expected.name === liveIndex.name) ?? sameKeys[0];
+): ReadonlyMap<MongoSchemaIndex, MongoSchemaIndex> {
+  const pairs = new Map<MongoSchemaIndex, MongoSchemaIndex>();
+  const unpaired = new Set(expectedIndexes);
+  const pairWhere = (
+    matches: (live: MongoSchemaIndex, expected: MongoSchemaIndex) => boolean,
+  ): void => {
+    for (const live of liveColl.indexes) {
+      if (pairs.has(live)) continue;
+      const liveKeys = keyPatternOf(projectTextIndexKeys(live));
+      const found = [...unpaired].find(
+        (expected) => keyPatternOf(expected.keys) === liveKeys && matches(live, expected),
+      );
+      if (found === undefined) continue;
+      pairs.set(live, found);
+      unpaired.delete(found);
+    }
+  };
+  pairWhere((live, expected) => live.name === expected.name);
+  pairWhere((live, expected) =>
+    hasIndexCollation(live, expected.collation, liveColl.options?.collation),
+  );
+  return pairs;
+}
+
+/**
+ * Whether the live index has the collation the contract's index means: the one it names, or, when
+ * it names none, the default of the live collection, which MongoDB gives such an index.
+ */
+function hasIndexCollation(
+  live: MongoSchemaIndex,
+  expected: MongoCollation | undefined,
+  collectionCollation: MongoCollation | undefined,
+): boolean {
+  return expected === undefined
+    ? collationsMatch(live.collation, collectionCollation)
+    : collationsMatch(expected, live.collation);
+}
+
+/** The collation as a contract's index means it: `simple` says nothing where the collection's default is `simple` too. */
+function canonicalIndexCollation(
+  collation: MongoCollation | undefined,
+  collectionCollation: MongoCollation | undefined,
+): MongoCollation | undefined {
+  return isSimpleCollation(collation) && collationsMatch(undefined, collectionCollation)
+    ? undefined
+    : collation;
+}
+
+/**
+ * The live index's collation in the form a contract writes it: as its counterpart writes it when the
+ * two mean the same, and otherwise none for the collection's default and `simple` for none reported.
+ */
+function canonicalLiveIndexCollation(
+  live: MongoSchemaIndex,
+  expected: MongoSchemaIndex | undefined,
+  collectionCollation: MongoCollation | undefined,
+): MongoCollation | undefined {
+  if (expected !== undefined && hasIndexCollation(live, expected.collation, collectionCollation)) {
+    return canonicalIndexCollation(expected.collation, collectionCollation);
+  }
+  return hasIndexCollation(live, undefined, collectionCollation)
+    ? undefined
+    : (live.collation ?? { locale: 'simple' });
 }
 
 function keyPatternOf(keys: ReturnType<typeof projectTextIndexKeys>): string {

@@ -12,7 +12,7 @@ But the operation isn't just "create this index." Three things must happen:
 2. **Execute**: create the index
 3. **After** mutating: verify the unique index now exists (to confirm success)
 
-These three concerns — precheck, execute, postcheck — must be captured as data that can be persisted to a JSON file (`ops.json`), loaded later by a generic runner, and executed without the runner knowing anything about indexes specifically.
+These three concerns — precheck, execute, postcheck — must be captured as data that can be persisted to a JSON file (`ops.json`), loaded later by a generic runner, and executed without the runner knowing anything about indexes specifically, apart from [how MongoDB reports their collation](#checks).
 
 Here is what the operation looks like:
 
@@ -53,7 +53,7 @@ const op: MongoMigrationPlanOperation = {
 };
 ```
 
-Every piece — `CreateIndexCommand`, `ListIndexesCommand`, `MongoFieldFilter`, `MongoAndExpr` — is a frozen AST node with plain-property fields. The runner doesn't need to know this is an index operation. It runs the same three-phase loop for every operation: evaluate prechecks, dispatch execute commands, evaluate postchecks.
+Every piece — `CreateIndexCommand`, `ListIndexesCommand`, `MongoFieldFilter`, `MongoAndExpr` — is a frozen AST node with plain-property fields. The runner doesn't need to know this is an index operation; only a check on `listIndexes` gets [a reading of its own](#checks). It runs the same three-phase loop for every operation: evaluate prechecks, dispatch execute commands, evaluate postchecks.
 
 ## Decision
 
@@ -122,6 +122,28 @@ interface MongoMigrationCheck {
 
 This gives checks the same expressive power as MongoDB query filters, without inventing a separate vocabulary.
 
+Conditions on an index's `collation` are not read literally. An index created without a collation gets its collection's default collation, and `listIndexes` reports that collation for it. For an index with the `simple` collation it reports none. For example, a `createIndex` without a collation has this condition in its postcheck:
+
+```ts
+MongoExistsExpr.notExists('collation')
+```
+
+In a collection with a default collation, MongoDB reports one for the new index, so read literally the condition would fail after a correct create. The runner answers it by what the index means. When the answer depends on it, the runner reads the collection's default collation from `listCollections`:
+
+| Collection's default collation | Collation reported for the index | `collation` exists | `collation.locale` is `simple` |
+| --- | --- | --- | --- |
+| Not set | None | No | Yes |
+| Not set | Set | Yes | No |
+| Set | The collection's | No | No |
+| Set | None | Yes | Yes |
+| Set | Another one | Yes | No |
+
+Every other comparison, such as `collation.locale` with `'en'` or `collation.strength` with `2`, uses what MongoDB reports. `exists` on `collation.locale` holds when MongoDB reports a collation, and also for a `simple` index in a collection with a default collation, the fourth row.
+
+The rule is in the runner and not in the stored check, so it also holds for hand-written migrations and for those written before the rule existed. The alternative was to write the collection's collation into each `createIndex`, which would not have helped either of these. It also changes what an older migration does in one case: a `dropIndex` whose options name no collation used to accept a `simple` index in a collection with a default collation, and now stops with `MIGRATION.PRECHECK_FAILED`. A `dropIndex` without options checks only the name and the keys, so nothing changes for it.
+
+`db verify`, and the planner when it starts from a database, read an index's collation the same way ([ADR 317](ADR%20317%20-%20MongoDB%20indexes%20carry%20their%20names.md#schemas-read-from-a-database)).
+
 ### A validator change can check the documents
 
 A validator change is a `collMod`. Left alone, MongoDB applies it over documents that no longer fit, and each of them then fails its next update. So a validator change can check the documents first, with the option `checkDocuments: true`. On `setValidation` it sits in the options, beside `validationLevel` and `validationAction`: `setValidation(collection, schema, { checkDocuments: true })`. `collMod(collection, options, meta)` passes its second argument to MongoDB's `collMod` command unchanged, so the option sits in the third, the meta, beside `id` and `label`: `collMod(collection, { validator }, { checkDocuments: true })`. A `collMod` whose options set no validator has nothing to check the documents against, so `checkDocuments: true` on it is refused with `MIGRATION.INVALID_OPERATION_ENTRY` when the operation is built. The option adds a precheck that aggregates over the collection:
@@ -163,7 +185,7 @@ interface MongoDmlCheck {
 }
 ```
 
-`MongoDmlCheck` is a subset of `MongoMigrationCheck`: its `source` is only a `MongoQueryPlan` (an aggregation or raw command), while a DDL check's source is an inspection command or a `MongoQueryPlan`. So every DML check is also a valid DDL check, but not the other way round. Both use `MongoFilterExpr` for `filter` and `'exists' | 'notExists'` for `expect`. Both are evaluated by the same `FilterEvaluator` path in the runner — run the source query, apply the filter client-side, check against the expectation.
+`MongoDmlCheck` is a subset of `MongoMigrationCheck`: its `source` is only a `MongoQueryPlan` (an aggregation or raw command), while a DDL check's source is an inspection command or a `MongoQueryPlan`. So every DML check is also a valid DDL check, but not the other way round. Both use `MongoFilterExpr` for `filter` and `'exists' | 'notExists'` for `expect`. Both are evaluated the same way in the runner — run the source query, apply the filter client-side with `FilterEvaluator`, check against the expectation. Only a check on `listIndexes` goes through `IndexFilterEvaluator`, which adds the rule for collations [above](#checks).
 
 The two sources need different executors: an inspection command dispatches through `MongoInspectionCommandVisitor`, and a `MongoQueryPlan` through `MongoAdapter.lower()` → `MongoDriver.execute()`. The runner tells them apart with `isInspectionCheckSource`, by the inspection command's `kind` (`listIndexes` or `listCollections`); a `MongoQueryPlan` has no `kind`. The serializer reads a check's source the same way: a source with a `kind` is an inspection command, and its deserializer refuses a kind it does not know. A DML check needs no test, since its source is always a `MongoQueryPlan`. The types are kept concrete rather than collapsed into a generic `MigrationCheck<TSource>`, so that a DML operation's type says its checks never use an inspection command.
 

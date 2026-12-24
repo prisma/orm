@@ -60,6 +60,7 @@ export type IndexShapeRule = NonExhaustive<
   | 'ttl-with-wildcard'
   | 'projection-without-wildcard'
   | 'collation-without-locale'
+  | 'text-or-2d-with-collation'
   | 'second-text-index'
 >;
 
@@ -159,7 +160,10 @@ export type BuildRefusal = NonExhaustive<
       readonly collection: string;
       readonly firstModel: string;
       readonly firstPosition: number;
+      readonly firstSignature: string;
       readonly signature: string;
+      /** Whether exactly one of the two names no collation. They are equal because it gets the one the other names: the collection's default, or `simple` when the collection has none. */
+      readonly equalByDefaultCollation: boolean;
     }
   /** Two indexes of one collection with one name, written or given by `nameIndexes`. */
   | {

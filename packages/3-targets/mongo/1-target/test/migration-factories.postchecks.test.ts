@@ -98,6 +98,18 @@ describe('createIndex postcheck options', () => {
   });
 });
 
+describe('createIndex postcheck for a simple collation', () => {
+  it('checks only the locale, since MongoDB reports no collation to compare other fields with', () => {
+    const keys = [{ field: 'title', direction: 1 as const }];
+    const postcheckOf = (collation: { readonly locale: string; readonly strength?: 1 }) =>
+      createIndex('posts', keys, { collation }).postcheck;
+
+    expect(postcheckOf({ locale: 'simple', strength: 1 })).toEqual(
+      postcheckOf({ locale: 'simple' }),
+    );
+  });
+});
+
 describe('collMod postcheck', () => {
   it('compares the whole validator in the postcheck when it is not only a $jsonSchema', () => {
     const validator = { status: { $in: ['active', 'archived'] } };

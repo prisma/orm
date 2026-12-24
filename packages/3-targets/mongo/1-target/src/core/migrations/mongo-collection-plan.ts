@@ -3,6 +3,7 @@ import {
   canonicalizeSchemasForVerification,
   contractToMongoSchemaIR,
 } from '@internal/family-mongo/control';
+import { collationsMatch } from '@internal/family-mongo/schema-verify';
 import {
   canonicalize,
   indexLookupKey,
@@ -171,6 +172,7 @@ function withoutServerFilled(
 function hasImmutableOptionChange(
   origin: MongoSchemaCollectionOptions | undefined,
   dest: MongoSchemaCollectionOptions | undefined,
+  fromDatabase: boolean,
 ): string | undefined {
   if (canonicalize(origin?.capped) !== canonicalize(dest?.capped)) return 'capped';
   if (
@@ -178,7 +180,10 @@ function hasImmutableOptionChange(
     canonicalize(dest?.timeseries)
   )
     return 'timeseries';
-  if (canonicalize(origin?.collation) !== canonicalize(dest?.collation)) return 'collation';
+  const sameCollation = fromDatabase
+    ? collationsMatch(dest?.collation, origin?.collation)
+    : canonicalize(origin?.collation) === canonicalize(dest?.collation);
+  if (!sameCollation) return 'collation';
   if (
     canonicalize(
       withoutServerFilled('clusteredIndex', origin?.clusteredIndex, dest?.clusteredIndex),
@@ -217,6 +222,7 @@ function planCollectionDiff(
   originColl: MongoSchemaCollection | undefined,
   destColl: MongoSchemaCollection | undefined,
   writtenDestColl: MongoSchemaCollection | undefined,
+  fromDatabase: boolean,
 ): CollectionDiff {
   const collCreates: OpFactoryCall[] = [];
   const drops: OpFactoryCall[] = [];
@@ -249,7 +255,11 @@ function planCollectionDiff(
   } else if (!destColl) {
     collDrops.push(new DropCollectionCall(collName));
   } else {
-    const immutableChange = hasImmutableOptionChange(originColl.options, destColl.options);
+    const immutableChange = hasImmutableOptionChange(
+      originColl.options,
+      destColl.options,
+      fromDatabase,
+    );
     if (immutableChange) {
       conflicts.push({
         kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
@@ -445,6 +455,7 @@ export function collectionPlanOf(
     origin,
     schemas.destination.collection(collection),
     schemas.writtenDestination.collection(collection),
+    schemas.origin.fromDatabase,
   );
   const control = collectionControlOf(contracts.contract, contracts.fromContract, collection);
   return plansChangesTo(control.policy, origin !== undefined)

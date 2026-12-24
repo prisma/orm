@@ -60,6 +60,7 @@ import {
 } from '@internal/mongo-contract';
 import type { MongoAdapter, MongoQueryable } from '@internal/mongo-lowering';
 import type {
+  AnyMongoInspectionCommand,
   AnyMongoMigrationOperation,
   MongoDmlCheck,
   MongoDmlOperation,
@@ -101,6 +102,7 @@ import {
   RELEASE_CANDIDATE_COLLECTION_NAME,
 } from '../prisma-collections';
 import { FilterEvaluator } from './filter-evaluator';
+import { IndexFilterEvaluator } from './index-filter-evaluator';
 import {
   type RemoveStoredValueOptions,
   unrewritableFieldNameReason,
@@ -2059,6 +2061,17 @@ function isCollation(value: unknown): value is MongoCollation {
   );
 }
 
+/** The default collation `listCollections` reports for the collection `name`. */
+function collectionCollationIn(
+  collections: readonly Record<string, unknown>[],
+  name: string,
+): MongoCollation | undefined {
+  const options = collections.find((info) => info['name'] === name)?.['options'];
+  const collation: unknown =
+    typeof options === 'object' && options !== null ? Reflect.get(options, 'collation') : undefined;
+  return isCollation(collation) ? collation : undefined;
+}
+
 export class MongoMigrationRunner {
   constructor(private readonly deps: MongoRunnerDependencies) {}
 
@@ -3099,15 +3112,10 @@ export class MongoMigrationRunner {
     const collections = await this.deps.inspectionExecutor.listCollections(
       new ListCollectionsCommand(),
     );
-    const collationOf = (name: string) => {
-      const options: unknown = collections.find((info) => info['name'] === name)?.['options'];
-      const collation: unknown =
-        typeof options === 'object' && options !== null
-          ? Reflect.get(options, 'collation')
-          : undefined;
-      return isCollation(collation) ? collation : undefined;
-    };
-    return collationsMatch(collationOf(copy.into), collationOf(copy.source));
+    return collationsMatch(
+      collectionCollationIn(collections, copy.into),
+      collectionCollationIn(collections, copy.source),
+    );
   }
 
   /**
@@ -3215,14 +3223,56 @@ export class MongoMigrationRunner {
   ): Promise<MongoMigrationCheck | undefined> {
     for (const check of checks) {
       const matchFound = isInspectionCheckSource(check.source)
-        ? (await check.source.accept(inspectionExecutor)).some((doc) =>
-            filterEvaluator.evaluate(check.filter, doc),
+        ? await this.inspectionMatches(
+            check.filter,
+            check.source,
+            inspectionExecutor,
+            filterEvaluator,
           )
         : await this.documentsMatch(check, check.source, filterEvaluator);
       const passed = check.expect === 'exists' ? matchFound : !matchFound;
       if (!passed) return check;
     }
     return undefined;
+  }
+
+  private async inspectionMatches(
+    filter: MongoFilterExpr,
+    source: AnyMongoInspectionCommand,
+    inspectionExecutor: MongoInspectionCommandVisitor<Promise<Record<string, unknown>[]>>,
+    filterEvaluator: FilterEvaluator,
+  ): Promise<boolean> {
+    const documents = await source.accept(inspectionExecutor);
+    if (source.kind !== 'listIndexes') {
+      return documents.some((doc) => filterEvaluator.evaluate(filter, doc));
+    }
+    let collection: Promise<MongoCollation | undefined> | undefined;
+    for (const index of documents) {
+      const whenInherited = new IndexFilterEvaluator(index, true).evaluate(filter);
+      const whenOwn = new IndexFilterEvaluator(index, false).evaluate(filter);
+      // Listing the collections is expensive, so only an index whose match depends on it pays.
+      if (whenInherited === whenOwn) {
+        if (whenOwn) return true;
+        continue;
+      }
+      collection ??= this.collectionCollation(source.collection, inspectionExecutor);
+      const reported = index['collation'];
+      const inherits = collationsMatch(
+        isCollation(reported) ? reported : undefined,
+        await collection,
+      );
+      if (inherits ? whenInherited : whenOwn) return true;
+    }
+    return false;
+  }
+
+  /** The default collation of the collection, as MongoDB reports it. */
+  private async collectionCollation(
+    collection: string,
+    inspectionExecutor: MongoInspectionCommandVisitor<Promise<Record<string, unknown>[]>>,
+  ): Promise<MongoCollation | undefined> {
+    const collections = await inspectionExecutor.listCollections(new ListCollectionsCommand());
+    return collectionCollationIn(collections, collection);
   }
 
   private async allChecksSatisfied(
