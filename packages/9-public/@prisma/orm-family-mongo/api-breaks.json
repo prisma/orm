@@ -5,7 +5,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "1b1e0229a2464c61",
+    "fingerprint": "65e3e3fa41fc910b",
     "reason": "Each include in the state it takes has a new required property `alias`, the key the related documents have in a document the pipeline returns, so that `include()` no longer replaces a field stored under the relation's name; code that builds an include by hand must set it. See upgrade-instructions/pending/mongo-include-alias."
   },
   {
@@ -14,8 +14,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "e3080e50c6573d7f",
-    "reason": "It holds `BuildRefusal`, an open set, which gains nine kinds for the refusals of a model that is not stored in one place; code that switches over it already needs a default branch."
+    "fingerprint": "44d9327687f85f83",
+    "reason": "It holds `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place; code that switches over it already needs a default branch."
   },
   {
     "path": "./contract-ts",
@@ -23,8 +23,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "15e0539c0dfc06f8",
-    "reason": "`BuildRefusal` is an open set, and gains `ownedModelHasCollection`, `ownerOnVariant`, `rootWithoutCollection`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place; code that switches over it already needs a default branch."
+    "fingerprint": "f748a568563a5ac6",
+    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; and `ownedModelHasCollection`, `ownerOnVariant`, `rootWithoutCollection`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place. Code that switches over it already needs a default branch."
   },
   {
     "path": "./contract-ts",
@@ -32,8 +32,8 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "ea8a50e761cc6dfa",
-    "reason": "It returns `BuildRefusal`, an open set, which gains nine kinds for the refusals of a model that is not stored in one place; code that switches over it already needs a default branch."
+    "fingerprint": "33a32d4cf5e8db04",
+    "reason": "It returns `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place; code that switches over it already needs a default branch."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -41,8 +41,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "e3080e50c6573d7f",
-    "reason": "It holds `BuildRefusal`, an open set, which gains nine kinds for the refusals of a model that is not stored in one place; code that switches over it already needs a default branch."
+    "fingerprint": "44d9327687f85f83",
+    "reason": "It holds `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place; code that switches over it already needs a default branch."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -50,8 +50,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "15e0539c0dfc06f8",
-    "reason": "`BuildRefusal` is an open set, and gains `ownedModelHasCollection`, `ownerOnVariant`, `rootWithoutCollection`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place; code that switches over it already needs a default branch."
+    "fingerprint": "f748a568563a5ac6",
+    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; and `ownedModelHasCollection`, `ownerOnVariant`, `rootWithoutCollection`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place. Code that switches over it already needs a default branch."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -59,8 +59,44 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "ea8a50e761cc6dfa",
-    "reason": "It returns `BuildRefusal`, an open set, which gains nine kinds for the refusals of a model that is not stored in one place; code that switches over it already needs a default branch."
+    "fingerprint": "33a32d4cf5e8db04",
+    "reason": "It returns `BuildRefusal`, an open set, which gains eleven kinds, two for the refusals of a document id and nine for the refusals of a model that is not stored in one place; code that switches over it already needs a default branch."
+  },
+  {
+    "path": "./value/mongodb-types",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The path only forwarded four types of the `mongodb` driver, which change with the driver version an application installs. Use `MongoCollation` from `./value` for a collation, and import the others from `mongodb`. See upgrade-instructions/pending/mongo-driver-types."
+  },
+  {
+    "path": "./lowering",
+    "export": "MongoControlDriverInstance",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "ae596ce43479397c",
+    "reason": "`db` had a type of the `mongodb` driver, which the family package no longer names. Read the database with `extractDb` from `@prisma/orm-target-mongo/adapter/control`. See upgrade-instructions/pending/mongo-driver-types."
+  },
+  {
+    "path": "./runtime",
+    "export": "MongoRuntime",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "3206f4b0d62d3694",
+    "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
+  },
+  {
+    "path": "./runtime",
+    "export": "createMongoRuntime",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "c4afdbfeaa1d8207",
+    "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
   },
   {
     "path": "./contract",

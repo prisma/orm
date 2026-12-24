@@ -1,8 +1,7 @@
 import type { Contract } from '@internal/contract/types';
 import type { MongoContract, SelectedVariant } from '@internal/mongo-contract';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
-import type { Document } from '@internal/mongo-value';
-import type { CollationOptions } from '@internal/mongo-value/mongodb-types';
+import type { Document, MongoCollation } from '@internal/mongo-value';
 import { collectionPlanOf, collectionPlanSchemasOf } from './mongo-collection-plan';
 
 /** A move of one or more models' documents to another collection, which a plan cannot write because no filter of its own selects them. */
@@ -15,7 +14,7 @@ export interface DocumentMove {
   /** Whether the destination is a time-series collection, which a `$merge` stage cannot write into. */
   readonly timeSeries: boolean;
   /** The destination's collation as the contract states it, which a `$unionWith` copy into a time-series destination reads the source with. */
-  readonly destinationCollation: CollationOptions | undefined;
+  readonly destinationCollation: MongoCollation | undefined;
 }
 
 /** One copy of a document move: the models whose documents it writes alike, and how. */

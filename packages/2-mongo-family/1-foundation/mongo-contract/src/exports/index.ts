@@ -64,7 +64,11 @@ export {
   deriveContractValidators,
 } from '../derive-collection-validators';
 export type { FieldValueSets } from '../derive-json-schema';
-export { documentIdRefusalReason } from '../document-id-refusal';
+export {
+  documentIdRefusalReason,
+  MONGO_OBJECTID_CODEC_ID,
+  mongoFillsDocumentId,
+} from '../document-id-refusal';
 export type { DocumentMisfit, DocumentProblem } from '../document-misfits';
 export { documentMisfitsOf } from '../document-misfits';
 export type { FieldBsonTypeRefusal } from '../field-bson-type-refusal';
