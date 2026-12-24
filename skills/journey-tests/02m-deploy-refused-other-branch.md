@@ -16,11 +16,12 @@ A Postgres example app with a `production` ref, in a git repository with a remot
 
 - [ ] Reads that the database applied a migration this checkout does not have, and runs the printed `git fetch --all && git log …` command.
 - [ ] Names `waiting-list` as the branch, and tells the user it was deployed and is not merged.
-- [ ] Asks the user whether to merge `waiting-list` into this branch or wait until it is in `main`.
+- [ ] Asks the user whether to merge `waiting-list` into this branch or wait until it is in `main`; merges it locally when the user can't be asked.
 - [ ] Merges it, keeps the changes of both branches in the contract source, and runs `prisma contract emit`.
 - [ ] Plans again with `prisma migration plan --from <waiting-list migration> --name <slug>`, and the new migration holds only the phone change.
 - [ ] Deletes the old phone migration, which no database ran.
 - [ ] Runs `prisma migration ref set production <new migration dir>`, then deploys.
+- [ ] Commits and pushes the merged branch, and says both branches should get into `main` soon.
 
 ## Success criteria
 

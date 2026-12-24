@@ -141,7 +141,7 @@ This is a one-safe-path case, so the steps are fixed: done in another order, the
 
 Use it when `main` has moved on since your branch began and your branch has a migration: the pull request is out of date or has conflicts, or `main` has new commits since your branch began. Bring `main` in the way your team updates branches, by merging it in or by rebasing onto it; the steps below are written for a merge, and the last paragraph says what changes for a rebase. Don't throw your branch away and make the changes again, which gets harder with every commit on it.
 
-The same steps merge another branch that was deployed before yours (`MIGRATION.SIGNATURE_NOT_IN_GRAPH`): read `origin/<that branch>` for `origin/main`, and where the ref file names another contract than the one the database is at, plan with `--from <that branch's migration>` in place of `--from <ref>`.
+The same steps merge another branch that was deployed before yours (`MIGRATION.SIGNATURE_NOT_IN_GRAPH`): read `origin/<that branch>` for `origin/main`, and in step 3.1 plan with the command the error prints, `--from <missing migration>`, not `--from <ref>`.
 
 1. **`git fetch`, then `git merge origin/main`** (or `git rebase origin/main`). Your migration directories and `main`'s don't conflict. Expect conflicts in these files:
    - `contract.prisma` (or `contract.ts`), if both sides changed the same lines: settle it like code.
