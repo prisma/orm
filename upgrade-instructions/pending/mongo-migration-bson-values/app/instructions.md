@@ -71,8 +71,6 @@ If the `migration.json` or `ops.json` of an applied group 2 migration is damaged
 
 A data transform whose `check` reads with the typed query builder, such as `query.from('users').match(…).build()`, works as before and needs no change, when the query holds only values JSON holds. (With a date or an ObjectId it belongs to group 1.) But running its unchanged `migration.ts` with the new release writes a different hash once, because `ops.json` no longer stores the query's `resultShape`. So do not run the `migration.ts` of such a migration again when a database has applied it. If its `migration.json` or `ops.json` is damaged, restore it from version control.
 
-A write made with that builder, such as `updateMany`, is still refused by `db migrate`. Use `rawUpdateMany` for the `run`.
-
 ### Code that now stops
 
 Running a `migration.ts` now refuses, with `MIGRATION.INVALID_OPERATION_ENTRY`, a value that MongoDB cannot store or that would not mean what it says. Change such a value only in a migration that no database has applied; leave an applied one as it is.

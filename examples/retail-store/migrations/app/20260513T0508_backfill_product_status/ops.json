@@ -105,27 +105,25 @@
         "source": {
           "collection": "products",
           "command": {
-            "kind": "aggregate",
+            "kind": "rawAggregate",
             "collection": "products",
             "pipeline": [
               {
-                "kind": "match",
-                "filter": {
-                  "kind": "exists",
-                  "field": "status",
-                  "exists": false
+                "$match": {
+                  "status": {
+                    "$exists": false
+                  }
                 }
               },
               {
-                "kind": "limit",
-                "limit": 1
+                "$limit": 1
               }
             ]
           },
           "meta": {
             "target": "mongo",
             "storageHash": "4c914937e7312a369b965bd7220373870994e881acb54a5d2a532c5b0ea9c6b2",
-            "lane": "mongo-pipeline"
+            "lane": "mongo-query"
           }
         },
         "filter": {
@@ -156,7 +154,7 @@
         "meta": {
           "target": "mongo",
           "storageHash": "4c914937e7312a369b965bd7220373870994e881acb54a5d2a532c5b0ea9c6b2",
-          "lane": "mongo-raw"
+          "lane": "mongo-query"
         }
       }
     ],
@@ -166,27 +164,25 @@
         "source": {
           "collection": "products",
           "command": {
-            "kind": "aggregate",
+            "kind": "rawAggregate",
             "collection": "products",
             "pipeline": [
               {
-                "kind": "match",
-                "filter": {
-                  "kind": "exists",
-                  "field": "status",
-                  "exists": false
+                "$match": {
+                  "status": {
+                    "$exists": false
+                  }
                 }
               },
               {
-                "kind": "limit",
-                "limit": 1
+                "$limit": 1
               }
             ]
           },
           "meta": {
             "target": "mongo",
             "storageHash": "4c914937e7312a369b965bd7220373870994e881acb54a5d2a532c5b0ea9c6b2",
-            "lane": "mongo-pipeline"
+            "lane": "mongo-query"
           }
         },
         "filter": {
