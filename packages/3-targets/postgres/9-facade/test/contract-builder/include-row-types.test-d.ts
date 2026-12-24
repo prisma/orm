@@ -223,13 +223,13 @@ test('a belongs-to with the three type arguments of 8.0 still compiles, and opti
   } | null>();
 });
 
-test('a belongs-to whose optional is only known to be a boolean is one row or null', async () => {
+test('a belongs-to over a required field whose optional is only known to be a boolean is one row', async () => {
   const review = await db.orm.public.Review.include('sometimesPost').first();
   expectTypeOf(review).toEqualTypeOf<{
     id: number;
     postId: number;
     editorId: number | null;
-    sometimesPost: PostRow | null;
+    sometimesPost: PostRow;
   } | null>();
 });
 
