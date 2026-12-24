@@ -4,7 +4,7 @@ One pull request, so that the refusal never ships without the type that replaces
 
 ## Problem
 
-MongoDB stores a binary value with a subtype, and subtype 4 means UUID. Current drivers for Java, C#, Python and Node store UUIDs that way. Older ones, or some by default, wrote subtype 3, whose byte order depended on the driver. UUIDs are a common `_id`. In Prisma 8 such a field can only be `Bytes` (the explicit type `Binary`):
+MongoDB stores a binary value with a subtype, and subtype 4 means UUID. Drivers store UUIDs that way when they are set to the standard form; some, such as PyMongo, make the application choose. Older ones, or some by default, wrote subtype 3, whose byte order depended on the driver. UUIDs are a common `_id`. In Prisma 8 such a field can only be `Bytes` (the explicit type `Binary`):
 
 - it reads as 16 raw bytes; writing them back stores subtype 0, so the value no longer equals the other UUIDs;
 - `where({ deviceId: bytes })` sends subtype 0 and finds nothing;
@@ -18,7 +18,7 @@ None of this gives an error. GitHub #30459.
 
 - It reads as a `string` in the canonical form: lower case, hyphenated 8-4-4-4-12. Traits `equality` and `order` (lower-case hex text sorts as the bytes do); check that nothing `order` turns on is wrong for it.
 - A write and a filter accept that form in either case, and 32 hexadecimal digits without hyphens, which are the texts the driver's own `UUID` accepts. At run time they also accept the driver's `UUID` (and a `Binary` of subtype 4 with 16 bytes), as an `ObjectId` field accepts an `ObjectId`. Anything else is `RUNTIME.ENCODE_FAILED` naming the field. Any version of UUID is accepted; the text is not checked for version or variant bits. PostgreSQL's `Uuid` accepts more spellings, because PostgreSQL does; each type takes what its own database or driver reads. One pattern serves the codec and the data type.
-- A read refuses anything but subtype 4 with 16 bytes, with `RUNTIME.DECODE_FAILED`. Subtype 3, the old UUID form, is refused with its own words: drivers wrote its bytes in different orders, so the value cannot be known. These errors have the payload that `Binary`'s have, below.
+- A read refuses anything but subtype 4 with 16 bytes, with `RUNTIME.DECODE_FAILED`. Subtype 3, the old UUID form, is refused with its own words: drivers wrote its bytes in different orders, so the value cannot be known. These errors have the payload that `Binary`'s have, below. The one for subtype 0 says that the value was written as plain binary and has to be rewritten as a UUID.
 - It works as `_id`, in a list, in an embedded document, in `where` (object form, `MongoFieldFilter`, `$in`), in `include` as either key, in `upsert`, in update operations on lists, and as the codec of a prepared statement's parameter.
 - In a contract, its value is the canonical text, and text casts to it, as `mongo/objectid` does. Nothing casts from `mongo/binary`. Its `temporaryValue` is the zero UUID.
 - An enum over `Uuid` is refused where one over `ObjectId` is, for the same reason: a validator cannot list the value.
@@ -31,10 +31,10 @@ None of this gives an error. GitHub #30459.
 
 **What each affected user does.** These steps go into the upgrade instructions, and each is run first.
 
-1. *Every value is subtype 4.* Declare `Uuid`. Nothing is rewritten.
-2. *A field holds subtypes 0 and 4*, the likeliest case, because Prisma wrote 0. Neither type reads both. In this order: stop writing subtype 0, which includes a Prisma 6 application that still runs; rewrite the stored values; deploy `Uuid`. An `_id` cannot be changed in place: it takes a new document, and an update of every reference to it. Warn that bytes which came from a subtype 3 value become a wrong UUID, without an error, unless their order is corrected. The rewrite is a script with the driver: MongoDB documents that `$convert` from subtype 0 to 4 returns the value unchanged on 8.0 and fails from 8.1, and `$subtype` needs 8.3.
+1. *Every value is subtype 4.* Declare `Uuid`. Nothing is rewritten. The application's type changes from `Uint8Array` to `string`.
+2. *A field holds subtypes 0 and 4*, the likeliest case, because Prisma wrote 0. Neither type reads both, but `Bson` does. For a field that is not `_id`, in stages without stopping: declare `Bson` with the upgrade and write the driver's `UUID`; rewrite the old values; declare `Uuid`. Run it to check that `where` on a `Bson` field can ask for both forms, and what the two type changes do to the validator; correct the steps if either fails. For an `_id`, and for a Prisma 6 application that still writes subtype 0, stop the writes and rewrite before the new release is deployed. An `_id` cannot be changed in place: it takes a new document, and an update of every reference to it. Warn that bytes which came from a subtype 3 value become a wrong UUID, without an error, unless their order is corrected. The rewrite is a script with the driver: MongoDB documents that `$convert` from subtype 0 to 4 returns the value unchanged on 8.0 and fails from 8.1, and `$subtype` needs 8.3.
 3. *Subtype 3, or any subtype but 0 and 4.* Declare `Bson`. For an `_id` there is no type: read it with `db.raw`, convert it in the byte order of the driver that wrote it, and store it as subtype 4 as in step 2. A type that names the byte order can be added later.
-4. *A Prisma 6 schema.* Its reader accepts only ObjectId ids, so this concerns ordinary `Bytes` fields. Keep the application running with a `select` that leaves the field out, also on `updateFirst`, `deleteFirst` and `upsert`, which otherwise throw after the write was applied. Read and filter the field itself with `db.raw`. Declare `Uuid` once Prisma 6 is retired and the project moves to a Prisma 8 schema, which today is ported by hand and brings collection validators.
+4. *A Prisma 6 schema.* Its reader accepts only ObjectId ids, so this concerns ordinary `Bytes` fields. Keep the application running with a `select` that leaves the field out, also on every write that returns documents (`updateFirst`, `updateAll`, `deleteFirst`, `upsert`), which otherwise throws after the write was applied; `updateAndCount` and `deleteAndCount` return none. An `include` decodes every field of the related model and takes no `select`, so load those documents with their own query. Read and filter the field itself with `db.raw`. Once Prisma 6 is retired, move to a Prisma 8 schema, which today is ported by hand and brings collection validators, and follow case 1, 2 or 3.
 
 ## What settles it
 
@@ -57,7 +57,7 @@ None of this gives an error. GitHub #30459.
 - `temporaryValue` of a data type is used for backfills. MongoDB 8.0, our oldest supported server, has `$toUUID`; check it by running.
 - The query builder sends values as given, so UUID text matches nothing there, silently, as `ObjectId` text does. Export the driver's `UUID` class from `@prisma/orm-mongo/bson` beside `ObjectId`, and say so where the docs tell users to use the driver's classes.
 - `contract-ts/src/contract-builder.ts` holds a hand-written copy of the codec types.
-- With the client option `promoteBuffers: true` the driver hands over a plain `Buffer` without its subtype, so nothing can be checked, `Bson` loses the subtype too, and `Uuid` could show the bytes of a subtype 3 value as a UUID. The first slice opens the database in one function with `forceServerObjectId: false`; add `promoteBuffers: false` there. Raw reads through Prisma then return `Binary` for such a client; document it with the other option. If that does not work, `Uuid` refuses a plain `Buffer`.
+- With the client option `promoteBuffers: true` the driver hands over a plain `Buffer` without its subtype, so nothing can be checked, `Bson` loses the subtype too, and `Uuid` could show the bytes of a subtype 3 value as a UUID. The first slice opens the database in one function with `forceServerObjectId: false`; add `promoteBuffers: false` there. Raw reads through Prisma then return `Binary` for such a client; document it with the other option, and list it in the upgrade instructions as a change for those clients. If that does not work, `Uuid` refuses a plain `Buffer`.
 - Two copies of `bson` can be loaded, so test type tags, not `instanceof` (`hasBsonTypeTag`).
 - `updateFirst`, `deleteFirst` and `upsert` decode the document they return, so a refusal there comes after the write was applied. That is true of every codec today; the docs of the refusal mention it, and the fix is not here.
 - Look for the same loss elsewhere: any path that rebuilds a `Binary` from bytes.
@@ -75,7 +75,7 @@ Integration tests run against a real server, with a contract written in PSL and 
 7. With a passed-in client that sets `promoteBuffers: true`, criteria 1 and 5 hold for subtypes 4 and 0. Integration.
 8. Each refusal test fails when the refusal is taken out.
 9. Docs: `scalar-types.md` (table, the limitation removed, the validator note), the skill's `contract.md`, `error-reference.md`, 10. MongoDB Family where types are listed, the facade README (`UUID`, `promoteBuffers`), a dated note under MongoDB's table in ADR 322 (the table itself lists convenience types), and `mongo/uuid` where ADR 254 lists MongoDB's casts and text-valued types.
-10. Upgrade instructions, through `record-upgrade-instructions`: what now fails, a script that finds affected documents before upgrading, and the four cases above. Every step was run on a real server, case 4 with a contract from `prisma6Schema` and a stored subtype 4 value.
+10. Upgrade instructions, through `record-upgrade-instructions`: what now fails, a script that finds affected documents before upgrading, and the four cases above. Every step was run on a real server, case 4 with a contract from `prisma6Schema`, a stored subtype 4 value and an included model that has the field.
 
 ## Not in this slice
 
