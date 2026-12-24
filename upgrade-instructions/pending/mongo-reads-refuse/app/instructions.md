@@ -47,6 +47,22 @@ Show the user what the script found, and let them choose. For each field, either
 
 If a collection stores several models without a discriminator, the script also reports each model's documents under the other models. Nothing is wrong with those documents. Reading one of the models now fails on them, so give the models a discriminator, or store them in separate collections. Until then, add a filter to each query on a field that only its own documents have: `.where(MongoExistsExpr.exists('company'))`, importing `MongoExistsExpr` from `@prisma/orm-mongo/query-ast/execution`. Do so even where a read succeeds, because a document of the other model that happens to have every required field comes back as a row.
 
+**A `Time` field** refuses text in another form than Prisma writes, such as `09:30` or `09:30:00`, which other programs may have stored. A write stores `09:30:00.000`, and a filter looks for that text, so it never found the other forms. Rewrite them, here for the field `opensAt` of `shops`:
+
+```js
+db.shops.updateMany({ opensAt: /^\d{2}:\d{2}(:\d{2}(\.(\d{1,2}|\d{3}0+))?)?$/ }, [
+  { $set: { opensAt: { $substrCP: [{ $concat: ['$opensAt', { $switch: {
+    branches: [
+      { case: { $eq: [{ $strLenCP: '$opensAt' }, 5] }, then: ':00.000' },
+      { case: { $eq: [{ $strLenCP: '$opensAt' }, 8] }, then: '.000' },
+    ],
+    default: '00',
+  } }] }, 0, 12] } } },
+])
+```
+
+Your code can go on writing and filtering with `09:30`.
+
 ### 3. Check code that relied on the old behaviour
 
 - A check such as `row.name === undefined` or `row.tags ?? []` for a required field is never reached now. If old documents lack the field, repair them or make the field optional.

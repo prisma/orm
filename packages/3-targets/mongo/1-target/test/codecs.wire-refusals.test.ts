@@ -14,7 +14,11 @@ import {
   mongoStringCodec,
   mongoVectorCodec,
 } from '../src/core/codecs';
-import { mongoDurationStringCodec, mongoTimeStringCodec } from '../src/core/date-time-codecs';
+import {
+  mongoDurationStringCodec,
+  mongoTimeStringCodec,
+  mongoTimeTemporalCodec,
+} from '../src/core/date-time-codecs';
 
 const HEX = '65f0000000000000000000a1';
 
@@ -138,6 +142,27 @@ describe.each(Object.entries(CLIENTS))('codecs read with %s', (_name, options) =
       code: 'RUNTIME.DECODE_FAILED',
       message: expect.stringContaining('not a BSON date'),
     });
+  });
+});
+
+describe('a stored time that is not in the form a write stores', () => {
+  it.each([
+    ['09:30', '09:30:00.000'],
+    ['09:30:00', '09:30:00.000'],
+    ['09:30:00.5', '09:30:00.500'],
+    ['09:30:00.500000', '09:30:00.500'],
+  ])('%s is refused by both codecs, and a write still takes it', async (text, stored) => {
+    for (const codec of [mongoTimeStringCodec, mongoTimeTemporalCodec]) {
+      await expect(read(codec, text)).rejects.toMatchObject({
+        code: 'RUNTIME.DECODE_FAILED',
+        message: `Codec '${codec.id}' cannot read "${text}": a write stores this value as "${stored}", and a filter looks for that text. Rewrite the stored text in that form.`,
+      });
+    }
+    expect(await mongoTimeStringCodec.toWire(text, {})).toBe(stored);
+  });
+
+  it('a duration is stored as written, so each spelling is read', async () => {
+    expect(await read(mongoDurationStringCodec, 'PT60M')).toBe('PT60M');
   });
 });
 

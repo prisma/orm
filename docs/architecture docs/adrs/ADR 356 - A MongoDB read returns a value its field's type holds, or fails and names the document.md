@@ -38,7 +38,7 @@ Before this decision the read returned `{ name: 5, tags: undefined }` under a ty
 
 ## Decision
 
-**A read returns a value the field's type holds, or it fails and names the document and the field.** A type holds the values a write of it accepts.
+**A read returns a value the field's type holds, or it fails and names the document and the field.** A type holds the values a write of it stores.
 
 The contract says what the application may rely on. MongoDB does not check it, so the read does. This is the rule SQL codecs already follow, most visibly on SQLite, which also stores any value in any column: a codec's `fromWire` refuses a value its column's type does not hold.
 
@@ -55,7 +55,7 @@ Two exceptions change no meaning.
 
 ### The same value in another form is accepted
 
-A `Float` reads a stored `int`, and a `long` that a JavaScript number holds exactly. An `Int` reads the `double` 5.0. MongoDB compares numbers by value, so a filter on the value the read returns finds the document. Text is never read as a number, nor an `ObjectId` as a `String`, because there a filter would not find it.
+A `Float` reads a stored `int`, and a `long` that a JavaScript number holds exactly. An `Int` reads the `double` 5.0. MongoDB compares numbers by value, so a filter on the value the read returns finds the document. Text is never read as a number, nor an `ObjectId` as a `String`, because there a filter would not find it. For the same reason a `Time` refuses a stored `09:30`: a write stores `09:30:00.000`, and a filter looks for that text. A write, a filter and a value in the contract go on taking `09:30`.
 
 ### A list that Prisma 6 left out reads as empty
 

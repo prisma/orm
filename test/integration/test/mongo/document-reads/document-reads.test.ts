@@ -42,7 +42,7 @@ const userFields = {
 const User = model('User', { collection: 'users', fields: userFields });
 
 const contract = defineContract({
-  roots: { users: 'User', guests: 'Guest', posts: 'Post', people: 'Person', customers: 'Customer' },
+  roots: { users: 'User', guests: 'Guest', posts: 'Post', shops: 'Shop', people: 'Person', customers: 'Customer' },
   enums: { Role },
   valueObjects: { Address },
   models: {
@@ -60,6 +60,10 @@ const contract = defineContract({
         authorId: field.scalar(type.ObjectId()),
       },
       relations: { author: rel.belongsTo(User, { from: 'authorId', to: User.ref('_id') }) },
+    }),
+    Shop: model('Shop', {
+      collection: 'shops',
+      fields: { _id: field.scalar(type.String()), opensAt: field.scalar(type.Time()) },
     }),
     Person: model('Person', {
       collection: 'people',
@@ -272,6 +276,68 @@ describe('an enum', () => {
         members: ['user', 'admin'],
       }),
     );
+  });
+});
+
+describe('a time stored in another form than a write stores', () => {
+  it('fails, and reads once the query of the upgrade instructions has rewritten it', async () => {
+    const times = {
+      a: '09:30',
+      b: '09:30:00',
+      c: '09:30:00.5',
+      d: '09:30:00.500000',
+      e: '09:30:00.250',
+    };
+    await stored('shops').insertMany(
+      Object.entries(times).map(([_id, opensAt]) => ({ _id: _id as never, opensAt })),
+    );
+    const shops = database().orm.shops;
+    for (const _id of ['a', 'b', 'c', 'd']) {
+      await expect(shops.where({ _id }).first()).rejects.toMatchObject({
+        code: 'RUNTIME.DECODE_FAILED',
+        details: { problem: 'value-refused', path: 'opensAt' },
+      });
+    }
+    expect(await shops.where({ opensAt: '09:30' }).all()).toEqual([]);
+
+    const { modifiedCount } = await stored('shops').updateMany(
+      { opensAt: /^\d{2}:\d{2}(:\d{2}(\.(\d{1,2}|\d{3}0+))?)?$/ },
+      [
+        {
+          $set: {
+            opensAt: {
+              $substrCP: [
+                {
+                  $concat: [
+                    '$opensAt',
+                    {
+                      $switch: {
+                        branches: [
+                          { case: { $eq: [{ $strLenCP: '$opensAt' }, 5] }, then: ':00.000' },
+                          { case: { $eq: [{ $strLenCP: '$opensAt' }, 8] }, then: '.000' },
+                        ],
+                        default: '00',
+                      },
+                    },
+                  ],
+                },
+                0,
+                12,
+              ],
+            },
+          },
+        },
+      ],
+    );
+    expect(modifiedCount).toBe(4);
+    expect(await shops.orderBy({ _id: 1 }).all()).toEqual([
+      { _id: 'a', opensAt: '09:30:00.000' },
+      { _id: 'b', opensAt: '09:30:00.000' },
+      { _id: 'c', opensAt: '09:30:00.500' },
+      { _id: 'd', opensAt: '09:30:00.500' },
+      { _id: 'e', opensAt: '09:30:00.250' },
+    ]);
+    expect(await shops.where({ opensAt: '09:30' }).all()).toHaveLength(2);
   });
 });
 
