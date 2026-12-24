@@ -1,17 +1,22 @@
 ---
 type: Plan
 title: "Rollout checklist"
-description: "What has to happen for the release that makes MongoDB GA."
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T09:49:57Z" }
+description: "The release checklist: everything that has to happen to make MongoDB GA, with an owner, a check and the state of each item, and the GitHub issues to close that day."
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T10:19:23Z" }
 ---
 
 # Rollout of MongoDB GA: the checklist
 
 Everything that has to happen to publish the MongoDB packages as GA. It is one list so that nothing scattered across the projects is missed.
 
-**How to add an item.** A project that creates work which must happen at or before the release adds it here when it creates the work, with an owner and a check that shows it is done.
+**How it is kept.**
 
-First version, 2026-12-24. The items come from the PostgreSQL checklist and [research/inventory/ga-bar.md](research/inventory/ga-bar.md), section 4. An owner that is a number is a project in [plan.md](plan.md).
+- **Adding an item.** A project that creates work which must happen at or before the release adds it here when it creates the work, with an owner and a check. Sessions tell the coordinator, who writes it in.
+- **Updating it.** The coordinator updates an item when its pull request merges or its owner changes, and goes through the whole list at least once a week. ✅ after the number means that the check passed, and the row then says when and with which pull request. Merged is not enough when the check is something else.
+- **Numbers never change.** Other files refer to them. A new item takes the next free number, wherever it stands.
+- A number in the Owner column, such as 1.5, is a project in [plan.md](plan.md). Whether a project is finished is in Linear. This list holds only what the release needs.
+
+First version 2026-12-24, from the PostgreSQL checklist (`planning/rollout-8.0.md` on `planning/prisma-8-ga`) and [research/inventory/ga-bar.md](research/inventory/ga-bar.md), section 4. Nothing is done yet.
 
 ## 1. Before the release
 
@@ -27,9 +32,11 @@ First version, 2026-12-24. The items come from the PostgreSQL checklist and [res
 | 8 | One runtime benchmark against the plain driver | 5.1 | Published numbers |
 | 9 | A real Prisma 6 application has been upgraded by the published guide, on the last version published before GA | 2.3 | No workaround needed |
 | 10 | An agent builds a MongoDB application from the docs | 4.1 | The nightly eval passes |
-| 9a | The finished Prisma 6 reader has run over the 180 public schemas of the scan, and each schema it still refuses has been looked at. The first point of the bar is met by any refusal, so this shows whether it means anything. 128 were refused on 2026-12-24 | 2.1 | The number and the reasons are in `decisions.md` |
+| 18 | The finished Prisma 6 reader has run over the 180 public schemas of the scan, and each schema it still refuses has been looked at. The first point of the bar is met by any refusal, so this shows whether it means anything. 128 were refused on 2026-12-24 | 2.1 | The number and the reasons are in `decisions.md` |
 | 11 | The supported databases page claims only what was tested. Today it says any `mongodb://` address works | 5.1, 4.1 | Page and trials agree |
-| 11a | A Prisma schema can state a control policy for a MongoDB collection. Without it, a team whose collection another program writes to has no way out of the closed validator except a TypeScript contract | 2.2 | A `tolerated` collection in a Prisma schema gets no validator |
+| 19 | A Prisma schema can state a control policy for a MongoDB collection. Without it, a team whose collection another program writes to has no way out of the closed validator except a TypeScript contract | 2.2 | A `tolerated` collection in a Prisma schema gets no validator |
+| 20 | A relation gets an index, `@unique` on an optional field allows any number of documents without a value, and a relation between a `String` and an `ObjectId` is refused. All three break users if they come after GA, and close GitHub issues in part 4 | 1.11 (TML-4459, TML-4460), 2.1 (TML-4458) | Released, with upgrade instructions |
+| 21 | Every read by id, by `in`, by a unique field and through `include` uses an index, shown with `explain` on the oldest and newest server. This is what the speed issues in part 4 wait for | 5.1 | The tests are in CI |
 
 ## 2. The release
 
@@ -39,6 +46,7 @@ First version, 2026-12-24. The items come from the PostgreSQL checklist and [res
 | 13 | Raise the three packages in `packages/0-shared/publish-surface/src/levels.ts` together. A GA package may depend only on GA packages. It cannot be undone within Prisma 8 | The release plan accepts it |
 | 14 | In the same pull request: the three READMEs, the table in `docs/oss/versioning.md`, the root README, `levels.test.ts`, the expected versions in `release-plan-packages.test.ts`, then `set-version.ts` and the lockfile. The procedure is "Changing a package's level" in `docs/oss/releasing.md` | CI passes |
 | 15 | In prisma/web: the policy page and every page that names MongoDB's level | A search finds no "Early Access" beside MongoDB |
+| 22 | Dry run of the publish: `scripts/print-release-plan.ts`, and the `Publish to npm` workflow by hand with `dry-run` on | The three packages show a GA version, and the ranges are those the release notes give |
 
 ## 3. After the release
 
@@ -46,3 +54,22 @@ First version, 2026-12-24. The items come from the PostgreSQL checklist and [res
 | --- | --- | --- |
 | 16 | Tell Early Access users to change `~` to `^` for every Prisma line in `package.json`, by hand. pnpm wrote exact versions for these packages, which never move | In the upgrade notes |
 | 17 | Announce it | Agreed with Will |
+| 23 | Close the GitHub issues in part 4, through Asks | Each is closed, and its reporters are told which release has the fix |
+| 24 | Go through the other issues in [research/older-github-issues.md](research/older-github-issues.md) whose verdict is "Planned" or "Already better" (90 on 2026-12-24). Most were judged by reading, so try each on the release before closing it | Each is closed with what to use in Prisma 8, or stays open with a reason |
+
+## 4. GitHub issues to close at GA
+
+These report three problems that Prisma 8 still had on 2026-12-24. Asks (https://asks.prisma.cool) holds one ask for each problem. An issue is closed when MongoDB is GA, not when the fix merges, because until then we ask nobody to rely on it. All were open on 2026-12-24.
+
+| Problem | Ticket | Ask | Issues |
+| --- | --- | --- | --- |
+| A relation has no index, so an include reads the whole collection. The issues report slow queries that Prisma 6 caused in another way, with `$expr`. Prisma 8 doesn't send it (read in the code) | TML-4459, and item 21 | to be linked | #16916, #14871, #22878, #29000 |
+| `@unique` on an optional field allows only one document without a value | TML-4460 | to be linked | #3419, #13444, #17689, #20217 |
+| A relation between text and an `ObjectId` finds nothing, with no error | TML-4458 | to be linked | #15702, #18489, #19172, #12608 |
+
+Before closing, check these on the release, because the ticket alone may not settle them:
+
+- **#12608** has a correct schema and ids stored as text. Refusing the schema doesn't help there. The read has to fail and name the document (1.6).
+- **#18489** has two shapes in its comments: a missing `@db.ObjectId`, and a relation over a list of ids that is right in the schema.
+- **#19172** reports a filter on an `ObjectId` field that finds nothing. In its schema both sides of the relation look right, so its cause may be another one.
+- **#14928** is not in the table. It filters on related documents, which comes after GA. Its schema also lacks `@db.ObjectId`.

@@ -2,7 +2,7 @@
 type: Guide
 title: "Coordinating the MongoDB GA work"
 description: "How to take over the coordination, start sessions, answer them, judge pull requests and reach Will."
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T10:14:11Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T10:19:23Z" }
 ---
 
 # Coordinating the MongoDB GA work
@@ -35,6 +35,7 @@ Nothing in the plan needs them; they only save steps.
 - When a decision is made, write it into [decisions.md](decisions.md) with its reason, change [plan.md](plan.md) if the scope or order changes, and push in the same turn. The branch is only useful if it is true when somebody picks it up.
 - Project state and tickets live in Linear. Merging a pull request closes the ticket in its title even when work remains, so check states against the code.
 - Project numbers such as 1.5 are this plan's. The inventory files number their own sections, so name the file when you mean one of those.
+- [rollout.md](rollout.md) is the release checklist. Update it when an item's pull request merges, and go through all of it at least once a week. Whatever a session reports that must happen at the release goes in at once.
 - Never drop or postpone a project alone. Agree it with Will.
 
 ## Starting a project's session
@@ -71,6 +72,10 @@ Then write one subject per message, from the beginning, in full plain sentences,
 **Bring the answer back** in Will's words, and say what a go-ahead was for. Agreement to start isn't agreement to a design. Record the decision in [decisions.md](decisions.md) and Linear.
 
 If a question turns into one of product direction, give it a session that works on it with Will directly, before you propose anything.
+
+## Approving a design
+
+Will asked on 2026-12-24 that you and the product manager both approve each project's design as a whole, before anything of it merges. Send the product manager the spec without your own view, and read it yourself. One of you sees users and the bar, the other sees the architecture and what other projects are changing. Combine both answers into one reply to the session. A design that changes much afterwards comes back.
 
 ## Judging a pull request
 
