@@ -104,8 +104,35 @@ describe('requests in one transaction', () => {
     expect(await items.countDocuments({ n: 1 })).toBe(1);
   });
 
+  it('waits for the cursor of a stream that is stopped early, before it sends the next request', async () => {
+    await seed(250);
+    const transaction = await observed.driver.beginTransaction();
+    observed.client.on('commandSucceeded', ({ commandName }) => {
+      if (commandName === 'killCursors') observed.sent.push('killCursors answered');
+    });
+    await delayAnswersTo(observed.client, 'killCursors', 1, 1500);
+    observed.sent.length = 0;
+
+    for await (const _ of transaction.execute(readAll())) break;
+    await run(transaction, increment(1));
+    await transaction.commit();
+
+    expect(observed.sent).toEqual([
+      'aggregate',
+      'killCursors',
+      'killCursors answered',
+      'update',
+      'commitTransaction',
+    ]);
+    expect(await items.countDocuments({ n: 1 })).toBe(1);
+  });
+
   it.each(['commit', 'rollback'] as const)('closes an open cursor after the %s', async (end) => {
     await seed(250);
+    const killed: unknown[] = [];
+    observed.client.on('commandSucceeded', ({ commandName, reply }) => {
+      if (commandName === 'killCursors') killed.push(reply);
+    });
     const transaction = await observed.driver.beginTransaction();
     const rows = transaction.execute(readAll())[Symbol.asyncIterator]();
     await rows.next();
@@ -120,6 +147,7 @@ describe('requests in one transaction', () => {
       end === 'commit' ? 'commitTransaction' : 'abortTransaction',
       'killCursors',
     ]);
+    expect(killed).toMatchObject([{ cursorsKilled: [expect.anything()] }]);
   });
 
   it('aborts first after a failure, and does not wait long to close the open cursors', async () => {

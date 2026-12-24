@@ -11,7 +11,7 @@ import {
   transactionUnsupportedError,
 } from './transaction-errors';
 
-/** A cursor can only be closed on the server that opened it. When that server is gone, `mongodb` would wait 30 seconds for it by default, for each cursor. */
+/** A cursor can only be closed on the server that opened it. When that server is gone, `mongodb` would wait 30 seconds for it by default, for each cursor. The limit applies once the transaction has ended. */
 const CLOSE_CURSOR_LIMIT_MS = 1000;
 
 export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTransaction {
@@ -82,8 +82,11 @@ export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTran
         yield* batch;
       }
     } finally {
-      this.#openCursors.delete(cursor);
-      await this.#inTurn(() => cursor.close({ timeoutMS: CLOSE_CURSOR_LIMIT_MS }));
+      // No limit here: while the transaction can go on, its next request must wait for the server's answer. If the transaction has ended, the cursor is closed already.
+      await this.#inTurn(() => {
+        this.#openCursors.delete(cursor);
+        return cursor.close();
+      });
     }
   }
 
