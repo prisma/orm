@@ -175,15 +175,18 @@ describe('the steps of mongo-bytes-reads-plain-bytes-only', {
     const { orm } = connect();
     const deviceId = new UUID(ada);
 
-    const both = await orm.users
-      .where(
-        MongoFieldFilter.in('deviceId', [
-          new MongoParamRef(deviceId),
-          new MongoParamRef(deviceId.buffer),
-        ]),
-      )
-      .all();
-    expect(both.map(({ name }) => name)).toEqual(['four', 'zero']);
+    const both = orm.users.where(
+      MongoFieldFilter.in('deviceId', [
+        new MongoParamRef(deviceId),
+        new MongoParamRef(deviceId.buffer),
+      ]),
+    );
+    expect((await both.all()).map(({ name }) => name)).toEqual(['four', 'zero']);
+
+    await orm.users.create({ name: 'new', deviceId });
+    const byUuid = await users.find({ deviceId: new UUID(ada) }).toArray();
+    expect(byUuid.map(({ name }) => name)).toEqual(['four', 'new']);
+    expect((await both.all()).map(({ name }) => name)).toEqual(['four', 'zero', 'new']);
 
     const bytes = Buffer.from(new UUID(LEGACY_UUID).buffer);
     for (const [start, end] of [

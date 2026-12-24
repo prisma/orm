@@ -446,7 +446,7 @@ function refuseBinarySubtype(codecId: string, wire: Binary): never {
   if (isUuidBinary(wire)) {
     return binaryDecodeFailed(
       codecId,
-      `wire value is a UUID, binary data of subtype 4, and a Uint8Array would lose the subtype. Declare the field Uuid, after rewriting any plain bytes the field also holds. ${LEAVE_OUT_ON_PRISMA_6} ${UUID_GUIDE}`,
+      `wire value is a UUID, binary data of subtype 4, and a Uint8Array would lose the subtype. Declare the field Uuid, after rewriting any plain bytes the field also holds. If you cannot rewrite those, declare it Bson, which reads both; an _id cannot be Bson. ${LEAVE_OUT_ON_PRISMA_6} ${UUID_GUIDE}`,
       subtype,
     );
   }
@@ -520,7 +520,7 @@ export function uuidDecode(codecId: string, wire: Binary): string {
 function notAUuid(wire: Binary): string {
   switch (wire.sub_type) {
     case Binary.SUBTYPE_DEFAULT:
-      return `was written as plain binary data, subtype 0, and a UUID is subtype 4. If the bytes are a UUID, rewrite the stored value as one; if they are not, declare the field Bytes. ${UUID_GUIDE}`;
+      return `was written as plain binary data, subtype 0, and a UUID is subtype 4. If the bytes are a UUID, rewrite the stored value as one, or declare the field Bson, which reads both; an _id cannot be Bson. If they are not, declare the field Bytes. ${UUID_GUIDE}`;
     case Binary.SUBTYPE_UUID_OLD:
       return `is a UUID in the old form, subtype 3. Drivers wrote its bytes in different orders, so which UUID it is cannot be known. Rewrite the stored value as subtype 4, reading the bytes in the order of the driver that wrote them. ${UUID_GUIDE}`;
     case Binary.SUBTYPE_UUID:

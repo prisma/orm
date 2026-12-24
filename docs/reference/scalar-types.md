@@ -137,15 +137,31 @@ for await (const { _id, deviceId } of documents) {
 await client.close();
 ```
 
-- Stop the programs that use the field first: they neither read nor find the new values.
+- Stop the programs that use the field first: they neither read nor find the new values. If you can't, see [below](#if-the-programs-cant-be-stopped).
 - Rewrite every field that refers to it, or that it refers to, as well: an `include` finds nothing when the two sides hold different forms.
 - Make a backup first. The rewrite can't be undone, because nothing records which values were text or plain bytes.
-- The database user needs the right to bypass document validation, which the role `dbAdmin` has and `readWrite` doesn't.
+- The database user needs `readWrite`, and also `dbAdmin`, for the right to bypass document validation.
 - Compare some of the plain values with UUIDs you know first: any 16 bytes, such as a hash, become a UUID.
 
 A `String` field can also stay as it is. To make it, or a `Bson` field, `Uuid`, rewrite the values, declare the type, and plan with `prisma migration plan --convert User.deviceId`. The values are already right, so delete the `dataTransform` from the new `migration.ts`, run the file, then `prisma db migrate`. `--convert` is refused for a field inside an embedded document: leave it out there, and ignore the warning `MIGRATION.DOCUMENTS_NOT_REWRITTEN`. The migration stops if a value is still text. It doesn't notice plain bytes, because the validator accepts any binary data, so run the query above first, against each database.
 
 **Subtype 3** is the older form of a UUID, whose byte order depends on the driver that wrote it. The instructions of `mongo-uuids.mjs` say how to find out the order and convert the values. MongoDB's documentation has [an example of each order](https://www.mongodb.com/docs/languages/python/pymongo-driver/current/data-formats/uuid/).
+
+#### If the programs can't be stopped
+
+Declare the field `Bson` instead, and leave the values as they are. It reads every form as the driver's `Binary`, and a filter asks for each:
+
+```ts
+import { UUID } from '@prisma/orm-mongo/bson';
+import { MongoFieldFilter } from '@prisma/orm-mongo/query-ast/execution';
+import { MongoParamRef } from '@prisma/orm-mongo/value';
+
+const uuid = new UUID('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11');
+const forms = [uuid, uuid.buffer].map((form) => new MongoParamRef(form)); // a UUID, and plain bytes
+await db.orm.users.where(MongoFieldFilter.in('deviceId', forms)).first();
+```
+
+Write `uuid`, so that other programs find it, but `uuid.buffer`, plain bytes, as long as an old version of your application with a `Bytes` field runs. A unique index takes the two forms for two values, so look for both before you insert. An `include` finds only documents that hold the same form on both sides. An `_id` can't be `Bson`: read documents with such an `_id` with `db.raw`.
 
 ### Values through the Mongo ORM
 

@@ -98,9 +98,9 @@ It exits with 1 and says why. Values that are no UUID, such as other text, stay 
 
 ### Leave the field as it is
 
-This is for values that are no UUIDs, for programs that can't be stopped, and for a byte order that nobody knows. Declare the field `Bson`, emit, migrate and deploy. It reads every subtype as the driver's `Binary`, and writes it back unchanged. Code that used the `Uint8Array` now calls `.value()` on it.
+This is for values that are no UUIDs, for programs that can't be stopped, and for a byte order that nobody knows. Declare the field `Bson`, emit and migrate. It reads every subtype as the driver's `Binary`, and writes it back unchanged. Code that used the `Uint8Array` now calls `.value()` on it.
 
-Prisma goes on writing what it writes today, plain bytes. A filter has to ask for every form that `count` shows:
+Deploy a version whose filters ask for every form that `count` shows. It still writes plain bytes, because an old version that is still running finds nothing else:
 
 ```ts
 import { Binary, UUID } from '@prisma/orm-mongo/bson';
@@ -124,7 +124,10 @@ const forms = [new Binary(bytes, 3), bytes];
 
 For Java, reverse `[0, 8]` and `[8, 16]`. Without knowing the order, you can't look up a document by the text of its UUID, only by bytes read from a stored value.
 
-An `_id` can't be `Bson`. Read documents with such an `_id` with `db.raw`.
+- **If another program looks for UUIDs,** change the write to `uuid` once no old version runs. It doesn't find the documents with plain bytes.
+- **A unique index** takes the two forms for two values. Look for both before you insert.
+- **An `include`** finds only documents that hold the same form on both sides. Otherwise load the related documents with a filter like the one above.
+- **An `_id`** can't be `Bson`. Read documents with such an `_id` with `db.raw`.
 
 ### The contract comes from a Prisma 6 schema
 
