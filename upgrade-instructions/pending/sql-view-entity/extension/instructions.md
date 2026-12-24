@@ -37,6 +37,8 @@ function columnsOf(storage: SqlTableOrViewModelStorage) {
 
 A view is never written: don't offer writes for such a model, and don't plan changes to the view.
 
+If your extension contributes collection methods, `methodsFor(model)` is also called for a model read from a view. Its `model.table` then has the view's columns, and no primary key, index, unique constraint or foreign key. A method that names an index has none to offer there; one that reads a field works as on a table.
+
 ## `entity-kind-view-taken`
 
 Prisma now reads what a contract has under `entries.view` as database views. If your extension contributes an entity kind named `view`, the TypeScript builder refuses to attach one with `CONTRACT.ENTITY_KIND_INVALID`, a contract serializer that you create with the kind refuses it with `CONTRACT.PACK_CONTRIBUTION_INVALID`, and a contract that already has such an entity fails validation when it is read.
