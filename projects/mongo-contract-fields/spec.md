@@ -235,7 +235,7 @@ Every new emit writes the key; it may be absent when read. Absent means the file
 1. Upgrade the whole team together. 8.0.1-ea.0 refuses the new files.
 2. **A project with migrations:** `contract emit`, `migration plan`, `db migrate` on each database. The migration goes from the old hash to the new one. It may change validators, under the decisions above, and create and replace indexes, by the implied-indexes project, which ships in the same release. Where a schema has neither, it has no operations. The two projects write one text that lists both, so that a team can tell from it every operation its plan shows.
 3. **A project that uses only `db update`:** `contract emit`, `db update`.
-4. **A project still on a Prisma 6 schema:** `contract emit` and `db sign`, *before* moving the schema to Prisma 8. The saved copy may be stale, and this replaces it with one that has the fields.
+4. **A project still on a Prisma 6 schema, without migrations:** `contract emit` and `db sign`, *before* moving the schema to Prisma 8. The saved copy may be stale, and this replaces it with one that has the fields. Signing does not look at documents, so if a stored name or type in the schema changed since the last signature, the team first checks that the documents follow it. A project that has migrations takes step 2, whatever its schema is written in: `db sign` would leave its database at a contract no migration ends at.
 5. `db verify` fails until step 2, 3 or 4 has run on that database. Prisma's own collections are a contract space with a committed history and get a second migration with no operations, which those commands apply.
 6. The first plan on a collection Prisma does not manage may warn about a change made long ago, because it compares with a stale copy.
 
