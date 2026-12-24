@@ -49,7 +49,7 @@ A filter gives no error, before or after the upgrade: a `Bytes` field doesn't fi
 `rewrite` changes 16-byte values of subtype 0, and text that is a UUID, to UUIDs of subtype 4. Ask the user first, and tell them this:
 
 - **It can't be undone.** Nothing records which values were plain bytes. Make a backup of the collection, for example with `mongodump`, or have the user confirm that there is one.
-- **Any 16 bytes are a valid UUID.** If the values are something else, such as a hash, the result is a wrong UUID, without an error. The same happens when they are copies of UUIDs that a C# or Java program stored in its own byte order; see "The field holds subtype 3". A sign of both is that `count` finds few with a valid UUID version.
+- **Any 16 bytes are a valid UUID.** If the values are something else, such as a hash, the result is a wrong UUID, without an error. The same happens when they are copies of UUIDs that a C# or Java program stored in its own byte order; see "The field holds subtype 3". The sign of both is any value that `count` finds without a valid UUID version and variant, even one: of random UUIDs in C# order, about half have them by chance. `rewrite` refuses such a field until you name the byte order. If the values really are UUIDs in the usual order, only without a standard version, name `--byte-order python`.
 - **Other programs that use the field** have to read a UUID of subtype 4.
 - **The database user needs the right to bypass document validation**, which the role `dbAdmin` has and `readWrite` doesn't.
 
@@ -138,7 +138,7 @@ Rewrite only when all of this holds:
 
 - **One driver wrote every value,** of subtype 3 and of subtype 0. The script can't tell. Ask the user which programs wrote the field, and in which language.
 - **The UUIDs printed for each subtype match ones the user knows,** for example from a log of the application that wrote them.
-- **Nearly all have a valid version and variant.** If clearly fewer have, the order is wrong, or there was more than one.
+- **All have a valid version and variant.** Any that doesn't is a sign that the order is wrong, that there was more than one, or that the value is no UUID. About half can pass by chance in a wrong order. Go on only if the user knows that these programs made UUIDs without a standard version.
 
 If one doesn't hold, or the user isn't sure, leave the field `Bson`: a wrong order gives wrong UUIDs without an error.
 

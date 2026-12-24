@@ -5,7 +5,7 @@
  *   node mongo-uuids.mjs count   <collection> <path>
  *   node mongo-uuids.mjs rewrite <collection> <path>
  *
- * Older drivers wrote a UUID's bytes in an order of their own, as subtype 3, and copies of those bytes have the same order. For such a field add --byte-order python, csharp or java, which is used for every value of subtype 0 and 3.
+ * Older drivers wrote a UUID's bytes in an order of their own, as subtype 3, and copies of those bytes have the same order. For such a field add --byte-order python, csharp or java, which is used for every value of subtype 0 and 3. Without it, `rewrite` refuses a field that holds subtype 3, or plain bytes that give a UUID without a valid version and variant.
  *
  * Reads the database from DATABASE_URL, which must name it: mongodb://host/database. Run it in the folder of a package that has `mongodb` installed. <path> uses stored names, with dots into embedded documents: `deviceId`, `device.serial`. Lists on the way are searched. `rewrite` changes one document at a time, and nothing but UUIDs. It cannot be undone. The script exits with 1 when it left something as it was, or found no value.
  */
@@ -86,7 +86,7 @@ function formsOf(uuid) {
   return [uuid, new Binary(bytes, 0), new Binary(bytes, 3), uuid.toString()];
 }
 
-/** Whether a UUID has a version and variant that are in use. Bytes read in a wrong order mostly give one that has not. */
+/** Whether a UUID has a version and variant that are in use. Bytes that are something else, or in another order, may have them by chance: about half of the random UUIDs a C# driver wrote do. So one that has not is the sign. */
 const looksStandard = (uuid) => /^.{14}[1-8].{4}[89ab]/.test(uuid.toString());
 
 function changesOf(document) {
@@ -266,6 +266,7 @@ try {
       );
       for (const uuid of examples) console.log(`  ${uuid}`);
     }
+    const invalid = converted[0] === undefined ? 0 : converted[0].total - converted[0].standard;
     if (duplicates.size > 0) {
       console.log(
         'The field is unique, and these UUIDs are stored in two documents, in different forms. Nothing was rewritten. Decide which document to keep:',
@@ -275,6 +276,11 @@ try {
     } else if (mode === 'rewrite' && converted[3] !== undefined && flag === undefined) {
       console.log(
         'Nothing was rewritten. The field holds the old form of a UUID, subtype 3, and the plain bytes in it may be copies in the same byte order. Say which driver wrote them all with --byte-order.',
+      );
+      process.exitCode = 1;
+    } else if (mode === 'rewrite' && invalid > 0 && flag === undefined) {
+      console.log(
+        `Nothing was rewritten. ${invalid} of ${converted[0].total} plain values would give a UUID without a valid version and variant. They may be in the byte order of an older driver, or no UUIDs. When you know which driver wrote them all, name it with --byte-order. When they are UUIDs in the usual order, that is --byte-order python.`,
       );
       process.exitCode = 1;
     } else if (mode === 'rewrite') {

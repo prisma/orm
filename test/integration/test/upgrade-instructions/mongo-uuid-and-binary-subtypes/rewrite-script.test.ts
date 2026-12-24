@@ -97,6 +97,30 @@ describe('the script mongo-uuids.mjs', {
     },
   );
 
+  it('plain bytes that give no valid UUID are not rewritten until the byte order is named', async () => {
+    const { run, mongoDb } = project();
+    const users = mongoDb.collection('users');
+    const withoutVersion = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
+    await users.insertMany([
+      { deviceId: plain(ada) },
+      { deviceId: plain(LEGACY_BYTES.java) },
+      { deviceId: plain(withoutVersion) },
+    ]);
+    const before = await users.find().toArray();
+
+    expect(run('rewrite users deviceId', 1).at(-1)).toContain(
+      'Nothing was rewritten. 2 of 3 plain values would give a UUID without a valid version',
+    );
+    expect(await users.find().toArray()).toEqual(before);
+
+    expect(run('rewrite users deviceId --byte-order python')).toContain('Rewrote 3 documents.');
+    expect((await users.find().toArray()).map(({ deviceId }) => String(deviceId))).toEqual([
+      ada,
+      LEGACY_BYTES.java,
+      withoutVersion,
+    ]);
+  });
+
   it('a wrong byte order shows in how many UUIDs have a valid version and variant', async () => {
     const { run, mongoDb } = project();
     await mongoDb.collection('users').insertOne({ deviceId: plain(ada) });
