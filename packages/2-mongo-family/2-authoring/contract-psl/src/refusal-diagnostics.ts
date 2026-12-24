@@ -549,7 +549,7 @@ export function refusalDiagnostic(
     case 'embeddedModelNotOwned':
     case 'embeddedModelContainsItself':
     case 'embeddedModelIsVariant':
-    case 'embedRelationSharedWithBase':
+    case 'embedRelationOnVariant':
     case 'collectionSettingWithoutCollection':
     case 'collectionSettingTwice':
     case 'generatorUnknown':

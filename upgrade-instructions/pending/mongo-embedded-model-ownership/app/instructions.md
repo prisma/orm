@@ -2,7 +2,7 @@
 changes:
   - id: mongo-embedded-model-ownership
     summary: |
-      A MongoDB TypeScript contract is refused when it embeds a model that does not belong to the model embedding it. A relation written without `{ from, to }`, such as `comments: rel.hasMany('Comment')` on `Post`, embeds its target. `Comment` must now have `owner: 'Post'` and no `collection`, may not be a variant, and may not contain itself. A variant may no longer embed a model through a relation that has the name of a relation of its base. `contract emit` fails with `CONTRACT.RELATION_INVALID` or `CONTRACT.NAME_DUPLICATE`. Contracts already emitted, and databases, keep working.
+      A MongoDB TypeScript contract is refused when it embeds a model that does not belong to the model embedding it. A relation written without `{ from, to }`, such as `comments: rel.hasMany('Comment')` on `Post`, embeds its target. `Comment` must now have `owner: 'Post'` and no `collection`, may not be a variant, and may not contain itself. A variant may no longer embed a model at all. `contract emit` fails with `CONTRACT.RELATION_INVALID`. Contracts already emitted, and databases, keep working.
     detection:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
       matches:
@@ -16,7 +16,7 @@ This applies only to a MongoDB contract written in TypeScript. A Prisma schema c
 Each error names the relation. Find out what the documents hold under it, then choose:
 
 - **The embedded model has no `owner` and no `collection`.** Add the model that embeds it: `model('Comment', { owner: 'Post', ... })`. The storage hash stays the same, so the database needs no migration.
-- **The documents hold only an id, and the relation was meant to refer to another collection.** Give the relation the fields it joins on: `posts: rel.hasMany('Post', { from: '_id', to: 'authorId' })`.
+- **The relation was meant to refer to another collection.** The documents then hold nothing under its name, or only an id. Give the relation the fields it joins on, one of which holds the other document's id: `posts: rel.hasMany('Post', { from: '_id', to: 'authorId' })`.
 - **The documents hold a copy of a model that has a collection, or several models embed the same one.** Replace the relation with a value object field. For `author: rel.hasOne('User')` on `Post`:
 
   ```ts
@@ -41,10 +41,10 @@ Each error names the relation. Find out what the documents hold under it, then c
   ```
 
 - **The embedded model is a variant.** Embed a value object with the fields the documents hold, or a separate model with `owner`.
-- **A variant's relation has the name of a relation of its base.** Give it another name. Until now the collection's validator described only the base's relation, so MongoDB refused documents that fit the variant's.
+- **A variant embeds a model.** The ORM never read or wrote this data: rows left it out without an error. If every document of the base may hold it, move the relation, with its `storageRelations` entry, to the base, and set `owner` to the base. Otherwise replace it with a value object field on the variant. If the base stores something under the same name, give the relation or field another name and stored name; the validator described only the base's data there, so the documents hold none of the variant's.
 
-List each new value object under `valueObjects` in the contract. If the relation had an entry in `storageRelations`, remove the entry and give the new field that stored name: `.mongo({ field: '<stored name>' })`. Keep the value object fields `.optional()`, because documents written without the embedded data do not have them.
+List each new value object under `valueObjects` in the contract. If the relation had an entry in `storageRelations`, remove the entry and give the new field that stored name: `.mongo({ field: '<stored name>' })`. The fields inside a value object cannot have a stored name. If a field of the embedded model has one, such as `text: field.scalar(type.String()).mongo({ field: 't' })`, name the value object's field `t`, as the documents do, and change the code that uses `text`. Keep the field that holds the value object `.optional()`, because documents written without the embedded data do not have them.
 
 Queries read a value object differently. The ORM client returns the fields of an embedded model as the MongoDB driver gives them, such as an `ObjectId` object, and those of a value object as the types the contract declares, such as an id as a string. Update code that uses these values. Inside a value object that contains itself, the nested levels are still returned as the driver gives them.
 
-A value object or a renamed relation changes the collection's validator, so plan and apply a migration: `prisma migration plan`, then `prisma db migrate`, or `prisma db update`. The new validator also checks the fields of a nested object that the old one accepted as any object. If existing documents do not fit, the migration stops before it changes the validator and says which ones.
+A value object, or a relation moved to the base, changes the collection's validator, so plan and apply a migration: `prisma migration plan`, then `prisma db migrate`, or `prisma db update`. The new validator also checks the fields of a nested object that the old one accepted as any object. If existing documents do not fit, the migration stops before it changes the validator and says which ones.

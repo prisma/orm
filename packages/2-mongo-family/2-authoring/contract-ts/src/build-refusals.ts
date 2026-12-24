@@ -128,6 +128,7 @@ export type BuildRefusal = NonExhaustive<
       readonly kind: 'embeddedModelContainsItself';
       readonly key: RelationKey;
       readonly embeddedModel: string;
+      readonly collection: string | undefined;
     }
   | {
       readonly kind: 'embeddedModelIsVariant';
@@ -135,14 +136,13 @@ export type BuildRefusal = NonExhaustive<
       readonly embeddedModel: string;
       readonly baseModel: string;
     }
-  /** A variant's embed relation with the name of a relation of its base, or stored under a name its base uses. */
+  /** An embed relation of a variant: the ORM reads and writes only the embedded models of the base. */
   | {
-      readonly kind: 'embedRelationSharedWithBase';
+      readonly kind: 'embedRelationOnVariant';
       readonly key: RelationKey;
-      readonly storedName: string;
+      readonly embeddedModel: string;
       readonly baseModel: string;
-      /** The base's field or relation that has the name. */
-      readonly baseMember: { readonly kind: 'field' | 'relation'; readonly name: string };
+      readonly storedName: string;
     }
   | {
       readonly kind: 'collectionSettingWithoutCollection';
