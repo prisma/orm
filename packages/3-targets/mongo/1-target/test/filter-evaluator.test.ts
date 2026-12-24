@@ -7,7 +7,7 @@ import {
 } from '@internal/mongo-query-ast/control';
 import { MongoAggLiteral } from '@internal/mongo-query-ast/execution';
 import { isStructuredError } from '@internal/utils/structured-error';
-import { Decimal128, Long, Timestamp } from 'bson';
+import { Decimal128, Double, Long, MaxKey, MinKey, Timestamp } from 'bson';
 import { describe, expect, it } from 'vitest';
 import { FilterEvaluator } from '../src/core/migrations/filter-evaluator';
 
@@ -115,8 +115,8 @@ describe('FilterEvaluator', () => {
       expect(evaluate(MongoFieldFilter.eq('missing', 'value'), { other: 'x' })).toBe(false);
     });
 
-    it('rejects missing field against null', () => {
-      expect(evaluate(MongoFieldFilter.eq('missing', null), { other: 'x' })).toBe(false);
+    it('matches a missing field against null', () => {
+      expect(evaluate(MongoFieldFilter.eq('missing', null), { other: 'x' })).toBe(true);
     });
   });
 
@@ -313,8 +313,8 @@ describe('FilterEvaluator', () => {
       expect(evaluate(MongoFieldFilter.eq('data', {}), { data: {} })).toBe(true);
     });
 
-    it('distinguishes undefined from null', () => {
-      expect(evaluate(MongoFieldFilter.eq('value', null), { value: undefined })).toBe(false);
+    it('takes undefined for a missing field, which equals null', () => {
+      expect(evaluate(MongoFieldFilter.eq('value', null), { value: undefined })).toBe(true);
     });
   });
 
@@ -358,7 +358,69 @@ describe('FilterEvaluator', () => {
     });
   });
 
+  describe('null at the path a.b, as MongoDB 8 answers it', () => {
+    const equal = [
+      {},
+      { a: null },
+      { a: 4 },
+      { a: {} },
+      { a: { b: null } },
+      { a: [{ b: 1 }, {}] },
+      { a: [{ b: null }] },
+      { a: [{ c: 1 }] },
+    ];
+    const other = [
+      { a: { b: 1 } },
+      { a: [] },
+      { a: [4] },
+      { a: [null] },
+      { a: [{ b: 1 }] },
+      { a: [[{ b: null }]] },
+      { a: [new Date(0)] },
+    ];
+    const matching = (op: string, value: unknown) =>
+      [...equal, ...other].filter((doc) => evaluate(comparing('a.b', op, value), doc));
+
+    it.each([
+      ['$eq', null],
+      ['$in', [null]],
+      ['$gte', null],
+      ['$lte', null],
+    ])('%s holds for a null and for a missing field', (op, value) => {
+      expect(matching(op, value)).toEqual(equal);
+    });
+
+    it('$ne holds for the others', () => {
+      expect(matching('$ne', null)).toEqual(other);
+    });
+
+    it.each(['$gt', '$lt'])('%s holds for none', (op) => {
+      expect(matching(op, null)).toEqual([]);
+    });
+
+    it('holds for a field missing two levels down', () => {
+      expect(evaluate(MongoFieldFilter.eq('a.b.c', null), { a: [{}] })).toBe(true);
+    });
+  });
+
   describe('unsupported operations', () => {
+    it.each<readonly [name: string, value: unknown]>([
+      ['MinKey', new MinKey()],
+      ['MaxKey', new MaxKey()],
+      ['a document', { a: 1 }],
+      ['an array', [1]],
+      ['a regular expression', /a/],
+      ['NaN', Number.NaN],
+      ['a Double NaN', new Double(Number.NaN)],
+    ])('throws for an ordering comparison with %s', (_name, value) => {
+      for (const op of ['$gt', '$gte', '$lt', '$lte']) {
+        expect(() => evaluate(comparing('a', op, value), {})).toThrow(
+          `Unsupported filter operator in migration check: ${op} with a value other than`,
+        );
+      }
+      expect(() => evaluate(comparing('a', '$eq', value), {})).not.toThrow();
+    });
+
     it('throws for MongoExprFilter', () => {
       const expr = MongoExprFilter.of(new MongoAggLiteral(1));
       expect(() => evaluate(expr, {})).toThrow(/not supported/i);

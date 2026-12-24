@@ -188,6 +188,6 @@ export function mongoshText(value: unknown, options?: { readonly stored?: boolea
 }
 
 /** A value JSON cannot hold, as the TypeScript that builds it, such as `new ObjectId("…")`, or `undefined` for a value JSON holds and for a document or an array. */
-export function typescriptText(value: unknown): string | undefined {
+export function typescriptScalarText(value: unknown): string | undefined {
   return scalarText(value, 'typescript');
 }

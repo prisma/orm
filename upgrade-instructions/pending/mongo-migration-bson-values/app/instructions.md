@@ -12,7 +12,7 @@ changes:
 
 ## `mongo-migration-bson-values`
 
-This applies to a project with MongoDB migrations (`migration.ts` imports from `@prisma/orm-mongo/…`). Only the last point under *Code that now stops*, about field names, applies to every MongoDB project.
+This applies to a project with MongoDB migrations (`migration.ts` imports from `@prisma/orm-mongo/…`). Only the last point under *Code that now stops*, about field names, applies to every MongoDB project, and there a match on a name such as `$date` counts only when it is the stored name of a field in a MongoDB contract.
 
 Below, "8.0.1" stands for that release (`8.0.1-ea.0` for the MongoDB packages) and the release candidates before it, which lost the values in the same way.
 
@@ -59,7 +59,7 @@ Ask the user which databases the project has. For each, run `prisma migration st
 - **Every database shows the migration as pending.** Repair it as in group 1. First ask the user whether `db migrate` ever stopped part way in this migration: on MongoDB, the operations before the failure then stay applied, with the wrong value. If it did, look at that database's data as in steps 1 and 2 below, and correct it before `db migrate` runs the repaired migration there.
 - **A database has applied it.** Leave its files as they are, and do not run its `migration.ts` again: that would write another hash, and `prisma migration status` would no longer show the migration as applied. Then:
   1. Look at the database for the effects above: documents a filter should have selected and did not, a data transform that was skipped, a validator or an index that differs from `migration.ts`, objects, `{}` or `null` where a value belongs, and, for `undefined` in a filter, documents changed or deleted that should not have been.
-  2. Tell the user what you found, and agree on a correction before you change any data. It goes in a new migration. If the contract has not changed, the Prisma 8 skill says how to write one, in its migrations reference under *Author a migration by hand*. If a migration that is still pending there stops on the wrong data, for example with `MIGRATION.PRECHECK_FAILED`, a new migration after it cannot run: put the correction first in that pending migration instead.
+  2. Tell the user what you found, and agree on a correction before you change any data. It goes in a new migration. If the contract has not changed, the Prisma 8 skill says how to write one, in its migrations reference under *Author a migration by hand*. If a migration that is still pending there stops on the wrong data, for example with `MIGRATION.PRECHECK_FAILED`, a new migration after it cannot run. If no database has applied that pending migration, put the correction first in it. If one has, do not change it: stop, and ask the user how to correct this database.
   3. The migration has the same effect on a database that has not applied it yet, such as a new environment. For a filter or an update that is nothing while the collection is empty. A validator or an index is wrong there too. On a database that holds data, tell the user before `db migrate` runs there, above all when the migration has `undefined` in a filter.
 
 If the `migration.json` or `ops.json` of an applied group 2 migration is damaged, restore it from version control, also where an error message offers to run `migration.ts`.
@@ -74,7 +74,7 @@ A write made with that builder, such as `updateMany`, is still refused by `db mi
 
 Running a `migration.ts` now refuses, with `MIGRATION.INVALID_OPERATION_ENTRY`, a value that MongoDB cannot store or that would not mean what it says. Change such a value only in a migration that no database has applied; leave an applied one as it is.
 
-- **`undefined`, also as the `filter` of a factory such as `unsetField`, a function, or an instance of a class that is not a BSON type.** Write the value the key should have. In an update you can leave the key out instead; in a filter that would select more documents.
+- **`undefined`, also as the `filter` of a factory such as `unsetField`, a function, or an instance of a class that is not a BSON type.** Write the value the key should have. In an update you can leave the key out instead; in a filter that would select more documents. If a factory's `filter` was `undefined` to mean every document, leave `filter` out, or pass `{}`.
 - **A regular expression with a flag other than `i`, `m` and `s`.** Only these mean the same in MongoDB. Write it without the flag, `/é/` for `/é/u`, and check that the pattern still matches what it should.
 - **Extended JSON written by hand,** such as `{ $oid: '…' }` or `{ $date: '…' }`. In an update, 8.0.1 stored it as a subdocument. Write `new ObjectId('…')` or `new Date('…')`. The classes are exported from `@prisma/orm-mongo/bson`.
 - **An operation assembled by hand, or changed after a factory such as `createIndex` returned it, that holds a BSON value.** Pass it to `encodeBsonValues`, exported with the factories from `@prisma/orm-mongo/migration` and `@prisma/orm-mongo/target/migration`: `encodeBsonValues({ ...createIndex(…), postcheck: [myCheck] })`.
