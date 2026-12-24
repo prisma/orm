@@ -1,4 +1,8 @@
-import { docsUrlFor, type StructuredError, structuredError } from '@internal/utils/structured-error';
+import {
+  docsUrlFor,
+  type StructuredError,
+  structuredError,
+} from '@internal/utils/structured-error';
 
 const STANDALONE_REFUSAL_CODE = 20;
 const STANDALONE_REFUSAL_MESSAGE = 'Transaction numbers are only allowed on a replica set';

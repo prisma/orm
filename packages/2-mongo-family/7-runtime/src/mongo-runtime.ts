@@ -561,9 +561,7 @@ class MongoRuntimeImpl
     }
   }
 
-  async #runTransaction<R>(
-    fn: (tx: MongoRuntimeTransactionContext) => PromiseLike<R>,
-  ): Promise<R> {
+  async #runTransaction<R>(fn: (tx: MongoRuntimeTransactionContext) => PromiseLike<R>): Promise<R> {
     const activity = await startTransactionActivity<MongoMiddlewareContext>({
       middleware: this.middleware,
       context: { ...this.#contextFields, scope: 'transaction' },

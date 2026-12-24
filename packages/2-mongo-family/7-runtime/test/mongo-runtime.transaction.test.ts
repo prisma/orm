@@ -130,14 +130,20 @@ describe('MongoRuntime.transaction', () => {
   });
 
   it('refuses a statement whose middleware is still running when the callback returns', async () => {
-    const hookStarted = Promise.withResolvers<void>();
-    const hook = Promise.withResolvers<void>();
+    let finishHook = () => {};
+    const hookFinished = new Promise<void>((resolve) => {
+      finishHook = resolve;
+    });
+    let reportStart = () => {};
+    const hookStarted = new Promise<void>((resolve) => {
+      reportStart = resolve;
+    });
     const { runtime, calls } = setUp({
       middleware: {
         name: 'slow',
         beforeEncode: () => {
-          hookStarted.resolve();
-          return hook.promise;
+          reportStart();
+          return hookFinished;
         },
       },
     });
@@ -145,9 +151,9 @@ describe('MongoRuntime.transaction', () => {
     await runtime.transaction(async (tx) => {
       statement = tx.execute(createPlan());
       statement.catch(() => undefined);
-      await hookStarted.promise;
+      await hookStarted;
     });
-    hook.resolve();
+    finishHook();
 
     await expect(statement).rejects.toMatchObject({ code: 'RUNTIME.TRANSACTION_CLOSED' });
     expect(calls).toEqual(['begin', 'commit']);

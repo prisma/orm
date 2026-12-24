@@ -20,7 +20,8 @@ export type MongoRuntimeDriver = RuntimeDriverInstance<'mongo', 'mongo'> &
 type DisconnectedState = 'unbound' | 'closed';
 
 const notConnectedMessages: Record<DisconnectedState, string> = {
-  unbound: 'Mongo driver not connected. Call connect(binding) before execute, run or beginTransaction.',
+  unbound:
+    'Mongo driver not connected. Call connect(binding) before execute, run or beginTransaction.',
   closed: 'Mongo driver is closed. Call connect(binding) to reconnect.',
 };
 

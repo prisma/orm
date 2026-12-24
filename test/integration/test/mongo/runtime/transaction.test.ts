@@ -25,7 +25,10 @@ const seedProducts = (count: number) =>
 
 const rawProducts = () => observed.db.raw.collection('products');
 const insertProduct = (sku: number) => rawProducts().insertOne({ sku, stock: 0 }).build();
-const addStock = (sku: number) => rawProducts().updateOne({ sku }, { $inc: { stock: 1 } }).build();
+const addStock = (sku: number) =>
+  rawProducts()
+    .updateOne({ sku }, { $inc: { stock: 1 } })
+    .build();
 const allProducts = () =>
   rawProducts()
     .aggregate<{ sku: number; stock: number }>([{ $sort: { sku: 1 } }])
@@ -155,7 +158,14 @@ describe('runtime.transaction', { timeout: timeouts.spinUpMongoMemoryServer }, (
 describe('a caught failure', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
   it.each([
     ['a duplicate key', () => insertProduct(1), 11000],
-    ['an unknown stage', () => rawProducts().aggregate([{ $nope: 1 }]).build(), 40324],
+    [
+      'an unknown stage',
+      () =>
+        rawProducts()
+          .aggregate([{ $nope: 1 }])
+          .build(),
+      40324,
+    ],
   ])('stores nothing after %s', async (_name, failing, code) => {
     const outcome = await observed.runtime
       .transaction(async (tx) => {
@@ -202,24 +212,20 @@ describe('a caught failure', { timeout: timeouts.spinUpMongoMemoryServer }, () =
 describe('a result that cannot be read', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
   it('leaves the transaction open when a returned document does not decode', async () => {
     const { db, runtime } = observed;
-    const bySku = db.query
-      .from('products')
-      .match((f) => f.sku.eq(1))
-      .build();
+    const notJson = new Date(0);
 
     await runtime.transaction(async (tx) => {
       await tx.query(
-        rawProducts()
-          .updateOne({ sku: 1 }, { $set: { stock: 'not a number' } })
-          .build(),
+        db.raw.collection('movements').insertOne({ sku: 1, details: notJson }).build(),
       );
-      await expect(tx.query(bySku).toArray()).rejects.toMatchObject({
+      await expect(tx.query(db.query.from('movements').build()).toArray()).rejects.toMatchObject({
         code: 'RUNTIME.DECODE_FAILED',
       });
-      await tx.execute(addStock(2));
+      await tx.execute(addStock(1));
     });
 
-    expect([await stock(1), await stock(2)]).toEqual(['not a number', 1]);
+    expect(await movements().countDocuments()).toBe(1);
+    expect(await stock(1)).toBe(1);
   });
 
   it('leaves the transaction open when a middleware hook throws after the statement', async () => {
@@ -346,13 +352,16 @@ describe('running a transaction again', { timeout: timeouts.spinUpMongoMemorySer
 
   it('completes both in the documented loop', async () => {
     const { runtime } = observed;
-    const bothRead = Promise.withResolvers<void>();
+    let reportBothRead = () => {};
+    const bothRead = new Promise<void>((resolve) => {
+      reportBothRead = resolve;
+    });
     let readers = 0;
     const move = () =>
       runInLoop(runtime, async (tx) => {
         await tx.query(allProducts());
-        if (++readers === 2) bothRead.resolve();
-        await bothRead.promise;
+        if (++readers === 2) reportBothRead();
+        await bothRead;
         await tx.execute(addStock(1));
       });
 

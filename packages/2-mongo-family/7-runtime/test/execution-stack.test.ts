@@ -39,6 +39,7 @@ function driverDescriptor() {
       [Symbol.asyncIterator]: () => ({ next: async () => ({ done: true, value: undefined }) }),
     }),
     run: async () => undefined,
+    beginTransaction: () => Promise.reject(new Error('the stack begins no transaction')),
     close: async () => undefined,
   };
   const create = vi.fn(() => instance);

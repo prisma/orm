@@ -53,8 +53,10 @@ const insert = (k: unknown) => new InsertOneWireCommand('items', { k });
 const increment = (k: unknown) => new UpdateOneWireCommand('items', { k }, { $inc: { n: 1 } });
 const readAll = () => new AggregateWireCommand('items', [{ $sort: { k: 1 } }]);
 const unknownStage = () => new AggregateWireCommand('items', [{ $nope: 1 }]);
-const seed = (count: number) =>
-  items.insertMany(Array.from({ length: count }, (_, k) => ({ k, n: 0 })));
+async function seed(count: number) {
+  await items.insertMany(Array.from({ length: count }, (_, k) => ({ k, n: 0 })));
+  observed.sent.length = 0;
+}
 
 describe('requests in one transaction', () => {
   it('sends ten first statements one after another, in the order they arrive', async () => {
@@ -63,9 +65,13 @@ describe('requests in one transaction', () => {
     await Promise.all(Array.from({ length: 10 }, (_, k) => run(transaction, insert(k))));
     await transaction.commit();
 
-    expect(await items.find().sort({ $natural: 1 }).map(({ k }) => k).toArray()).toEqual([
-      0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
-    ]);
+    expect(
+      await items
+        .find()
+        .sort({ $natural: 1 })
+        .map(({ k }) => k)
+        .toArray(),
+    ).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
   });
 
   it('completes a write inside a loop over a stream of several batches', async () => {

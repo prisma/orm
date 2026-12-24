@@ -1,11 +1,5 @@
 import type { MongoTransaction } from '@internal/mongo-lowering';
-import {
-  type AbstractCursor,
-  BSON,
-  type ClientSession,
-  type Db,
-  type Document,
-} from 'mongodb';
+import { type AbstractCursor, BSON, type ClientSession, type Db, type Document } from 'mongodb';
 import { MongoDmlQueryable, type SessionOption } from './mongo-dml-queryable';
 import {
   endedByServerError,

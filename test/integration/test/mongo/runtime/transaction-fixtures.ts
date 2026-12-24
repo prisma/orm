@@ -23,6 +23,7 @@ export const contract = defineContract({
       fields: {
         _id: field.scalar(type.ObjectId()),
         sku: field.scalar(type.Int32()),
+        details: field.scalar(type.Json()),
       },
     }),
   },

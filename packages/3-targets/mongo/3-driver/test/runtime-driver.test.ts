@@ -62,7 +62,8 @@ describe('the Mongo runtime driver descriptor', () => {
     expect(driver).toMatchObject({ familyId: 'mongo', targetId: 'mongo' });
     await expect(collect(driver.execute(countAll('things')))).rejects.toMatchObject({
       code: 'DRIVER.NOT_CONNECTED',
-      message: 'Mongo driver not connected. Call connect(binding) before execute, run or beginTransaction.',
+      message:
+        'Mongo driver not connected. Call connect(binding) before execute, run or beginTransaction.',
     });
     await expect(driver.run(new DropCollectionWireCommand('things'))).rejects.toMatchObject({
       code: 'DRIVER.NOT_CONNECTED',
