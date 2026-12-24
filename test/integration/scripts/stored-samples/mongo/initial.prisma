@@ -62,6 +62,7 @@ model Event {
   @@discriminator(type)
   @@index([userId, sort(timestamp, Desc)])
   @@index([timestamp], expireAfterSeconds: 7776000)
+  @@index([userId], filter: "{\"timestamp\": {\"$gte\": {\"$date\": \"2020-01-01T00:00:00Z\"}}}")
   @@map("events")
 }
 
