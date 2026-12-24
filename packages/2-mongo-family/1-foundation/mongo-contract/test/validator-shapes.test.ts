@@ -114,12 +114,12 @@ describe('validatorDocumentShapesOf, a base field with a one-value enum', () => 
       })),
     };
 
-    expect(
-      validatorDocumentShapesOf(withRegion).map(({ discriminator }) => discriminator),
-    ).toEqual([
-      { field: 'type', value: 'bug' },
-      { field: 'type', value: 'feature' },
-    ]);
+    expect(validatorDocumentShapesOf(withRegion).map(({ discriminator }) => discriminator)).toEqual(
+      [
+        { field: 'type', value: 'bug' },
+        { field: 'type', value: 'feature' },
+      ],
+    );
   });
 });
 

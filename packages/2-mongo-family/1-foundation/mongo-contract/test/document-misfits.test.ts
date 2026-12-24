@@ -76,7 +76,10 @@ describe('documentMisfitsOf', () => {
     });
 
     expect(
-      problemsOf({ age: new Double(1.5), status: 'gone', legacy: Long.fromNumber(1), 'a.b': 'x' }, schema),
+      problemsOf(
+        { age: new Double(1.5), status: 'gone', legacy: Long.fromNumber(1), 'a.b': 'x' },
+        schema,
+      ),
     ).toEqual([
       [
         { ...at('a.b'), kind: 'unreadableName' },

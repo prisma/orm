@@ -160,8 +160,7 @@ export function documentMisfitsOf(
   const selected = shapes.filter(({ discriminator }) => {
     const stored = discriminator === undefined ? undefined : document.get(discriminator.field);
     return (
-      stored !== undefined &&
-      canonicalize(stored.value) === canonicalize(discriminator?.value)
+      stored !== undefined && canonicalize(stored.value) === canonicalize(discriminator?.value)
     );
   });
   const candidates = (selected.length > 0 ? selected : shapes).map((shape) => ({

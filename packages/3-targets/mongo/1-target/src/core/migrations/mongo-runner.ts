@@ -107,10 +107,7 @@ import {
   RELEASE_CANDIDATE_COLLECTION_NAME,
 } from '../prisma-collections';
 import { FilterEvaluator } from './filter-evaluator';
-import {
-  type RemoveStoredValueOptions,
-  unrewritableFieldNameReason,
-} from './migration-factories';
+import { type RemoveStoredValueOptions, unrewritableFieldNameReason } from './migration-factories';
 import {
   type ApplyProgress,
   type CopyCounts,
@@ -963,9 +960,7 @@ function problemText(problem: DocumentProblem): string {
 
 /** The sentences that say why a document does not fit: one, or one for each kind of document it is as near to. */
 function misfitSentences(misfits: readonly DocumentMisfit[]): readonly string[] {
-  const texts = misfits.map(({ problems }) =>
-    joinedList([...new Set(problems.map(problemText))]),
-  );
+  const texts = misfits.map(({ problems }) => joinedList([...new Set(problems.map(problemText))]));
   const [only, ...others] = texts;
   if (only === undefined) return [];
   if (others.length === 0) return [`That document ${only}.`];
@@ -1427,10 +1422,7 @@ function lacksKeyAt(value: unknown, steps: readonly JsonPathStep[]): boolean {
  * what the document shown breaks is named: the fields and nested keys it lacks, and the fields it
  * holds whose accepted values change.
  */
-function touchedSentence(
-  touched: TouchedFields,
-  shown: StoredDocument,
-): string {
+function touchedSentence(touched: TouchedFields, shown: StoredDocument): string {
   const lacking = touched.requires.filter((name) => {
     const key = touched.keys.get(name);
     return key === undefined
@@ -2961,7 +2953,9 @@ export class MongoMigrationRunner {
       touched.requires.map(async (field): Promise<readonly (readonly [string, number])[]> => {
         const filter = lackingFilter(field);
         if (filter === undefined) return [];
-        const variants = touched.requiredIn.get(field)?.map((each) => ({ [each.field]: each.value }));
+        const variants = touched.requiredIn
+          .get(field)
+          ?.map((each) => ({ [each.field]: each.value }));
         const counted = await this.firstRow({
           ...source,
           command: new RawAggregateCommand(collection, [
