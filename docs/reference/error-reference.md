@@ -2027,6 +2027,10 @@ A `migration check` finding, carried as an `error` diagnostic on a completed run
 
 A `migration check` finding, carried as an `error` diagnostic on a completed run that exits `4`: a migration has identical source and target hashes and declares no data invariant, a true no-op self-edge. Add a data operation if it was meant to carry one, or delete the migration.
 
+### MIGRATION.CHECK_OPS_OUT_OF_DATE
+
+A `migration check` finding, carried as an `error` diagnostic on a completed run that exits `4`: a migration's `migration.ts` has changed since its `ops.json` was written from it, so `db migrate` would run the earlier operations. It is reported whether or not a database has applied the migration, for the whole project and for `migration check <migration>`. What counts as a change, what is not seen and what to do are the same as for `MIGRATION.OPS_OUT_OF_DATE`.
+
 ### MIGRATION.CHECK_ORPHAN_SPACE_DIR
 
 A `migration check` finding, carried as an `error` diagnostic on a completed run that exits `4`: a contract-space directory exists under `migrations/` but no declared extension claims it. When the directory holds `refs/head.json`, `prisma contract emit` wrote it for an extension the project no longer lists in `extensions`, or for one still listed whose package no longer keeps its own migrations: run `prisma contract emit` to delete it, and commit the deletion. For an extension no longer listed, adding it back is the other remedy. Any other directory is not one of Prisma's folders; Prisma treats every folder under `migrations/` as belonging to an extension, so move it out of `migrations/`.
@@ -2463,6 +2467,21 @@ A `migration.ts` passes an operation an option in the form an earlier version wr
 ### MIGRATION.OPERATION_UNSUPPORTED
 
 A Mongo migration check uses a filter feature the check evaluator does not support: an unsupported filter operator, or an aggregation-expression filter. Payload: `operator`.
+
+### MIGRATION.OPS_OUT_OF_DATE
+
+`db migrate`, `db migrate --dry-run` and the control API's `migrate` refuse a migration they would apply when its `migration.ts` has changed since its `ops.json` was written from it. `ops.json` is what runs, so an edit to the operations would not. The migrations to apply are checked before any of them runs. A migration the database has already applied is not checked.
+
+When Prisma writes `ops.json`, it also writes `ops.source.json`, which holds the text of `migration.ts` at that moment. Commit it with the rest of the folder. The two texts are parsed and compared, and neither is run. Formatting, comments, and the order and grouping of imports don't count as a change; everything else does, also a refactoring that leaves the operations as they are. An edit to a file that `migration.ts` imports is not seen, and a migration without an `ops.source.json`, as releases before this check wrote it, is not compared.
+
+What to do depends on whether a deployed database has already passed the migration:
+
+- **None has.** Run `node <migration dir>/migration.ts`, which writes `ops.json` again, commit the folder, and deploy again.
+- **One may have.** Run `node <migration dir>/migration.ts --dry-run`, which writes nothing. If it prints the `migrationHash` that is in `migration.json`, the operations are the same: run the file without `--dry-run` and commit. Otherwise that database would never get the change, so it usually belongs in a new migration. The Prisma 8 skill's section "`ops.json` is out of date" (`references/deployed-migrations.md`) separates the cases, and has the command that writes the earlier text back into `migration.ts`.
+
+If the edit has to stay and `ops.json` holds the right operations, for example after an upgrade renamed an import, delete `ops.source.json` and commit that. Prisma then has nothing to compare, and runs `ops.json`.
+
+When the migration comes with an installed package, install a version of the package whose `ops.json` is up to date, or report it to the package's author. Payload: `directory`.
 
 ### MIGRATION.ORIGIN_SNAPSHOT_UNREADABLE
 

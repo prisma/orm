@@ -1,5 +1,7 @@
 # ADR 192 — ops.json is the migration contract
 
+**Amended by** [ADR 355](ADR%20355%20-%20A%20migration%20whose%20source%20changed%20after%20its%20ops.json%20was%20written%20is%20refused.md): the check for an out-of-date `ops.json` compares the text of `migration.ts` with a stored copy. This record first asked for it by importing `migration.ts`, which runs project code when a database is migrated.
+
 ## At a glance
 
 A MongoDB migration directory on disk looks like this:
@@ -9,16 +11,17 @@ migrations/
   2025-06-12T0930_backfill-status/
     migration.json          # manifest: from/to hashes, migrationId
     ops.json                # the operations — precheck, execute, postcheck as JSON
+    ops.source.json         # the migration.ts that ops.json was written from
     migration.ts            # authoring surface — TypeScript the developer edits
     contract.json           # destination contract snapshot
     contract.d.ts
 ```
 
-When a developer runs `migrate`, the runner reads `migration.json` and `ops.json`. It never loads `migration.ts`. The TypeScript file is a development tool — a convenient way to author operations using typed builders and query APIs. It produces `ops.json` when evaluated (either by running the file directly or via `migration emit` / inline from `migration plan`). Once emitted, the JSON is the artifact that gets attested, hash-verified, and replayed.
+When a developer runs `migrate`, the runner reads `migration.json` and `ops.json`. It never runs `migration.ts`. The TypeScript file is a development tool — a convenient way to author operations using typed builders and query APIs. It produces `ops.json` when evaluated (either by running the file directly or via `migration emit` / inline from `migration plan`). Once emitted, the JSON is the artifact that gets attested, hash-verified, and replayed.
 
 ## Decision
 
-`ops.json` + `migration.json` are the migration contract. `migration.ts` is authoring sugar that emits `ops.json`; it is never loaded at apply time.
+`ops.json` + `migration.json` are the migration contract. `migration.ts` is authoring sugar that emits `ops.json`; it is never run at apply time.
 
 The `migrationId` in `migration.json` is a content-addressed hash computed over the *stripped* manifest metadata plus `ops.json` — `fromContract`, `toContract`, and `hints` are excluded so the identity reflects what the migration does to storage, not the shape of the contract objects at planning time (see [ADR 199 — Storage-only migration identity](ADR%20199%20-%20Storage-only%20migration%20identity.md); manifest layout in [ADR 028](ADR%20028%20-%20Migration%20Structure%20&%20Operations.md), [ADR 169](ADR%20169%20-%20On-disk%20migration%20persistence.md)). Editing `ops.json` changes the `migrationId`. Editing `migration.ts` in a way that doesn't change the emitted ops — reformatting, adding comments, renaming local variables — does not.
 
@@ -57,11 +60,11 @@ Today's symmetric realization of this invariant lives on the Mongo side (`packag
 
 1. **The on-disk artifacts are internally consistent.** Recompute `migrationId` from the on-disk manifest + `ops.json` (`verifyMigrationBundle`) and compare against the stored `migrationId`. If they diverge, the artifacts have been tampered with or corrupted; refuse to apply. This check needs nothing beyond the JSON and reuses the same `computeMigrationId` invoked at emit time ([ADR 199](ADR%20199%20-%20Storage-only%20migration%20identity.md)).
 
-2. **The on-disk artifacts are not stale relative to `migration.ts`.** If `migration.ts` is present in the migration directory, dynamic-import it — the `Migration.run` guard does not fire because the module is not the main module ([ADR 196](ADR%20196%20-%20In-process%20emit%20for%20class-flow%20targets.md)) — instantiate the default-exported `Migration` subclass, read `instance.operations`, and serialize them to compute a candidate `ops.json` and `migrationId`. Compare the candidate `migrationId` against the on-disk `migrationId`. If they diverge, the developer edited `migration.ts` after the last emit and forgot to re-emit; refuse to apply with a clear "ops.json is out of date — re-run `migration plan` or `./migration.ts`" error.
+2. **The on-disk artifacts are not stale relative to `migration.ts`.** Every emit also writes `ops.source.json`, which holds the text of the `migration.ts` that `ops.json` was written from. If `migration.ts` differs from that text in more than formatting, the developer edited it after the last emit and forgot to re-emit; refuse to apply with `MIGRATION.OPS_OUT_OF_DATE`. Both are read as text and neither is run. [ADR 355](ADR%20355%20-%20A%20migration%20whose%20source%20changed%20after%20its%20ops.json%20was%20written%20is%20refused.md) says what counts as a change and when the check passes for want of evidence.
 
 This split is what makes `ops.json` trustworthy as the contract while keeping `migration.ts` as a self-emitting authoring surface. Step (1) defends against post-emit tampering or transport corruption. Step (2) defends against emit drift — a developer who tweaked the TypeScript without regenerating the JSON. Both checks are framework-owned (target-agnostic) because they operate on `MigrationManifest` and `MigrationOps` shapes that are themselves family-agnostic.
 
-Step (2) relies on the emit pipeline being deterministic: instantiating the class and serializing `instance.operations` must produce byte-identical artifacts whether driven directly by the developer's shebang, by `migration plan`'s inline emit, or by the verifier's import path ([ADR 196](ADR%20196%20-%20In-process%20emit%20for%20class-flow%20targets.md)). If the pipeline left any field unset (e.g. failed to compute and persist `migrationId`), the freshly computed hash would never match the on-disk hash and the staleness check would always trigger.
+An earlier form of step (2) imported `migration.ts` at apply time and compared the operations it built. It is replaced because it broke the four properties under Why: it ran project code against the deployed environment, needed a TypeScript toolchain there, and gave a result that depended on the installed packages.
 
 ### migration.ts is development-only
 
@@ -71,7 +74,7 @@ The developer's workflow is: scaffold the package with `migration plan` (which w
 
 ### Identity tracks output, not source
 
-Because `migrationId` is computed from the manifest and `ops.json`, two `migration.ts` files with different source code that emit identical ops produce the same `migrationId`. Refactoring the authoring file — extracting helpers, changing variable names, upgrading builder APIs — doesn't invalidate an already-attested migration as long as the emitted ops are unchanged.
+Because `migrationId` is computed from the manifest and `ops.json`, two `migration.ts` files with different source code that emit identical ops produce the same `migrationId`. Refactoring the authoring file — extracting helpers, changing variable names, upgrading builder APIs — doesn't invalidate an already-attested migration as long as the emitted ops are unchanged. The file has to be run once more after such an edit, because `migrate` cannot tell a refactoring from a changed operation without running it ([ADR 355](ADR%20355%20-%20A%20migration%20whose%20source%20changed%20after%20its%20ops.json%20was%20written%20is%20refused.md)); the `migrationId` stays the same.
 
 ### Op schema includes routing-layer fields
 
@@ -117,3 +120,4 @@ The codec-resolution refactor in [ADR 212](ADR%20212%20-%20AST-bound%20codec%20r
 - [ADR 188 — MongoDB migration operation model](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md)
 - [ADR 199 — Storage-only migration identity](ADR%20199%20-%20Storage-only%20migration%20identity.md)
 - [ADR 208 — Invariant-aware migration routing](ADR%20208%20-%20Invariant-aware%20migration%20routing.md)
+- [ADR 355 — A migration whose source changed after its ops.json was written is refused](ADR%20355%20-%20A%20migration%20whose%20source%20changed%20after%20its%20ops.json%20was%20written%20is%20refused.md)

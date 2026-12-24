@@ -109,7 +109,7 @@ The straightforward alternative is to fork a child process, run `node migration.
 
 ### Shebang execution and CLI emit produce identical artifacts
 
-Because both paths share the same `computeMigrationId` and write the same on-disk shape, an author who edits `migration.ts` and runs `./migration.ts` to test a change gets exactly the artifacts a fresh `migration plan` would produce. No "draft" intermediate state exists — `migrationId: null` never reaches disk through either path. This is what makes apply-time verification ([ADR 192](ADR%20192%20-%20ops.json%20is%20the%20migration%20contract.md)) trustworthy: re-emitting in-memory and comparing against on-disk `ops.json` is meaningful precisely because both paths converge on the same bytes.
+Because both paths share the same `computeMigrationId` and write the same on-disk shape, an author who edits `migration.ts` and runs `./migration.ts` to test a change gets exactly the artifacts a fresh `migration plan` would produce. No "draft" intermediate state exists — `migrationId: null` never reaches disk through either path. Every emit also writes `ops.source.json`, the text of the `migration.ts` it ran, and apply-time verification compares that text with the file instead of emitting again ([ADR 355](ADR%20355%20-%20A%20migration%20whose%20source%20changed%20after%20its%20ops.json%20was%20written%20is%20refused.md)).
 
 ### `migration emit` is a vestigial command
 

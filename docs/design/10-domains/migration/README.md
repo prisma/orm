@@ -200,7 +200,8 @@ Grouped by sub-area so the relationships are visible. Some terms appear in more 
 - **Migration directory name** — the conventional user-facing identifier for a migration: `<YYYYMMDDTHHMM>_<sanitized-slug>` (UTC, minute precision). Created at planning time from `--name <slug>`. The timestamp prefix is **convention**, not invariant — the directory name is user-controlled. Uniqueness within the app contract space is enforced at planning time (collisions are rejected); ambiguity at resolution time (e.g. a hex-named directory colliding with a hash prefix) produces an explicit error.
 - **`migration.json`** / **Manifest** — the migration's metadata file. Records `from`, `to`, `migrationHash`, `providedInvariants`, `labels`, `createdAt`, and the (non-identity) `fromContract` / `toContract` snapshots.
 - **`ops.json`** — the migration's op list in post-lowering form. *The migration contract* — what the runner trusts and replays. Never compiled, never `eval`'d at execution time.
-- **`migration.ts`** — authoring surface (TypeScript). The file the developer edits. Self-emits `ops.json` + `migration.json` when run directly. Never loaded by `migrate` at execution time.
+- **`migration.ts`** — authoring surface (TypeScript). The file the developer edits. Self-emits `ops.json` + `migration.json` + `ops.source.json` when run directly. Never run by `migrate`, which only compares its text.
+- **`ops.source.json`** — generated beside `ops.json`: the text of the `migration.ts` it was written from. It shows whether `ops.json` is still up to date. Not an input of execution, and not part of the migration's identity.
 - **Start contract** / **End contract** — bookend snapshots of the contracts at the migration's `from` and `to` storage hashes. Author-time conveniences; not part of identity.
 - **Migration edge** — the graph-theoretic view of a migration: a directed edge from the `from`-contract to the `to`-contract. **Used only when speaking about the migration graph** (path-finding, reachability, drift taxonomy). Never as bare "edge". In all other contexts, "migration" is the right word.
 - **Operation** — a single declarative step inside a migration. Carries an envelope (precheck / execute / postcheck) and an `operationClass` (`widening`, `destructive`, `data`).
@@ -286,7 +287,7 @@ Grouped by intent.
 Two verbs along two axes — *what's being verified* (live DB / migration artifact) and *whether the verb touches the database*. Each verb has a distinct name because each answers a structurally different question; reusing `verify` for both would force users to read the qualifier every time.
 
 - **`db verify`** — *"does the live DB currently satisfy its contract?"* Compares contract signature + live schema against the contract; reports drift kinds. Live, read-only.
-- **`migration check [<m>]`** — *"are these migration artifacts internally consistent?"* With a migration argument: recomputes that migration's hashes, validates its `ops.json`/manifest match, confirms its on-disk shape is complete. With no argument: a holistic check over the whole graph — every migration self-consistent; every edge's recorded `from` and `to` hashes line up with neighbouring contracts; no orphan nodes; no dangling refs. Offline, read-only. A hash-level artifact check: whether applying a migration physically produces the recorded schema is enforced at apply time, not here.
+- **`migration check [<m>]`** — *"are these migration artifacts internally consistent?"* With a migration argument: recomputes that migration's hashes, validates its `ops.json`/manifest match, confirms its on-disk shape is complete, and compares `migration.ts` with the text `ops.json` was written from. With no argument: a holistic check over the whole graph — every migration self-consistent; every edge's recorded `from` and `to` hashes line up with neighbouring contracts; no orphan nodes; no dangling refs. Offline, read-only. It reads files and runs none of them: whether applying a migration physically produces the recorded schema is enforced at apply time, not here.
 
 There is deliberately no core sandbox-execution verb. An earlier draft proposed `migration preflight <m>` — executing a migration against a shadow database to preview its behaviour — and it was rejected as a core verb: diffing is fully offline against on-disk contract snapshots, and the CLI never provisions a shadow database. Preflight is instead a hook a database extension may provide (Prisma Postgres will), and the CLI exposes it only when one is configured. The core's behavioural guarantee lives at apply time, where the runner enforces each operation's pre/post invariants and the destination hash.
 
@@ -313,7 +314,7 @@ These are the questions the CLI must let an agent or a developer ask, and the ve
 - *"What path will be taken to reach `<ref>`?"* → `migration status --to <ref>`
 - *"What does this branch promise that mainline doesn't?"* → `migration graph` + `ref list` (PR-review tooling can diff the ref pointers)
 - *"What's the graph shape?"* → `migration graph`
-- *"Is the graph well-formed?"* → `migration check` (no argument: graph-wide). *"Is this one migration well-formed?"* → `migration check <m>`. Recomputes hashes, checks manifest ↔ `ops.json` consistency, validates edges/refs. Read-only, offline. Distinct from `db verify` (checks the live DB against its contract).
+- *"Is the graph well-formed?"* → `migration check` (no argument: graph-wide). *"Is this one migration well-formed?"* → `migration check <m>`. Recomputes hashes, checks manifest ↔ `ops.json` consistency and that `ops.json` is up to date with `migration.ts`, validates edges/refs. Read-only, offline. Distinct from `db verify` (checks the live DB against its contract).
 
 ---
 
@@ -356,7 +357,7 @@ Phrased as questions the agent (or developer / db admin) needs to be able to ask
 
 - *What does this migration do?* — ops + checks + invariants + bookend hashes.
 - *Is this package internally consistent?* — `migrationHash` of `(manifest, ops)` matches the stored one.
-- *Has the `ops.json` drifted from `migration.ts`?* — re-emit comparison.
+- *Has the `ops.json` drifted from `migration.ts`?* — `migration.ts` against its text in `ops.source.json`, as syntax, running neither. `migrate` refuses a drifted migration it would apply, and `migration check` reports it ([ADR 355](../../../architecture%20docs/adrs/ADR%20355%20-%20A%20migration%20whose%20source%20changed%20after%20its%20ops.json%20was%20written%20is%20refused.md)). An edit to a helper that `migration.ts` imports is not seen.
 
 ### About the diff between branches (for PR review / CI)
 

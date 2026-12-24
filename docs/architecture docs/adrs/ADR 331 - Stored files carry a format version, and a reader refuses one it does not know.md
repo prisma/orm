@@ -80,6 +80,7 @@ Git treats a repository's format version this way: it refuses to work in a repos
 | A contract snapshot | A copy of a contract under `migrations/snapshots/<storage hash>/`, kept so that the contract a migration starts from and the one it ends at can be read later |
 | `migration.json` | Its version also covers the `ops.json` beside it, which holds the migration's operations: the two files are one migration, and `ops.json` is a bare array with nowhere to put a field |
 | A ref file | A file under `refs/` that gives a contract a name |
+| `ops.source.json` | The text of the `migration.ts` that the `ops.json` beside it was written from. Rules 2 and 3 do not hold for it: a reader treats a higher version as an absent file and ignores a field it does not know. A stored file is exempt only if a reader that ignores it runs exactly the same operations ([ADR 355](ADR%20355%20-%20A%20migration%20whose%20source%20changed%20after%20its%20ops.json%20was%20written%20is%20refused.md)) |
 
 Two records Prisma keeps in the database get no format version: the contract signature, which says which contract the database matches, and the ledger, which lists the migrations applied to it. They are not files.
 
