@@ -103,6 +103,30 @@ export type BuildRefusal = NonExhaustive<
       readonly baseModel: string;
       readonly differences: readonly RestatedFieldDifference[];
     }
+  /** A member stored under a name that another member of the same documents has, at least one of them an embed relation. */
+  | {
+      readonly kind: 'storedNameSharedWithEmbed';
+      readonly key: FieldKey | RelationKey;
+      readonly storedName: string;
+      readonly other: FieldKey | RelationKey;
+    }
+  /** A variant's field stored as `_id`, of another type than the ObjectId MongoDB adds, while its base stores nothing as `_id`. */
+  | {
+      readonly kind: 'documentIdOnVariant';
+      readonly key: FieldKey;
+      readonly baseModel: string;
+    }
+  | {
+      readonly kind: 'embeddedListAsDocumentId';
+      readonly key: RelationKey;
+      readonly embeddedModel: string;
+    }
+  | {
+      readonly kind: 'valueObjectAsDocumentId';
+      readonly key: FieldKey;
+      readonly valueObject: string;
+      readonly problem: NonExhaustive<'optional' | 'list'>;
+    }
   | { readonly kind: 'valueObjectFieldStoredName'; readonly key: FieldKey }
   | {
       readonly kind: 'relationLocalFieldUnknown';

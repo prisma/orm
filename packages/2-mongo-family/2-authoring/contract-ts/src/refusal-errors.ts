@@ -13,6 +13,7 @@ import type {
 } from './build-refusals';
 import { contractError } from './contract-errors';
 import { modelOwnershipError } from './model-ownership-errors';
+import { storedMemberError } from './stored-member-errors';
 
 const LIST_THE_CODEC_PACK =
   'List the pack that provides the codec in `extensions` in defineContract.';
@@ -313,6 +314,11 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
           },
         },
       );
+    case 'storedNameSharedWithEmbed':
+    case 'documentIdOnVariant':
+    case 'embeddedListAsDocumentId':
+    case 'valueObjectAsDocumentId':
+      return storedMemberError(refusal);
     case 'valueObjectFieldStoredName':
       return contractError(
         'CONTRACT.ARGUMENT_INVALID',

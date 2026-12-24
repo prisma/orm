@@ -13,6 +13,7 @@ import {
   ownStoredNamesOf,
   unsupportedStoredNameReason,
 } from './stored-names';
+import { documentShapeErrors } from './validate-document-shapes';
 import { type ValidatorShape, validatorRootShapesOf } from './validator-shapes';
 
 function bsonTypesOf(schema: object): readonly string[] {
@@ -250,6 +251,7 @@ export function validateMongoStorage(contract: MongoContract): void {
     }
   }
   if (fieldStorageComplete) errors.push(...documentIdErrors(contract));
+  errors.push(...documentShapeErrors(contract, fieldStorageComplete));
 
   if (errors.length > 0) {
     throw structuredError(

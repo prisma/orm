@@ -201,7 +201,7 @@ function withoutWrittenDefaults(value: unknown): unknown {
 }
 
 describe('the saved version 1 contracts behind the MongoDB hash tests', () => {
-  it.each(['mongo', 'mongo-many-constructs'])(
+  it.each(['mongo', 'mongo-many-constructs', 'mongo-every-collection-listed'])(
     'reads %s.json, and prints it back with the same content',
     (name) => {
       const saved: unknown = JSON.parse(

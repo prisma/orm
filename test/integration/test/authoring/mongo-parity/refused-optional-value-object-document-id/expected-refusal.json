@@ -1,0 +1,13 @@
+{
+  "ts": {
+    "code": "CONTRACT.COLLECTION_INVALID",
+    "message": "Model \"Total\" field \"key\" is optional and is stored as \"_id\", but every document has an _id. Remove .optional(), or give the field another stored name."
+  },
+  "psl": [
+    {
+      "code": "PSL_MONGO_ID_INVALID",
+      "message": "Field \"Total.key\" is stored as \"_id\", but every document has an _id. Remove the \"?\", or give the field another stored name with @map.",
+      "spanText": "key Key? @map(\"_id\")"
+    }
+  ]
+}

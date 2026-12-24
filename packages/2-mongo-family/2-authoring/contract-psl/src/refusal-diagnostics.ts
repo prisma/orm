@@ -318,6 +318,22 @@ export function refusalDiagnostic(
         'PSL_DUPLICATE_STORED_NAME',
         `Fields "${refusal.baseModel}.${refusal.baseField}" and "${refusal.key.owner.name}.${refusal.key.field}" are both stored as "${refusal.storedName}", and a variant's documents hold its base's fields too. Give each field its own stored name with @map.`,
       );
+    case 'documentIdOnVariant': {
+      const { key, baseModel } = refusal;
+      return atField(
+        fieldSiteOf(sites, key),
+        'PSL_MONGO_ID_INVALID',
+        `Field "${key.owner.name}.${key.field}" is stored as "_id", but base model "${baseModel}" declares no _id, so the collection's documents have the ObjectId that MongoDB adds. Declare the field on "${baseModel}" and remove it from "${key.owner.name}".`,
+      );
+    }
+    case 'valueObjectAsDocumentId': {
+      const { key, problem } = refusal;
+      return atField(
+        fieldSiteOf(sites, key),
+        'PSL_MONGO_ID_INVALID',
+        `Field "${key.owner.name}.${key.field}" is stored as "_id", ${problem === 'list' ? 'but MongoDB does not allow a list there. Remove the "[]"' : 'but every document has an _id. Remove the "?"'}, or give the field another stored name with @map.`,
+      );
+    }
     case 'valueObjectFieldStoredName': {
       const field = fieldSiteOf(sites, refusal.key);
       const site = field.map ?? { source: field.source, span: field.symbol.span };
@@ -554,6 +570,8 @@ export function refusalDiagnostic(
     case 'embeddedModelContainsItself':
     case 'embeddedModelIsVariant':
     case 'embedRelationOnVariant':
+    case 'storedNameSharedWithEmbed':
+    case 'embeddedListAsDocumentId':
     case 'collectionSettingWithoutCollection':
     case 'collectionSettingTwice':
     case 'generatorUnknown':

@@ -4,6 +4,7 @@ import type { CodecLookupWithDescriptors, TypeLookups } from '@internal/framewor
 import { assembleGeneratorFunctions } from '@internal/framework-components/components';
 import {
   buildMongoStorage,
+  collectionDocumentShapesOf,
   deriveCollectionValidators,
   type MongoContract,
   type MongoContractRefusal,
@@ -23,6 +24,7 @@ import { checkModelOwnership } from './build-model-ownership';
 import { buildModels, buildRoots, buildValueObjects, refuseUnsupportedNames } from './build-models';
 import { decidePolymorphism, inheritVariantCollections } from './build-polymorphism';
 import { type BuildRefusal, type BuildWarning, validatorRefusalKey } from './build-refusals';
+import { checkStoredMembers } from './build-stored-members';
 import type { ContractDefinition } from './contract-definition';
 import { ownEntry } from './own-keys';
 
@@ -76,6 +78,7 @@ export function buildMongoContractFromDefinition(
     refusals,
   });
   checkModelOwnership(models, refusals);
+  checkStoredMembers(models, refusals);
   const builtModels = buildModels({ models, variantValues, namespaceId, refusals });
   const builtValueObjects = buildValueObjects(definition.valueObjects, namespaceId, refusals);
   checkFields({
@@ -134,12 +137,17 @@ export function buildMongoContractFromDefinition(
         controlPolicies,
       })
     : {};
+  const documentShapes = collectionDocumentShapesOf(builtModels);
   const storage = buildMongoStorage({
     namespaceId,
     collections: Object.fromEntries(
       Object.entries(collections).map(([name, collection]) => [
         name,
-        { ...collection, ...ifDefined('validator', ownEntry(validators, name)) },
+        {
+          ...collection,
+          documentShapes: ownEntry(documentShapes, name) ?? [],
+          ...ifDefined('validator', ownEntry(validators, name)),
+        },
       ]),
     ),
     valueSets: storageValueSets,

@@ -199,7 +199,7 @@ function withoutRestatedFields(document: MongoDocumentShape): MongoDocumentShape
 }
 
 /**
- * The shapes of the documents each collection holds, keyed by collection name, in the form storage will record: one entry per kind of root document, whatever the collection's control policy. Two root models stored alike give one entry, and the order of models and variants does not matter. A collection that stores no root model is absent.
+ * The shapes of the documents each collection holds, keyed by collection name, in the form storage records: one entry per kind of root document, whatever the collection's control policy. Two root models stored alike give one entry, and the order of models and variants does not matter. A collection that stores no root model is absent.
  *
  * Throws an `InvariantError` for a model embedded inside itself. The contract builder refuses one, so only a contract stored by 8.0.1 can hold it.
  */

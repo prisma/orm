@@ -1,0 +1,13 @@
+{
+  "ts": {
+    "code": "CONTRACT.COLLECTION_INVALID",
+    "message": "Variant model \"Bug\" field \"code\" is stored as \"_id\", but its base \"Task\" declares no _id, so the collection's documents have the ObjectId that MongoDB adds. Declare the field on \"Task\" and remove it from \"Bug\"."
+  },
+  "psl": [
+    {
+      "code": "PSL_MONGO_ID_INVALID",
+      "message": "Field \"Bug.code\" is stored as \"_id\", but base model \"Task\" declares no _id, so the collection's documents have the ObjectId that MongoDB adds. Declare the field on \"Task\" and remove it from \"Bug\".",
+      "spanText": "code String @map(\"_id\")"
+    }
+  ]
+}

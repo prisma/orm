@@ -1,0 +1,14 @@
+// use prisma-8
+
+model Task {
+  type String
+
+  @@discriminator(type)
+  @@map("tasks")
+}
+
+model Bug {
+  code String @map("_id")
+
+  @@base(Task, "bug")
+}

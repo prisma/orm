@@ -117,7 +117,8 @@ The value must be an object, or for a list an array of objects. Each required me
 **Why a change is normally an operation.** The storage hash identifies a database state. Two different hashes are two different database states, so the migration between them is expected to do something to the database. On a target that derives enforcement, a change to a value object or to the discriminator values is a change to a check or a validator, which is an operation. This holds on Postgres, for its derived checks, and on MongoDB, for its collection validators. It does not hold in every case, and the known cases with no operations are:
 
 - every value object change and every discriminator value change on a target with no check renderer, which today are SQLite and MySQL;
-- on Postgres, a change to a member's codec or type parameters that keeps the JSON type the check reads, such as `pg/text@1` to `pg/varchar@1`: the check expression, and so its name, stay the same.
+- on Postgres, a change to a member's codec or type parameters that keeps the JSON type the check reads, such as `pg/text@1` to `pg/varchar@1`: the check expression, and so its name, stay the same;
+- on MongoDB, a change of a field's codec that keeps its BSON type, such as `BigInt` to `BigInt(as: number)`: a collection's `documentShapes` records the codec ([ADR 360](ADR%20360%20-%20A%20MongoDB%20contract%20lists%20the%20documents%20each%20collection%20holds.md)), and its validator only the BSON type, which stays the same. Any change to a stored field of a collection that has no validator is another such case.
 
 The system handles these rather than refusing them: `migration plan` writes the package with no operations and reports it, naming the storage entities that changed, and `db migrate` applies it by moving the contract signature to the new hash.
 
