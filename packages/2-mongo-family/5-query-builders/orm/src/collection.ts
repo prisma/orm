@@ -1118,7 +1118,7 @@ export class MongoCollectionImpl<
         `Cannot ${method} ${model}: its callback returned ${operators.length} operations on ${field} (${operators.join(', ')})`,
         {
           why: 'One MongoDB update takes one operation per field.',
-          fix: `Return one operation on ${field} with the combined result, such as inc(3) for inc(1) and inc(2), or set with the whole list. Otherwise send a second update, which is a separate write.`,
+          fix: `Return one operation on ${field} with the combined result, such as inc(3) for inc(1) and inc(2), or set with the whole list. Otherwise call updateFirst once for each operation, and create when the first call returns null.`,
           meta: { problem: 'repeated-field-operation', model, method, field, operators },
         },
       );

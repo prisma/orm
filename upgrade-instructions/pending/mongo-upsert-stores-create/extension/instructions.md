@@ -8,6 +8,9 @@ changes:
       matches:
         - 'findOneAndUpdate'
         - '\$setOnInsert'
+        - '\bcommand\??\.update\b'
+        - '\bintercept\b'
+        - '\bonRow\b'
         - 'activityEnded'
         - 'beforeEncode'
 ---
@@ -20,3 +23,5 @@ This applies to middleware that runs on MongoDB. The code still compiles. The OR
 - **`params.entries()` holds the values of the filter, of `create` and of `update`**, also for a field that `create` and `update` both set. An entry has a `value`, a `codecId` and the `ref` that `replaceValue` takes, and does not say which field or which of the three it belongs to. A change that depends on the value or the codec alone, such as encrypting every value of one codec, has to be made to every entry that matches, not only to the first. A change meant for one field, or for written values only, cannot be made this way: a filter that holds the same value would change too, and the `upsert` could match another document.
 - **A filter that names `_id` has an extra condition**, `_prisma_upsert_inserting: null`, unless `update` changes nothing. The `$addFields` stage then also has an entry for that field, `'$$REMOVE'`, which is not a `$cond`. The condition and that entry are both part of how `upsert` tells an insert from an update: leave both in place. The field is never stored or returned, so leave it out of what you show to users.
 - **One `upsert` can be two statements.** After the server refuses the command with a duplicate-key error (code 11000), the ORM sends it once more. Middleware sees a statement that failed, and then a second one. Do not report the first as a failed operation of the application, or count the two as two upserts. A duplicate-key error that your middleware itself throws goes to the caller, and nothing is sent again, because the document may already be stored.
+
+This concerns the author of a codec: `upsert` checks and compares the value of a `pull` as the application gives it, before the codec encodes it. If your codec encodes a value to a document, use `updateFirst` to `pull` it. MongoDB then matches the items by the members of that document, where `upsert` compares the whole item.

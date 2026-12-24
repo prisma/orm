@@ -11,12 +11,12 @@ changes:
 
 ## `mongo-upsert-stores-create`
 
-This applies only to a project that uses `@prisma/orm-mongo`, and there to every `upsert` of `db.orm`. **The code still compiles and stores different data, so the type checker finds nothing.** `upsertOne` of `db.query` and `upsert` on other databases do not change.
+This applies only to a project that uses `@prisma/orm-mongo`, and there to every `upsert` of `db.orm`. **The code still compiles and stores different data, so the type checker finds nothing.** `upsertOne` of the query builder (`db.mql`, before `db.query`) and `upsert` on other databases do not change.
 
 When no document matches the `where`, `upsert` now inserts the values of `create` and nothing from `update`. Before, a field in both got its value from `update`, and a field only in `update` was stored too:
 
 ```ts
-await db.orm.counters.where({ key: 'visits' }).upsert({
+await db.orm.Counter.where({ key: 'visits' }).upsert({
   create: { key: 'visits', count: 0 },
   update: (u) => [u.count.inc(1), u.lastVisit.set(now)],
 });
@@ -39,8 +39,8 @@ Search for `.upsert(`, also where the arguments come from a variable or a helper
 - **`create` gives the field a value and `update` sets the same one:** nothing to do. For an operation such as `inc` or `mul`, compare the results, not the operands, as below.
 - **Both give it, with different values:** the new document now gets the value in `create`. If the code relied on the old result, put that value in `create`. In the example, write `count: 1` to count the first visit.
 - **`create` gives `null`, and `update` uses `inc`, `mul`, `push`, `addToSet`, `pull` or `pop`:** before, the new document never got that `null`. Now it does, and the next `upsert` that matches it fails, because these operations fail on a stored `null`. Give 0 or an empty list in `create`, or leave the field out.
-- **Only `update` gives it:** the new document no longer has the field. Add it to `create` if it should: `lastVisit: now`.
-- **`update` removes from the field, or multiplies it:** before, `unset`, `pop` and `pull` left the field out of the new document, and `mul` stored 0. Now it has the value in `create`, which is most likely what the code meant. To keep the old result, leave the field out of `create`, which works for an optional field only, or for `mul` write 0.
+- **Only `update` gives it:** the new document no longer has the field, unless the `where` gives it. Add it to `create` if it should: `lastVisit: now`.
+- **`update` removes from the field, or multiplies it:** before, `unset`, `pop` and `pull` left the field out of the new document, and `mul` stored 0. If the `where` gives the field a value, the operation started from that value instead: `where({ count: 3 })` with `mul(2)` stored 6. Now the new document has the value in `create`, which is most likely what the code meant. To keep the old result, give it in `create`: 0 for `mul`, or what the operation makes of the value in the `where`. Where the old result was no field, leave the field out of `create`, which works for an optional field only.
 
 A test that checks a document right after the first `upsert` shows the difference. Change what it expects only where you chose the new result; otherwise fix `create`.
 
@@ -48,12 +48,19 @@ A test that checks a document right after the first `upsert` shows the differenc
 
 ### Other changes to `upsert`
 
-- When several calls insert the same unique key at once, the ones that lose are sent once more and update the document. Before, they could fail with a duplicate-key error (code 11000). A retry you wrote for that is no longer needed, and does no harm if it stays.
+- When several calls insert the same unique key at once, the ones that lose are sent once more and update the document. Before, they could fail with a duplicate-key error (code 11000). Remove a retry you wrote for that. It is no longer needed, and it can do harm when your middleware writes to the database: if that write fails with code 11000 after the `upsert` is stored, the retry applies `update` a second time.
 - This applies only to an `upsert` whose `create` sets a field that the contract also fills with `@onUpdate`, such as `updatedAt`, and whose `update` is not empty and leaves that field out. When a document matches:
   - `inc`, `mul`, `push`, `addToSet`, `pull` and `pop` now fail on a stored `null`, as they always did in every other `upsert` and in `updateFirst`. Before, the first four started from 0 or an empty list, and `pull` and `pop` left the `null`. Before you upgrade, look for documents with `null` in such a field, and set it to 0 or an empty list, or remove it.
   - `inc` and `mul` now fail on an integer past the 64-bit range. Before, a rounded number was stored.
   - A stored document that holds only the fields of the `where` is now updated. Before, it was taken for a new one, and the values of `create` were written to it.
-- Two operations on one field, such as `[u.tags.push('a'), u.tags.push('b')]`, now fail with `ORM.ARGUMENT_INVALID`. Before, of two operations with the same operator only the last was applied, with no error. Return one operation with the combined result: `inc(3)` for `inc(1)` and `inc(2)`, or `set` with the whole list if you know it. If you don't, keep one of the pushes in the `upsert` and send each other one as an `updateFirst` after it; these are separate writes.
-- These now fail with `ORM.OPERATION_UNSUPPORTED`: a `push`, `addToSet` or `pull` whose value has a key that starts with `$`, such as `{ $each: [...] }`; `pull` with a regular expression, or with a document that names a member by a dot path; and `pull` with a document from a list of JSON or BSON values. Use `updateFirst`, or set the whole field.
-- A value that both `create` and `update` give is now sent twice in one command. An `upsert` of a document over about 8 MB can therefore exceed MongoDB's limit of about 16 MB for a command, and fails. Use `updateFirst`, and `create` when it returns `null`. The two are not atomic: when two callers do this at once, both can call `create`. With a unique index one of them then fails with code 11000 and has to call `updateFirst` again; without one, both insert.
-- A field can no longer be stored under the name `_prisma_upsert_inserting`.
+- Two operations on one field, such as `[u.tags.push('a'), u.tags.push('b')]`, now fail with `ORM.ARGUMENT_INVALID`. Before, of two operations with the same operator only the last was applied, with no error. Return one operation with the combined result: `inc(3)` for `inc(1)` and `inc(2)`, or `set` with the whole list if you know it. If you don't, [replace the `upsert`](#replacing-an-upsert). Don't send an `updateFirst` after an `upsert` for this: when the `upsert` inserts, it ignores its own operation, but the `updateFirst` still changes the new document.
+- These now fail with `ORM.OPERATION_UNSUPPORTED`: a `push`, `addToSet` or `pull` whose value has a key that starts with `$`, such as `{ $each: [...] }`; `pull` with a regular expression, or with a document that names a member by a dot path; and `pull` with a document from a list of JSON or BSON values. Set the whole field, or [replace the `upsert`](#replacing-an-upsert), because `updateFirst` alone inserts nothing.
+- A value that both `create` and `update` give is now sent twice in one command. An `upsert` of a document over about 8 MB can therefore exceed MongoDB's limit of about 16 MB for a command, and fails. [Replace the `upsert`](#replacing-an-upsert) in that case.
+- A field or an embed relation can no longer be stored under the name `_prisma_upsert_inserting`.
+
+### Replacing an `upsert`
+
+1. Send the change with `updateFirst`. For two operations on one field, send one `updateFirst` for each, with a filter on a field they do not change, such as the `id`.
+2. When the first `updateFirst` returns `null`, call `create` and skip the rest. Give `create` the values of the `where` too, because only an `upsert` adds them by itself.
+
+These are separate writes, not one atomic command. When two callers do this at once, both can call `create`. Without a unique index, both insert. With one, the second fails with code 11000: start again with `updateFirst`. If that returns `null` again, the conflict is with a document that your `where` does not match, and the caller has to handle it.
