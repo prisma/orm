@@ -2290,7 +2290,7 @@ db.getSiblingDB("admin").aggregate([{ $currentOp: { allUsers: true } }, { $match
 3. When it lists nothing, run it again after a few seconds. If it still lists nothing, the copy has most likely ended, but it may have failed.
 4. Do what the error, or the step that sent you here, says next. **Never empty or drop `orders` because the query lists nothing.** Do that only when you know that `orders_copy` holds every document it should.
 
-**A move that `migration plan` prints needs no comparison.** For one into a regular collection, the error says to run the command again. For one into a time-series collection, it gives counts that show whether the copy finished, or says to settle it by hand.
+**A move that `migration plan` prints into a regular collection needs no comparison:** the error says to run the command again. For one into a time-series collection, do what the error says; the comparison below is not for it.
 
 **Comparing another copy.** This lists the documents of `orders` whose `_id` `orders_copy` does not hold:
 
@@ -2300,13 +2300,14 @@ db.getSiblingDB("shop").getCollection("orders").aggregate([{ $lookup: { from: "o
 
 Use it only if all of this holds:
 
+- Nothing has written to either collection since the copy started. If you cannot be sure, settle by hand.
 - The copy keeps the `_id` of every document, and matches on `_id` alone.
-- It copies every document of `orders`, or those that a `$match` at its start selects. Put that `$match` before the `$lookup`.
+- It copies every document of `orders`, or those that a `$match` at its start selects, if that selects the same documents every time: not with `$$NOW`, `$rand` or `$sampleRate`. Put the `$match` before the `$lookup`.
 - Neither collection is a time-series collection or has a collation, which `db.getSiblingDB("shop").getCollectionInfos()` shows, and the copy was given no collation.
 - Both collections are in one database.
 - `orders_copy` held none of these `_id`s before the copy.
 
-An empty list means that every document was copied only if the same command without `{ $match: { copied: [] } }` lists the documents you expect. **For any other copy, settle by hand** which documents `orders_copy` should hold, and keep `orders` until you know that it holds them.
+An empty list means that every document was copied only if the same command without `{ $match: { copied: [] } }` lists the documents you expect. **For any other copy, settle by hand** which documents `orders_copy` should hold, and keep `orders` until you know that it holds them. The next run makes the whole copy again from what `orders` then holds. So keep a copy of both collections first, and take out of `orders_copy` what the first copy wrote, unless a second run replaces it or writes it the same way.
 
 **What the query lists.** Every operation on the database that it does not know to be a read, the application's writes too, because MongoDB can show a copy as the single write it is making or, for a moment, without a namespace. Do not use `db.currentOp()` instead: it cuts long commands short.
 
