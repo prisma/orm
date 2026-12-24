@@ -483,20 +483,21 @@ class MongoRuntimeImpl
       assertShapeCodecs(exec.resultShape, this.#codecs, exec.command.collection);
     }
     if (exec.command.kind === 'aggregate') {
-      yield* this.#rowsOf<Row>(run, exec, codecCtx, () => route.stream(exec));
+      yield* this.#rowsOf<Row>(run, exec, codecCtx, 'applied', () => route.stream(exec));
     } else {
       // Not `yield*`, which would hand an error the caller throws into this generator to the catch below.
       for await (const row of this.#rowsOfWrite<Row>(route, run, exec, codecCtx)) yield row;
     }
   }
 
-  /** The rows of a write. Once the driver has answered, the write is applied, and any error of ours says so. */
+  /** The rows of a write. Once the driver has answered, the write is applied, or waits for its transaction to commit, and any error of ours says which. */
   async *#rowsOfWrite<Row>(
     route: StatementRoute,
     run: MongoStatementActivityRun,
     exec: MongoExecutionPlan,
     codecCtx: CodecCallContext,
   ): AsyncGenerator<Row, void, unknown> {
+    const write = route.scope === 'transaction' ? 'in-transaction' : 'applied';
     let applied = false;
     async function* answer(): AsyncGenerator<Record<string, unknown>, void, unknown> {
       for await (const row of route.stream(exec)) {
@@ -505,9 +506,9 @@ class MongoRuntimeImpl
       }
     }
     try {
-      yield* this.#rowsOf<Row>(run, exec, codecCtx, answer);
+      yield* this.#rowsOf<Row>(run, exec, codecCtx, write, answer);
     } catch (error) {
-      throw applied ? failureAfterWrite(error) : error;
+      throw applied ? failureAfterWrite(error, write) : error;
     }
   }
 
@@ -515,6 +516,7 @@ class MongoRuntimeImpl
     run: MongoStatementActivityRun,
     exec: MongoExecutionPlan,
     codecCtx: CodecCallContext,
+    write: 'applied' | 'in-transaction',
     runDriver: () => AsyncIterable<Record<string, unknown>>,
   ): AsyncGenerator<Row, void, unknown> {
     for await (const rawRow of run.runQuery(exec, runDriver)) {
@@ -530,7 +532,7 @@ class MongoRuntimeImpl
           this.#codecs,
           exec.command.collection,
           codecCtx,
-          { deleted: exec.command.kind === 'findOneAndDelete' },
+          { deleted: exec.command.kind === 'findOneAndDelete' ? write : undefined },
         );
         yield blindCast<Row, 'decodeMongoRow output matches plan _row phantom'>(decoded);
       }

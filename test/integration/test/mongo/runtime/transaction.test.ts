@@ -1,4 +1,5 @@
 import mongo from '@internal/mongo/runtime';
+import { mongoOrm } from '@internal/mongo-orm';
 import type { MongoRuntimeTransactionContext } from '@internal/mongo-runtime';
 import { timeouts } from '@repo/test-utils';
 import { MongoClient, MongoError } from 'mongodb';
@@ -229,6 +230,36 @@ describe('a result that cannot be read', { timeout: timeouts.spinUpMongoMemorySe
     expect(await movements().countDocuments()).toBe(1);
     expect(await stock(1)).toBe(1);
   });
+
+  it.each([
+    ['updateFirst', true],
+    ['updateFirst', false],
+    ['updateAll', true],
+    ['updateAll', false],
+  ] as const)(
+    'says of %s that its write waits for the commit, which decides: %s',
+    async (method, commits) => {
+      const { db, runtime } = observed;
+      await products().insertOne({ sku: 3, stock: 'none' });
+      const undo = new Error('undo');
+
+      const outcome = runtime.transaction(async (tx) => {
+        const changed = mongoOrm({ context: db.context, runtime: tx }).products.where({ sku: 3 });
+        const write =
+          method === 'updateAll'
+            ? changed.updateAll({ sku: 4 }).toArray()
+            : changed.updateFirst({ sku: 4 });
+        await expect(write).rejects.toMatchObject({
+          code: 'RUNTIME.DECODE_FAILED',
+          details: { path: 'stock', write: 'in-transaction' },
+        });
+        if (!commits) throw undo;
+      });
+
+      await (commits ? outcome : expect(outcome).rejects.toBe(undo));
+      expect(await stock(4)).toBe(commits ? 'none' : undefined);
+    },
+  );
 
   it('leaves the transaction open when a middleware hook throws after the statement', async () => {
     const other = await connectObserved(replSet.getUri(), [

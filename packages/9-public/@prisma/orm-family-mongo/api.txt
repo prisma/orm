@@ -2251,7 +2251,7 @@
 ./query-ast/execution: type MongoUpdatePipelineStage = MongoAddFieldsStage | MongoProjectStage | MongoReplaceRootStage
 ./query-ast/execution: type MongoUpdateSpec = ReadonlyArray<MongoUpdatePipelineStage> | Record<string, MongoValue>
 ./query-ast/execution: type MongoWhenMissing = NonExhaustive<{ readonly kind: 'empty-list'; }, 'kind'>
-./query-ast/execution: type MongoWriteOutcome = NonExhaustive<'applied'>
+./query-ast/execution: type MongoWriteOutcome = NonExhaustive<'applied' | 'in-transaction'>
 ./query-ast/execution: type RawMongoCommand = RawAggregateCommand | RawDeleteManyCommand | RawDeleteOneCommand | RawFindOneAndDeleteCommand | RawFindOneAndUpdateCommand | RawInsertManyCommand | RawInsertOneCommand | RawUpdateManyCommand | RawUpdateOneCommand
 ./query-ast/execution: type UpdateManyResult = UpdateResult
 ./query-ast/execution: type UpdateOneResult = UpdateResult
@@ -3024,7 +3024,7 @@
 ./query-ast: type MongoUpdatePipelineStage = MongoAddFieldsStage | MongoProjectStage | MongoReplaceRootStage
 ./query-ast: type MongoUpdateSpec = ReadonlyArray<MongoUpdatePipelineStage> | Record<string, MongoValue>
 ./query-ast: type MongoWhenMissing = NonExhaustive<{ readonly kind: 'empty-list'; }, 'kind'>
-./query-ast: type MongoWriteOutcome = NonExhaustive<'applied'>
+./query-ast: type MongoWriteOutcome = NonExhaustive<'applied' | 'in-transaction'>
 ./query-ast: type RawMongoCommand = RawAggregateCommand | RawDeleteManyCommand | RawDeleteOneCommand | RawFindOneAndDeleteCommand | RawFindOneAndUpdateCommand | RawInsertManyCommand | RawInsertOneCommand | RawUpdateManyCommand | RawUpdateOneCommand
 ./query-ast: type UpdateManyResult = UpdateResult
 ./query-ast: type UpdateOneResult = UpdateResult

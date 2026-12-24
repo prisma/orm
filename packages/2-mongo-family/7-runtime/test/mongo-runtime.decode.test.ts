@@ -181,6 +181,30 @@ describe('MongoRuntime', () => {
     ).rejects.toMatchObject({ message: expect.stringContaining(advice) });
   });
 
+  it('leaves the fate of a document deleted in a transaction to the sentence on the write', async () => {
+    const { execute, close } = driverYielding([{ _id: 1 }]);
+    const driver = {
+      execute,
+      close,
+      beginTransaction: async () => ({ execute, commit: async () => {}, rollback: async () => {} }),
+    } as unknown as MongoDriver;
+    const plan = {
+      ...planReading('test/upper@1'),
+      command: { kind: 'findOneAndDelete' },
+    } as unknown as MongoQueryPlan;
+
+    const failure = await runtimeOver(driver, 'findOneAndDelete').transaction((tx) =>
+      failureOf(tx.query(plan)),
+    );
+
+    expect(failure).toMatchObject({
+      message: expect.stringMatching(
+        /the field is required\. The write was made in the transaction/,
+      ),
+      details: { write: 'in-transaction' },
+    });
+  });
+
   it('says so, keeping the code, when a codec fails with another structured error', async () => {
     const read = (kind: string) =>
       runtimeOver(driverYielding([{ _id: 1, name: 'x' }]), kind)

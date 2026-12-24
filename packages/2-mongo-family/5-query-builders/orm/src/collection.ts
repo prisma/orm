@@ -29,7 +29,11 @@ import {
   mongoModelsOf,
   ownDocumentIdFieldOf,
 } from '@internal/mongo-contract';
-import { assertShapeCodecs, failureAfterWrite } from '@internal/mongo-query-ast/document-reads';
+import {
+  assertShapeCodecs,
+  failureAfterWrite,
+  writeOutcomeOn,
+} from '@internal/mongo-query-ast/document-reads';
 import type {
   AnyMongoCommand,
   InsertManyResult,
@@ -835,7 +839,7 @@ export class MongoCollectionImpl<
         try {
           yield* self.#clone({ filters: [idFilter] }).#query();
         } catch (error) {
-          throw failureAfterWrite(error);
+          throw failureAfterWrite(error, writeOutcomeOn(self.#executor));
         }
       }
       // Not `yield*`, which would hand an error the caller throws into this generator to the catch above.

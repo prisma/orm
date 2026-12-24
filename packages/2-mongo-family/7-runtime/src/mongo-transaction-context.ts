@@ -6,6 +6,7 @@ import {
   runtimeError,
 } from '@internal/framework-components/runtime';
 import type { MongoLoweredDraft } from '@internal/mongo-lowering';
+import { mongoInTransaction } from '@internal/mongo-query-ast/document-reads';
 import type { MongoQueryExecutor, MongoQueryPlan } from '@internal/mongo-query-ast/execution';
 import type { AnyMongoDmlWireCommand } from '@internal/mongo-wire';
 import { assertNever } from '@internal/utils/invariant-error';
@@ -107,7 +108,7 @@ export function createTransactionContext(
   statements: TransactionStatements,
   guard: TransactionGuard,
 ): MongoRuntimeTransactionContext & MongoPreparedBridge {
-  return {
+  const context: MongoRuntimeTransactionContext & MongoPreparedBridge = {
     get invalidated() {
       return guard.closed;
     },
@@ -140,6 +141,7 @@ export function createTransactionContext(
       return statements[mongoPreparedExecute](statement, params, options);
     },
   };
+  return Object.assign(context, { [mongoInTransaction]: true });
 }
 
 export function commitFailedError(commitError: unknown): RuntimeErrorEnvelope {

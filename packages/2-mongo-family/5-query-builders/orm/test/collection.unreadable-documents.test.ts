@@ -1,4 +1,5 @@
 import { AsyncIterableResult, runtimeError } from '@internal/framework-components/runtime';
+import { mongoInTransaction } from '@internal/mongo-query-ast/document-reads';
 import type { MongoQueryExecutor, MongoQueryPlan } from '@internal/mongo-query-ast/execution';
 import { structuredError } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
@@ -62,6 +63,16 @@ describe('a read whose select leaves out the id', () => {
 });
 
 describe('updateAll()', () => {
+  it('says that the write waits for the commit when its executor belongs to a transaction', async () => {
+    const executor = Object.assign(executorReturning([{ _id: 'u1' }], [], decodeFailed()), {
+      [mongoInTransaction]: true,
+    });
+    const collection = createMongoCollection(collectionContext(contract, executor), 'User');
+    await expect(
+      collection.where({ id: 'u1' }).updateAll({ displayName: 'Eve' }).toArray(),
+    ).rejects.toMatchObject({ details: { path: 'email', write: 'in-transaction' } });
+  });
+
   it('returns an error the caller throws into the iterator as it is', async () => {
     const document = { _id: 'u1', display_name: 'Eve' };
     const rows = users([{ _id: 'u1' }], [], [document, document])

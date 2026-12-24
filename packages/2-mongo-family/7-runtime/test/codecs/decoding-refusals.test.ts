@@ -276,15 +276,23 @@ describe('decodeMongoRow refuses a document that does not fit its shape', () => 
   });
 
   it('advises no repair of a document that is deleted', async () => {
-    const missing =
-      "Failed to decode field company of the document with _id 1 in collection 'users': the document has no value for the field, and the field is required. The document is deleted, so there is nothing to repair.";
+    const refused =
+      "Failed to decode field company of the document with _id 1 in collection 'users': the document has no value for the field, and the field is required.";
+    const missing = `${refused} The document is deleted, so there is nothing to repair.`;
+    const mixed =
+      "Collection 'users' also stores Person, and nothing tells their documents apart, so the document may be one of those. Delete documents of this model with a filter that only its own documents match, give the models a discriminator, or store them in separate collections.";
     const shape: MongoResultShape = { kind: 'document', fields: { company: text } };
-    const failure = (of: MongoResultShape) =>
-      failureOf(decodeMongoRow({ _id: 1 }, of, registry(), 'users', {}, { deleted: true }));
+    const failure = (of: MongoResultShape, deleted: 'applied' | 'in-transaction' = 'applied') =>
+      failureOf(decodeMongoRow({ _id: 1 }, of, registry(), 'users', {}, { deleted }));
 
     expect(await failure(shape)).toMatchObject({ message: missing });
     expect(await failure({ ...shape, otherModels: ['Person'] })).toMatchObject({
-      message: `${missing} Collection 'users' also stores Person, and nothing tells their documents apart, so the document may be one of those. Delete documents of this model with a filter that only its own documents match, give the models a discriminator, or store them in separate collections.`,
+      message: `${missing} ${mixed}`,
+    });
+    // Only the commit deletes it, which the sentence on the write says.
+    expect(await failure(shape, 'in-transaction')).toMatchObject({ message: refused });
+    expect(await failure({ ...shape, otherModels: ['Person'] }, 'in-transaction')).toMatchObject({
+      message: `${refused} ${mixed}`,
     });
   });
 

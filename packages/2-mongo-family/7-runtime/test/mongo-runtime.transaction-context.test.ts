@@ -78,6 +78,33 @@ describe('the context of a MongoDB transaction', () => {
     expect(sent).toEqual(['aggregate', 'updateMany', 'updateMany']);
   });
 
+  it('says of a write whose result cannot be read that it waits for the commit, and can still commit', async () => {
+    const { runtime } = await setUp();
+    const plan = {
+      collection: 'users',
+      command: new UpdateManyCommand('users', MongoFieldFilter.eq('email', 'a'), {
+        $set: { seen: true },
+      }),
+      meta: baseMeta,
+      resultShape: {
+        kind: 'document',
+        fields: { email: { kind: 'leaf', codecId: 'test/string@1', nullable: false } },
+      },
+    } as const;
+
+    const failure = await runtime.transaction((tx) =>
+      tx
+        .query(plan)
+        .toArray()
+        .catch((error: unknown) => error),
+    );
+
+    expect(failure).toMatchObject({
+      code: 'RUNTIME.DECODE_FAILED',
+      details: { reason: 'missing-value', path: 'email', write: 'in-transaction' },
+    });
+  });
+
   it('refuses statements, and further rows of a read, after the end', async () => {
     const { runtime, sent, read, write } = await setUp();
     const { tx, rows } = await runtime.transaction(async (tx) => {

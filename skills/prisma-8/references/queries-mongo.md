@@ -215,7 +215,7 @@ It does not choose a document for `updateFirst`, `deleteFirst` or `upsert`: the 
 
 MongoDB does not enforce the contract, so a document can lack a required field, or hold a value of another type. A read then throws `RUNTIME.DECODE_FAILED` instead of returning a value the type does not allow: `details.reason` says what is wrong, `details.path` and `details.documentId` where. The path has the stored names; `select` and the ORM's writes take the names in the contract, so for `name String @map("full_name")` the error says `full_name` and you write `name`. One such document fails the whole query. For a field of an included document, `documentId` is that of the document you read, and `path` starts with the relation (`author.name`): read the related collection itself to find the one to repair.
 
-- **Was it a write?** `details.write === 'applied'` means that the write is stored and only its result could not be read. Do not repeat it. An error without `write` does not prove that nothing was stored.
+- **Was it a write?** `details.write === 'applied'` means that the write is stored and only its result could not be read. Do not repeat it. `'in-transaction'` means that it is stored if the transaction commits: let the error leave the callback to undo it. An error without `write` does not prove that nothing was stored.
 - **To read the rest,** leave the field out: `.select('title')`.
 - **To repair it,** look at what is stored, show the user, and let them choose the value. Then write it with `updateAndCount`, which returns no document:
 

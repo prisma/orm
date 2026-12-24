@@ -60,8 +60,8 @@ interface DocumentLocation {
   readonly otherModels: readonly string[];
   /** The included relation the field is inside, if any, and the collection that stores its documents. */
   readonly relation: { readonly name: string; readonly collection: string } | undefined;
-  /** Whether the command that returned the document has deleted it. */
-  readonly deleted: boolean;
+  /** What has become of the document when the command that returned it deletes it. */
+  readonly deleted: 'applied' | 'in-transaction' | undefined;
 }
 
 const REPAIR =
@@ -73,10 +73,12 @@ function adviceFor({ collection, otherModels, relation, deleted }: DocumentLocat
   if (relation !== undefined) {
     return `The value is in a document of collection '${relation.collection}', which the relation '${relation.name}' refers to, not in this one. Read '${relation.collection}' itself to find it and repair it, or leave the relation out of the read.`;
   }
-  if (otherModels.length === 0) return deleted ? DELETED : REPAIR;
+  // In a transaction the runtime's sentence on the write says what decides: the commit.
+  const fate = deleted === 'applied' ? DELETED : '';
+  if (otherModels.length === 0) return deleted ? fate : REPAIR;
   const mixed = `Collection '${collection}' also stores ${otherModels.join(', ')}, and nothing tells their documents apart, so the document may be one of those.`;
   if (deleted) {
-    return `${DELETED} ${mixed} Delete documents of this model with a filter that only its own documents match, give the models a discriminator, or store them in separate collections.`;
+    return `${fate} ${mixed} Delete documents of this model with a filter that only its own documents match, give the models a discriminator, or store them in separate collections.`;
   }
   return `${mixed} Read this model with a filter that only its own documents match, give the models a discriminator, or store them in separate collections. If the document is of this model: ${REPAIR}`;
 }
@@ -101,7 +103,7 @@ function decodeFailure(
   const sentence = /[.!?]$/.test(detail) ? detail : `${detail}.`;
   return runtimeError(
     'RUNTIME.DECODE_FAILED',
-    `Failed to decode field ${path}${document} in collection '${collection}'${sentence} ${adviceFor(location)}`,
+    `Failed to decode field ${path}${document} in collection '${collection}'${sentence} ${adviceFor(location).trim()}`.trim(),
     { ...meta, reason, collection, path, ...ifDefined('documentId', documentId) },
   );
 }
@@ -176,7 +178,7 @@ function isMember(
 }
 
 /**
- * Decodes a row through the codecs its shape names. A value the field's type does not hold fails with a `RUNTIME.DECODE_FAILED` that names the collection, the field and the `_id` of the document when the row carries one; inside a document shape marked `row`, that document's `_id` and the field's path from it. For a field of an included relation they are still those of the document that was read, and the path starts with the relation. `deleted` says that the command which returned the row has deleted the document. ADR 356.
+ * Decodes a row through the codecs its shape names. A value the field's type does not hold fails with a `RUNTIME.DECODE_FAILED` that names the collection, the field and the `_id` of the document when the row carries one; inside a document shape marked `row`, that document's `_id` and the field's path from it. For a field of an included relation they are still those of the document that was read, and the path starts with the relation. `deleted` says that the command which returned the row deletes the document, at once or when its transaction commits. ADR 356.
  */
 export async function decodeMongoRow(
   row: unknown,
@@ -184,7 +186,7 @@ export async function decodeMongoRow(
   registry: MongoCodecLookup,
   collection: string,
   ctx: CodecCallContext = {},
-  { deleted = false }: { readonly deleted?: boolean } = {},
+  { deleted }: { readonly deleted?: 'applied' | 'in-transaction' | undefined } = {},
 ): Promise<unknown> {
   if (shape.kind === 'unknown') {
     return row;
