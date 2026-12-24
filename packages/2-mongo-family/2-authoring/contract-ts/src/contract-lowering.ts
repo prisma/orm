@@ -6,10 +6,10 @@ import type {
 } from '@internal/framework-components/components';
 import { ifDefined } from '@internal/utils/defined';
 import type {
-  ContractDefinition,
+  AuthoredContractDefinition,
+  AuthoredModelNode,
+  AuthoredRelationNode,
   FieldNode,
-  ModelNode,
-  RelationNode,
   ValueObjectNode,
 } from './contract-definition';
 import {
@@ -118,19 +118,24 @@ function fieldNodes(fields: Record<string, AnyFieldBuilder>): FieldNode[] {
   }));
 }
 
-function relationNodes(builder: AnyModelBuilder): RelationNode[] {
+function relationNodes(builder: AnyModelBuilder): AuthoredRelationNode[] {
   return Object.entries(builder.__relations).map(([relationName, relation]) => {
     const common = { relationName, toModel: relation.__to, nullable: relation.__nullable };
     return relation.__on === undefined
       ? { ...common, cardinality: relation.__cardinality }
-      : { ...common, cardinality: relation.__cardinality, on: relation.__on };
+      : {
+          ...common,
+          cardinality: relation.__cardinality,
+          on: relation.__on,
+          ...ifDefined('index', relation.__index),
+        };
   });
 }
 
 function modelNode(
   builder: AnyModelBuilder,
   buildersByName: ReadonlyMap<string, AnyModelBuilder>,
-): ModelNode {
+): AuthoredModelNode {
   const base = builder.__base;
   const variantValue =
     base === undefined ? undefined : buildersByName.get(base)?.__variants?.[builder.__name]?.value;
@@ -200,7 +205,7 @@ function assertPlainContractEntries(input: DslContractInput): void {
 }
 
 /** Turns `defineContract`'s builder objects into the plain-data definition the contract is built from. */
-export function buildContractDefinition(input: DslContractInput): ContractDefinition {
+export function buildContractDefinition(input: DslContractInput): AuthoredContractDefinition {
   assertPlainContractEntries(input);
   const { target } = input;
   validateTargetPackRef(input.family, target);

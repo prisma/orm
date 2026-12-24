@@ -1,3 +1,9 @@
+export type {
+  RelationIndexes,
+  RelationIndexRefusal,
+  UnindexedRelation,
+} from '../add-relation-indexes';
+export { addRelationIndexes, unindexedRelationsOf } from '../add-relation-indexes';
 export type { BuildFailure, BuiltContract } from '../build-contract';
 export { buildMongoContractFromDefinition } from '../build-contract';
 export type {
@@ -27,6 +33,9 @@ export {
   valueObject,
 } from '../contract-builder';
 export type {
+  AuthoredContractDefinition,
+  AuthoredModelNode,
+  AuthoredRelationNode,
   ContractDefinition,
   DiscriminatorNode,
   EmbedRelationNode,

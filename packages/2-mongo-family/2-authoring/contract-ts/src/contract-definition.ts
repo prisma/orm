@@ -44,6 +44,8 @@ export interface IndexNode {
   /** Field name to its direction or index kind, in key order. */
   readonly fields: Readonly<Record<string, MongoIndexFieldValue>>;
   readonly options?: MongoIndexOptionsInput;
+  /** On a variant, the index covers the whole collection and gets no variant condition. Only `addRelationIndexes` sets it. */
+  readonly coversCollection?: boolean;
 }
 
 interface RelationNodeBase {
@@ -69,6 +71,14 @@ export interface ReferenceRelationNode extends RelationNodeBase {
 }
 
 export type RelationNode = EmbedRelationNode | ReferenceRelationNode;
+
+/** A relation as a Prisma 8 source writes it, with whether it asks for an index. */
+export type AuthoredRelationNode =
+  | EmbedRelationNode
+  | (ReferenceRelationNode & {
+      /** `false` leaves the relation without an index of its own. */
+      readonly index?: boolean;
+    });
 
 /** A variant's base model and the discriminator value that selects the variant, as the source wrote it. */
 export interface VariantBaseNode {
@@ -100,6 +110,11 @@ export interface ModelNode {
   readonly base?: VariantBaseNode;
 }
 
+/** A model as a Prisma 8 source writes it, before `addRelationIndexes`. */
+export interface AuthoredModelNode extends ModelNode {
+  readonly relations?: readonly AuthoredRelationNode[];
+}
+
 export interface ValueObjectNode {
   readonly name: string;
   readonly fields: readonly FieldNode[];
@@ -119,4 +134,9 @@ export interface ContractDefinition {
   readonly writesCollectionValidators: boolean;
   /** Warnings the source collected before the build, reported with the build's own. */
   readonly warnings: readonly AuthoringWarning[] | undefined;
+}
+
+/** A definition as a Prisma 8 source writes it. `addRelationIndexes` turns it into the definition the builder takes. */
+export interface AuthoredContractDefinition extends ContractDefinition {
+  readonly models: readonly AuthoredModelNode[];
 }

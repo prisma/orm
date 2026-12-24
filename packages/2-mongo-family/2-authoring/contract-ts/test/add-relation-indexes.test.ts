@@ -1,0 +1,373 @@
+import { type ControlPolicy, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
+import { assembleDataTypeSupport } from '@internal/framework-components/authoring';
+import { extractCodecLookup } from '@internal/framework-components/control';
+import { describe, expect, it } from 'vitest';
+import { addRelationIndexes, unindexedRelationsOf } from '../src/add-relation-indexes';
+import { buildMongoContractFromDefinition } from '../src/build-contract';
+import { field } from '../src/contract-builder';
+import type {
+  AuthoredContractDefinition,
+  AuthoredModelNode,
+  AuthoredRelationNode,
+  FieldNode,
+  IndexNode,
+} from '../src/contract-definition';
+import { mergeRedundantIndexes } from '../src/merge-redundant-indexes';
+import { nameIndexes } from '../src/name-indexes';
+import { mongoFamilyPack, mongoTargetPack, type } from './mongo-test-packs';
+
+const codecLookup = extractCodecLookup([mongoFamilyPack, mongoTargetPack]);
+const { support: dataTypes } = assembleDataTypeSupport(
+  [mongoFamilyPack, mongoTargetPack],
+  (codecId) => codecLookup.descriptorFor(codecId)?.dataType,
+);
+const stringType = field.scalar(type.String()).__type;
+const objectIdType = field.scalar(type.ObjectId()).__type;
+
+function text(fieldName: string): FieldNode {
+  return { fieldName, type: stringType, nullable: false, many: false };
+}
+
+const id: FieldNode = { ...text('id'), storedName: '_id', type: objectIdType };
+
+function belongsTo(
+  relationName: string,
+  localFields: readonly string[],
+  index?: boolean,
+): AuthoredRelationNode {
+  return {
+    relationName,
+    toModel: 'User',
+    cardinality: 'N:1',
+    nullable: undefined,
+    on: { localFields, targetFields: ['id'] },
+    ...(index === undefined ? {} : { index }),
+  };
+}
+
+const author = belongsTo('author', ['authorId']);
+const user: AuthoredModelNode = { modelName: 'User', collection: 'users', fields: [id] };
+
+function post(overrides: Partial<AuthoredModelNode> = {}): AuthoredModelNode {
+  return {
+    modelName: 'Post',
+    collection: 'posts',
+    fields: [id, text('kind'), text('title'), text('authorId'), text('orgId')],
+    relations: [author],
+    ...overrides,
+  };
+}
+
+const discriminated = { discriminator: { field: 'kind' } } as const;
+
+function variant(modelName: string, overrides: Partial<AuthoredModelNode>): AuthoredModelNode {
+  return {
+    modelName,
+    base: { model: 'Post', value: { kind: 'string', text: modelName.toLowerCase() } },
+    fields: [],
+    ...overrides,
+  };
+}
+
+function definitionOf(
+  models: readonly AuthoredModelNode[],
+  defaultControlPolicy?: ControlPolicy,
+): AuthoredContractDefinition {
+  return nameIndexes({
+    target: mongoTargetPack,
+    models: [user, ...models],
+    ...(defaultControlPolicy === undefined ? {} : { defaultControlPolicy }),
+    writesCollectionValidators: false,
+    warnings: undefined,
+  });
+}
+
+function outcomeOf(models: readonly AuthoredModelNode[], defaultControlPolicy?: ControlPolicy) {
+  const indexed = addRelationIndexes(
+    definitionOf(models, defaultControlPolicy),
+    codecLookup,
+    dataTypes,
+  );
+  const { definition } = mergeRedundantIndexes(indexed.definition, codecLookup, dataTypes);
+  const built = buildMongoContractFromDefinition(definition, codecLookup, dataTypes);
+  if (!built.ok) throw new Error(`refused: ${JSON.stringify(built.failure.refusals)}`);
+  const collections = built.value.contract.storage.namespaces[UNBOUND_NAMESPACE_ID]?.entries[
+    'collection'
+  ] as Record<string, { readonly indexes?: readonly { readonly name: string }[] }>;
+  return {
+    indexes: JSON.parse(JSON.stringify(collections['posts']?.indexes ?? [])) as readonly {
+      readonly name: string;
+    }[],
+    refusals: indexed.refusals,
+    warnings: built.value.warnings.map(({ warning }) => warning),
+  };
+}
+
+function indexNamesOf(models: readonly AuthoredModelNode[], policy?: ControlPolicy) {
+  const { indexes, refusals } = outcomeOf(models, policy);
+  expect(refusals).toEqual([]);
+  return indexes.map(({ name }) => name);
+}
+
+const authorIdIndex = {
+  kind: 'mongo-index',
+  name: 'authorId_1',
+  keys: [{ field: 'authorId', direction: 1 }],
+};
+
+describe('addRelationIndexes', () => {
+  it('adds an ascending index on the stored names of the fields, after the written indexes', () => {
+    const { indexes } = outcomeOf([
+      post({
+        fields: [
+          id,
+          text('title'),
+          { ...text('authorId'), storedName: 'author_id' },
+          text('orgId'),
+        ],
+        indexes: [{ fields: { title: 1 } }],
+        relations: [belongsTo('member', ['orgId', 'authorId'])],
+      }),
+    ]);
+
+    expect(indexes).toEqual([
+      { kind: 'mongo-index', name: 'title_1', keys: [{ field: 'title', direction: 1 }] },
+      {
+        kind: 'mongo-index',
+        name: 'orgId_1_author_id_1',
+        keys: [
+          { field: 'orgId', direction: 1 },
+          { field: 'author_id', direction: 1 },
+        ],
+      },
+    ]);
+  });
+
+  it.each<[string, AuthoredModelNode]>([
+    [
+      'the relation says index: false',
+      post({ relations: [belongsTo('author', ['authorId'], false)] }),
+    ],
+    ['its only field is stored as _id', post({ relations: [belongsTo('author', ['id'])] })],
+    [
+      'the relation does not hold the join fields',
+      post({
+        relations: [
+          {
+            relationName: 'author',
+            toModel: 'User',
+            cardinality: '1:1',
+            nullable: true,
+            on: { localFields: ['authorId'], targetFields: ['id'] },
+          },
+        ],
+      }),
+    ],
+  ])('adds none when %s', (_, model) => {
+    expect(indexNamesOf([model])).toEqual([]);
+  });
+
+  it.each<[string, IndexNode]>([
+    ['a plain index', { fields: { authorId: 1 }, options: { name: 'own' } }],
+    ['a descending index', { fields: { authorId: -1 }, options: { name: 'own' } }],
+    ['a hashed index', { fields: { authorId: 'hashed' }, options: { name: 'own' } }],
+    ['a unique index', { fields: { authorId: 1 }, options: { name: 'own', unique: true } }],
+    ['sparse: false', { fields: { authorId: 1 }, options: { name: 'own', sparse: false } }],
+    ['a longer index', { fields: { authorId: 1, title: -1 }, options: { name: 'own' } }],
+  ])('adds none beside %s that serves the relation', (_, index) => {
+    expect(indexNamesOf([post({ indexes: [index] })])).toEqual(['own']);
+  });
+
+  it.each<[string, IndexNode]>([
+    ['sparse', { fields: { authorId: 1 }, options: { name: 'own', sparse: true } }],
+    [
+      'filtered',
+      {
+        fields: { authorId: 1 },
+        options: { name: 'own', partialFilterExpression: { title: 'x' } },
+      },
+    ],
+    [
+      'collated',
+      { fields: { authorId: 1 }, options: { name: 'own', collation: { locale: 'en' } } },
+    ],
+    [
+      'on the field as a later key',
+      { fields: { title: 1, authorId: 1 }, options: { name: 'own' } },
+    ],
+    ['a text index', { fields: { authorId: 'text' }, options: { name: 'own' } }],
+    ['a 2dsphere index', { fields: { authorId: '2dsphere' }, options: { name: 'own' } }],
+    ['a wildcard index', { fields: { authorId: 1, 'title.$**': 1 }, options: { name: 'own' } }],
+  ])('adds one beside a named index that is %s', (_, index) => {
+    expect(indexNamesOf([post({ indexes: [index] })])).toEqual(['own', 'authorId_1']);
+  });
+
+  it('does not count a compound index with the fields in another order', () => {
+    expect(
+      indexNamesOf([
+        post({
+          relations: [belongsTo('member', ['orgId', 'authorId'])],
+          indexes: [{ fields: { authorId: 1, orgId: 1 } }],
+        }),
+      ]),
+    ).toEqual(['authorId_1_orgId_1', 'orgId_1_authorId_1']);
+  });
+
+  it('gives relations on the same leading fields one index, whichever is written first', () => {
+    const org = belongsTo('org', ['orgId']);
+    const member = belongsTo('member', ['orgId', 'authorId']);
+
+    expect(indexNamesOf([post({ relations: [org, member] })])).toEqual(['orgId_1_authorId_1']);
+    expect(indexNamesOf([post({ relations: [member, org] })])).toEqual(['orgId_1_authorId_1']);
+  });
+
+  it.each<[string, IndexNode]>([
+    ['sparse', { fields: { authorId: 1 }, options: { sparse: true } }],
+    ['filtered', { fields: { authorId: 1 }, options: { partialFilterExpression: { title: 'x' } } }],
+    ['collated', { fields: { authorId: 1 }, options: { collation: { locale: 'en' } } }],
+    ['on another field', { fields: { title: 1 }, options: { name: 'authorId_1' } }],
+  ])('refuses the relation when an index that is %s has its name', (_, index) => {
+    const { refusals } = outcomeOf([post({ indexes: [index] })]);
+
+    expect(refusals).toEqual([
+      {
+        kind: 'relationIndexNameTaken',
+        key: { kind: 'relation', model: 'Post', relation: 'author' },
+        collection: 'posts',
+        name: 'authorId_1',
+        takenBy: { kind: 'index', model: 'Post', position: 0 },
+      },
+    ]);
+  });
+
+  it('refuses the second of two relations whose different fields give one name', () => {
+    const { refusals } = outcomeOf([
+      post({
+        fields: [id, text('a'), text('b'), text('a_1_b')],
+        relations: [belongsTo('compound', ['a', 'b']), belongsTo('single', ['a_1_b'])],
+      }),
+    ]);
+
+    expect(refusals).toMatchObject([
+      {
+        key: { relation: 'single' },
+        name: 'a_1_b_1',
+        takenBy: { kind: 'relation', model: 'Post', relation: 'compound' },
+      },
+    ]);
+  });
+
+  it('leaves a relation on a field the model does not declare to the builder', () => {
+    const { definition, refusals } = addRelationIndexes(
+      definitionOf([post({ relations: [belongsTo('author', ['missing'])] })]),
+      codecLookup,
+      dataTypes,
+    );
+    const built = buildMongoContractFromDefinition(definition, codecLookup, dataTypes);
+
+    expect(refusals).toEqual([]);
+    expect(built.ok ? [] : built.failure.refusals.map(({ kind }) => kind)).toEqual([
+      'relationLocalFieldUnknown',
+    ]);
+  });
+
+  describe('for a relation of a variant', () => {
+    const base = post({ ...discriminated, fields: [id, text('kind')], relations: [] });
+    const withAuthor = { fields: [text('authorId')], relations: [author] };
+
+    it('adds one index over the whole collection, which two variants share', () => {
+      expect(
+        outcomeOf([base, variant('Article', withAuthor), variant('Video', withAuthor)]).indexes,
+      ).toEqual([authorIdIndex]);
+    });
+
+    it("adds none beside the variant's own index", () => {
+      const { indexes, refusals } = outcomeOf([
+        base,
+        variant('Article', { ...withAuthor, indexes: [{ fields: { authorId: 1 } }] }),
+      ]);
+
+      expect(refusals).toEqual([]);
+      expect(indexes).toEqual([{ ...authorIdIndex, partialFilterExpression: { kind: 'article' } }]);
+    });
+
+    it("refuses the relation when another variant's index has its name", () => {
+      const { refusals } = outcomeOf([
+        base,
+        variant('Article', withAuthor),
+        variant('Video', { fields: [text('authorId')], indexes: [{ fields: { authorId: 1 } }] }),
+      ]);
+
+      expect(refusals).toMatchObject([
+        {
+          key: { model: 'Article', relation: 'author' },
+          takenBy: { kind: 'index', model: 'Video', position: 0 },
+        },
+      ]);
+    });
+  });
+
+  describe('on a collection Prisma does not manage', () => {
+    it.each<ControlPolicy>(['external', 'observed'])('adds none on an %s collection', (policy) => {
+      expect(outcomeOf([post({ controlPolicy: policy })])).toEqual({
+        indexes: [],
+        refusals: [],
+        warnings: [],
+      });
+    });
+
+    it('adds none when an external default governs a managed collection', () => {
+      expect(indexNamesOf([post({ controlPolicy: 'managed' })], 'external')).toEqual([]);
+    });
+
+    it.each<ControlPolicy>(['external', 'observed', 'tolerated'])(
+      'adds one on an %s collection without a warning for index: true',
+      (policy) => {
+        const { indexes, warnings } = outcomeOf([
+          post({ controlPolicy: policy, relations: [belongsTo('author', ['authorId'], true)] }),
+        ]);
+
+        expect({ indexes, warnings }).toEqual({ indexes: [authorIdIndex], warnings: [] });
+      },
+    );
+
+    it('adds one on a tolerated collection and warns, naming index: false', () => {
+      const { indexes, warnings } = outcomeOf([post({ controlPolicy: 'tolerated' })]);
+
+      expect(indexes).toEqual([authorIdIndex]);
+      expect(warnings).toEqual([
+        {
+          code: 'PN_RELATION_INDEX_ON_TOLERATED_COLLECTION',
+          message:
+            'Relation "Post.author" adds the index "authorId_1" to collection "posts", whose control policy is "tolerated". Prisma creates the index only together with the collection, so db verify fails if the collection already exists without it. Set index: false on the relation to leave the index out, or index: true to keep it without this warning.',
+          item: 'relation "Post.author" (index "authorId_1" on "posts")',
+          summary: expect.stringContaining('index: false'),
+        },
+      ]);
+    });
+
+    it.each<[string, Partial<AuthoredModelNode>]>([
+      ['index: false', { relations: [belongsTo('author', ['authorId'], false)] }],
+      ['an index that serves the relation', { indexes: [{ fields: { authorId: 1 } }] }],
+    ])('does not warn on a tolerated collection with %s', (_, overrides) => {
+      expect(outcomeOf([post({ controlPolicy: 'tolerated', ...overrides })]).warnings).toEqual([]);
+    });
+  });
+});
+
+describe('unindexedRelationsOf', () => {
+  it('lists each relation nothing serves, whatever the control policy', () => {
+    const definition = definitionOf([
+      post({
+        controlPolicy: 'external',
+        fields: [id, text('orgId'), { ...text('authorId'), storedName: 'author_id' }],
+        relations: [author, belongsTo('org', ['orgId'])],
+        indexes: [{ fields: { orgId: 1 } }],
+      }),
+    ]);
+
+    expect(unindexedRelationsOf(definition, codecLookup, dataTypes)).toEqual([
+      { key: { kind: 'relation', model: 'Post', relation: 'author' }, fields: ['authorId'] },
+    ]);
+  });
+});

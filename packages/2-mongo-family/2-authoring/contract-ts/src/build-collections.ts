@@ -118,7 +118,7 @@ function findMissingIndexField(index: IndexNode, fields: readonly FieldNode[]): 
   return undefined;
 }
 
-function isWildcardKey(key: string): boolean {
+export function isWildcardKey(key: string): boolean {
   return key === '$**' || key.endsWith('.$**');
 }
 
@@ -149,7 +149,8 @@ function indexShapeProblem(index: IndexNode): IndexShapeRule | undefined {
   return undefined;
 }
 
-function resolveVariantScope(
+/** The condition a variant's own indexes get, or undefined for a model that is not a variant with an accepted discriminator value. */
+export function resolveVariantScope(
   model: ModelNode,
   modelsByName: ReadonlyMap<string, ModelNode>,
   variantValues: ReadonlyMap<string, string>,
@@ -198,7 +199,11 @@ export function checkModelIndexes(
         refusal: { kind: 'indexShape', key, rule: shapeProblem, signature },
       };
     }
-    const scoped = scopedStorageIndex(written, model.fields, polymorphicScope);
+    const scoped = scopedStorageIndex(
+      written,
+      model.fields,
+      written.coversCollection ? undefined : polymorphicScope,
+    );
     if (scoped.kind === 'conflict') {
       return {
         kind: 'refused',

@@ -4,6 +4,7 @@ import type { MongoContractRefusal } from '@internal/mongo-contract';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
 import type { FutureCase } from '@internal/utils/types';
+import type { RelationIndexRefusal } from './add-relation-indexes';
 import type {
   BuildRefusal,
   BuildWarning,
@@ -679,6 +680,33 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
       );
     }
   }
+}
+
+/** The error `defineContract` throws for a relation whose index has a name another index already has. */
+export function relationIndexError(refusal: RelationIndexRefusal): StructuredError {
+  const { key, collection, name, takenBy } = refusal;
+  const holder =
+    takenBy.kind === 'index'
+      ? `index ${takenBy.position} of model "${takenBy.model}"`
+      : `the index of relation "${takenBy.model}.${takenBy.relation}"`;
+  const rename =
+    takenBy.kind === 'index'
+      ? 'Give that index another name with the index option name'
+      : 'Write an index for one of the two relations with the index option name';
+  return contractError(
+    'CONTRACT.NAME_DUPLICATE',
+    `Relation "${key.model}.${key.relation}" implies the index "${name}" in collection "${collection}", but ${holder} has that name and does not serve the relation. ${rename}, or pass index: false to the relation to do without its index.`,
+    {
+      meta: {
+        kind: 'index',
+        name,
+        collection,
+        modelName: key.model,
+        relationName: key.relation,
+        reason: 'relation-index-name-taken',
+      },
+    },
+  );
 }
 
 /** A builder warning as `defineContract` reports it. */
