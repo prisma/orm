@@ -26,6 +26,7 @@
     "@repo/test-utils": "workspace:8.0.1",
     "@repo/tsconfig": "workspace:8.0.1",
     "@repo/tsdown": "workspace:8.0.1",
+    "bson": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
