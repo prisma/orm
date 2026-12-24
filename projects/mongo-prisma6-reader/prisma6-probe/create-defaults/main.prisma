@@ -1,0 +1,30 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "mongodb"
+  url = env("DATABASE_URL")
+}
+enum Role {
+  USER @map("user")
+  ADMIN
+}
+type S {
+  dark Boolean @default(true)
+}
+model U {
+  id     Int      @id @map("_id")
+  active Boolean  @default(false)
+  n      Int      @default(7)
+  role   Role     @default(USER)
+  opt    String?  @default("x")
+  tags   String[] @default(["a"])
+  plain  String[]
+  s      S?
+  par    P?       @relation(fields: [pId], references: [id])
+  pId    Int?
+}
+model P {
+  id Int @id @map("_id")
+  us U[]
+}
