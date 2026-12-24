@@ -7,7 +7,7 @@
 - **Group A changes no storage hash and no stored file format.** These slices start from `main` and merge as soon as they are approved.
 - **Group B changes hashes.** It ships in one release with the slices of the migration-values project that change stored files. It does not wait for other projects. The client API's change to `roots` moves no hash and merges on its own; whoever merges second regenerates the fixtures. B1 starts from `main`, or from A2's branch while that is not merged; the others are stacked on it.
 
-Will approves each pull request. It stays a draft until the coordinator of the MongoDB GA work has judged it.
+Nothing merges before the coordinator of the MongoDB GA work and the product manager have approved the design as a whole. After that, Will approves each pull request, and it stays a draft until the coordinator has judged it. Work that is left for the release goes to the coordinator for the release checklist, with its owner and the check that shows it is done.
 
 ## Slices
 
