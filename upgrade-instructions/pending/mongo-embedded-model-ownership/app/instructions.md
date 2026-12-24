@@ -64,6 +64,8 @@ The model it refers to needs a collection, as the next section describes. If the
 - **The root or the relation names a variant whose base has no collection,** such as `Bug`, a variant of `Task`. The documents are in a collection `Bug`. A variant is stored in the collection of its base, so write `collection: 'Bug'` on `Task`. If a root or a relation names `Task` too, look for a collection `Task` as well, because those used it. If both hold documents, copy the documents of both into one collection first, and name that one. Do the same if several variants have a collection each.
 - **None of these exists in any database.** Choose any name, or remove the root or the relation if nothing uses it.
 
+**Stop everything that writes to these collections before you copy documents from one to the other,** and start it again only with the new contract. Otherwise a document written after the copy stays in the old collection, where no query finds it, and is lost when that collection is dropped.
+
 If the model has an `owner`, remove it when you add the collection. For a variant, give the collection to the base, and remove the base's `owner`.
 
 Then apply the contract, in this order:
@@ -97,7 +99,7 @@ Then run `prisma db migrate`.
 ### A model has both an owner and a collection
 
 - **Its documents are in the collection.** Remove the `owner`. If a relation without `{ from, to }` points at the model, change that too, as described above.
-- **Its data is inside the owner's documents.** Remove the `collection`. If Prisma manages the collection, which is the default, the next migration drops it with every document in it, so look at what it holds and copy what you need first.
+- **Its data is inside the owner's documents.** Remove the `collection`. If Prisma manages the collection, which is the default, the next migration drops it with every document in it, so look at what it holds and copy what you need first, with the applications that write to it stopped until they use the new contract.
 
 A variant with an `owner` is stored with its base. Remove the `owner`.
 
