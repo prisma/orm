@@ -23,6 +23,13 @@ The fix changes every MongoDB storage hash. After general availability (GA) a re
 - After a Prisma 6 schema change, emit and sign save a copy that matches the schema, and the move to Prisma 8 asks only about fields the schema really loses.
 - What a derived validator says is final.
 
+**What a team moving from Prisma 6 will notice**
+
+- Each change to a stored field needs `contract emit` and `db sign` on every database before `db verify` passes again, as the guide already asks. Running applications keep working: the client only logs a warning about a signature that differs.
+- The move to Prisma 8's schema language is the moment to stop writing with Prisma 6. From then on every managed collection has a closed validator, and MongoDB refuses a write that does not fit it, whichever program makes it. Prisma 6 leaves out a list the application did not set, so some of its writes would be refused. Another program that writes fields the schema does not name must be described in the schema, or its collection must not be `managed`.
+- Documents that still hold a field the schema dropped long ago stop that migration before the validator is added. The error names the field and gives the query that finds the documents. The guide will say how to remove such fields first.
+- Nothing can be left "as it is" in a managed collection: a stored field is declared or removed.
+
 ## Design
 
 ### Each collection lists the documents it holds
@@ -72,90 +79,137 @@ The builder every source calls (`buildMongoContractFromDefinition`) derives `doc
 
 ### Embedded models are written in place
 
-A model embedded in another becomes a field of type `{ "kind": "document", "fields": … }`, with `many` when it is a list. A value object needs a storage entry of its own because it can contain itself. An embedded model cannot: it has exactly one owner, it may not own itself, and a relation may embed only a model its own model owns, so the embedded models below a root form a tree. Written in place, the embedded model's name stays out of storage, and renaming it changes nothing there.
+A model embedded in another becomes a field of type `{ "kind": "document", "fields": … }`, with `many` when it is a list. Its key is the name the relation is stored under. Its own name stays out of storage, so renaming it changes nothing there.
 
-The relation is stored under a name, and that name is the field's key. `nullable` is `true`, because the contract cannot say that an embedded model is required and the ORM writes documents without one. The validator then accepts `null` there, as it does for any nullable field. If an embedded model can be marked required later (TML-3245), such a field says `false`, and contracts that do not use it keep their hash.
+This works only if an embedded model cannot contain itself, and today it can: TypeScript accepts `Node` with `children: rel.hasMany('Node')` and no `owner`. That contradicts the family's principle that each model has one storage location, either its own collection or its owner's documents. So the builder will refuse an embed relation unless the target's `owner` is the model that embeds it, and unless the target is neither a base nor a variant. With that rule the embedded models below a root form a tree. A schema that relied on the gap adds `owner`, or uses a value object, which may contain itself.
 
-The `document` type belongs to the MongoDB family. The framework's field type and value object entry do not change.
+`nullable` is `true`, because the contract cannot say that an embedded model is required and the ORM writes documents without one. In this family `nullable` means "may be absent or null", so the validator now accepts `null` there too. The ORM's type already says such a field is always present; TML-3245 covers that. A required embedded model, added later, would say `false`.
+
+An entry and a `document` type share one definition: `fields`, and optionally `discriminator` with `variants`. The builder refuses the last two on an embedded model today, and allowing them later needs no second way to write them. The `document` type belongs to the MongoDB family. The framework's field type and value object entry do not change.
+
+### The normal form and what a reader checks
+
+Both are kept for all of Prisma 8, so they are complete from the start.
+
+**Normal form, in this order:** leave out `many: false` and an empty `typeParams` at every depth, variants included; drop entries equal to another; sort the entries by their compact JSON with sorted keys, compared by UTF-16 code unit, as ADR 010 does for indexes. `nullable` is always written. A collection with no root document writes `"documents": []`, because an absent key means an old file. The validator's branches follow the order of the normal form.
+
+**A reader checks**, only where `documents` is present, so that files from 8.0.1 still load:
+
+1. every value object and value set a field refers to is in storage, at any depth;
+2. `many` and `dict` are well formed and not both present;
+3. every entry has an `_id` that is required and not a list;
+4. `discriminator` names a required string field of the entry, `variants` is not empty, and no variant repeats a base field;
+5. every stored field and embedded model of a root model or variant is in one entry of its collection, with the same type, nullability and list setting;
+6. type parameters are ones their type accepts;
+7. no stored name is `__proto__`;
+8. embedded models follow the ownership rule above;
+9. every `kind` Prisma writes on a collection, index, validator or options object is there (TML-4003).
+
+A field of a union type is refused for now, because no source writes one and the validator cannot describe it. Allowing it later is an addition.
 
 ### What `db verify` and `db sign` say
 
-MongoDB holds no list of a collection's fields. The most it can hold is a validator, and that is checked on writes, not on the documents already there. So a pass never means "the documents match", on any collection, and this work does not change that:
+MongoDB holds no list of a collection's fields. The most it can hold is a validator, which is checked on writes, not on the documents already there. So a pass never means "the documents match", on any collection. Neither command starts reading documents:
 
-| Collection | What verify and sign compare |
-| --- | --- |
-| `managed`, with a validator | That it exists; its indexes, options and validator |
-| `managed`, without a validator (Prisma 6 source, time series) | That it exists; its indexes and options |
-| `tolerated`, `external`, `observed` | The same, graded by the policy as ADR 224 says |
+| Collection | Compared | A validator only the database has |
+| --- | --- | --- |
+| `managed`, with a validator in the contract | That it exists; its indexes, options and validator | Not possible |
+| `managed`, without one (Prisma 6 source, time series) | That it exists; its indexes and options | A warning; fails with `--strict` |
+| `tolerated` | The same | A warning; fails with `--strict` |
+| `external` | The same | Ignored |
+| `observed` | The same, as warnings | A warning |
 
 What changes is the signature: a database signed with a contract whose fields have since changed no longer passes `db verify`, on any collection.
 
-ADR 224 says an `external` object must match in every declared column. MongoDB has nothing to compare a declared field with, so for a collection that rule covers its indexes and options. The ADR already says the MongoDB dispatch works "in terms of existence and index checks rather than column types"; this work adds the sentence about fields.
+ADR 224 says an `external` object must match in every declared column. MongoDB has nothing to compare a declared field with, so for a collection the rule covers its indexes and options. The ADR already describes the MongoDB checks as "existence and index checks rather than column types"; it gets a sentence about fields.
 
-No command prints a new line. `db verify`'s success message is the CLI's own, "The database's contract signature and schema match the contract", and it is accurate: the schema is what the server holds. The CLI prints only the path of a family's warning, not its text, so a sentence there would need a change in `packages/1-framework/3-tooling/cli/src/orm/db/verify.ts`. We do not make it. The table above goes into the MongoDB family doc and, in user terms, the published skill and the Prisma 6 guide. The place that does read documents is `db migrate`, before it adds a validator.
+`db sign` moves a signature without looking at documents. Someone who renames a stored field on a shared collection and runs only `db sign` never sees the plan's warning. The reference documentation, the published skill and the Prisma 6 guide say: after a field change on a collection Prisma does not manage, run `migration plan` or `db update`, and sign only when the documents already have the new shape.
+
+The commands print no new line. A family can hand the CLI only the path of a finding, so a sentence would need a framework change.
 
 ### What a plan does with a field change
 
-**On a managed collection** nothing changes: the planner asks before losing data and rewrites documents.
+**On a managed collection** the planner asks before losing data and rewrites documents, as today. One thing is new: storage now holds a field's codec, not only its BSON type. Changing `BigInt` to `BigInt(as: number)` stores the same values, and now gives a new hash and a migration with no operations. SQL and value objects already behave this way (ADR 309).
 
-**On a collection it does not manage,** the planner works out the same change, leaves it out, and warns with `MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY`, naming the field and the operation it left out. This covers a renamed, removed or retyped field and a new required one. A new optional field needs no change to any document, so it gets no warning. The migration has no operations, `migration plan` reports that as it does for value objects on SQLite, and `db migrate` applies it by moving the signature. ADR 309 accepts such migrations because a change the system cannot see is worse.
+**On a collection it does not manage,** the planner works out the same change, leaves it out, and warns with `MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY`. This covers a renamed, removed or retyped field and a new required one. The warning says which field, that existing documents will read as missing it (or no longer fit its type), that Prisma does not rewrite documents of this collection, and the two ways out: rewrite them yourself, or keep the old stored name or type. The generated `migration.ts` carries the same text as a comment, so a reviewer sees it as well as the person who planned. There is no warning when no document needs a change: a new optional field, or another codec for the same BSON type.
 
-**How the planner pairs documents.** When it has both contracts, it pairs models by name and by the `--rename` statements, as today, and never pairs `documents` entries. Only code that compares two validators without their contracts has to pair by shape: `db update` on a database whose saved contract is missing, and the advice after a failed document check. Today it pairs several root models by position, so renaming one can compare the wrong two (TML-4155). It will instead:
+The migration has no operations. `migration plan` reports that as it does for value objects on SQLite, and `db migrate` applies it by moving the signature. ADR 309 accepts such migrations because a change the system cannot see is worse.
 
-1. pair the shapes that are equal;
-2. if exactly one is left on each side, pair those two;
-3. otherwise pair none of what is left, and make no claim about which field changed. The validator change is still planned, and the check of the documents still runs before it is applied.
+**How the planner pairs documents of two contracts**
 
-So an ambiguous pairing loses a detail in the advice and never picks a wrong model.
+1. Models pair by statement, then by name, then by where they are stored, as they do today (ADR 324, "The same coordinate is the same object").
+2. A model's entry is the one in its collection that holds every field it stores.
+3. Entries no pair of models accounts for go through the rules for two validators below. This happens when several root models of one collection were renamed in an earlier change that left the hash alone.
+4. In a pair of entries, stored fields that no model maps are compared by stored name. This finds an `@ignore` field.
+5. If entries of an unmanaged collection still do not pair, the plan warns that its fields changed and names the collection.
 
-### Fields and models marked `@ignore`
+**How two validators are compared without their contracts,** as `db update` does when the saved contract is missing, and the advice after a failed document check. Today several root models pair by position, so a rename can compare the wrong two (TML-4155). Instead, equal shapes pair. A collection with one shape on each side pairs those. Otherwise a leftover pair counts only when it is the only one with the same stored field names and the same discriminator. Anything else stays unpaired: the validator change is still planned and the documents are still checked, but the plan makes no claim about a field and plans no cast.
 
-ADR 267 says a SQL table may hold columns its model does not map, and leaves MongoDB out because its storage "declares collections and indexes, not fields". With `documents`, that reason is gone, and the decision applies here too:
+`validateMongoStorage` also names a model by the position of its branch. It will match by shape, or name only the collection.
 
-- The Prisma 6 reader writes an `@ignore` field into the collection's `documents` and gives the model no such field. The ORM and its types never see it.
-- It writes the collection of an `@@ignore` model with its documents and indexes, and no model.
+### Fields marked `@ignore`
 
-At the move to Prisma 8, a field or collection the new schema leaves out is then a removal the plan asks about, named by its stored name (`docs.legacy_key`), instead of a document check that fails while the migration runs. To keep it, the user declares it in the Prisma 8 schema. When the origin's `documents` already hold a field, the planner treats it as existing, not as new.
+ADR 267 says a SQL table may hold columns its model does not map, and leaves MongoDB out because its storage "declares collections and indexes, not fields". With `documents` that reason is gone, and the decision applies to MongoDB fields:
 
-Prisma 8's own languages still have no way to declare a stored field without a model field. That is the open question ADR 267 records, and it stays open.
+- The Prisma 6 reader puts an `@ignore` field into `ContractDefinition` as a stored field without a model field, as ADR 267 does for a column, and the shared builder writes it into `documents`. The ORM and its types never see it.
+- The reader still accepts what it accepts today. A default or a generated value on an ignored field says nothing about storage and is not read. A type with no Prisma 8 codec is recorded as `mongo/bson@1`, which holds any value. An ignored relation field stores nothing.
+- Removing `@ignore` from a field whose type has a codec leaves storage unchanged.
+
+At the move to Prisma 8, a schema that leaves the field out gives a question before the migration instead of a stop during it. The question names the field by its stored name (`docs.legacy_key`) and says both answers in full: delete the values from the documents, or declare the field, which makes it visible to the application. There is no third answer on a managed collection, because its validator is closed and Prisma 8's own languages cannot declare a stored field without a model field. ADR 267 records that as an open question for SQL too. When the new schema declares the field, the planner treats it as existing.
+
+**A model marked `@@ignore` stays out of the contract,** as today. A field needs recording because it shares its documents, and their closed validator, with a model. An ignored model's collection shares nothing: a plan from one contract to the next leaves it alone. Recording it would turn that into a question about dropping it.
 
 ### What the derived validator says
 
-| Default | Decision | Reason |
-| --- | --- | --- |
-| Closed, `strict`, `error` | Kept | It is what makes a managed collection's contract true for every writer. A setting that loosens it can be added later without changing existing hashes |
-| Numeric types | Stay exact | Our types are named after the BSON type they store |
-| A list | Stays required | The type says it is an array |
-| Variants | Written in order of discriminator value | Swapping two variants changes nothing in the database (TML-4003) |
-| Several root models | One branch per `documents` entry, in that order | Renaming a model no longer reorders them. Writing model names into the validator, as TML-4155 suggests, would make a rename change the database |
-| Time series | No validator | MongoDB refuses one (TML-4131). The fields are still in `documents` |
-| Too large for MongoDB | `contract emit` refuses the contract and names the collection and the cause | Today the migration fails on the server (TML-3597) |
+No record settles the first three rows. They are decisions made here, each with its cost, and a new decision record will hold them.
 
-The comparison with a live validator ignores the order of its branches, so a database whose validator was written in the old order is not reported as different. Every `kind` key in a stored contract becomes required; Prisma has always written them (TML-4003).
+| Default | Decision | Reason | Cost |
+| --- | --- | --- | --- |
+| Closed, `strict`, `error` | Kept | It makes a managed collection's contract true for every writer. A setting that loosens it can be added later without changing existing hashes | Another program that writes an undeclared field is refused |
+| Numeric types | Stay exact | Our types are named after the BSON type they store | An `int` written to a `long` field by a shell or another driver is refused |
+| A list | Stays required | The type promises an array, and a filter for `[]` does not find a missing key | Documents without the key need `[]` written first |
+| An embedded model | May now be `null` | `nullable` has one meaning | None known |
+| Variants | Written in order of discriminator value | Swapping two variants changes nothing in the database (TML-4003) | |
+| Several root models | One branch per `documents` entry, in that order | Renaming a model no longer reorders them. Writing model names into the validator, as TML-4155 suggests, would make a rename change the database | |
+| Time series | No validator | MongoDB refuses one (TML-4131). The fields are still in `documents` | |
+| Too large for MongoDB | `contract emit` refuses the contract and names the collection and the cause | Today the migration fails on the server (TML-3597) | |
 
-**Lists that Prisma 6 left out.** Prisma 6 stores no key for a list the application did not set, and reads it as `[]`. The validator requires the key, so today the move to Prisma 8 stops on such documents. When a plan adds the first validator to a managed collection, it will first write `[]` into documents that lack a required list. This is an ordinary operation in the plan and in `migration.ts`, labelled with the collection and field, such as "Write an empty list into documents of docs that have no tags". It writes what Prisma 6 already returns for them. A managed collection without a validator comes only from the Prisma 6 reader or is a time series, which gets no validator, so the rule reaches no other case. A collection that moves from `tolerated` to `managed` is not filled, because another program's missing list may not mean an empty one.
+Comparing two validators ignores the order of their branches, whether the other one comes from a database or from a contract. So a database or a saved contract with the old order is not reported as different. A validator that an old contract gives a time-series collection is ignored, since no database can hold it.
 
-Until that migration runs, the ORM has to return `[]` for a missing list. That belongs to the "ORM wrong-data fixes" project.
+**Lists that Prisma 6 left out.** Prisma 6 stores no key for a list the application did not set, and reads it as `[]`. The validator requires the key, so today the move to Prisma 8 stops on such documents. The plan will first write `[]` into them. This is an ordinary operation in the plan and in `migration.ts`, labelled with collection and field, such as "Write an empty list into documents of docs that have no tags". Its check counts the documents it will change. It changes only documents that lack the key, runs again safely, and writes what Prisma 6 already returns for them.
+
+It is planned only when the origin contract shows a managed collection that has no validator and is not a time series, and only for a list that contract already holds, at the top level or inside a composite type, in a list of them too. Only the Prisma 6 reader writes such a contract. Without an origin contract, or from a `tolerated` collection, a missing list may mean something else, so it is not filled; the document check then stops and names it.
+
+Until that migration runs, a read has to return `[]` for a missing list. That belongs to project 1.6, "Reads tell the truth when a document differs from the contract".
 
 ### The pipeline builder can read fields from storage alone
 
-TML-2961 wants the pipeline builder to take a collection's fields from storage, as the SQL builder does. This work does not build that, but the format has to allow it. For each kind of document it holds every stored name, codec and its parameters, nullability, list and element nullability, the value set, nested documents, and the discriminator with each variant's fields. That is all the builder reads from models today, except the model's name, which it uses to look up an already computed row type. A collection with several entries would give a union of them, where the builder today shows the one model a root names. The emitted `contract.d.ts` writes `documents` as literal types. It does not write value sets for MongoDB today; adding them later changes no `contract.json`.
+TML-2961 wants the pipeline builder to take a collection's fields from storage, as the SQL builder does. This work does not build that, but the format allows it. An entry holds every stored name, codec and its parameters, nullability, list and element nullability, the value set, nested documents, and the discriminator with each variant's fields. Reading storage alone, `from()` would have to take a collection name where it now takes a root name. A collection with several entries would give a union of them, and two root models with the same stored shape cannot be told apart, which is right for storage.
+
+`contract.d.ts` prints `documents` as literal types. The first slice measures type-checking on the largest fixture. If it is clearly slower, `documents` stays out of the declarations until the builder needs it, which is a compatible addition.
 
 ### Upgrading from Early Access
 
-The key is written by every new emit and may be absent when read. Absent means the file was written before fields were recorded. The planner reads such a contract as it does today, so projects need no script and no change to old files or hashes:
+Every new emit writes the key; it may be absent when read. Absent means the file was written before fields were recorded, and the planner reads such a contract as it does today. No 8.0.1 file holds the key, so each keeps its hash, and projects need no script and no change to old files. The instructions, in order:
 
-- **A Prisma 8 schema:** `contract emit`, `migration plan`, `db migrate`. The migration goes from the old hash to the new one. It has no operations, except for a collection whose validator changes under the decisions above.
-- **A Prisma 6 schema:** `contract emit`, `db sign`, as after any schema change.
-- **Prisma's own collections** are a contract space with a committed history, so they get a second migration with no operations, which every command that changes a database applies first.
+1. Upgrade the whole team together. 8.0.1-ea.0 refuses the new files.
+2. **A project with migrations:** `contract emit`, `migration plan`, `db migrate` on each database. The migration goes from the old hash to the new one. It has no operations, except where a validator changes under the decisions above.
+3. **A project that uses only `db update`:** `contract emit`, `db update`.
+4. **A project still on a Prisma 6 schema:** `contract emit` and `db sign`, *before* moving the schema to Prisma 8. The saved copy may be stale, and this replaces it with one that has the fields.
+5. `db verify` fails until step 2, 3 or 4 has run on that database. Prisma's own collections are a contract space with a committed history and get a second migration with no operations, which those commands apply.
+6. The first plan on a collection Prisma does not manage may warn about a change made long ago, because it compares with a stale copy.
 
-8.0.1-ea.0 refuses the new `contract.json` and a new snapshot, because its reader rejects unknown keys. A run of the published release proves it. Format version 1 may change this way for MongoDB until GA; the migration-values project records that in ADR 331. Both projects ship in one release, with one set of upgrade instructions.
+Going back means restoring the project's files and signing each database with the old contract, because 8.0.1-ea.0 does not know the new state of Prisma's own collections. The run for criterion 9 establishes what it says and whether that works; the instructions state the result.
+
+8.0.1-ea.0 refuses the new `contract.json` and a new snapshot because its reader rejects unknown keys. Format version 1 may change this way for MongoDB until GA; the migration-values project records that in ADR 331. Both projects ship in one release, with one set of upgrade instructions.
 
 ## Alternatives considered
 
 - **Feed the models' stored names and types into the hash without storing them.** The planner compares storage, so it could not say what changed. ADR 309 rejected the same for value objects.
 - **Store the validator's JSON Schema for every collection, marked "not enforced".** It records BSON types and not codecs, repeats a nested value object at every place that uses it, and puts a validator in the contract that no database holds.
 - **Replace the saved copy when signing.** A small change with no new hash. It fixes the Prisma 6 case and leaves the shared collection as it is, and a copy filed under a hash would stop being fixed by it (ADR 240).
+- **Write `documents` only where there is no validator.** Most managed collections would keep their hash. The planner and the pipeline builder would have two places to read fields from, changing a collection's policy would move its fields, and a codec change would stay invisible where there is a validator.
+- **An embedded model as its own storage entry.** It needs a name, and the only one there is belongs to the domain.
 - **One field map per collection, without the list.** It cannot say which fields appear together when a collection stores several root models or variants, so it could not be the source of the validator.
 - **A storage entry per model, keyed by model name.** Renaming a model would change the hash of a database that did not change.
 - **A script that rewrites every Early Access project's files,** as release candidate 22 had for value objects. It also needs every database signed again. An ordinary migration does the same work with tools the user knows.
@@ -165,7 +219,7 @@ The key is written by every new emit and may be absent when read. Absent means t
 - **Contract:** the MongoDB collection entry gains `documents`; `contract.d.ts` prints it. No domain entity changes.
 - **Adapters:** MongoDB only. Introspection is unchanged, since a database has no field list to read.
 - **Framework:** no file in `packages/1-framework` changes. If one turns out to be needed, work stops and the coordinator is told.
-- **Decision records:** a new record for this format. ADR 267 gets the MongoDB case in place of its last consequence, ADR 172 its description of MongoDB's storage section, ADR 224 the sentence about fields.
+- **Decision records:** a new record for this format. ADR 267 gets the MongoDB case in place of its last consequence, ADR 172 its description of MongoDB's storage section, ADR 224 the sentence about fields, ADR 010 its table of defaults and sorted lists, and ADR 309 the managed case in its list of changes without operations. The user promise page says which collections have no validator and what a signature does not cover.
 
 ## Non-goals
 
@@ -173,22 +227,25 @@ The key is written by every new emit and may be absent when read. Absent means t
 - A setting that loosens the validator, a way to declare unmapped fields in Prisma 8 schemas, a stored name inside a value object, or a required embedded model.
 - Moving the pipeline builder to storage.
 - Reading a missing list as `[]` in the ORM.
-- Collection options the contract accepts and drops, and index options that never reach it.
+- Collection options the contract accepts and drops, index options that never reach it, and using a time-series collection beyond creating it (project 1.9).
+- Reading an index over an `@ignore` field, which the Prisma 6 reader refuses today.
+- Letting Prisma 6 keep writing after the move to Prisma 8's schema.
 
 ## Requirements and acceptance criteria
 
-1. On a `tolerated` collection, adding `@map("t")` to a field changes the storage hash; `migration plan` writes a migration with no operations and a warning that names the field; `db migrate` applies it; `db verify` then passes. The same for a type change.
-2. With a Prisma 6 schema: sign, replace `title` with `headline`, emit, sign, move to Prisma 8. The plan mentions neither `title` nor a rename.
+1. On a `tolerated` collection, adding `@map("t")` to a field changes the storage hash; `migration plan` writes a migration with no operations, and warns, in the output and in `migration.ts`, that existing documents will read as missing the field; `db migrate` applies it; `db verify` then passes. `db update` gives the same warning. The same for a type change. A codec change that keeps the BSON type gives no warning.
+2. With a Prisma 6 schema: sign, replace `title` with `headline`, emit, sign, move to Prisma 8. The plan mentions neither `title` nor a rename. Where documents still hold `title`, `db migrate` stops before the validator, names `title` and gives the query; after the guide's step to remove it, the migration applies.
 3. Renaming a model that keeps its collection name, renaming an embedded model whose field keeps its stored name, and swapping two variants or two models in the schema each leave the storage hash unchanged.
 4. PSL and TypeScript give byte-identical contracts for what both can write.
 5. A committed fixed-hash test covers every part of `documents`, and every hash in the existing fixed-hash test is unchanged.
-6. A Prisma 6 `@ignore` field: a run on `main` shows documents that hold it stopping the migration; after this work the plan asks about the field first, and with it declared in the Prisma 8 schema nothing is lost.
-7. Documents written by the real Prisma 6 client without a list field: the plan shows the operation that writes `[]`, and the migration applies.
-8. A project and database made by 8.0.1-ea.0 upgrade by the steps above, for a Prisma 8 and a Prisma 6 schema. Files stored by 8.0.1 are still read.
-9. The published 8.0.1-ea.0 refuses a new `contract.json` and a new snapshot with an error, and changes nothing.
-10. Two root models in one collection, one of them renamed so that their name order changes: no plan or advice names the wrong model. With two shapes changed at once and no contracts, no field change is claimed.
-11. A time-series collection is created from a contract, and a second `db update` plans nothing.
+6. A Prisma 6 `@ignore` field: a run on `main` shows documents that hold it stopping the migration; after this work the plan asks about the field first, also when the collection stores several root models, and with it declared in the Prisma 8 schema nothing is lost. Every Prisma 6 schema the reader accepts on `main` is still accepted. A plan never mentions the collection of an `@@ignore` model.
+7. Documents written by the real Prisma 6 client without a list field, at the top level, in a composite and in a list of composites: the plan shows the operations that write `[]`, and the migration applies. A document Prisma 6 writes between the fill and the check stops the migration, and running it again finishes it. The guide says what happens to a Prisma 6 write afterwards, as a run shows it.
+8. A project and database made by 8.0.1-ea.0 upgrade by the steps above, for a project with migrations, one with `db update` only, and a Prisma 6 schema whose saved copy was stale. Files stored by 8.0.1 are still read, and new samples of stored files are saved together with the migration-values project's.
+9. The published 8.0.1-ea.0 refuses a new `contract.json` and a new snapshot with an error, and changes nothing. The same run records what it says about a database the new release has changed.
+10. Two root models in one collection, one of them renamed so that their name order changes: no plan or advice names the wrong model. With no contracts and one root model removed while another is added, no field change is claimed and no cast is planned. With both root models renamed in an earlier change, a later field change on a `tolerated` collection still warns.
+11. A time-series collection is created from a contract.
 12. A contract whose validator would pass MongoDB's document limit is refused at emit, naming the collection.
+13. A model that embeds itself, two models that embed each other, and a relation that embeds a model with its own collection are each refused at emit, with the way out. An 8.0.1 file that holds one still loads.
 
 ## Failure states
 
@@ -198,7 +255,6 @@ The key is written by every new emit and may be absent when read. Absent means t
 
 - **Every command handles a migration without operations on MongoDB.** The riskiest one, because the upgrade and the unmanaged case rest on it. The first slice tests it end to end.
 - **A contract without `documents` stays readable at little cost,** because the planner takes names from models. If a reader turns out to need the key, that reader has to say what absence means.
-- **No Early Access project depends on the old order of validator branches.** The order-blind comparison covers databases; a committed migration still applies as written.
 
 ## Open questions
 
