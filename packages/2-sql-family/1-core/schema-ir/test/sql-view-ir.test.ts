@@ -1,3 +1,4 @@
+import { type DataType, type DataTypeParams, dataType } from '@internal/framework-components/codec';
 import { type DiffableNode, diffSchemas, issueLabel } from '@internal/framework-components/control';
 import { describe, expect, it } from 'vitest';
 import {
@@ -7,6 +8,8 @@ import {
   SqlViewColumnIR,
   SqlViewIR,
 } from '../src/exports/types';
+
+const testType = (id: string) => dataType(id, { read: (json) => json });
 
 const reported = (text: string, qualifiedText?: string): ReportedSqlType => ({
   text,
@@ -65,6 +68,60 @@ describe('a column of a view named by its catalog text', () => {
   });
 });
 
+describe('a column of a view with a data type', () => {
+  const numeric = testType('pg/numeric');
+  const typed = (
+    typeText: string,
+    rest: { storedTypeParams?: DataTypeParams; many?: boolean; storedType?: DataType } = {},
+  ) => new SqlViewColumnIR({ name: 'c', typeText, storedType: numeric, ...rest });
+  const reportedAs = (text: string, storedTypeParams: DataTypeParams) =>
+    typed(text, { storedTypeParams });
+
+  it('is compared with the parameters the contract states', () => {
+    const actual = reportedAs('numeric(12,4)', { precision: 12, scale: 4 });
+    expect({
+      unstated: typed('numeric').isEqualTo(actual),
+      same: typed('numeric(12,4)', {
+        storedTypeParams: { scale: 4, precision: 12 },
+      }).isEqualTo(actual),
+      other: typed('numeric(10,2)', {
+        storedTypeParams: { precision: 10, scale: 2 },
+      }).isEqualTo(actual),
+      statedAgainstNone: typed('numeric(12,4)', {
+        storedTypeParams: { precision: 12, scale: 4 },
+      }).isEqualTo(typed('numeric')),
+      otherType: typed('text', { storedType: testType('pg/text') }).isEqualTo(actual),
+    }).toEqual({
+      unstated: true,
+      same: true,
+      other: false,
+      statedAgainstNone: false,
+      otherType: false,
+    });
+  });
+
+  it('explains a difference by the two types', () => {
+    const point = new SqlViewColumnIR({
+      name: 'c',
+      typeText: 'point',
+      reportedType: reported('point'),
+    });
+    const explain = (expected: SqlViewColumnIR, actual: SqlViewColumnIR | undefined) =>
+      expected.explainMismatch(actual)?.text;
+    expect([
+      explain(typed('numeric', { many: true }), typed('numeric')),
+      explain(typed('numeric'), point),
+      explain(declared('text'), live('character varying(3)')),
+      explain(typed('numeric'), undefined),
+    ]).toEqual([
+      'The contract column is "numeric[]" and the database column is "numeric".',
+      'The contract column is "numeric" and the database column is "point", which no data type in the configured stack declares.',
+      'The contract column is "text" and the database column is "character varying(3)".',
+      'The view has no column "c". Add the column to the view\'s SQL, or remove it from the contract.',
+    ]);
+  });
+});
+
 describe('a view', () => {
   const view = new SqlViewIR({ name: 'totals', columns: { c: declared('text') } });
 
@@ -80,6 +137,18 @@ describe('a view', () => {
     expect(labels(view, table)).toEqual([
       'mismatch: totals. The contract declares a view, but "totals" is a table in the database.',
     ]);
+  });
+
+  it('takes its columns as plain input too, and says that it is missing', () => {
+    const plain = new SqlViewIR({
+      name: 'totals',
+      columns: { c: { name: 'c', typeText: 'text' } },
+    });
+    expect(plain.columns['c']).toBeInstanceOf(SqlViewColumnIR);
+    expect(plain.explainMismatch(undefined)?.text).toBe(
+      'The database has no view "totals". Prisma never creates a view: create it with SQL, or remove it from the contract.',
+    );
+    expect(plain.explainMismatch(view)).toBeUndefined();
   });
 
   it('is an entity of its own kind, and its columns are fields of it', () => {
