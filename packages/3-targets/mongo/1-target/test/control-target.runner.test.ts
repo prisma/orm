@@ -77,12 +77,12 @@ describe('the Mongo target runner across spaces', () => {
         driver: {} as never,
         perSpaceOptions: [
           spaceWith('audit', [operation]),
-          spaceWith('app', [{ ...operation, values: 'unknown' }]),
+          spaceWith('app', [{ ...operation, valueFormat: 'unknown' }]),
         ],
       }),
     ).rejects.toMatchObject({
       code: 'MIGRATION.INVALID_OPERATION_ENTRY',
-      meta: { operationId: 'collection.orders.create', path: 'values' },
+      meta: { operationId: 'collection.orders.create', path: 'valueFormat' },
     });
     expect(started).toEqual([]);
   });
