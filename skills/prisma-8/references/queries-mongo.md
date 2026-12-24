@@ -253,7 +253,7 @@ async function deleteUser(id: string): Promise<void> {
 }
 ```
 
-**Changing a value that others refer to.** Look for the `onUpdate` entries that name the field, such as `Member.team (Team.slug)`. Here the document itself comes first, not last: the field is unique, so a value that is taken is refused before anything else changed. Read the old value before that, because the related documents hold it. In this example, `Member.team` is `Cascade` and `Domain.team` is `Restrict`:
+**Changing a value that others refer to.** Look for the `onUpdate` entries that name the field, such as `Member.team (Team.slug)`. Here the document itself comes first, not last: the field is unique, so a value that is taken is refused before anything else changed. Read the old value before that, because the related documents hold it, and let the update match it. Use `updateFirst` for that, which returns `null` when nothing matched; `updateAndCount` also gives 0 when the new value equals the old one. In this example, `Member.team` is `Cascade` and `Domain.team` is `Restrict`:
 
 ```typescript
 async function renameTeam(id: string, slug: string): Promise<void> {
@@ -265,14 +265,17 @@ async function renameTeam(id: string, slug: string): Promise<void> {
     throw new Error(`Team ${id} has a domain`);
   }
 
-  await db.orm.Team.where({ id }).updateAndCount({ slug });
+  // Only while the old slug is still there: after another rename, no member has it any more.
+  if (!(await db.orm.Team.where({ id, slug: team.slug }).updateFirst({ slug }))) {
+    throw new Error(`Team ${id} was changed or deleted at the same time`);
+  }
   await db.orm.Member.where({ teamSlug: team.slug }).updateAndCount({ teamSlug: slug });
 }
 ```
 
 For `SetNull`, write `null` in the last step. When a `Cascade` writes a key that another `onUpdate` entry names, follow that entry too, and check its `Restrict` first.
 
-**What this can't prevent.** Each step is a write of its own, so a failure between two of them leaves the work half done. A delete can be run again. A change of value can't, because the document no longer holds the old value: repair the related documents by hand, from the old value. A MongoDB transaction would keep the steps together, but this client cannot start one yet (pitfall 6 below). With or without one, a post that another client adds at the same moment can be left pointing at a user that is gone.
+**What this can't prevent.** Each step is a write of its own, so a failure between two of them leaves the work half done. A delete can be run again. A change of value can't, because the document no longer holds the old value: repair the related documents by hand, from the old value. A MongoDB transaction would keep the steps together, but this client cannot start one yet (pitfall 6 below). With or without one, a post that another client adds at the same moment can be left pointing at a user that is gone, and a member added with the old slug keeps it.
 
 **Linking documents through a list of ids.** There is no `connect`. Change the list:
 
