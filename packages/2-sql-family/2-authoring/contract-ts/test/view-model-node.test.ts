@@ -238,7 +238,8 @@ describe('what a view node may not state', () => {
       'names column "stockId" of view "stock_metadata", which no field of the model maps',
     ],
   ])('refuses a unique key with %s', (_, key, message) => {
-    expect(() => withView({ uniqueKeys: [key] })).toThrow(
+    const { relations: _relations, ...stockAlone } = stock;
+    expect(() => withView({ uniqueKeys: [key], relations: [] }, {}, [stockAlone])).toThrow(
       invalid('CONTRACT.ARGUMENT_INVALID', message),
     );
   });
