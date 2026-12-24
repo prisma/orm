@@ -7,6 +7,10 @@
       "namespace": "unbound",
       "model": "Post"
     },
+    "Tag": {
+      "namespace": "unbound",
+      "model": "Tag"
+    },
     "Note": {
       "namespace": "unbound",
       "model": "Note"
@@ -24,6 +28,16 @@
                   "codecId": "mongo/objectId@1"
                 },
                 "nullable": false
+              },
+              "tagIDs": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false,
+                "many": {
+                  "elementNullable": false
+                }
               }
             },
             "relations": {},
@@ -32,6 +46,42 @@
               "fields": {
                 "id": {
                   "field": "_id"
+                },
+                "tagIDs": {
+                  "field": "tagIDs"
+                }
+              }
+            }
+          },
+          "Tag": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false
+              },
+              "postIDs": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false,
+                "many": {
+                  "elementNullable": false
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "Tag",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "postIDs": {
+                  "field": "postIDs"
                 }
               }
             }
@@ -75,7 +125,7 @@
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "691545c10f426578a836300eed54aea591ed0ce7d954786c4236f6b7bc03db06",
+    "storageHash": "9952c6e072146235733d1446b02061ee1ee7289b5f8e7c4338860841face5d45",
     "namespaces": {
       "unbound": {
         "id": "unbound",
@@ -83,6 +133,9 @@
         "entries": {
           "collection": {
             "Post": {
+              "kind": "mongo-collection"
+            },
+            "Tag": {
               "kind": "mongo-collection"
             },
             "Note": {
