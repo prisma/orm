@@ -137,31 +137,43 @@ describe('a PSL index on a path into a composite type', () => {
     [
       '@@index([address.city(sort: Desc)])',
       'PSL_INVALID_ATTRIBUTE_SYNTAX',
-      '"address.city" is a path, not a function. Write sort(address.city, Desc).',
+      '"address.city" is a field, not a function. Write sort(address.city, Desc).',
       'address.city(sort: Desc)',
+    ],
+    [
+      '@@index([name(sort: Desc)])',
+      'PSL_INVALID_ATTRIBUTE_SYNTAX',
+      '"name" is a field, not a function. Write sort(name, Desc).',
+      'name(sort: Desc)',
+    ],
+    [
+      '@@index([items.sku], type: "hashed")',
+      'PSL_INVALID_INDEX',
+      'A hashed index cannot be on a list, or on a field inside one: MongoDB refuses every document that holds a list there, an empty one too. Leave out `type: "hashed"`; an ordinary index covers each element.',
+      '@@index([items.sku], type: "hashed")',
     ],
     [
       '@@index([address.city()])',
       'PSL_INVALID_ATTRIBUTE_SYNTAX',
-      '"address.city" is a path, not a function. Write address.city.',
+      '"address.city" is a field, not a function. Write address.city.',
       'address.city()',
     ],
     [
       '@@unique([address.street])',
       'PSL_INVALID_INDEX',
-      'Unique index field "address.street" on model "Shop": "address.street" is optional. MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. Make "address.street" required, or choose which documents the index covers with `filter`.',
+      'Unique index field "address.street" on model "Shop": "address.street" is optional. MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. Make "address.street" required, or choose which documents the index covers with `filter`, which names fields as MongoDB stores them, here "addr.street".',
       'address.street',
     ],
     [
       '@@unique([name, items.sku])',
       'PSL_INVALID_INDEX',
-      'Unique index field "items.sku" on model "Shop": "items" is a list, which may be empty. MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. Choose which documents the index covers with `filter`.',
+      'Unique index field "items.sku" on model "Shop": "items" is a list, which may be empty. MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. Choose which documents the index covers with `filter`, which names fields as MongoDB stores them, here "items.sku".',
       'items.sku',
     ],
     [
       '@@unique([items.sku])',
       'PSL_INVALID_INDEX',
-      'Unique index field "items.sku" on model "Shop": "items" is a list, which may be empty. MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. Choose which documents the index covers with `filter` or `sparse: true`.',
+      'Unique index field "items.sku" on model "Shop": "items" is a list, which may be empty. MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. Choose which documents the index covers with `filter`, which names fields as MongoDB stores them, here "items.sku", or with `sparse: true`.',
       'items.sku',
     ],
   ])('refuses %s once, at the path', (attribute, code, message, at) => {

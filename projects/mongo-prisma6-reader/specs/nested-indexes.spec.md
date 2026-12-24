@@ -115,7 +115,7 @@ Every index Prisma 6 accepts is read and stays as Prisma 6 built it, without a f
 ## Not included
 
 - Paths into `Json` and `Bson` (rule 3).
-- An index over two different lists. MongoDB creates it and then refuses a document that fills both (error 171), and refuses a list under a hashed index (16766). Two top-level lists behave the same and are accepted today. The error reference doesn't change; the skill gets one sentence.
+- An index over two different lists. MongoDB creates it and then refuses a document that fills both (error 171). Two top-level lists behave the same and are accepted today. The skill gets one sentence. (A hashed index on a list, or on a path through one, is refused, a top-level list too: MongoDB refuses every document that holds a list there, an empty one included, with error 16766 (run).)
 - Relations over nested fields.
 
 ## Acceptance criteria

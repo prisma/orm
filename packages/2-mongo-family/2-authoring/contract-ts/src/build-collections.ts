@@ -181,13 +181,25 @@ function isTextIndex(index: IndexNode): boolean {
   return Object.values(index.fields).includes('text');
 }
 
+function holdsList({ many, type }: IndexPathPart, lookups: TypeLookups): boolean {
+  if (many !== false) return true;
+  const bsonTypes = type?.kind === 'scalar' ? bsonTypesOfCodec(type.codecId, lookups) : undefined;
+  return bsonTypes?.length === 1 && bsonTypes[0] === 'array';
+}
+
+/** Whether a key leads to or through a list, which MongoDB refuses to store under a hashed index, an empty one included. */
+function leadsThroughList(key: string, modelName: string, input: IndexCheckInput): boolean {
+  const resolved = resolveIndexPath(key, modelName, input.scope);
+  return resolved.ok && resolved.value.some((part) => holdsList(part, input.lookups));
+}
+
 /** The first shape rule an index breaks, of those MongoDB enforces when it creates the index. */
 function indexShapeProblem(
   index: IndexNode,
   model: ModelNode,
-  scope: IndexPathScope,
+  input: IndexCheckInput,
 ): IndexShapeRule | undefined {
-  if (isUnsupportedIdIndex(index, model, scope)) return 'document-id';
+  if (isUnsupportedIdIndex(index, model, input.scope)) return 'document-id';
   const keys = Object.entries(index.fields);
   const hasWildcard = keys.some(([key]) => isWildcardKey(key));
   const directions = keys.map(([, direction]) => direction);
@@ -200,6 +212,12 @@ function indexShapeProblem(
     return 'wildcard-with-type';
   }
   if (directions.includes('hashed') && keys.length > 1) return 'hashed-several-fields';
+  if (
+    directions.includes('hashed') &&
+    keys.some(([key]) => leadsThroughList(key, model.modelName, input))
+  ) {
+    return 'hashed-list';
+  }
   if (hasWildcard && options.expireAfterSeconds !== undefined) return 'ttl-with-wildcard';
   if (!hasWildcard && options.wildcardProjection !== undefined) {
     return 'projection-without-wildcard';
@@ -253,7 +271,7 @@ export function checkModelIndexes(
     const signature = indexSignature(written, model.modelName, scope);
     const pathRefusal = indexPathRefusal(written, key, signature, input);
     if (pathRefusal !== undefined) return { kind: 'refused', refusal: pathRefusal };
-    const shapeProblem = indexShapeProblem(written, model, scope);
+    const shapeProblem = indexShapeProblem(written, model, input);
     if (shapeProblem !== undefined) {
       return {
         kind: 'refused',

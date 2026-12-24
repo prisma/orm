@@ -80,3 +80,8 @@ clustered, {"_id":1} {}: [{"v":2,"key":{"_id":1},"name":"_id_","unique":true,"cl
 clustered, {"_id":-1} {}: ERROR 2 The field 'key' for an _id index must be {_id: 1}, but got { _id: -1 }
 clustered, {"_id":1} {"unique":true}: ERROR 197 The field 'unique' is not valid for an _id index specification. Specification: { unique: true, name: "_id_1", key: { _id: 1 }, v: 2 }
 clustered, {"_id":1} {"sparse":true}: ERROR 197 The field 'sparse' is not valid for an _id index specification. Specification: { sparse: true, name: "_id_1", key: { _id: 1 }, v: 2 }
+-- a hashed index on a list, or on a path through one
+hashed tags, {} | {"tags":null} | {"tags":[]} | {"tags":["a"]}: ["stored","stored","refused 16766","refused 16766"]
+hashed items.sku, {} | {"items":null} | {"items":[]} | {"items":[{"sku":"a"}]}: ["stored","stored","refused 16766","refused 16766"]
+hashed address.tags, {"address":null} | {"address":{"tags":[]}}: ["stored","refused 16766"]
+hashed tags with a filter that leaves the document out: ["stored","refused 16766"]

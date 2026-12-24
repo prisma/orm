@@ -234,3 +234,23 @@ for (const [kind, options] of Object.entries(kinds)) {
     });
   }
 }
+
+print('-- a hashed index on a list, or on a path through one');
+const hashedCases = {
+  tags: [{}, { tags: null }, { tags: [] }, { tags: ['a'] }],
+  'items.sku': [{}, { items: null }, { items: [] }, { items: [{ sku: 'a' }] }],
+  'address.tags': [{ address: null }, { address: { tags: [] } }],
+};
+for (const [path, docs] of Object.entries(hashedCases)) {
+  step(`hashed ${path}, ${docs.map((doc) => EJSON.stringify(doc)).join(' | ')}`, () => {
+    fresh({ [path]: 'hashed' }, {});
+    return insertAll(docs.map((doc) => ({ ...doc })));
+  });
+}
+step('hashed tags with a filter that leaves the document out', () => {
+  fresh({ tags: 'hashed' }, { partialFilterExpression: { kind: 'a' } });
+  return insertAll([
+    { kind: 'b', tags: [] },
+    { kind: 'a', tags: [] },
+  ]);
+});

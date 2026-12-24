@@ -272,26 +272,30 @@ export function baseModelSpec() {
   });
 }
 
-function dottedCall(arg: ExpressionAst): FunctionCallAst | undefined {
-  const call = FunctionCallAst.cast(arg.syntax);
-  return call?.memberPath() === undefined ? undefined : call;
-}
-
 function dottedPath(arg: ExpressionAst): string | undefined {
   return PathExprAst.cast(arg.syntax)?.path().join('.');
 }
 
-/** The Prisma 8 form of `address.city(sort: Desc)`, as Prisma 6 writes a sort. */
-function sortReplacement(call: FunctionCallAst): string {
-  const path = call.path().join('.');
+/** The direction in Prisma 6's form of a sort, `name(sort: Desc)`. */
+function prisma6Sort(call: FunctionCallAst): 'Asc' | 'Desc' | undefined {
   for (const arg of call.args()) {
     const value = arg.value();
     const direction = value === undefined ? undefined : IdentifierAst.cast(value.syntax)?.name();
     if (arg.name()?.name() === 'sort' && (direction === 'Asc' || direction === 'Desc')) {
-      return `sort(${path}, ${direction})`;
+      return direction;
     }
   }
-  return path;
+  return undefined;
+}
+
+/** A call that names an index field as Prisma 6 does: any call on a path, and one on a field with `sort:`. */
+function fieldCall(arg: ExpressionAst): FunctionCallAst | undefined {
+  const call = FunctionCallAst.cast(arg.syntax);
+  if (call === undefined) return undefined;
+  const [name, ...rest] = call.path();
+  if (rest.length > 0) return call;
+  const isIndexFunction = name === 'sort' || name === 'wildcard';
+  return isIndexFunction || prisma6Sort(call) === undefined ? undefined : call;
 }
 
 /**
@@ -301,17 +305,19 @@ function indexFieldRef(): ReturnType<typeof fieldRef> {
   const field = fieldRef();
   return {
     ...field,
-    claims: (arg) => dottedPath(arg) !== undefined || dottedCall(arg) !== undefined,
+    claims: (arg) => dottedPath(arg) !== undefined || fieldCall(arg) !== undefined,
     parse: (arg, ctx) => {
       const path = dottedPath(arg);
       if (path !== undefined) return ok(path);
-      const call = dottedCall(arg);
+      const call = fieldCall(arg);
       if (call === undefined) return field.parse(arg, ctx);
+      const name = call.path().join('.');
+      const direction = prisma6Sort(call);
       return notOk([
         leafDiagnostic(
           ctx,
           arg,
-          `"${call.path().join('.')}" is a path, not a function. Write ${sortReplacement(call)}.`,
+          `"${name}" is a field, not a function. Write ${direction === undefined ? name : `sort(${name}, ${direction})`}.`,
         ),
       ]);
     },
@@ -440,7 +446,8 @@ function buildIndexModelSpec(name: 'index' | 'unique') {
       },
       filter: {
         type: optional(json()),
-        documentation: 'A JSON partial-filter expression limiting which documents are indexed.',
+        documentation:
+          'A JSON partial-filter expression limiting which documents are indexed. It names fields as MongoDB stores them, by their `@map` name.',
       },
       include: {
         type: optional(list(str())),
@@ -479,7 +486,8 @@ function buildTextIndexModelSpec() {
       map: indexMapArg,
       filter: {
         type: optional(json()),
-        documentation: 'A JSON partial-filter expression limiting which documents are indexed.',
+        documentation:
+          'A JSON partial-filter expression limiting which documents are indexed. It names fields as MongoDB stores them, by their `@map` name.',
       },
       weights: {
         type: optional(record(int({ min: 1, max: 99_999 }))),

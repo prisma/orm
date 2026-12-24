@@ -38,6 +38,8 @@ function build(indexes: Indexes, kioskIndexes: Indexes = []) {
       address: field.valueObject(Address).mongo({ field: 'addr' }),
       second: field.valueObject(Address).optional(),
       items: field.valueObject(Item).many(),
+      tags: string().many(),
+      vector: field.scalar(type.Vector()),
     },
     relations: {
       cover: rel.hasOne('Cover'),
@@ -65,11 +67,19 @@ function build(indexes: Indexes, kioskIndexes: Indexes = []) {
   });
 }
 
-function storedIndexes(collection: string, contract: ReturnType<typeof build>) {
-  const collections: Record<string, { readonly indexes?: readonly unknown[] }> = JSON.parse(
-    JSON.stringify(contract.storage.namespaces.unbound.entries.collection),
-  );
-  return collections[collection]?.indexes;
+interface StoredCollections {
+  readonly namespaces: {
+    readonly unbound: {
+      readonly entries: {
+        readonly collection: Record<string, { readonly indexes?: readonly unknown[] }>;
+      };
+    };
+  };
+}
+
+function storedIndexes(collection: string, contract: { readonly storage: unknown }) {
+  const storage: StoredCollections = JSON.parse(JSON.stringify(contract.storage));
+  return storage.namespaces.unbound.entries.collection[collection]?.indexes;
 }
 
 function refusalOf(indexes: Indexes, kioskIndexes?: Indexes) {
@@ -131,7 +141,7 @@ describe('an index on a path into an embedded document', () => {
       target: mongoTargetPack,
       models: { Doc },
     });
-    expect(contract.storage.namespaces.unbound.entries.collection.docs?.indexes).toMatchObject([
+    expect(storedIndexes('docs', contract)).toMatchObject([
       { name: 'ab_1', keys: [{ field: 'ab', direction: 1 }] },
     ]);
   });
@@ -150,9 +160,7 @@ describe('an index on a path into an embedded document', () => {
       target: mongoTargetPack,
       models: { Doc, Part },
     });
-    expect(contract.storage.namespaces.unbound.entries.collection.docs?.indexes).toMatchObject([
-      { name: 'constructor.sku_1' },
-    ]);
+    expect(storedIndexes('docs', contract)).toMatchObject([{ name: 'constructor.sku_1' }]);
   });
 
   it('gives a variant index the condition of the variant', () => {
@@ -250,6 +258,19 @@ describe('an index on a path into an embedded document', () => {
     });
   });
 
+  it.each([
+    ['a list', { tags: 'hashed' }],
+    ['a path through a list', { 'items.sku': 'hashed' }],
+    ['a path that ends at a list', { 'address.tags': 'hashed' }],
+    ['a list of embedded models', { 'photos.title': 'hashed' }],
+    ['a value stored as an array', { vector: 'hashed' }],
+  ] as const)('refuses a hashed index on %s', (_, fields) => {
+    expect(refusalOf([index(fields)])).toMatchObject({
+      code: 'CONTRACT.INDEX_INVALID',
+      meta: { modelName: 'Shop', reason: 'hashed-list' },
+    });
+  });
+
   it('refuses a path of a variant that starts at a field of its base', () => {
     expect(refusalOf([], [index({ 'address.city': 1 })])).toMatchObject({
       code: 'CONTRACT.FIELD_UNKNOWN',
@@ -288,7 +309,7 @@ describe('a unique index on a path', () => {
     'offers sparse only where it leaves out every such document: %s',
     (_, fields, fits) => {
       const { message } = refusalOf([index(fields, { unique: true })]);
-      expect(message.endsWith('with partialFilterExpression or sparse: true.')).toBe(fits);
+      expect(message.endsWith(', or with sparse: true.')).toBe(fits);
     },
   );
 
@@ -328,9 +349,7 @@ describe('an index on the id alone', () => {
           }),
         },
       });
-    expect(
-      readings(-1).storage.namespaces.unbound.entries.collection.readings?.indexes,
-    ).toMatchObject([{ name: '_id_-1' }]);
+    expect(storedIndexes('readings', readings(-1))).toMatchObject([{ name: '_id_-1' }]);
     expect(() => readings(1)).toThrow('there a descending index is supported');
   });
 

@@ -17,6 +17,8 @@ export interface OptionalUniquePathRefusal {
   readonly key: IndexKey;
   /** The path as the source wrote it. */
   readonly path: string;
+  /** The path as MongoDB stores it, which is how a filter names it. */
+  readonly storedPath: string;
   /** The path up to and including the first part that may have no value. */
   readonly partPath: string;
   readonly cause: ValuelessPart;
@@ -65,6 +67,7 @@ export function refuseOptionalUniquePaths(
             {
               key: { kind: 'index', model: modelName, position },
               path,
+              storedPath: parts.map(({ storedName }) => storedName).join('.'),
               partPath: names.join('.'),
               cause,
               sparseFits: sparseFits(index, parts),

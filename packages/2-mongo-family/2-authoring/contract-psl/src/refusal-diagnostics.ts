@@ -181,6 +181,8 @@ const INDEX_SHAPE_MESSAGES: Readonly<
 > = {
   'unique-wildcard': () => 'Unique indexes cannot use wildcard() fields',
   'hashed-several-fields': () => 'Hashed indexes must have exactly one field',
+  'hashed-list': () =>
+    'A hashed index cannot be on a list, or on a field inside one: MongoDB refuses every document that holds a list there, an empty one too. Leave out `type: "hashed"`; an ordinary index covers each element.',
   'ttl-with-wildcard': () => 'expireAfterSeconds cannot be combined with wildcard() fields',
   'projection-without-wildcard': () =>
     'include/exclude options are only valid when the index contains a wildcard() field',
@@ -247,7 +249,7 @@ export function optionalUniquePathDiagnostic(
   refusal: OptionalUniquePathRefusal,
   models: ReadonlyMap<string, ModelSites>,
 ): PslDiagnostic {
-  const { key, path, partPath, cause, sparseFits } = refusal;
+  const { key, path, storedPath, partPath, cause, sparseFits } = refusal;
   const site = models.get(key.model)?.indexes[key.position];
   if (site === undefined) throw new InvariantError(`A refused index of "${key.model}" has a site.`);
   const required = cause === 'optional' ? `Make "${partPath}" required, or choose` : 'Choose';
@@ -255,7 +257,7 @@ export function optionalUniquePathDiagnostic(
     site,
     path,
     'PSL_INVALID_INDEX',
-    `Unique index field "${path}" on model "${key.model}": "${partPath}" ${valuelessPartWording(cause)}. MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. ${required} which documents the index covers with \`filter\`${sparseFits ? ' or `sparse: true`' : ''}.`,
+    `Unique index field "${path}" on model "${key.model}": "${partPath}" ${valuelessPartWording(cause)}. MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. ${required} which documents the index covers with \`filter\`, which names fields as MongoDB stores them, here "${storedPath}"${sparseFits ? ', or with `sparse: true`' : ''}.`,
   );
 }
 

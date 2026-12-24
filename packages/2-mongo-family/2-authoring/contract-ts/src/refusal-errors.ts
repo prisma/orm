@@ -145,6 +145,8 @@ const INDEX_SHAPE_MESSAGES: Readonly<Record<IndexShapeRule, string>> = {
   'wildcard-with-type':
     'combines a wildcard key with a hashed, 2d or 2dsphere key, which MongoDB does not allow.',
   'hashed-several-fields': 'is hashed on several fields; a hashed index has exactly one field.',
+  'hashed-list':
+    'is hashed on a list, or on a field inside one. MongoDB refuses every document that holds a list there, an empty one too. Use 1 or -1, which index each element.',
   'ttl-with-wildcard': 'sets expireAfterSeconds on a wildcard index, which MongoDB does not allow.',
   'projection-without-wildcard':
     'sets wildcardProjection but has no wildcard key; a wildcard projection needs a wildcard index.',
@@ -207,11 +209,11 @@ function valuelessPartWording(cause: ValuelessPart): string {
 
 /** The error `defineContract` throws for a unique index on a path that may have no value. */
 export function optionalUniquePathError(refusal: OptionalUniquePathRefusal): StructuredError {
-  const { key, path, partPath, cause, sparseFits, signature } = refusal;
+  const { key, path, storedPath, partPath, cause, sparseFits, signature } = refusal;
   const required = cause === 'optional' ? `Make "${partPath}" required, or choose` : 'Choose';
   return contractError(
     'CONTRACT.INDEX_INVALID',
-    `Model "${key.model}" index ${signature} is unique on "${path}", but "${partPath}" ${valuelessPartWording(cause)}. MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. ${required} which documents the index covers with partialFilterExpression${sparseFits ? ' or sparse: true' : ''}.`,
+    `Model "${key.model}" index ${signature} is unique on "${path}", but "${partPath}" ${valuelessPartWording(cause)}. MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. ${required} which documents the index covers with partialFilterExpression, which names fields as MongoDB stores them, here "${storedPath}"${sparseFits ? ', or with sparse: true' : ''}.`,
     {
       meta: {
         modelName: key.model,

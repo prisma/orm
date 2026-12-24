@@ -11,6 +11,14 @@ changes:
         - '(?:^|\n)[ \t]*(?:_id[ \t]|(?=[^\n]*@map\("_id"\)))[^\n]*@unique\b'
         - '\b(\w+)[''"]?\s*:\s*field\.(?:(?!\bfield\.)[\s\S])*?\bfield:\s*[''"]_id[''"][\s\S]*?\bindex\(\s*\{\s*[''"]?\1[''"]?\s*:\s*-?1\s*,?\s*\}'
         - '\bindex\(\s*\{\s*[''"]?_id[''"]?\s*:\s*-?1\s*,?\s*\}'
+  - id: mongo-hashed-index-on-list
+    summary: |
+      `prisma contract emit` and `defineContract` refuse a hashed MongoDB index on a list, or on a field inside one: `PSL_INVALID_INDEX` in a Prisma schema, `CONTRACT.INDEX_INVALID` with `reason: 'hashed-list'` in TypeScript. MongoDB refuses every document that holds a list there, an empty one too. Use an ordinary index.
+    detection:
+      glob: "**/*.{prisma,ts,mts,cts}"
+      matches:
+        - '@@index\([^\n]*type:\s*"hashed"'
+        - '\bindex\(\s*\{[^}]*:\s*[''"]hashed[''"]'
   - id: prisma6-mongo-composite-index-path
     summary: |
       `prisma6Schema()` reads an index on a field inside a composite type, such as `@@index([address.city])`, and leaves out `@@index([id])`, which no database holds. The error code `PSL.PRISMA6_MONGO_COMPOSITE_INDEX_PATH_UNSUPPORTED` is gone.
@@ -46,6 +54,10 @@ In TypeScript, remove `index({ id: 1 })` from the model's `indexes`.
 - Keep a hashed index on the id (`type: "hashed"`), and an index that has the id beside other fields, such as `@@index([id, email])`. Both are real indexes and are still accepted. So is a descending index on the id of a time-series collection, `index({ _id: -1 })`, because MongoDB has no index of its own there.
 - Emit the contract again.
 - A migration that creates this index can't have been applied. If one in the migrations directory does, delete its folder and those of any later migrations, which no database has applied either. Then plan again with `prisma migration plan`.
+
+## `mongo-hashed-index-on-list`
+
+This applies only to a hashed index on a list, such as `tags String[]` with `@@index([tags], type: "hashed")`. Emit the contract: each one is reported. Every create that stored a list there failed, an empty list too. Remove `type: "hashed"`, or write `1` for `'hashed'` in TypeScript. An ordinary index covers each element of the list. Then emit the contract again and migrate the database.
 
 ## `prisma6-mongo-composite-index-path`
 

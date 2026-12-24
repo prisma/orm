@@ -57,6 +57,8 @@ export type IndexShapeRule = NonExhaustive<
   | 'unique-wildcard'
   | 'wildcard-with-type'
   | 'hashed-several-fields'
+  /** Hashed, on a list or on a path through one. */
+  | 'hashed-list'
   | 'ttl-with-wildcard'
   | 'projection-without-wildcard'
   | 'collation-without-locale'
