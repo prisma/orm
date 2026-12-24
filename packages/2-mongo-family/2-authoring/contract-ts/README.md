@@ -106,7 +106,8 @@ How it loads:
 - While the contract loads, every `.ts` file the contract reaches, directly or through other files, loads as an ES module. That includes a file reached through a module an earlier contract load cached.
 - The first load in a process is a plain import, so a command that loads one contract shares every module with the rest of the process.
 - Every later load reads and runs the contract module and the project's files it imports again: TypeScript, ES modules in JavaScript, and JSON. So a process that lives long, such as a Vite dev server, sees edits to them, and their top-level code repeats. The files are those imported by a path or a `#` import, and the TypeScript files of workspace packages.
-- ES modules in packages are loaded once per process. CommonJS files keep their first exports, because Node caches those by path. One that throws runs again on the next load.
+- ES modules in packages are loaded once per process. CommonJS files keep their first exports, because Node caches those by path. One that throws runs again on the next load, unless an ES module of a package imports it.
+- A CommonJS package that throws ends the process in two cases: its `package.json` has no `"type"`, or the process imported it before the first load, as the Vite plugin does. Node then lets the contract import it without its exports, and raises the package's error afterwards, where nothing can catch it.
 - On a later load, a project file that the contract imports, and that a CommonJS file or a package also imports, exists twice: the contract has the new copy, the other the old one.
 - Node keeps the modules of earlier loads, because it has no way to drop an ES module. A contract of 40 models costs about 140 KB per load, one of 200 about 660 KB.
 - After the first load, `import.meta.url` in these files ends in a query, which `fileURLToPath` ignores. Errors thrown while the contract loads name the real file.

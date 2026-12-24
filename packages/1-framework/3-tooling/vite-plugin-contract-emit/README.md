@@ -91,6 +91,10 @@ These edits still need a restart of the dev server, although the plugin logs "Em
 - An edit to a CommonJS file (`.cts`, `.cjs`), or to a file that the contract reaches only through one.
 - When Vite itself runs on Bun, an edit to any file that the contract imports.
 
+If the contract emits when the dev server starts but fails after a save, look for a project file that both the contract and a CommonJS file or a package import: after the first emit, each of them has its own copy.
+
+If the dev server stops with an error from a package that the contract imports, fix the package and start the server again.
+
 Each re-emit keeps the previous copy of these files in memory: about 140 KB for a contract of 40 models, and 660 KB for 200. Restart the dev server if a very long session with a large contract uses too much memory.
 
 ## Architecture

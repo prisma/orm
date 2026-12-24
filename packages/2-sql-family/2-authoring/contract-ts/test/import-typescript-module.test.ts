@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
+import { timeouts } from '@repo/test-utils';
 import { dirname, join, resolve } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { importTypeScriptModule, type ModuleHooksHost } from '../src/import-typescript-module';
@@ -54,7 +55,7 @@ async function linkedPackage(name: string, files: Record<string, string>): Promi
 
 const p = (path: string) => JSON.stringify(path);
 
-describe('importTypeScriptModule', () => {
+describe('importTypeScriptModule', { timeout: timeouts.typeScriptCompilation }, () => {
   it('sees edits to the contract and to the TypeScript files it imports, on every load', async () => {
     await writeFile(join(dir, 'tables.ts'), "export { users } from './users.mts';\n");
     await writeFile(join(dir, 'users.mts'), "export const users: string = 'first';\n");
@@ -143,7 +144,7 @@ return { ...loaded.default, sameModule: loaded === imported };`),
       specifier: './outer.cjs',
     },
     {
-      name: 'an installed package',
+      name: 'an installed commonjs package',
       broken: 'node_modules/broken/index.js',
       specifier: 'broken',
     },
@@ -238,6 +239,26 @@ return [first, await load()];`),
       { users: 'first', sameColumn: true },
       { users: 'second', sameColumn: true },
     ]);
+  });
+
+  it('loads an ES module package without a type once', async () => {
+    const path = join(dir, 'node_modules/typeless');
+    await mkdir(path, { recursive: true });
+    await writeFile(join(path, 'package.json'), '{}\n');
+    await writeFile(
+      join(path, 'index.js'),
+      'globalThis.evaluated = (globalThis.evaluated ?? 0) + 1;\nexport class Shared {}\n',
+    );
+    await writeFile(
+      join(dir, 'contract.ts'),
+      "import { Shared } from 'typeless';\nexport default { Shared };\n",
+    );
+
+    expect(
+      inNode(`const load = async () => (await importTypeScriptModule(${p(join(dir, 'contract.ts'))})).default;
+const [first, second] = [await load(), await load()];
+return { evaluated: globalThis.evaluated, reloaded: first !== second, same: first.Shared === second.Shared };`),
+    ).toEqual({ evaluated: 1, reloaded: true, same: true });
   });
 
   it('loads packages once, installed or linked from the workspace', async () => {
