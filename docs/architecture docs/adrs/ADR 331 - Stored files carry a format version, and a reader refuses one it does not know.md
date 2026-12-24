@@ -5,7 +5,7 @@
 **Domain:** Contract & Schema, Migration System
 **Amends:** [ADR 169](ADR%20169%20-%20On-disk%20migration%20persistence.md), [ADR 199](ADR%20199%20-%20Storage-only%20migration%20identity.md) and [ADR 218](ADR%20218%20-%20Refs%20with%20paired%20contract%20snapshots%20and%20universal%20graph-node%20invariant.md): `migration.json` and ref files carry `formatVersion`
 
-Any release of Prisma 8 reads every file that an earlier release from `8.0.0` on wrote, so a user who upgrades within Prisma 8 regenerates nothing. (One exception concerns a family that is not generally available yet: see [What a family below GA writes](#what-a-family-below-ga-writes).) This record is the part of that promise that concerns the files in a user's repository.
+Any release of Prisma 8 reads every file that an earlier release from `8.0.0` on wrote, so a user who upgrades within Prisma 8 regenerates nothing. (There is one exception: a MongoDB migration that `8.0.1` could not apply has to be written again. See [What a family below GA writes](#what-a-family-below-ga-writes).) This record is the part of that promise that concerns the files in a user's repository.
 
 ## At a glance
 
@@ -38,7 +38,7 @@ Nothing else in the file is interpreted, and nothing is changed in the repositor
 
 ## Decision
 
-Six rules. The first four are permanent. What only a family or target below GA writes is an exception to rules 3 and 4, described after them. Rule 5 covered the files that pre-releases of Prisma 8 wrote without `formatVersion`, and ended before `8.0.0`. Rule 6 covers the migration operations those pre-releases wrote, and lasts for the whole of Prisma 8.
+Six rules. The first four are permanent. Changes to what only a family or target below GA writes need no new version, which "What a family below GA writes" describes after rule 4. Rule 5 covered the files that pre-releases of Prisma 8 wrote without `formatVersion`, and ended before `8.0.0`. Rule 6 covers the migration operations those pre-releases wrote, and lasts for the whole of Prisma 8.
 
 1. **Each stored file carries `formatVersion`,** a positive integer.
 2. **A reader checks the version before anything else, and refuses one it does not read.** This holds for every command that loads the file.
@@ -196,7 +196,7 @@ A format version the reader does not read is never handled this way: rule 2 appl
 
 A database that applied a migration records its hash in its ledger. No command stops when the ledger names a hash no file has, but `prisma migration status` would no longer show that migration as applied, because it matches the ledger's hashes against the files. That is why the advice that gives a new hash applies only where no database has applied the migration. The user knows which databases a migration has reached; `prisma migration status` against a database shows it.
 
-No advice leads to a new hash for a migration a database has applied, except for a MongoDB migration in which `8.0.1` lost a value: the refusal of a damaged one still offers to run its `migration.ts`. The upgrade instructions say to restore it from version control instead.
+No advice leads to a new hash for a migration a database has applied, except for a MongoDB migration in which `8.0.1` lost a value: when its `migration.json` or `ops.json` has been damaged since, the refusal still offers to run its `migration.ts`. The upgrade instructions say to restore it from version control instead.
 
 ### Rule 4: a writer writes the oldest version that can hold the data
 
@@ -211,7 +211,7 @@ Generally available (GA) is the highest of the four [maturity levels](ADR%20330%
 - **What the framework, or a GA family or target, writes is final since `8.0.0`.** Any change to it is a new format version.
 - **What only a family or target below GA writes becomes final when that family or target is GA.** Until then a release may change it within the same format version, on two conditions. An earlier release refuses the changed file, and does not misread it. And the later release still reads what the earlier one wrote.
 
-This is an exception to rule 4 too: a file in format version 1 that holds such a change cannot be read by every release that reads version 1.
+So the version does not tell everything about such a file: one in format version 1 that holds such a change cannot be read by every release that reads version 1.
 
 **The change that uses it.** `8.0.1` had no way to store a BSON value in a MongoDB migration. It stored a date or an ObjectId as a string, a `Long` as an object with the fields of its class, and a regular expression as `{}`. The release after it stores them as Extended JSON and adds the field `values` to the operation ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#bson-values)). `migration.json` stays at format version 1. `8.0.1` refuses the operation, because it does not know the field:
 
@@ -223,11 +223,11 @@ In migration "20270301T1000_close_orders" of space "app": Operation 0 ("data_tra
 
 **What it means for a migration on disk.** The stored file keeps its content and its hash. Running its `migration.ts` again can give another result:
 
-| `8.0.1` wrote a migration with | Its `db migrate` | Running the unchanged `migration.ts` with a later release |
+| `8.0.1` wrote a migration with | `db migrate` of any release, on that file | Running the unchanged `migration.ts` with a later release |
 | --- | --- | --- |
-| A date or an ObjectId | Refuses it. `8.0.1` took the hash from the value in memory and then stored a string, so the file does not match its hash | Repairs it. No database has applied it |
-| A regular expression or a `Long` | Applies it, with the wrong value | Writes another hash, so do not do it for a migration a database has applied |
-| `{ $date: '…' }` written by hand | Applies it, and stores a subdocument | Is refused, and writes nothing |
+| For example a date or an ObjectId | Refuses it. `8.0.1` took the hash from the value in memory and then stored a string, so the file does not match its hash | Repairs it. No database has applied it |
+| For example a regular expression, a `Long`, or `undefined` in a filter | Applies it, with the wrong value; a filter that loses its only key selects every document | Writes another hash, so do not do it for a migration a database has applied |
+| `{ $date: '…' }` written by hand in an update | Applies it, and stores a subdocument | Is refused, and writes nothing |
 
 ### Rule 5: a file a pre-release wrote was version 0 until shortly before `8.0.0`
 

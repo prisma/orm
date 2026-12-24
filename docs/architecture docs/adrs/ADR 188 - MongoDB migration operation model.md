@@ -307,7 +307,7 @@ JSON has no date, no ObjectId and no 64-bit integer. `JSON.stringify` alone woul
 }
 ```
 
-(The example leaves out the fields `name`, `precheck`, `postcheck` and the query's `meta`.)
+(The example leaves out the operation's `name`, `precheck` and `postcheck`, and the query's `collection` and `meta`.)
 
 Why the operation has to say so: MongoDB accepts `{ $set: { at: { $date: '…' } } }` and stores a subdocument with a `$date` key. A release that does not know Extended JSON would do exactly that. It refuses a field it does not know, so `values` stops it.
 
@@ -319,11 +319,12 @@ Why the operation has to say so: MongoDB accepts `{ $set: { at: { $date: '…' }
 | `NaN`, the infinities and `-0`, which JSON loses | `{ "$numberDouble": "NaN" }` |
 | A date from 1970 to 9999 | `{ "$date": "2020-01-01T00:00:00Z" }`, which Extended JSON calls the relaxed form. A reviewer has to see in `ops.json` what will happen ([ADR 192](ADR%20192%20-%20ops.json%20is%20the%20migration%20contract.md)) |
 | Any other date | `{ "$date": { "$numberLong": "-14182940000" } }`, the canonical form, in milliseconds since 1970 |
-| Any other BSON type | Its canonical form, the one form of Extended JSON that keeps every type, such as `{ "$numberLong": "5" }`. The scope of a `Code` is a document, stored by this table |
+| A `bigint` that fits in 64 bits | `{ "$numberLong": "5" }` |
+| Any other BSON type | Its canonical form, the one form of Extended JSON that keeps every type, such as `{ "$oid": "64b000000000000000000001" }`. The scope of a `Code` is a document, stored by this table |
 
-**An operation without `values` goes to MongoDB as it is.** An operation that needs no Extended JSON is stored without the field, and has the hash it would have if this section did not exist. A file written before the field existed can also hold a document with a `$date` key, and it keeps its meaning: that key is stored as it is. The factories do not write such an operation any more, as "What is refused" says.
+**An operation without `values` goes to MongoDB as it is.** An operation that needs no Extended JSON is stored without the field, and has the hash it would have if this section did not exist. A file written before the field existed can also hold a document with a `$date` key, and it keeps its meaning: that key is stored as it is. The factories now refuse a document with a `$date` key, as "What is refused" says.
 
-**The reader accepts only the form the writer writes.** The reader and the writer walk the documents themselves. The `bson` library would read `{ $regex, $options }` as a regular expression, `{ $ref, $id }` as a `DBRef`, and `{ "$numberInt": "abc" }` as 0. Here `$regex`, `$options`, `$ref` and `$id` are ordinary keys. A stored regular expression is read as a `BSONRegExp`, because the driver drops JavaScript's `s` flag.
+**The reader accepts only the form the writer writes.** The reader and the writer walk the documents themselves. The `bson` library would read `{ $regex, $options }` as a regular expression, `{ $ref, $id }` as a `DBRef`, and `{ "$numberInt": "abc" }` as 0. Here `$regex`, `$options`, `$ref` and `$id` are ordinary keys. A stored regular expression is read as a `BSONRegExp` and not as a JavaScript `RegExp`: the driver writes a `RegExp` without its `s` flag.
 
 **Where values are converted.** An operation factory puts the documents it is given in stored form, and the operation's id, label and checks come from that form. For example, the id of a `deleteDocuments` contains its filter as JSON, so two that differ only in a regular expression have different ids. The framework then hashes and writes what the factory returned, and the runner records the same in the ledger. The commands inside the operation are still instances of their classes; only their documents are in stored form. The runner reads every operation through one deserializer, whether it comes from a file or straight from the planner, and that turns the values back and drops the field `values`.
 
@@ -331,14 +332,14 @@ Why the operation has to say so: MongoDB accepts `{ $set: { at: { $date: '…' }
 
 | Value | Why |
 | --- | --- |
-| `undefined`, a function, a symbol, a hole in an array | JSON drops them. A filter `{ _id: undefined }` would become `{}`, which selects every document |
+| `undefined`, a function, a symbol, a hole in an array | JSON drops them, or writes `null` in an array. A filter `{ _id: undefined }` would become `{}`, which selects every document. For the same reason a factory refuses an optional `filter` that is given as `undefined` |
 | An instance of a class that is not a BSON type, or that another major version of `bson` made | MongoDB cannot store it as what it is |
-| A value of no BSON type: an invalid date, a `bigint` outside 64 bits, a circular reference | The same |
+| An invalid date, a `bigint` outside 64 bits, a circular reference | No BSON value stands for it |
 | A JavaScript regular expression with a flag other than `i`, `m` and `s` | Only these mean the same in MongoDB |
 | A `DBRef` | MongoDB stores it as the document `{ $ref, $id }`, so the message says to write that |
-| A plain object with a key of Extended JSON, such as `{ $oid: '…' }` copied from a MongoDB tool | MongoDB would store it as a subdocument. The message says to write `new ObjectId("…")` |
+| A plain object with a key of Extended JSON (`$oid`, `$date`, `$numberInt`, `$numberLong`, `$numberDouble`, `$numberDecimal`, `$binary`, `$timestamp`, `$regularExpression`, `$code`, `$symbol`, `$minKey`, `$maxKey`, `$uuid`), such as `{ $oid: '…' }` copied from a MongoDB tool | MongoDB would store it as a subdocument. The message says to write `new ObjectId("…")` |
 
-**Operations no factory made.** An operation can be assembled by hand, or changed after a factory returned it: `{ ...createIndex(…), postcheck: [mine] }`. `storeBsonValues(operation)`, exported beside the factories, converts one. In an operation that has the field `values` it leaves alone the documents that are in stored form already. The MongoDB `Migration` base class checks every operation of a `migration.ts`, and refuses two kinds:
+**Operations no factory made.** An operation can be assembled by hand, or changed after a factory returned it: `{ ...createIndex(…), postcheck: [mine] }`. `storeBsonValues(operation)`, exported beside the factories, converts one. In an operation that has the field `values`, it takes `{ $oid: '…' }` for a value that is stored already and leaves it alone; it cannot tell one written by hand apart there. The MongoDB `Migration` base class checks every operation of a `migration.ts`, and refuses two kinds:
 
 - one that holds a value that was not converted;
 - one that holds stored documents but lacks the field `values`. That happens when someone copies `run` out of a factory's operation and leaves `values` behind.

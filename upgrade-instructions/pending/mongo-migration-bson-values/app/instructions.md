@@ -21,9 +21,11 @@ Upgrade the whole team, and whatever runs `prisma db migrate` in your deploy, be
 
 Read each `migration.ts` that imports from `@prisma/orm-mongo/…`. Look inside the filters, updates, pipelines, checks, validators and partial indexes, and follow variables to their value. A plain string, whole or decimal number, boolean or `null`, and an operator such as `{ $toDate: '…' }` or `{ $regex: '^a' }`, was stored correctly.
 
-**Group 1: 8.0.1 refused the migration.** `db migrate` stopped with `does not match computed hash`, so no database has applied it.
+**Group 1: 8.0.1 refused the migration.** `db migrate` stopped with `MIGRATION.CONTRACT_SPACE_VIOLATION` and `does not match computed hash`, so no database has applied it.
 
-- `new Date(…)`, `ObjectId`, `Decimal128`, `Int32`, `Double`, `Binary`, `UUID`, `Timestamp`, `Buffer`, and a `Code` without a scope.
+- `new Date(…)`, `ObjectId`, `Decimal128`, `Int32`, `Double`, `Binary`, `UUID`, `Timestamp`, `BSONSymbol`, `Buffer`, and a `Code` without a scope.
+
+(A `bigint` never got this far: 8.0.1 could not write an `ops.json` that holds one.)
 
 **Group 2: 8.0.1 applied the migration with another value.**
 
@@ -34,31 +36,35 @@ Read each `migration.ts` that imports from `@prisma/orm-mongo/…`. Look inside 
 | `new Uint8Array(…)` | `{ "0": 1, "1": 2 }` | Matches no binary value | Stores that object |
 | `new MinKey()`, `new MaxKey()` | `{}` | Compares with an empty object | Stores an empty object |
 | `NaN`, `Infinity` | `null` | Matches documents where the field is `null` or missing | Stores `null` |
-| `undefined` or a function | Nothing: the key is gone | `{ _id: undefined }` becomes `{}`, which selects every document in the collection | Does not set the field |
+| `undefined` or a function | Nothing: the key is gone (in an array, `null`) | `{ _id: undefined }` becomes `{}`, which selects every document in the collection | Does not set the field |
+| Extended JSON written by hand, such as `{ $oid: '…' }` | The same object | MongoDB refuses it as an unknown operator, so the migration stopped there | Stores that object |
+| An instance of any other class | An object with its fields | Matches no value you meant | Stores that object |
+
+In a validator or a partial index, the condition is the wrong one in the same way: it checks or covers other documents than it says. In the `check` of a data transform, a filter that matches nothing makes `db migrate` skip the transform, although the migration counts as applied.
 
 A migration that holds values of both groups belongs to group 1.
 
 ### Repair group 1
 
-Do this first, because every migration command refuses to read the project while one of these is in it. Run `node <migration folder>/migration.ts` with the new release, and commit the `ops.json` and `migration.json` it writes. If it stops with `MIGRATION.INVALID_OPERATION_ENTRY`, the message names the value and what to write instead.
+Do this first, because `db migrate`, `migration status`, `migration plan` and `migration new` refuse the project while one of these is in it. Run `node <migration folder>/migration.ts` with the new release, and commit the `ops.json` and `migration.json` it writes. 8.0.1 refuses the repaired files too, so everyone has to be upgraded first. If it stops with `MIGRATION.INVALID_OPERATION_ENTRY`, the message names the value and what to write instead.
 
 ### Repair group 2
 
 Ask the user which databases the project has. For each, run `prisma migration status --db <url>`, which marks each migration as applied or pending.
 
-- **Every database shows the migration as pending.** Ask the user whether `db migrate` ever stopped part way in this migration: on MongoDB, the operations before the failure then stay applied. If not, repair it as in group 1.
+- **Every database shows the migration as pending.** Repair it as in group 1. First ask the user whether `db migrate` ever stopped part way in this migration: on MongoDB, the operations before the failure then stay applied, with the wrong value. If it did, look at that database's data as in steps 1 and 2 below, and correct it before `db migrate` runs the repaired migration there.
 - **A database has applied it.** Leave its files as they are, and do not run its `migration.ts` again: that would write another hash, and `prisma migration status` would no longer show the migration as applied. Then:
-  1. Look at the data for the effects in the table: documents a filter should have selected and did not, objects, `{}` or `null` where a value belongs, and, for `undefined` in a filter, documents changed or deleted that should not have been.
+  1. Look at the database for the effects above: documents a filter should have selected and did not, a data transform that was skipped, a validator or an index that differs from `migration.ts`, objects, `{}` or `null` where a value belongs, and, for `undefined` in a filter, documents changed or deleted that should not have been.
   2. Tell the user what you found, and agree on a correction before you change any data. It goes in a new migration. If the contract has not changed, the Prisma 8 skill says how to write one, in its migrations reference under *Author a migration by hand*.
-  3. The migration has the same effect on a database that has not applied it yet, such as a new environment. On an empty database that is nothing. On one that holds data, tell the user before `db migrate` runs there, above all when the migration has `undefined` in a filter.
+  3. The migration has the same effect on a database that has not applied it yet, such as a new environment. For a filter or an update that is nothing while the collection is empty. A validator or an index is wrong there too. On a database that holds data, tell the user before `db migrate` runs there, above all when the migration has `undefined` in a filter.
 
 If the `migration.json` or `ops.json` of an applied group 2 migration is damaged, restore it from version control, also where an error message offers to run `migration.ts`.
 
 ### Code that now stops
 
-Running a `migration.ts` now refuses, with `MIGRATION.INVALID_OPERATION_ENTRY`, a value that MongoDB cannot store or that would not mean what it says:
+Running a `migration.ts` now refuses, with `MIGRATION.INVALID_OPERATION_ENTRY`, a value that MongoDB cannot store or that would not mean what it says. Change such a value only in a migration that no database has applied; leave an applied one as it is.
 
-- **`undefined`, a function, or an instance of a class that is not a BSON type.** Leave the key out, or write the value the message names.
-- **A regular expression with a flag other than `i`, `m` and `s`.** Only these mean the same in MongoDB. Write it without the flag, and check that the pattern still matches what it should.
-- **Extended JSON written by hand,** such as `{ $oid: '…' }` or `{ $date: '…' }`. 8.0.1 stored it as a subdocument. Write `new ObjectId('…')` or `new Date('…')`. The classes are exported from `@prisma/orm-mongo/bson`. If a database has applied the migration, leave it as it is.
+- **`undefined`, also as the `filter` of a factory such as `unsetField`, a function, or an instance of a class that is not a BSON type.** Leave the key out, or write the value the message names.
+- **A regular expression with a flag other than `i`, `m` and `s`.** Only these mean the same in MongoDB. Write it without the flag, `/é/` for `/é/u`, and check that the pattern still matches what it should.
+- **Extended JSON written by hand,** such as `{ $oid: '…' }` or `{ $date: '…' }`. In an update, 8.0.1 stored it as a subdocument. Write `new ObjectId('…')` or `new Date('…')`. The classes are exported from `@prisma/orm-mongo/bson`.
 - **An operation assembled by hand, or changed after a factory such as `createIndex` returned it, that holds a BSON value.** Pass it to `storeBsonValues`, exported with the factories from `@prisma/orm-mongo/migration` and `@prisma/orm-mongo/target/migration`: `storeBsonValues({ ...createIndex(…), postcheck: [myCheck] })`.

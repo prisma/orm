@@ -113,7 +113,10 @@ function storedAt<Options extends object>(
   options: Options,
   ...places: readonly (keyof Options & string)[]
 ): Options {
-  const given = places.filter((place) => options[place] !== undefined);
+  const given = places.filter((place) =>
+    // Without a filter an operation acts on every document, so a filter given as undefined is a mistake.
+    place === 'filter' ? Object.hasOwn(options, place) : options[place] !== undefined,
+  );
   return given.length === 0
     ? options
     : Object.assign(
@@ -377,7 +380,7 @@ export function renameField(
       },
     );
   }
-  const filter = options?.filter && documents.store('filter', options.filter);
+  const { filter } = storedAt(documents, options ?? {}, 'filter');
   const id = `field.${collectionName}.${from}.rename(${to})${idSuffix(filter)}`;
   return documents.finish({
     id,
@@ -397,7 +400,7 @@ export function unsetField(
 ): MongoDmlOperation {
   const documents = documentsOf('unsetField', collectionName);
   assertRewritableField(collectionName, field);
-  const filter = options?.filter && documents.store('filter', options.filter);
+  const { filter } = storedAt(documents, options ?? {}, 'filter');
   const id = `field.${collectionName}.${field}.unset${idSuffix(filter)}`;
   return documents.finish({
     id,

@@ -185,6 +185,11 @@ describe('the documents an operation factory is given', () => {
           run: () => rawUpdateMany(collection, {}, {}),
         }),
     ],
+    ['an optional filter', () => unsetField(collection, 'a', { filter: undefined } as never)],
+    [
+      'an optional filter among options',
+      () => fillField({ collection, field: 'a', value: 0, filter: undefined } as never),
+    ],
     ['the value of a fill', () => fillField({ collection, field: 'a', value: undefined as never })],
   ])('refuses undefined in place of %s', (_name, build) => {
     expect(build).toThrow(/holds undefined at/);
