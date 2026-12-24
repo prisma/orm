@@ -369,7 +369,7 @@ export function buildRoots(
   return roots;
 }
 
-/** Refuses each name of the definition that cannot be an object's own key: the name of a model, value object, field, relation, enum, collection or root. */
+/** Refuses each name of the definition that cannot be an object's own key: the name of a model, value object, field, relation, enum or collection. */
 export function refuseUnsupportedNames(
   definition: ContractDefinition,
   refusals: BuildRefusal[],

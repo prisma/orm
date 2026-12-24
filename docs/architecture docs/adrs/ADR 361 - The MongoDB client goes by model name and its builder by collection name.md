@@ -19,7 +19,7 @@ const count = await db.orm.User.where({ id }).updateAndCount({ status: 'active' 
 if (count === 0) throw new Error('No such user');                       // 1 for a user who is already active
 ```
 
-Until 8.0 these were `db.orm.users`, `db.query.from('users')` and `(await db.runtime()).query(plan)`, and the count was 0 for a user who was already active.
+In release 8.0 these were `db.orm.users`, `db.query.from('users')` and `(await db.runtime()).query(plan)`, and the count was 0 for a user who was already active.
 
 ## Context
 
@@ -27,23 +27,25 @@ Somebody who knows the PostgreSQL client writes `db.orm.User` and `db.query(plan
 
 `db.orm` took its names from the contract's `roots`, which had one entry per collection. So `@@map`, which is about storage, changed application code. And when two models shared a collection, only the last one was in `db.orm`, without an error.
 
+The MongoDB packages were Early Access in release 8.0, so their names could still change.
+
 ## Decision
 
 **`db.orm` has one entry for each root model, under the model's name.** A root model has a collection, and is neither a variant (`base`) nor embedded (`owner`).
 
-**An author does not name `roots`.** A TypeScript contract could, until 8.0. `defineContract` now refuses the option, and says which name to use for each. PostgreSQL never had it, and nothing is left that it is for: it gave plural names, and it was the only way to reach two models in one collection. It gave one model a different name in each project. A root that named a variant got a collection without the variant's filter, so that deleting everything in it deleted every document of the base. One use has no replacement: leaving a model out of `db.orm`.
+**An author does not name `roots`.** In release 8.0 a TypeScript contract could. `defineContract` now refuses the option, and says which name to use for each. PostgreSQL never had it, and nothing is left that it is for: it gave plural names, and it was the only way to reach two models in one collection. It gave one model a different name in each project. A root that named a variant got a collection without the variant's filter, so that deleting everything in it deleted every document of the base. One use has no replacement: leaving a model out of `db.orm`. That is accepted, because a name in `db.orm` gives no access that the rest of the client does not.
 
-`roots` stays in `contract.json`, worked out from the models. A file emitted by 8.0 loads with whatever names it has, and `db.orm` serves them, except that `mongo()` and `mongoStatic()` refuse a root that names a variant.
+`roots` stays in `contract.json`, worked out from the models. A file emitted by 8.0 loads with whatever names it has, and `db.orm` serves them, except that `mongo()` refuses a root that names a variant.
 
 **`db.mql` builds plans, by collection name.** It is named after MongoDB's query language, as `db.sql` is after SQL. The collection's name is what `$lookup` and the driver take. `db.raw.collection(...)` takes it too.
 
 **`from(...)` refuses a collection that stores several root models,** when it compiles and when it runs. Nothing in a document says which model it belongs to, so its fields have no one type. The ORM, a raw command, or a `$lookup` stage given to `.pipe(stage)` reach those documents. On a polymorphic collection `from(...)` gives the fields of the base model.
 
-**`mongoQuery({ context })` keeps its name.** Migration files call it, and nobody rewrites those.
+**`db.mql` is what `mongoQuery({ context })` returns.** The function keeps its name, although it no longer matches: migration files call it, and nobody rewrites those.
 
 **`db.query(plan)` and `db.execute(plan)` run a plan,** as on every other client.
 
-**An update counts the documents that matched,** plus the one that `upsert: true` inserts. This holds for `updateAndCount`, `execute(plan)` and prepared statements. MongoDB reports matched and changed documents, so either was possible. The count of changed ones made "not found" and "nothing to change" look the same, as in the example. PostgreSQL, our MySQL driver and Prisma 6 count what matched. `db.query(plan)` returns both numbers. This reverses an earlier choice, to document each database's own number and leave the difference to the application.
+**An update counts the documents that matched,** plus the one that `upsert: true` inserts. This holds for `updateAndCount`, `execute(plan)` and prepared statements. MongoDB reports matched and changed documents, so either was possible. The count of changed ones made "not found" and "nothing to change" look the same, as in the example. PostgreSQL, SQLite, our MySQL driver and Prisma 6 count what matched. `db.query(plan)` returns both numbers.
 
 ## Consequences
 
@@ -58,6 +60,8 @@ Somebody who knows the PostgreSQL client writes `db.orm.User` and `db.query(plan
 - **Collection names in `db.orm`,** with a separate fix for models that share one. Application code would still depend on `@@map`.
 - **`db.orm` built from the models, and `roots` ignored.** An older `contract.json` does not show whether its author named the `roots`, so applications that still use such a file would lose their names on the upgrade.
 - **Letting an author keep naming `roots`.** The reasons are above. After general availability the option could not be removed.
+- **Limiting a root that names a variant to that variant,** as ADR 353 does for SQL. It would keep a second name for a model, for old files only.
 - **`db.query` as the builder.** One name would mean "build" on one database and "run" on the others.
 - **A model's name as an argument of `from(...)`,** to choose among several in one collection. The other models' documents would get the wrong type.
+- **Each database's own number, documented and left to the application.** The difference is silent.
 - **The count of changed documents.** It is the more precise number, and `db.query(plan)` still gives it. As the only number, it silently differs from every other database.

@@ -154,7 +154,7 @@ describe('the names on the MongoDB client', { timeout: timeouts.spinUpMongoMemor
       expect(await db.query(selfJoin)).toMatchObject([{ name: 'Ada', same: [{ name: 'Ada' }] }]);
     });
 
-    it('is refused where a root names a variant, whose collection would be the whole base', () => {
+    it('is refused by mongo() where a root names a variant, and not by mongoStatic(), which has no orm', () => {
       const Task = model('Task', {
         collection: 'tasks',
         fields: { id: id(), kind: text() },
@@ -172,7 +172,7 @@ describe('the names on the MongoDB client', { timeout: timeouts.spinUpMongoMemor
       });
 
       expect(() => mongo({ contract: tasks, mongoClient: client, dbName })).toThrow(refusal);
-      expect(() => mongoStatic({ contract: tasks })).toThrow(refusal);
+      expect(mongoStatic({ contract: tasks }).mql.from('tasks').build().collection).toBe('tasks');
     });
 
     it('still reaches a model without a collection in the collection of its name', async () => {

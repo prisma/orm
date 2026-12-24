@@ -8,7 +8,7 @@ function modelNameOf(root: unknown): string {
   return typeof name === 'string' ? name : String(root);
 }
 
-/** Until 8.0 the ORM and `db.raw` stored a model without a collection in one with the model's name, and the query builder in one with the root's name. */
+/** In release 8.0 the ORM and `db.raw` stored a model without a collection in one with the model's name, and the query builder in one with the root's name. */
 function whereItsDocumentsAre(root: string, modelName: string, stored: string): string {
   if (root === modelName) {
     return `Its documents are in the collection "${modelName}": write collection: '${modelName}' on ${stored} to keep them.`;

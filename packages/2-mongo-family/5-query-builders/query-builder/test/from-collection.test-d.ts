@@ -1,4 +1,9 @@
-import type { MongoContract } from '@internal/mongo-contract';
+import type {
+  AnyMongoTypeMaps,
+  CollectionName,
+  MongoContract,
+  MongoContractWithTypeMaps,
+} from '@internal/mongo-contract';
 import type { MongoQueryPlan } from '@internal/mongo-query-ast/execution';
 import { expectTypeOf } from 'vitest';
 import type { QueryRoot } from '../src/query';
@@ -73,6 +78,22 @@ describe('from()', () => {
   it('takes any string for a plain MongoContract', () => {
     plainQuery.from('anything');
     plainQuery.from('anything' as string);
+  });
+
+  it('refuses a name in a function generic over the contract, which takes a plain MongoContract instead', () => {
+    function generic<C extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>>(
+      q: QueryRoot<C>,
+      name: CollectionName<C>,
+    ) {
+      // @ts-expect-error -- whether the contract shares a collection is not known here
+      return q.from(name);
+    }
+    generic(testQuery, 'orders');
+    function plain(q: QueryRoot<MongoContract>, name: string) {
+      return q.from(name);
+    }
+    plain(testQuery, 'orders');
+    plain(query, 'owners');
   });
 });
 

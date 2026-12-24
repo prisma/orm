@@ -6,7 +6,7 @@
     "kind": "break",
     "lastRelease": "8.0.1",
     "fingerprint": "22dd6fe78eb7c6ea",
-    "reason": "`query(plan)` runs a plan, as on the SQL clients; the query builder it held is now `mql`, so `db.query.from(...)` becomes `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names. Its `prepare` also changed, which is safe: safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
+    "reason": "`query(plan)` runs a plan, as on the SQL clients; the query builder it held is now `mql`, so `db.query.from(...)` becomes `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names. Its `prepare` also changed, which is safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
   },
   {
     "path": "./runtime",

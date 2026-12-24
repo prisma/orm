@@ -1,6 +1,7 @@
 import { type CrossReference, crossRef } from '@internal/contract/types';
 import type { MongoContract } from '@internal/mongo-contract';
 import { describe, expect, it } from 'vitest';
+import { mongoOrm } from '../src/mongo-orm';
 import { refuseVariantRoots } from '../src/refuse-variant-roots';
 
 const stored = { fields: {}, relations: {}, storage: { collection: 'tasks', fields: {} } };
@@ -48,6 +49,21 @@ describe('refuseVariantRoots', () => {
   it('does not guess the value of a variant its base does not list', () => {
     expect(() => refuseVariantRoots(contractWith({ bugs: crossRef('Bug') }, {}))).toThrow(
       'use db.orm.Task.variant(…)',
+    );
+  });
+
+  it('runs when mongoOrm() builds the client', () => {
+    const context = {
+      contract: contractWith({ bugs: crossRef('Bug') }),
+      codecs: { get: () => undefined, has: () => false },
+      applyMutationDefaults: () => [],
+    };
+
+    expect(() => mongoOrm({ context, runtime: {} as never })).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VALIDATION_FAILED',
+        meta: { roots: ['bugs'] },
+      }),
     );
   });
 });

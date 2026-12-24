@@ -2,7 +2,7 @@ import { domainModelsAtDefaultNamespace } from '@internal/contract/types';
 import type { MongoContract } from '@internal/mongo-contract';
 import { structuredError } from '@internal/utils/structured-error';
 
-/** Refuses a root that names a variant, which a contract emitted before 8.1 can hold: its collection would cover every document of the base, because only `variant(...)` narrows it. */
+/** Refuses a root that names a variant, which a contract emitted by release 8.0 can hold: its collection would cover every document of the base, because only `variant(...)` narrows it. */
 export function refuseVariantRoots(contract: MongoContract): void {
   const models = domainModelsAtDefaultNamespace(contract.domain);
   const replacements = Object.entries(contract.roots).flatMap(([root, { model: modelName }]) => {
