@@ -6,9 +6,12 @@ import {
   ownStoredNamesOf,
   storedNamesOf,
 } from '@internal/mongo-contract';
+import { MongoFieldFilter, type MongoFilterExpr } from '@internal/mongo-query-ast/execution';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { StructuredError } from '@internal/utils/structured-error';
 import type { MongoIncludeExpr } from './collection-state';
 import { ormError } from './orm-errors';
+import { ormParam } from './orm-param';
 
 /** A model's fields mapped to the names its documents store them under, and back, with the same for its embed relations. */
 export interface ModelStoredNames {
@@ -110,6 +113,37 @@ export function storedPathOfCallerPath(names: ModelStoredNames, path: string): s
       : [embed, next, storedPathOfCallerPath(embeddedStorage, afterNext.join('.'))].join('.');
   }
   return [embed, storedPathOfCallerPath(embeddedStorage, rest.join('.'))].join('.');
+}
+
+/** The condition that a document of model `modelName` is of the variant that `discriminatorField` names with `value`. */
+export function discriminatorFilter(
+  contract: MongoContract,
+  modelName: string,
+  discriminatorField: string,
+  value: string,
+): MongoFilterExpr {
+  return MongoFieldFilter.eq(
+    storedNameOfCallerField(modelStoredNamesOf(contract, modelName), discriminatorField),
+    ormParam(value, discriminatorField),
+  );
+}
+
+/** The condition that a document of the shared collection is of model `modelName`, or undefined when the model is not a variant. */
+export function variantFilterOf(
+  contract: MongoContract,
+  modelName: string,
+): MongoFilterExpr | undefined {
+  const models = mongoModelsOf(contract.domain, defaultMongoDomainNamespaceId);
+  const baseName = models[modelName]?.base?.model;
+  if (baseName === undefined) return undefined;
+  const base = models[baseName];
+  const value = Object.entries(base?.variants ?? {}).find(
+    ([, variant]) => variant.model === modelName,
+  )?.[0];
+  if (base?.discriminator === undefined || value === undefined) {
+    throw new InvariantError(`Base model "${baseName}" does not list its variant "${modelName}"`);
+  }
+  return discriminatorFilter(contract, baseName, base.discriminator.field, value);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

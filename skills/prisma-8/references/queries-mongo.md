@@ -143,6 +143,8 @@ const posts = await db.orm.posts
 
 Relation names match the contract's `@relation` field names. `.include(...)` takes only the relation name: there is no refinement callback, so the included documents cannot be filtered, ordered or limited, and their own relations are not loaded. Only a reference relation on a single field can be included; an embedded relation is already part of the document, and naming one in `.include(...)` is a type error.
 
+An include never changes which root documents a read returns. A root whose key is null or missing gets `null` for a to-one relation and `[]` for a to-many one. When several documents match a to-one relation, the row gets one of them, and which one is not defined: MongoDB contracts do not require the key of a one-to-one relation to be unique. If there must be only one, put `@unique` on the foreign key field.
+
 ## Workflow — ORM writes
 
 The six writes, `updateFirst`, `updateAll`, `updateAndCount`, `deleteFirst`, `deleteAll` and `deleteAndCount`, and `upsert` require a preceding `.where(...)` with at least one condition, or [`.where(all())`](#workflow--orm-writes) to change every document with the four bulk ones; `.create` and `.createAll` need none. Updates accept either a partial document or a field-accessor callback for Mongo operators:
@@ -196,6 +198,20 @@ It does not choose a document for `updateFirst`, `deleteFirst` or `upsert`: the 
 **Count-only terminals.** `.createAndCount(...)`, `.updateAndCount(...)`, `.deleteAndCount()` return numbers without re-reading full documents — useful for bulk operations where you only need the modified count.
 
 **Upsert + dot-path.** The upsert `update` callback cannot use dot-path field operations — use top-level field replacement in the upsert branch or a separate `.updateFirst((u) => [...])` call.
+
+**One operation per field in an update callback.** `[u.tags.push('a'), u.tags.push('b')]` throws `ORM.ARGUMENT_INVALID` before anything is sent, and so does `[u.tags.push('a'), u.tags.pull('b')]`. Return one operation with the combined result, such as `u.loginCount.inc(3)`, or `u.tags.set([...])` when you know the whole list. To add several items to a list in one write without reading it, use the query builder, whose `push` takes `$each`:
+
+```typescript
+const runtime = await db.runtime();
+await runtime.execute(
+  db.query
+    .from('users')
+    .match((f) => f.email.eq('alice@example.com'))
+    .updateOne((f) => [f.tags.push({ $each: ['a', 'b'] })]),
+);
+```
+
+Otherwise send a second update. The two are then separate writes, and another client can read or change the document between them.
 
 ## Workflow — Aggregates
 

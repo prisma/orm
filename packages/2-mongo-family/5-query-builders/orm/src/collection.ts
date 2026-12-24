@@ -83,6 +83,7 @@ import {
   type UpdateOperator,
 } from './field-accessor';
 import {
+  discriminatorFilter,
   documentRowMapper,
   includeAliasOf,
   type ModelStoredNames,
@@ -91,6 +92,7 @@ import {
   storedDocumentOfRow,
   storedNameOfCallerField,
   storedPathOfCallerPath,
+  variantFilterOf,
 } from './model-stored-names';
 import { ormError } from './orm-errors';
 import { ormParam } from './orm-param';
@@ -290,14 +292,9 @@ export interface MongoCollection<
   }): Promise<SelectedRow<TContract, ModelName, TIncludes, TSelected>>;
 }
 
-type FilteredWriteMethod =
-  | 'updateFirst'
-  | 'updateAll'
-  | 'updateAndCount'
-  | 'deleteFirst'
-  | 'deleteAll'
-  | 'deleteAndCount'
-  | 'upsert';
+type UpdateMethod = 'updateFirst' | 'updateAll' | 'updateAndCount';
+
+type FilteredWriteMethod = UpdateMethod | 'deleteFirst' | 'deleteAll' | 'deleteAndCount' | 'upsert';
 
 /** A value the encoder reads as a value object, key by key: any object but a list or a parameter, class instances included. */
 function isValueObjectInput(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -492,13 +489,7 @@ export class MongoCollectionImpl<
       );
     }
 
-    const filter = MongoFieldFilter.eq(
-      storedNameOfCallerField(
-        modelStoredNamesOf(this.#contract, this.#modelName),
-        discriminator.field,
-      ),
-      ormParam(value, discriminator.field),
-    );
+    const filter = discriminatorFilter(this.#contract, this.#modelName, discriminator.field, value);
     return this.#cloneAs<V, TSelected>(
       { filters: [...this.#state.filters, filter], variantFilter: filter },
       value,
@@ -611,6 +602,7 @@ export class MongoCollectionImpl<
       alias: includeAliasOf(this.#contract, this.#modelName, relationName, this.#state.includes),
       targetModelName,
       targetModel,
+      ...ifDefined('variantFilter', variantFilterOf(this.#contract, targetModelName)),
       from: resolveCollectionName(targetModel, targetModelName),
       localField: storedNameOfCallerField(this.#storedNames(), localField),
       foreignField: storedNameOfCallerField(
@@ -783,7 +775,10 @@ export class MongoCollectionImpl<
     this.#rejectWindowing('updateFirst');
     this.#rejectIncludes('updateFirst');
     const filter = this.#mergeFilters();
-    const updateDoc = this.#withUpdateDefaults(this.#resolveUpdateDoc(dataOrCallback), new Map());
+    const updateDoc = this.#withUpdateDefaults(
+      this.#resolveUpdateDoc('updateFirst', dataOrCallback),
+      new Map(),
+    );
     const command = new FindOneAndUpdateCommand(this.#collectionName, filter, updateDoc, false);
     const results = await this.#drainPlan(command, this.#modelResultShape());
     const result = results[0];
@@ -805,11 +800,14 @@ export class MongoCollectionImpl<
     this.#rejectWindowing('updateAll');
     const self = this;
     async function* gen(): AsyncGenerator<SelectedRow<TContract, ModelName, TIncludes, TSelected>> {
+      const updateDoc = self.#withUpdateDefaults(
+        self.#resolveUpdateDoc('updateAll', dataOrCallback),
+        new Map(),
+      );
       const ids = await self.#readMatchingIds();
       if (ids.length === 0) return;
 
       const filter = self.#mergeFilters();
-      const updateDoc = self.#withUpdateDefaults(self.#resolveUpdateDoc(dataOrCallback), new Map());
       const command = new UpdateManyCommand(self.#collectionName, filter, updateDoc);
       await self.#drainPlan(command);
 
@@ -832,7 +830,10 @@ export class MongoCollectionImpl<
     this.#rejectWindowing('updateAndCount');
     this.#rejectIncludes('updateAndCount');
     const filter = this.#mergeFilters();
-    const updateDoc = this.#withUpdateDefaults(this.#resolveUpdateDoc(dataOrCallback), new Map());
+    const updateDoc = this.#withUpdateDefaults(
+      this.#resolveUpdateDoc('updateAndCount', dataOrCallback),
+      new Map(),
+    );
     const command = new UpdateManyCommand(this.#collectionName, filter, updateDoc);
     const stats = await this.#executePlan(command);
     return stats.affectedRows;
@@ -919,6 +920,7 @@ export class MongoCollectionImpl<
       >();
       const ops = input.update(accessor);
       this.#rejectDocumentIdOps(ops);
+      this.#rejectRepeatedFieldOps('upsert', ops);
       const dotPathOp = ops.find((op) => op.field.includes('.'));
       if (dotPathOp) {
         throw ormError(
@@ -1128,6 +1130,30 @@ export class MongoCollectionImpl<
       throw ormError('ORM.FIELD_IMMUTABLE', `Mutation payloads cannot modify \`${idOp.field}\``, {
         meta: { field: idOp.field },
       });
+    }
+  }
+
+  /** An update document holds one value per operator and field, so a second operation with the same operator would replace the first, and the server refuses two operators on one field. */
+  #rejectRepeatedFieldOps(method: UpdateMethod | 'upsert', ops: readonly FieldOperation[]): void {
+    const opsByStoredPath = new Map<string, FieldOperation[]>();
+    for (const op of ops) {
+      const storedPath = this.#storedPath(op.field);
+      opsByStoredPath.set(storedPath, [...(opsByStoredPath.get(storedPath) ?? []), op]);
+    }
+    for (const [first, ...others] of opsByStoredPath.values()) {
+      if (first === undefined || others.length === 0) continue;
+      const model = this.#modelName;
+      const { field } = first;
+      const operators = [first, ...others].map((op) => op.operator);
+      throw ormError(
+        'ORM.ARGUMENT_INVALID',
+        `Cannot ${method} ${model}: its callback returned ${operators.length} operations on ${field} (${operators.join(', ')})`,
+        {
+          why: 'One MongoDB update takes one operation per field.',
+          fix: `Return one operation on ${field} with the combined result, such as inc(3) for inc(1) and inc(2), or set with the whole list for several changes to a list. Otherwise send a second update; the two updates are then two separate writes.`,
+          meta: { problem: 'repeated-field-operation', model, method, field, operators },
+        },
+      );
     }
   }
 
@@ -1679,6 +1705,7 @@ export class MongoCollectionImpl<
   }
 
   #resolveUpdateDoc(
+    method: UpdateMethod,
     dataOrCallback:
       | UpdateInput<TContract, ModelName, TVariantValue>
       | ((u: UpdateFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[]),
@@ -1692,6 +1719,7 @@ export class MongoCollectionImpl<
       >();
       const ops = dataOrCallback(accessor);
       this.#rejectDocumentIdOps(ops);
+      this.#rejectRepeatedFieldOps(method, ops);
       if (ops.length === 0) {
         return { $set: {} };
       }
