@@ -1,0 +1,25 @@
+const {PrismaClient}=require('@prisma/client');const {MongoClient}=require('mongodb');
+(async()=>{const p=new PrismaClient();const c=new MongoClient(process.env.DATABASE_URL);const d=c.db('r6');
+const show=async n=>console.log(n,require('bson').EJSON.stringify(await d.collection(n).find().toArray()));
+const t1=await p.tag.create({data:{name:'t1'}});
+const po=await p.post.create({data:{title:'p1',tags:{connect:[{id:t1.id}]}}});
+await p.post.create({data:{title:'none'}});
+await p.post.create({data:{title:'made',tags:{create:[{name:'t2'}]}}});
+await show('Post');await show('Tag');
+console.log(JSON.stringify(await p.post.findMany({include:{tags:true}})));
+await p.tag.delete({where:{id:t1.id}});console.log('after deleting t1');await show('Post');
+await p.post.deleteMany({where:{title:'made'}});await show('Tag');
+await p.person.create({data:{id:'a'}});await p.person.create({data:{id:'b',following:{connect:[{id:'a'}]}}});await show('Person');
+await p.intId.create({data:{id:1,v:'x'}});await show('IntId');
+await p.uuidId.create({data:{v:'x'}});await show('UuidId');
+await p.dateId.create({data:{v:'x'}});await show('DateId');
+await p.bigId.create({data:{id:1n}});await show('BigId');
+await p.bytesId.create({data:{id:Buffer.from('ab')}});await show('BytesId');
+await p.shop.create({data:{id:1,itemIDs:['direct']}});
+await p.item.create({data:{id:'i1'}});await p.item.create({data:{id:'direct'}});
+await p.shop.create({data:{id:2,items:{connect:[{id:'i1'}]}}});await show('Shop');await show('Item');
+console.log('shops', JSON.stringify(await p.shop.findMany({include:{items:true}})));
+await d.collection('Leg').insertOne({_id:1,raw:require('bson').Decimal128.fromString('1.5')});console.log('leg',await p.leg.findMany());
+await p.leg.update({where:{id:1},data:{n:'q'}});await show('Leg');
+for (const {name} of await d.listCollections().toArray()) console.log(name, JSON.stringify(await d.collection(name).indexes()));
+await p.$disconnect();await c.close()})().catch(e=>{console.error(e);process.exit(1)})
