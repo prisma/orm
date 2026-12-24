@@ -52,7 +52,7 @@ What settles it:
 
 **"A collection an earlier Prisma laid out"** is one that is `managed`, has no validator in the contract, and is not a time series. Only the Prisma 6 reader writes such a contract. The contract-fields project uses the same condition to decide where its migration writes `[]`. It becomes one function in `@internal/mongo-contract` that both projects call, named after what it promises: a missing list means an empty one.
 
-The condition is an inference, so it is guarded. A test shows that no contract from PSL or TypeScript meets it, whatever the policy or options. The decision record says that a later setting which leaves out a validator must also say what a missing list means. *Considered:* writing "this key may be absent, meaning empty" into the contract. It would let a collection shared with Mongoose fill its lists too, but it adds a key to a format that becomes final at GA, for a case nobody has asked for. It can be added later without breaking anyone.
+The condition is an inference, so it is guarded. A test shows that no contract from PSL or TypeScript meets it, whatever the policy or options. The decision record says that a later setting which leaves out a validator must also say what a missing list means. *Considered:* writing "this key may be absent, meaning empty" into the contract. It would let a collection shared with Mongoose fill its lists too, but it adds a key to a format that becomes final at GA, for a case nobody has asked for. It can be added later without breaking anyone, though contracts already read from a Prisma 6 schema would go on relying on the condition.
 
 Why not fill everywhere:
 
@@ -81,9 +81,9 @@ Each codec's `fromWire` checks the BSON type it is given, as the SQL codecs do. 
 - `Int` takes a whole number in the 32-bit range, as its write does; SQLite's integer codec has the same rule in both directions. An `$inc` past the range makes MongoDB store a `long`, which a validator refuses and a read of an unvalidated collection now does too. The message names `BigInt(as: number)`. The driver hands over `int`, a small `long` and a whole `double` alike as a number, so they cannot be told apart, and they are the same number.
 - `Float` takes any stored `double` or `int`, and a `long` in the safe integer range, as `Int64Number` does.
 - A codec accepts every form the driver can give for a BSON type it accepts. An application may pass its own client with `promoteValues`, `promoteLongs` or `useBigInt64` set, and then gets `Int32`, `Double`, `Long` or `bigint` objects.
-- A codec the runtime does not know is refused with `RUNTIME.CODEC_DESCRIPTOR_MISSING`, as in a prepared statement. Today the raw value comes through.
+- A codec the runtime does not know is refused with `RUNTIME.CODEC_DESCRIPTOR_MISSING`, as in a prepared statement, before the command is sent. Otherwise a `create` would be applied and then fail. Today the raw value comes through.
 - A field typed by an enum refuses a value that is not a member, because its type is the union of the members. Prisma 6 refuses it too. The contract keeps members in the form the codec stores in JSON, so the walk compares the decoded value through the codec's own conversion to that form. A discriminator is left to project 1.5, also when an enum types it.
-- `Vector(n)` refuses a list of another length, on read and on write, because its type is `Vector<n>`.
+- `Vector(n)` refuses a list of another length, on read and on write, because its type is `Vector<n>`. The runtime holds one codec per id and "a MongoDB client does not use type parameters" (ADR 331), so this needs a new mechanism for both directions, and a slice of its own.
 - `Bson` takes anything; `Json` stays as it is.
 
 ### Embedded models are decoded, and may be absent
@@ -136,9 +136,9 @@ Every read that knows its fields: ORM reads, includes, prepared reads, the docum
 | `not-an-enum-member` | | `members` |
 | `related-document-missing` | A required relation matched nothing | `relation`, `relatedModel`, `relatedField`, `key`; no `codec` |
 
-A write that was applied before the read of its result failed adds `writeApplied: true`, and the message says so.
+A write that was applied before the read of its result failed adds `writeApplied: true`, and the message says so. The runtime sets it for a command that returns documents, which includes the pipeline builder's `findOneAndUpdate` and `findOneAndDelete`, and the ORM for `updateAll`, which reads after it has written.
 
-The document is named also when `select` leaves out the id: the ORM keeps `_id` in the projection, and a relation's local key for an include, and removes them from the row again. When the local key itself is missing or `null`, the error is about the key, not the related document.
+The document is named also when `select` leaves out the id: the ORM keeps `_id` in the projection, and a relation's local key for an include, and removes them from the row again. What is kept only for the error is not decoded, so an unusual id does not fail a read that did not ask for it. When the local key itself is missing or `null`, the error is about the key, not the related document.
 
 One document that does not fit fails the whole read, as in Prisma 6, and the error names the first one. The error reference says so, and shows the two ways to go on: leave the field out with `select`, or read the document with `db.raw` and repair it. For a write, the payload says that the write was applied, so that code that retries can tell.
 
@@ -147,10 +147,10 @@ One document that does not fit fails the whole read, as in Prisma 6, and the err
 `resultShape` (ADR 209) tells the runtime how to decode, and the runtime never reads the contract. A position in it gains, where it applies:
 
 - what a missing value becomes: an empty list, or a literal default;
-- an enum's members, and a codec's type parameters, for `Vector(n)`;
+- an enum's members;
 - that it is a relation, with its name, model and key;
 - the other models of a shared collection, on the root;
-- a label on the document node where a value object that contains itself starts, and a node that refers back to the nearest enclosing label. Each subtree is then complete in itself and survives being copied into another shape, which a table of definitions at the root would not.
+- a label on the document node where a value object that contains itself starts, and a node that refers back to an enclosing label by its name, because two value objects can contain each other. Each subtree is then complete in itself and survives being copied into another shape, which a table of definitions at the root would not.
 
 It stays finite plain JSON. A position that needs none of these stays byte for byte as it is.
 
@@ -178,7 +178,7 @@ A Prisma 6 `Int` that holds a `long`, such as a time in milliseconds, reads as b
 
 The composite types of a Prisma 6 schema are value objects here: a missing required one fails, as in Prisma 6. Embedded models exist only in TypeScript contracts.
 
-The upgrade instructions list them, with a read-only script that takes the contract and the database and prints, for each field, how many documents a read would refuse, why, and some ids. It is how a team learns of them before it switches, not one error at a time.
+The upgrade instructions list them, with a read-only script that takes the contract and the database, decodes with the client's own shapes and codecs, and prints, for each field, how many documents a read would refuse, why, and some ids. It is how a team learns of them before it switches, not one error at a time.
 
 ## Non-goals
 
@@ -195,7 +195,7 @@ Integration tests run against a real server. Documents are written with the plai
 3. The same documents on a Prisma 8 contract's collection, managed or `tolerated`, fail, naming the collection, document and field. `tags String[]?` reads `null`.
 4. A required field that is missing or `null` fails in a read, an include, a prepared read, a builder pipeline that keeps the field, and a document a write returns. In the last case the message and the payload say that the write was applied.
 5. An embedded model's fields are decoded at every depth; absent, it reads `null` or `[]`. The emitted types and the ORM's row types are equal and say so.
-6. A value object that contains itself decodes four levels deep.
+6. A value object that contains itself decodes four levels deep, and so do two that contain each other.
 7. `include` of a required relation whose document is gone fails and names it; of an optional one, over a required or an optional key, reads `null`. PSL, TypeScript and the Prisma 6 reader accept `author User?` over a required key with the same contract; SQL still refuses it.
 8. A literal default is read as Prisma 6 reads it, for each type a literal can have, for a missing key and for `null`.
 9. The migration files in the repository's stored-format tests keep their bytes and hashes.
