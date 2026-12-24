@@ -954,7 +954,7 @@ interface UnknownFields {
 /** `undefined` when the document has another problem too, so that removing fields would lose their values and still not make it fit. */
 function onlyUnknownFields(
   fit: DocumentFit | undefined,
-  validator: ParsedValidator,
+  kindsInCollection: readonly ValidatorDocumentShape[],
 ): UnknownFields | undefined {
   if (fit?.kind !== 'misfits') return undefined;
   const problems = fit.misfits.flatMap((misfit) => misfit.problems);
@@ -963,7 +963,7 @@ function onlyUnknownFields(
   const isOfNoKind = ([field, ...below]: readonly string[]) =>
     field !== undefined &&
     below.length === 0 &&
-    !validator.documentShapes.some(({ properties }) => Object.hasOwn(properties, field));
+    !kindsInCollection.some(({ properties }) => Object.hasOwn(properties, field));
   return {
     ofNoKind: paths.filter(isOfNoKind).flat(),
     neededElsewhere: paths.filter((path) => !isOfNoKind(path)),
@@ -1011,21 +1011,15 @@ function unknownFieldsAdvice(
   ];
 }
 
-/** Whether the document shown was of a kind that the new validator is not known to describe. */
-function wasOfUnpairedKind(
+/** The kinds of document of `validator` that `document` may be of. */
+function possibleKindsOf(
   document: StoredDocument,
-  before: ParsedValidator,
-  { unpairedBefore }: ValidatorPairing,
-): boolean {
-  if (unpairedBefore.length === 0) return false;
-  const fit = documentFitOf(document, before);
-  const shapes =
-    fit.kind === 'fits' || fit.kind === 'undecided'
-      ? [fit.shape]
-      : fit.kind === 'misfits'
-        ? fit.misfits.map(({ shape }) => shape)
-        : [];
-  return shapes.some((shape) => shape !== undefined && unpairedBefore.includes(shape));
+  validator: ParsedValidator,
+): readonly ValidatorDocumentShape[] {
+  const fit = documentFitOf(document, validator);
+  if (fit.kind === 'misfits') return fit.misfits.map(({ shape }) => shape);
+  if (fit.kind !== 'fits' && fit.kind !== 'undecided') return [];
+  return fit.shape === undefined ? [] : [fit.shape];
 }
 
 function joinedList(items: readonly string[]): string {
@@ -2847,14 +2841,19 @@ export class MongoMigrationRunner {
         ? ''
         : touchedSentence(fieldsTouched(before, after, pairing, misfit.shape), fields);
     const hadValidator = typeof validatorBefore === 'object' && validatorBefore !== null;
-    const unknownFields = onlyUnknownFields(fit, after);
+    const kindsBefore = fields === undefined ? [] : possibleKindsOf(fields, before);
+    const kindBefore = kindsBefore.length === 1 ? kindsBefore[0] : undefined;
+    const unknownFields = onlyUnknownFields(fit, [
+      ...after.documentShapes,
+      ...pairing.unpairedBefore.filter((shape) => shape !== kindBefore),
+    ]);
     const removesValues = unknownFields !== undefined && unknownFields.ofNoKind.length > 0;
     const found = [
       `${touchedInDocument}${one ? 'It has' : 'One of them has'} _id ${documentId}.`,
       ...(fit === undefined
         ? []
         : misfitSentences(fit, () => kindNamesOf(contract, collection, after))),
-      ...(fields !== undefined && wasOfUnpairedKind(fields, before, pairing)
+      ...(kindsBefore.some((shape) => pairing.unpairedBefore.includes(shape))
         ? [
             'It may belong to a model that is no longer in the contract: then delete it, or move it to another collection, instead of changing it.',
           ]

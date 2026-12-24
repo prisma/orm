@@ -12,6 +12,32 @@ import { useUsersDatabase } from './runner-users-fixtures';
 
 const live = useUsersDatabase('runner_document_check_shared_test');
 
+const MAY_BE_REMOVED =
+  'It may belong to a model that is no longer in the contract: then delete it, or move it to another collection, instead of changing it.';
+const STORE_THE_CONTRACT =
+  'When Prisma has no copy of the contract the database is at, that command says how to store it.';
+const REMOVE_NOTE =
+  'db.runCommand({ update: "items", updates: [{ q: { "note": { $exists: true } }, u: { $unset: { "note": "" } }, multi: true }], bypassDocumentValidation: true }).';
+const BY_HAND =
+  'The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them in mongosh with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: "items", updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }).';
+const RUN_AGAIN =
+  'This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. The failed apply changed nothing.';
+
+function onlyFrom(field: string): string {
+  return `If the values of "${field}" can go, remove them only from the documents of the same model as the document above, because other documents of the collection may need theirs.`;
+}
+
+function renameWith(command: string, owner = '<Model>', which = 'it was renamed'): string {
+  return `If ${which}, keep the values: plan the change with ${command} --rename ${owner}.<old field>:${owner}.<new field>. ${STORE_THE_CONTRACT}`;
+}
+
+/** The message with the document's `_id` and the query, which repeats the validator, left out. */
+function withoutIdAndQuery(why: string): string {
+  return why
+    .replace(/ObjectId\("[0-9a-f]{24}"\)/, '<id>')
+    .replace(/Find them all with .*?\) in mongosh\./, 'Find them all with <query>.');
+}
+
 describe('MongoMigrationRunner, the document check in a collection with several kinds of document', () => {
   const ID = { _id: { bsonType: 'objectId' } };
   const STRING = { bsonType: 'string' };
@@ -32,6 +58,7 @@ describe('MongoMigrationRunner, the document check in a collection with several 
     after: Record<string, unknown>,
     document: Record<string, unknown>,
     models: Parameters<typeof contract>[1] = {},
+    directory?: { readonly dirName: string },
   ) => {
     await live.db().createCollection('items', { validator: { $jsonSchema: before } });
     await live
@@ -41,6 +68,7 @@ describe('MongoMigrationRunner, the document check in a collection with several 
     const result = await live.run(
       [changeItems(after)],
       contract('dest', models, { items: new MongoCollection({}) }),
+      directory,
     );
     if (result.ok) throw new Error('Expected the validator change to stop at its document check');
     return result.failure.why ?? '';
@@ -102,10 +130,16 @@ describe('MongoMigrationRunner, the document check in a collection with several 
         { title: 'Fix it', note: 'n' },
       );
 
-      expect(why).toContain(
-        'That document has "note", a field the new validator does not name. It may belong to a model that is no longer in the contract: then delete it, or move it to another collection, instead of changing it. No kind of document in the new validator has "note". If its values can go, remove them from every document of the collection, in mongosh: db.runCommand({ update: "items", updates: [{ q: { "note": { $exists: true } }, u: { $unset: { "note": "" } }, multi: true }], bypassDocumentValidation: true }). If it was renamed, keep the values: plan the change with db update --rename <Model>.<old field>:<Model>.<new field>. When Prisma has no copy of the contract the database is at, that command says how to store it. Find them all with ',
+      expect(withoutIdAndQuery(why)).toBe(
+        [
+          'It has _id <id>. That document has "note", a field the new validator does not name.',
+          MAY_BE_REMOVED,
+          `No kind of document in the new validator has "note". If its values can go, remove them from every document of the collection, in mongosh: ${REMOVE_NOTE}`,
+          renameWith('db update'),
+          'Find them all with <query>.',
+          RUN_AGAIN,
+        ].join(' '),
       );
-      expect(why).not.toContain('$set');
       await live.db().command({
         update: 'items',
         updates: [{ q: { note: { $exists: true } }, u: { $unset: { note: '' } }, multi: true }],
@@ -135,10 +169,15 @@ describe('MongoMigrationRunner, the document check in a collection with several 
         { title: 'Fix it', level: '7' },
       );
 
-      expect(why).toContain(
-        'That document has no "name", holds a value of type string in "level", which the new validator does not allow there, and has "title", a field the new validator does not name. It may belong to a model that is no longer in the contract: then delete it, or move it to another collection, instead of changing it. Find them all with ',
+      expect(withoutIdAndQuery(why)).toBe(
+        [
+          'It has _id <id>. That document has no "name", holds a value of type string in "level", which the new validator does not allow there, and has "title", a field the new validator does not name.',
+          MAY_BE_REMOVED,
+          'Find them all with <query>.',
+          BY_HAND,
+          RUN_AGAIN,
+        ].join(' '),
       );
-      expect(why).not.toMatch(/\$unset|--rename/);
     },
     timeouts.spinUpMongoMemoryServer,
   );
@@ -157,10 +196,17 @@ describe('MongoMigrationRunner, the document check in a collection with several 
         { title: 'Fix it', level: '7' },
       );
 
-      expect(why).toContain(
-        'If the values of "level" can go, remove them only from the documents of the same model as the document above, because other documents of the collection may need theirs. If it was renamed, keep the values: plan the change with db update --rename <Model>.<old field>:<Model>.<new field>.',
+      expect(withoutIdAndQuery(why)).toBe(
+        [
+          'It has _id <id>. That document has "level", a field the new validator does not name.',
+          MAY_BE_REMOVED,
+          onlyFrom('level'),
+          renameWith('db update'),
+          'Find them all with <query>.',
+          BY_HAND,
+          RUN_AGAIN,
+        ].join(' '),
       );
-      expect(why).not.toContain('$unset');
     },
     timeouts.spinUpMongoMemoryServer,
   );
@@ -184,9 +230,137 @@ describe('MongoMigrationRunner, the document check in a collection with several 
         home: { city: 'Oslo', zip: '0150' },
       });
 
-      expect(why).toContain('If the values of "home.zip" can go, remove them only from ');
-      expect(why).toContain('--rename <ValueObject>.<old field>:<ValueObject>.<new field>.');
-      expect(why).not.toContain('$unset');
+      expect(withoutIdAndQuery(why)).toBe(
+        [
+          'This validator change changes what "home" accepts. It has _id <id>. That document has "home.zip", a field the new validator does not name.',
+          onlyFrom('home.zip'),
+          renameWith('db update', '<ValueObject>'),
+          'Find them all with <query>.',
+          BY_HAND,
+          RUN_AGAIN,
+        ].join(' '),
+      );
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
+    'gives a command for the field no other model has, and none for the one another model has',
+    async () => {
+      const member = closed({ name: STRING, level: STRING }, ['name', 'level']);
+      const ticket = (...fields: readonly string[]) =>
+        closed(Object.fromEntries(fields.map((field) => [field, STRING])), ['title']);
+
+      const why = await whyOf(
+        { bsonType: 'object', anyOf: [member, ticket('title', 'subject', 'level', 'note')] },
+        { bsonType: 'object', anyOf: [member, ticket('title', 'subject')] },
+        { title: 'Fix it', subject: 'Login', level: '7', note: 'n' },
+      );
+
+      expect(withoutIdAndQuery(why)).toBe(
+        [
+          'It has _id <id>. That document has "level", a field the new validator does not name, and has "note", a field the new validator does not name.',
+          MAY_BE_REMOVED,
+          `No kind of document in the new validator has "note". If its values can go, remove them from every document of the collection, in mongosh: ${REMOVE_NOTE}`,
+          onlyFrom('level'),
+          renameWith('db update', '<Model>', 'one was renamed'),
+          'Find them all with <query>.',
+          RUN_AGAIN,
+        ].join(' '),
+      );
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
+    'gives no command that would remove a field from documents of a removed model',
+    async () => {
+      const ticket = (...fields: readonly string[]) =>
+        closed(Object.fromEntries(fields.map((field) => [field, STRING])), fields);
+
+      const why = await whyOf(
+        { bsonType: 'object', anyOf: [ticket('at', 'note'), ticket('title', 'note')] },
+        { bsonType: 'object', anyOf: [ticket('title')] },
+        { title: 'Fix it', note: 'n' },
+      );
+
+      expect(withoutIdAndQuery(why)).toBe(
+        [
+          'It has _id <id>. That document has "note", a field the new validator does not name.',
+          MAY_BE_REMOVED,
+          onlyFrom('note'),
+          renameWith('db update'),
+          'Find them all with <query>.',
+          BY_HAND,
+          RUN_AGAIN,
+        ].join(' '),
+      );
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
+    'gives no command that would remove a field from documents of a removed variant',
+    async () => {
+      const tasks = (variants: readonly string[], ...fields: readonly string[]) => {
+        const base = {
+          ...ID,
+          type: STRING,
+          ...Object.fromEntries(fields.map((field) => [field, STRING])),
+        };
+        return {
+          bsonType: 'object',
+          required: ['_id', 'type', ...fields],
+          properties: base,
+          oneOf: variants.map((variant) => ({
+            required: ['type'],
+            properties: { ...base, type: { enum: [variant] } },
+            additionalProperties: false,
+          })),
+        };
+      };
+
+      const why = await whyOf(tasks(['bug', 'story'], 'title', 'note'), tasks(['story'], 'title'), {
+        type: 'story',
+        title: 'Fix it',
+        note: 'n',
+      });
+
+      expect(withoutIdAndQuery(why)).toBe(
+        [
+          'It has _id <id>. That document has "note", a field the new validator does not name.',
+          onlyFrom('note'),
+          renameWith('db update'),
+          'Find them all with <query>.',
+          BY_HAND,
+          RUN_AGAIN,
+        ].join(' '),
+      );
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
+    "names migration plan and a dataTransform when the change is an application's migration",
+    async () => {
+      const why = await whyOf(
+        closed({ title: STRING, note: STRING }, ['title']),
+        closed({ title: STRING }, ['title']),
+        { title: 'Fix it', note: 'n' },
+        {},
+        { dirName: '20261201T0000_plan' },
+      );
+
+      expect(withoutIdAndQuery(why)).toBe(
+        [
+          'It has _id <id>. That document has "note", a field the new validator does not name.',
+          `No kind of document in the new validator has "note". If its values can go, remove them from every document of the collection, with a dataTransform in the migration's migration.ts, or in mongosh: ${REMOVE_NOTE}`,
+          renameWith('migration plan'),
+          'Find them all with <query>.',
+          "You can instead apply the validator over them: set checkDocuments to false on this operation in the migration's migration.ts; then run that migration.ts with node; then run the command again.",
+          RUN_AGAIN,
+        ].join(' '),
+      );
     },
     timeouts.spinUpMongoMemoryServer,
   );
