@@ -240,6 +240,19 @@ describe('Mongo contract names every object has as a property', () => {
     ).toBe(true);
   });
 
+  it('accepts a reference relation with the name upsert reserves, because it is not stored', () => {
+    const relation = {
+      relationName: '_prisma_upsert_inserting',
+      toModel: 'User',
+      cardinality: 'N:1',
+      nullable: undefined,
+      on: { localFields: ['_id'], targetFields: ['_id'] },
+    } as const;
+    expect(build({ models: [{ ...stored('User', 'users'), relations: [relation] }] }).ok).toBe(
+      true,
+    );
+  });
+
   it('gives a collection named constructor no validator when the definition writes none', () => {
     const contract = contractOf({
       models: [stored('constructor', 'constructor')],

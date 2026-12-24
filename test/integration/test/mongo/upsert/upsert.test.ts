@@ -491,10 +491,63 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
     ).toEqual(unchanged);
   });
 
+  describe('when create sets a field with an update default, and a document is stored', () => {
+    const old = new Date('2000-01-01T00:00:00Z');
+    const given = new Date('2001-01-01T00:00:00Z');
+
+    async function storePage() {
+      const pages = server.client.db('plain').collection('pages');
+      const page = { _id: new ObjectId(), key: uniqueId(), visits: 1, title: 'stored' };
+      await pages.insertOne({ ...page, updatedAt: old });
+      const statements: string[] = [];
+      const { orm } = ormOver(server.client, 'plain', [
+        {
+          name: 'outcomes',
+          familyId: 'mongo',
+          activityEnded: async (_activity, result) => {
+            statements.push(result.outcome);
+          },
+        },
+      ]);
+      const upsert = (filter: { id?: string; key: string }) =>
+        orm.pages.where(filter).upsert({
+          create: { key: filter.key, visits: 100, title: 'created', updatedAt: given },
+          update: (u) => [u.visits.inc(1)],
+        });
+      return { page, statements, upsert, stored: () => pages.findOne({ _id: page._id }), pages };
+    }
+
+    it.each([
+      ['its id and a second field', true],
+      ['the second field alone', false],
+    ])('updates it for a filter on %s, and writes nothing from create', async (_, byId) => {
+      const { page, statements, upsert, stored, pages } = await storePage();
+      await upsert({ key: page.key, ...(byId ? { id: page._id.toHexString() } : {}) });
+      const { updatedAt, ...rest } = (await stored()) as Document;
+      expect(rest).toEqual({ ...page, visits: 2 });
+      expect(updatedAt.getTime()).toBeGreaterThan(given.getTime());
+      expect(await pages.countDocuments({ key: page.key })).toBe(1);
+      expect(statements).toEqual(['succeeded']);
+    });
+
+    it('fails with a duplicate key, twice refused, when the second field has another value', async () => {
+      const { page, statements, upsert, stored, pages } = await storePage();
+      const key = uniqueId();
+      await expect(upsert({ id: page._id.toHexString(), key })).rejects.toMatchObject({
+        code: 11000,
+      });
+      expect(await stored()).toEqual({ ...page, updatedAt: old });
+      expect(await pages.countDocuments({ key })).toBe(0);
+      expect(statements).toEqual(['failed', 'failed']);
+    });
+  });
+
   describe('pull from a list of BSON values', () => {
     const kinds: Record<string, unknown> = {
       text: 'apple',
       Int32: new Int32(1),
+      'Double equal to an Int32': new Double(1),
+      'Decimal128 equal to an Int32': Decimal128.fromString('1'),
       Long: long(2n),
       Double: new Double(1.5),
       NaN: new Double(Number.NaN),
@@ -510,21 +563,37 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
       MinKey: new MinKey(),
       MaxKey: new MaxKey(),
       BSONSymbol: new BSONSymbol('pear'),
+      'text equal to a BSONSymbol': 'pear',
       list: ['apple'],
     };
     const document = { anything: [...Object.values(kinds), 'other'] };
     const upsertWith = (update: DocUpdate) => (orm: Orm, id: string) =>
       orm.docs.where({ id }).upsert({ create: { ...create, id, key: id }, update });
 
+    /** `updateFirst` and `upsert` both succeed, change the document, and leave the same. */
+    async function expectSameRemoval(document: Document, update: DocUpdate) {
+      const untouched = await resultOf('plain', document, async () => undefined);
+      const expected = await resultOf('plain', document, (orm, id) =>
+        orm.docs.where({ id }).updateFirst(update),
+      );
+      expect(expected.failed).toBe(false);
+      expect(expected.stored).not.toEqual(untouched.stored);
+      expect(await resultOf('plain', document, upsertWith(update))).toEqual(expected);
+    }
+
     it.each(Object.entries(kinds))(
       'removes what updateFirst removes, for a %s',
       async (_, value) => {
-        const update: DocUpdate = (u) => [u.anything.pull(value as never)];
-        const expected = await resultOf('plain', document, (orm, id) =>
-          orm.docs.where({ id }).updateFirst(update),
-        );
-        expect(expected.stored).not.toEqual(text(document));
-        expect(await resultOf('plain', document, upsertWith(update))).toEqual(expected);
+        await expectSameRemoval(document, (u) => [u.anything.pull(value as never)]);
+      },
+    );
+
+    it.each(Object.entries({ ...kinds, document: { a: 1 }, 'empty list': [] }))(
+      'removes what updateFirst removes, for a %s in a member',
+      async (_, value) => {
+        const members = [...Object.values(kinds), { a: 1 }, { a: 1, b: 2 }, [], [['apple']]];
+        const tagged = { tagged: [...members.map((extra) => ({ extra })), {}] };
+        await expectSameRemoval(tagged, (u) => [u.tagged.pull({ extra: value } as never)]);
       },
     );
 
@@ -533,9 +602,13 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
       ['BSONRegExp', new BSONRegExp('^a')],
     ])('refuses a %s, which MongoDB reads as a pattern', async (_, pattern) => {
       const { orm } = setup('plain');
+      const refused = { code: 'ORM.OPERATION_UNSUPPORTED' };
       await expect(
         upsertWith((u) => [u.anything.pull(pattern as never)])(orm, uniqueId()),
-      ).rejects.toMatchObject({ code: 'ORM.OPERATION_UNSUPPORTED' });
+      ).rejects.toMatchObject(refused);
+      await expect(
+        upsertWith((u) => [u.tagged.pull({ extra: pattern } as never)])(orm, uniqueId()),
+      ).rejects.toMatchObject(refused);
     });
   });
 

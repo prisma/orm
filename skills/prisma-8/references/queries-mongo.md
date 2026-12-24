@@ -202,7 +202,7 @@ It does not choose a document for `updateFirst`, `deleteFirst` or `upsert`: the 
 
 With a unique index, an upsert that loses a race is sent once more and updates the document, so do not add your own retry; a duplicate-key error (code 11000) that reaches you usually means that another document holds the value of another unique field.
 
-**One operation per field.** An upsert `update` callback that returns two operations on one field, such as `[u.tags.push('a'), u.tags.push('b')]`, throws `ORM.ARGUMENT_INVALID`. Return one operation with the combined result, such as `inc(3)`, or `set` with the whole list if you know it. Otherwise push one item in the upsert and each other one with an `.updateFirst(...)` after it, which are separate writes.
+**One operation per field.** An upsert `update` callback that returns two operations on one field, such as `[u.tags.push('a'), u.tags.push('b')]`, throws `ORM.ARGUMENT_INVALID`. Return one operation with the combined result, such as `inc(3)`, or `set` with the whole list if you know it. Otherwise send each operation with its own `.updateFirst(...)`, and when the first returns `null`, call `.create(...)`, with the values of the `.where(...)` too, and skip the rest. That is not atomic: if `create` fails with code 11000 because another caller was first, start again. Do not put an `.updateFirst(...)` after an upsert for this, because it also changes a document that the upsert has just inserted.
 
 **Upsert + dot-path.** The `update` callback of an upsert cannot use a dot path yet. Set the whole field, `u.address.set({ ... })`, or use `.updateFirst((u) => [u('address.city').set('Lyon')])`.
 

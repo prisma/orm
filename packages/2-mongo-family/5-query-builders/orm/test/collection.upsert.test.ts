@@ -167,6 +167,10 @@ describe('an operation an upsert refuses', () => {
     ['cannot apply pull to "tags"', (u) => [u.tags.pull({ label: 'a' } as never)]],
     ['cannot apply pull to "tags"', (u) => [u.tags.pull(/a/ as never)]],
     ['cannot apply pull to "tags"', (u) => [u.tags.pull(new BSONRegExp('^a') as never)]],
+    [
+      'cannot apply pull to "tags": it cannot match a document in a list',
+      (u) => [u.tags.pull({ _bsontype: 'BSONRegExp', pattern: 'a' } as never)],
+    ],
   ])('%s', async (message, update) => {
     const { executor, plans } = failingExecutor();
     await expect(usersOver(executor).upsert({ create, update })).rejects.toMatchObject({
