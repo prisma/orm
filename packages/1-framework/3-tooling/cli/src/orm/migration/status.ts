@@ -313,7 +313,7 @@ function authorText(target: Extract<StatusTarget, { readonly kind: 'app' }>): st
       planOnTop.reason === 'separate'
         ? 'The database and the target each have migrations the other lacks.'
         : PLAN_ON_TOP_WHY.passed;
-    return `${lead} Put ${changes} in the contract source, run \`${planOnTop.emitCommand}\`, then plan again with ${quotedPlan(plan)}${planOnTop.mayBePlanned ? ' (if the plan finds no changes, the migration is already on disk, so use the newest one)' : ''}${planOnTop.refSetCommand === undefined ? '' : `, and point the ref at it with \`${planOnTop.refSetCommand}\``}`;
+    return `${lead} Put ${changes} in the contract source, run \`${planOnTop.emitCommand}\`, then plan again with ${quotedPlan(plan)}${planOnTop.mayBePlanned ? ' (if the plan finds no changes, the migration is already on disk, so use the newest one)' : ''}${planOnTop.refSetCommand === undefined ? '' : `, and point the ref at it${planOnTop.reason === 'passed' ? ', or at a later migration that is already on disk,' : ''} with \`${planOnTop.refSetCommand}\``}`;
   }
   switch (plan.kind) {
     case 'runs':

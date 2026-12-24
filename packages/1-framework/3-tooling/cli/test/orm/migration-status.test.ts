@@ -210,7 +210,7 @@ describe('migration status', () => {
     );
 
     expect(statusHeadline(run)).toEqual(
-      `No migration path from the database state (${waitingList.slice(0, 12)}) to the target (${HASH_BASE.slice(0, 12)} via \`production\`). The database has already passed the target, which the ref still names. Put what you want to deploy in the contract source, run \`prisma-test contract emit\`, then plan again with \`prisma-test migration plan --from ${waitingList} --name <name>\`, and point the ref at it with \`prisma-test migration ref set production <new migration>\`, or pass \`--to <contract>\` to pick a reachable target.`,
+      `No migration path from the database state (${waitingList.slice(0, 12)}) to the target (${HASH_BASE.slice(0, 12)} via \`production\`). The database has already passed the target, which the ref still names. Put what you want to deploy in the contract source, run \`prisma-test contract emit\`, then plan again with \`prisma-test migration plan --from ${waitingList} --name <name>\`, and point the ref at it, or at a later migration that is already on disk, with \`prisma-test migration ref set production <new migration>\`, or pass \`--to <contract>\` to pick a reachable target.`,
     );
   });
 

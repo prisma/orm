@@ -142,14 +142,15 @@ async function addDataChange(
   statement: string,
 ): Promise<void> {
   const migrationTs = join(appMigrationsDir(ctx), dirName, 'migration.ts');
-  const scaffold = readFileSync(migrationTs, 'utf-8');
+  const scaffold = readFileSync(migrationTs, 'utf-8').replace(
+    /import \{ ([^}]*) \} from '([^']+\/migration)';/,
+    "import { $1, rawSql } from '$2';",
+  );
+  expect(scaffold).toContain(', rawSql }');
   const end = scaffold.lastIndexOf('    ];');
   expect(end).toBeGreaterThan(0);
   const operation = `      rawSql({ id: 'data.own', label: 'Own data change', operationClass: 'data', target: { id: 'postgres' }, precheck: [], execute: [{ description: 'own', sql: ${JSON.stringify(statement)} }], postcheck: [] }),\n`;
-  writeFileSync(
-    migrationTs,
-    `import { rawSql } from '@internal/target-postgres/migration';\n${scaffold.slice(0, end)}${operation}${scaffold.slice(end)}`,
-  );
+  writeFileSync(migrationTs, `${scaffold.slice(0, end)}${operation}${scaffold.slice(end)}`);
   const emitted = await selfEmitMigration(ctx, ['--dir', join(appMigrationsDir(ctx), dirName)]);
   expect(emitted.exitCode, emitted.stderr).toBe(0);
 }
@@ -449,7 +450,8 @@ withTempDir(({ createTempDir }) => {
             await addDataChange(ctx, again, `update "public"."user" set "bio" = 'new here'`);
             const [refSet] =
               /migration ref set production <new migration>/.exec(step?.label ?? '') ?? [];
-            await runRef(ctx, (refSet ?? '').replace('<new migration>', again).split(' ').slice(2));
+            const refSetArgs = (refSet ?? '').replace('<new migration>', again).split(' ').slice(2);
+            expect((await runRef(ctx, refSetArgs)).exitCode).toBe(0);
 
             const deployed = await runMigrate(ctx, deploy);
             expect(deployed.exitCode, deployed.stderr).toBe(0);

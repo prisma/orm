@@ -89,10 +89,11 @@ async function expectNoPlanAndRunnableCommands(ctx: JourneyContext, summary: str
 
 withTempDir(({ createTempDir }) => {
   describe('migration status with no path to the target names a migration plan that runs', () => {
-    const inJourney = (fn: (ctx: JourneyContext) => Promise<void>) => () =>
-      withDevDatabase(({ connectionString }) =>
-        fn(setupJourney({ connectionString, createTempDir })),
-      );
+    const inJourney =
+      (fn: (ctx: JourneyContext, connectionString: string) => Promise<void>) => () =>
+        withDevDatabase(({ connectionString }) =>
+          fn(setupJourney({ connectionString, createTempDir }), connectionString),
+        );
 
     it(
       'when db migrate applied the history without advancing a db ref',
@@ -222,8 +223,8 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'when --to names a ref no migration reaches from the database',
-      inJourney(async (ctx) => {
+      'when --to names a ref the database has already passed, and keeps what the database has',
+      inJourney(async (ctx, connectionString) => {
         expect((await runContractEmit(ctx)).exitCode).toBe(0);
         const initial = await planned(ctx, ['--name', 'initial']);
         await emit(ctx, 'contract-additive');
@@ -232,9 +233,19 @@ withTempDir(({ createTempDir }) => {
         expect((await runRef(ctx, ['set', 'production', initial])).exitCode).toBe(0);
 
         const summary = await statusSummary(ctx, ['--to', 'production']);
-        await planAsAdvised(ctx, summary, ['--delete', 'User.name']);
+        expect(summary).toContain('or at a later migration that is already on disk,');
+        await emit(ctx, 'contract-v3');
+        await planAsAdvised(ctx, summary);
+        const [refSet] = /migration ref set production <new migration>/.exec(summary) ?? [];
+        const refSetArgs = (refSet ?? '').replace('<new migration>', latestMigrationDirName(ctx));
+        expect((await runRef(ctx, refSetArgs.split(' ').slice(2))).exitCode).toBe(0);
 
         expect((await runMigrate(ctx, ['--to', 'production'])).exitCode).toBe(0);
+        const columns = await sql(
+          connectionString,
+          `select column_name from information_schema.columns where table_schema = 'public' and table_name = 'user' order by column_name`,
+        );
+        expect(columns.rows.map((row) => row['column_name'])).toEqual(['email', 'id', 'name']);
         expect(await statusSummary(ctx, ['--to', 'production'])).toBe('Up to date');
       }),
       timeouts.spinUpPpgDev,
