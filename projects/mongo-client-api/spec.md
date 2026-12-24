@@ -30,17 +30,21 @@ Sections 1, 3 and 4 rest on this spec's reasons, because no decision record cove
 
 | | Stored |
 | --- | --- |
-| No document matches | the `create` values, the generated create values, and the equality values of the `where`, which MongoDB copies into a document it inserts. Nothing from `update` |
+| No document matches | the `create` values, the generated create values, and the equality values of the `where`, which MongoDB copies into a document it inserts. Where both give a field, `create` wins. Nothing from `update` |
 | A document matches | the document with `update` and the generated update values applied. Nothing from `create` |
 
-Prisma 6 and our SQL client behave this way, and the parameter is called `create`. `upsert` finds its document by `where` and not by a unique key, because a MongoDB filter can both find the document and supply its values, and a collection need not have a unique index.
+Prisma 6 and our SQL client also store `create` and not `update`, and the parameter is called `create`. Storing the values of the `where` is MongoDB's own addition, and stays. A `where` on a dot path, such as `address.city`, therefore starts an embedded document with one member if `create` leaves that field out; the documentation says to give the field in `create`. `upsert` finds its document by `where` and not by a unique key, because a MongoDB filter can both find the document and supply its values, and a collection need not have a unique index.
 
-**The command.** MongoDB's update operators cannot leave a field out on insert: `$set: { lastLoginAt }` writes it either way. So `upsert` sends an update pipeline, which chooses per field, whenever `update` changes anything. With an empty `update` it keeps `$setOnInsert`. `upsert-pipeline.ts` does this today for generated fields only.
+**The command.** MongoDB's update operators cannot leave a field out on insert: `$set: { lastLoginAt }` writes it either way. So `upsert` sends an update pipeline, which chooses per field, whenever `update` holds a field or an operation. An empty `update` keeps `$setOnInsert`, and gets no generated update values, as an empty update gets none elsewhere. `upsert-pipeline.ts` does this today for generated fields only.
 
 **Knowing that it is an insert.** While MongoDB inserts, the document has no `_id` yet, unless the filter supplied one. So:
 
 - If the filter does not name `_id`, a missing `_id` means insert.
-- If it does, `upsert` adds a condition that a reserved field is null. MongoDB copies that null into the document only when it inserts. The pipeline reads it and removes it, so it is never stored. MongoDB no longer retries simultaneous upserts by itself with that condition, so `upsert` sends the command once more after a duplicate-key error (11000). A second such error reaches the caller.
+- If it does, `upsert` adds a condition that a reserved field is null. MongoDB copies that null into the document only when it inserts. The pipeline reads it and removes it, so it is never stored.  
+
+The reserved field has a name under our own prefix that explains itself in a log. A contract that stores a field under it is refused.
+
+**A second attempt.** When two upserts insert the same key at once, one gets a duplicate-key error (11000). MongoDB retries that itself only if the filter is nothing but equality on the unique key. The reserved field, `variant(...)` and any further condition all switch that off. So `upsert` sends its command once more after 11000, whatever the filter: the same command, with the same generated values. The first attempt stored nothing. A second 11000, and any other error, reaches the caller. Middleware sees two statements.
 
 This fixes [#30516](https://github.com/prisma/orm/issues/30516). Measured on MongoDB 8.2.6, four upserts at a time on 200 new keys:
 
@@ -50,26 +54,29 @@ This fixes [#30516](https://github.com/prisma/orm/issues/30516). Measured on Mon
 | `_id`, reserved field, no second attempt | 586 | no |
 | `_id`, reserved field, one more attempt | 0 | yes |
 
+The project's intent rules out hidden extra round trips. This one happens only after a refused insert, and the alternative is worse: today's comparison of field names needs no second attempt, but treats a stored document that holds only its `_id` as new, and overwrites it with `create`. Inside a transaction a second attempt cannot work, because the error ends the transaction. Transactions do not exist yet; their project has to let the error through there.
+
 Without a unique index on the filter's fields, two simultaneous upserts can both insert. That is MongoDB's behaviour and does not change. The method's documentation says it.
 
-**Field operations.** On a match, each gives what `updateFirst` gives, including `pull` with a match document, which the pipeline form refuses today and which would otherwise affect every model with a required list. One difference stays: where the stored value is `null`, `updateFirst` fails on `inc`, `mul`, `push` and `addToSet`, and `upsert` treats it as absent. Dot paths stay refused, with a reason that is still true: the whole field and a path inside it cannot both be written in one command.
+**Field operations.** On a match, each gives what `updateFirst` gives. `pull` with a match document is refused by the pipeline form today. It has to be translated, because `create` must set every required list, so nearly every such `upsert` would be refused. If tests show a shape the pipeline cannot match as `$pull` does, such as `null` against an absent member or a value against a member that is a list, only that shape is refused. One difference stays: where the stored value is `null`, `updateFirst` fails on an operation for numbers or lists, and `upsert` treats it as absent for `inc`, `mul`, `push` and `addToSet`, and leaves it for `pull` and `pop`. An integer past the 64-bit range must fail, as it does with `$inc`, and never be rounded. Dot paths stay refused as not supported yet; the message names the two ways out, which are to set the whole field or to use `updateFirst`.
 
 Rejected: two commands, which are not atomic; and documenting today's behaviour, because the names say otherwise.
 
 ### 2. A client owns its runtime
 
-`db.runtime()` returns a `MongoClientRuntime` at once, and `db.connect()` resolves to one. It has `query` and `execute`, and no `close` or `prepare`, in its type or its value: `db.close()` and `db.prepare()` do those. The type is defined beside `MongoRuntime` and exported from `@prisma/orm-mongo/runtime`. SQL's `ClientRuntime` follows the same rule; its extra `connection()` has no counterpart here. The removed project `orm-api-ga-questions` recorded that both changes should land before MongoDB is GA.
+`db.runtime()` returns a `MongoClientRuntime` at once, and `db.connect()` resolves to one. It has `query` and `execute`, and no `close` or `prepare`, in its type or its value: `db.close()` and `db.prepare()` do those. The type is defined beside `MongoRuntime` and published where SQL publishes `ClientRuntime`: `@prisma/orm-mongo/family-runtime`, from the family package's `/runtime`. SQL's type leaves those methods out too, though its value still has them; its extra `connection()` has no counterpart here. The removed project `orm-api-ga-questions` recorded that both changes should land before MongoDB is GA.
 
-`db.runtime()` does not connect. The first statement does.
+`db.runtime()` does not connect. A statement first checks that the client is open, then connects if needed, and only then starts, so middleware never sees a failed connection, as today. Statements that start together share one attempt.
 
 | Situation | Where the error appears |
 | --- | --- |
 | The server cannot be reached | The first `query` or `execute` rejects, or the first iteration throws. The next call tries again, as today |
-| The same, when the application wants to fail at start-up | `await db.connect()` rejects |
+| The same, when the application wants to fail at start-up | `await db.connect()` rejects, also when the application passed its own `mongoClient`. Today that case never contacts the server |
 | No connection settings | The first `query` or `execute`, with `RUNTIME.BINDING_MISSING` |
 | The runtime cannot be built, such as middleware for another database | `db.runtime()` throws |
 | `db.runtime()` after `db.close()` | It throws `DRIVER.NOT_CONNECTED` |
-| A runtime obtained before `db.close()` and used after | `query` or `execute` rejects with `DRIVER.NOT_CONNECTED` and opens no connection |
+| A runtime obtained before `db.close()` and used after | `query` or `execute` rejects with `DRIVER.NOT_CONNECTED` and opens no connection, also when middleware would have answered |
+| `db.close()` while the first statement is connecting | The statement rejects with `DRIVER.NOT_CONNECTED`. `close()` waits for the connection attempt, as today, and leaves nothing open |
 
 Prepared handles accept this runtime as their target.
 
@@ -86,18 +93,18 @@ The driver's class has that name, our own `/bson` entry exports that class, and 
 ADR 175 promises one collection interface, and ADR 265 says how SQL provides it and that MongoDB follows later.
 
 - **A write needs a filter.** `updateFirst`, `updateAll`, `updateAndCount`, `deleteFirst`, `deleteAll`, `deleteAndCount` and `upsert` do not compile until `where` was called. The run-time check stays, for a filter that came out empty.
-- **The compiler's advice is right for each method.** It prints the constraint's name. The four bulk writes use one that says to call `where`, or pass `all()` to it for every document. The other three use one that says to call `where` with a condition, because `where(all())` is refused for them when it runs.
+- **The compiler's advice is right for each method.** It prints the constraint's name. For the four bulk writes that is `CallWhereFirstOrPassAllToWhereForEveryDocument`. For the other three it is `CallWhereWithAConditionFirst`, because `where(all())` is refused for them when it runs.
 - **`Collection` is a class an application extends.** `where`, `orderBy`, `limit`, `offset` and `include` keep the receiver's class; `select` and `variant` return the base type. `Filtered` and `HasWhere` have SQL's names. `Ordered` is left out: nothing on MongoDB needs an order, and adding it later breaks nobody.
 - **`mongo({ collections: { User: UserCollection } })`** registers classes by model name, with the checks SQL makes. A class for a model `db.orm` cannot reach is refused.
 - **The row** is carried as ADR 265 carries it, so an included relation's type can be refined later. `MongoIncludeSpec`, whose values can only be `true`, is removed.
-- **The names match SQL's.** `Collection`, `Filtered` and `all` come from `@prisma/orm-mongo/orm-client`, and the `/orm` entry is removed. The ORM's `MongoCollection` type goes with it. The contract type of that name is something else and stays.
+- **The names match SQL's.** The `/orm` entry becomes `/orm-client`, in `@prisma/orm-mongo` and `@prisma/orm-family-mongo`, with all its names; which of them stay public is for the project that reduces the API. The ORM's `MongoCollection` type becomes `Collection`. The contract type `MongoCollection` is something else and stays. Every type name that declaration output of a custom class needs is exported. The driver has a `Collection` class too, but a file that extends ours has no need of it, while section 4's two names meet in the file that creates the client.
 
 Nothing moves into the framework. TML-2213 proposes a shared base class there; the rule against changing the framework domain excludes that, and matching types do not need it.
 
 ### 6. Values are typed as the caller gives them
 
 - **Filters.** In the object form of `where`, a field that holds an embedded document or a union takes the field's own type, not `unknown`. A list of embedded documents takes the whole list or one element, as a list of scalars does. `null` is accepted where the field is nullable.
-- **An embedded document is matched whole.** MongoDB compares the entire object, so leaving out a required member does not compile. The ORM sends the members in the order `create` stores them, whatever order the caller wrote. A document another tool stored in a different order does not match; the documentation says so and shows the dot-path filter.
+- **An embedded document is matched whole, as today.** MongoDB compares the entire object, so a partial one does not compile, except that a nullable member may be left out as in `create`. Two traps are documented with the dot-path filter as the way out: the order of members counts, and a member that was left out is not equal to one stored as `null`. Changing how such a filter matches belongs to typed filters, which must settle it before GA.
 - **Writes.** Updates and creates through a variant take a field's input type, as `create` does. Today they take its output type (TML-2229), so a field whose two types differ cannot be written with the value `create` accepts.
 
 The user promise calls querying type-safe, and narrowing any of these after GA would break code. Operators and callback filters belong to the project on typed filters.
@@ -124,16 +131,16 @@ Whether `db.orm` uses model names, and whether `db.query` runs a plan while the 
 
 ## Acceptance criteria
 
-1. On a real server, with and without a collection validator, `upsert` stores what the table in section 1 says, for a plain update and each field operation. A match gives what `updateFirst` gives, apart from the stated `null` difference. This includes an `update` field that `create` does not set.
+1. On a real server, with and without a collection validator, `upsert` stores what the table in section 1 says, for a plain update and each field operation. A match gives what `updateFirst` gives, apart from the stated `null` difference. `pull` is tested with a match document whose value is `null`, whose member is absent and whose member is a list. This includes an `update` field that `create` does not set.
 2. A stored document that holds only the filter's fields is updated, not treated as new, whether or not the filter names `_id`. The reserved field is never stored or returned.
-3. Four simultaneous upserts on one new key, by `_id` and by a uniquely indexed field, all succeed and leave one document with the right count.
+3. Four simultaneous upserts on one new key, by `_id`, by a uniquely indexed field, and by that field through `variant(...)`, all succeed and leave one document with the right count.
 4. `db.runtime()` is not a promise, its type and value have no `close` or `prepare`, and each row of the error table has a test.
 5. Type tests: `uri`, two connection settings at once, `dbName` alone and `mongoClient` without `dbName` do not compile; `mongo({ contract })` followed by `db.connect({ url })` does.
-6. Type tests for ADR 265: a custom class keeps its methods after each keeping method; a conditional between a filtered and an unfiltered collection refuses `deleteAll`; each of the seven writes is refused without `where`.
+6. Type tests for ADR 265: a custom class keeps its methods after each keeping method; the declarations of a library with such a class compile in a consumer; a conditional between a filtered and an unfiltered collection refuses `deleteAll`; each of the seven writes is refused without `where`.
 7. A registered custom class works at run time from `db.orm` and through a chain. A class for an unknown or unreachable model is refused.
-8. `where({ homeAddress: 5 })` and a partial address do not compile. On a real server a whole address matches the document `create` stored, with the caller's members in another order.
+8. `where({ homeAddress: 5 })` and a partial address do not compile. On a real server the value given to `create` finds the document it stored.
 9. The upgrade instructions put first the changes that still compile: `upsert` stores different data, and `await db.runtime()` no longer checks the connection. They say how to find the calls, and that documents stored earlier are not corrected.
-10. Every break has an upgrade instruction and an API record. The skill, the user promise, the package README and the examples use the new forms.
+10. Every break has an upgrade instruction and an API record. Middleware authors are told that most upserts are now a pipeline. The skill, the user promise, the package README and the examples use the new forms.
 
 ## Constraints
 
