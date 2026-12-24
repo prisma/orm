@@ -6,7 +6,6 @@
 
 - *Remove a field*
 - *A stricter field: required, unique, or a fixed list (enum)*
-- *Merge duplicates, so that a field can be unique*
 - *Remove a whole model*
 - *SQLite and MySQL*
 - *A deploy without a ref*
@@ -25,35 +24,9 @@ The field stays, and it takes two deploys, because the running version can still
 
 - **Required:** plan with `--backfill`, which writes the place for the transform (`references/migrations.md` § *Workflow — Fill a placeholder*).
 - **A fixed list:** a text field that becomes an enum with `@@type("pg/text@1")` keeps its column, and the plan only adds a check. The transform is like the one in `references/migrations-live-app.md`, with a `CASE` that maps the old values, and its `check` looks for values outside the list. End the `CASE` with `ELSE` and the field itself, so that a value nobody named stays and stops the migration; without it, it becomes NULL. Keep the values the app writes today in the list: if the stored values themselves have to change, take the four deploys.
-- **Unique:** the duplicates have to be merged first, as in the next section.
-
-## Merge duplicates, so that a field can be unique
-
-Ask the owner for a rule, such as "keep the oldest", and not for each pair.
-
-**Don't merge in a migration** when a database has `data-loss-forbidden` (it doesn't stop a transform that deletes, so look, as in *Clean up*), or on MySQL while people are writing, because the steps there don't share a transaction. Then the duplicates stay, the app goes on refusing new ones, and you tell the owner so.
-
-Otherwise, for `Customer.email` with orders that point to a customer, put this before the planned `addUnique`, in deploy 2:
-
-```typescript
-const { raw } = postgres({ contract: contractFromJson<End>(endContract), extensions: [pgvector] });
-
-    return [
-      this.dataTransform(this.endContract, 'merge-duplicate-customers', {
-        check: () => raw.sql`SELECT 1 AS found FROM "public"."Customer" WHERE "email" IS NOT NULL GROUP BY "email" HAVING count(*) > 1`.returnsRow({ found: 'pg/int4@1' }),
-        run: [
-          () => raw.sql`LOCK TABLE "public"."Customer", "public"."Order" IN ACCESS EXCLUSIVE MODE`.affectedCount(),
-          () => raw.sql`UPDATE "public"."Order" o SET "customerId" = (SELECT min(k."id") FROM "public"."Customer" k WHERE k."email" = c."email") FROM "public"."Customer" c WHERE c."id" = o."customerId" AND c."email" IS NOT NULL`.affectedCount(),
-          () => raw.sql`DELETE FROM "public"."Customer" c WHERE c."id" > (SELECT min(k."id") FROM "public"."Customer" k WHERE k."email" = c."email")`.affectedCount(),
-        ],
-      }),
-      this.addUnique({ schema: 'public', table: 'Customer', constraint: 'Customer_email_key', columns: ['email'] }), // as planned
-    ];
-```
-
-- **Move, then delete,** for every table that points to the duplicates: a relation with `onDelete: Cascade` would delete those records, and `SetNull` would cut the link.
-- **Lock first,** the duplicates' own table and then each one that points to it. Without it, a record the app adds between the two steps goes with the duplicate, and nothing says so. A weaker lock deadlocks with ordinary requests.
-- **Pick a quiet time:** every request that uses these tables waits until the migration ends, and one for a deleted duplicate fails with a foreign key error.
+- **Unique:** the plan fails and changes nothing while duplicates exist, so list them for the owner. Empty texts are not duplicates of each other: turn them into NULL in the transform.
+  - If no other model references this one, the transform can delete the duplicates, after the owner's yes. A database with `data-loss-forbidden` doesn't stop it, so look at the policy yourself, as in *Clean up*, and don't delete there.
+  - If another model references it, the duplicates have to be merged, and this skill has no tested route for that while people use the app: a record added between the move and the delete goes with the duplicate, and nothing says so. Merge while nobody uses the app, or leave the duplicates and tell the owner that the app goes on refusing new ones.
 
 ## Remove a whole model
 
@@ -108,4 +81,5 @@ As after a change of type: rename the new field with `@map`, but only after depl
 ## What Prisma 8 doesn't do yet
 
 - **Replace a model by copying its rows into a new table while people use the app.** This skill has no tested route: the copy would also have to delete the rows the old version deleted, and new `autoincrement()` ids collide with the copied ones. Workaround: copy while nobody uses the app. A new name needs no copy. File a feature request via `references/feedback.md`.
+- **Merge duplicate records that others point to while people use the app.** No tested route, as above. Workaround: merge while nobody uses the app. File a feature request via `references/feedback.md`.
 - **Move a variant to or from a table of its own while people use the app.** This skill has no tested way for a version of the app to write both. Workaround: apply the move while nobody uses the app (`references/migrations.md` § *A variant that gains or loses a table of its own*). File a feature request via `references/feedback.md`.
