@@ -25,9 +25,9 @@ describe('Mongo create return values', () => {
     'are the stored document as a read returns it',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db }) => {
-        const created = await db.posts.create(post(1));
+        const created = await db.Post.create(post(1));
 
-        const [read] = await db.posts.where({ id: created.id }).all();
+        const [read] = await db.Post.where({ id: created.id }).all();
         expect(created).toStrictEqual(read);
         expect(created.raw).toMatchObject({ smallLong: 5, wholeDouble: 2, int: 7 });
       }),
@@ -38,9 +38,9 @@ describe('Mongo create return values', () => {
     'are the stored documents as a read returns them for createAll, in input order',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db }) => {
-        const created = await db.posts.createAll([post(2), post(1)]).toArray();
+        const created = await db.Post.createAll([post(2), post(1)]).toArray();
 
-        const read = await db.posts.orderBy({ views: -1 }).all();
+        const read = await db.Post.orderBy({ views: -1 }).all();
         expect(created).toStrictEqual(read);
       }),
     timeouts.spinUpMongoMemoryServer,

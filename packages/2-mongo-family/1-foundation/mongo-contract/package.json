@@ -49,6 +49,7 @@
     "./data-type": "./dist/data-type.mjs",
     "./entity-kinds": "./dist/entity-kinds.mjs",
     "./normal-form": "./dist/normal-form.mjs",
+    "./reserved-names": "./dist/reserved-names.mjs",
     "./test": "./dist/test.mjs",
     "./package.json": "./package.json"
   },

@@ -2,6 +2,8 @@ import mongoRuntimeAdapter from '@internal/adapter-mongo/runtime';
 import mongoRuntimeDriver, { type MongoBinding } from '@internal/driver-mongo/runtime';
 import {
   AsyncIterableResult,
+  checkAborted,
+  type RuntimeExecuteOptions,
   type RuntimeLog,
   type RuntimeMode,
 } from '@internal/framework-components/runtime';
@@ -10,7 +12,7 @@ import type {
   MongoContract,
   MongoContractWithTypeMaps,
 } from '@internal/mongo-contract';
-import type { MongoOrmClient, MongoQueryPlan, MongoRawClient } from '@internal/mongo-orm';
+import type { MongoQueryPlan } from '@internal/mongo-orm';
 import { mongoOrm } from '@internal/mongo-orm';
 import type { MongoMiddleware, MongoRuntime } from '@internal/mongo-runtime';
 import {
@@ -23,7 +25,7 @@ import {
 import mongoRuntimeTarget from '@internal/target-mongo/runtime';
 import { ifDefined } from '@internal/utils/defined';
 import { validateMongoContract } from '../static/contract-from-json';
-import { buildMongoStaticContext, type MongoStaticContext } from '../static/mongo-static';
+import { buildMongoStaticContext } from '../static/mongo-static';
 import {
   type MongoBindingInput,
   resolveMongoBinding,
@@ -31,23 +33,29 @@ import {
 } from './binding';
 import { mongoError } from './mongo-errors';
 import type { MongoTargetId } from './mongo-target-id';
-import { type MongoPrepareMember, prepareMongoQuery } from './prepared-row-query';
-
-type UnboundEnums<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>> =
-  MongoStaticContext<TContract>['enums'];
+import {
+  buildMongoTransactionContext,
+  type MongoQueryMembers,
+  type MongoTransactionContext,
+} from './mongo-transaction-context';
+import { prepareMongoQuery } from './prepared-row-query';
 
 /**
- * A MongoDB client. `prepare` opens no connection, so a client with no binding can prepare; run the handle against `await db.runtime()`. Declarations are checked against the contract's codec types.
+ * A MongoDB client. The first statement or transaction connects it. `prepare` opens no connection, so a client with no binding can prepare; run the handle against `await db.runtime()`, or against `tx` in a transaction. Declarations are checked against the contract's codec types.
  */
 export interface MongoClient<
   TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>,
-> extends MongoPrepareMember<TContract> {
-  readonly orm: MongoOrmClient<TContract>;
-  readonly query: MongoStaticContext<TContract>['query'];
-  readonly raw: MongoRawClient<TContract>;
+> extends MongoQueryMembers<TContract> {
   readonly contract: TContract;
-  readonly enums: UnboundEnums<TContract>;
   readonly context: MongoExecutionContext<TContract>;
+  /**
+   * Runs `fn` in a transaction. Stores everything sent through `tx` when `fn` returns, and resolves with its result. When `fn` throws, nothing is stored and the call rejects with that error. Statements sent through the client itself are not part of the transaction.
+   *
+   * `fn` runs once. A statement that fails after it was sent ends the transaction, also when `fn` catches the error. Needs a replica set or a sharded cluster.
+   *
+   * When the commit fails, the call rejects with `RUNTIME.TRANSACTION_COMMIT_FAILED`. Nothing was stored if its `cause` has the code `DRIVER.TRANSACTION_ROLLED_BACK`; with any other `cause` the transaction may have been stored, so read the data before running it again.
+   */
+  transaction<R>(fn: (tx: MongoTransactionContext<TContract>) => PromiseLike<R>): Promise<R>;
   connect(bindingInput?: MongoBindingInput): Promise<MongoRuntime>;
   runtime(): Promise<MongoRuntime>;
   close(): Promise<void>;
@@ -83,7 +91,7 @@ export type MongoOptions<
 /**
  * Creates a lazy Mongo client. The client infers its contract type from `contract`: a value from
  * `contractFromJson` for an emitted contract, or a TypeScript-authored contract. A contract is
- * validated once, however many clients are built from it. The `orm` and `query` surfaces are
+ * validated once, however many clients are built from it. The `orm`, `mql` and `raw` surfaces are
  * available at once; the driver connects on the first query or `connect()`.
  *
  * @example
@@ -109,7 +117,7 @@ export default function mongo<
     driver: mongoRuntimeDriver,
     extensions: options.extensions ?? [],
   });
-  const { context, query, enums, raw } = buildMongoStaticContext<TContract>(contract, stack);
+  const { context, mql, enums, raw } = buildMongoStaticContext<TContract>(contract, stack);
 
   // Single source of truth for the lifecycle. `runtimePromise` is the in-flight
   // or settled build; `closed` is the terminal state set by `close()`. A failed
@@ -168,31 +176,45 @@ export default function mongo<
     return runtimePromise;
   };
 
-  function queryRows<Row>(plan: MongoQueryPlan<Row>): AsyncIterableResult<Row> {
+  function query<Row>(
+    plan: MongoQueryPlan<Row>,
+    options?: RuntimeExecuteOptions,
+  ): AsyncIterableResult<Row> {
     async function* iterate(): AsyncGenerator<Row, void, unknown> {
+      checkAborted(ifDefined('signal', options?.signal), 'stream');
       const runtime = await getRuntime();
-      yield* runtime.query(plan);
+      yield* runtime.query(plan, options);
     }
     return new AsyncIterableResult(iterate());
   }
 
-  async function executeStats(plan: MongoQueryPlan<unknown>) {
+  async function execute(plan: MongoQueryPlan, options?: RuntimeExecuteOptions) {
+    checkAborted(ifDefined('signal', options?.signal), 'stream');
     const runtime = await getRuntime();
-    return runtime.execute(plan);
+    return runtime.execute(plan, options);
   }
 
   const orm = mongoOrm<TContract>({
     context,
-    runtime: { query: queryRows, execute: executeStats },
+    runtime: { query, execute },
   });
 
   return {
     orm,
-    query,
+    mql,
     raw,
+    query,
+    execute,
     contract,
     enums,
     context,
+
+    async transaction(fn) {
+      const runtime = await getRuntime();
+      return runtime.transaction((runtimeContext) =>
+        fn(buildMongoTransactionContext({ context, mql, raw, enums }, runtime, runtimeContext)),
+      );
+    },
 
     async connect(bindingInput?: MongoBindingInput): Promise<MongoRuntime> {
       if (closed) {

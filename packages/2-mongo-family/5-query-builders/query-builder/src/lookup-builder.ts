@@ -1,27 +1,22 @@
-import { type ContractModel, domainModelsAtDefaultNamespace } from '@internal/contract/types';
 import type {
+  CollectionRootModelName,
   MongoContract,
-  MongoModelStorage,
   MongoModelsMap,
-  RootModelName,
+  OneRootModel,
+  RootCollectionName,
 } from '@internal/mongo-contract';
+import { blindCast } from '@internal/utils/casts';
 import { createFieldAccessor, type FieldAccessor, type LeafExpression } from './field-accessor';
-import { ormError, unknownRootMessage } from './orm-errors';
+import { ormError } from './orm-errors';
 import type { ModelNestedShape } from './resolve-path';
+import { rootModelStoredIn } from './root-model-stored-in';
 import type { DocField, DocShape, ModelToDocShape } from './types';
 
-/**
- * Resolved foreign-model name for a contract root. Looks `RootName` up
- * through `TContract['roots']` and extracts the referenced model name
- * so it can be used as a `ModelName` index into `models`. Resolves to
- * `never` when the root is not present (this surface should never be
- * reachable through normal use because `from()` constrains its `R`
- * parameter to `keyof TContract['roots']`).
- */
+/** The name of the root model stored in `Collection`. */
 export type ModelOf<
   TContract extends MongoContract,
-  RootName extends keyof TContract['roots'] & string,
-> = RootModelName<TContract, RootName>;
+  Collection extends RootCollectionName<TContract>,
+> = CollectionRootModelName<TContract, Collection>;
 
 /**
  * Object returned by the user from the `on(...)` callback. Each side is
@@ -47,24 +42,17 @@ export interface LookupOnResult {
 export type LookupResultBrand = 'mongo-query-builder/lookup-result@1';
 
 /**
- * Captured output of the inner `from(name).on(cb).as(name)` chain. The
- * contract is consumed by `PipelineChain.lookup` to construct the
- * `MongoLookupStage` (collection name comes from `models[ModelName]
- * .storage.collection`) and to thread `ModelArrayField<ModelName>` into
- * the resulting `Shape` so the resolver yields `Array<ForeignRow>`.
+ * Captured output of the inner `from(collection).on(cb).as(name)` chain, from which `PipelineChain.lookup` builds the `MongoLookupStage`.
  *
- * Type parameters carry the foreign-root literal `RootName`, the
- * resolved foreign model name `ModelName`, and the `As` literal so
- * `PipelineChain.lookup`'s return type can encode the result-row
- * promotion precisely.
+ * The type parameters carry the foreign collection and model and the `As` literal, so that `lookup` can add `ModelArrayField<ModelName>` to the `Shape` under `As`.
  */
 export interface LookupResult<
-  RootName extends string,
+  Collection extends string,
   ModelName extends string,
   As extends string,
 > {
   readonly _brand: LookupResultBrand;
-  readonly _root: RootName;
+  readonly _collection: Collection;
   readonly _model: ModelName;
   readonly _localField: string;
   readonly _foreignField: string;
@@ -72,16 +60,16 @@ export interface LookupResult<
 }
 
 /**
- * Builder returned by `from(name).on(cb)`. Carries the foreign root /
+ * Builder returned by `from(name).on(cb)`. Carries the foreign collection /
  * model literals plus the captured local / foreign paths, and exposes
  * `.as(name)` to finalise the spec with the user-chosen field name.
  */
-export interface LookupBuilderWithKey<RootName extends string, ModelName extends string> {
-  as<As extends string>(name: As): LookupResult<RootName, ModelName, As>;
+export interface LookupBuilderWithKey<Collection extends string, ModelName extends string> {
+  as<As extends string>(name: As): LookupResult<Collection, ModelName, As>;
 }
 
 /**
- * Builder returned by `from(name)`. Carries the foreign root / model
+ * Builder returned by `from(name)`. Carries the foreign collection / model
  * literals and the local pipeline's `Shape` / nested shape so the
  * `on(...)` callback's `local` and `foreign` accessors are typed
  * narrowly.
@@ -93,7 +81,7 @@ export interface LookupBuilder<
   TContract extends MongoContract,
   Shape extends DocShape,
   Nested extends Record<string, DocField>,
-  RootName extends string,
+  Collection extends string,
   ModelName extends string,
 > {
   on(
@@ -106,14 +94,14 @@ export interface LookupBuilder<
           >
         : never,
     ) => LookupOnResult,
-  ): LookupBuilderWithKey<RootName, ModelName>;
+  ): LookupBuilderWithKey<Collection, ModelName>;
 }
 
 /**
  * Type of the `from` callable passed to `PipelineChain.lookup`'s outer
  * callback. The generic argument is inferred from a string-literal
  * argument (the same pattern as `mongoQuery({ context }).from('orders')`),
- * which grounds `RootName` into the returned `LookupBuilder` *before*
+ * which grounds `Collection` into the returned `LookupBuilder` *before*
  * the inner `on(...)` callback is type-checked. This sequential
  * inference is what makes `foreign` resolve narrowly to the foreign
  * model's `FieldAccessor` (verified in the R1.5 spike — see spec § Open
@@ -123,65 +111,45 @@ export type LookupFrom<
   TContract extends MongoContract,
   Shape extends DocShape,
   Nested extends Record<string, DocField>,
-> = <RootName extends keyof TContract['roots'] & string>(
-  name: RootName,
-) => LookupBuilder<TContract, Shape, Nested, RootName, ModelOf<TContract, RootName>>;
+> = <Collection extends RootCollectionName<TContract>>(
+  collection: Collection & OneRootModel<TContract, Collection>,
+) => LookupBuilder<TContract, Shape, Nested, Collection, ModelOf<TContract, Collection>>;
 
 /**
- * Construct the `from` callable for `PipelineChain.lookup`. The contract
- * is captured so `from(name)` can resolve `roots[name]` to the foreign
- * model name at runtime, look up the foreign collection name from
- * `models[modelName].storage.collection`, and assemble a `LookupResult`
- * for the outer `lookup` to consume.
+ * The `from` callable for `PipelineChain.lookup`, which takes a collection's name, as `$lookup` does, and finds the root model stored there.
  *
- * The `Shape`/`Nested` generics are erased at runtime — they exist only
- * to type the local accessor inside the user's `on(...)` callback. The
- * contract value at runtime carries the real model lookup table.
+ * The `Shape`/`Nested` generics are erased at runtime — they exist only to type the local accessor inside the user's `on(...)` callback.
  */
 export function createLookupFrom<
   TContract extends MongoContract,
   Shape extends DocShape,
   Nested extends Record<string, DocField>,
 >(contract: TContract): LookupFrom<TContract, Shape, Nested> {
-  const callable = ((rootName) => {
-    const modelName = contract.roots[rootName]?.model;
-    if (!modelName) {
-      throw ormError(
-        'ORM.MODEL_UNKNOWN',
-        unknownRootMessage('lookup() from()', rootName, contract.roots),
-        { meta: { root: rootName } },
-      );
-    }
-    const model = domainModelsAtDefaultNamespace(contract.domain)[modelName] as
-      | ContractModel<MongoModelStorage>
-      | undefined;
-    const foreignCollection = model?.storage?.collection ?? rootName;
-    return createLookupBuilder({
-      rootName,
-      modelName,
-      foreignCollection,
-    });
-    // The runtime callable accepts a single `string` and returns a
-    // generic `LookupBuilder`; the literal `RootName` / `ModelName`
-    // generics on `LookupFrom` are erased at runtime and re-asserted
-    // here so the surface contract is what the consumer actually sees.
-  }) as LookupFrom<TContract, Shape, Nested>;
-  return callable;
+  return blindCast<
+    LookupFrom<TContract, Shape, Nested>,
+    'the checker cannot compare parameter types that depend on their own type parameter; rootModelStoredIn refuses what the type refuses'
+  >((collection: string) =>
+    createLookupBuilder<TContract, Shape, Nested, string, string>({
+      collection,
+      modelName: rootModelStoredIn(contract, collection, 'lookup() from()'),
+    }),
+  );
 }
 
 interface LookupBuilderRuntimeState {
-  readonly rootName: string;
+  readonly collection: string;
   readonly modelName: string;
-  readonly foreignCollection: string;
 }
 
 function createLookupBuilder<
   TContract extends MongoContract,
   Shape extends DocShape,
   Nested extends Record<string, DocField>,
-  RootName extends string,
+  Collection extends string,
   ModelName extends string,
->(state: LookupBuilderRuntimeState): LookupBuilder<TContract, Shape, Nested, RootName, ModelName> {
+>(
+  state: LookupBuilderRuntimeState,
+): LookupBuilder<TContract, Shape, Nested, Collection, ModelName> {
   return {
     on(cb) {
       const localAccessor = createFieldAccessor<Shape, Nested>();
@@ -194,7 +162,7 @@ function createLookupBuilder<
       const result = cb(localAccessor, foreignAccessor as Parameters<typeof cb>[1]);
       assertLeafExpression(result.local, 'local');
       assertLeafExpression(result.foreign, 'foreign');
-      return createLookupBuilderWithKey<RootName, ModelName>({
+      return createLookupBuilderWithKey<Collection, ModelName>({
         ...state,
         localField: result.local._path,
         foreignField: result.foreign._path,
@@ -208,18 +176,18 @@ interface LookupBuilderWithKeyRuntimeState extends LookupBuilderRuntimeState {
   readonly foreignField: string;
 }
 
-function createLookupBuilderWithKey<RootName extends string, ModelName extends string>(
+function createLookupBuilderWithKey<Collection extends string, ModelName extends string>(
   state: LookupBuilderWithKeyRuntimeState,
-): LookupBuilderWithKey<RootName, ModelName> {
+): LookupBuilderWithKey<Collection, ModelName> {
   return {
-    as<As extends string>(name: As): LookupResult<RootName, ModelName, As> {
+    as<As extends string>(name: As): LookupResult<Collection, ModelName, As> {
       return {
         _brand: 'mongo-query-builder/lookup-result@1',
-        // The `RootName` / `ModelName` literal generics are erased at
+        // The `Collection` / `ModelName` literal generics are erased at
         // runtime; the runtime state holds the same strings as plain
         // `string`. Re-brand so consumers (the lookup-stage builder)
         // can read the literals back without a downstream cast.
-        _root: state.rootName as RootName,
+        _collection: state.collection as Collection,
         _model: state.modelName as ModelName,
         _localField: state.localField,
         _foreignField: state.foreignField,
@@ -257,10 +225,7 @@ function assertLeafExpression(
  * intentionally underscore-prefixed and brand-checked here so user code
  * cannot synthesise a fake spec; this is the single ingress point.
  */
-export function extractLookupResult(
-  result: LookupResult<string, string, string>,
-  contract: MongoContract,
-): {
+export function extractLookupResult(result: LookupResult<string, string, string>): {
   readonly foreignCollection: string;
   readonly localField: string;
   readonly foreignField: string;
@@ -274,12 +239,8 @@ export function extractLookupResult(
         'Returning a hand-rolled options object is not supported.',
     );
   }
-  const model = domainModelsAtDefaultNamespace(contract.domain)[result._model] as
-    | ContractModel<MongoModelStorage>
-    | undefined;
-  const foreignCollection = model?.storage?.collection ?? result._root;
   return {
-    foreignCollection,
+    foreignCollection: result._collection,
     localField: result._localField,
     foreignField: result._foreignField,
     as: result._as,

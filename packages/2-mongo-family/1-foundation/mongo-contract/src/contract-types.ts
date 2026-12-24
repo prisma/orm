@@ -78,6 +78,7 @@ export type MongoContract<S extends MongoStorageShape = MongoStorageShape> = Con
 export type MongoModelsMap<TContract extends MongoContract> =
   TContract['domain']['namespaces'][typeof UNBOUND_NAMESPACE_ID]['models'];
 
+/** The name of the model that the contract's root `RootName` names. A root is an entry of `db.orm`. */
 export type RootModelName<
   TContract extends MongoContract,
   RootName extends keyof TContract['roots'] & string,

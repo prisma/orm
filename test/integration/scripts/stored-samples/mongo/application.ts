@@ -69,10 +69,10 @@ export const rows = {
 export async function writeRows(url: string) {
   const db = client(url);
   try {
-    await db.orm.users.create(user);
-    await db.orm.products.createAll(rows.products);
-    await db.orm.orders.createAll(rows.orders);
-    await db.orm.events.variant('search').create(search);
+    await db.orm.User.create(user);
+    await db.orm.Product.createAll(rows.products);
+    await db.orm.Order.createAll(rows.orders);
+    await db.orm.Event.variant('search').create(search);
   } finally {
     await db.close();
   }
@@ -81,7 +81,7 @@ export async function writeRows(url: string) {
 export async function addRow(url: string) {
   const db = client(url);
   try {
-    return await db.orm.users.create({
+    return await db.orm.User.create({
       email: 'new@example.com',
       plan: 'free',
       nicknames: [],
@@ -96,10 +96,10 @@ export async function readRows(url: string, log: Log) {
   const db = client(url, log);
   try {
     return {
-      users: await db.orm.users.orderBy({ email: 1 }).all(),
-      products: await db.orm.products.all(),
-      orders: await db.orm.orders.all(),
-      searches: await db.orm.events.variant('search').all(),
+      users: await db.orm.User.orderBy({ email: 1 }).all(),
+      products: await db.orm.Product.all(),
+      orders: await db.orm.Order.all(),
+      searches: await db.orm.Event.variant('search').all(),
     };
   } finally {
     await db.close();

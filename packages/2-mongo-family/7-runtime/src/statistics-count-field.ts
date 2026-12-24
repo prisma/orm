@@ -1,12 +1,12 @@
 import type { MongoLoweredDraft } from '@internal/mongo-lowering';
 import type { AnyMongoDmlWireCommand } from '@internal/mongo-wire';
 
-/** The commands that report statement statistics, each with the result field that holds its count. */
+/** The commands that report statement statistics, each with the result field that holds its count: the documents an update matched, as SQL counts rows, and not those it changed. */
 export const statisticsCountFields = {
-  updateOne: 'modifiedCount',
-  updateMany: 'modifiedCount',
-  rawUpdateOne: 'modifiedCount',
-  rawUpdateMany: 'modifiedCount',
+  updateOne: 'matchedCount',
+  updateMany: 'matchedCount',
+  rawUpdateOne: 'matchedCount',
+  rawUpdateMany: 'matchedCount',
   deleteOne: 'deletedCount',
   deleteMany: 'deletedCount',
   rawDeleteOne: 'deletedCount',
@@ -22,6 +22,6 @@ function isStatisticsKind(kind: string): kind is keyof typeof statisticsCountFie
  */
 export function statisticsCountField(
   commandKind: MongoLoweredDraft['kind'] | AnyMongoDmlWireCommand['kind'],
-): 'modifiedCount' | 'deletedCount' | undefined {
+): 'matchedCount' | 'deletedCount' | undefined {
   return isStatisticsKind(commandKind) ? statisticsCountFields[commandKind] : undefined;
 }

@@ -56,11 +56,11 @@ These forward; they do not copy. `@prisma/orm-mongo/contract/types` and `@prisma
 
 ## Prepared statements
 
-`db.prepare(declaration, callback)` builds a query once and runs it many times with different values. Run the handle against `await db.runtime()`:
+`db.prepare(declaration, callback)` builds a query once and runs it many times with different values. Run the handle against `await db.runtime()`, or against `tx` in a transaction, not against `db` itself:
 
 ```ts
 const byEmail = await db.prepare({ email: 'mongo/string@1' }, (p) =>
-  db.query
+  db.mql
     .from('users')
     .match((f) => f.email.eq(p.email))
     .build(),
@@ -72,12 +72,26 @@ ORM reads are prepared through `.prepared.all()`, `.prepared.first()` and `.prep
 
 ```ts
 const userByEmail = await db.prepare({ email: 'mongo/string@1' }, (p) =>
-  db.orm.users.where({ email: p.email }).prepared.first(),
+  db.orm.User.where({ email: p.email }).prepared.first(),
 );
 const user = await userByEmail.query(await db.runtime(), { email: 'alice@example.com' });
 ```
 
 The handle and declaration types (`MongoPreparedStatement`, `MongoPreparedExecution`, `MongoDeclaration`, `MongoParamsFromDeclaration`) are exported from `@prisma/orm-mongo/family-runtime`. The ORM read handle types (`MongoPreparedRowQuery`, `MongoPreparedFrom`) and `MongoPrepareMember`, the type that has the client's `prepare` method, are exported from `@prisma/orm-mongo/runtime`.
+
+## Transactions
+
+`db.transaction(callback)` stores everything the callback sends through `tx`, or nothing when it throws:
+
+```ts
+await db.transaction(async (tx) => {
+  const taken = await tx.orm.Product.where({ id: from }).updateFirst((p) => [p.stock.inc(-1)]);
+  const given = await tx.orm.Product.where({ id: to }).updateFirst((p) => [p.stock.inc(1)]);
+  if (taken === null || given === null) throw new Error('No such product');
+});
+```
+
+Send every query in the callback through `tx`: one sent through `db` is not part of the transaction. The callback runs once. MongoDB runs transactions only on a replica set or a sharded cluster; a replica set of one member is enough for development. A function that takes part in its caller's transaction takes a `MongoTransactionContext<Contract>`, exported from `@prisma/orm-mongo/runtime`.
 
 ## The CLI
 

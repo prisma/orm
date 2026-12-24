@@ -161,7 +161,7 @@ describe('templates', () => {
     it('contains lazy ORM query example (no manual connect step)', () => {
       const md = quickReferenceFor('psl', 'src/prisma/contract.prisma');
 
-      expect(md).toContain('db.orm.users');
+      expect(md).toContain('db.orm.User');
       expect(md).toContain('.where({ email:');
       expect(md).toContain('.first()');
       expect(md).not.toContain('await db.connect(');
@@ -176,7 +176,7 @@ describe('templates', () => {
       const md = quickReferenceFor('psl', 'src/prisma/contract.prisma');
 
       expect(md).toContain('replica set');
-      expect(md).toContain('TML-2313');
+      expect(md).toContain('await db.transaction(async (tx) => {');
     });
 
     it('documents the escape hatches and steers users away from db.runtime()', () => {

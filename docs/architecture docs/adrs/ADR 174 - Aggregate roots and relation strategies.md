@@ -1,5 +1,7 @@
 # ADR 174 — Aggregate roots and relation strategies
 
+> **Amended:** the names in `roots` and who reads them. MongoDB's ORM client reads `roots`. When a MongoDB contract is built without `roots`, each root model is entered under its own name, so `db.orm.User` reaches the model `User` whatever its collection is called, and two models stored in one collection are both reachable. An author who names `roots`, which only a TypeScript contract can, keeps those names in `db.orm`. A `contract.json` emitted before this change has collection names as keys, and `db.orm` serves them until the contract is emitted again. SQL contracts have `roots` too, keyed by table name, but no SQL client reads them: the SQL ORM client finds models by namespace and name. The MongoDB query builder and `db.raw` take collection names and do not read `roots`.
+
 > **Partial supersession:** The **relation strategy** design (`"strategy": "reference" | "embed"`) in this ADR has been superseded by [ADR 177 — Ownership replaces relation strategy](ADR%20177%20-%20Ownership%20replaces%20relation%20strategy.md). Embedding is now expressed via `"owner": "ParentModel"` on the owned model, with `storage.relations` on the parent mapping the relation to its physical location. The **aggregate roots** design (`roots` section) remains unchanged.
 
 ## At a glance
@@ -9,8 +11,8 @@ A User model as an aggregate root with a referenced relation (Post) and an embed
 ```json
 {
   "roots": {
-    "users": "User",
-    "posts": "Post"
+    "User": "User",
+    "Post": "Post"
   },
   "models": {
     "User": {
@@ -57,7 +59,7 @@ A User model as an aggregate root with a referenced relation (Post) and an embed
 
 Three things to notice:
 
-1. **`roots`** maps ORM accessor names to models — `db.users` and `db.posts` are the entry points. Address is not in `roots` because it's only reachable through User.
+1. **`roots`** maps ORM accessor names to models — `db.orm.User` and `db.orm.Post` are the entry points. Address is not in `roots` because it's only reachable through User.
 2. **`strategy: "reference"`** on a relationship means Post lives in its own collection, resolved at query time. **`strategy: "embed"`** means Address lives nested inside User documents.
 3. **Address has `"storage": {}`** — empty, because it doesn't own a collection. Its data lives within User's storage. See [ADR 172](ADR%20172%20-%20Contract%20domain-storage%20separation.md) for why `model.fields` carries `nullable` and `codecId`.
 
@@ -130,14 +132,14 @@ The contract has a top-level `roots` section that maps ORM accessor names to mod
 ```json
 {
   "roots": {
-    "tasks": "Task",
-    "users": "User"
+    "Task": "Task",
+    "User": "User"
   }
 }
 ```
 
 - **Presence in `roots` means the model is an aggregate root.** No inference required.
-- **The root name controls the ORM accessor name.** If you want `db.tasks` (plural) but the model is `Task` (singular), the roots mapping handles it. Pluralization, casing, and naming are the emitter's concern.
+- **The root name controls the ORM accessor name on MongoDB.** It is the model's name, unless the author of a TypeScript contract names the roots: with `roots: { tasks: 'Task' }`, the model is `db.orm.tasks`.
 - **Models not in `roots`** are accessed through relations (embedded) or through the base model (polymorphic variants). The SQL ORM client also offers each variant as a collection, which is the base's collection narrowed to the variant ([ADR 353](ADR%20353%20-%20A%20variant%20model's%20collection%20is%20its%20base%20narrowed%20to%20the%20variant.md)).
 - **Orphaned models** (not in `roots` and not referenced by any relation) are structurally valid but should produce an emitter warning.
 

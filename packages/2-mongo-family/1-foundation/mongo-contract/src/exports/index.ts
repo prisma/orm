@@ -6,6 +6,13 @@ export {
   collectionControlPoliciesOf,
   collectionControlPolicyOf,
 } from '../collection-control-policies';
+export type {
+  CollectionName,
+  CollectionRootModelName,
+  CollectionStoresSeveralModels,
+  OneRootModel,
+  RootCollectionName,
+} from '../collection-names';
 export { collectionRootModelsOf } from '../collection-root-models';
 export type {
   FieldOwner,

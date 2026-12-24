@@ -48,7 +48,7 @@ describe('aggregation pipelines', { timeout: timeouts.spinUpMongoMemoryServer },
   });
 
   it('samples random products', async () => {
-    await ctx.db.orm.products.createAll(
+    await ctx.db.orm.Product.createAll(
       Array.from({ length: 10 }, (_, i) => ({
         name: `Product ${i}`,
         brand: 'TestBrand',

@@ -10,6 +10,28 @@ import { mongoEmission } from '../src/index';
 
 const TYPES_MODULE = '@acme/orm-db/contract-types';
 
+const FROM_MONGO_CONTRACT = new Set([
+  'MongoCollection',
+  'MongoContractWithTypeMaps',
+  'MongoTypeMaps',
+  'RelationKeys',
+]);
+
+/** These packages sit below the facade whose types module an application's contract imports, so their fixtures import its names from the packages that declare them. */
+function importingWorkspaceTypes(declarations: string): string {
+  return declarations.replace(
+    /import type \{ ([^}]*) \} from '@acme\/orm-db\/contract-types';/,
+    (_statement, names: string) => {
+      const specifiers = names.split(', ');
+      const importOf = (from: string, wanted: readonly string[]) =>
+        `import type {\n${wanted.map((name) => `  ${name},\n`).join('')}} from '${from}';`;
+      const fromMongo = specifiers.filter((name) => FROM_MONGO_CONTRACT.has(name));
+      const fromContract = specifiers.filter((name) => !FROM_MONGO_CONTRACT.has(name));
+      return `\n${importOf('@internal/mongo-contract', fromMongo)}\n${importOf('@internal/contract/types', fromContract)}`;
+    },
+  );
+}
+
 const targetCodecTypes = resolve(
   import.meta.dirname,
   '../../../../3-targets/mongo/1-target/src/exports/codec-types',
@@ -85,12 +107,14 @@ for (const { json, hash, targets } of fixtures) {
     const target = resolve(dir, file);
     writeFileSync(
       target,
-      generateContractDts(
-        fixtureContract(json, hash),
-        mongoEmission,
-        codecImportsFrom(dir, viaPackage),
-        { storageHash: `${hash}-storage`, profileHash: `${hash}-profile` },
-        TYPES_MODULE,
+      importingWorkspaceTypes(
+        generateContractDts(
+          fixtureContract(json, hash),
+          mongoEmission,
+          codecImportsFrom(dir, viaPackage),
+          { storageHash: `${hash}-storage`, profileHash: `${hash}-profile` },
+          TYPES_MODULE,
+        ),
       ),
     );
     console.log(`Generated ${target}`);

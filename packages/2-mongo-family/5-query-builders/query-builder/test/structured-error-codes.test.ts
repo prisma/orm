@@ -6,7 +6,7 @@ import { mongoQuery } from '../src/query';
 import type { ModelToDocShape } from '../src/types';
 import { contextOf } from './fixtures/test-context';
 import type { TContract } from './fixtures/test-contract';
-import { testContract, testContractJson } from './fixtures/test-contract';
+import { testContract } from './fixtures/test-contract';
 
 const orders = () => mongoQuery({ context: contextOf(testContract) }).from('orders');
 
@@ -51,21 +51,9 @@ describe('structured error codes', () => {
     );
   });
 
-  it('raises ORM.MODEL_UNKNOWN for an unknown root', () => {
+  it('raises ORM.MODEL_UNKNOWN for an unknown collection', () => {
     const p = mongoQuery({ context: contextOf(testContract) });
     expect(codeOf(() => p.from('nonexistent' as 'orders'))).toBe('ORM.MODEL_UNKNOWN');
-  });
-
-  it('raises CONTRACT.MODEL_UNKNOWN when a root references a missing model', () => {
-    const patched = {
-      ...testContractJson,
-      roots: {
-        ...testContractJson.roots,
-        orders: { $ref: '#/domain/models/Ghost', model: 'Ghost' },
-      },
-    };
-    const p = mongoQuery({ context: contextOf(patched as unknown as TContract) });
-    expect(codeOf(() => p.from('orders'))).toBe('CONTRACT.MODEL_UNKNOWN');
   });
 
   it('raises CONTRACT.VALIDATION_FAILED when the contract has no storageHash', () => {

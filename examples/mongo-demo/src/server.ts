@@ -23,19 +23,19 @@ const DB_NAME = 'blog';
 // ---------------------------------------------------------------------------
 
 export async function getPosts(orm: Db['orm']) {
-  return orm.posts.include('author').all();
+  return orm.Post.include('author').all();
 }
 
 export async function getArticles(orm: Db['orm']) {
-  return orm.posts.variant('article').all();
+  return orm.Post.variant('article').all();
 }
 
 export async function getTutorials(orm: Db['orm']) {
-  return orm.posts.variant('tutorial').all();
+  return orm.Post.variant('tutorial').all();
 }
 
 export async function getUsers(orm: Db['orm']) {
-  return orm.users.all();
+  return orm.User.all();
 }
 
 export function getRoles(enums: Db['enums']) {
@@ -52,8 +52,8 @@ export type RolesResponse = ReturnType<typeof getRoles>;
 // Pipeline DSL queries — type-safe aggregation pipelines
 // ---------------------------------------------------------------------------
 
-export async function getAuthorLeaderboard(query: Db['query'], runtime: Db['runtime']) {
-  const plan = query
+export async function getAuthorLeaderboard(db: Db) {
+  const plan = db.mql
     .from('posts')
     .group((f) => ({
       _id: f.authorId,
@@ -71,11 +71,11 @@ export async function getAuthorLeaderboard(query: Db['query'], runtime: Db['runt
     )
     .build();
 
-  return runtime.query(plan);
+  return db.query(plan);
 }
 
-export async function getRecentPostSummaries(query: Db['query'], runtime: Db['runtime']) {
-  const plan = query
+export async function getRecentPostSummaries(db: Db) {
+  const plan = db.mql
     .from('posts')
     .sort({ createdAt: -1 })
     .limit(3)
@@ -85,11 +85,11 @@ export async function getRecentPostSummaries(query: Db['query'], runtime: Db['ru
     .project('title', 'titleUpper', 'authorId', 'createdAt')
     .build();
 
-  return runtime.query(plan);
+  return db.query(plan);
 }
 
-export async function getPostsWithAuthors(query: Db['query'], runtime: Db['runtime']) {
-  const plan = query
+export async function getPostsWithAuthors(db: Db) {
+  const plan = db.mql
     .from('posts')
     .lookup((from) =>
       from('users')
@@ -102,11 +102,11 @@ export async function getPostsWithAuthors(query: Db['query'], runtime: Db['runti
     .sort({ createdAt: -1 })
     .build();
 
-  return runtime.query(plan);
+  return db.query(plan);
 }
 
-export async function getDashboard(query: Db['query'], runtime: Db['runtime']) {
-  const plan = query
+export async function getDashboard(db: Db) {
+  const plan = db.mql
     .from('posts')
     .facet({
       totalPosts: [new MongoCountStage('count')],
@@ -115,7 +115,7 @@ export async function getDashboard(query: Db['query'], runtime: Db['runtime']) {
     })
     .build();
 
-  return runtime.query(plan);
+  return db.query(plan);
 }
 
 // ---------------------------------------------------------------------------
@@ -148,7 +148,8 @@ async function main() {
     console.log(`In-memory MongoDB ready at ${uri}`);
   }
 
-  const { orm, runtime, query, enums } = await createClient(uri, DB_NAME);
+  const db = await createClient(uri, DB_NAME);
+  const { orm, enums } = db;
 
   if (!externalUrl) {
     console.log('Seeding data...');
@@ -169,13 +170,13 @@ async function main() {
       } else if (req.method === 'GET' && req.url === '/api/roles') {
         jsonResponse(res, getRoles(enums));
       } else if (req.method === 'GET' && req.url === '/api/pipeline/leaderboard') {
-        jsonResponse(res, await getAuthorLeaderboard(query, runtime));
+        jsonResponse(res, await getAuthorLeaderboard(db));
       } else if (req.method === 'GET' && req.url === '/api/pipeline/recent') {
-        jsonResponse(res, await getRecentPostSummaries(query, runtime));
+        jsonResponse(res, await getRecentPostSummaries(db));
       } else if (req.method === 'GET' && req.url === '/api/pipeline/posts-with-authors') {
-        jsonResponse(res, await getPostsWithAuthors(query, runtime));
+        jsonResponse(res, await getPostsWithAuthors(db));
       } else if (req.method === 'GET' && req.url === '/api/pipeline/dashboard') {
-        jsonResponse(res, await getDashboard(query, runtime));
+        jsonResponse(res, await getDashboard(db));
       } else {
         jsonResponse(res, { error: 'Not found' }, 404);
       }
@@ -203,7 +204,7 @@ async function main() {
   process.on('SIGINT', async () => {
     console.log('\nShutting down...');
     server.close();
-    await runtime.close();
+    await db.close();
     await stopMemoryServer?.();
     process.exit(0);
   });

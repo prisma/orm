@@ -27,9 +27,7 @@ const accountsContract = defineContract({
 //
 // `MongoMemoryReplSet` (not `MongoMemoryServer`) is deliberate: FR4.4
 // documents that transactions and change streams require a replica set, so
-// the e2e environment matches the production story we point users at. A
-// future test that exercises `withTransaction()` (when TML-2313 lands) will
-// already work against this fixture without changes.
+// the e2e environment matches the production story we point users at.
 //
 // We use `{ uri, dbName }` rather than `{ url }` because `MongoMemoryReplSet`
 // returns URIs with a `?replicaSet=...` query string, which makes path-based
@@ -49,16 +47,16 @@ describe('mongo() facade — e2e (replica set)', {
     await replSet?.stop();
   }, timeouts.spinUpMongoMemoryServer);
 
-  it('orm and query are available before any connection is made', () => {
+  it('orm and mql are available before any connection is made', () => {
     const db = mongo({
       contract,
       uri: replSet.getUri(),
       dbName: 'facade_eager',
     });
     expect(db.orm).toBeDefined();
-    expect(db.orm.users).toBeDefined();
-    expect(db.orm.tasks).toBeDefined();
-    expect(db.query).toBeDefined();
+    expect(db.orm.User).toBeDefined();
+    expect(db.orm.Task).toBeDefined();
+    expect(db.mql).toBeDefined();
   });
 
   it(
@@ -71,7 +69,7 @@ describe('mongo() facade — e2e (replica set)', {
       });
 
       try {
-        const created = await db.orm.users.createAll([
+        const created = await db.orm.User.createAll([
           {
             name: 'Alice',
             email: 'alice@example.com',
@@ -91,7 +89,7 @@ describe('mongo() facade — e2e (replica set)', {
         expect(created).toHaveLength(2);
         expect(created[0]?._id).toBeTruthy();
 
-        const alice = await db.orm.users.where({ email: 'alice@example.com' }).first();
+        const alice = await db.orm.User.where({ email: 'alice@example.com' }).first();
         expect(alice?.name).toBe('Alice');
         expect(alice?.email).toBe('alice@example.com');
       } finally {
@@ -114,9 +112,9 @@ describe('mongo() facade — e2e (replica set)', {
       const runtime = await db.runtime();
       await db.close();
 
-      await expect(
-        runtime.query(db.query.from('accounts').build()).toArray(),
-      ).rejects.toMatchObject(runtimeClosed);
+      await expect(runtime.query(db.mql.from('accounts').build()).toArray()).rejects.toMatchObject(
+        runtimeClosed,
+      );
     },
     timeouts.spinUpMongoMemoryServer,
   );
@@ -136,7 +134,7 @@ describe('mongo() facade — e2e (replica set)', {
         await db.close();
 
         await expect(
-          runtime.query(db.query.from('accounts').build()).toArray(),
+          runtime.query(db.mql.from('accounts').build()).toArray(),
         ).rejects.toMatchObject(runtimeClosed);
         expect(await client.db('facade_held_client').collection('accounts').countDocuments()).toBe(
           0,
@@ -154,7 +152,7 @@ describe('mongo() facade — e2e (replica set)', {
       const db = mongo({ contract });
       try {
         await db.connect({ uri: replSet.getUri(), dbName: 'facade_explicit' });
-        const users = await db.orm.users.all();
+        const users = await db.orm.User.all();
         expect([...users]).toHaveLength(0);
       } finally {
         await db.close();
@@ -172,7 +170,7 @@ describe('mongo() facade — e2e (replica set)', {
         dbName: 'facade_after_query',
       });
       try {
-        await db.orm.users.all();
+        await db.orm.User.all();
         await expect(db.connect()).resolves.toBe(await db.runtime());
       } finally {
         await db.close();

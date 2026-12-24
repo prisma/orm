@@ -64,7 +64,7 @@ A query in `'runtime'` or `'connection'` scope that does not run inside an open 
 - `committed` when the query completed, right after `afterQuery` or `afterExecute`.
 - `unknown` when it did not complete: the driver or a hook failed, the signal aborted between rows, a row failed to decode, or the caller stopped reading the rows. A statement that fails on the response path may already have applied, which is the same reason a rejected commit is `unknown` below.
 
-The framework's base runtime, `RuntimeCore`, delivers the stage this way from its own `query` and `execute`, with the helpers `reportQueryEnding` and `reportExecuteEnding`. The helpers report only how the query ended: `completed`, `failed`, or `stopped` when the caller stopped reading. `onQueryEndOutsideTransaction` turns that into the outcome above. The SQL and Mongo runtimes override `query` and `execute` and call the same helpers. Every Mongo query is outside a transaction, so the lifecycle is the same on both families.
+The framework's base runtime, `RuntimeCore`, delivers the stage this way from its own `query` and `execute`, with the helpers `reportQueryEnding` and `reportExecuteEnding`. The helpers report only how the query ended: `completed`, `failed`, or `stopped` when the caller stopped reading. `onQueryEndOutsideTransaction` turns that into the outcome above. The SQL and Mongo runtimes override `query` and `execute` and call the same helpers. The lifecycle is the same on both families.
 
 ### Inside a transaction
 

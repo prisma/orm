@@ -32,7 +32,7 @@ Each facade is written for one target, so it fixes this shape in its own code: t
 
 ### 3. Mongo needs no projection
 
-The Mongo ORM is keyed by model name, not by namespace, and is already flat — there is no flat-vs-qualified distinction to project.
+The Mongo ORM is keyed by model name, or by the names an author gives in `roots`, not by namespace, and is already flat — there is no flat-vs-qualified distinction to project.
 
 ### 4. Unknown access returns `undefined`, not a throw
 
@@ -41,7 +41,7 @@ Accessing an unknown namespace, table, or model yields `undefined` at runtime; t
 ## Consequences
 
 - **Breaking change (deliberate):** consumers of a target that supports multiple namespaces (Postgres) must qualify bare-name access with the namespace — including contracts that declare only one namespace. Recorded as the `qualify-flat-builder-accessors` upgrade entry (0.13 → 0.14).
-- Consumers of a single-namespace target (SQLite, Mongo) write flat `db.sql.<table>` / `db.<Model>` with no change.
+- Consumers of a single-namespace target (SQLite, Mongo) write flat `db.sql.<table>` / `db.orm.<Model>` with no change.
 
 ## References
 

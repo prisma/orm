@@ -19,7 +19,7 @@ export const rows = {
 export async function writeRows(url: string) {
   const db = client(url);
   try {
-    await db.orm.notes.createAll(rows.notes);
+    await db.orm.Note.createAll(rows.notes);
   } finally {
     await db.close();
   }
@@ -28,7 +28,7 @@ export async function writeRows(url: string) {
 export async function addRow(url: string) {
   const db = client(url);
   try {
-    return await db.orm.notes.create({ title: 'New' });
+    return await db.orm.Note.create({ title: 'New' });
   } finally {
     await db.close();
   }
@@ -37,7 +37,7 @@ export async function addRow(url: string) {
 export async function readRows(url: string, log: Log) {
   const db = client(url, log);
   try {
-    return { notes: await db.orm.notes.all() };
+    return { notes: await db.orm.Note.all() };
   } finally {
     await db.close();
   }

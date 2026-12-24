@@ -37,7 +37,7 @@ describe('mongo-demo blog integration', { timeout: timeouts.spinUpMongoMemorySer
       zip: '94102',
       country: 'US',
     };
-    await orm.users.createAll([
+    await orm.User.createAll([
       {
         name: 'Alice',
         email: 'alice@example.com',
@@ -48,7 +48,7 @@ describe('mongo-demo blog integration', { timeout: timeouts.spinUpMongoMemorySer
       { name: 'Bob', email: 'bob@example.com', bio: null, role: 'author', address: null },
     ]);
 
-    const users = await orm.users.all();
+    const users = await orm.User.all();
     const sorted = [...users].sort((a, b) => String(a.name).localeCompare(String(b.name)));
 
     expect(sorted).toHaveLength(2);
@@ -67,14 +67,14 @@ describe('mongo-demo blog integration', { timeout: timeouts.spinUpMongoMemorySer
   });
 
   it('all() returns seeded posts', async () => {
-    const alice = await orm.users.create({
+    const alice = await orm.User.create({
       name: 'Alice',
       email: 'alice@example.com',
       bio: null,
       role: 'author',
       address: null,
     });
-    await orm.posts.createAll([
+    await orm.Post.createAll([
       {
         title: 'Hello World',
         content: 'My first post',
@@ -91,7 +91,7 @@ describe('mongo-demo blog integration', { timeout: timeouts.spinUpMongoMemorySer
       },
     ]);
 
-    const posts = await orm.posts.all();
+    const posts = await orm.Post.all();
     const sorted = [...posts].sort((a, b) => String(a.title).localeCompare(String(b.title)));
 
     expect(sorted).toHaveLength(2);
@@ -108,14 +108,14 @@ describe('mongo-demo blog integration', { timeout: timeouts.spinUpMongoMemorySer
   });
 
   it('include() resolves Post -> User via $lookup', async () => {
-    const alice = await orm.users.create({
+    const alice = await orm.User.create({
       name: 'Alice',
       email: 'alice@example.com',
       bio: 'Writer',
       role: 'author',
       address: null,
     });
-    await orm.posts.create({
+    await orm.Post.create({
       title: 'Hello World',
       content: 'My first post',
       kind: 'article',
@@ -123,7 +123,7 @@ describe('mongo-demo blog integration', { timeout: timeouts.spinUpMongoMemorySer
       createdAt: new Date('2026-01-15'),
     });
 
-    const posts = await orm.posts.include('author').all();
+    const posts = await orm.Post.include('author').all();
 
     expect(posts).toHaveLength(1);
     expect(posts[0]).toMatchObject({
@@ -133,7 +133,7 @@ describe('mongo-demo blog integration', { timeout: timeouts.spinUpMongoMemorySer
   });
 
   it('full flow: seed users and posts, query with include', async () => {
-    const createdUsers = await orm.users.createAll([
+    const createdUsers = await orm.User.createAll([
       {
         name: 'Alice',
         email: 'alice@example.com',
@@ -147,7 +147,7 @@ describe('mongo-demo blog integration', { timeout: timeouts.spinUpMongoMemorySer
     const bob = createdUsers[1];
     if (!alice || !bob) throw new Error('Expected 2 users');
 
-    await orm.posts.createAll([
+    await orm.Post.createAll([
       {
         title: 'Hello World',
         content: 'My first post',
@@ -164,10 +164,10 @@ describe('mongo-demo blog integration', { timeout: timeouts.spinUpMongoMemorySer
       },
     ]);
 
-    const users = await orm.users.all();
+    const users = await orm.User.all();
     expect(users).toHaveLength(2);
 
-    const posts = await orm.posts.include('author').all();
+    const posts = await orm.Post.include('author').all();
     expect(posts).toHaveLength(2);
 
     const alicePost = posts.find((p) => String(p.authorId) === String(alice.id));
@@ -184,7 +184,7 @@ describe('mongo-demo blog integration', { timeout: timeouts.spinUpMongoMemorySer
   });
 
   it('variant() filters posts by discriminator', async () => {
-    const alice = await orm.users.create({
+    const alice = await orm.User.create({
       name: 'Alice',
       email: 'alice@example.com',
       bio: null,
@@ -192,7 +192,7 @@ describe('mongo-demo blog integration', { timeout: timeouts.spinUpMongoMemorySer
       address: null,
     });
 
-    await orm.posts.createAll([
+    await orm.Post.createAll([
       {
         title: 'Article One',
         content: 'Article content',
@@ -216,13 +216,13 @@ describe('mongo-demo blog integration', { timeout: timeouts.spinUpMongoMemorySer
       },
     ]);
 
-    const articles = await orm.posts.variant('article').all();
+    const articles = await orm.Post.variant('article').all();
     expect(articles).toHaveLength(2);
     for (const a of articles) {
       expect(a.kind).toBe('article');
     }
 
-    const tutorials = await orm.posts.variant('tutorial').all();
+    const tutorials = await orm.Post.variant('tutorial').all();
     expect(tutorials).toHaveLength(1);
     expect(tutorials[0]).toMatchObject({ title: 'Tutorial One', kind: 'tutorial' });
   });

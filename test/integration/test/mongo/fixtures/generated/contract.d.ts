@@ -259,8 +259,8 @@ type ContractBase = Omit<
   readonly target: 'mongo';
   readonly targetFamily: 'mongo';
   readonly roots: {
-    readonly tasks: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Task' };
-    readonly users: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'User' };
+    readonly Task: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Task' };
+    readonly User: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'User' };
   };
   readonly domain: {
     readonly namespaces: {

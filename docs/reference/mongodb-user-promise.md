@@ -97,28 +97,28 @@ A Prisma 6 MongoDB schema can be the contract source as it is (`prisma6Schema`),
 
 **The problem without Prisma 8**: The `mongodb` driver's TypeScript support is shallow: dot-notation for nested fields is untyped, aggregation pipelines are `Document[]`, and update operators are not checked against your schema. Mongoose relaxes `FilterQuery` to `any` for generic functions to compile.
 
-**What Prisma 8 gives you**: two query surfaces on one `db` value. The ORM (`db.orm.<collection>`) covers CRUD and references. The pipeline builder (`db.query.from('<collection>')`) covers aggregation.
+**What Prisma 8 gives you**: two query surfaces on one `db` value. The ORM (`db.orm.<Model>`) covers CRUD and references. The pipeline builder (`db.mql.from('<collection>')`) covers aggregation.
 
 #### Reading data
 
 ```typescript
-// ORM roots are the keys of the contract's `roots` map. An authored contract names each after its collection (`@@map`).
-const users = await db.orm.users.limit(10).all();
+// The ORM goes by model name, as on PostgreSQL.
+const users = await db.orm.User.limit(10).all();
 
 // Equality filters are a plain object; values are encoded through the field's codec.
-const alice = await db.orm.users.where({ email: 'alice@example.com' }).first();
+const alice = await db.orm.User.where({ email: 'alice@example.com' }).first();
 
 // Sorting uses Mongo's directions.
-const recent = await db.orm.posts.orderBy({ createdAt: -1 }).limit(10).all();
+const recent = await db.orm.Post.orderBy({ createdAt: -1 }).limit(10).all();
 
 // A reference is loaded with include, which lowers to $lookup.
-const posts = await db.orm.posts.include('author').all();
+const posts = await db.orm.Post.include('author').all();
 
 // A variant narrows the collection and adds the discriminator filter.
-const articles = await db.orm.posts.variant('article').all();
+const articles = await db.orm.Post.variant('article').all();
 
 // Embedded data is part of the document; no include is needed.
-const user = await db.orm.users.where({ id: userId }).first();
+const user = await db.orm.User.where({ id: userId }).first();
 console.log(user?.address?.city);
 ```
 
@@ -133,21 +133,21 @@ The key behaviors:
 ```typescript
 import { acc } from '@prisma/orm-mongo/query-builder';
 
-const plan = db.query
+const plan = db.mql
   .from('posts')
-  .match((f) => f.authorId.eq(authorId))
+  .match((f) => f.kind.eq('article'))
   .group((f) => ({ _id: f.kind, postCount: acc.count() }))
   .sort({ postCount: -1 })
   .build();
-const byKind = await (await db.runtime()).query(plan);
+const byKind = await db.query(plan);
 ```
 
-The pipeline builder is typed against the contract: stage by stage, it knows the shape of the documents flowing through it. It also has `lookup`, `geoNear`, `search` and `vectorSearch` stages.
+`db.mql` goes by collection name, as MongoDB's own `$lookup` does, and `db.query(plan)` runs what it builds. The pipeline builder is typed against the contract: stage by stage, it knows the shape of the documents flowing through it. It also has `lookup`, `geoNear`, `search` and `vectorSearch` stages.
 
 #### Writing data
 
 ```typescript
-const user = await db.orm.users.create({
+const user = await db.orm.User.create({
   name: 'Alice',
   email: 'alice@example.com',
   role: 'reader',
@@ -155,20 +155,34 @@ const user = await db.orm.users.create({
 });
 
 // Plain-object update: replaces the named top-level fields with $set.
-await db.orm.users.where({ id: user.id }).updateFirst({ name: 'Bob' });
+await db.orm.User.where({ id: user.id }).updateFirst({ name: 'Bob' });
 
 // Field operations: atomic, server-side, checked against the field's type.
-await db.orm.posts
+await db.orm.Post
   .where({ id: postId })
   .updateFirst((p) => [p.views.inc(1), p.tags.push('mongodb')]);
 
 // One update takes one operation per field, so a second change to `tags` is its own update.
-await db.orm.posts.where({ id: postId }).updateFirst((p) => [p.tags.addToSet('unique-tag')]);
+await db.orm.Post.where({ id: postId }).updateFirst((p) => [p.tags.addToSet('unique-tag')]);
 
-await db.orm.users.where({ id: user.id }).deleteFirst();
+await db.orm.User.where({ id: user.id }).deleteFirst();
 ```
 
 Writes other than `create` and `createAll` require a `where`. Updating an embedded document is part of the parent's update, so it is atomic without a transaction.
+
+#### Transactions
+
+`db.transaction` stores the changes to several documents, or none of them. It needs a replica set or a sharded cluster.
+
+```typescript
+await db.transaction(async (tx) => {
+  const taken = await tx.orm.Product.where({ id: from }).updateFirst((p) => [p.stock.inc(-1)]);
+  const given = await tx.orm.Product.where({ id: to }).updateFirst((p) => [p.stock.inc(1)]);
+  if (taken === null || given === null) throw new Error('No such product');
+});
+```
+
+The callback runs once. When another transaction changed the same document, MongoDB refuses one of the two, and the application decides whether to run it again.
 
 #### The escape hatch
 
@@ -192,7 +206,6 @@ Writes other than `create` and `createAll` require a `where`. Updating an embedd
 
 - **Portability between SQL and Mongo.** The contract model is shared, but a SQL contract and a Mongo contract are not interchangeable, and the ORM surfaces differ: the SQL ORM's `where` takes a callback with typed operators, Mongo's takes an object or a filter expression.
 - **Referential integrity.** Prisma 8 does not enforce referential actions on MongoDB: deleting a document does not cascade to, restrict on, or null out the documents that reference it.
-- **Transactions.** The Mongo client has no `db.transaction(...)`.
 - **Change streams.** There is no change-stream surface.
 - **Hiding that it's MongoDB.** Embedded documents, `ObjectId`, array operations and aggregation pipelines are all concepts the user will meet. Prisma 8 makes them type-safe, not invisible.
 - **Field-level encryption.** MongoDB's CSFLE and Queryable Encryption are driver-level concerns that Prisma 8 does not manage.
@@ -204,17 +217,17 @@ Writes other than `create` and `createAll` require a `where`. Updating an embedd
 | Concern | Raw `mongodb` driver | Mongoose | Prisma ORM 7 (Mongo) | **Prisma 8** |
 |---|---|---|---|---|
 | Schema definition | ❌ None | 🟡 JS schemas, partial TS | 🟡 PSL (composite types) | ✅ Contract (PSL or TS, value objects for embedded documents) |
-| Type safety (queries) | 🟡 Top-level only | ❌ FilterQuery → any | 🟡 Generated | 🟡 Typed roots, fields and equality filters; operator filters name fields as strings; typed pipeline builder |
+| Type safety (queries) | 🟡 Top-level only | ❌ FilterQuery → any | 🟡 Generated | 🟡 Typed models, fields and equality filters; operator filters name fields as strings; typed pipeline builder |
 | Type safety (mutations) | ❌ None | 🟡 Partial | 🟡 Generated types | ✅ Typed inputs and field operations (`inc`, `push`, `pull`, `addToSet`) |
 | Referential integrity | ❌ None | 🟡 Manual (middleware) | 🟡 Emulated referential actions | ❌ None |
 | Embedded documents | ✅ Native | ✅ Native | 🟡 Composite types | ✅ Value objects |
 | Polymorphism / unions | 🟡 Native (untyped) | 🟡 Discriminator plugin | ❌ Json fallback | ✅ Discriminator and variants |
 | Schema validation | 🟡 Manual $jsonSchema | 🟡 Plugin-based | ❌ None | ✅ `$jsonSchema` validators kept in step with the contract by migrations |
-| Aggregation pipelines | 🟡 Untyped arrays | 🟡 Untyped arrays | 🟡 `aggregateRaw` | ✅ Typed pipeline builder (`db.query`) |
+| Aggregation pipelines | 🟡 Untyped arrays | 🟡 Untyped arrays | 🟡 `aggregateRaw` | ✅ Typed pipeline builder (`db.mql`) |
 | Vector / Atlas Search | 🟡 Raw pipeline stages | 🟡 Raw pipeline stages | 🟡 Raw queries | 🟡 `vectorSearch` and `search` stages on the pipeline builder |
 | Change streams | ✅ Native | ✅ Native | ❌ Not supported | ❌ Not supported |
 | Schema evolution | ❌ Manual scripts | 🟡 Manual (middleware) | ❌ No Mongo migrations | ✅ Planned migrations with data transforms |
-| Transactions | ✅ Sessions | ✅ Sessions | ✅ `$transaction` (replica set) | ❌ Not supported |
+| Transactions | ✅ Sessions | ✅ Sessions | ✅ `$transaction` (replica set) | ✅ `db.transaction` (replica set) |
 | Cross-family support | ➖ N/A | ➖ N/A | 🟡 SQL + Mongo (separate) | ✅ One contract model and toolchain for SQL and Mongo |
 | Plugin/middleware | ❌ None | 🟡 Mongoose plugins | 🟡 Limited | ✅ Middleware chain on `mongo()` |
 

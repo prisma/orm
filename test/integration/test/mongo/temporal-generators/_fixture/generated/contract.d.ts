@@ -222,9 +222,9 @@ type ContractBase = Omit<
   readonly target: 'mongo';
   readonly targetFamily: 'mongo';
   readonly roots: {
-    readonly counters: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Counter' };
-    readonly events: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Event' };
-    readonly posts: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Post' };
+    readonly Counter: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Counter' };
+    readonly Event: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Event' };
+    readonly Post: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Post' };
   };
   readonly domain: {
     readonly namespaces: {

@@ -180,15 +180,9 @@ type ContractBase = Omit<
   readonly target: 'mongo';
   readonly targetFamily: 'mongo';
   readonly roots: {
-    readonly prisma_config: {
-      readonly namespace: 'unbound' & NamespaceId;
-      readonly model: 'Config';
-    };
-    readonly prisma_ledger: {
-      readonly namespace: 'unbound' & NamespaceId;
-      readonly model: 'Ledger';
-    };
-    readonly prisma_signatures: {
+    readonly Config: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Config' };
+    readonly Ledger: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Ledger' };
+    readonly Signature: {
       readonly namespace: 'unbound' & NamespaceId;
       readonly model: 'Signature';
     };

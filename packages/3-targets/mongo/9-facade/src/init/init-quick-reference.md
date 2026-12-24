@@ -17,7 +17,7 @@ Every model you define in your contract can be queried from your app. Your edito
 ```typescript
 import { db } from '{{dbImportPath}}';
 
-const user = await db.orm.users
+const user = await db.orm.User
   .where({ email: 'alice@example.com' })
   .first();
 
@@ -91,22 +91,34 @@ You can customize how your environment variables are loaded by changing or remov
 
 ## Transactions and change streams (Mongo)
 
-Multi-document transactions and change streams require MongoDB to run as a **replica set** — even single-node setups for development. A standalone `mongod` will reject `withTransaction()` at runtime. For local development you have a few options:
+`db.transaction` stores every change its callback makes through `tx`, or none of them:
 
-- **Docker Compose:** start `mongo` with `--replSet rs0` and run `rs.initiate()` once.
+```ts
+await db.transaction(async (tx) => {
+  const taken = await tx.orm.Product.where({ id: from }).updateFirst((p) => [p.stock.inc(-1)]);
+  const given = await tx.orm.Product.where({ id: to }).updateFirst((p) => [p.stock.inc(1)]);
+  if (taken === null || given === null) throw new Error('No such product');
+});
+```
+
+Send every query in the callback through `tx`. One made through `db` is not part of the transaction, and can make it hang.
+
+Transactions and change streams need MongoDB to run as a **replica set**, also for development. A standalone `mongod` refuses the first query of a transaction with `DRIVER.TRANSACTION_UNSUPPORTED`. For local development you have a few options:
+
+- **Docker Compose:** start `mongo` with `--replSet rs0`, and once run `rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] })` in its `mongosh`. Name the host, or your application is sent to the container's own name, which it cannot reach. The server refuses work until this has run. If your application reaches the server under any other host or port than `localhost:27017`, add `directConnection=true` to `DATABASE_URL`. Without it, the driver goes to whatever answers at `localhost:27017`, which can be another project's database. The [error reference](https://github.com/prisma/orm/blob/main/docs/reference/error-reference.md#drivertransaction_unsupported) has all the steps.
 - **`mongodb-memory-server`:** use `MongoMemoryReplSet` instead of `MongoMemoryServer` in tests.
 - **MongoDB Atlas:** every Atlas cluster is already a replica set.
 
-The transaction API (`db.transaction(...)`) is on the roadmap and tracked under [TML-2313](https://linear.app/prisma-company/issue/TML-2313/mongo-dev-replica-set-story-is-missing-transactions-change-streams). Prisma ORM's Mongo facade does not expose it yet — until that ticket lands, drive transactions yourself with a raw `MongoClient` using the escape hatch in the next section.
+Prisma ORM has no change streams yet. Use a `MongoClient` of your own for them, as the next section describes.
 
 ## Escape hatches
 
 The ORM covers the common cases. For the rest, two escape hatches are designed in:
 
-- **Typed raw aggregations — `db.query`.** The facade exposes `db.query`, a typed builder for aggregation pipelines that runs through the same runtime + middleware + codec stack as `db.orm`. Reach for it when the ORM can't express a `$lookup`/`$facet`/`$graphLookup`/window-function pipeline.
-- **Direct `mongodb` driver control — `mongoClient` binding.** Construct your own `MongoClient` and pass it to `mongo({ contract, mongoClient, dbName })`. Your code keeps the `MongoClient` reference and uses it directly (transactions, change streams, sessions, anything Prisma ORM doesn't surface yet); the same `db` object continues to give you the typed ORM.
+- **Typed aggregations — `db.mql`.** `db.mql.from('<collection>')` is a typed builder for aggregation pipelines. It takes the collection's name in the database, not the model's. Run what it builds with `db.query(plan)`, which goes through the same runtime + middleware + codec stack as `db.orm`. Reach for it when the ORM can't express a `$lookup`/`$facet`/`$graphLookup`/window-function pipeline.
+- **Direct `mongodb` driver control — `mongoClient` binding.** Construct your own `MongoClient` and pass it to `mongo({ contract, mongoClient, dbName })`. Your code keeps the `MongoClient` reference and uses it directly (change streams, sessions, anything Prisma ORM doesn't surface yet); the same `db` object continues to give you the typed ORM.
 
-`db.runtime()` is **not** the escape hatch — it returns the internal executor (`MongoRuntime`), not a `mongodb` `MongoClient` or `Db`. Use `db.query` for raw aggregations and the `mongoClient` binding for direct driver control.
+`db.runtime()` is **not** the escape hatch — it returns the internal executor (`MongoRuntime`), not a `mongodb` `MongoClient` or `Db`. Use `db.mql` for aggregations and the `mongoClient` binding for direct driver control.
 
 ## Monorepo notes (pnpm workspaces)
 

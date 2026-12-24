@@ -20,7 +20,7 @@ describe('ports/prisma/functional/composites/list/deleteMany', () => {
     () =>
       withComposites(async ({ db }) => {
         const id = new ObjectId().toHexString();
-        await db.comment_required_list.create({
+        await db.CommentRequiredList.create({
           id,
           country: 'France',
           contents: [
@@ -31,9 +31,9 @@ describe('ports/prisma/functional/composites/list/deleteMany', () => {
           ],
         });
 
-        await db.comment_required_list.where({ id }).deleteAndCount();
+        await db.CommentRequiredList.where({ id }).deleteAndCount();
 
-        const remaining = await db.comment_required_list.where({ id }).all();
+        const remaining = await db.CommentRequiredList.where({ id }).all();
         expect(remaining).toHaveLength(0);
       }),
     timeouts.spinUpMongoMemoryServer,

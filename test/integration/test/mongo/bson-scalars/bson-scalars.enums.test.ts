@@ -23,15 +23,15 @@ describe('Mongo enum fields', () => {
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
         await expect(
-          db.authors.create({ karma: 1n, balance: '1', role: untypedRole('ADMIN') }),
+          db.Author.create({ karma: 1n, balance: '1', role: untypedRole('ADMIN') }),
         ).rejects.toMatchObject(refusal);
 
-        await db.authors.create({ karma: 2n, balance: '2', role: 'admin' });
+        await db.Author.create({ karma: 2n, balance: '2', role: 'admin' });
         await expect(
-          db.authors.where({ karma: 2n }).updateFirst({ role: untypedRole('ADMIN') }),
+          db.Author.where({ karma: 2n }).updateFirst({ role: untypedRole('ADMIN') }),
         ).rejects.toMatchObject(refusal);
         await expect(
-          db.authors.where({ karma: 2n }).updateFirst((u) => [u.role.set(untypedRole('ADMIN'))]),
+          db.Author.where({ karma: 2n }).updateFirst((u) => [u.role.set(untypedRole('ADMIN'))]),
         ).rejects.toMatchObject(refusal);
 
         expect(await mongoDb.collection('authors').distinct('role')).toEqual(['admin']);
@@ -52,7 +52,7 @@ describe('Mongo enum fields', () => {
           { bypassDocumentValidation: true },
         );
 
-        expect(await db.authors.where({ role: untypedRole('ADMIN') }).all()).toMatchObject([
+        expect(await db.Author.where({ role: untypedRole('ADMIN') }).all()).toMatchObject([
           { role: 'ADMIN' },
         ]);
       }),

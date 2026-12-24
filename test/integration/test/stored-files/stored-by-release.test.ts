@@ -23,12 +23,16 @@ import {
 } from './restored-database';
 import { fixtureAppDir, isPreRelease, releases, rootVersion, samplesDir } from './stored-samples';
 
+type Roots = Readonly<Record<string, { readonly model: string }>>;
+
 interface Target {
   readonly contracts: {
     deserializeContract(json: unknown): unknown;
     readonly normalizeStorage: NormalizeStorage;
   };
   readonly readsAgainAs: (ops: MigrationOps) => unknown;
+  /** The `roots` of an emitted contract, where this version names them differently than the release did. */
+  readonly rootsNow?: (released: Roots) => Roots;
   readonly emptyDatabase: (sample: Sample) => Promise<TestDatabase>;
   /** Starts a database that holds what the release left in it. */
   readonly restoredDatabase: (databaseJson: string, sample: Sample) => Promise<RestoredDatabase>;
@@ -44,6 +48,8 @@ const targets: Readonly<Record<string, Target>> = {
   mongo: {
     contracts: new MongoContractSerializer(),
     readsAgainAs: (ops) => JSON.parse(serializeMongoOps(deserializeMongoOps(ops))),
+    rootsNow: (released) =>
+      Object.fromEntries(Object.values(released).map((root) => [root.model, root])),
     emptyDatabase: emptyMongo,
     restoredDatabase: restoredMongo,
   },
@@ -272,9 +278,11 @@ describe.each(samples)('what $release stored in the project $name', ({ dir }) =>
     it('has a project whose migrations pass migration check, and whose contract is emitted as the release emitted it', async () => {
       if (migrations.length > 0) await succeeds(project, 'migration', 'check');
       await succeeds(project, 'contract', 'emit');
-      expect(emittedContent(json(join(project.testDir, 'contract.json')))).toEqual(
-        emittedContent(json(join(dir, 'contract.json'))),
-      );
+      const released = emittedContent(json(join(dir, 'contract.json')));
+      expect(emittedContent(json(join(project.testDir, 'contract.json')))).toEqual({
+        ...released,
+        roots: target.rootsNow?.(released.roots) ?? released.roots,
+      });
     });
   });
 
@@ -352,6 +360,7 @@ function emittedContent({
   extensions,
   ...content
 }: Record<string, unknown> & {
+  readonly roots: Roots;
   readonly extensions: Record<string, { id: string; familyId: string; targetId: string }>;
 }) {
   return {

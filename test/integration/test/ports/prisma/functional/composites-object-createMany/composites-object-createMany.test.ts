@@ -9,8 +9,8 @@ import contractJson from './_fixture/generated/contract.json' with { type: 'json
 //   - contentProperty === 'optional' → content: CommentContent? (nullable)
 //
 // This port uses two separate roots in one contract:
-//   - db.comments_required  → required content
-//   - db.comments_optional  → optional content
+//   - db.CommentRequired  → required content
+//   - db.CommentOptional  → optional content
 //
 // Upstream `createMany({ data })` takes a single object (or array). Prisma 8's
 // equivalent is `createCount([...])`, which returns the inserted count directly
@@ -31,7 +31,7 @@ describe('ports/prisma/functional/composites/object/createMany', () => {
       'set',
       () =>
         withComposites(async ({ db }) => {
-          const count = await db.comments_required.createAndCount([
+          const count = await db.CommentRequired.createAndCount([
             {
               country: 'France',
               content: {
@@ -53,7 +53,7 @@ describe('ports/prisma/functional/composites/object/createMany', () => {
       'set null',
       () =>
         withComposites(async ({ db }) => {
-          const result = db.comments_required.createAndCount([
+          const result = db.CommentRequired.createAndCount([
             {
               country: 'France',
               // @ts-expect-error required `content` cannot be null
@@ -69,7 +69,7 @@ describe('ports/prisma/functional/composites/object/createMany', () => {
       'set nested list',
       () =>
         withComposites(async ({ db }) => {
-          const count = await db.comments_required.createAndCount([
+          const count = await db.CommentRequired.createAndCount([
             {
               country: 'France',
               content: {
@@ -93,7 +93,7 @@ describe('ports/prisma/functional/composites/object/createMany', () => {
       'set null',
       () =>
         withComposites(async ({ db }) => {
-          const count = await db.comments_optional.createAndCount([
+          const count = await db.CommentOptional.createAndCount([
             {
               country: 'France',
               content: null,

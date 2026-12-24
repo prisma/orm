@@ -1,1 +1,20 @@
-[]
+[
+  {
+    "path": "./runtime",
+    "export": "MongoClient",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "4db336ddfedc4133",
+    "reason": "`query(plan)` runs a plan, as on the SQL clients; the query builder it held is now `mql`, so `db.query.from(...)` becomes `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "path": "./static",
+    "export": "MongoStaticContext",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "f391299b5cef0e70",
+    "reason": "The query builder `query` is now `mql`, as on the client. See upgrade-instructions/pending/mongo-client-names."
+  }
+]

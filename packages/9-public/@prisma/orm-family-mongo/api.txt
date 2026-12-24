@@ -135,7 +135,8 @@
 (not exported) type ClosedWhenEmpty<T> = [keyof T] extends [never] ? Record<string, never> : T
 (not exported) type CodecTypesFromDefinition<Definition> = MongoCodecTypes & MergeExtensionCodecTypesSafe<DefinitionExtensions<Definition>>
 (not exported) type CollectionModel = ValidatorModel & StoredModel
-(not exported) type CollectionName<T> = ExtractModelCollection<T> extends string ? ExtractModelCollection<T> : never
+(not exported) type CollectionName_2<T> = ExtractModelCollection<T> extends string ? ExtractModelCollection<T> : never
+(not exported) type CollectionRootModels<TContract extends MongoContract> = string extends keyof MongoModelsMap<TContract> ? Record<string, string> : { [Model in keyof MongoModelsMap<TContract> & string as RootModelCollection<MongoModelsMap<TContract>[Model]>]: Model; }
 (not exported) type CollectionSetting = NonExhaustive<'collectionOptions' | 'controlPolicy' | 'indexes'>
 (not exported) type CollectionSettingsKey = Extract<RefusalKey, { readonly kind: 'collectionSettings'; }>
 (not exported) type ContractFieldFromBuilder<TBuilder> = TBuilder extends FieldBuilder<infer Type extends ContractFieldType, infer Nullable extends boolean, infer Many extends false | { readonly elementNullable: boolean; }, EnumTypeHandle | undefined, ExecutionMutationDefaultPhases | undefined> ? Simplify_2<{ readonly type: Type; readonly nullable: Nullable; readonly many: Many; }> : never
@@ -160,7 +161,7 @@
 (not exported) type DefinitionTarget<Definition> = Definition extends { readonly target: infer Target; } ? Target : never
 (not exported) type DefinitionTargetId<Definition> = Definition extends { readonly target: TargetPackRef<string, infer TargetId>; } ? TargetId : string
 (not exported) type DefinitionValueObjects<Definition> = Definition extends { readonly valueObjects?: infer ValueObjects extends Record<string, AnyValueObjectBuilder>; } ? ValueObjects : Record<never, never>
-(not exported) type DerivedRootModels<Models extends Record<string, AnyModelBuilder>> = Simplify_2<{ readonly [K in keyof Models as RootModelCollection<Models[K]>]: CrossRefFor<RootModelName_2<Models[K]>>; }>
+(not exported) type DerivedRootModels<Models extends Record<string, AnyModelBuilder>> = Simplify_2<{ readonly [K in keyof Models as RootModelName_2<Models[K]>]: CrossRefFor<RootModelName_2<Models[K]>>; }>
 (not exported) type DiscriminatorField<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>> = MongoModelsMap<TContract>[ModelName] extends { readonly discriminator: { readonly field: infer F extends string; }; } ? F : never
 (not exported) type DiscriminatorKey = Extract<RefusalKey, { readonly kind: 'discriminator'; }>
 (not exported) type DocumentIdField<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>> = OwnFieldStoredAs<TContract, ModelName, '_id'>
@@ -202,6 +203,7 @@
 (not exported) type IncludeRelationRowType<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>, ModelName extends string & keyof MongoModelsMap<TContract>, RelKey extends keyof ModelRelations<TContract, ModelName>> = ModelRelations<TContract, ModelName>[RelKey] extends ContractReferenceRelation ? ModelRelations<TContract, ModelName>[RelKey] extends (infer R) ? R extends { readonly cardinality: infer C; } ? RelationTargetModel<TContract, R> extends (infer To extends string & keyof MongoModelsMap<TContract>) ? C extends '1:1' | 'N:1' ? R extends { readonly nullable: false; } ? InferFullRow<TContract, To> : InferFullRow<TContract, To> | null : InferFullRow<TContract, To>[] : never : never : never : never
 (not exported) type IndexKey = Extract<RefusalKey, { readonly kind: 'index'; }>
 (not exported) type IsConcreteContract<TContract> = [ExtractMongoTypeMaps<TContract>] extends [never] ? false : true
+(not exported) type IsUnion<T, Whole = T> = T extends unknown ? ([Whole] extends [T] ? false : true) : never
 (not exported) type KeysThatMayBeUndefined<Given> = Given extends unknown ? { [K in keyof Given]-?: Record<never, never> extends Pick<Given, K> ? never : [Given[K]] extends [NonNullable<unknown> | null] ? never : K; }[keyof Given] : never
 (not exported) type LeadingMatch = 'leading' | 'past-leading'
 (not exported) type LookupResultBrand = 'mongo-query-builder/lookup-result@1'
@@ -215,6 +217,7 @@
 (not exported) type MergeExtensionCodecTypesSafe<Packs> = Packs extends Record<string, unknown> ? keyof Packs extends never ? Record<never, never> : MergeExtensionCodecTypes<Packs> : Record<never, never>
 (not exported) type MergeExtensionDataTypeArgumentTypes<Extensions> = Extensions extends Record<string, unknown> ? keyof Extensions extends never ? Record<never, never> : UnionToIntersection<{ [K in keyof Extensions]: ExtractDataTypeArgumentTypesFromPack<Extensions[K]>; }[keyof Extensions]> : Record<never, never>
 (not exported) type MergeExtensionEntityNamespaces<Extensions> = MergeExtensionAuthoringNamespaces<Extensions, 'entityTypes'>
+(not exported) type ModelCollection<TModel> = TModel extends { readonly storage: { readonly collection: infer Collection extends string; }; } ? Collection : never
 (not exported) type ModelCollectionName<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>> = MongoModelsMap<TContract>[ModelName] extends { readonly storage: { readonly collection: infer Collection extends string; }; } ? Collection : ModelName
 (not exported) type ModelDiscriminatorInput<Variants extends Record<string, VariantSpec>> = { readonly field: string; readonly variants: Variants; }
 (not exported) type ModelExecutionDefaults<TBuilder> = ExtractModelCollection<TBuilder> extends (infer Entry extends string) ? { [FieldName in keyof ExtractModelFields<TBuilder> & string]: ExtractModelFields<TBuilder>[FieldName] extends { readonly __executionDefaults?: infer Phases extends ExecutionMutationDefaultPhases; } ? keyof Phases extends never ? never : { readonly ref: { readonly namespace: typeof UNBOUND_NAMESPACE_ID; readonly entry: Entry; readonly field: StoredNameFromBuilder<ExtractModelFields<TBuilder>[FieldName], FieldName>; }; } & Phases : never; }[keyof ExtractModelFields<TBuilder> & string] : never
@@ -271,8 +274,8 @@
 (not exported) type ResolvePath_2<Value, Path extends string> = Path extends `${infer Head}.${infer Rest}` ? ResolvePath_2<PathStep<Value, Head>, Rest> : PathStep<Value, Path>
 (not exported) type ResolvedInputRow<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>, ModelName extends string & keyof MongoModelsMap<TContract>> = string extends keyof MongoUnboundFieldInputTypes<TContract> ? InferModelRow<TContract, ModelName> : ModelName extends keyof MongoUnboundFieldInputTypes<TContract> ? { -readonly [K in keyof MongoUnboundFieldInputTypes<TContract>[ModelName]]: MongoUnboundFieldInputTypes<TContract>[ModelName][K]; } : InferModelRow<TContract, ModelName>
 (not exported) type ResolvedOutputRow<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>, ModelName extends string & keyof MongoModelsMap<TContract>> = string extends keyof MongoUnboundFieldOutputTypes<TContract> ? InferModelRow<TContract, ModelName> : ModelName extends keyof MongoUnboundFieldOutputTypes<TContract> ? { -readonly [K in keyof MongoUnboundFieldOutputTypes<TContract>[ModelName]]: MongoUnboundFieldOutputTypes<TContract>[ModelName][K]; } : InferModelRow<TContract, ModelName>
-(not exported) type RootModelCollection<T> = ExtractModelCollection<T> extends string ? ExtractModelOwner<T> extends undefined ? ExtractModelBase<T> extends undefined ? ExtractModelCollection<T> : never : never : never
-(not exported) type RootModelName_2<T> = RootModelCollection<T> extends never ? never : ExtractModelName<T>
+(not exported) type RootModelCollection<TModel> = TModel extends { readonly base: unknown; } | { readonly owner: string; } ? never : ModelCollection<TModel>
+(not exported) type RootModelName_2<T> = ExtractModelCollection<T> extends string ? ExtractModelOwner<T> extends undefined ? ExtractModelBase<T> extends undefined ? ExtractModelName<T> : never : never : never
 (not exported) type RowArguments<Args extends readonly AuthoringTypeChoiceArgument[], Row extends AuthoringTypeChoiceRow, Chosen, ValueTypes extends DataTypeArgumentTypes> = RequiredRowOptions<Args, Row> & OptionalRowArguments<Args, Row, Chosen, ValueTypes>
 (not exported) type RowDefault<Row extends AuthoringTypeChoiceRow, Name extends string> = Row extends { readonly defaults: infer Defaults; } ? Name extends keyof Defaults ? Defaults[Name] : undefined : undefined
 (not exported) type RowHelperFunction<Args extends readonly AuthoringTypeChoiceArgument[], Row extends AuthoringTypeChoiceRow, Chosen, ValueTypes extends DataTypeArgumentTypes> = keyof RequiredRowOptions<Args, Row> extends never ? (() => ChosenFieldType<Chosen, Record<never, never>, Row, ValueTypes>) & RowObjectHelperFunction<Args, Row, Chosen, ValueTypes> : RowObjectHelperFunction<Args, Row, Chosen, ValueTypes>
@@ -285,9 +288,10 @@
 (not exported) type ScalarFieldType<CodecId extends string, TypeParams extends Record<string, unknown>> = keyof TypeParams extends never ? { readonly kind: 'scalar'; readonly codecId: CodecId; } : { readonly kind: 'scalar'; readonly codecId: CodecId; readonly typeParams: TypeParams; }
 (not exported) type ScalarNumericOperand<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>, ModelName extends string & keyof MongoModelsMap<TContract>, K extends keyof MongoModelsMap<TContract>[ModelName]['fields'] & string, TCodecTypes extends Record<string, { output: unknown; }>> = MongoModelsMap<TContract>[ModelName]['fields'][K] extends { readonly many: { readonly elementNullable: boolean; }; } ? never : MongoModelsMap<TContract>[ModelName]['fields'][K] extends { readonly type: { readonly kind: 'scalar'; readonly codecId: infer CId extends string & keyof TCodecTypes; }; } ? [TCodecTypes[CId]] extends [never] ? never : TCodecTypes[CId] extends { readonly traits: infer Traits; readonly input: infer Input; } ? 'numeric' extends Traits ? Input : never : NumericOperandOf<TCodecTypes[CId]['output']> : never
 (not exported) type SelectedRow<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>, ModelName extends string & keyof MongoModelsMap<TContract>, TIncludes extends MongoIncludeSpec<TContract, ModelName>, TSelected extends string> = [TSelected] extends [never] ? IncludedRow<TContract, ModelName, TIncludes> : PickEach<IncludedRow<TContract, ModelName, TIncludes>, TSelected | keyof TIncludes>
+(not exported) type SharedCollection<TContract extends MongoContract, Collection extends string> = Collection extends string ? true extends IsUnion<CollectionRootModelName<TContract, Collection>> ? Collection : never : never
 (not exported) type Simplify<T> = T extends unknown ? { [K in keyof T]: T[K]; } : never
 (not exported) type Simplify_2<T> = { [K in keyof T]: T[K]; } & EmptyObject
-(not exported) type StorageCollectionsFromModels<Models extends Record<string, AnyModelBuilder>> = Simplify_2<{ readonly [K in keyof Models as CollectionName<Models[K]>]: MongoCollection; }>
+(not exported) type StorageCollectionsFromModels<Models extends Record<string, AnyModelBuilder>> = Simplify_2<{ readonly [K in keyof Models as CollectionName_2<Models[K]>]: MongoCollection; }>
 (not exported) type StorageFieldsFromRecord<Fields extends Record<string, AnyFieldBuilder>> = keyof Fields extends never ? Record<string, never> : { readonly [K in keyof Fields & string]: { readonly field: StoredNameFromBuilder<Fields[K], K>; }; }
 (not exported) type StorageRelationSpec = { readonly field: string; }
 (not exported) type StorageValueObjectNamespaces<ValueObjects extends Record<string, AnyValueObjectBuilder>> = { readonly [K in typeof UNBOUND_NAMESPACE_ID]: { readonly entries: { readonly valueObject: ContractValueObjectsFromRecord<ValueObjects>; }; }; }
@@ -868,6 +872,8 @@
 ./contract: interface CollectionControlPolicies
 ./contract: interface CollectionControlPolicies, readonly required property collections: Readonly<Record<string, ControlPolicy | undefined>>
 ./contract: interface CollectionControlPolicies, readonly required property defaultControlPolicy: ControlPolicy | undefined
+./contract: interface CollectionStoresSeveralModels, readonly required property queryEachModelThroughTheOrm: Models
+./contract: interface CollectionStoresSeveralModels<Models extends string>
 ./contract: interface CollectionValidatorsInput extends ModelValidatorSources
 ./contract: interface CollectionValidatorsInput, readonly required property controlPolicies: CollectionControlPolicies
 ./contract: interface CollectionValidatorsInput, readonly required property models: Record<string, CollectionModel>
@@ -1004,6 +1010,8 @@
 ./contract: interface ValidatorShape, readonly required property required: readonly string[]
 ./contract: type AnyMongoTypeMaps = MongoTypeMaps<Record<string, { output: unknown; }>, Record<string, Record<string, unknown>>, Record<string, Record<string, unknown>>>
 ./contract: type ApplyScopeResult = { readonly kind: 'conflict'; readonly reason: string; } | { readonly kind: 'ok'; readonly index: MongoIndex; }
+./contract: type CollectionName<TContract extends MongoContract> = string extends keyof MongoModelsMap<TContract> ? string : { [Model in keyof MongoModelsMap<TContract>]: ModelCollection<MongoModelsMap<TContract>[Model]>; }[keyof MongoModelsMap<TContract>]
+./contract: type CollectionRootModelName<TContract extends MongoContract, Collection extends string> = Collection extends keyof CollectionRootModels<TContract> ? CollectionRootModels<TContract>[Collection] & keyof MongoModelsMap<TContract> & string : never
 ./contract: type ExtractMongoCodecTypes<T> = ExtractMongoTypeMaps<T> extends { codecTypes: infer C; } ? C extends Record<string, { output: unknown; }> ? C : Record<string, never> : Record<string, never>
 ./contract: type ExtractMongoFieldInputTypes<T> = ExtractMongoTypeMaps<T> extends { fieldInputTypes: infer F; } ? F extends Record<string, Record<string, unknown>> ? F : Record<string, never> : Record<string, never>
 ./contract: type ExtractMongoFieldOutputTypes<T> = ExtractMongoTypeMaps<T> extends { fieldOutputTypes: infer F; } ? F extends Record<string, Record<string, unknown>> ? F : Record<string, never> : Record<string, never>
@@ -1048,9 +1056,11 @@
 ./contract: type MongoValidatorValidationAction = 'error' | 'warn'
 ./contract: type MongoValidatorValidationLevel = 'moderate' | 'strict'
 ./contract: type MongoWildcardProjection = Readonly<Record<string, 0 | 1>>
+./contract: type OneRootModel<TContract extends MongoContract, Collection extends string> = [SharedCollection<TContract, Collection>] extends [never] ? unknown : CollectionStoresSeveralModels<CollectionRootModelName<TContract, SharedCollection<TContract, Collection>>>
 ./contract: type OwnFieldStoredAs<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>, StoredName extends string> = { [K in keyof MongoModelsMap<TContract>[ModelName]['storage']['fields'] & string]: MongoModelsMap<TContract>[ModelName]['storage']['fields'][K] extends { readonly field: StoredName; } ? K : never; }[keyof MongoModelsMap<TContract>[ModelName]['storage']['fields'] & string]
 ./contract: type OwnStoredNameOf<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>, Field> = MongoModelsMap<TContract>[ModelName] extends { readonly storage: { readonly fields: infer StorageFields; }; } ? Field extends keyof StorageFields ? StorageFields[Field] extends { readonly field: infer StoredName extends string; } ? StoredName : never : never : never
 ./contract: type PolymorphicIndexScope = { readonly discriminatorField: string; readonly discriminatorValue: boolean | number | string; }
+./contract: type RootCollectionName<TContract extends MongoContract> = keyof CollectionRootModels<TContract> & string
 ./contract: type RootModelName<TContract extends MongoContract, RootName extends keyof TContract['roots'] & string> = TContract['roots'][RootName] extends { readonly model: infer M extends string; } ? M & keyof MongoModelsMap<TContract> : never
 ./emitter: const mongoEmission: { id: string; generateStorageType(contract: Contract, storageHashTypeName: string): string; generateModelStorageType(_modelName: string, model: ContractModelBase): string; resolveStorageValueSet(_modelName: string, fieldName: string, model: ContractModelBase, contract: Contract): undefined | { readonly encodedValues: readonly JsonValue[]; readonly codecId: string; }; getFamilyImports(typesModule: string): ReadonlyArray<ImportRequirement>; getFamilyTypeAliases(): string; getTypeMapsExpression(): string; getContractWrapper(contractBaseName: string, typeMapsName: string): string; }
 ./family/control-adapter: interface LedgerEntryInsert
@@ -1300,12 +1310,16 @@
 ./lowering: interface MongoControlDriverInstance, readonly required property db: Db
 ./lowering: interface MongoDdlPlan
 ./lowering: interface MongoDdlPlan, readonly required property command: AnyMongoDdlCommand
+./lowering: interface MongoDriver, required method beginTransaction(): Promise<MongoTransaction>
 ./lowering: interface MongoDriver, required method close(): Promise<void>
 ./lowering: interface MongoDriver, required method connect(binding: TBinding): Promise<void>
 ./lowering: interface MongoDriver<TBinding = void> extends MongoQueryable
 ./lowering: interface MongoQueryable
 ./lowering: interface MongoQueryable, required method execute<Row>(wireCommand: AnyMongoDmlWireCommand): AsyncIterable<Row>
 ./lowering: interface MongoQueryable, required method run(wireCommand: AnyMongoDdlWireCommand): Promise<void>
+./lowering: interface MongoTransaction extends Pick<MongoQueryable, 'execute'>
+./lowering: interface MongoTransaction, required method commit(): Promise<void>
+./lowering: interface MongoTransaction, required method rollback(): Promise<void>
 ./lowering: type MongoLoweredDraft = { readonly kind: 'aggregate'; readonly collection: string; readonly pipeline: ReadonlyArray<Record<string, unknown>>; } | { readonly kind: 'deleteMany'; readonly collection: string; readonly filter: Record<string, unknown>; } | { readonly kind: 'deleteOne'; readonly collection: string; readonly filter: Record<string, unknown>; } | { readonly kind: 'findOneAndDelete'; readonly collection: string; readonly filter: Record<string, unknown>; readonly sort: Record<string, -1 | 1> | undefined; } | { readonly kind: 'findOneAndUpdate'; readonly collection: string; readonly filter: Record<string, unknown>; readonly update: ReadonlyArray<Record<string, unknown>> | Record<string, unknown>; readonly upsert: boolean | undefined; readonly sort: Record<string, -1 | 1> | undefined; readonly returnDocument: 'after' | 'before' | undefined; } | { readonly kind: 'insertMany'; readonly collection: string; readonly documents: ReadonlyArray<Record<string, unknown>>; } | { readonly kind: 'insertOne'; readonly collection: string; readonly document: Record<string, unknown>; } | { readonly kind: 'rawAggregate'; readonly collection: string; readonly pipeline: ReadonlyArray<Record<string, unknown>>; readonly bypassDocumentValidation?: true; readonly collation?: RawAggregateCommand['collation']; } | { readonly kind: 'rawDeleteMany'; readonly collection: string; readonly filter: Record<string, unknown>; readonly collation?: RawDeleteManyCommand['collation']; } | { readonly kind: 'rawDeleteOne'; readonly collection: string; readonly filter: Record<string, unknown>; } | { readonly kind: 'rawFindOneAndDelete'; readonly collection: string; readonly filter: Record<string, unknown>; readonly sort: Record<string, -1 | 1> | undefined; } | { readonly kind: 'rawFindOneAndUpdate'; readonly collection: string; readonly filter: Record<string, unknown>; readonly update: ReadonlyArray<Record<string, unknown>> | Record<string, unknown>; readonly upsert: boolean; readonly sort: Record<string, -1 | 1> | undefined; readonly returnDocument: 'after' | 'before' | undefined; } | { readonly kind: 'rawInsertMany'; readonly collection: string; readonly documents: ReadonlyArray<Record<string, unknown>>; } | { readonly kind: 'rawInsertOne'; readonly collection: string; readonly document: Record<string, unknown>; } | { readonly kind: 'rawUpdateMany'; readonly collection: string; readonly filter: Record<string, unknown>; readonly update: ReadonlyArray<Record<string, unknown>> | Record<string, unknown>; readonly bypassDocumentValidation: boolean; } | { readonly kind: 'rawUpdateOne'; readonly collection: string; readonly filter: Record<string, unknown>; readonly update: ReadonlyArray<Record<string, unknown>> | Record<string, unknown>; } | { readonly kind: 'updateMany'; readonly collection: string; readonly filter: Record<string, unknown>; readonly update: ReadonlyArray<Record<string, unknown>> | Record<string, unknown>; readonly upsert: boolean | undefined; } | { readonly kind: 'updateOne'; readonly collection: string; readonly filter: Record<string, unknown>; readonly update: ReadonlyArray<Record<string, unknown>> | Record<string, unknown>; readonly upsert: boolean | undefined; }
 ./orm: function all(): MongoFilterExpr
 ./orm: function compileMongoQuery(collection: string, state: Omit<MongoCollectionState, 'variantFilter' | 'whereAll'>, storageHash: string, model: ContractModel<MongoModelStorage>, storage: Pick<StorageBase, 'namespaces'>): MongoQueryPlan<Record<string, unknown>>
@@ -1370,7 +1384,7 @@
 ./orm: interface MongoQueryPlan, readonly required property collection: string
 ./orm: interface MongoQueryPlan, readonly required property command: Command
 ./orm: interface MongoQueryPlan<Row = unknown, Command extends AnyMongoCommand = AnyMongoCommand> extends QueryPlan<Row>
-./orm: interface MongoRawClient, required method collection<K extends keyof TContract['roots'] & string>(rootName: K): RawMongoCollection
+./orm: interface MongoRawClient, required method collection<K extends CollectionName<TContract>>(collection: K): RawMongoCollection
 ./orm: interface MongoRawClient<TContract extends MongoContract>
 ./orm: interface RawMongoCollection
 ./orm: interface RawMongoCollection, required method aggregate<Row = Record<string, unknown>>(pipeline: ReadonlyArray<Document>): Buildable<Row, RawAggregateCommand>
@@ -3067,7 +3081,7 @@
 ./query-builder: class PipelineChain, required method graphLookup(options: { from: string; startWith: MongoAggExpr; connectFromField: string; connectToField: string; as: string; maxDepth?: number; depthField?: string; restrictSearchWithMatch?: MongoFilterExpr; }): PipelineChain<TContract, DocShape, 'update-cleared', 'fam-cleared', 'past-leading'>
 ./query-builder: class PipelineChain, required method group<Spec extends GroupSpec>(fn: (fields: FieldAccessor<Shape, N>) => Spec): PipelineChain<TContract, GroupedDocShape<Spec>, 'update-cleared', 'fam-cleared', 'past-leading'>
 ./query-builder: class PipelineChain, required method limit(n: PagingCount<TContract>): PipelineChain<TContract, Shape, 'update-cleared', 'fam-cleared', 'past-leading', N>
-./query-builder: class PipelineChain, required method lookup<RootName extends string, ModelName extends string, As extends string>(fn: (from: LookupFrom<TContract, Shape, N>) => LookupResult<RootName, ModelName, As>): PipelineChain<TContract, Shape & Record<As, ModelArrayField<ModelName>>, 'update-cleared', 'fam-cleared', 'past-leading', N>
+./query-builder: class PipelineChain, required method lookup<Collection extends string, ModelName extends string, As extends string>(fn: (from: LookupFrom<TContract, Shape, N>) => LookupResult<Collection, ModelName, As>): PipelineChain<TContract, Shape & Record<As, ModelArrayField<ModelName>>, 'update-cleared', 'fam-cleared', 'past-leading', N>
 ./query-builder: class PipelineChain, required method match(filter: MongoFilterExpr): PipelineChain<TContract, Shape, L extends 'leading' ? U : 'update-cleared', F, L, N>
 ./query-builder: class PipelineChain, required method match(fn: (fields: FieldAccessor<Shape, N>) => MongoFilterExpr): PipelineChain<TContract, Shape, L extends 'leading' ? U : 'update-cleared', F, L, N>
 ./query-builder: class PipelineChain, required method merge(options: { into: string | { db: string; coll: string; }; on?: ReadonlyArray<string> | string; whenMatched?: ReadonlyArray<MongoUpdatePipelineStage> | string; whenNotMatched?: string; }): MongoQueryPlan<unknown, AggregateCommand>
@@ -3136,20 +3150,20 @@
 ./query-builder: interface LeafExpression, required method type(bsonType: MongoValue): MongoFilterExpr
 ./query-builder: interface LeafExpression, required method unset(): TypedUpdateOp
 ./query-builder: interface LeafExpression<F extends DocField> extends TypedAggExpr<F>
-./query-builder: interface LookupBuilder, required method on(cb: (local: FieldAccessor<Shape, Nested>, foreign: ModelName extends keyof MongoModelsMap<TContract> & string ? FieldAccessor<ModelToDocShape<TContract, ModelName>, ModelNestedShape<TContract, ModelName>> : never) => LookupOnResult): LookupBuilderWithKey<RootName, ModelName>
-./query-builder: interface LookupBuilder<TContract extends MongoContract, Shape extends DocShape, Nested extends Record<string, DocField>, RootName extends string, ModelName extends string>
-./query-builder: interface LookupBuilderWithKey, required method as<As extends string>(name: As): LookupResult<RootName, ModelName, As>
-./query-builder: interface LookupBuilderWithKey<RootName extends string, ModelName extends string>
+./query-builder: interface LookupBuilder, required method on(cb: (local: FieldAccessor<Shape, Nested>, foreign: ModelName extends keyof MongoModelsMap<TContract> & string ? FieldAccessor<ModelToDocShape<TContract, ModelName>, ModelNestedShape<TContract, ModelName>> : never) => LookupOnResult): LookupBuilderWithKey<Collection, ModelName>
+./query-builder: interface LookupBuilder<TContract extends MongoContract, Shape extends DocShape, Nested extends Record<string, DocField>, Collection extends string, ModelName extends string>
+./query-builder: interface LookupBuilderWithKey, required method as<As extends string>(name: As): LookupResult<Collection, ModelName, As>
+./query-builder: interface LookupBuilderWithKey<Collection extends string, ModelName extends string>
 ./query-builder: interface LookupOnResult
 ./query-builder: interface LookupOnResult, readonly required property foreign: LeafExpression<DocField>
 ./query-builder: interface LookupOnResult, readonly required property local: LeafExpression<DocField>
 ./query-builder: interface LookupResult, readonly required property _as: As
 ./query-builder: interface LookupResult, readonly required property _brand: LookupResultBrand
+./query-builder: interface LookupResult, readonly required property _collection: Collection
 ./query-builder: interface LookupResult, readonly required property _foreignField: string
 ./query-builder: interface LookupResult, readonly required property _localField: string
 ./query-builder: interface LookupResult, readonly required property _model: ModelName
-./query-builder: interface LookupResult, readonly required property _root: RootName
-./query-builder: interface LookupResult<RootName extends string, ModelName extends string, As extends string>
+./query-builder: interface LookupResult<Collection extends string, ModelName extends string, As extends string>
 ./query-builder: interface ModelArrayField, readonly required property codecId: 'prisma/modelArray@1'
 ./query-builder: interface ModelArrayField, readonly required property model: ModelName
 ./query-builder: interface ModelArrayField, readonly required property nullable: false
@@ -3165,7 +3179,7 @@
 ./query-builder: interface ObjectField, readonly required property fields: N
 ./query-builder: interface ObjectField, readonly required property nullable: boolean
 ./query-builder: interface ObjectField<N extends NestedDocShape> extends DocField
-./query-builder: interface QueryRoot, required method from<K extends keyof TContract['roots'] & string>(rootName: K): CollectionHandle<TContract, RootModelName<TContract, K>>
+./query-builder: interface QueryRoot, required method from<K extends RootCollectionName<TContract>>(collection: K & OneRootModel<TContract, K>): CollectionHandle<TContract, CollectionRootModelName<TContract, K>>
 ./query-builder: interface QueryRoot, required method rawCommand<C extends AnyMongoCommand>(command: C): MongoQueryPlan<unknown, C>
 ./query-builder: interface QueryRoot<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>>
 ./query-builder: interface TypedAccumulatorExpr, readonly required property _field: F
@@ -3191,9 +3205,9 @@
 ./query-builder: type GroupSpec = { _id: TypedAggExpr<DocField> | null; [key: string]: TypedAccumulatorExpr<DocField> | TypedAggExpr<DocField> | null; }
 ./query-builder: type GroupedDocShape<Spec extends GroupSpec> = { [K in keyof Spec & string]: Spec[K] extends TypedAggExpr<infer F> ? F : Spec[K] extends TypedAccumulatorExpr<infer F> ? F : Spec[K] extends null ? { readonly codecId: 'mongo/null@1'; readonly nullable: true; } : DocField; }
 ./query-builder: type LiteralValue<F extends DocField> = F extends StringField ? string : F extends NumericField ? number : F extends BooleanField ? boolean : F extends DateField ? Date : unknown
-./query-builder: type LookupFrom<TContract extends MongoContract, Shape extends DocShape, Nested extends Record<string, DocField>> = <RootName extends keyof TContract['roots'] & string>(name: RootName) => LookupBuilder<TContract, Shape, Nested, RootName, ModelOf<TContract, RootName>>
+./query-builder: type LookupFrom<TContract extends MongoContract, Shape extends DocShape, Nested extends Record<string, DocField>> = <Collection extends RootCollectionName<TContract>>(collection: Collection & OneRootModel<TContract, Collection>) => LookupBuilder<TContract, Shape, Nested, Collection, ModelOf<TContract, Collection>>
 ./query-builder: type ModelNestedShape<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>> = { readonly [K in keyof MongoModelsMap<TContract>[ModelName]['fields'] & string as OwnStoredNameOf<TContract, ModelName, K>]: TranslateField<TContract, MongoModelsMap<TContract>[ModelName]['fields'][K], never>; }
-./query-builder: type ModelOf<TContract extends MongoContract, RootName extends keyof TContract['roots'] & string> = RootModelName<TContract, RootName>
+./query-builder: type ModelOf<TContract extends MongoContract, Collection extends RootCollectionName<TContract>> = CollectionRootModelName<TContract, Collection>
 ./query-builder: type ModelToDocShape<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>> = { [K in keyof MongoModelsMap<TContract>[ModelName]['fields'] & string as OwnStoredNameOf<TContract, ModelName, K>]: { readonly codecId: ExtractCodecId<MongoModelsMap<TContract>[ModelName]['fields'][K]>; readonly nullable: MongoModelsMap<TContract>[ModelName]['fields'][K]['nullable']; }; } & ModelOriginBranded<ModelName>
 ./query-builder: type NestedDocShape = Record<string, DocField>
 ./query-builder: type NullableDocField = { readonly codecId: string; readonly nullable: true; }
@@ -3269,6 +3283,7 @@
 ./runtime: interface MongoRuntime, required method execute(plan: MongoQueryPlan, options?: RuntimeExecuteOptions): Promise<RuntimeStatementStats>
 ./runtime: interface MongoRuntime, required method prepare<D extends MongoDeclaration<CT>, Row, Command extends AnyMongoCommand, CT extends MongoCodecTypesBase = MongoCodecTypesBase>(declaration: D, callback: (placeholders: MongoPlaceholders<D>) => MongoQueryPlan<Row, Command>): Promise<MongoPreparedFor<MongoParamsFromDeclaration<D, CT>, Row, Command>>
 ./runtime: interface MongoRuntime, required method query<Row>(plan: MongoQueryPlan<Row>, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>
+./runtime: interface MongoRuntime, required method transaction<R>(fn: (tx: MongoRuntimeTransactionContext) => PromiseLike<R>): Promise<R>
 ./runtime: interface MongoRuntimeAdapterDescriptor<TTargetId extends string = 'mongo', TAdapterInstance extends RuntimeAdapterInstance<'mongo', TTargetId> = MongoRuntimeAdapterInstance<TTargetId>> extends RuntimeAdapterDescriptor<'mongo', TTargetId, TAdapterInstance>, MongoStaticContributions
 ./runtime: interface MongoRuntimeAdapterInstance<TTargetId extends string = 'mongo'> extends RuntimeAdapterInstance<'mongo', TTargetId>, MongoAdapter
 ./runtime: interface MongoRuntimeExtensionDescriptor, required method create(): MongoRuntimeExtensionInstance<TTargetId>
@@ -3284,6 +3299,10 @@
 ./runtime: interface MongoRuntimeParamRefMutator, required method currentDraft(): MongoLoweredDraft
 ./runtime: interface MongoRuntimeParamRefMutator<TCodecMap extends Record<string, unknown> = Record<string, unknown>> extends MongoParamRefMutator<TCodecMap>
 ./runtime: interface MongoRuntimeTargetDescriptor<TTargetId extends string = 'mongo', TTargetInstance extends RuntimeTargetInstance<'mongo', TTargetId> = RuntimeTargetInstance<'mongo', TTargetId>> extends RuntimeTargetDescriptor<'mongo', TTargetId, TTargetInstance>, MongoStaticContributions
+./runtime: interface MongoRuntimeTransactionContext extends MongoQueryExecutor
+./runtime: interface MongoRuntimeTransactionContext, readonly required property invalidated: boolean
+./runtime: interface MongoRuntimeTransactionContext, required method execute(plan: MongoQueryPlan, options?: RuntimeExecuteOptions): Promise<RuntimeStatementStats>
+./runtime: interface MongoRuntimeTransactionContext, required method query<Row>(plan: MongoQueryPlan<Row>, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>
 ./runtime: interface MongoStaticContributions extends Pick<MutationDefaultGeneratorContributor, 'mutationDefaultGenerators'>
 ./runtime: type MongoDeclaration<CT = MongoCodecTypesBase> = Readonly<Record<string, MongoParamSpec<CT>>>
 ./runtime: type MongoExecutionStackWithDriver<TTargetId extends string = 'mongo'> = MongoExecutionStack<TTargetId> & { readonly driver: RuntimeDriverDescriptor<'mongo', TTargetId, unknown, MongoRuntimeDriverInstance<TTargetId>>; }

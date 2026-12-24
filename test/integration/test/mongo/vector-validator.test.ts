@@ -27,7 +27,7 @@ it(
         validationAction: validator.validationAction,
       });
 
-      const created = await mongo({ contract, mongoClient: client, dbName }).orm.items.create({
+      const created = await mongo({ contract, mongoClient: client, dbName }).orm.Item.create({
         embedding: [0.5, 1, 2.25],
       });
 

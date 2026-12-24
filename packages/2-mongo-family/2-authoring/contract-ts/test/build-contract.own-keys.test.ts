@@ -221,6 +221,25 @@ describe('Mongo contract names every object has as a property', () => {
     ]);
   });
 
+  it('refuses an embed relation whose own name upsert reserves, unless it is stored under another', () => {
+    const relationName = '_prisma_upsert_inserting';
+    const models = (mapping: Pick<ModelNode, 'storageRelations'>): ModelNode[] => [
+      {
+        ...stored('User', 'users'),
+        ...mapping,
+        relations: [{ relationName, toModel: 'Address', cardinality: '1:1', nullable: false }],
+      },
+      { modelName: 'Address', owner: 'User', fields: [street] },
+    ];
+    const refused = build({ models: models({}) });
+    expect(refused.ok ? [] : refused.failure.refusals).toMatchObject([
+      { kind: 'storedNameUnsupported', key: { kind: 'relation', relation: relationName } },
+    ]);
+    expect(
+      build({ models: models({ storageRelations: { [relationName]: { field: 'address' } } }) }).ok,
+    ).toBe(true);
+  });
+
   it('gives a collection named constructor no validator when the definition writes none', () => {
     const contract = contractOf({
       models: [stored('constructor', 'constructor')],

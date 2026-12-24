@@ -29,7 +29,7 @@ describe('a mongo client with no database', () => {
   it('builds a plan from its query builder without creating a driver', () => {
     const db = mongo({ contract });
 
-    const plan = db.query.from('accounts').sort({ email: 1 }).build();
+    const plan = db.mql.from('accounts').sort({ email: 1 }).build();
 
     expect(plan.collection).toBe('accounts');
     expect(createDriver).not.toHaveBeenCalled();
@@ -44,10 +44,11 @@ describe('a mongo client given a URL', () => {
       connect,
       execute: vi.fn(),
       run: vi.fn(),
+      beginTransaction: vi.fn(),
       close: async () => undefined,
     });
     const db = mongo({ contract, url: 'mongodb://localhost:27017/app' });
-    db.query.from('accounts').build();
+    db.mql.from('accounts').build();
 
     expect(createDriver).not.toHaveBeenCalled();
 
@@ -74,6 +75,7 @@ describe('a mongo client whose runtime cannot be built', () => {
       connect,
       execute: vi.fn(),
       run: vi.fn(),
+      beginTransaction: vi.fn(),
       close: async () => undefined,
     }));
     const db = mongo({ contract, url: 'mongodb://localhost:27017/app', middleware: [otherTarget] });

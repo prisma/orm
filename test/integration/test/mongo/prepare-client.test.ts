@@ -62,7 +62,7 @@ describe('db.prepare through mongo()', { timeout: timeouts.spinUpMongoMemoryServ
     const byStatus = await db.prepare(
       { status: 'mongo/string@1', skip: 'mongo/int32@1', take: 'mongo/int32@1' },
       (p) =>
-        db.query
+        db.mql
           .from('accounts')
           .match((f) => f.status.eq(p.status))
           .sort({ email: 1 })
@@ -85,7 +85,7 @@ describe('db.prepare through mongo()', { timeout: timeouts.spinUpMongoMemoryServ
   it('executes a prepared query-builder update against db.runtime()', async () => {
     const db = mongo({ contract, mongoClient: client, dbName });
     const promote = await db.prepare({ from: 'mongo/string@1', to: 'mongo/string@1' }, (p) =>
-      db.query
+      db.mql
         .from('accounts')
         .match((f) => f.status.eq(p.from))
         .updateMany((f) => [f.status.set(p.to)]),
@@ -106,7 +106,7 @@ describe('db.prepare through mongo()', { timeout: timeouts.spinUpMongoMemoryServ
     const placeholder = new MongoPreparedParamRef('data', 'mongo/json@1', false);
 
     await expect(
-      db.orm.events.create({ data: placeholder as unknown as Record<string, never> }),
+      db.orm.Event.create({ data: placeholder as unknown as Record<string, never> }),
     ).rejects.toMatchObject({ code: 'ORM.ARGUMENT_INVALID', meta: { name: 'data' } });
     expect(await client.db(dbName).collection('events').countDocuments()).toBe(0);
     await db.close();

@@ -134,7 +134,7 @@ During the transition Prisma 6 keeps owning the database: Prisma 6's `db push` c
 Code that moves from the Prisma 6 client to the Prisma 8 client reads the same documents with these differences:
 
 - **The id is `_id`.** `id String @id @default(auto()) @map("_id") @db.ObjectId` is the field `_id` in Prisma 8 (a hex string, as in Prisma 6), not `id`.
-- **Models are reached by collection name.** `model User { @@map("users") }` is `db.orm.users`, where Prisma 6 has `prisma.user`.
+- **Models are reached by their name, with its capital letter.** `model User { @@map("users") }` is `db.orm.User`, where Prisma 6 has `prisma.user`.
 - **Enum values are the stored values.** A member with `@map` is read and written as its stored value: `ADMIN @map("admin")` is `'admin'` in Prisma 8, where the Prisma 6 client exposes `'ADMIN'`.
 - **Optional fields.** An optional field is typed `T | null`. Prisma 6 leaves an unset optional field out of the document, so a document it wrote can read with the field absent rather than `null`; test for it with `== null`, which covers both.
 - **`Bytes` is a `Uint8Array`**, as in Prisma 6. Write a `Uint8Array`, not a driver `Binary`.
@@ -199,6 +199,8 @@ Exports: `BigNumber`, `Binary`, `Decimal128`, `Long`, `MongoClient`, `ObjectId`,
 
 The default export is `mongo({ contract, ... })`, a lazy MongoDB client. It builds an execution stack from the MongoDB target, adapter and runtime driver descriptor (`@internal/driver-mongo/runtime`), as `postgres()` does. On the first query or `connect()` it creates the driver with `stack.driver.create()` and connects it to the binding resolved from `url`, `uri` + `dbName`, `mongoClient` + `dbName` or `binding`. `close()` closes the driver: a `MongoClient` the driver created from a URL is closed, and a `mongoClient` the caller passed stays open.
 
+The client goes by model name in `db.orm` (`db.orm.User`) and by collection name in `db.mql` and `db.raw` (`db.mql.from('users')`). `db.mql` and `db.raw` build plans. `db.query(plan)` runs one and returns its rows; `db.execute(plan)` runs an update or delete and returns `{ affectedRows }`, the number of documents it matched, plus one it inserted with `upsert: true`, or deleted.
+
 Options besides the binding:
 
 - `extensions`: the runtime descriptors of the extension packs the contract was built with, as `postgres()` takes them. Their codecs encode and decode the fields that use them. A contract that requires a pack missing from `extensions` fails the factory call with `RUNTIME.MISSING_EXTENSION_PACK`. `mongoStatic()` takes the same option.
@@ -210,7 +212,9 @@ Options besides the binding:
 
   Without `log`, the runtime logs to the console: errors to `console.error` and warnings to `console.warn`, which in Node write to standard error, info events to `console.info`, and debug events nowhere. To silence it, pass `log: { info() {}, warn() {}, error() {} }`.
 
-`db.prepare(declaration, callback)` builds a prepared statement: the callback runs once with one placeholder per declared parameter and returns a query-builder plan or an ORM read (`db.orm.users.where({ email: p.email }).prepared.first()`), whose plan is lowered once. It opens no connection, so a client with no binding can prepare; a closed client rejects with `DRIVER.NOT_CONNECTED`. Run the handle against the runtime: `await ps.query(await db.runtime(), params).toArray()`, or `ps.execute(...)` for an update or delete. A prepared ORM read's `query` returns what the ad-hoc read returns: a row stream for `.prepared.all()`, a promise for `.prepared.first()` and `.prepared.firstOrThrow()`. Declarations are checked against the contract's codec ids. See [ADR 318](../../../../docs/architecture%20docs/adrs/ADR%20318%20-%20MongoDB%20prepared%20statements.md).
+`db.prepare(declaration, callback)` builds a prepared statement: the callback runs once with one placeholder per declared parameter and returns a query-builder plan or an ORM read (`db.orm.User.where({ email: p.email }).prepared.first()`), whose plan is lowered once. It opens no connection, so a client with no binding can prepare; a closed client rejects with `DRIVER.NOT_CONNECTED`. Run the handle against the runtime, not against `db`: `await ps.query(await db.runtime(), params).toArray()`, or `ps.execute(...)` for an update or delete. A prepared ORM read's `query` returns what the ad-hoc read returns: a row stream for `.prepared.all()`, a promise for `.prepared.first()` and `.prepared.firstOrThrow()`. Declarations are checked against the contract's codec ids. See [ADR 318](../../../../docs/architecture%20docs/adrs/ADR%20318%20-%20MongoDB%20prepared%20statements.md).
+
+`db.transaction(async (tx) => …)` runs the callback in a transaction: what it sends on `tx` is stored when it returns, and nothing is stored when it throws. `tx` is a `MongoTransactionContext<Contract>` with the client's `orm`, `mql`, `raw`, `enums`, `prepare`, `query` and `execute`; a prepared handle runs in the transaction when it is given `tx`. The callback runs once, and transactions cannot be nested. It needs a replica set or a sharded cluster. `close()` waits for open transactions. See [ADR 357](../../../../docs/architecture%20docs/adrs/ADR%20357%20-%20A%20MongoDB%20transaction%20has%20one%20level%2C%20runs%20once%20and%20ends%20at%20its%20first%20failed%20statement.md), which also has a loop that runs a transaction again when that can help.
 
 #### Writing a MongoDB extension
 
@@ -256,7 +260,7 @@ export const shoutRuntime: MongoRuntimeExtensionDescriptor<'mongo'> = {
 - `__codecTypes`: a type-only field that gives each codec id its TypeScript input and output types, so fields that use the codec are typed in the contract and in `db.orm` results.
 - The pack goes in `defineContract({ extensions: { shout: shoutPack } })`, and the runtime descriptor in `mongo({ extensions: [shoutRuntime] })` and `mongoStatic({ extensions: [shoutRuntime] })`. The control descriptor for `extensions` in `prisma.config.ts` spreads the same metadata and adds `create()`, as the runtime descriptor does.
 
-Also exports the `MongoBinding`, `MongoBindingInput`, `MongoClient`, `MongoOptions` and `MongoTargetId` types.
+Also exports the `MongoBinding`, `MongoBindingInput`, `MongoClient`, `MongoOptions`, `MongoQueryMembers`, `MongoTargetId` and `MongoTransactionContext` types.
 
 ### `@internal/mongo/migration`
 

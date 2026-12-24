@@ -77,8 +77,8 @@ describe('mongo contract builder', () => {
       target: 'mongo',
     });
     expect(contract.roots).toEqual({
-      users: crossRef('User'),
-      posts: crossRef('Post'),
+      User: crossRef('User'),
+      Post: crossRef('Post'),
     });
     expect(contract.storage.namespaces[UNBOUND_NAMESPACE_ID]!.entries['collection']).toEqual({
       users: {
@@ -327,7 +327,7 @@ describe('mongo contract builder', () => {
     });
 
     expect(contract.roots).toEqual({
-      tasks: crossRef('Task'),
+      Task: crossRef('Task'),
     });
     const taskProperties = {
       _id: { bsonType: 'objectId' },

@@ -24,7 +24,7 @@ describe('ports/prisma/functional/composites/list/upsert-create', () => {
     () =>
       withComposites(async ({ db }) => {
         const id = new ObjectId().toHexString();
-        const comment = await db.comment_required_list.where({ id }).upsert({
+        const comment = await db.CommentRequiredList.where({ id }).upsert({
           update: {},
           create: {
             id,
@@ -57,7 +57,7 @@ describe('ports/prisma/functional/composites/list/upsert-create', () => {
     () =>
       withComposites(async ({ db }) => {
         const id = new ObjectId().toHexString();
-        const promise = db.comment_required_list.where({ id }).upsert({
+        const promise = db.CommentRequiredList.where({ id }).upsert({
           update: {},
           create: {
             country: 'France',
@@ -75,7 +75,7 @@ describe('ports/prisma/functional/composites/list/upsert-create', () => {
     () =>
       withComposites(async ({ db }) => {
         const id = new ObjectId().toHexString();
-        const comment = await db.comment_required_list.where({ id }).upsert({
+        const comment = await db.CommentRequiredList.where({ id }).upsert({
           update: {},
           create: {
             id,

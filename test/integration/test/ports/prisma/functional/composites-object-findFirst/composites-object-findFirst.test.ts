@@ -34,7 +34,7 @@ describe('ports/prisma/functional/composites/object/findFirst', () => {
     () =>
       withComposites(async ({ db }) => {
         const id = new ObjectId().toHexString();
-        await db.comments_required.create({
+        await db.CommentRequired.create({
           id,
           country: null,
           content: {
@@ -43,7 +43,7 @@ describe('ports/prisma/functional/composites/object/findFirst', () => {
           },
         });
 
-        const comment = await db.comments_required.where({ id }).first();
+        const comment = await db.CommentRequired.where({ id }).first();
 
         expect(comment).toEqual({
           id,

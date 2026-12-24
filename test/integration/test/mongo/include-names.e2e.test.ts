@@ -121,10 +121,10 @@ describe('include() of a relation whose name a stored field has', () => {
     'returns the field and the relation, with and without select, whichever fields clash',
     () =>
       withPosts(async ({ db }) => {
-        const posts = db.posts.orderBy({ id: 1 });
+        const posts = db.Post.orderBy({ id: 1 });
         expect({
           toOne: await posts.include('author').all().toArray(),
-          toMany: await db.users.orderBy({ id: 1 }).include('posts').all().toArray(),
+          toMany: await db.User.orderBy({ id: 1 }).include('posts').all().toArray(),
           selected: await posts.select('title', 'authorId').include('author').all().toArray(),
           notSelected: await posts.select('title').include('author').all().toArray(),
           twoIncludesOneWithoutRelated: await posts
@@ -175,8 +175,7 @@ describe('include() of a relation whose name a stored field has', () => {
       withPosts(async ({ db }) => {
         const titles = async (direction: 1 | -1) =>
           (
-            await db.posts
-              .select('title')
+            await db.Post.select('title')
               .orderBy({ editorId: direction })
               .include('editor')
               .all()
@@ -222,7 +221,7 @@ describe('include() of a relation whose name a stored field has', () => {
           { ...task, owner: 'owner-1', tester: bob },
           { ...orphan, owner: 'owner-2', tester: null },
         ];
-        const tasks = db.tasks.orderBy({ id: 1 });
+        const tasks = db.Task.orderBy({ id: 1 });
         const bugs = tasks.variant('bug');
         expect({
           ownerFromBase: await tasks.include('owner').all().toArray(),

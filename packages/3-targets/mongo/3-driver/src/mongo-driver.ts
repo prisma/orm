@@ -1,55 +1,24 @@
-import type { MongoQueryable } from '@internal/mongo-lowering';
+import type { MongoQueryable, MongoTransaction } from '@internal/mongo-lowering';
 import type {
-  AggregateWireCommand,
   AnyMongoDdlWireCommand,
-  AnyMongoDmlWireCommand,
   CollModWireCommand,
   CreateCollectionWireCommand,
   CreateIndexWireCommand,
-  DeleteManyResult,
-  DeleteManyWireCommand,
-  DeleteOneResult,
-  DeleteOneWireCommand,
   DropCollectionWireCommand,
   DropIndexWireCommand,
-  FindOneAndDeleteWireCommand,
-  FindOneAndUpdateWireCommand,
-  InsertManyResult,
-  InsertManyWireCommand,
-  InsertOneResult,
-  InsertOneWireCommand,
   RenameCollectionWireCommand,
-  UpdateManyResult,
-  UpdateManyWireCommand,
-  UpdateOneResult,
-  UpdateOneWireCommand,
 } from '@internal/mongo-wire';
-import { ifDefined } from '@internal/utils/defined';
 import { assertNever } from '@internal/utils/invariant-error';
-import { BSON, type Db, type Document, MongoClient } from 'mongodb';
+import { type AbstractCursor, type Db, type Document, MongoClient } from 'mongodb';
 import { DRIVER_INFO } from './core/driver-info';
+import { MongoDmlQueryable, type SessionOption, unreachableKind } from './core/mongo-dml-queryable';
+import { MongoTransactionImpl } from './core/mongo-transaction';
 
-/* v8 ignore start */
-function unreachableKind(value: never): string {
-  const candidate: unknown = value;
-  if (
-    typeof candidate === 'object' &&
-    candidate !== null &&
-    'kind' in candidate &&
-    typeof candidate.kind === 'string'
-  ) {
-    return candidate.kind;
-  }
-  return 'unknown';
-}
-/* v8 ignore stop */
-
-export class MongoDriverImpl implements MongoQueryable {
-  protected readonly db: Db;
+export class MongoDriverImpl extends MongoDmlQueryable implements MongoQueryable {
   protected readonly client: MongoClient | undefined;
 
   protected constructor(db: Db, client: MongoClient | undefined) {
-    this.db = db;
+    super(db);
     this.client = client;
   }
 
@@ -68,33 +37,22 @@ export class MongoDriverImpl implements MongoQueryable {
     return new MongoDriverImpl(db, undefined);
   }
 
-  execute<Row = Record<string, unknown>>(wireCommand: AnyMongoDmlWireCommand): AsyncIterable<Row> {
-    switch (wireCommand.kind) {
-      case 'insertOne':
-        return this.executeInsertOneCommand(wireCommand) as AsyncIterable<Row>;
-      case 'updateOne':
-        return this.executeUpdateOneCommand(wireCommand) as AsyncIterable<Row>;
-      case 'insertMany':
-        return this.executeInsertManyCommand(wireCommand) as AsyncIterable<Row>;
-      case 'updateMany':
-        return this.executeUpdateManyCommand(wireCommand) as AsyncIterable<Row>;
-      case 'deleteOne':
-        return this.executeDeleteOneCommand(wireCommand) as AsyncIterable<Row>;
-      case 'deleteMany':
-        return this.executeDeleteManyCommand(wireCommand) as AsyncIterable<Row>;
-      case 'findOneAndUpdate':
-        return this.executeFindOneAndUpdateCommand(wireCommand) as AsyncIterable<Row>;
-      case 'findOneAndDelete':
-        return this.executeFindOneAndDeleteCommand(wireCommand) as AsyncIterable<Row>;
-      case 'aggregate':
-        return this.executeAggregateCommand<Row>(wireCommand);
-      // v8 ignore next 4
-      default:
-        return assertNever(
-          wireCommand,
-          `Unknown wire command kind: ${unreachableKind(wireCommand)}`,
-        );
-    }
+  beginTransaction(): Promise<MongoTransaction> {
+    return MongoTransactionImpl.begin(this.db);
+  }
+
+  protected override send<T>(
+    _documents: readonly Document[],
+    request: (options: SessionOption) => Promise<T>,
+  ): Promise<T> {
+    return request({});
+  }
+
+  protected override stream(
+    _documents: readonly Document[],
+    open: (options: SessionOption) => AbstractCursor<Document>,
+  ): AsyncIterable<Document> {
+    return open({});
   }
 
   async run(wireCommand: AnyMongoDdlWireCommand): Promise<void> {
@@ -122,120 +80,6 @@ export class MongoDriverImpl implements MongoQueryable {
 
   async close(): Promise<void> {
     await this.client?.close();
-  }
-
-  protected async *executeInsertOneCommand(
-    cmd: InsertOneWireCommand,
-  ): AsyncIterable<InsertOneResult> {
-    const collection = this.db.collection(cmd.collection);
-    const result = await collection.insertOne(cmd.document);
-    yield {
-      insertedId: result.insertedId,
-      document: this.asRead({ _id: result.insertedId, ...cmd.document }),
-    };
-  }
-
-  /**
-   * The server stores an inserted document as the driver wrote it, apart from moving `_id` first, so writing it to BSON and reading it back with the client's options gives what a read returns, without a query.
-   */
-  protected asRead(document: Document): Document {
-    const { raw: _raw, ...options } = this.db.bsonOptions;
-    return BSON.deserialize(BSON.serialize(document, options), options);
-  }
-
-  protected async *executeUpdateOneCommand(
-    cmd: UpdateOneWireCommand,
-  ): AsyncIterable<UpdateOneResult> {
-    const collection = this.db.collection(cmd.collection);
-    const result = await collection.updateOne(cmd.filter, cmd.update, { upsert: cmd.upsert });
-    yield {
-      matchedCount: result.matchedCount,
-      modifiedCount: result.modifiedCount,
-      upsertedCount: result.upsertedCount,
-      upsertedId: result.upsertedId ?? undefined,
-    };
-  }
-
-  protected async *executeInsertManyCommand(
-    cmd: InsertManyWireCommand,
-  ): AsyncIterable<InsertManyResult> {
-    const collection = this.db.collection(cmd.collection);
-    const result = await collection.insertMany(cmd.documents as Record<string, unknown>[]);
-    const insertedIds = Object.values(result.insertedIds);
-    yield {
-      insertedIds,
-      insertedCount: result.insertedCount,
-      documents: cmd.documents.map((document, index) =>
-        this.asRead({ _id: insertedIds[index], ...document }),
-      ),
-    };
-  }
-
-  protected async *executeUpdateManyCommand(
-    cmd: UpdateManyWireCommand,
-  ): AsyncIterable<UpdateManyResult> {
-    const collection = this.db.collection(cmd.collection);
-    const result = await collection.updateMany(cmd.filter, cmd.update, {
-      upsert: cmd.upsert,
-      ...(cmd.bypassDocumentValidation ? { bypassDocumentValidation: true } : {}),
-    });
-    yield {
-      matchedCount: result.matchedCount,
-      modifiedCount: result.modifiedCount,
-      upsertedCount: result.upsertedCount,
-      upsertedId: result.upsertedId ?? undefined,
-    };
-  }
-
-  protected async *executeDeleteOneCommand(
-    cmd: DeleteOneWireCommand,
-  ): AsyncIterable<DeleteOneResult> {
-    const collection = this.db.collection(cmd.collection);
-    const result = await collection.deleteOne(cmd.filter);
-    yield { deletedCount: result.deletedCount };
-  }
-
-  protected async *executeDeleteManyCommand(
-    cmd: DeleteManyWireCommand,
-  ): AsyncIterable<DeleteManyResult> {
-    const collection = this.db.collection(cmd.collection);
-    const result = await collection.deleteMany(cmd.filter, ifDefined('collation', cmd.collation));
-    yield { deletedCount: result.deletedCount };
-  }
-
-  protected async *executeFindOneAndUpdateCommand(
-    cmd: FindOneAndUpdateWireCommand,
-  ): AsyncIterable<Record<string, unknown>> {
-    const collection = this.db.collection(cmd.collection);
-    const result = await collection.findOneAndUpdate(cmd.filter, cmd.update, {
-      upsert: cmd.upsert,
-      ...(cmd.returnDocument != null ? { returnDocument: cmd.returnDocument } : {}),
-      ...(cmd.sort != null ? { sort: cmd.sort } : {}),
-    });
-    if (result) {
-      yield result as Record<string, unknown>;
-    }
-  }
-
-  protected async *executeFindOneAndDeleteCommand(
-    cmd: FindOneAndDeleteWireCommand,
-  ): AsyncIterable<Record<string, unknown>> {
-    const collection = this.db.collection(cmd.collection);
-    const result = await collection.findOneAndDelete(cmd.filter, {
-      ...(cmd.sort != null ? { sort: cmd.sort } : {}),
-    });
-    if (result) {
-      yield result as Record<string, unknown>;
-    }
-  }
-
-  protected async *executeAggregateCommand<Row>(cmd: AggregateWireCommand): AsyncIterable<Row> {
-    const collection = this.db.collection(cmd.collection);
-    const cursor = collection.aggregate(cmd.pipeline as Record<string, unknown>[], {
-      ...(cmd.bypassDocumentValidation ? { bypassDocumentValidation: true } : {}),
-      ...ifDefined('collation', cmd.collation),
-    });
-    yield* cursor as AsyncIterable<Row>;
   }
 
   protected async executeCreateCollectionCommand(cmd: CreateCollectionWireCommand): Promise<void> {

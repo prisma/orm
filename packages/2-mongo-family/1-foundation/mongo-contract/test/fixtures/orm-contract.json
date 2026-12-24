@@ -3,11 +3,11 @@
   "targetFamily": "mongo",
   "storageHash": "fixture-hash",
   "roots": {
-    "tasks": {
+    "Task": {
       "model": "Task",
       "namespace": "unbound"
     },
-    "users": {
+    "User": {
       "model": "User",
       "namespace": "unbound"
     }

@@ -47,8 +47,8 @@ function withComposites(fn: Parameters<typeof withMongoPort<Contract>>[1]) {
 }
 
 async function seed(db: Parameters<Parameters<typeof withComposites>[0]>[0]['db']) {
-  await db.comments_required.create({ id: id1, country: null, content: contentA });
-  await db.comments_required.create({ id: id2, country: 'France', content: contentB });
+  await db.CommentRequired.create({ id: id1, country: null, content: contentA });
+  await db.CommentRequired.create({ id: id2, country: 'France', content: contentB });
 }
 
 describe('ports/prisma/functional/composites/object/findMany', () => {
@@ -58,7 +58,7 @@ describe('ports/prisma/functional/composites/object/findMany', () => {
       withComposites(async ({ db }) => {
         await seed(db);
 
-        const comments = await db.comments_required.where({ id: id1 }).all();
+        const comments = await db.CommentRequired.where({ id: id1 }).all();
 
         expect(comments).toEqual([
           {
@@ -77,7 +77,7 @@ describe('ports/prisma/functional/composites/object/findMany', () => {
       withComposites(async ({ db }) => {
         await seed(db);
 
-        const comments = await db.comments_required.where({ content: contentA }).all();
+        const comments = await db.CommentRequired.where({ content: contentA }).all();
 
         expect(comments).toEqual([
           {
