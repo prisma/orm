@@ -13,6 +13,7 @@ Merge policy: nothing merges before the product manager and the MongoDB GA coord
 | 5 | Collection type | The class, its type state and row, writes that need a filter, and `/orm` becomes `/orm-client` | 5 | ADR 175, ADR 265, MongoDB Family, glossary | Not started |
 | 6 | Custom classes | The `collections` option | 5 | README, skill | Not started |
 | 7 | Value types | Embedded documents and unions are typed in `where`; updates and variant creates take input types | 6 | Skill, user promise | Not started |
+| 8 | Writes inside the filter | `create`, `createAll`, `createAndCount` and `upsert` through a filtered collection no longer store a document the filter does not find | To be written | MongoDB Family, ADR 259, skill | Design first |
 
 One slice is built at a time, because the machine is shared. The next starts while the previous one is in review. Slices 5 to 7 follow each other because they change the same signatures. Slice 2 edits every call in the docs and examples, so it starts from the upsert branch once that is in review, and nothing else is built beside it.
 
@@ -26,7 +27,13 @@ One slice is built at a time, because the machine is shared. The next starts whi
 
 It lands before slice 4, so until then the skill and the error for a prepared handle given `db` say `await db.runtime()`, and `db.query` connects as the ORM does today. Its manual QA takes a project emitted by 8.0.1-ea.0 through the upgrade: run on the old `contract.json`, emit, `migration plan` finds nothing to do, `db verify` passes.
 
+It also finishes two tickets whose defect is gone, as a type probe on 2026-12-24 showed. TML-2400: `from()` already refuses an unknown name on emitted and TypeScript contracts, so the README and the test comment that deny it are corrected, and the test contract that hid it is typed like an emitted one. TML-2633: `test/integration/test/mongo-runtime/query-builder.test.ts` and `test/integration/test/mongo/fixtures/contract.ts` move to the package's own `defineContract`.
+
 **Collection type** builds a subclass directly to prove at run time that it survives the chain, because registration comes a slice later.
+
+**Value types** also closes TML-3573, with type tests for a contract that is not emitted.
+
+**Writes inside the filter** came out of the review of slice 1. `where({ tenantId: 7 }).create({ tenantId: 9 })` stores a document of tenant 9: MongoDB's `create` methods ignore the filter, and `upsert` lets `create` contradict it. ADR 259 says that such a call writes only rows inside the filter, and the SQL client checks that in a transaction. MongoDB cannot count on having transactions, so the design has to say which filters can be checked without one, and what happens with the others. A field that holds a list needs care: `where({ tags: 'x' })` finds a document whose `tags` are `['x', 'y']`. Refusing more calls after GA would break code, so this lands before it.
 
 **Releases.** `main` can be released after any slice, so each is complete: code, docs, skill and upgrade instructions. Holding a release for MongoDB would hold back PostgreSQL fixes. No line of a user's code should change twice for the same reason, which gives two rules:
 
