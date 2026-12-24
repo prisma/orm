@@ -45,6 +45,8 @@ Each error names the relation. Find out what the documents hold under it, then c
 
 List each new value object under `valueObjects` in the contract. If the relation had an entry in `storageRelations`, remove the entry and give the new field that stored name: `.mongo({ field: '<stored name>' })`. Keep the value object fields `.optional()`, because documents written without the embedded data do not have them.
 
+Queries read a value object differently. The ORM client returns the fields of an embedded model as the MongoDB driver gives them, such as an `ObjectId` object, and those of a value object as the types the contract declares, such as an id as a string. Update code that uses these values. Inside a value object that contains itself, the nested levels are still returned as the driver gives them.
+
 A value object or a renamed relation changes the collection's validator, so plan and apply a migration: `prisma migration plan`, then `prisma db migrate`, or `prisma db update`. The new validator also checks the fields of a nested object that the old one accepted as any object. If existing documents do not fit, the migration stops before it changes the validator and says which ones.
 
 ### A contract source of your own
