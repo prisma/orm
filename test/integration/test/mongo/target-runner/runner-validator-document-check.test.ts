@@ -14,6 +14,7 @@ import { type Db, MongoClient, ObjectId } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createPrismaCollections } from '../prisma-collections';
+import { nextRunText } from './runner-users-fixtures';
 
 const controlAdapter = new MongoControlAdapterImpl();
 const policy: MigrationOperationPolicy = {
@@ -255,13 +256,13 @@ describe('MongoMigrationRunner, a validator change that checks the documents fir
       }
       const query = `db.getCollection("users").find(${JSON.stringify({ $nor: [{ $jsonSchema: schemaWithPlan }] })})`;
       expect(fromMigration.failure.why).toBe(
-        `This validator change makes "plan" required. It has _id ObjectId("64b7f0c2a1b2c3d4e5f60718"). That document has no "plan". Find them all with ${query} in mongosh. ${NO_VALIDATOR_IN_MIGRATION} ${CHECK_DOCUMENTS_FALSE} This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. The failed apply changed nothing.`,
+        `This validator change makes "plan" required. It has _id ObjectId("64b7f0c2a1b2c3d4e5f60718"). That document has no "plan". Find them all with ${query} in mongosh. ${NO_VALIDATOR_IN_MIGRATION} ${CHECK_DOCUMENTS_FALSE} This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. ${nextRunText('20261201T0000_plan')} The failed apply changed nothing.`,
       );
       if (fromExtension.ok) {
         throw new Error('Expected the validator change to stop at its document check');
       }
       expect(fromExtension.failure.why).toBe(
-        `This validator change makes "plan" required. It has _id ObjectId("64b7f0c2a1b2c3d4e5f60718"). That document has no "plan". Find them all with ${query} in mongosh. ${NO_VALIDATOR_BY_HAND} This migration belongs to an extension, so only a new version of the extension can change its operations. This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. The failed apply changed nothing.`,
+        `This validator change makes "plan" required. It has _id ObjectId("64b7f0c2a1b2c3d4e5f60718"). That document has no "plan". Find them all with ${query} in mongosh. ${NO_VALIDATOR_BY_HAND} This migration belongs to an extension, so only a new version of the extension can change its operations. This operation did not change the validator. Once the documents are fixed, run the command again; operations that already ran are skipped. ${nextRunText('20261201T0000_plan', { extension: true })} The failed apply changed nothing.`,
       );
     },
     timeouts.spinUpMongoMemoryServer,

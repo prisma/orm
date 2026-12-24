@@ -141,7 +141,7 @@ export function recordedMigrationsText(
   const collections = collectionsWithNewValidator(
     applied.flatMap(({ start, end }) => operations.slice(start, end)),
   );
-  if (collections.length > 0) {
+  if (collections.length > 0 && concurrentChange !== 'signature') {
     sentences.push(
       `MongoDB now refuses writes to ${collections.length === 1 ? 'collection' : 'collections'} ${joinedList(collections)} that do not fit the new validator, also from a version of the application that still runs.`,
     );
