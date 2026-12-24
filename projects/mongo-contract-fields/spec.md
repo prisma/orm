@@ -137,17 +137,20 @@ The commands print no new line. A family can hand the CLI only the path of a fin
 
 The migration has no operations. `migration plan` reports that as it does for value objects on SQLite, and `db migrate` applies it by moving the signature. ADR 309 accepts such migrations because a change the system cannot see is worse.
 
-**The order of a plan** was agreed on 2026-12-24 with the implied-indexes project, which also changes it, and stands in both specs:
+**The order of a plan** was agreed on 2026-12-24 with the implied-indexes project, which also changes it and builds it, and stands in both specs:
 
 1. rename collections, then create new ones;
 2. drop indexes, except a unique index that another one replaces;
-3. rewrite documents, the writes of `[]` and of Prisma 6's literal defaults among them;
-4. create the unique indexes that replace others, then drop those they replace;
-5. create all other indexes;
-6. change validators, after checking the documents, then the other collection options;
-7. drop collections.
+3. create the unique indexes that only gain the filter for optional fields, then drop those they replace;
+4. rewrite documents, the writes of `[]` and of Prisma 6's literal defaults among them;
+5. create the other unique indexes that replace one, then drop those they replace;
+6. create all other indexes;
+7. change validators, after checking the documents, then the other collection options;
+8. drop collections.
 
-A write in step 3 can meet the old unique index. That is safe for the values written here: such an index counts a missing value and `null` as one value, so at most one document needs the write. The implied-indexes project handles the one rewrite that is not safe there, removing an enum value from an optional unique field, which writes a `null` that the old index may already hold.
+An index that only gains the filter holds fewer documents than the one it replaces, so it can be built on any data the old one allowed. It comes before the rewrites because the old index can refuse a write that the new one accepts. A run showed this for a compound index over an optional field and a field that gets its default.
+
+A write in step 4 can still make two documents equal in a unique index that stays: one document lacks `active`, another holds `false`, and the rest of the key is the same. Prisma 6 reads both as `false`, so they are repeated values under the new contract too. The migration stops there, and the error has to name the index and both documents' key.
 
 **How the planner pairs documents of two contracts**
 
@@ -295,7 +298,7 @@ A filter is not a value of a field, so no data type decides its form. It is one 
 13. A model that embeds itself, two models that embed each other, a relation that embeds a model with its own collection, and a variant that embeds a model under a name its base uses are each refused at emit, with the way out. An 8.0.1 file that holds one still loads.
 14. `DateTime` to `Date` on a managed collection: the plan does not pass it off as a change without operations, `--convert` is accepted, and no message says the document check will catch values that do not fit. The same field in an embedded document and in a value object. On a `tolerated` collection the plan warns.
 15. On a managed collection, another program can write the driver's `5` to a `Float` and an `int` to a `BigInt` field, and the ORM reads, filters and sorts them. A `decimal` in either, or a `double` in a `BigInt` field, is refused. No plan reads the wider list as a type change.
-16. Documents written by the real Prisma 6 client before a required field with a literal default existed, or that hold `null` in it, get that literal when the collection gets its first validator. An optional field with a default stays absent, and a missing list with a default gets `[]`. The plan says that filters now find these values.
+16. Documents written by the real Prisma 6 client before a required field with a literal default existed, or that hold `null` in it, get that literal when the collection gets its first validator. An optional field with a default stays absent, and a missing list with a default gets `[]`. The plan says that filters now find these values. When a fill meets a unique index that another document already satisfies, the migration stops with an error that names the index and the repeated key, and running it again after the repair finishes it.
 17. Another program cannot write `garbage`, `09:30` or a time with a final line break to a `Time` field, nor `garbage` to a `Duration`, in a field, a list and a value object. A read refuses the same values. Every form the `Duration` codec reads is accepted. A migration that adds the pattern stops on old documents that do not match, naming the field and how to find them.
 
 ## Failure states

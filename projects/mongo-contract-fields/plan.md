@@ -136,3 +136,4 @@ Move what lasts to `docs/`, close the tickets, delete `projects/mongo-contract-f
 - 2026-12-24: the validator also accepts an `int` for `double` and `long` fields, because the driver writes whole numbers as `int`. A run confirmed that everything downstream copes. The first validator also fills Prisma 6's literal defaults, as a run showed that Prisma 6 does on read.
 - 2026-12-24: `Time` and `Duration` get a pattern in the validator (TML-3821).
 - 2026-12-24: the design was approved with six changes: `null` is filled too, one script finds what stops the move, `tolerated` as the third answer for an `@ignore` field, a read refuses `09:30`, one upgrade text and one order of operations with the implied-indexes project.
+- 2026-12-24: the order of a plan changed once more: a unique index that only gains a filter is replaced before the rewrites, because a run showed that the old one can refuse a fill.
