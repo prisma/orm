@@ -1,8 +1,17 @@
 import { blindCast } from '@internal/utils/casts';
 import { notOk, ok, type Result } from '@internal/utils/result';
-import { Binary, BSONRegExp, Code, type Document, Double, EJSON } from 'bson';
+import {
+  Binary,
+  BSONRegExp,
+  Code,
+  Decimal128,
+  type Document,
+  Double,
+  EJSON,
+  type Int32,
+} from 'bson';
 import { BSON_MAJOR, createdByBsonMajor } from './bson-version';
-import { bsonTypeTag, child, constructorName, isPlainObject } from './bson-walk';
+import { bsonClassTag, bsonTypeTag, child, constructorName, isPlainObject } from './bson-walk';
 
 /** Each key Extended JSON gives a meaning, with what to write in its place in code. */
 const WRITTEN_AS: ReadonlyMap<string, string> = new Map([
@@ -36,6 +45,8 @@ const BSON_CLASSES: ReadonlySet<string> = new Set([
   'MaxKey',
   'BSONSymbol',
 ]);
+
+const INT32 = { min: -(2 ** 31), max: 2 ** 31 - 1 };
 
 const INT64 = { min: -(2n ** 63n), max: 2n ** 63n - 1n };
 
@@ -78,7 +89,7 @@ export interface ExtendedJsonWritten {
   readonly json: unknown;
   /** Whether `json` holds a value in Extended JSON. */
   readonly holdsExtendedJson: boolean;
-  /** The path of the first value that was changed into Extended JSON, if one was. */
+  /** The path of the first value that was changed, into Extended JSON or into a plain number, if one was. */
   readonly converted: string | undefined;
 }
 
@@ -119,6 +130,33 @@ function writeNumber(value: number): object | undefined {
     : { $numberDouble: Object.is(value, -0) ? '-0.0' : String(value) };
 }
 
+/** Whether the driver stores a JavaScript number as a `double`: it stores a whole number that fits in 32 bits as an `int`. */
+function isStoredAsDouble(value: number): boolean {
+  return !(Number.isInteger(value) && value >= INT32.min && value <= INT32.max);
+}
+
+/** Refuses text that BSON does not hold as it is: the driver writes half of a surrogate pair as U+FFFD, so two texts would be one value. */
+function checkText(text: string, path: string): void {
+  if (/\p{Surrogate}/u.test(text)) {
+    refuse(
+      path,
+      `the text ${JSON.stringify(text)}, which has half of a surrogate pair`,
+      'write text that is valid Unicode instead',
+    );
+  }
+}
+
+function checkKey(key: string, path: string): void {
+  checkText(key, path);
+  if (key.includes('\0')) {
+    refuse(
+      path,
+      'a key with a NUL character',
+      'write a key without it, since BSON has no such key',
+    );
+  }
+}
+
 function writeDate(date: Date, path: string): object {
   const time = date.getTime();
   if (Number.isNaN(time)) return refuse(path, 'an invalid date', 'write a valid date instead');
@@ -137,6 +175,7 @@ function writeRegExp(value: RegExp, path: string): unknown {
       'write the expression without it, since only the flags i, m and s mean the same in MongoDB',
     );
   }
+  checkText(value.source, path);
   return bsonJson(() => new BSONRegExp(value.source, value.flags), path);
 }
 
@@ -171,6 +210,24 @@ function writeBsonInstance(value: object, tag: string, path: string, writing: Wr
     );
   }
   switch (tag) {
+    case 'Decimal128': {
+      const text = String(value);
+      const { bytes } = blindCast<Decimal128, 'the tag says which bson class it is'>(value);
+      const same = Decimal128.fromString(text).bytes.every((byte, index) => byte === bytes[index]);
+      return same
+        ? serialized(value, path)
+        : refuse(
+            path,
+            `a Decimal128 whose bytes are not the usual ones for ${text}`,
+            `write new Decimal128("${text}") instead`,
+          );
+    }
+    case 'BSONSymbol':
+      checkText(String(value), path);
+      return serialized(value, path);
+    case 'BSONRegExp':
+      checkText(String(Reflect.get(value, 'pattern')), path);
+      return serialized(value, path);
     case 'Long':
       return writeLong(BigInt.asIntN(64, BigInt(String(value))));
     case 'Binary': {
@@ -179,6 +236,7 @@ function writeBsonInstance(value: object, tag: string, path: string, writing: Wr
     }
     case 'Code': {
       const { code, scope } = blindCast<Code, 'the tag says which bson class it is'>(value);
+      checkText(code, path);
       return scope == null
         ? { $code: code }
         : { $code: code, $scope: write(scope, child(path, '$scope'), writing) };
@@ -186,6 +244,15 @@ function writeBsonInstance(value: object, tag: string, path: string, writing: Wr
     default:
       return serialized(value, path);
   }
+}
+
+/** The JavaScript number that the driver stores exactly as it stores an `Int32` or a `Double`, if there is one, so that one BSON value has one written form. */
+function plainNumberOf(value: object): number | undefined {
+  const tag = bsonClassTag(value);
+  if ((tag !== 'Int32' && tag !== 'Double') || !createdByBsonMajor(value)) return undefined;
+  const number = blindCast<Int32 | Double, 'the tag says which bson class it is'>(value).value;
+  if (tag === 'Int32') return number;
+  return writeNumber(number) === undefined && isStoredAsDouble(number) ? number : undefined;
 }
 
 function writeObject(value: object, path: string, writing: Writing): unknown {
@@ -221,7 +288,10 @@ function writeMembers(value: object, path: string, writing: Writing): unknown {
     );
   } else {
     written = Object.fromEntries(
-      Object.entries(value).map(([key, entry]) => [key, member(key, entry)]),
+      Object.entries(value).map(([key, entry]) => {
+        checkKey(key, child(path, key));
+        return [key, member(key, entry)];
+      }),
     );
   }
   writing.ancestors.delete(value);
@@ -236,6 +306,8 @@ function write(value: unknown, path: string, writing: Writing): unknown {
   };
   switch (typeof value) {
     case 'string':
+      checkText(value, path);
+      return value;
     case 'boolean':
       return value;
     case 'number': {
@@ -260,6 +332,11 @@ function write(value: unknown, path: string, writing: Writing): unknown {
   }
   if (value === null) return value;
   if (Array.isArray(value)) return writeMembers(value, path, writing);
+  const number = plainNumberOf(value);
+  if (number !== undefined) {
+    writing.converted ??= path;
+    return number;
+  }
   if (!isPlainObject(value) || bsonTypeTag(value) !== undefined) {
     return converted(() => writeObject(value, path, writing));
   }
@@ -279,7 +356,7 @@ function write(value: unknown, path: string, writing: Writing): unknown {
 }
 
 /**
- * Writes a value as JSON: what JSON holds exactly as it is, and any other BSON value as MongoDB Extended JSON v2, a date in its readable form and every other type in its canonical form. A value no BSON type holds is refused, and so is a document with a key of Extended JSON, unless `mayBeStored` says the value can hold documents this function wrote before.
+ * Writes a value as JSON: what JSON holds exactly as it is, and any other BSON value as MongoDB Extended JSON v2, a date in its readable form and every other type in its canonical form. One BSON value has one written form: an `Int32`, or a `Double` that the driver stores like the plain number, is written as that number. A value no BSON type holds is refused, and so is a document with a key of Extended JSON, unless `mayBeStored` says the value can hold documents this function wrote before.
  */
 export function toExtendedJson(
   value: unknown,
@@ -341,12 +418,16 @@ function readLeaf(json: object, key: string, path: string): unknown {
 }
 
 function read(json: unknown, path: string): unknown {
+  if (typeof json === 'string') checkText(json, path);
   if (typeof json !== 'object' || json === null) return json;
   if (Array.isArray(json)) return json.map((entry, index) => read(entry, child(path, index)));
   const key = extendedJsonKeyOf(json);
   if (key !== undefined) return readLeaf(json, key, path);
   return Object.fromEntries(
-    Object.entries(json).map(([name, entry]) => [name, read(entry, child(path, name))]),
+    Object.entries(json).map(([name, entry]) => {
+      checkKey(name, child(path, name));
+      return [name, read(entry, child(path, name))];
+    }),
   );
 }
 
