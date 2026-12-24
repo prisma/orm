@@ -52,6 +52,7 @@ import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggreg
 import {
   canonicalize,
   type DocumentFit,
+  type DocumentMisfit,
   type DocumentProblem,
   defaultMongoIndexName,
   documentFitOf,
@@ -920,7 +921,7 @@ function kindNamesOf(
 }
 
 /** The sentences that say why a document does not fit: one, or one for each kind of document it is as near to. */
-function misfitSentences(fit: DocumentFit, kindName: KindNames): readonly string[] {
+function misfitSentences(fit: DocumentFit, kindNames: () => KindNames): readonly string[] {
   if (fit.kind === 'undecided') {
     return [
       fit.unread.length === 0
@@ -929,19 +930,18 @@ function misfitSentences(fit: DocumentFit, kindName: KindNames): readonly string
     ];
   }
   if (fit.kind !== 'misfits') return [];
-  const texts = fit.misfits.map(({ shape, problems }) => ({
-    name: kindName(shape),
-    text: joinedList([...new Set(problems.map(problemText))]),
-  }));
-  const [only, ...others] = texts;
+  const reasonsOf = ({ problems }: DocumentMisfit) =>
+    joinedList([...new Set(problems.map(problemText))]);
+  const [only, ...others] = fit.misfits;
   if (only === undefined) return [];
-  if (others.length === 0) return [`That document ${only.text}.`];
+  if (others.length === 0) return [`That document ${reasonsOf(only)}.`];
+  const kindName = kindNames();
   return [
     'The new validator describes several kinds of document, and that document does not say which it is.',
-    ...texts.map(
-      ({ name, text }) =>
-        `Read as ${name === undefined ? 'one of them' : JSON.stringify(name)}, it ${text}.`,
-    ),
+    ...fit.misfits.map((misfit) => {
+      const name = kindName(misfit.shape);
+      return `Read as ${name === undefined ? 'one of them' : JSON.stringify(name)}, it ${reasonsOf(misfit)}.`;
+    }),
   ];
 }
 
@@ -2822,7 +2822,9 @@ export class MongoMigrationRunner {
     const hadValidator = typeof validatorBefore === 'object' && validatorBefore !== null;
     const found = [
       `${touchedInDocument}${one ? 'It has' : 'One of them has'} _id ${documentId}.`,
-      ...(fit === undefined ? [] : misfitSentences(fit, kindNamesOf(contract, collection, after))),
+      ...(fit === undefined
+        ? []
+        : misfitSentences(fit, () => kindNamesOf(contract, collection, after))),
       ...(fields !== undefined && wasOfUnpairedKind(fields, before, pairing)
         ? [
             'It may belong to a model that is no longer in the contract: then delete it, or move it to another collection, instead of changing it.',
