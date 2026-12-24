@@ -93,7 +93,7 @@
     "@repo/test-utils": "workspace:8.0.1",
     "@repo/tsconfig": "workspace:8.0.1",
     "@repo/tsdown": "workspace:8.0.1",
-    "@types/lodash": "4.17.27",
+    "@types/lodash": "4.17.28",
     "@types/pg": "catalog:",
     "cli-journeys": "workspace:8.0.1",
     "commander": "^15.0.0",
