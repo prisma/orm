@@ -272,6 +272,8 @@ The execute and postcheck phases follow the same pattern — each AST node seria
 
 On the deserialization side, the runner walks the JSON, matches `kind` discriminants, validates structure with Arktype schemas, and reconstructs live class instances. A `CreateIndexCommand` deserialized from JSON has the same `accept(visitor)` method and frozen properties as one constructed in code. This means the command executor, CLI formatter, or any future consumer can work with rehydrated operations identically to planner-produced ones.
 
+A query plan is stored without its `resultShape`. That field tells a client how to decode rows ([ADR 209](ADR%20209%20-%20Mongo%20result-shape%20as%20a%20structural%20plan%20field.md)), and no migration reads it. An existing file that holds one is still read, and keeps its hash.
+
 ### BSON values
 
 A migration can name any BSON value, and it reaches the database with its type:

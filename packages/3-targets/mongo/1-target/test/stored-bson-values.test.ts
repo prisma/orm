@@ -355,6 +355,25 @@ describe('storeBsonValues', () => {
   });
 });
 
+describe('the result shape of a query', () => {
+  const shaped = {
+    ...rawAggregate(collection, [{ $match: { a: 1 } }]),
+    resultShape: { kind: 'unknown' as const },
+  };
+  const made = dataTransform('t', { check: { source: () => shaped }, run: () => shaped });
+
+  it('is not stored by dataTransform', () => {
+    expect(serializeMongoOps([made])).not.toContain('resultShape');
+    expect(made.run).toEqual([rawAggregate(collection, [{ $match: { a: 1 } }])]);
+  });
+
+  it("is not stored for the operation of another package's call", () => {
+    const operation = { ...made, run: [shaped] };
+    const call = { factoryName: 'theirs', toOp: () => operation } as unknown as OpFactoryCall;
+    expect(renderOps([call])).toEqual([made]);
+  });
+});
+
 describe('reading ops.json', () => {
   const stored = (values: unknown, document: unknown) => ({
     ...written(deleteDocuments({ collection, filter: { a: 1 } })),

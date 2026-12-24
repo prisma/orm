@@ -21,6 +21,7 @@ Read the filters, updates, pipelines, checks, validators and partial indexes of 
 - **A date, an `ObjectId`, `Decimal128`, `Int32`, `Double`, `Binary`, `UUID`, `Timestamp`, a `BSONSymbol`, a `Buffer`, or a `Code` without a scope.** 8.0.1 refused the migration with `does not match computed hash`, so no application has applied it. Run `node <migration folder>/migration.ts` with this release, and ship what it writes.
 - **Anything else, and none of the values above:** a regular expression, a `Long`, a `BSONRegExp`, a `Uint8Array`, a `Code` with a scope, `NaN`, `Infinity`, a `MinKey`, a `MaxKey`, `undefined`, a function, an instance of another class, or Extended JSON written by hand such as `{ $oid: '…' }`. 8.0.1 applied the migration with another value: `{}` for a regular expression, an object `{ "low": …, "high": … }` for a `Long`, no key at all for `undefined`, a subdocument for `{ $oid: '…' }`. Applications may have applied it, so do not change it or run its `migration.ts` again. Correct its effect in a new migration.
 - **Any migration with the field `values`.** 8.0.1 refuses it. In the extension's `package.json`, raise the peer dependency on `@prisma/orm-mongo` (or on `@prisma/orm-target-mongo`) to the release you are upgrading to.
+- **A shipped migration whose data transform uses a query built with the typed query builder.** It works as before. Do not run its `migration.ts` again: that writes a different hash once, because `ops.json` no longer stores the query's `resultShape`.
 
 ### Operations you build
 

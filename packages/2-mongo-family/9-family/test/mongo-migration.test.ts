@@ -1,7 +1,10 @@
 import type { MigrationToolsError } from '@internal/migration-tools/errors';
 import { Migration } from '@internal/migration-tools/migration';
 import { buildMigrationArtifacts } from '@internal/migration-tools/migration-writing';
-import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
+import {
+  type AnyMongoMigrationOperation,
+  MongoExistsExpr,
+} from '@internal/mongo-query-ast/control';
 import { RawDeleteManyCommand } from '@internal/mongo-query-ast/execution';
 import type { Document } from '@internal/mongo-value';
 import { describe, expect, it } from 'vitest';
@@ -170,6 +173,31 @@ describe('the operations a migration.ts gives', () => {
       },
     ]);
     expect(reads()).toBe(1);
+  });
+
+  it('leaves the result shape of a query out of ops.json, in a check and in a run', async () => {
+    const made = deleting({ a: 1 });
+    if (!('run' in made)) throw new Error('deleting makes a DML operation');
+    const [plan] = made.run;
+    if (plan === undefined) throw new Error('deleting runs one query');
+    const shaped = { ...plan, resultShape: { kind: 'unknown' as const } };
+    const check = {
+      description: 'check',
+      source: shaped,
+      filter: MongoExistsExpr.exists('_id'),
+      expect: 'exists' as const,
+    };
+    const handMade = { ...made, precheck: [check], run: [shaped], postcheck: [check] };
+    for (const operation of [handMade, Promise.resolve(handMade), storeBsonValues(handMade)]) {
+      const { opsJson } = await buildMigrationArtifacts(
+        migrationOf(() => [operation]).migration,
+        null,
+      );
+      expect(JSON.parse(opsJson)).toMatchObject([
+        { precheck: [{ source: { collection: 'users' } }], run: [{ collection: 'users' }] },
+      ]);
+      expect(opsJson).not.toContain('resultShape');
+    }
   });
 
   it('reads them again on every read of the migration', () => {

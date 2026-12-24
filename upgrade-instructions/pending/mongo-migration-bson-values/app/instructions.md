@@ -60,6 +60,10 @@ Ask the user which databases the project has. For each, run `prisma migration st
 
 If the `migration.json` or `ops.json` of an applied group 2 migration is damaged, restore it from version control, also where an error message offers to run `migration.ts`.
 
+### Queries made with the typed query builder
+
+A data transform whose `check` or `run` is a query built with the typed query builder, such as `query.from('users').match(…).build()`, works as before, and needs no change. But running its unchanged `migration.ts` with the new release writes a different hash once, because `ops.json` no longer stores the query's `resultShape`. So do not run the `migration.ts` of such a migration again when a database has applied it. If its `migration.json` or `ops.json` is damaged, restore it from version control.
+
 ### Code that now stops
 
 Running a `migration.ts` now refuses, with `MIGRATION.INVALID_OPERATION_ENTRY`, a value that MongoDB cannot store or that would not mean what it says. Change such a value only in a migration that no database has applied; leave an applied one as it is.

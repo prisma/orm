@@ -1,3 +1,4 @@
+import { computeMigrationHash } from '@internal/migration-tools/hash';
 import {
   MongoMergeStage,
   RawFindOneAndDeleteCommand,
@@ -6,6 +7,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import {
   deserializeDmlCommand,
+  deserializeMongoOps,
   deserializeMongoQueryPlan,
   deserializePipelineStage,
 } from '../src/core/migrations/mongo-ops-serializer';
@@ -19,6 +21,10 @@ function plan(extra: Record<string, unknown>): Record<string, unknown> {
     meta,
     ...extra,
   };
+}
+
+function withoutResultShape(key: string, value: unknown): unknown {
+  return key === 'resultShape' ? undefined : value;
 }
 
 describe('a query plan in a data transform', () => {
@@ -38,6 +44,41 @@ describe('a query plan in a data transform', () => {
       collection: 'users',
       meta,
     });
+  });
+
+  it('keeps the bytes and the hash of a file whose queries hold a result shape', () => {
+    const shaped = plan({ resultShape: { kind: 'unknown' } });
+    const check = {
+      description: 'check',
+      source: shaped,
+      filter: { kind: 'exists', field: '_id', exists: true },
+      expect: 'exists',
+    };
+    const ops = [
+      {
+        id: 'data_transform.t',
+        label: 'Data transform: t',
+        operationClass: 'data' as const,
+        name: 't',
+        precheck: [check],
+        run: [shaped],
+        postcheck: [{ ...check, expect: 'notExists' }],
+      },
+    ];
+    const bytes = JSON.stringify(ops, null, 2);
+    const metadata = { from: null, to: 'to', providedInvariants: [], createdAt: '' };
+    const hash = computeMigrationHash(metadata, ops);
+    const [read] = deserializeMongoOps(ops);
+
+    expect(read).toMatchObject({
+      run: [{ collection: 'users', command: { kind: 'rawAggregate', pipeline: [{ $match: {} }] } }],
+      postcheck: [{ expect: 'notExists' }],
+    });
+    expect(JSON.stringify(ops, null, 2)).toBe(bytes);
+    expect(computeMigrationHash(metadata, JSON.parse(bytes))).toBe(hash);
+    expect(hash).not.toBe(
+      computeMigrationHash(metadata, JSON.parse(JSON.stringify(ops, withoutResultShape))),
+    );
   });
 
   it('reads plan meta with entries no reader acts on, such as the parameter descriptors a hand-written plan carries', () => {

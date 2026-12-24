@@ -137,7 +137,7 @@ In a SQL operation:
 In a MongoDB operation:
 
 - the documents handed to the database, such as a filter, an update and a pipeline: as they are, or, when the operation has the field `values`, read as Extended JSON ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#bson-values)). The field `values` itself is not an open place, so an earlier reader refuses it;
-- a query plan's `resultShape`, and the entries of a plan's `meta` that no reader acts on.
+- a query plan's `resultShape`, which `8.0.1` wrote and later releases leave out, and the entries of a plan's `meta` that no reader acts on.
 
 A release that makes a reader act on something inside an open place, for example a new entry in a step's `meta`, must raise the format version, because an earlier reader would not notice the entry.
 
@@ -227,6 +227,7 @@ In migration "20270301T1000_close_orders" of space "app": Operation 0 ("data_tra
 | --- | --- | --- |
 | For example a date or an ObjectId | Refuses it. `8.0.1` took the hash from the value in memory and then stored a string, so the file does not match its hash | Repairs it. No database has applied it |
 | For example a regular expression, a `Long`, or `undefined` in a filter | Applies it, with the wrong value; a filter that loses its only key selects every document | Writes another hash, so do not do it for a migration a database has applied |
+| A query made with the typed query builder | Applies it correctly | Writes another hash once, because the query's `resultShape` is no longer stored. Do not do it for a migration a database has applied |
 | `{ $date: '…' }` written by hand in an update | Applies it, and stores a subdocument | Is refused, and writes nothing |
 
 ### Rule 5: a file a pre-release wrote was version 0 until shortly before `8.0.0`

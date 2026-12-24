@@ -94,6 +94,19 @@ function mapDocuments<T>(operation: T, document: Mapped): T {
   );
 }
 
+/** An operation without the `resultShape` of its query plans, which says how a client decodes rows; no migration reads it, so `ops.json` does not hold it. */
+function withoutResultShapes<T>(operation: T): T {
+  const plan: Mapped = (value) => {
+    if (!isRecord(value) || !Object.hasOwn(value, 'resultShape')) return value;
+    const { resultShape: _resultShape, ...stored } = value;
+    return stored;
+  };
+  const checks = eachOf((check, path) => mapMembers(check, path, { source: plan }));
+  return blindCast<T, 'only an optional member of its query plans is left out'>(
+    mapMembers(operation, '', { precheck: checks, run: eachOf(plan), postcheck: checks }),
+  );
+}
+
 function pathOf(place: string, refusal: Pick<ExtendedJsonRefusal, 'path'>): string {
   return refusal.path === '' ? place : `${place}.${refusal.path}`;
 }
@@ -188,11 +201,12 @@ export function storeBsonValues<T extends AnyMongoMigrationOperation>(operation:
     holdsExtendedJson ||= written.value.holdsExtendedJson;
     return written.value.json;
   });
-  return holdsExtendedJson ? marked(stored) : stored;
+  const written = withoutResultShapes(stored);
+  return holdsExtendedJson ? marked(written) : written;
 }
 
-/** Refuses an operation of a `migration.ts` that would lose a value on its way into `ops.json`. */
-export function assertStoredOperation(operation: unknown, position: number): void {
+/** An operation of a `migration.ts` as `ops.json` stores it. Refuses one that would lose a value on its way there. */
+export function checkedStoredOperation<T>(operation: T, position: number): T {
   const mayBeStored = isStored(operation);
   const owner = ownerOf(operation, position);
   mapDocuments(operation, (document, place) => {
@@ -212,6 +226,7 @@ export function assertStoredOperation(operation: unknown, position: number): voi
     }
     return document;
   });
+  return withoutResultShapes(operation);
 }
 
 /** Reads an operation as `ops.json` holds it, or as a factory returns it: its documents with their BSON values, and no marker. */

@@ -3,7 +3,7 @@ import type { MongoContract } from '@internal/mongo-contract';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
 import { isThenable } from '@internal/utils/promise';
 import { MongoContractView } from './ir/mongo-contract-view';
-import { assertStoredOperation } from './stored-operation';
+import { checkedStoredOperation } from './stored-operation';
 
 type Operations = Migration<AnyMongoMigrationOperation>['operations'];
 
@@ -11,14 +11,8 @@ function checkedOperations(operations: Operations): Operations {
   if (!Array.isArray(operations)) return operations;
   for (const entry of operations) if (isThenable(entry)) entry.then(undefined, () => undefined);
   return operations.map((entry, position) => {
-    if (!isThenable(entry)) {
-      assertStoredOperation(entry, position);
-      return entry;
-    }
-    const checked = entry.then((operation) => {
-      assertStoredOperation(operation, position);
-      return operation;
-    });
+    if (!isThenable(entry)) return checkedStoredOperation(entry, position);
+    const checked = entry.then((operation) => checkedStoredOperation(operation, position));
     checked.then(undefined, () => undefined);
     return checked;
   });
