@@ -3,20 +3,27 @@ import type { MongoControlDriverInstance } from '@internal/mongo-lowering';
 import type { Db } from 'mongodb';
 import { describeReceivedValue, mongoAdapterError } from '../errors';
 
+interface MongoDatabaseControlDriver extends MongoControlDriverInstance {
+  readonly db: Db;
+}
+
 export function isMongoControlDriver(
   driver: ControlDriverInstance<'mongo', string>,
-): driver is MongoControlDriverInstance {
+): driver is MongoDatabaseControlDriver {
   return (
     driver.familyId === 'mongo' &&
     driver.targetId === 'mongo' &&
     'execute' in driver &&
-    typeof driver.execute === 'function'
+    typeof driver.execute === 'function' &&
+    'db' in driver &&
+    typeof driver.db === 'object' &&
+    driver.db !== null
   );
 }
 
 export function requireMongoControlDriver(
   driver: ControlDriverInstance<'mongo', 'mongo'>,
-): MongoControlDriverInstance {
+): MongoDatabaseControlDriver {
   if (!isMongoControlDriver(driver)) {
     throw mongoAdapterError(
       'CONFIG.VALIDATION_FAILED',
