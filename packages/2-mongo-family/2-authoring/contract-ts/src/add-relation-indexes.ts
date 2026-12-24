@@ -78,20 +78,28 @@ interface ImpliedIndex {
   readonly serves: readonly IndexableRelation[];
 }
 
-/** The stored names of the fields that some model of the collection stores as a list. */
-function storedLists(checkedModels: readonly CheckedModel[]): ReadonlySet<string> {
-  return new Set(
-    checkedModels.flatMap(({ model }) =>
-      model.fields
-        .filter((field) => field.many !== false)
-        .map((field) => storedFieldNameIn(model.fields, field.fieldName)),
-    ),
+function storedListNames({ model }: CheckedModel): readonly string[] {
+  return model.fields
+    .filter((field) => field.many !== false)
+    .map((field) => storedFieldNameIn(model.fields, field.fieldName));
+}
+
+/** For each model of the collection, the stored names of the lists one of its documents can hold. A variant's document holds its base's fields too. */
+function storedListsByModel(
+  checkedModels: readonly CheckedModel[],
+): readonly ReadonlySet<string>[] {
+  const own = new Map(
+    checkedModels.map((checked) => [checked.model.modelName, storedListNames(checked)]),
   );
+  return checkedModels.map(({ model }) => {
+    const inherited = model.base === undefined ? undefined : own.get(model.base.model);
+    return new Set([...(own.get(model.modelName) ?? []), ...(inherited ?? [])]);
+  });
 }
 
 function indexableRelations(
   checked: CheckedModel,
-  lists: ReadonlySet<string>,
+  listsByModel: readonly ReadonlySet<string>[],
   choices: RelationIndexChoices,
 ): readonly IndexableRelation[] {
   const { model, collection, variantScope } = checked;
@@ -104,7 +112,9 @@ function indexableRelations(
     if (localFields.length === 0 || !localFields.every((field) => declared.has(field))) return [];
     const storedFields = localFields.map((field) => storedFieldNameIn(model.fields, field));
     // MongoDB cannot index two arrays of one document, so such an index would make writes fail.
-    if (storedFields.filter((field) => lists.has(field)).length > 1) return [];
+    const storesTwo = (lists: ReadonlySet<string>) =>
+      storedFields.filter((field) => lists.has(field)).length > 1;
+    if (listsByModel.some(storesTwo)) return [];
     if (storedFields.length === 1 && storedFields[0] === DOCUMENT_ID) return [];
     const fields = Object.fromEntries(localFields.map((field) => [field, 1 as const]));
     const name = defaultIndexNameOf({ fields }, model.fields);
@@ -213,9 +223,9 @@ function decideCollection(
   readonly refusals: readonly RelationIndexRefusal[];
 } {
   const held = heldIndexes(checkedModels);
-  const lists = storedLists(checkedModels);
+  const listsByModel = storedListsByModel(checkedModels);
   const candidates = checkedModels
-    .flatMap((checked) => indexableRelations(checked, lists, choices))
+    .flatMap((checked) => indexableRelations(checked, listsByModel, choices))
     .filter(({ choice }) => choice ?? impliesIndexes);
   const implied = impliedIndexes(candidates, held);
   const added = new Set<IndexableRelation>();
@@ -347,8 +357,10 @@ export function missingRelationIndexesOf(
 ): readonly MissingRelationIndex[] {
   const checkedModels = checkedModelsOf(definition, codecLookup, dataTypes);
   return [...byCollection(checkedModels).values()].flatMap((models) => {
-    const lists = storedLists(models);
-    const relations = models.flatMap((checked) => indexableRelations(checked, lists, new Map()));
+    const listsByModel = storedListsByModel(models);
+    const relations = models.flatMap((checked) =>
+      indexableRelations(checked, listsByModel, new Map()),
+    );
     const inWrittenOrder = (a: IndexableRelation, b: IndexableRelation) =>
       relations.indexOf(a) - relations.indexOf(b);
     return [...impliedIndexes(relations, heldIndexes(models))]

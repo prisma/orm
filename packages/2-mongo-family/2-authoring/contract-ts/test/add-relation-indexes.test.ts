@@ -375,6 +375,29 @@ describe('the relation indexes of prepareIndexes', () => {
       ]);
     });
 
+    it('counts the lists of one document only, with those of its base', () => {
+      const list = (fieldName: string): FieldNode => ({
+        ...text(fieldName),
+        many: { elementNullable: false },
+      });
+      const member = { relations: [belongsTo('member', ['orgId', 'memberId'])] };
+
+      expect(
+        indexNamesOf([
+          base,
+          variant('Article', { fields: [list('orgId'), text('memberId')], ...member }),
+          variant('Video', { fields: [text('orgId'), list('memberId')] }),
+        ]),
+      ).toEqual(['orgId_1_memberId_1']);
+      expect(
+        indexNamesOf([
+          { ...base, fields: [...base.fields, list('orgId')] },
+          variant('Article', { fields: [list('orgId'), text('memberId')], ...member }),
+          variant('Video', { fields: [list('memberId')] }),
+        ]),
+      ).toEqual([]);
+    });
+
     it("adds none beside the variant's own index", () => {
       const { indexes, refusals } = outcomeOf([
         base,

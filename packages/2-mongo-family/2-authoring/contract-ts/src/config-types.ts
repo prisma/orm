@@ -26,8 +26,6 @@ function withDefaultControlPolicy(contract: Contract, policy: ControlPolicy | un
   return applySpecifierDefaultControlPolicy(contract, policy);
 }
 
-// This helper stays family-agnostic and intentionally accepts the base Contract shape even when
-// re-exported from a Mongo-specific package.
 export function typescriptContract(
   contract: Contract,
   output?: string,
