@@ -127,11 +127,29 @@
   },
   {
     "path": "./contract",
+    "export": "validatorRootShapesOf",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`parseValidator` is the one way to read a collection validator, and `parseValidator(jsonSchema).rootShapes` gives what this returned. See upgrade-instructions/pending/mongo-validator-pairing."
+  },
+  {
+    "path": "./contract",
     "export": "validatorDocumentShapesOf",
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "b16251e5e63c6db2",
-    "reason": "A `ValidatorDocumentShape` no longer has `key` and `rootIndex`, which held the position of a root model in a validator, and its `root` is now the root model's shape. Use `pairValidators` to find the same documents in another validator. See upgrade-instructions/pending/mongo-validator-pairing."
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`parseValidator` is the one way to read a collection validator, and `parseValidator(jsonSchema).documentShapes` gives what this returned. See upgrade-instructions/pending/mongo-validator-pairing."
+  },
+  {
+    "path": "./contract",
+    "export": "validatorFieldNamesOf",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`parseValidator` is the one way to read a collection validator, and the names are the properties of its `documentShapes`. See upgrade-instructions/pending/mongo-validator-pairing."
   }
 ]

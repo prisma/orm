@@ -837,7 +837,7 @@
 ./contract: function defaultMongoIndexName(keys: ReadonlyArray<MongoIndexKey>): string
 ./contract: function deriveCollectionValidators(input: CollectionValidatorsInput): Record<string, MongoValidator>
 ./contract: function deriveContractValidators(contract: MongoContract, lookups: TypeLookups): Readonly<Record<string, MongoValidator>>
-./contract: function documentFitOf(document: StoredDocument, validator: ValidatorShapes): DocumentFit
+./contract: function documentFitOf(document: StoredDocument, validator: ParsedValidator): DocumentFit
 ./contract: function documentIdRefusalReason(codecId: string, forbidden: readonly string[]): string
 ./contract: function embeddingModelOf(domain: ApplicationDomain, reference: MongoModelReference): string | undefined
 ./contract: function fieldBsonTypeRefusalOf(codecId: string, lookups: TypeLookups): FieldBsonTypeRefusal | undefined
@@ -848,7 +848,7 @@
 ./contract: function modelAndBasesOf<Model extends Pick<ContractModel<MongoModelStorage>, 'base'>>(models: Readonly<Record<string, Model>>, modelName: string): readonly Model[]
 ./contract: function modelFieldStoredAs(domain: ApplicationDomain, collection: string, storedName: string): (MongoModelReference & { readonly field: string; }) | undefined
 ./contract: function modelKey(name: string): string
-./contract: function modelsOfShapes(validator: ValidatorShapes, models: Readonly<Record<string, ContractModel<MongoModelStorage>>>, collection: string): ReadonlyMap<ValidatorRootShape, string>
+./contract: function modelsOfShapes(validator: ParsedValidator, models: Readonly<Record<string, ContractModel<MongoModelStorage>>>, collection: string): ReadonlyMap<ValidatorRootShape, string>
 ./contract: function mongoContractRefusalsOf(input: MongoContractRefusalsInput): readonly MongoContractRefusal[]
 ./contract: function mongoFillsDocumentId(idField: Pick<ContractField, 'type'> | undefined): boolean
 ./contract: function mongoModelsOf(domain: ApplicationDomain, namespaceId: string): Readonly<Record<string, ContractModel<MongoModelStorage>>>
@@ -859,7 +859,8 @@
 ./contract: function ownFieldStoredAs(model: StoredNamesModel, storedName: string): string | undefined
 ./contract: function ownStoredNameOf(model: StoredNamesModel, fieldName: string): string
 ./contract: function ownStoredNamesOf(model: StoredNamesModel): Readonly<Record<string, string>>
-./contract: function pairValidators(before: ValidatorShapes, after: ValidatorShapes): ValidatorPairing
+./contract: function pairValidators(before: ParsedValidator, after: ParsedValidator): ValidatorPairing
+./contract: function parseValidator(jsonSchema: unknown): ParsedValidator
 ./contract: function propertyBsonTypesOf(schema: unknown): readonly string[]
 ./contract: function recursiveGroupsOf(storage: Pick<StorageBase, 'namespaces'>, models: Record<string, Pick<DocumentModel, 'fields' | 'relations'>>): ReadonlyMap<string, number>
 ./contract: function resolveMongoToOneRelationFields(model: ContractModel<MongoModelStorage>, relation: ContractToOneRelation): MongoToOneRelationFields
@@ -869,12 +870,8 @@
 ./contract: function unaddressableKeyReason(key: string): string | undefined
 ./contract: function unsupportedStoredNameReason(storedName: string): string | undefined
 ./contract: function validateMongoStorage(contract: MongoContract): void
-./contract: function validatorDocumentShapesOf(jsonSchema: unknown): readonly ValidatorDocumentShape[]
 ./contract: function validatorEnumMemberRefusalOf(bsonTypes: readonly string[], stored: unknown): string | undefined
 ./contract: function validatorEnumRefusalOf(bsonTypes: readonly string[]): string | undefined
-./contract: function validatorFieldNamesOf(jsonSchema: unknown): ReadonlySet<string>
-./contract: function validatorRootShapesOf(jsonSchema: unknown): readonly ValidatorRootShape[]
-./contract: function validatorShapesOf(jsonSchema: unknown): ValidatorShapes
 ./contract: function valueObjectKey(reference: EntityCoordinate<'storage', 'valueObject'>): string
 ./contract: function valueObjectStoredNamesOf(valueObject: Pick<ContractValueObject, 'fields'>): Readonly<Record<string, string>>
 ./contract: function variantFilter(variant: SelectedVariant): Document_2
@@ -1000,6 +997,10 @@
 ./contract: interface PairedShapes, readonly required property after: Shape
 ./contract: interface PairedShapes, readonly required property before: Shape
 ./contract: interface PairedShapes<Shape>
+./contract: interface ParsedValidator
+./contract: interface ParsedValidator, readonly required property complete: boolean
+./contract: interface ParsedValidator, readonly required property documentShapes: readonly ValidatorDocumentShape[]
+./contract: interface ParsedValidator, readonly required property rootShapes: readonly ValidatorRootShape[]
 ./contract: interface SelectedVariant
 ./contract: interface SelectedVariant, readonly required property field: string
 ./contract: interface SelectedVariant, readonly required property value: unknown
@@ -1025,13 +1026,9 @@
 ./contract: interface ValidatorShape, readonly required property closed: boolean
 ./contract: interface ValidatorShape, readonly required property properties: Readonly<Record<string, unknown>>
 ./contract: interface ValidatorShape, readonly required property required: readonly string[]
-./contract: interface ValidatorShapes
-./contract: interface ValidatorShapes, readonly required property complete: boolean
-./contract: interface ValidatorShapes, readonly required property documentShapes: readonly ValidatorDocumentShape[]
-./contract: interface ValidatorShapes, readonly required property rootShapes: readonly ValidatorRootShape[]
 ./contract: type AnyMongoTypeMaps = MongoTypeMaps<Record<string, { output: unknown; }>, Record<string, Record<string, unknown>>, Record<string, Record<string, unknown>>>
 ./contract: type ApplyScopeResult = { readonly kind: 'conflict'; readonly reason: string; } | { readonly kind: 'ok'; readonly index: MongoIndex; }
-./contract: type DocumentFit = NonExhaustive<{ readonly kind: 'fits'; readonly shape: ValidatorDocumentShape; } | { readonly kind: 'misfits'; readonly misfits: readonly DocumentMisfit[]; } | { readonly kind: 'undecided'; readonly shape: ValidatorDocumentShape; readonly unread: readonly (readonly string[])[]; }, 'kind', 'kind'>
+./contract: type DocumentFit = NonExhaustive<{ readonly kind: 'fits'; readonly shape: ValidatorDocumentShape | undefined; } | { readonly kind: 'misfits'; readonly misfits: readonly DocumentMisfit[]; } | { readonly kind: 'undecided'; readonly shape: ValidatorDocumentShape | undefined; readonly unread: readonly (readonly string[])[]; }, 'kind', 'kind'>
 ./contract: type DocumentProblem = NonExhaustive<(ProblemPlace & { readonly kind: 'missing'; }) | (ProblemPlace & { readonly kind: 'type'; readonly type: string; readonly allowed: readonly string[]; }) | (ProblemPlace & { readonly kind: 'unaddressableName'; }) | (ProblemPlace & { readonly kind: 'undeclared'; }) | (ProblemPlace & { readonly kind: 'value'; readonly value: unknown; }), 'kind'>
 ./contract: type ExtractMongoCodecTypes<T> = ExtractMongoTypeMaps<T> extends { codecTypes: infer C; } ? C extends Record<string, { output: unknown; }> ? C : Record<string, never> : Record<string, never>
 ./contract: type ExtractMongoFieldInputTypes<T> = ExtractMongoTypeMaps<T> extends { fieldInputTypes: infer F; } ? F extends Record<string, Record<string, unknown>> ? F : Record<string, never> : Record<string, never>

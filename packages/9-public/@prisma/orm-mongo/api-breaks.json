@@ -52,5 +52,59 @@
     "lastRelease": "8.0.1",
     "fingerprint": "e3b0c44298fc1c14",
     "reason": "It told the root models of a collection validator apart by position, which changes when a model is renamed. Use `pairValidators`, which pairs the shapes of two validators by what they say. See upgrade-instructions/pending/mongo-validator-pairing."
+  },
+  {
+    "path": "./contract-types",
+    "export": "validatorRootShapesOf",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`parseValidator` is the one way to read a collection validator, and `parseValidator(jsonSchema).rootShapes` gives what this returned. See upgrade-instructions/pending/mongo-validator-pairing."
+  },
+  {
+    "path": "./contract-types",
+    "export": "validatorDocumentShapesOf",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`parseValidator` is the one way to read a collection validator, and `parseValidator(jsonSchema).documentShapes` gives what this returned. See upgrade-instructions/pending/mongo-validator-pairing."
+  },
+  {
+    "path": "./contract-types",
+    "export": "validatorFieldNamesOf",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`parseValidator` is the one way to read a collection validator, and the names are the properties of its `documentShapes`. See upgrade-instructions/pending/mongo-validator-pairing."
+  },
+  {
+    "path": "./family-contract",
+    "export": "validatorRootShapesOf",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`parseValidator` is the one way to read a collection validator, and `parseValidator(jsonSchema).rootShapes` gives what this returned. See upgrade-instructions/pending/mongo-validator-pairing."
+  },
+  {
+    "path": "./family-contract",
+    "export": "validatorDocumentShapesOf",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`parseValidator` is the one way to read a collection validator, and `parseValidator(jsonSchema).documentShapes` gives what this returned. See upgrade-instructions/pending/mongo-validator-pairing."
+  },
+  {
+    "path": "./family-contract",
+    "export": "validatorFieldNamesOf",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "`parseValidator` is the one way to read a collection validator, and the names are the properties of its `documentShapes`. See upgrade-instructions/pending/mongo-validator-pairing."
   }
 ]
