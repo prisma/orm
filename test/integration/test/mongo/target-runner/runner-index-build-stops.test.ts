@@ -80,14 +80,15 @@ describe('a run killed while MongoDB builds an index', {
   const signedAt = async () =>
     (await adapter.readSignature(new MongoControlDriver(db, client), 'app'))?.storageHash;
 
-  // TML-4483: the runner takes an index that MongoDB is still building as done.
-  it.fails('is not recorded by the next run while the build goes on', async () => {
+  /** The contract the database is signed at after a second run met the unfinished index. */
+  let whileBuilding: string | undefined;
+
+  beforeAll(async () => {
     const killed = new MongoClient(replSet.getUri());
     await killed.connect();
     await hangIndexBuilds('alwaysOn');
     const first = run(killed).catch(() => undefined);
     let second: ReturnType<typeof run> | undefined;
-    let whileBuilding: string | undefined;
     try {
       await expect
         .poll(async () => (await db.collection('users').listIndexes().toArray()).length)
@@ -106,7 +107,10 @@ describe('a run killed while MongoDB builds an index', {
       await hangIndexBuilds('off');
       await second?.catch(() => undefined);
     }
+  }, timeouts.spinUpMongoMemoryServer);
 
+  // TML-4483: the runner takes an index that MongoDB is still building as done. Its fix makes this pass.
+  it.fails('is not recorded by the next run while the build goes on', () => {
     expect(whileBuilding).toBe(START);
   });
 });
