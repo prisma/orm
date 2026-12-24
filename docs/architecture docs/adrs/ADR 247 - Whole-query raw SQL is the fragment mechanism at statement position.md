@@ -4,6 +4,8 @@ Status: **Accepted**
 
 Amended: 2026-11-10 — a builder query, or a builder INSERT, UPDATE or DELETE after `.returning()`, embeds in a raw template as one statement part (see "Amendment 2026-11-10").
 
+Amended: 2026-12-24 — a raw template sends its backslashes as written, and refuses an escape that JavaScript reads as another character (see "Amendment 2026-12-24").
+
 Related: [ADR 012 — Raw SQL escape hatch with required annotations](<./ADR 012 - Raw SQL Escape Hatch.md>) introduced raw plans as AST-less envelopes carrying `meta.annotations`. This ADR supersedes that plan-construction model: a whole-query raw statement is an AST node like any other. ADR 012's minimal annotation schema is unaffected.
 
 ## The surface
@@ -193,6 +195,33 @@ The builder query's parameters take their place in template order. The two `fns.
 
 **Out of scope: reusing the builder query's row in the outer spec.** A raw row query publishes its declared columns as `.returns`; a builder query has no equivalent. Its row fields carry codec ids but not the output types an outer spec entry needs. The outer `returnsRow` names its columns with contract column references (`post.columns.title`) or codec ids.
 
+## Amendment 2026-12-24: backslashes are sent as written
+
+A raw template sends the text you see. This removes the spaces from `a`:
+
+```ts
+db.raw.sql`update r set a = regexp_replace(a, '\s+', '', 'g')`.affectedCount()
+// sends: update r set a = regexp_replace(a, '\s+', '', 'g')
+```
+
+**What went wrong.** JavaScript gives a template tag two versions of each literal part: `strings[i]`, with its escapes already processed, and `strings.raw[i]`, as typed. The tag read the first. JavaScript drops the backslash of an escape it does not know, so the statement above was sent with `'s+'` and removed the letter "s". For a malformed escape, such as `\1` or `\x` without two hexadecimal digits, JavaScript gives no text at all, and the tag sent an empty string in place of the whole part. Neither raised an error, so a data migration could corrupt rows, or do nothing and report success.
+
+**The rule.** The tag reads `strings.raw`. What it does with a backslash depends on what follows it:
+
+| In the template | What happens | Why |
+| --- | --- | --- |
+| `` \` ``, `\\`, `\$` | Sends a backtick, one backslash, a dollar sign | They are the only way to write a backtick, or the characters `${`, in a template. `\\` keeps code that already doubles its backslashes unchanged. |
+| `\n`, `\r`, `\t`, `\b`, `\f`, `\v`, `\0`, `\'`, `\"`, `\x41`, `\u0041`, `\u{41}`, and a backslash at the end of a line | Throws `RUNTIME.TEMPLATE_ESCAPE_AMBIGUOUS` | JavaScript gives each of these a meaning of its own, and SQL or a regular expression may give it another. |
+| Any other, such as `\s`, `\d`, `\1`, `\.`, or an incomplete `\x` | Sends the backslash and what follows, as written | JavaScript gives it no meaning, so there is only one thing it can mean. |
+
+To send a refused escape's backslash, double it: `E'a\\nb'`, `'\\x6869'::bytea`. To send the character JavaScript means, type it in the template, or interpolate it: `replace(body, ${'\n'}, ' ')`.
+
+**Which tags follow it.** `db.raw.sql` and `fns.raw`, in the SQL builder and in ORM callbacks, on every SQL target, and the Postgres `tsquery` tag, whose text has backslash escapes of its own. They share one function, `templateTexts` in `@internal/sql-relational-core`. The rule covers the template only: the database still reads the text by its own rules, so MySQL, which processes backslashes inside string literals, needs `'\\s'` in the SQL it receives, and so `'\\\\s'` in the template.
+
+**Why refuse instead of sending `\n` as written.** Release 8.0.1 sent a line break for `\n`. Sending the backslash and the "n" would change `replace(body, '\n', ' ')` on PostgreSQL from replacing line breaks to matching nothing, and `'a\nb'` from storing a line break to storing a backslash, both without an error. That is the fault this amendment fixes, in the other direction. The refusal is raised when the template is evaluated, before anything is sent.
+
+**The contract's `sql` tag differs.** The `sql` tag of the TypeScript contract builder ([ADR 129](<./ADR 129 - Template-Tagged Literals for Extensions.md>)) resolves the same three escapes and sends every other as written, `\n` included. It already did so in release 8.0.1, so no contract relies on the JavaScript reading, and it must store the same text as the PSL literal of the same SQL, which JavaScript never reads.
+
 ## Consequences
 
 - A raw statement is subject to the same middleware, telemetry, and abort handling as any other plan. Raw is an escape hatch from the *builder*, not from the runtime.
@@ -211,3 +240,9 @@ The builder query's parameters take their place in template order. The two `fns.
 **A marker on the embedded query instead of discarding the inner spec.** Rejected: a cheaper marker would still leave the two-specs question open at every splice site. Discarding is the rule a reader can state in one sentence.
 
 **Keying embeddability on the statement keyword (`SELECT` embeds, `UPDATE` does not).** Rejected: it would require classifying the SQL text, and it would be wrong — a data-modifying CTE is a legitimate and useful shape. The declared result already answers the question exactly.
+
+**Sending every escape as written, as the contract's `sql` tag does.** Rejected: one rule for all tags is simpler, and `E'\n'` would need no doubling, but the change would alter stored values and query results without an error in code written for 8.0.1 (see "Amendment 2026-12-24"). A refusal can be relaxed later without breaking anyone; a silent change cannot be taken back.
+
+**Refusing only a malformed escape and keeping JavaScript's reading of the rest.** Rejected: `'\s+'` would still be sent as `'s+'`.
+
+**Refusing only the escapes whose meaning changes.** Rejected: `'\n'` in a PostgreSQL regular expression or in `E'...'` means the same either way, but telling those from an ordinary string needs a SQL parser, which the runtime does not have.

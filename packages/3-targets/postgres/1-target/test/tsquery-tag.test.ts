@@ -60,17 +60,15 @@ describe('tsquery', () => {
     expect(ast.self).toEqual(ParamRef.of("'zebra':*", { codec: { codecId: 'pg/text@1' } }));
   });
 
-  it('rejects a literal part JavaScript could not read, rather than dropping it', () => {
-    expect(() => tsquery`\unicode & ${'zebra'}:*`).toThrow(
+  it('sends a backslash in a literal part as written', () => {
+    expect(assembled(tsquery`foo\:bar & ${'zebra'}:* & \x`)).toBe("foo\\:bar & 'zebra':* & \\x");
+  });
+
+  it('refuses an escape JavaScript reads as another character', () => {
+    expect(() => tsquery`${'zebra'}:* & 'it\'s'`).toThrow(
       expect.objectContaining({
-        code: 'RUNTIME.ARGUMENT_INVALID',
-        meta: expect.objectContaining({ argument: 'literal part 0' }),
-      }),
-    );
-    expect(() => tsquery`${'zebra'}:* & \x`).toThrow(
-      expect.objectContaining({
-        code: 'RUNTIME.ARGUMENT_INVALID',
-        meta: expect.objectContaining({ argument: 'literal part 1' }),
+        code: 'RUNTIME.TEMPLATE_ESCAPE_AMBIGUOUS',
+        meta: { template: 'tsquery', escape: "\\'", part: 1 },
       }),
     );
   });

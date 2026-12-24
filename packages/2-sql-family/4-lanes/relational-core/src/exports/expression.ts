@@ -30,3 +30,4 @@ export {
   toExpr,
 } from '../expression';
 export * from '../row-returning-statement-marker';
+export { templateTexts } from '../template-text';

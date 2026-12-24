@@ -214,6 +214,21 @@ describe('the callback tools', () => {
     );
   });
 
+  it('send the backslashes of a fns.raw template as written', () => {
+    const { collection } = createCollectionFor('User');
+
+    const users = collection
+      .select('id')
+      .where((_u, { fns }) => fns.raw`"users"."name" ~ '^\w+\s\x'`.returns('pg/bool@1'))
+      .orderBy((_u, { fns }) =>
+        fns.raw`regexp_replace("users"."name", '\s', '')`.returns('pg/text@1').asc(),
+      );
+
+    expect(usersSql(users.state)).toBe(
+      `SELECT "users"."id" AS "id" FROM "public"."users" WHERE "users"."name" ~ '^\\w+\\s\\x' ORDER BY regexp_replace("users"."name", '\\s', '') ASC`,
+    );
+  });
+
   it('refuse a bare value in fns.raw for an execution context without a raw codec inferer', () => {
     const { rawCodecInferer: _inferer, ...context } = getTestContext();
     const collection = new Collection({ runtime: createMockRuntime(), context }, 'User', {

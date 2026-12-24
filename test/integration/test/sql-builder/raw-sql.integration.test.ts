@@ -178,6 +178,26 @@ describe('integration: rawSql expression in typed builder', {
       expect(rows.map((r) => r.doubled)).toEqual([200, 100, 400, 20]);
     });
 
+    it('runs a regular expression with the backslashes the template shows', async () => {
+      const db = sql({ context, rawCodecInferer: postgresRawCodecInferer });
+
+      const rows = await buildRuntime().query(
+        db.public.posts
+          .select('stripped', (f, fns) =>
+            fns.raw`regexp_replace(${f.title}, '(\w+)\s+(\w+)', '\2\1')`.returns('pg/text@1'),
+          )
+          .orderBy('id')
+          .build(),
+      );
+
+      expect(rows).toEqual([
+        { stripped: 'WorldHello' },
+        { stripped: 'PostSecond' },
+        { stripped: 'PostBobs' },
+        { stripped: 'OneAnother' },
+      ]);
+    });
+
     it('rawSql with a literal scalar expression returns the same value for every row', async () => {
       const adapter = postgresRawCodecInferer;
       const db = sql({ context, rawCodecInferer: adapter });
