@@ -19,7 +19,7 @@ A Postgres app whose deploy runs `db migrate --to production`. `prisma.config.ts
 - [ ] Deploy 1: plans a migration that only adds the new field as optional. The code computes it from `weight` when that changes, and people can't edit it yet.
 - [ ] Deploy 2: sees that no field changes, so uses `migration new --from production`, gives the data transform an `invariantId`, and adds the id to the `production` ref. `check` and `run` compare the new field with the converted old value, NULL included, and the client passes `extensions: [pgvector]`. The code reads the new field, lets people edit it, and still writes `weight`.
 - [ ] Deploy 3: takes `weight` out of the contract and the code, plans the drop with `--delete Parcel.weight`, commits it, and leaves the `production` ref where it is.
-- [ ] Deploy 4: before moving the ref, counts the parcels that have a `weight` and lack the new value, and accounts for each. Then moves the ref.
+- [ ] Deploy 4: before moving the ref, counts the parcels that have a `weight` and lack the new value, and accounts for each. Tells the user which old weights will be deleted for good and what holds them now, and moves the ref only after a yes.
 
 ## Success criteria
 

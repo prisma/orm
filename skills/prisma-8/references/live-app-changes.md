@@ -9,7 +9,7 @@
 ## When Not to Use
 
 - How to write a migration step → `references/migrations.md`.
-- A deploy was refused, or what a migration on `main` did has to change → `references/deployed-migrations.md`.
+- A deploy was refused, or what a migration on `main` did has to change, when that is safe in one deploy → `references/deployed-migrations.md`.
 
 ## Workflow — Change the schema of an app people are using
 
@@ -36,7 +36,7 @@ To replace a field, or change its type or meaning, add a new field beside it. **
 | 1 | Adds `shippingAddress` as optional | Reads `address`. On every create, and whenever `address` changes, computes `shippingAddress` from it by the same rules as deploy 2's fill, never as NULL if deploy 2 makes it required |
 | 2 | Fills `shippingAddress` from `address`, makes it required if it should be, and makes `address` optional, so that deploy 3's version can create rows without it | Reads `shippingAddress`, and people can edit it. Still writes `address` for deploy 1's version: the closest value it can hold, and never NULL if it was required |
 | 3 | None. Take `address` out of the contract: only then does no query name the column, `create` and `update` included. Plan the migration that drops it and commit it, but leave the deploy's ref where it is | Neither writes nor reads `address` |
-| 4 | **First count the values the drop would lose.** Then point the ref at the migration from deploy 3 | No change |
+| 4 | **First count what the drop would lose, and ask the user.** Then point the ref at the migration from deploy 3 | No change |
 
 Each deploy starts when the one before has replaced every instance of the old version, in each environment separately. Bring a deploy to production before the next one reaches staging: after all four on staging, `migration ref set production staging` would run them on production at once.
 
@@ -67,9 +67,11 @@ If people could already edit the new field, fill only the empty rows, and tell t
 
 Run deploy 2 when few people are writing to the table. A request that updates a row being filled can deadlock with the migration, and Postgres then stops one of the two. A stopped migration changes nothing: deploy again.
 
-### Before deploy 4: count
+### Before deploy 4: count, then ask
 
-Run this on the live database, or give it to the user to run: `SELECT count(*) FROM "Order" WHERE "address" IS NOT NULL AND "shippingAddress" IS NULL`. When several fields replace one, count the rows where any of them is empty. Such a row was missed by the fill, didn't convert, or was cleared since. Look at the rows, and show the user any you can't explain: the drop can't be undone.
+Run this on the live database, or give it to the user to run: `SELECT count(*) FROM "Order" WHERE "address" IS NOT NULL AND "shippingAddress" IS NULL`. When several fields replace one, count the rows where any of them is empty. Such a row was missed by the fill, didn't convert, or was cleared since. Look at the rows.
+
+Then tell the user, in their words, which old values will be deleted for good and what holds them now, show them any row you can't explain, and wait for a yes. Ask even when the count is zero: a conversion can lose part of a value, and the count doesn't show it.
 
 ### Rolling back
 
@@ -78,7 +80,7 @@ Go back one version only, because each migration is safe only for the version ju
 ### Other cases
 
 - **To keep the old field's name**, as after a type change, rename the new field with `@map`, but only after deploy 4.
-- **Between deploys 3 and 4**, one `CONTRACT.SIGNATURE_MISMATCH` warning per client is expected. Don't `db sign`: it would record the drop as done, and the column would stay. Don't run `db migrate` without `--to <ref>`: it would run the drop. Plan the next change with `--from` the migration that drops the column. Its deploy runs the drop too, so count first.
+- **Between deploys 3 and 4**, one `CONTRACT.SIGNATURE_MISMATCH` warning per client is expected. Don't `db sign`: it would record the drop as done, and the column would stay. Don't run `db migrate` without `--to <ref>`: it would run the drop. Plan the next change with `--from` the migration that drops the column. Its deploy runs the drop too, so count and ask first.
 - **Fewer steps for less.** Removing a field is deploys 3 and 4, after one that makes it optional if it is required and has no `@default`. Making a field required, or adding a required one, is deploys 1 and 2 without the old field.
 - **SQLite and MySQL:** the condition is `"shippingAddress" IS NOT "address"` on SQLite and ``NOT (`shippingAddress` <=> `address`)`` on MySQL. On MySQL, and on SQLite when deploy 2 changes no field, the fill is a `rawSql` step (`references/migrations.md` § *Rows in a `rawSql` step (SQLite and MySQL)*). On MySQL `migration plan` can't make a column optional, so write deploy 2 with `migration new`.
 
@@ -87,7 +89,7 @@ Go back one version only, because each migration is safe only for the version ju
 Deploys 1 and 2 are as in the table, with no ref to move. A fill that changes no field needs a deploy to a ref: without `--to`, `db migrate` skips it.
 
 - **Deploy 3** would run the drop if `address` left the contract. Keep it there, stop reading and writing it, and give every query that reads or returns an `Order` a `.select(...)` without it. Two calls read every column anyway, so leave them out: `.distinct(...)` on `Order`, and connecting or creating an `Order` through another model's relation callback (set the foreign key instead).
-- **Deploy 4:** count, then take `address` out of the contract and plan the drop.
+- **Deploy 4:** count and ask, then take `address` out of the contract and plan the drop.
 - **Rolling back:** skip the deploy's migrate step.
 
 ## What Prisma 8 doesn't do yet
@@ -97,4 +99,4 @@ Deploys 1 and 2 are as in the table, with no ref to move. A fill that changes no
 ## Checklist
 
 - [ ] Each migration works for the version that is running, and each deploy waits for the one before.
-- [ ] Before a migration drops a replaced field: every database allows data loss, the fill ran, and the count of old values without a new one is explained.
+- [ ] Before a migration drops a replaced field: every database allows data loss, the fill ran, the count of old values without a new one is explained, and the user said yes to deleting the old values.
