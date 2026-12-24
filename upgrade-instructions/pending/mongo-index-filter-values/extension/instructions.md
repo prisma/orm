@@ -7,7 +7,7 @@ changes:
       glob: "**/*.{prisma,ts,mts,cts}"
       matches:
         - 'partialFilterExpression'
-        - '\bfilter\s*:\s*"\{'
+        - '\bfilter\s*:\s*["''`]\{'
 ---
 
 ## `mongo-index-filter-values`

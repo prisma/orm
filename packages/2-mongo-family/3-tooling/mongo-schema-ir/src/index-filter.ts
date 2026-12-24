@@ -39,7 +39,7 @@ function schemaValue(value: unknown, objectsAreLiteral: boolean): unknown {
 }
 
 /**
- * For the MongoDB packages of Prisma: an index's filter as the schema IR holds it, so that two filters are equal exactly when MongoDB holds the same one: a BSON value as Extended JSON, and an ordinary object that looks like Extended JSON as `{ $literal: … }`. The filter holds one kind of the two: `objects: 'literal'` is for a filter read from the server, whose BSON values are instances of their classes, and for a contract whose objects 8.0.1 sent as they are; `objects: 'extendedJson'` is for any other contract. A value Extended JSON does not hold, such as a date outside the range of JavaScript, stays as it is.
+ * For the MongoDB packages of Prisma: an index's filter as the schema IR holds it, so that a filter of the contract and one of the database can be compared: a BSON value as Extended JSON, and an ordinary object that looks like Extended JSON as `{ $literal: … }`. The filter holds one kind of the two: `objects: 'literal'` is for a filter read from the server, whose BSON values are instances of their classes, and for a contract whose objects 8.0.1 sent as they are; `objects: 'extendedJson'` is for any other contract. A value Extended JSON does not hold, such as a date outside the range of JavaScript, stays as it is.
  */
 export function schemaIndexFilter(
   filter: Readonly<Record<string, unknown>>,
