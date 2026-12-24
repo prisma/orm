@@ -6,7 +6,7 @@ changes:
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
-        - '\bnew\s+MongoSchemaIR\b'
+        - '^(?=[\s\S]*\bMongoSchemaIR\b)[\s\S]*\bfromDatabase\b'
   - id: mongo-runner-dependencies-read-database-version
     summary: |
       `MongoRunnerDependencies` from `@prisma/orm-family-mongo/family/control-adapter` has a new required method, `readDatabaseVersionText`. The runner that `mongoTargetDescriptor.migrations.createRunner` returns uses it to refuse a server older than MongoDB 7.0, so a control adapter of your own must provide it. `MongoMigrationRunner` used by itself needs the method too, but does not check the server.
@@ -48,7 +48,7 @@ async function readDatabaseVersionText(db: Db): Promise<string | undefined> {
 }
 ```
 
-`db sign` and `db verify` refuse a schema whose `databaseVersionText` is `undefined` or older than 7.0. Where code copies a schema with other collections, replace the constructor:
+`db sign` and `db verify` refuse a schema whose `databaseVersionText` is `undefined` or older than 7.0. `db verify` does so only when it gets to the schema: not with `--signature-only`, and not when the contract signature is missing or different. Where code copies a schema with other collections, replace the constructor:
 
 ```ts
 // Before
