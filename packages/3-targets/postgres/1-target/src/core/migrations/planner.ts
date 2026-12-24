@@ -1200,16 +1200,37 @@ function isUndeclaredTableUnderViewName(
   if (issueOutcome(issue) !== 'not-expected' || schemaName === undefined || name === undefined) {
     return false;
   }
-  const entriesOf = (contract: Contract<SqlStorage> | null) => {
-    if (contract === null) return undefined;
-    const namespaceId = resolveNamespaceIdForDdlSchema(contract, schemaName);
-    return namespaceId === UNBOUND_NAMESPACE_ID && schemaName !== DEFAULT_NAMESPACE_ID
-      ? undefined
-      : contract.storage.namespaces[namespaceId]?.entries;
-  };
+  const originSchemaName = schemaNameBeforeRenames(schemaName, options.statements);
   return (
-    ownEntry(entriesOf(options.contract)?.view ?? {}, name) !== undefined &&
-    ownEntry(entriesOf(options.fromContract)?.table ?? {}, name) === undefined
+    entriesInSchema(options.contract, schemaName).some(
+      ({ view }) => ownEntry(view, name) !== undefined,
+    ) &&
+    !entriesInSchema(options.fromContract, originSchemaName).some(
+      ({ table }) => ownEntry(table, name) !== undefined,
+    )
+  );
+}
+
+/** The entries of every namespace of a contract that stands for a schema. Two can stand for `public`: `public` and the unbound one. */
+function entriesInSchema(contract: Contract<SqlStorage> | null, schemaName: string) {
+  if (contract === null) return [];
+  const { storage } = contract;
+  return Object.entries(storage.namespaces)
+    .filter(([id]) => resolveDdlSchemaForNamespaceStorage(storage, id) === schemaName)
+    .map(([, namespace]) => namespace.entries);
+}
+
+/** The name a schema had before the namespace renames of the plan. */
+function schemaNameBeforeRenames(
+  schemaName: string,
+  statements: readonly ResolvedMigrationStatement[],
+): string {
+  return statements.reduceRight(
+    (name, statement) =>
+      statement.kind === 'rename' && statement.entity === 'namespace' && statement.to === name
+        ? statement.from
+        : name,
+    schemaName,
   );
 }
 

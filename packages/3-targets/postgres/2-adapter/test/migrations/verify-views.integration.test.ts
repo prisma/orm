@@ -709,8 +709,10 @@ describe('db verify of the views a contract declares', {
       await driver.query(`create view totals as ${TOTALS_SQL}`);
       const views: Views = { totals: { columns: { orders: int8 }, control: 'external' } };
       const unbound = { tables: { order: orderTable }, views };
-      const to = contractOf({ [UNBOUND_NAMESPACE_ID]: unbound });
+      const builderPublic = { tables: {}, views: {} };
+      const to = contractOf({ public: builderPublic, [UNBOUND_NAMESPACE_ID]: unbound });
       const from = contractOf({
+        public: builderPublic,
         [UNBOUND_NAMESPACE_ID]: unbound,
         reports: {
           tables: {

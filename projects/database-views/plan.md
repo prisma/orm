@@ -85,15 +85,17 @@ Remove the sentence in "1. Data Contract.md" that these commands refuse a view o
 
 ## 3b. PostgreSQL plans around a view
 
-**Outcome.** `migration plan` leaves a named step for each view, `db init` and `db update` refuse before changing anything, and no plan drops a view, or an undeclared table that stands in a view's place.
+**Outcome.** `migration plan` leaves a named step for each view, `db init` and `db update` refuse before changing anything, and no plan drops a view.
 
 **Work.** A planner call that renders one SQL text to fill in, with its comment and no postcheck, placed after foreign keys, and the method a user's `migration.ts` contains; the comparison before `db init` and `db update`, returned as a planner conflict; a schema value that says whether it came from a database or a contract; moves between a table and a view; a refusal of renames that name a view; the advice for a table change under a declared view, written by the target's runner.
 
-**Watch.** A view just removed from the contract is still introspected, because the origin contract declares it, so the diff must drop every unexpected view itself. A table that has the name of an `observed` view would be planned for dropping today. A schema that leaves the contract while a view stays in it can't be dropped, so no `DROP SCHEMA` is planned for it.
+**Watch.** A view just removed from the contract is still introspected, because the origin contract declares it, so the diff must drop every unexpected view itself. 3a already leaves an undeclared table alone that has the name of a declared view, but a table that the origin contract declares is still dropped, because then the model moved to a view. A schema that leaves the contract while a view stays in it can't be dropped, so no `DROP SCHEMA` is planned for it.
 
-A native enum declared in a schema that has only views is compared by nothing, because a schema without tables is pruned. A database whose enum has other members is signed today. Verification and planning both have to compare it, and nothing else in that schema may count as Prisma's.
+A native enum declared in a schema that has only views is compared by nothing, because a schema without tables is pruned. A database whose enum has other members is signed today. Verification and planning both have to compare it, and nothing else in that schema may count as Prisma's. TML-4103 is the same fault without views.
 
 After a difference in a view, `db verify` suggests `db update`, which can't fix a view, and the dry runs of `db init` and `db update` don't mention a missing one. The first text is in the framework: find a way without changing it, or ask the coordinator.
+
+From the final review of 3a, about the filter that leaves alone a table with the name of a declared view: if a table it keeps uses an enum type nobody declares, the plan still drops the type, PostgreSQL refuses, and the run rolls back. If it has a foreign key to a table whose primary key changes, the plan is refused with the wrong reason. No test shows yet that `db migrate` succeeds with a view; this slice adds one.
 
 **Criteria.** 6 and 7.
 
@@ -108,6 +110,8 @@ The TypeScript project in the stored samples, which 2a adds for optional relatio
 A many-to-many relation to a view states the view's columns it joins on (`targetColumns` beside `through`'s other columns in the definition), and the builder never takes them from the order of a unique key. 2a refuses such a relation unless the view has exactly one unique key, on one column.
 
 The contract check of `@prisma/orm-better-auth` (`src/contract/compare.ts`) says when one of its models is read from a view, because it writes to them all.
+
+The docs on declaring a view say that a wrongly stated unique key can attach children to the wrong parent.
 
 **Criteria.** 10 in TypeScript, and 14 again on a large contract that isn't emitted.
 
@@ -148,6 +152,8 @@ From the review of 2a: the `SqliteDatabase` and `MysqlDatabase` classes turn onl
 From the review of 2b: these databases load includes with one query per relation and match the rows by the parent's identity, which for a view is its stated unique key. A stated key that isn't unique attaches children to the wrong parent without an error, and one that is null fails with an error that doesn't mention the view. Weigh matching by the relation's own columns instead, which needs no key.
 
 From the review of 3a: `resolveControlPolicy` in the SQLite and MySQL targets looks up only tables, so under an `observed` default a missing `external` view would only warn and the database would be signed. Both read the view's own policy. SQLite reports no type for a computed column, so the family needs a rule for comparing one.
+
+`contractToSchemaIR` fills `SqlSchemaIR.views` since 3a, so each planner leaves view issues out, as PostgreSQL's does. SQLite also rebuilds its tree in two places that copy only tables: `mapTables` in `working-schema.ts` and `withRecordKeyNames` in `diff-database-schema.ts`.
 
 **Criteria.** 13, 6 and 7 on each database.
 
