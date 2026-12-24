@@ -414,7 +414,7 @@
 ./target/runtime: const mongoNowGenerators: readonly [{ readonly id: "instantNow"; readonly generate: typeof instantNow; }, { readonly id: "plainDateNow"; readonly generate: typeof plainDateNow; }, { readonly id: "plainTimeNow"; readonly generate: typeof plainTimeNow; }, { readonly id: "instantStringNow"; readonly generate: typeof instantStringNow; }, { readonly id: "dateStringNow"; readonly generate: typeof nowValues.dateStringNow; }, { readonly id: "timeStringNow"; readonly generate: typeof timeStringNow; }]
 ./target/runtime: export default = const mongoRuntimeTargetDescriptor: RuntimeTargetDescriptor<'mongo', 'mongo', MongoRuntimeTargetInstance>
 ./target/runtime: interface MongoRuntimeTargetInstance extends RuntimeTargetInstance<'mongo', 'mongo'>
-./target/server-version: const MONGO_MIN_SERVER_VERSION = "8.0"
+./target/server-version: const MONGO_MIN_SERVER_VERSION = "7.0"
 ./target: class CollModCall extends OpFactoryCallNode
 ./target: class CollModCall, constructor(collection: string, options: CollModOptions, meta?: CollModMeta)
 ./target: class CollModCall, readonly required property collection: string
@@ -547,7 +547,7 @@
 ./target: const MONGO_INT64_CODEC_ID: "mongo/int64@1"
 ./target: const MONGO_INT64_NUMBER_CODEC_ID: "mongo/int64Number@1"
 ./target: const MONGO_JSON_CODEC_ID: "mongo/json@1"
-./target: const MONGO_MIN_SERVER_VERSION = "8.0"
+./target: const MONGO_MIN_SERVER_VERSION = "7.0"
 ./target: const MONGO_OBJECTID_CODEC_ID: "mongo/objectId@1"
 ./target: const MONGO_STRING_CODEC_ID: "mongo/string@1"
 ./target: const MONGO_TIME_STRING_CODEC_ID: "mongo/time-string@1"
