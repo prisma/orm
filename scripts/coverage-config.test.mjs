@@ -268,7 +268,7 @@ describe('coverage config', () => {
       /\n {2}test-packages:\n(?<body>[\s\S]*?)(?=\n {2}test-examples:\n)/,
     )?.groups?.body;
     const examplesJob = workflow.match(
-      /\n {2}test-examples:\n(?<body>[\s\S]*?)(?=\n {2}coverage:\n)/,
+      /\n {2}test-examples:\n(?<body>[\s\S]*?)(?=\n {2}test-mongodb-9:\n)/,
     )?.groups?.body;
     const coverageJob = workflow.match(/\n {2}coverage:\n(?<body>[\s\S]*?)(?=\n {2}test:\n)/)
       ?.groups?.body;
@@ -317,10 +317,11 @@ describe('coverage config', () => {
     assert.match(testJob, /^ {4}name: Test$/m);
     assert.match(
       testJob,
-      /^ {4}needs: \[build, changes, test-packages, test-examples, test-telemetry-backend, coverage, test-integration\]$/m,
+      /^ {4}needs: \[build, changes, test-packages, test-examples, test-mongodb-9, test-telemetry-backend, coverage, test-integration\]$/m,
     );
     assert.match(testJob, /needs\.test-packages\.result != 'success'/);
     assert.match(testJob, /needs\.test-examples\.result != 'success'/);
+    assert.match(testJob, /needs\.test-mongodb-9\.result != 'success'/);
     assert.match(testJob, /needs\.test-telemetry-backend\.result != 'success'/);
     assert.match(testJob, /needs\.coverage\.result != 'success'/);
     assert.match(testJob, /run: exit 1/);

@@ -68,6 +68,13 @@ Run on 2026-12-24 on 7.0.50, 8.0.40, 8.2.6 and 9.0.9. When a migration's copy lo
 - **A query that leaves out known reads, and lists everything else in the database, missed no copy** in 52,737 polls.
 - **Documents can be lost.** On 8.0.40, emptying the source after the empty answer lost 42,352 of 60,000 documents. Following our text to the letter lost none, because it also says to compare the two collections.
 
+## Two ways a `$merge` differs on 9.0
+
+Run on 2026-12-24 on 7.0.50, 8.0.40 and 9.0.9.
+
+- **Different collations.** 9.0.9 refuses a `$merge` between two collections whose default collations differ: error 51183, "Cannot find index to verify that join fields will be unique". 7.0 and 8.0 accept it. Setting the collation `simple` on the aggregate helped when the target had none. Setting `vi` did not help when the target had `vi`. `$out` works.
+- **Validation.** When a default `$merge` meets an existing document, 7.0 and 8.0 validate the merged result. 9.0.9 rejects it when the document as sent does not fit, even if the result would.
+
 ## Not run
 
 - Server 7.0 with driver 8, and MongoDB 8.3.

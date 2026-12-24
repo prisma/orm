@@ -1,4 +1,4 @@
-import { MongoFieldFilter } from '@internal/mongo-query-ast/execution';
+import { MongoFieldFilter, RawAggregateCommand } from '@internal/mongo-query-ast/execution';
 import { ObjectId } from 'bson';
 import { MongoServerError } from 'mongodb';
 import { describe, expect, it } from 'vitest';
@@ -21,6 +21,8 @@ const execute = (
   executeFromMigrationDirectory(harness, ops, { dirName: '20261201T0000_change' }, executionChecks);
 
 describe('MongoMigrationRunner, a copy in a data transform that the target collection rejects', () => {
+  const FIND =
+    'To find the documents that do not fit, in mongosh run the copy\'s pipeline on collection users without its last stage, followed by { $set: { _id: { $cond: [{ $eq: [{ $type: "$_id" }, "missing"] }, new ObjectId(), "$_id"] } } } and { $match: { $nor: [db.getCollectionInfos({ name: "members" })[0].options.validator] } }.';
   const rejected = () =>
     new MongoServerError({
       ok: 0,
@@ -229,11 +231,13 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
       );
 
     it.each([
-      ['sets _id', { $set: { _id: '$legacyId' } }],
-      ['groups the documents', { $group: { _id: '$kind' } }],
-      ['drops _id', { $project: { _id: 0, email: 1 } }],
-      ['unsets _id', { $unset: '_id' }],
-    ])('a pipeline that %s', async (_name, stage) => {
+      ['groups the documents', [{ $group: { _id: '$kind' } }]],
+      ['counts by a field', [{ $sortByCount: '$kind' }]],
+      [
+        'drops _id and then groups the documents',
+        [{ $unset: '_id' }, { $group: { _id: '$kind' } }, { $project: { count: 1 } }],
+      ],
+    ])('a pipeline that %s', async (_name, stages) => {
       const harness = makeHarness();
       failWithId(harness);
 
@@ -242,7 +246,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
           run: () =>
             rawAggregate('users', [
               { $match: { kind: 'user' } },
-              stage,
+              ...stages,
               { $merge: { into: 'members' } },
             ]),
         }),
@@ -254,24 +258,293 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
     });
 
     it.each([
-      ['matches on another field', { into: 'members', on: 'email' }],
+      ['matches on _id', {}],
+      ['matches on another field', { on: 'email' }],
+    ])(
+      "a $merge that %s and updates the matched document with a pipeline, since the _id is then the target document's",
+      async (_name, match) => {
+        const harness = makeHarness();
+        failWithId(harness);
+
+        const result = await execute(harness, [
+          dataTransform('move User to members', {
+            run: () =>
+              rawAggregate('users', [
+                { $match: { kind: 'user' } },
+                { $merge: { into: 'members', ...match, whenMatched: [{ $set: { seen: true } }] } },
+              ]),
+          }),
+        ]);
+
+        expect(failureFields(result.assertNotOk()).why).toContain(
+          'Document failed validation. MongoDB names the rejected document by the _id ObjectId("6650a1b2c3d4e5f6a7b8c9d0") of the document in collection members that the $merge matched or would insert, which need not be the _id of a document in collection users. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. No later operation of this migration updates the validator of collection members, so change the pipeline',
+        );
+      },
+    );
+
+    it.each([
+      ['drops _id with $project', [{ $project: { _id: 0, email: 1 } }, { $merge: 'members' }]],
+      ['drops _id with $unset', [{ $unset: '_id' }, { $merge: 'members' }]],
+      ['drops _id among other fields', [{ $unset: ['kind', '_id'] }, { $out: 'members' }]],
       [
-        'updates the matched document with a pipeline',
-        { into: 'members', whenMatched: [{ $set: { seen: true } }] },
+        'drops _id and updates the matched document with a pipeline',
+        [
+          { $unset: '_id' },
+          { $merge: { into: 'members', on: 'email', whenMatched: [{ $set: { seen: true } }] } },
+        ],
       ],
-    ])("a $merge that %s, since the _id is then the target document's", async (_name, merge) => {
+      ['merges on another field', [{ $merge: { into: 'members', on: 'email' } }]],
+      ['sets _id', [{ $set: { _id: '$legacyId' } }, { $merge: 'members' }]],
+      ['removes _id with $$REMOVE', [{ $project: { _id: '$$REMOVE' } }, { $out: 'members' }]],
+      [
+        'replaces the document with an embedded one',
+        [{ $replaceRoot: { newRoot: '$profile' } }, { $out: 'members' }],
+      ],
+    ])(
+      'leaves out an _id that may belong to no document, for a pipeline that %s',
+      async (_name, stages) => {
+        const harness = makeHarness();
+        failWithId(harness);
+
+        const result = await execute(harness, [
+          dataTransform('move User to members', {
+            run: () => rawAggregate('users', [{ $match: { kind: 'user' } }, ...stages]),
+          }),
+        ]);
+
+        const { why } = failureFields(result.assertNotOk());
+        expect(why).not.toContain('6650a1b2c3d4e5f6a7b8c9d0');
+        expect(why).toMatch(
+          /Document failed validation\. (To find the documents that do not fit|Documents the copy wrote before the error)/,
+        );
+      },
+    );
+
+    it.each([
+      ['an $out', { $out: 'members' }, FIND],
+      [
+        'an $out into another database',
+        { $out: { db: 'archive', coll: 'members' } },
+        FIND.replace('db.getCollectionInfos', 'db.getSiblingDB("archive").getCollectionInfos'),
+      ],
+      ['a $merge that merges', { $merge: 'members' }, ''],
+      [
+        'a $merge that updates with a pipeline',
+        { $merge: { into: 'members', whenMatched: [{ $set: { seen: true } }] } },
+        '',
+      ],
+      ['a $merge that replaces', { $merge: { into: 'members', whenMatched: 'replace' } }, FIND],
+      [
+        'a $merge that replaces a document matched on another field, and so keeps its _id',
+        { $merge: { into: 'members', on: 'email', whenMatched: 'replace' } },
+        '',
+      ],
+      ['a $merge that only inserts', { $merge: { into: 'members', whenMatched: 'fail' } }, FIND],
+    ])(
+      'says before its advice how to find the documents that do not fit, unless the copy may change existing ones, for %s',
+      async (_name, write, find) => {
+        const harness = makeHarness();
+        failWithId(harness);
+
+        const result = await execute(harness, [
+          dataTransform('move User to members', {
+            run: () => rawAggregate('users', [{ $unset: '_id' }, write]),
+          }),
+        ]);
+
+        expect(failureFields(result.assertNotOk()).why).toContain(
+          `Document failed validation. ${find === '' ? '' : `${find} `}${'$out' in write ? 'Collection' : 'Documents'}`,
+        );
+      },
+    );
+
+    it('names the rules that MongoDB says a document breaks when a $merge may have changed it, and none of its values', async () => {
+      const harness = makeHarness();
+      harness.driver.failAggregateWith(
+        new MongoServerError({
+          ok: 0,
+          code: 121,
+          codeName: 'DocumentValidationFailure',
+          errmsg:
+            'PlanExecutor error during aggregation :: caused by :: Document failed validation',
+          errInfo: {
+            failingDocumentId: id,
+            details: {
+              operatorName: '$jsonSchema',
+              schemaRulesNotSatisfied: [
+                { operatorName: 'additionalProperties', additionalProperties: ['note', 'x'] },
+                { operatorName: 'required', missingProperties: ['name'] },
+                {
+                  operatorName: 'properties',
+                  propertiesNotSatisfied: [
+                    {
+                      propertyName: 'user',
+                      details: [{ operatorName: 'bsonType', consideredValue: 'secret' }],
+                    },
+                  ],
+                },
+                { operatorName: 'oneOf', schemasNotSatisfied: [] },
+              ],
+            },
+          },
+        }),
+      );
+
+      const result = await execute(harness, [
+        dataTransform('move User to members', {
+          run: () => rawAggregate('users', [{ $merge: { into: 'members', on: 'email' } }]),
+        }),
+      ]);
+
+      const { why } = failureFields(result.assertNotOk());
+      expect(why).toContain(
+        'MongoDB rejected a document that the copy writes: it has "note", "x", which the validator does not allow; it lacks "name"; the validator does not accept its value of "user"; it does not meet the validator\'s oneOf. Documents',
+      );
+      expect(why).not.toContain('secret');
+    });
+
+    it.each([
+      [
+        'names the field whose value an additionalProperties schema rejects',
+        [{ operatorName: 'additionalProperties', failingProperty: 'note' }],
+        'MongoDB rejected a document that the copy writes: the validator does not accept its value of "note". ',
+      ],
+      [
+        'leaves out the rules that name no field',
+        [
+          { operatorName: 'additionalProperties' },
+          { operatorName: 'properties', propertiesNotSatisfied: [] },
+          { operatorName: 'required', missingProperties: ['name'] },
+        ],
+        'MongoDB rejected a document that the copy writes: it lacks "name". ',
+      ],
+      [
+        'says nothing of the rules when none names a field',
+        [{ operatorName: 'required' }, { operatorName: 'properties' }],
+        '',
+      ],
+    ])('%s', async (_name, schemaRulesNotSatisfied, says) => {
+      const harness = makeHarness();
+      harness.driver.failAggregateWith(
+        new MongoServerError({
+          ok: 0,
+          code: 121,
+          codeName: 'DocumentValidationFailure',
+          errmsg:
+            'PlanExecutor error during aggregation :: caused by :: Document failed validation',
+          errInfo: { failingDocumentId: id, details: { schemaRulesNotSatisfied } },
+        }),
+      );
+
+      const result = await execute(harness, [
+        dataTransform('move User to members', {
+          run: () => rawAggregate('users', [{ $merge: { into: 'members', on: 'email' } }]),
+        }),
+      ]);
+
+      expect(failureFields(result.assertNotOk()).why).toContain(
+        `Document failed validation. ${says}Documents the copy wrote`,
+      );
+    });
+
+    it.each([
+      ['prints the query for a $jsonSchema validator', '$jsonSchema', `${FIND} `],
+      ['prints no query for a validator of query operators', '$eq', ''],
+    ])('%s', async (_name, operatorName, find) => {
+      const harness = makeHarness();
+      harness.driver.failAggregateWith(
+        new MongoServerError({
+          ok: 0,
+          code: 121,
+          codeName: 'DocumentValidationFailure',
+          errmsg:
+            'PlanExecutor error during aggregation :: caused by :: Document failed validation',
+          errInfo: { failingDocumentId: id, details: { operatorName } },
+        }),
+      );
+
+      const result = await execute(harness, [
+        dataTransform('move User to members', {
+          run: () => rawAggregate('users', [{ $unset: '_id' }, { $out: 'members' }]),
+        }),
+      ]);
+
+      expect(failureFields(result.assertNotOk()).why).toContain(
+        `Document failed validation. ${find}Collection members is as it was`,
+      );
+    });
+
+    it("runs the query with the copy's collation when it has one", async () => {
+      const harness = makeHarness();
+      failWithId(harness);
+      const pipeline = [{ $unset: '_id' }, { $out: 'members' }];
+
+      const result = await execute(harness, [
+        dataTransform('move User to members', {
+          run: () => ({
+            ...rawAggregate('users', pipeline),
+            command: new RawAggregateCommand('users', pipeline, {
+              collation: { locale: 'en', strength: 2 },
+            }),
+          }),
+        }),
+      ]);
+
+      expect(failureFields(result.assertNotOk()).why).toContain(
+        'run the copy\'s pipeline on collection users with the copy\'s collation {"locale":"en","strength":2} and without its last stage',
+      );
+    });
+
+    it.each([
+      ['lists _id in $project', { $project: { _id: 1, email: 1 } }],
+      ['lists _id in $project as true', { $project: { _id: true, email: true } }],
+      ['joins documents', { $lookup: { from: 'teams', pipeline: [], as: 'teams' } }],
+      ['unwinds a list', { $unwind: '$tags' }],
+      ['unwinds a list with its index', { $unwind: { path: '$tags', includeArrayIndex: 'n' } }],
+      [
+        'sorts by distance',
+        { $geoNear: { near: { type: 'Point', coordinates: [0, 0] }, distanceField: 'away' } },
+      ],
+    ])('keeps the lookup for a pipeline that %s', async (_name, stage) => {
       const harness = makeHarness();
       failWithId(harness);
 
       const result = await execute(harness, [
         dataTransform('move User to members', {
-          run: () => rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: merge }]),
+          run: () => rawAggregate('users', [stage, { $merge: 'members' }]),
         }),
       ]);
 
-      expect(failureFields(result.assertNotOk()).why).toContain(
-        'Document failed validation. MongoDB names the rejected document by the _id ObjectId("6650a1b2c3d4e5f6a7b8c9d0") of the document in collection members that the $merge matched or would insert, which need not be the _id of a document in collection users. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. No later operation of this migration updates the validator of collection members, so change the pipeline',
+      const { why } = failureFields(result.assertNotOk());
+      expect(why).toContain(
+        'find it with db.getCollection("users").find({ _id: ObjectId("6650a1b2c3d4e5f6a7b8c9d0") }) in mongosh.',
       );
+      expect(why).not.toContain('To find the documents that do not fit');
+    });
+
+    it.each([
+      ['joins into _id', { $lookup: { from: 'teams', pipeline: [], as: '_id' } }],
+      ['unwinds inside _id', { $unwind: '$_id.tags' }],
+      [
+        'writes the index of a list into _id',
+        { $unwind: { path: '$tags', includeArrayIndex: '_id' } },
+      ],
+      [
+        'writes the distance into _id',
+        { $geoNear: { near: { type: 'Point', coordinates: [0, 0] }, distanceField: '_id' } },
+      ],
+      ['computes _id in $project', { $project: { _id: '$legacyId' } }],
+    ])('names no document for a pipeline that %s', async (_name, stage) => {
+      const harness = makeHarness();
+      failWithId(harness);
+
+      const result = await execute(harness, [
+        dataTransform('move User to members', {
+          run: () => rawAggregate('users', [stage, { $out: 'members' }]),
+        }),
+      ]);
+
+      expect(failureFields(result.assertNotOk()).why).toContain(FIND);
     });
 
     it.each([
@@ -305,6 +578,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
               { $match: { kind: 'user' } },
               { $set: { email_address: '$email' } },
               { $unset: ['email'] },
+              { $project: { kind: 0 } },
               { $merge: { into: 'members' } },
             ]),
         }),
@@ -437,6 +711,23 @@ describe("MongoMigrationRunner, a copy that fails in an extension's migration", 
     });
     return failureFields(result.assertNotOk()).why;
   };
+
+  it('says where the pipeline is when it prints the query for the documents that do not fit', async () => {
+    const harness = makeHarness();
+    harness.driver.failAggregateWith(fail({}));
+    const result = await executeFromMigrationDirectory(
+      harness,
+      [
+        dataTransform('move User to members', {
+          run: () => rawAggregate('users', [{ $unset: '_id' }, { $out: 'members' }]),
+        }),
+      ],
+      { dirName: '20261201T0000_audit', spaceId: 'audit' },
+    );
+    expect(failureFields(result.assertNotOk()).why).toMatch(
+      /Document failed validation\. To find the documents that do not fit, in mongosh run the copy's pipeline, which is in the migration's ops\.json, on collection users without its last stage, .* Fix the documents the copy reads so they fit the validator; then run the command again\./,
+    );
+  });
 
   it('names no migration.ts, and says to fix the documents in the database', async () => {
     expect([

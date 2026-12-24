@@ -184,9 +184,9 @@ function runningCopyQuery(into: string): string {
   return `db.getSiblingDB("admin").aggregate([{ $currentOp: { allUsers: true } }, { $match: { "command.$db": db.getName(), $expr: { $let: { vars: { last: { $arrayElemAt: [{ $objectToArray: { $last: "$command.pipeline" } }, 0] } }, in: { $and: [{ $in: ["$$last.k", [{ $literal: "$out" }, { $literal: "$merge" }]] }, { $in: [${JSON.stringify(into)}, ["$$last.v", "$$last.v.coll", "$$last.v.into", "$$last.v.into.coll"]] }] } } } } }])`;
 }
 
-/** How to tell that a copy whose connection dropped has ended: MongoDB keeps running an aggregate that writes with `$out` or `$merge` after its client goes, and `killOp` only marks it to end. */
+/** How to tell that a copy whose connection dropped has ended: MongoDB can keep running an aggregate that writes with `$out` or `$merge` after its client goes, and `killOp` only marks it to end. */
 function copyEndedText(into: string, stage: '$out' | '$merge' = '$out'): string {
-  return `first check that it is no longer running: MongoDB keeps running an aggregate that ends in ${stage} after the connection that sent it drops. In mongosh, connected to this database, ${runningCopyQuery(into)} lists the copy while it runs. Wait until it lists nothing, or end the copy with db.killOp(<the opid it lists>) and run the query again until it lists nothing: killOp only marks the copy to end, and it can run on for a moment.`;
+  return `first check that it is no longer running: MongoDB can keep running an aggregate that ends in ${stage} after the connection that sent it drops. In mongosh, connected to this database, ${runningCopyQuery(into)} lists the copy while it runs. Wait until it lists nothing, or end the copy with db.killOp(<the opid it lists>) and run the query again until it lists nothing: killOp only marks the copy to end, and it can run on for a moment.`;
 }
 
 const UNCHANGED = 'nothing wrote to or deleted from either collection since the apply started';

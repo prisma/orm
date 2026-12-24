@@ -4,14 +4,16 @@ This page documents how the pull-request CI pipeline ([`.github/workflows/ci.yml
 
 ## What runs on a PR and in the merge queue
 
-`ci.yml` reports stable verification contexts including `Build`, `Type Check`, `Lint`, `Test` and `E2E Tests`; a small `Detect inert diff` job classifies the diff (below). Four non-required `Package Tests` shards upload native coverage blobs, `Coverage` merges and gates them while `Test Examples` runs concurrently, and a lightweight final `Test` fan-in preserves the required check name. Lint works the same way: three non-required jobs, `Lint (packages)`, `Lint (script tests)` and `Lint (repository checks)`, run at the same time, and a final `Lint` job fails unless all three succeeded. The [DCO app](https://github.com/apps/dco) posts a separate `DCO` check on each PR and each merge-queue commit, and the preview-publish workflow also runs. `main` is governed by a repository ruleset that requires the verification contexts plus `DCO`, and pull requests merge through a merge queue, which runs `ci.yml` again (`merge_group` event) on each queued pull request merged with `main` and the entries ahead of it in the queue. Two consequences drive the whole design:
+`ci.yml` reports stable verification contexts including `Build`, `Type Check`, `Lint`, `Test` and `E2E Tests`; a small `Detect inert diff` job classifies the diff (below). Four non-required `Package Tests` shards upload native coverage blobs, `Coverage` merges and gates them while `Test Examples` and `MongoDB 9.0 Tests` run concurrently, and a lightweight final `Test` fan-in preserves the required check name. Lint works the same way: three non-required jobs, `Lint (packages)`, `Lint (script tests)` and `Lint (repository checks)`, run at the same time, and a final `Lint` job fails unless all three succeeded. The [DCO app](https://github.com/apps/dco) posts a separate `DCO` check on each PR and each merge-queue commit, and the preview-publish workflow also runs. `main` is governed by a repository ruleset that requires the verification contexts plus `DCO`, and pull requests merge through a merge queue, which runs `ci.yml` again (`merge_group` event) on each queued pull request merged with `main` and the entries ahead of it in the queue. Two consequences drive the whole design:
 
 - A required status check that never reports its result **wedges the merge**. So a job that is required can never be skipped at the job level — it must always launch and report.
 - The ruleset is a fixed constraint. The pipeline is designed *around* it; CI changes never edit the ruleset or the set of required check names.
 
-## Integration tests run only in the merge queue
+## The whole integration suite runs only in the merge queue
 
 The integration suite is the slowest and most resource-hungry part of CI, so it runs where it runs least often and still blocks the merge: once per merge-queue entry. The four `Integration Tests` shards run only on `merge_group` events with a non-inert diff. `Test` depends on them and fails, in the merge queue only, if a shard does not pass, so the queue removes the pull request. The shards are not required checks themselves: a skipped matrix job reports one check named `Integration Tests (${{ matrix.shard }})`, which every pull request now shows as skipped, so a required shard name would never report.
+
+The suite's MongoDB files are the exception. `MongoDB 9.0 Tests` runs those that [`scripts/test-mongodb.mjs`](../../scripts/test-mongodb.mjs) selects on every pull request with a non-inert diff, with the MongoDB packages and examples, on a newer server than the other jobs use, and `Test` requires it. Atlas, MongoDB's hosted service, moves its Free and Flex clusters to a new major version by itself, so a change that breaks there should fail before it merges, and these files take only a few minutes. The script names the files it leaves out, such as the init journey, with the reason.
 
 To run the suite on a branch before queueing it, start the on-demand workflow ([`.github/workflows/integration.yml`](../../.github/workflows/integration.yml)):
 
@@ -35,7 +37,7 @@ Test, e2e, integration, and coverage results are never reused across workflow ru
 
 ## Skip the heavy work on inert diffs
 
-A PR that only edits documentation should not boot Postgres and run the full test matrix. The `Detect inert diff` job emits an `inert` boolean. The non-required package-test, example-test, integration-test, and coverage jobs are skipped at the job level, while expensive steps of the required `E2E Tests` / `Fixtures` jobs guard on it:
+A PR that only edits documentation should not boot Postgres and run the full test matrix. The `Detect inert diff` job emits an `inert` boolean. The non-required package-test, example-test, MongoDB 9.0, integration-test, and coverage jobs are skipped at the job level, while expensive steps of the required `E2E Tests` / `Fixtures` jobs guard on it:
 
 ```yaml
 - name: Run E2E tests
@@ -43,7 +45,7 @@ A PR that only edits documentation should not boot Postgres and run the full tes
   run: pnpm test:e2e
 ```
 
-Because required jobs cannot be skipped at the job level (they would never report), those jobs always launch and report green; only their *steps* are gated. Package shards, integration shards, examples, and coverage are implementation details rather than required contexts, so they may be skipped entirely. On an inert PR the stable `Test` fan-in launches without setup and succeeds once its prerequisite checks are healthy. `Type Check` and `Build` always run but are near-free via the Turbo cache, and `Lint` always runs in full — it is exactly what validates the docs/rules/skills/README changes an inert diff is made of.
+Because required jobs cannot be skipped at the job level (they would never report), those jobs always launch and report green; only their *steps* are gated. Package shards, integration shards, examples, the MongoDB 9.0 job, and coverage are implementation details rather than required contexts, so they may be skipped entirely. On an inert PR the stable `Test` fan-in launches without setup and succeeds once its prerequisite checks are healthy. `Type Check` and `Build` always run but are near-free via the Turbo cache, and `Lint` always runs in full — it is exactly what validates the docs/rules/skills/README changes an inert diff is made of.
 
 ### The inert predicate
 

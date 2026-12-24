@@ -7,6 +7,7 @@
 - When a floor may rise brought in line with the published [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#what-may-still-change), 2026-11-30.
 - MySQL, MariaDB and SQLite floors added, and enforced by signing and the migration commands ([ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md)), 2026-12-04.
 - Deno dropped: Prisma 8 does not support it, 2026-12-15.
+- CI also runs the MongoDB tests on MongoDB 9.0, 2026-12-24.
 - Node.js range widened from 24 or newer to `^22.18.0 || ^24.11.0 || >=26.0.0`, by a product decision of 2026-10-09 that gives every Prisma 8 tool the same range, 2026-12-22.
 
 **Date:** 2026-05-31
@@ -23,7 +24,7 @@ For example, the PostgreSQL floor does not rise above 15 in 8.x releases, howeve
 Some floors depart from this principle:
 
 - **Node.js:** the range is `^22.18.0 || ^24.11.0 || >=26.0.0`, and CI runs only the version in `.tool-versions`, a Node.js 24. Node.js 22.18 and 26 are not run, and nothing in CI notices when a change uses something Node.js 22 lacks.
-- **MongoDB:** the floor is 8.0, and the tests run 8.2.
+- **MongoDB:** the floor is 8.0, and the tests run 8.2. A second CI job runs those that `scripts/test-mongodb.mjs` selects on 9.0. Nothing runs 8.0 itself.
 - **Bun:** CI does not run it.
 - **SQLite:** the floor is 3.38, the version whose `->` operator [Prisma's own tables](../../glossary.md#prisma-contract-space) (the contract signatures and the ledger) use. The tests run a newer SQLite: the repository pins Node 24.22.0 in `.tool-versions`, which bundles SQLite 3.53.4. Earlier releases in the supported Node.js range bundle an older SQLite, which a floor at the tested version would refuse.
 - **MySQL and MariaDB:** the floors, 8.4 and 10.11, are not the latest GA releases. They are the long-term support lines CI runs, and they hold every feature in the capability tables, the same reasoning [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md) gives for PostgreSQL 15. No feature audit like ADR 248's has been done for them.
@@ -46,7 +47,7 @@ The ratified floor table:
 | MySQL (server) | `8.4` | `MYSQL_MIN_SERVER_VERSION` exported by `@internal/target-mysql/server-version-range`; signing and the migration commands refuse an older database; `mysql:8.4` CI service container + `docker-compose.yaml` |
 | MariaDB (server) | `10.11` | `MARIADB_MIN_SERVER_VERSION` exported by `@internal/target-mariadb/server-version-range`; signing and the migration commands refuse an older database; `mariadb:10.11` CI service container + `docker-compose.yaml` |
 | SQLite (library) | `3.38` | `SQLITE_MIN_VERSION` exported by `@internal/target-sqlite/server-version-range`; signing and the migration commands refuse an older SQLite library; the tests run the SQLite bundled with CI's Node |
-| MongoDB (server) | `8.0` | `MONGO_MIN_SERVER_VERSION` exported by `@internal/target-mongo/server-version`; MMS 11.x downloads 8.2.x by default |
+| MongoDB (server) | `8.0` | `MONGO_MIN_SERVER_VERSION` exported by `@internal/target-mongo/server-version`; the tests run the version set in the root `package.json` under `config.mongodbMemoryServer`, and the CI job "MongoDB 9.0 Tests" runs them on 9.0 |
 | Bun | `>=1.2` | documented; runtime detection already exists |
 
 Additional constraints (documented, no enforcement overhead needed):
@@ -76,7 +77,7 @@ The guiding insight: **lowering a floor is backwards-compatible; raising one is 
 
 **PostgreSQL 15**: The floor was ratified at 17 (the latest GA release at the time, superseding our previous floor of 14) and lowered to 15 by [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md), which records the feature audit and market context behind the change. The floor is exercised by the `postgres:15` service containers in `.github/workflows/ci.yml`, and by the `postgis/postgis:15-3.5` container of the Package Tests job, so it is directly tied to what CI runs.
 
-**MongoDB 8.0**: Released August 2024. Our test infra uses `mongodb-memory-server` 11.x (catalog-pinned at 11.1.0), which downloads MongoDB 8.2.x by default. The floor is therefore the major version our integration tests run against, though not the same release: 8.0 itself is not run. The `mongodb` npm driver v7 supports server 8.0; no driver upgrade is required.
+**MongoDB 8.0**: Released August 2024. Our test infra uses `mongodb-memory-server`, which starts the MongoDB version set in the root `package.json` under `config.mongodbMemoryServer`, a release of 8.2. That is the floor's major version, though not the same release: 8.0 itself is not run. Version 7 of the `mongodb` driver supports server 8.0. A second CI job runs the MongoDB tests on 9.0, because Atlas, MongoDB's hosted service, moves its Free and Flex clusters to a new major version by itself. MongoDB fully supports server 9.0 from driver 7.6 on, as [Supported versions](../../Supported%20Versions.md#database-servers) says.
 
 **MySQL 8.4 and MariaDB 10.11**: The long-term support lines that CI's service containers run, not the latest GA releases (see the departures above). Every feature in the capability tables is in them. A server that reports a MySQL 8.0 version is below the MySQL floor and is refused; [ADR 335](ADR%20335%20-%20A%20contract%20lists%20the%20capabilities%20it%20requires.md) lists which MySQL-compatible servers that covers.
 
@@ -133,7 +134,7 @@ MongoDB's constant, `MONGO_MIN_SERVER_VERSION`, is in its target's `src/core/ser
 
 1. Update the floor. On PostgreSQL, remove the versions below the new floor from `postgresVersions`, whose first entry is the constant. On MySQL, MariaDB and SQLite, change the constant. On MongoDB, change its constant.
 2. On a SQL target, make the capability table's first row the new floor. The test that pins the table then fails until its expected rows are updated too. A raised floor removes the rows below it and their exported lists, such as `postgres15`, which is a breaking change. When no row exists at the new floor, add one: raising MySQL from 8.4 to 9.4 replaces the row `'8.4'` with `'9.4'`, holding at least what `'8.4'` held, and the facade's `mysql8_4` with `mysql9_4`.
-3. Update the test infrastructure to match the new floor. For PostgreSQL, MySQL and MariaDB, that is the service-container image tags in `.github/workflows/ci.yml` (for PostgreSQL, the `postgis/postgis` tag too, whose first part is the Postgres version) and the `docker-compose.yaml` image tag. For MongoDB, it is the `mongod` version the tests download: `mongodb-memory-server`, pinned in the `pnpm-workspace.yaml` catalog, downloads its own default, so set the version it downloads to the new floor. SQLite has no container: its tests use the SQLite of the Node CI runs, which must be at least the new floor.
+3. Update the test infrastructure to match the new floor. For PostgreSQL, MySQL and MariaDB, that is the service-container image tags in `.github/workflows/ci.yml` (for PostgreSQL, the `postgis/postgis` tag too, whose first part is the Postgres version) and the `docker-compose.yaml` image tag. For MongoDB, it is the `mongod` version the tests download: `config.mongodbMemoryServer.version` in the root `package.json`. The CI job "MongoDB 9.0 Tests" sets another version, `MONGOMS_VERSION` in `.github/workflows/ci.yml`: keep it newer than the first, or remove the job. SQLite has no container: its tests use the SQLite of the Node CI runs, which must be at least the new floor.
 
 ---
 

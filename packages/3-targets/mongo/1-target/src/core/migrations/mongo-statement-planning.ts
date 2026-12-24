@@ -193,6 +193,8 @@ function storedField(
  */
 export interface StatementCalls {
   readonly schema: MongoSchemaIR;
+  /** See {@link StatementPlan.renamedCollections}. */
+  readonly renamedCollections: ReadonlyMap<string, string>;
   /** Run first. */
   readonly collectionRenames: readonly RenameCollectionCall[];
   /** Run after index drops and before index creates. */
@@ -640,7 +642,7 @@ function controlPolicyRefusal(
 }
 
 /**
- * Why MongoDB cannot rename collection `change.from` to `change.to`: a time-series collection, or a
+ * Why the planner refuses to rename collection `change.from` to `change.to`: a time-series collection, or a
  * name it rejects. With no statement, the text names the contract change.
  */
 function collectionRenameRefusal(
@@ -657,8 +659,8 @@ function collectionRenameRefusal(
       statement,
       `${label}: collection "${from}" is a time-series collection`,
       statement === undefined
-        ? `${changed}MongoDB cannot rename a time-series collection. ${thenEmit(`Store the models in "${from}" again (with @@map(${JSON.stringify(from)}) in PSL)`)}; then run the command again. To start the collection under its new name without its documents, remove the model in one change and add it back in a second.`
-        : `MongoDB cannot rename a time-series collection. Leave out this statement. With db update, first create collection "${to}" yourself with the time-series options of collection "${from}", which db.getCollectionInfos({ name: ${JSON.stringify(from)} }) shows in mongosh; then stop writes to collections "${from}" and "${to}"; then copy the documents into it; then run db update with --delete naming the model, which drops "${from}". Allow writes again only once it has run, re-runs included: a document written to "${from}" after the copy is dropped with it, and ${outWriteLossText(`collection "${to}"`)}. With migration plan, plan with --delete naming the model; the migration.ts it writes creates collection "${to}". In it, add a dataTransform right after that creation and before the drop of collection "${from}". ${timeSeriesRenameCopyText(from, to)}\n\nThen run that migration.ts to emit its ops.json; then stop writes to collections "${from}" and "${to}"; then apply it with db migrate. Allow writes again only once it has applied, re-runs included: a document written to "${from}" after the copy is dropped with it, and ${outWriteLossText(`collection "${to}"`)}.`,
+        ? `${changed}MongoDB can rename a time-series collection only from version 9.0 on, so Prisma plans no such rename. ${thenEmit(`Store the models in "${from}" again (with collection: ${JSON.stringify(from)} on the model in TypeScript, or @@map(${JSON.stringify(from)}) in PSL)`)}; then run the command again. To start the collection under its new name without its documents, remove the model in one change and add it back in a second.`
+        : `MongoDB can rename a time-series collection only from version 9.0 on, so Prisma plans no such rename. Leave out this statement. With db update, first create collection "${to}" yourself with the time-series options of collection "${from}", which db.getCollectionInfos({ name: ${JSON.stringify(from)} }) shows in mongosh; then stop writes to collections "${from}" and "${to}"; then copy the documents into it; then run db update with --delete naming the model, which drops "${from}". Allow writes again only once it has run, re-runs included: a document written to "${from}" after the copy is dropped with it, and ${outWriteLossText(`collection "${to}"`)}. With migration plan, plan with --delete naming the model; the migration.ts it writes creates collection "${to}". In it, add a dataTransform right after that creation and before the drop of collection "${from}". ${timeSeriesRenameCopyText(from, to)}\n\nThen run that migration.ts to emit its ops.json; then stop writes to collections "${from}" and "${to}"; then apply it with db migrate. Allow writes again only once it has applied, re-runs included: a document written to "${from}" after the copy is dropped with it, and ${outWriteLossText(`collection "${to}"`)}.`,
     );
   }
   const invalid = invalidCollectionNameReason(to);
@@ -891,7 +893,7 @@ function sharedRouteOf(input: {
     const planned = collectionPlanOf(
       collectionAfter(source, plan),
       collectionPlanSchemasOf(plan.schema, contract),
-      { contract, fromContract },
+      { contract, fromContract, renamedCollections: plan.renamedCollections },
     );
     return planned.kind === 'planned' && planned.diff.collDrops.length > 0;
   };
@@ -1389,8 +1391,8 @@ function planFieldRename(
     return refuse(
       `collection "${collection}" is a time-series collection`,
       changed === undefined
-        ? `${TIME_SERIES_UPDATES}, so a statement cannot move the values of a field in them. ${thenEmit(`Give the field its stored name ${JSON.stringify(fromStored)} again (with @map(${JSON.stringify(fromStored)}) in PSL)`)}; then run the command again without this statement.`
-        : `${changed}, and ${TIME_SERIES_UPDATES}, so the plan cannot move the values of a field in them. ${thenEmit(`Give the field its stored name ${JSON.stringify(fromStored)} again (with @map(${JSON.stringify(fromStored)}) in PSL)`)}; then run the command again.`,
+        ? `${TIME_SERIES_UPDATES}, so a statement cannot move the values of a field in them. ${thenEmit(`Give the field its stored name ${JSON.stringify(fromStored)} again (with .mongo({ field: ${JSON.stringify(fromStored)} }) in TypeScript, or @map(${JSON.stringify(fromStored)}) in PSL)`)}; then run the command again without this statement.`
+        : `${changed}, and ${TIME_SERIES_UPDATES}, so the plan cannot move the values of a field in them. ${thenEmit(`Give the field its stored name ${JSON.stringify(fromStored)} again (with .mongo({ field: ${JSON.stringify(fromStored)} }) in TypeScript, or @map(${JSON.stringify(fromStored)}) in PSL)`)}; then run the command again.`,
     );
   }
   if (statement !== undefined && statementLabel !== undefined) {
