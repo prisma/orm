@@ -1,8 +1,12 @@
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import mongoAdapterControl from '@internal/adapter-mongo/control';
 import mongoDriverControl from '@internal/driver-mongo/control';
 import { contractToMongoSchemaIR, mongoFamilyDescriptor } from '@internal/family-mongo/control';
 import { APP_SPACE_ID, createControlStack } from '@internal/framework-components/control';
+import { defineContract, field, model, rel, type } from '@internal/mongo/contract-builder';
+import { createMongoControlClient } from '@internal/mongo/control';
+import mongo from '@internal/mongo/runtime';
 import {
   type AnyMongoTypeMaps,
   deriveContractValidators,
@@ -88,10 +92,16 @@ const cases = [
     root: 'posts',
     row: { _id, title: 'a' },
   },
+  {
+    name: 'root-without-collection',
+    root: 'posts',
+    row: { _id, title: 'a' },
+  },
 ];
 
 interface AnyRoot {
   all(): { toArray(): Promise<unknown[]> };
+  create(row: object): Promise<unknown>;
 }
 
 describe.each(cases)('a contract 8.0.1 stored: $name', ({ name, root, row, storedOnly }) => {
@@ -140,3 +150,61 @@ describe.each(cases)('a contract 8.0.1 stored: $name', ({ name, root, row, store
     timeouts.spinUpMongoMemoryServer,
   );
 });
+
+it(
+  'keeps the documents of a root without a collection when the model gets the collection of its name',
+  () =>
+    withMongoPort<MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>>(
+      { contractJson: stored('root-without-collection', 'contract.json') },
+      async ({ db, mongoDb, connectionUri }) => {
+        const { posts, comments } = db as unknown as Record<'posts' | 'comments', AnyRoot>;
+        const comment = { _id: '000000000000000000000002', postId: _id, text: 'b' };
+        await posts.create({ _id, title: 'a' });
+        await comments.create(comment);
+        expect(await mongoDb.collection('Comment').countDocuments()).toBe(1);
+
+        const id = field.scalar(type.ObjectId());
+        const text = field.scalar(type.String());
+        const contract = defineContract({}, () => ({
+          models: {
+            Post: model('Post', {
+              collection: 'posts',
+              fields: { _id: id, title: text },
+              relations: { comments: rel.hasMany('Comment', { from: '_id', to: 'postId' }) },
+            }),
+            Comment: model('Comment', {
+              collection: 'Comment',
+              fields: { _id: id, postId: id, text },
+            }),
+          },
+          roots: { posts: 'Post', comments: 'Comment' },
+        }));
+        const control = createMongoControlClient({ connection: connectionUri });
+        try {
+          const updated = await control.dbUpdate({
+            contract,
+            mode: 'apply',
+            migrationsDir: fileURLToPath(new URL('./no-migrations', import.meta.url)),
+            invocation: { cwd: process.cwd(), configPath: undefined, dbGiven: false },
+            answerQuestions: async () => [],
+          });
+          expect(updated.ok).toBe(true);
+        } finally {
+          await control.close();
+        }
+
+        const [collection] = await mongoDb.listCollections({ name: 'Comment' }).toArray();
+        expect(collection).toHaveProperty('options.validator.$jsonSchema');
+        const client = mongo({ contract, url: connectionUri });
+        try {
+          expect(await client.orm.comments.all().toArray()).toEqual([comment]);
+          expect(await client.orm.posts.include('comments').all().toArray()).toEqual([
+            { _id, title: 'a', comments: [comment] },
+          ]);
+        } finally {
+          await client.close();
+        }
+      },
+    ),
+  timeouts.spinUpMongoMemoryServer,
+);

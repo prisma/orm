@@ -127,12 +127,20 @@ export type BuildRefusal = NonExhaustive<
       readonly owner: string;
       readonly baseModel: string;
     }
-  | { readonly kind: 'rootWithoutCollection'; readonly key: ModelKey; readonly root: string }
-  /** A relation with join fields to a model no collection holds. */
+  /** A root that names a model no collection holds. For a variant, `owner` is its base's. */
+  | {
+      readonly kind: 'rootWithoutCollection';
+      readonly key: ModelKey;
+      readonly root: string;
+      readonly baseModel: string | undefined;
+      readonly owner: string | undefined;
+    }
+  /** A relation with join fields to a model no collection holds. For a variant, `owner` is its base's. */
   | {
       readonly kind: 'referenceToModelWithoutCollection';
       readonly key: RelationKey;
       readonly targetModel: string;
+      readonly baseModel: string | undefined;
       readonly owner: string | undefined;
     }
   /** An embed relation to a model whose owner is another model, or that names none. */

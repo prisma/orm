@@ -9,7 +9,7 @@ changes:
         - '\bhas(?:Many|One)\s*\(\s*[^\s,(){}]+\s*,?\s*\)'
         - '\bowner\s*:'
         - '\broots\s*:'
-        - '\bfrom\s*:.*\bto\s*:'
+        - '\bfrom\s*:[\s\S]*?\bto\s*:'
 ---
 
 ## `mongo-embedded-model-ownership`
@@ -53,7 +53,38 @@ The documents then hold nothing under its name, or only an id. Give the relation
 - the other documents hold this one's id: `posts: rel.hasMany('Post', { from: '_id', to: 'authorId' })`;
 - this document holds the other's id: `author: rel.belongsTo('User', { from: 'authorId', to: '_id' })`. Here `rel.hasOne` is refused when `authorId` is a required field.
 
-The model it refers to needs a collection and may not have an `owner`, so give it a `collection` and remove the `owner` if it has one. If the model's data is inside this model's documents, leave out `{ from, to }` instead: the relation then embeds it. If nothing stores the model, remove the relation: an include found no documents, without an error. A model named in `roots` needs a collection too; if nothing stores the model, remove the root. To refer to a variant, relate to its base.
+The model it refers to needs a collection, as the next section describes. If the model's data is inside this model's documents, leave out `{ from, to }` instead: the relation then embeds it.
+
+### A root or a reference names a model without a collection
+
+**Look in the database before you choose a name.** Until now the ORM stored the documents of such a model in a collection with the name of the model, `Comment` for the model `Comment`, although the contract did not list it. With `collection: 'comments'` the contract emits and migrates, and every query then returns nothing, without an error.
+
+- **The database has a collection `Comment`.** Write `collection: 'Comment'`.
+- **The application read or wrote the model through the pipeline query builder, or through the MongoDB driver.** The query builder used the name of the root, so look for a collection `comments` as well. If both hold documents, copy them into one collection first, and name that one.
+- **Neither exists in any database.** Choose any name, or remove the root or the relation if nothing uses it.
+
+If the model has an `owner`, remove it when you add the collection. A variant is stored in the collection of its base: give the base the `collection`, and remove the base's `owner`.
+
+Then apply the contract to each database that already has the collection:
+
+1. Run `prisma db update`. It adds the validator to the existing collection. If a document does not fit, it names the document and changes nothing: correct the document and run it again.
+2. If you use migrations, run `prisma migration plan` as well, for the databases that do not have the collection. On a database you updated in step 1, `prisma db migrate` has nothing left to do, and `prisma db verify` passes.
+
+Do not start with `db migrate` on a database that has the collection. It stops with `MIGRATION.PRECHECK_FAILED`, and the first thing the error offers is to drop the collection. **Do not drop it: it holds your documents.** Run `db update` instead.
+
+If you may not run `db update` on a database, set the validator by hand in `mongosh`, with the schema from the `createCollection` call in the plan's `migration.ts`. First find the documents that do not fit, and correct them, because `collMod` does not check them:
+
+```js
+db.getCollection('Comment').find({ $nor: [{ $jsonSchema: schema }] })
+db.runCommand({
+  collMod: 'Comment',
+  validator: { $jsonSchema: schema },
+  validationLevel: 'strict',
+  validationAction: 'error',
+})
+```
+
+Then run `prisma db migrate`.
 
 ### A model has both an owner and a collection
 
@@ -84,4 +115,4 @@ Code that uses the data changes in three ways:
 - **Missing data.** A row had no key for embedded data its document does not hold. With a value object field it has `null`, so change a check such as `row.children !== undefined`. Inside a value object that contains itself, nested data that is missing still has no key.
 - **Creating.** TypeScript requires every optional field inside a value object to be written, such as `children: null`.
 
-Unless you only added a missing `owner`, plan and apply a migration: `prisma migration plan`, then `prisma db migrate`, or `prisma db update`. Read the plan before you apply it, above all for a collection it drops. The new validator also checks the fields of a nested object that the old one accepted as any object. If existing documents do not fit, the migration stops before it changes the validator and says which ones.
+Unless you only added a missing `owner`, or gave a model the collection that already holds its documents, plan and apply a migration: `prisma migration plan`, then `prisma db migrate`, or `prisma db update`. Read the plan before you apply it, above all for a collection it drops. The new validator also checks the fields of a nested object that the old one accepted as any object. If existing documents do not fit, the migration stops before it changes the validator and says which ones.

@@ -40,6 +40,7 @@ export interface MongoPortContext<
   /** The `dbName` database, obtained from `client`. */
   readonly mongoDb: Db;
   readonly contract: TContract;
+  readonly connectionUri: string;
 }
 
 export interface WithMongoPortOptions {
@@ -183,7 +184,7 @@ export async function withMongoPort<
     try {
       const db = mongoOrm<TContract>({ context, runtime: runtime });
       const mongoDb = client.db(dbName);
-      await fn({ db, client, mongoDb, contract });
+      await fn({ db, client, mongoDb, contract, connectionUri });
     } finally {
       await runtime.close();
     }

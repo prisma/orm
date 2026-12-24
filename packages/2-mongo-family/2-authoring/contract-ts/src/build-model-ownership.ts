@@ -53,6 +53,19 @@ function embedRefusal(
     : { kind: 'embeddedModelNotOwned', key, embeddedModel, owner: target.owner };
 }
 
+/** The base and owner of a model no collection holds. Undefined for a model with a collection, and for a variant whose base does not exist or is a variant itself, which `decidePolymorphism` refuses. */
+function withoutCollection(
+  model: ModelNode | undefined,
+  modelsByName: ModelsByName,
+): { readonly baseModel: string | undefined; readonly owner: string | undefined } | undefined {
+  if (model === undefined || model.collection !== undefined) return undefined;
+  if (model.base === undefined) return { baseModel: undefined, owner: model.owner };
+  const base = modelsByName.get(model.base.model);
+  return base === undefined || base.base !== undefined
+    ? undefined
+    : { baseModel: base.modelName, owner: base.owner };
+}
+
 function relationRefusal(
   model: ModelNode,
   relation: RelationNode,
@@ -62,14 +75,15 @@ function relationRefusal(
   const key: RelationKey = { kind: 'relation', model: model.modelName, relation: relationName };
   const target = modelsByName.get(toModel);
   if (relation.on !== undefined) {
-    return target === undefined || target.collection !== undefined
-      ? undefined
-      : {
-          kind: 'referenceToModelWithoutCollection',
-          key,
-          targetModel: toModel,
-          owner: target.owner,
-        };
+    const missing = withoutCollection(target, modelsByName);
+    return (
+      missing && {
+        kind: 'referenceToModelWithoutCollection',
+        key,
+        targetModel: toModel,
+        ...missing,
+      }
+    );
   }
   if (model.base !== undefined) {
     return {
@@ -99,10 +113,15 @@ function rootRefusal(
   modelName: string,
   modelsByName: ModelsByName,
 ): BuildRefusal | undefined {
-  const model = modelsByName.get(modelName);
-  return model === undefined || model.collection !== undefined
-    ? undefined
-    : { kind: 'rootWithoutCollection', key: { kind: 'model', model: modelName }, root };
+  const missing = withoutCollection(modelsByName.get(modelName), modelsByName);
+  return (
+    missing && {
+      kind: 'rootWithoutCollection',
+      key: { kind: 'model', model: modelName },
+      root,
+      ...missing,
+    }
+  );
 }
 
 /**
