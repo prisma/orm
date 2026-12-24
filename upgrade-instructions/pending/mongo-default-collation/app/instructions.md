@@ -20,7 +20,7 @@ changes:
     detection:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs,prisma}"
       matches:
-        - '(?<![\s\S])(?=[\s\S]*\b_id\b)[\s\S]*(?:@@?(?:index|unique|textIndex)\b|\bindex(?:es)?\b)'
+        - '@prisma/orm-(?:family-|target-)?mongo[''"/]'
 ---
 
 ## `mongo-text-and-2d-index-collation`
@@ -56,7 +56,7 @@ Then run `contract emit`.
 
 **With migrations,** first run `migration status --db <url>` for every database of the application. The migration that creates the index is either pending in all of them or applied in some.
 
-- **Pending in every database,** because MongoDB refuses the index. Delete that migration's folder and the folders of all migrations after it, which cannot have applied either. First copy any code you wrote in the `migration.ts` of each. Run `migration plan`, which writes one migration for all their changes, and put your code back into it. Then run that file with `node migrations/app/<folder>/migration.ts`, because `db migrate` applies the `ops.json` beside it, which only that run writes. Changing only the collation in the old `migration.ts` is not enough, because that migration still leads to the old contract.
+- **Pending in every database,** because MongoDB refuses the index. Delete that migration's folder and the folders of all migrations after it, which cannot have applied either. First copy any code you wrote in the `migration.ts` of each. A migration that stopped at the index may already have run the operations before it, although it is still pending. So check in every database whether your code's data changes were made. Code that is not safe to run again there needs a check that skips it, or has to stay out. Run `migration plan`, which writes one migration for all their changes, and put your code back into it. Then run that file with `node migrations/app/<folder>/migration.ts`, because `db migrate` applies the `ops.json` beside it, which only that run writes. Changing only the collation in the old `migration.ts` is not enough, because that migration still leads to the old contract.
 - **Applied in at least one,** because somebody created the index there by hand. Do not delete a migration. Run `migration plan` and then `db migrate`. Where that stops with `MIGRATION.PRECHECK_FAILED` at the drop of this index, drop the index by hand in that database and run `db migrate` again. A new database still cannot run the old migration, as before the upgrade.
 
 ## `mongo-equal-indexes-by-collation`
@@ -106,6 +106,8 @@ Somebody created such an index by hand, because until now `db verify` accepted n
 
 Settle it before the next `db migrate`. Until then, a migration that applies runs its operations and then stops with `MIGRATION.SCHEMA_VERIFY_FAILED` because of this index.
 
+Whenever a step below drops or replaces a unique index by hand, stop writes to its collection first, and allow them again when the new index is built. Otherwise a write in between can add an equal value, and then the index cannot be built.
+
 Do not change a `migration.ts` to fit an index made by hand. The same migration also runs on databases where the index has the collection's collation, such as new ones.
 
 ### Keep `simple`, unless the owner decides otherwise
@@ -128,7 +130,7 @@ Never do this for a text or 2d index: MongoDB does not create one with another c
 
 The contract and the migrations stay as they are. In each database where the index is `simple`, replace it by hand. Give the new index the same keys and options, such as `unique`, `sparse` or a filter, and no collation. Build it under another name first. If that fails, the old index is still there and nothing is lost.
 
-Stop writes to the collection before step 1, and allow them again when step 2 has finished. A write in between can add an equal value, and then the last build fails and the collection has no index. If that happens, resolve the equal values and run the last `createIndex` again.
+For a unique index, stop writes from before step 1 until step 2 has finished. If the last build fails all the same, the collection has no index: resolve the equal values and run the last `createIndex` again.
 
 ```js
 // 1. Build it beside the old one. If this fails, stop here.
