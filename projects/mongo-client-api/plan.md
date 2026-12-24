@@ -31,6 +31,6 @@ One slice is built at a time, because the machine is shared. The next starts whi
 - The names come before the collection type, and every documented `(await db.runtime()).query(plan)` becomes `db.query(plan)` with them, before slice 4 changes `db.runtime()`.
 - `/orm` becomes `/orm-client` in the slice that renames what it exports.
 
-The names slice changes the names in `roots` in `contract.json`, though no hash and no format. Its merge is agreed with the contract-fields project.
+The names slice changes the names in `roots` in `contract.json`, though no hash and no format. So it merges when it has passed, without waiting for the contract-fields project. Whichever of the two merges second regenerates the fixtures.
 
 Close-out: manual QA of the examples on a real server, the upgrade instructions put in order with the changes that still compile first, this folder deleted, TML-3427 and PRS-153 closed, and a note on TML-2213 that types were matched without a shared base class.
