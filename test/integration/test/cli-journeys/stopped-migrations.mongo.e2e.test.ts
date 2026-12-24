@@ -211,7 +211,9 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
         code: stopped?.code,
         signature: await signatures.findOne({ _id: 'app' }),
       }).toEqual({ run, code: 'MIGRATION.PRECHECK_FAILED', signature: null });
-      expect(stopped?.why).toMatch(/^The database has no contract signature\. If it already matches the contract, run prisma db sign/);
+      expect(stopped?.why).toMatch(
+        /^The database has no contract signature\. If it already matches the contract, run prisma db sign/,
+      );
     }
 
     const signed = await runDbSign(ctx);
