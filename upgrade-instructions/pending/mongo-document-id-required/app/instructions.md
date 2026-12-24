@@ -127,10 +127,6 @@ id DateTime @id @map("_id") @onCreate(now()) @onUpdate(now())
 id DateTime @id @map("_id") @onCreate(now())
 ```
 
-To record the time of the last update, add a field of its own, such as `updatedAt temporal.UpdatedAt`. Existing documents don't have it, and it reads back as `undefined` although its type is `Date`. So fill it in `mongosh` before the application reads it. For an id that holds the time of creation:
+Then emit the contract again.
 
-```js
-db.stamps.updateMany({ updatedAt: { $exists: false } }, [{ $set: { updatedAt: '$_id' } }]);
-```
-
-Then emit the contract again and migrate the database.
+To record the time of the last update, add a field of its own, such as `updatedAt temporal.UpdatedAt`, as a separate change: *Workflow — Answer the data-loss questions* in `references/migrations.md` of the `prisma-8` skill says how a new required field gets a value in existing documents.
