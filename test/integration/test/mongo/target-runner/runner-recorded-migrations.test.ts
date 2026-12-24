@@ -1,0 +1,554 @@
+import { MongoControlAdapterImpl } from '@internal/adapter-mongo/control';
+import { MongoControlDriver } from '@internal/driver-mongo/control';
+import type { PrismaCollectionOperations } from '@internal/family-mongo/control-adapter';
+import {
+  APP_SPACE_ID,
+  type DatabasePolicies,
+  DEFAULT_DATABASE_POLICIES,
+} from '@internal/framework-components/control';
+import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
+import { MongoCollection } from '@internal/mongo-contract';
+import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
+import { MongoMigrationRunner, serializeMongoOps } from '@internal/target-mongo/control';
+import {
+  createCollection,
+  createIndex,
+  dataTransform,
+  rawAggregate,
+  rawUpdateMany,
+  setValidation,
+} from '@internal/target-mongo/migration';
+import { timeouts } from '@repo/test-utils';
+import { MongoClient } from 'mongodb';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { contract, useStatementsDatabase } from './runner-statements-fixtures';
+
+const EXTENSION_SPACE = 'cipherstash';
+const START = 'start';
+const FIRST = 'first';
+const SECOND = 'second';
+const THIRD = 'third';
+
+function usersSchema(...optional: readonly string[]) {
+  return {
+    bsonType: 'object',
+    required: ['_id', 'name'],
+    properties: {
+      _id: {},
+      name: { bsonType: 'string' },
+      ...Object.fromEntries(optional.map((field) => [field, { bsonType: 'int' }])),
+    },
+    additionalProperties: false,
+  };
+}
+
+const validation = {
+  validationLevel: 'strict',
+  validationAction: 'error',
+  checkDocuments: true,
+} as const;
+
+function contractWith(storageHash: string, optional: readonly string[]) {
+  return contract(
+    storageHash,
+    {},
+    {
+      users: new MongoCollection({
+        validator: {
+          jsonSchema: usersSchema(...optional),
+          validationLevel: 'strict',
+          validationAction: 'error',
+        },
+      }),
+    },
+  );
+}
+
+/** A transform without a check, so every run of it counts. */
+function countRun(name: string, invariantId?: string) {
+  return dataTransform(`count-${name}`, {
+    ...(invariantId === undefined ? {} : { invariantId }),
+    run: () => rawUpdateMany('counters', {}, { $inc: { [name]: 1 } }),
+  });
+}
+
+interface MigrationOnDisk {
+  readonly name: string;
+  readonly from: string;
+  readonly to: string;
+  readonly operations: readonly AnyMongoMigrationOperation[];
+}
+
+const first: MigrationOnDisk = {
+  name: '001_first',
+  from: START,
+  to: FIRST,
+  operations: [
+    setValidation('users', usersSchema('a'), validation),
+    countRun('first', 'counted-first'),
+  ],
+};
+
+const UNIQUE_NAMES = createIndex('users', [{ field: 'name', direction: 1 }], {
+  name: 'name_unique',
+  unique: true,
+});
+
+/** Fills a field the first migration's validator does not name, then stops while two users share a name. */
+const second: MigrationOnDisk = {
+  name: '002_second',
+  from: FIRST,
+  to: SECOND,
+  operations: [
+    setValidation('users', usersSchema('a', 'b'), validation),
+    dataTransform('fill-b', {
+      check: { source: () => rawAggregate('users', [{ $match: { b: { $exists: false } } }]) },
+      run: () => rawUpdateMany('users', { b: { $exists: false } }, { $set: { b: 1 } }),
+    }),
+    countRun('second'),
+    UNIQUE_NAMES,
+  ],
+};
+
+const third: MigrationOnDisk = {
+  name: '003_third',
+  from: SECOND,
+  to: THIRD,
+  operations: [setValidation('users', usersSchema('a', 'b', 'c'), validation), countRun('third')],
+};
+
+const FIELDS_AT: Readonly<Record<string, readonly string[]>> = {
+  [FIRST]: ['a'],
+  [SECOND]: ['a', 'b'],
+  [THIRD]: ['a', 'b', 'c'],
+};
+
+const MIGRATE_ONLY: DatabasePolicies = { ...DEFAULT_DATABASE_POLICIES, change: ['migrate'] };
+
+describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
+  const dbName = 'recorded_migrations';
+  const { db, uri } = useStatementsDatabase(dbName);
+  const adapter = new MongoControlAdapterImpl();
+  let client: MongoClient;
+  let driver: MongoControlDriver;
+
+  beforeAll(async () => {
+    client = new MongoClient(uri());
+    await client.connect();
+    driver = new MongoControlDriver(client.db(dbName), client);
+  }, timeouts.spinUpMongoMemoryServer);
+
+  afterAll(async () => {
+    await client?.close();
+  });
+
+  beforeEach(async () => {
+    await db().createCollection('users', {
+      validator: { $jsonSchema: usersSchema() },
+      validationLevel: 'strict',
+      validationAction: 'error',
+    });
+    await db()
+      .collection('users')
+      .insertMany([{ name: 'ada' }, { name: 'ada' }]);
+    await db().collection('counters').insertOne({});
+  });
+
+  const sign = (storageHash: string, space = APP_SPACE_ID) =>
+    adapter.initSignature(driver, space, { storageHash, profileHash: 'p1' });
+
+  const moveSignature = (from: string, to: string) =>
+    adapter.updateSignature(
+      driver,
+      APP_SPACE_ID,
+      { storageHash: from },
+      { storageHash: to, profileHash: 'p1' },
+    );
+
+  /** Applies `migrations` as one run, planned from the contract the first starts at. */
+  async function run(
+    migrations: readonly MigrationOnDisk[],
+    options: {
+      readonly space?: string;
+      readonly unsigned?: boolean;
+      readonly destinationFields?: readonly string[];
+      readonly policies?: DatabasePolicies;
+      readonly override?: (
+        operations: PrismaCollectionOperations,
+      ) => Partial<PrismaCollectionOperations>;
+    } = {},
+  ) {
+    const space = options.space ?? APP_SPACE_ID;
+    const from = migrations[0]?.from ?? '';
+    const to = migrations.at(-1)?.to ?? '';
+    const dependencies = adapter.createRunnerDependencies(driver);
+    const { prismaCollectionOps } = dependencies;
+    const completed: string[] = [];
+    const result = await new MongoMigrationRunner({
+      ...dependencies,
+      prismaCollectionOps: {
+        ...prismaCollectionOps,
+        ...options.override?.(prismaCollectionOps),
+      },
+    }).execute({
+      plan: {
+        targetId: 'mongo',
+        spaceId: space,
+        origin: options.unsigned ? null : { storageHash: from },
+        destination: { storageHash: to },
+        operations: JSON.parse(serializeMongoOps(migrations.flatMap((m) => m.operations))),
+        providedInvariants: migrations.some(({ name }) => name === first.name)
+          ? ['counted-first']
+          : [],
+      },
+      migrationEdges: migrations.map((migration) => ({
+        dirName: migration.name,
+        migrationHash: `hash-${migration.name}`,
+        from: options.unsigned && migration.from === from ? EMPTY_CONTRACT_HASH : migration.from,
+        to: migration.to,
+        operationCount: migration.operations.length,
+      })),
+      destinationContract: contractWith(to, options.destinationFields ?? FIELDS_AT[to] ?? []),
+      policy: { allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'] },
+      frameworkComponents: [],
+      strictVerification: false,
+      callbacks: { onOperationComplete: ({ id }) => completed.push(id) },
+      ...(options.policies === undefined ? {} : { policiesInForce: options.policies }),
+    });
+    return { result, completed };
+  }
+
+  function outcome({ result }: Awaited<ReturnType<typeof run>>) {
+    return result.ok ? 'ok' : result.failure.code;
+  }
+
+  function whyOf({ result }: Awaited<ReturnType<typeof run>>): string {
+    return result.ok ? '' : (result.failure.why ?? '');
+  }
+
+  async function state(space = APP_SPACE_ID) {
+    const signature = await adapter.readSignature(driver, space);
+    const { _id, ...counts } = (await db().collection('counters').findOne()) ?? {};
+    return {
+      signature: signature?.storageHash ?? null,
+      invariants: signature?.invariants ?? [],
+      ledger: (await adapter.readLedger(driver, space)).map(({ migrationName }) => migrationName),
+      counts,
+    };
+  }
+
+  const fixNames = () => db().collection('users').updateOne({ name: 'ada' }, { $set: { name: 'b' } });
+
+  it.each([
+    ['the application', APP_SPACE_ID],
+    ['an extension', EXTENSION_SPACE],
+  ])('goes on at the migration that stopped, in the space of %s', async (_name, space) => {
+    await sign(START, space);
+
+    const stopped = await run([first, second], { space });
+
+    expect({ outcome: outcome(stopped), ...(await state(space)) }).toEqual({
+      outcome: 'MIGRATION.EXECUTION_FAILED',
+      signature: FIRST,
+      invariants: ['counted-first'],
+      ledger: ['001_first'],
+      counts: { first: 1, second: 1 },
+    });
+
+    await fixNames();
+    const finished = await run([second], { space });
+
+    expect({ outcome: outcome(finished), ...(await state(space)) }).toEqual({
+      outcome: 'ok',
+      signature: SECOND,
+      invariants: ['counted-first'],
+      ledger: ['001_first', '002_second'],
+      counts: { first: 1, second: 2 },
+    });
+  });
+
+  it('records the two finished ones of three when the third stops', async () => {
+    await sign(START);
+    await fixNames();
+    const stopping: MigrationOnDisk = {
+      ...third,
+      operations: [
+        ...third.operations,
+        createIndex('users', [{ field: 'a', direction: 1 }], { name: 'a_unique', unique: true }),
+      ],
+    };
+
+    const stopped = await run([first, second, stopping]);
+
+    expect({ outcome: outcome(stopped), ...(await state()) }).toEqual({
+      outcome: 'MIGRATION.EXECUTION_FAILED',
+      signature: SECOND,
+      invariants: ['counted-first'],
+      ledger: ['001_first', '002_second'],
+      counts: { first: 1, second: 1, third: 1 },
+    });
+  });
+
+  it('records the migrations before the last when the schema verification stops the run', async () => {
+    await sign(START);
+    await fixNames();
+
+    const stopped = await run([first, second], { destinationFields: ['a', 'b', 'lacking'] });
+
+    expect({ outcome: outcome(stopped), ...(await state()) }).toEqual({
+      outcome: 'MIGRATION.SCHEMA_VERIFY_FAILED',
+      signature: FIRST,
+      invariants: ['counted-first'],
+      ledger: ['001_first'],
+      counts: { first: 1, second: 1 },
+    });
+  });
+
+  it('says what is recorded, where the next run starts, how to repair it and which validators changed, and on the next run what it skipped', async () => {
+    await sign(START);
+
+    const stopped = await run([first, second]);
+    const again = await run([second]);
+
+    expect(whyOf(stopped)).toContain(
+      'Migration "001_first" finished and is recorded, so the next run starts at migration "002_second". It changed the validator of collection users: MongoDB now refuses writes that do not fit it, also from a version of the application that still runs. If migration "002_second" itself has to change, edit its migration.ts and run it with node, and keep the contract it ends at, because another database may already have applied it. Only if that cannot work, delete its directory and plan another with migration plan --from 001_first: without --from, the plan starts at the db ref, which this run did not move. Do not change a recorded migration.',
+    );
+    expect(whyOf(again)).toContain(
+      'This run skipped 2 of the 4 operations of migration "002_second", because the database already held their result, as it does after an earlier run stopped part way.',
+    );
+  });
+
+  describe('when the process dies', () => {
+    const dies = () => Promise.reject(new Error('the process died'));
+
+    it.each([
+      ['before the ledger entry', { writeLedgerEntries: dies }],
+      ['between the ledger entry and the signature', { updateSignature: dies }],
+    ])('%s, the next run finishes with one entry for each migration', async (_name, override) => {
+      await sign(START);
+      await fixNames();
+
+      await run([first, second], { override: () => override });
+      expect((await state()).signature).toBe(START);
+      const finished = await run([first, second]);
+
+      expect({ outcome: outcome(finished), ...(await state()) }).toMatchObject({
+        outcome: 'ok',
+        signature: SECOND,
+        ledger: ['001_first', '002_second'],
+      });
+    });
+
+    it('between the second ledger entry and its signature, the next run finishes with one entry for each migration', async () => {
+      await sign(START);
+      await fixNames();
+      let writes = 0;
+
+      await run([first, second], {
+        override: ({ updateSignature }) => ({
+          updateSignature: (...args) => {
+            writes += 1;
+            return writes === 1 ? updateSignature(...args) : dies();
+          },
+        }),
+      });
+      expect(await state()).toMatchObject({
+        signature: FIRST,
+        ledger: ['001_first', '002_second'],
+      });
+      const finished = await run([second]);
+
+      expect({ outcome: outcome(finished), ...(await state()) }).toMatchObject({
+        outcome: 'ok',
+        signature: SECOND,
+        ledger: ['001_first', '002_second'],
+        counts: { first: 1 },
+      });
+    });
+  });
+
+  describe('beside another run', () => {
+    it.each([
+      ['a database without a signature', true],
+      ['a signed database', false],
+    ])('stops before its first operation when it was planned for %s that has moved since', async (_name, unsigned) => {
+      await sign(FIRST);
+
+      const late = await run([first, second], { unsigned });
+
+      expect({ outcome: outcome(late), completed: late.completed, ...(await state()) }).toEqual({
+        outcome: 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
+        completed: [],
+        signature: FIRST,
+        invariants: [],
+        ledger: [],
+        counts: {},
+      });
+      expect(whyOf(late)).toContain('Run the command again');
+    });
+
+    it('stops at its next operation when its signature is moved under it, and says to run db verify', async () => {
+      await sign(START);
+      let reads = 0;
+
+      const loser = await run([first, second], {
+        override: ({ readSignature }) => ({
+          readSignature: async (space) => {
+            reads += 1;
+            if (reads === 3) await moveSignature(START, SECOND);
+            return readSignature(space);
+          },
+        }),
+      });
+
+      expect({ outcome: outcome(loser), completed: loser.completed, ...(await state()) }).toEqual({
+        outcome: 'MIGRATION.CONCURRENT_CHANGE',
+        completed: [first.operations[0]?.id],
+        signature: SECOND,
+        invariants: [],
+        ledger: [],
+        counts: {},
+      });
+      expect(whyOf(loser)).toBe(
+        `Another command moved the contract signature of space "app" from start to second while this run was applying migrations, so this run stopped. Both ran operations at the same time, so this run may have undone part of the other's work. When the other command has ended, check the database with db verify and migration status before you run anything else. The operations that ran before the failure stay applied.`,
+      );
+    });
+
+    it('never moves the signature back when it is moved just before the write', async () => {
+      await sign(START);
+      await fixNames();
+
+      const loser = await run([first, second], {
+        override: ({ updateSignature }) => ({
+          updateSignature: async (...args) => {
+            await moveSignature(START, SECOND);
+            return updateSignature(...args);
+          },
+        }),
+      });
+
+      expect({ outcome: outcome(loser), signature: (await state()).signature }).toEqual({
+        outcome: 'MIGRATION.CONCURRENT_CHANGE',
+        signature: SECOND,
+      });
+      expect(whyOf(loser)).toContain("may have undone part of the other's work");
+    });
+
+    it('does not overwrite the first signature another run wrote', async () => {
+      const loser = await run([first, second], {
+        unsigned: true,
+        override: ({ initSignature }) => ({
+          initSignature: async (...args) => {
+            await sign(SECOND);
+            return initSignature(...args);
+          },
+        }),
+      });
+
+      expect({ outcome: outcome(loser), signature: (await state()).signature }).toEqual({
+        outcome: 'MIGRATION.CONCURRENT_CHANGE',
+        signature: SECOND,
+      });
+    });
+
+    it('reports a change of the policies after the first migration, and does not start the second', async () => {
+      await sign(START);
+
+      const loser = await run([first, second], {
+        policies: DEFAULT_DATABASE_POLICIES,
+        override: ({ updateSignature }) => ({
+          updateSignature: async (...args) => {
+            await adapter.recordDatabasePolicies(driver, MIGRATE_ONLY, undefined);
+            return updateSignature(...args);
+          },
+        }),
+      });
+
+      expect({
+        outcome: outcome(loser),
+        reason: loser.result.ok ? undefined : loser.result.failure.meta['reason'],
+        ...(await state()),
+      }).toEqual({
+        outcome: 'MIGRATION.CONCURRENT_CHANGE',
+        reason: 'databasePolicies',
+        signature: FIRST,
+        invariants: ['counted-first'],
+        ledger: ['001_first'],
+        counts: { first: 1 },
+      });
+      expect(whyOf(loser)).toContain(
+        'Migration "001_first" finished and is recorded, so the next run starts at migration "002_second".',
+      );
+    });
+  });
+
+  describe('on a database without a signature', () => {
+    const creates: MigrationOnDisk = {
+      name: '001_items',
+      from: EMPTY_CONTRACT_HASH,
+      to: FIRST,
+      operations: [
+        createCollection('items', {
+          validator: { $jsonSchema: { bsonType: 'object' } },
+          validationLevel: 'strict',
+          validationAction: 'error',
+        }),
+      ],
+    };
+    const { operations: _operations, ...secondMigration } = second;
+    const stops: MigrationOnDisk = { ...secondMigration, operations: [UNIQUE_NAMES] };
+
+    it('writes none, on the first run and the second, while every operation of the finished migrations was found done', async () => {
+      await db().createCollection('items', {
+        validator: { $jsonSchema: { bsonType: 'object' } },
+        validationLevel: 'strict',
+        validationAction: 'error',
+      });
+
+      const runs = [
+        await run([creates, stops], { unsigned: true }),
+        await run([creates, stops], { unsigned: true }),
+      ];
+
+      expect(runs.map(outcome)).toEqual([
+        'MIGRATION.EXECUTION_FAILED',
+        'MIGRATION.EXECUTION_FAILED',
+      ]);
+      expect(await state()).toMatchObject({ signature: null, ledger: [] });
+      expect(whyOf(runs[0] ?? expect.fail())).not.toContain('recorded');
+    });
+
+    it('records the migrations found done with the first one that runs an operation', async () => {
+      await db().createCollection('items', {
+        validator: { $jsonSchema: { bsonType: 'object' } },
+        validationLevel: 'strict',
+        validationAction: 'error',
+      });
+      const runs: MigrationOnDisk = {
+        ...secondMigration,
+        operations: [countRun('second')],
+      };
+      const stopsThird: MigrationOnDisk = { ...third, operations: [UNIQUE_NAMES] };
+
+      const stopped = await run([creates, runs, stopsThird], { unsigned: true });
+
+      expect({ outcome: outcome(stopped), ...(await state()) }).toEqual({
+        outcome: 'MIGRATION.EXECUTION_FAILED',
+        signature: SECOND,
+        invariants: [],
+        ledger: ['001_items', '002_second'],
+        counts: { second: 1 },
+      });
+    });
+
+    it('records a migration that ran before the next one stopped', async () => {
+      const stopped = await run([creates, stops], { unsigned: true });
+
+      expect({ outcome: outcome(stopped), ...(await state()) }).toMatchObject({
+        outcome: 'MIGRATION.EXECUTION_FAILED',
+        signature: FIRST,
+        ledger: ['001_items'],
+      });
+    });
+  });
+});
