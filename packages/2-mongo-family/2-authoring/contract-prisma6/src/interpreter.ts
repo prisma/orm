@@ -25,7 +25,7 @@ import {
 import type { CodecLookupWithDescriptors, TypeLookups } from '@internal/framework-components/codec';
 import type { GeneratorFunctionRegistry } from '@internal/framework-components/components';
 import type { AssembledAuthoringContributions } from '@internal/framework-components/control';
-import { joinTypeMismatchOf } from '@internal/mongo-contract';
+import { DOCUMENT_ID, joinTypeMismatchOf } from '@internal/mongo-contract';
 import {
   type MongoBackRelationCandidate,
   type MongoForeignKeyRelation,
@@ -1644,7 +1644,38 @@ function readRelationFields(
       continue;
     }
     const on = { localFields: localNames, targetFields: targetNames };
+    const invalidJoin = (problem: string): void => {
+      diagnostics.push({
+        code: 'PSL_INVALID_ATTRIBUTE_ARGUMENT',
+        message: `${label}: ${problem}`,
+        sourceId,
+        span: relation?.span ?? field.span,
+      });
+      reject();
+    };
+    if (
+      !field.list &&
+      (localNames.some((name) => symbol.fields[name]?.list) ||
+        targetNames.some((name) => target.located.symbol.fields[name]?.list))
+    ) {
+      invalidJoin(
+        'it is a single relation field, but it uses a list. Prisma 6 accepts this in a schema, but its client can neither connect nor include through it. Remove the relation from both models and keep the list as a plain field, or make it a many-to-many relation, in which each model has a list of ids and a list relation field.',
+      );
+      continue;
+    }
     if (field.list) {
+      if (args?.onDelete !== undefined || args?.onUpdate !== undefined) {
+        invalidJoin(
+          'a many-to-many relation takes no onDelete or onUpdate, and Prisma 6 refuses them here too. Remove them.',
+        );
+        continue;
+      }
+      if (!isIdListJoin(build, target, on)) {
+        invalidJoin(
+          `a list relation with fields and references needs one list of ids in "fields" and the @id of "${field.typeName}" in "references", both with the same type and native type. Prisma 6 refuses anything else too. Correct @relation, or the type of the list.`,
+        );
+        continue;
+      }
       const mapped = localNames.find(
         (name) => symbol.fields[name]?.list && build.storedNames.get(name) !== name,
       );
@@ -1703,6 +1734,25 @@ function readRelationFields(
       ...on,
     });
   }
+}
+
+/** Whether a list relation joins as Prisma 6 requires: one list of ids, with the type of the other model's id. */
+function isIdListJoin(
+  build: ModelBuild,
+  target: ModelBuild,
+  on: { readonly localFields: readonly string[]; readonly targetFields: readonly string[] },
+): boolean {
+  const [local, ...otherLocals] = on.localFields;
+  const [id] = on.targetFields;
+  if (local === undefined || id === undefined || otherLocals.length > 0) return false;
+  const list = build.fields.get(local);
+  const targetField = target.fields.get(id);
+  return (
+    list?.many !== undefined &&
+    list.many !== false &&
+    target.storedNames.get(id) === DOCUMENT_ID &&
+    isDeepStrictEqual(list.type, targetField?.type)
+  );
 }
 
 /**

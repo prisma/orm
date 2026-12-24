@@ -1,0 +1,26 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model Tag {
+  id    String @id @default(auto()) @map("_id") @db.ObjectId
+  code  String @unique
+  other String
+
+  oneSided Post[]
+}
+
+model Post {
+  id      String   @id @default(auto()) @map("_id") @db.ObjectId
+  other   String
+  tagIDs  String[] @db.ObjectId
+  textIDs String[]
+  tags    Tag[]    @relation("one-sided", fields: [tagIDs], references: [id])
+  byText  Tag[]    @relation("text", fields: [textIDs], references: [id])
+  byCode  Tag[]    @relation("code", fields: [textIDs], references: [code])
+  byTwo   Tag[]    @relation("two", fields: [tagIDs, other], references: [id, other])
+  noList  Tag[]    @relation("no-list", fields: [id], references: [id])
+  action  Tag[]    @relation("action", fields: [tagIDs], references: [id], onDelete: Cascade)
+  single  Tag      @relation("single", fields: [tagIDs], references: [id])
+}

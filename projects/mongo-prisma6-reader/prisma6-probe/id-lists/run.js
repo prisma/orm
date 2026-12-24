@@ -1,7 +1,7 @@
 const { writeFileSync } = require('node:fs');
 const { PrismaClient } = require('@prisma/client');
 const { PrismaClient: IgnoredClient } = require('./ignored-client');
-const { PrismaClient: TypesClient } = require('./types-client');
+const { PrismaClient: SingleClient } = require('./single-client');
 const { MongoClient } = require('mongodb');
 const { EJSON } = require('bson');
 
@@ -93,23 +93,7 @@ const { EJSON } = require('bson');
   await show('Room');
   console.log('read back', JSON.stringify(await i.room.findMany({ include: { desks: true } })));
 
-  const t = new TypesClient();
-  console.log('text ids in a list, ObjectId id');
-  await t.textPost.create({ data: { id: 1 } });
-  await attempt('connect', () => t.textTag.create({ data: { posts: { connect: [{ id: 1 }] } } }));
-  await show('TextPost');
-  await show('TextTag');
-  await attempt('from the text list', () => t.textPost.findMany({ include: { tags: true } }));
-  await attempt('from the other side', () => t.textTag.findMany({ include: { posts: true } }));
-  console.log('Int ids in a list, text id');
-  await t.numberPost.create({ data: { id: '1' } });
-  await attempt('connect', () =>
-    t.numberTag.create({ data: { id: '2', posts: { connect: [{ id: '1' }] } } }),
-  );
-  await show('NumberPost');
-  await show('NumberTag');
-  await attempt('from the Int list', () => t.numberPost.findMany({ include: { tags: true } }));
-  await attempt('from the other side', () => t.numberTag.findMany({ include: { posts: true } }));
+  const t = new SingleClient();
   console.log('a single relation field over a list');
   await t.singleTag.create({ data: { id: 'a' } });
   await attempt('connect', () =>
