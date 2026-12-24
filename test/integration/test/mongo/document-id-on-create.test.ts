@@ -15,8 +15,23 @@ const contract = defineContract({}, ({ field, model, type, gen }) => {
     },
     discriminator: { field: 'kind', variants: { Circle: { value: 'circle' } } },
   });
+  const Stamp = model('Stamp', {
+    collection: 'stamps',
+    fields: {
+      id: field.scalar(type.DateTime()).mongo({ field: '_id' }).onCreate(gen.now()),
+      kind: field.scalar(type.String()),
+      updatedAt: field.scalar(type.DateTime()).onCreate(gen.now()).onUpdate(gen.now()),
+    },
+    discriminator: { field: 'kind', variants: { PostStamp: { value: 'post' } } },
+  });
   return {
     models: {
+      Stamp,
+      PostStamp: model('PostStamp', {
+        collection: 'stamps',
+        base: Stamp,
+        fields: { town: field.scalar(type.String()) },
+      }),
       Counted: model('Counted', {
         collection: 'counted',
         fields: {
@@ -249,6 +264,63 @@ describe('the document id of a MongoDB create', {
       }
     });
 
+    it.each([
+      ['an equality', MongoFieldFilter.eq('id', null)],
+      ['a list of one id', MongoFieldFilter.in('id', [null])],
+      ['an or with one branch', MongoOrExpr.of([MongoFieldFilter.eq('id', null)])],
+      [
+        'an equality inside an and',
+        MongoAndExpr.of([MongoFieldFilter.eq('label', 'a'), MongoFieldFilter.eq('id', null)]),
+      ],
+    ])(
+      'is not replaced by a null that %s in the filter of an upsert names',
+      async (_form, filter) => {
+        await expect(
+          orm()
+            .dated.where(filter)
+            .upsert({ create: { label: 'a' }, update: {} }),
+        ).rejects.toMatchObject({ code: 'RUNTIME.ENCODE_FAILED' });
+
+        expect(commands).toEqual([]);
+        expect(await stored('dated')).toEqual([]);
+      },
+    );
+
+    it('refuses an upsert that could take a matched document for a new one', async () => {
+      const document = { _id: y2k, label: 'a', updatedAt: y2k };
+      await client.db(dbName).collection<{ _id: Date }>('dated').insertOne(document);
+      commands.length = 0;
+
+      await expect(
+        orm()
+          .dated.where({ id: y2k, label: 'a', updatedAt: y2k })
+          .upsert({ create: { label: 'new', updatedAt: y3k }, update: {} }),
+      ).rejects.toMatchObject({
+        code: 'ORM.OPERATION_UNSUPPORTED',
+        meta: {
+          method: 'upsert',
+          reason: 'ambiguous-insert',
+          model: 'Dated',
+          filterFields: ['label', 'updatedAt'],
+          createFields: ['updatedAt'],
+        },
+      });
+
+      expect(commands).toEqual([]);
+      expect(await stored('dated')).toEqual([document]);
+    });
+
+    it('is the one the filter names on a variant whose create sets a field with an update default', async () => {
+      const upsert = () =>
+        orm()
+          .stamps.variant('post')
+          .where({ id: y2k })
+          .upsert({ create: { town: 'a', updatedAt: y3k }, update: { town: 'b' } });
+
+      expect(await upsert()).toEqual({ id: y2k, kind: 'post', town: 'b', updatedAt: y3k });
+      expect((await upsert()).updatedAt.getTime()).toBeLessThan(y3k.getTime());
+    });
+
     it('is the one create gives when it equals the one the filter names', async () => {
       expect(
         await orm()
@@ -276,6 +348,17 @@ describe('the document id of a MongoDB create', {
         [true, 'd'],
         [true, 'e'],
       ]);
+    });
+
+    it('is not a null the filter of an upsert names', async () => {
+      await expect(
+        orm()
+          .plain.where(MongoFieldFilter.eq('id', null))
+          .upsert({ create: { label: 'a' }, update: {} }),
+      ).rejects.toMatchObject({ code: 'RUNTIME.ENCODE_FAILED' });
+
+      expect(commands).toEqual([]);
+      expect(await stored('plain')).toEqual([]);
     });
 
     it('is the one the filter of an upsert names', async () => {
