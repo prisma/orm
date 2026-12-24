@@ -15,13 +15,15 @@ import {
   documentEntries,
   type MongoValue,
 } from '@internal/mongo-value';
-import { blindCast } from '@internal/utils/casts';
 import { mongoTargetError } from '../mongo-target-errors';
 import { isPlainObject } from '../value-walk';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object';
 }
+
+/** What a path finds where a document lacks it. A stored field can be `undefined`: the driver reads the deprecated BSON type of that name so. */
+const MISSING = Symbol('a missing field');
 
 function isReference(value: unknown): value is object {
   return isRecord(value) && bsonClassTag(value) === 'DBRef';
@@ -66,12 +68,12 @@ function memberSource(value: unknown, part: string): unknown {
 }
 
 /**
- * The values at `path` in `doc`, `undefined` where a document lacks a part of it. A part of the path that meets an array, and is not an index of it, continues into each document in the array, as in a MongoDB query, so the path can resolve to several values; `throughArray` says whether it did.
+ * The values at `path` in `doc`, `MISSING` where a document lacks a part of it. A part of the path that meets an array, and is not an index of it, continues into each document in the array, as in a MongoDB query, so the path can resolve to several values; `throughArray` says whether it did.
  */
 function valuesAt(
   doc: Record<string, unknown>,
   path: string,
-): { readonly values: readonly MongoValue[]; readonly throughArray: boolean } {
+): { readonly values: readonly unknown[]; readonly throughArray: boolean } {
   let current: readonly unknown[] = [doc];
   let throughArray = false;
   for (const part of path.split('.')) {
@@ -83,20 +85,15 @@ function valuesAt(
         for (const entry of value) {
           const element = memberSource(entry, part);
           if (isRecord(element) && Object.hasOwn(element, part)) next.push(element[part]);
-          else if (isPlainDocument(element)) next.push(undefined);
+          else if (isPlainDocument(element)) next.push(MISSING);
         }
       } else {
-        next.push(isRecord(value) && Object.hasOwn(value, part) ? value[part] : undefined);
+        next.push(isRecord(value) && Object.hasOwn(value, part) ? value[part] : MISSING);
       }
     }
     current = next;
   }
-  return {
-    values: current.map((value) =>
-      blindCast<MongoValue, 'inspection documents expose Mongo-compatible field values'>(value),
-    ),
-    throughArray,
-  };
+  return { values: current, throughArray };
 }
 
 const SUPPORTED_FIELD_OPERATORS: ReadonlySet<string> = new Set([
@@ -156,13 +153,19 @@ function refuseDateOutOfRange(op: string, value: unknown): void {
 }
 
 function evaluateFieldOp(op: string, found: unknown, expected: MongoValue): boolean {
-  const actual = found === undefined ? null : found;
+  const actual = found === MISSING ? null : found;
   const compared: readonly unknown[] =
     op === '$in' && Array.isArray(expected) ? expected : [expected];
   if (compared.some((value) => Array.isArray(value) || isPlainDocument(value))) {
     refuseAmbiguousReferences(actual);
   }
   if (ORDERING_OPERATORS.has(op) && expected instanceof Date) refuseDateOutOfRange(op, actual);
+  if (actual === undefined && compared.includes(null)) {
+    throw unsupported(
+      `Unsupported value in migration check: a document holds the deprecated BSON type Undefined, which MongoDB 8 does not take for null and earlier versions do, so ${op} cannot compare it with null`,
+      op,
+    );
+  }
   switch (op) {
     case '$eq':
       return deepEqual(actual, expected);
@@ -188,7 +191,7 @@ function evaluateFieldOp(op: string, found: unknown, expected: MongoValue): bool
  *
  * - A path that meets an array before its end continues into the array's elements, as MongoDB does. A comparison then holds when any value the path reaches satisfies it, and `$ne` when every value does; `$exists` holds when the path reaches any value.
  * - The value at the end of the path is compared whole, even when it is an array: `{ tags: 'a' }` does not match `tags: ['a', 'b']`, where MongoDB would match. Checks compare validator types such as `bsonType: ['string', 'null']`, and matching an element there would take a nullable field for a field that cannot be null.
- * - A missing field equals `null`, as in MongoDB.
+ * - A missing field equals `null`, as in MongoDB. Comparing a stored BSON Undefined with `null` is refused, because MongoDB's versions differ.
  * - `$gt`, `$gte`, `$lt` and `$lte` hold only between two values of the same type, as in MongoDB. Comparing with a value `compareBsonScalars` gives no order, such as a document, `MinKey` or `NaN`, is not supported.
  * - `$expr`, and `$in` with a regular expression, are not supported.
  * - Ordering a stored date outside the range of a JavaScript `Date` is refused.
@@ -224,7 +227,7 @@ export class FilterEvaluator implements MongoFilterVisitor<boolean> {
   }
 
   exists(expr: MongoExistsExpr): boolean {
-    const has = valuesAt(this.doc, expr.field).values.some((value) => value !== undefined);
+    const has = valuesAt(this.doc, expr.field).values.some((value) => value !== MISSING);
     return expr.exists ? has : !has;
   }
 
