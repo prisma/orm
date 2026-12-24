@@ -1,0 +1,17 @@
+You are the implementer of one slice in prisma/orm (Prisma 8). You are a worker for a coordinator named zhenghe-92: do not name yourself or rename the workspace.
+
+GOAL. The MongoDB packages are going from Early Access to GA, and the bar includes "no known defect loses data or silently returns wrong data". This slice fixes defects of the MongoDB ORM: an include that repeats, displaces or wrongly joins documents, a create() that returns a null _id, and an update that silently drops an operation.
+
+SPEC. /home/dev/orca/workspaces/orm/mongo-orm-wrong-data/wip/drive/mongo-orm-wrong-data/wrong-results/spec.md, with its acceptance criteria. Read it in full, then what it cites: "10. MongoDB Family" and "1. Data Contract" in "docs/architecture docs/subsystems/", ADR 175, ADR 180, ADR 255, and .agents/rules/never-change-the-framework-domain.mdc. AGENTS.md / CLAUDE.md in the repository holds the code rules (tests first, no bare casts, few comments, no file extensions in imports).
+The design is strong guidance, not a fixed spec. Its purpose is fixed; the mechanism is open. If you find it wrong, incomplete or worse than an alternative, tell me with evidence through `orca orchestration ask`, and do not build something you believe is wrong or depart from it silently.
+My experiment is in /home/dev/orca/workspaces/orm/mongo-orm-wrong-data/wip/drive/mongo-orm-wrong-data/scratch (run.sh, spike.mjs); read it there, and copy what you need into your own wip/ folder.
+
+ORDER. Reproduce every defect with a failing test first. Settle early whether a relation to a variant can be declared (problem 3) and whether the `let` form for foreign lists with nulls works and keeps the index, and send me the two results in your report. If problem 3 turns out to need more than a condition in the same $lookup, ask me.
+
+SCOPE. packages/2-mongo-family/5-query-builders/orm, packages/3-targets/mongo/3-driver, integration tests under test/integration/test/mongo, the docs and skills the spec names, and upgrade instructions. Nothing in packages/1-framework. `upsert` only as the spec says. Do not touch the query builder's source.
+
+MACHINE. This VM is shared and short of memory. Run install, build, typecheck and tests through `flock -E 75 -w 3600 /Users/Shared/claude-shared/heavy-command.lock <command>`, with run_in_background: true and timeout: 7200000. Exit 75 means it never ran. Build with `pnpm build` once after installing, and again only when an exported type changed; never build a single package. Run only the test files you touch, plus typecheck and lint for the packages you changed. Never a whole suite; CI does that. For criterion 8, take a fix out only in the ORM or driver source, not in a package others depend on. Files go in the ignored wip/ folder, never /tmp.
+
+COMMITS. `git commit -s --trailer "Signed-off-by: Will Madden <madden@prisma.io>"`. No Co-Authored-By or "Generated with" lines. Push the branch to origin as soon as it holds something worth keeping, and after each round. Do not open a pull request yet.
+
+DONE MEANS. All acceptance criteria hold, the touched tests, typecheck, lint and `pnpm lint:deps` pass, and the branch is pushed. Report with worker_done: what changed, how each criterion was verified (test file and name), anything you decided or left out, and the results on the two open points. I send further rounds and the pull request step to this same chat, so expect to be continued.
