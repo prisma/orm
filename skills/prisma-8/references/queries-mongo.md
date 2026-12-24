@@ -101,7 +101,7 @@ Coming from Prisma 7, with each optional filter in `.with(...)` as described abo
 | Prisma 7 | Prisma 8 (MongoDB) |
 | --- | --- |
 | `deleteMany({ where: { tenantId, id } })`, `id` required but typed optional | `if (id === undefined) throw …`, then `.where({ tenantId, id }).deleteAll()`; if other documents refer to these, see [*What replaces `onDelete`*](#what-replaces-ondelete) |
-| `deleteMany()` | `.where(all()).deleteAll()`, or `.where(all()).deleteAndCount()` for the number ([every document](#workflow--orm-writes)) |
+| `deleteMany()` | `.where(all()).deleteAll()`, or `.where(all()).deleteAndCount()` for the number ([every document](#workflow--orm-writes)); if other documents refer to these, see [*What replaces `onDelete`*](#what-replaces-ondelete) |
 | `where: { authorId: null }` | `.where({ authorId: null })` |
 | `where: { tenantId, status, authorId }`, the last two optional | `.where({ tenantId })`<br>`.with((q) => status !== undefined && q.where({ status }))`<br>`.with((q) => authorId !== undefined && q.where({ authorId }))` |
 | `published` (boolean or `undefined`) | `.with((q) => published !== undefined && q.where({ published }))` |
