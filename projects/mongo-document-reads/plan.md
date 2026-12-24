@@ -53,10 +53,14 @@ Spec: [spec.md](spec.md). Coordinator of this project: luthien-77. Pull requests
 
 ## Tickets
 
-Every slice has a ticket in the Linear project: Backlog until it is started, In Progress once it has code or a design of its own, Done when it has merged.
+Every slice has a ticket in the Linear project: Backlog until it is started, In Progress once it has code or a design of its own, also while its pull request is a draft in review, Done when it has merged. In Review means that the pull request waits for the operator's approval, and only the MongoDB GA coordinator sets it. When a pull request goes back to draft, set its tickets back to In Progress at once and tell that coordinator.
 
 ## Validation for every slice
 
 The test files it touches, typecheck and lint of the packages it changes. CI runs the rest, with `integration.yml` started on the branch when the code is final.
 
+The coordinator of this project writes each description with the `write-pr-description` skill, reread each time. It opens with what changes, who notices, why, and what approving means accepting, and leaves out long records of tests. Before the pull request is called finished, run the skill's `scripts/cold-read.sh <number> prisma/orm`, and rewrite the opening until the reader gets those points right.
+
 The last step, while the pull request is still a draft: after both passes of `drive-review`, manual QA and the last code change, comment `@coderabbitai review` on it once, because the bot skips drafts by itself. Fix or answer what it finds and resolve its threads. Ask again only if its findings changed the code, because all pull requests share a small allowance. If it answers "Review limit reached", ask again at the time it names. If it still refuses, tell the coordinator that the pull request is finished and that the bot has not looked at it.
+
+The bot reviews again by itself when a pull request is marked ready, also if it has seen the draft. So once the coordinator has had it marked ready, wait for that review and deal with what it finds, and only then say that it is ready for the operator. If the bot refuses because of its limit, say that instead of waiting.
