@@ -248,7 +248,7 @@ async function deleteUser(id: string): Promise<void> {
     { $match: { userId: new ObjectId(id) } },
     { $limit: 1 },
   ]);
-  if ((await runtime.query(db.query.rawCommand(holds)).toArray()).length > 0) {
+  if (await runtime.query(db.query.rawCommand(holds)).first()) {
     throw new Error(`User ${id} is on hold`);
   }
 
