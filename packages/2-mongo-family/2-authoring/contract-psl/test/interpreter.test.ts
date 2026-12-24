@@ -1601,6 +1601,28 @@ model Item {
               entries: {
                 collection: {
                   users: new MongoCollection({
+                    documentShapes: [
+                      {
+                        fields: {
+                          _id: {
+                            nullable: false,
+                            type: { kind: 'scalar', codecId: 'mongo/objectId@1' },
+                          },
+                          name: {
+                            nullable: false,
+                            type: { kind: 'scalar', codecId: 'mongo/string@1' },
+                          },
+                          email: {
+                            nullable: false,
+                            type: { kind: 'scalar', codecId: 'mongo/string@1' },
+                          },
+                          bio: {
+                            nullable: true,
+                            type: { kind: 'scalar', codecId: 'mongo/string@1' },
+                          },
+                        },
+                      },
+                    ],
                     validator: new MongoValidator({
                       jsonSchema: {
                         bsonType: 'object',
@@ -1618,6 +1640,32 @@ model Item {
                     }),
                   }),
                   posts: new MongoCollection({
+                    documentShapes: [
+                      {
+                        fields: {
+                          _id: {
+                            nullable: false,
+                            type: { kind: 'scalar', codecId: 'mongo/objectId@1' },
+                          },
+                          title: {
+                            nullable: false,
+                            type: { kind: 'scalar', codecId: 'mongo/string@1' },
+                          },
+                          content: {
+                            nullable: false,
+                            type: { kind: 'scalar', codecId: 'mongo/string@1' },
+                          },
+                          authorId: {
+                            nullable: false,
+                            type: { kind: 'scalar', codecId: 'mongo/objectId@1' },
+                          },
+                          createdAt: {
+                            nullable: false,
+                            type: { kind: 'scalar', codecId: 'mongo/date@1' },
+                          },
+                        },
+                      },
+                    ],
                     validator: new MongoValidator({
                       jsonSchema: {
                         bsonType: 'object',

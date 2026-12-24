@@ -145,9 +145,14 @@ withTempDir(({ createTempDir }) => {
       expect(existsSync(join(ctx.testDir, 'contract.d.ts'))).toBe(true);
       const contract = JSON.parse(readFileSync(contractJsonPath, 'utf-8')) as EmittedContract;
       const collections = contract.storage.namespaces['unbound']?.entries.collection;
+      const scalar = (codecId: string) =>
+        expect.objectContaining({ type: { kind: 'scalar', codecId } });
       expect(collections).toEqual({
         User: {
           kind: 'mongo-collection',
+          documentShapes: [
+            { fields: expect.objectContaining({ email: scalar('mongo/string@1') }) },
+          ],
           indexes: [
             {
               kind: 'mongo-index',
@@ -164,6 +169,16 @@ withTempDir(({ createTempDir }) => {
         },
         Post: {
           kind: 'mongo-collection',
+          documentShapes: [
+            {
+              fields: expect.objectContaining({
+                _id: scalar('mongo/objectId@1'),
+                views: scalar('mongo/int64@1'),
+                likes: scalar('mongo/int64Number@1'),
+                rank: scalar('mongo/int32@1'),
+              }),
+            },
+          ],
           indexes: [
             expect.objectContaining({
               name: 'Post_authorId_idx',

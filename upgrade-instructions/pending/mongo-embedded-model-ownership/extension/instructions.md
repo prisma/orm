@@ -20,7 +20,7 @@ Each error names the relation or the model. Before you change the contract, find
 
 ### The data belongs inside the document
 
-- **Only one model embeds it.** Set that model as the owner, `model('Comment', { owner: 'Post', ... })`. If only the owner was missing, the storage hash stays the same, and the database needs no migration.
+- **Only one model embeds it.** Set that model as the owner, `model('Comment', { owner: 'Post', ... })`. If only the owner was missing, how the documents are stored stays the same. The storage hash then changes only because of `mongo-document-shapes`, and the migration that change asks for has no operations.
 - **Several models embed it, it is a copy of a model that has a collection, or the embedded model is a variant.** Replace each relation with a value object field. For `author: rel.hasOne('User')` on `Post`:
 
   ```ts
@@ -122,7 +122,7 @@ Code that uses the data changes in three ways:
 - **Missing data.** A row had no key for embedded data its document does not hold. With a value object field it has `null`, so change a check such as `row.children !== undefined`. Inside a value object that contains itself, nested data that is missing still has no key.
 - **Creating.** TypeScript requires every optional field inside a value object to be written, such as `children: null`.
 
-Unless you only added a missing `owner`, or gave a model the collection that already holds its documents, plan and apply a migration: `prisma migration plan`, then `prisma db migrate`, or `prisma db update`. Read the plan before you apply it, above all for a collection it drops. The new validator also checks the fields of a nested object that the old one accepted as any object. If existing documents do not fit, the migration stops before it changes the validator and says which ones.
+Plan and apply a migration, also when you only added a missing `owner`, because `mongo-document-shapes` changes the storage hash of every MongoDB contract: `prisma migration plan`, then `prisma db migrate`, or `prisma db update`. If you gave a model the collection that already holds its documents, follow the steps for that case above instead. Read the plan before you apply it, above all for a collection it drops. The new validator also checks the fields of a nested object that the old one accepted as any object. If existing documents do not fit, the migration stops before it changes the validator and says which ones.
 
 ### A contract source of your own
 
