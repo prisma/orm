@@ -44,13 +44,16 @@ describe('the relations of a Prisma 6 schema whose two fields never match', () =
       code: 'PSL.PRISMA6_MONGO_RELATIONS_LEFT_OUT',
       severity: 'warning',
       message: [
-        'The contract leaves these relations out, on both sides, because each joins two fields stored as different BSON types. MongoDB never matches those, so an include in Prisma 8 would find nothing. The Prisma 6 client goes on loading them, because it compares the values as text. The fields themselves are in the contract. In Prisma 8, replace each include with the query below it. Do not convert the stored values while Prisma 6 still writes them. Relations:',
+        'The contract leaves these relations out, on both sides, because each joins two fields stored as different BSON types. MongoDB never matches those, so an include in Prisma 8 would find nothing. The Prisma 6 client goes on loading them, because it converts the key to the type of the id itself. The fields themselves are in the contract. In Prisma 8, replace each include with the query below it. Do not convert the stored values while Prisma 6 still writes them. Relations:',
         '  Session.user (User) and User.sessions (Session): Session.userId is string, User.id is objectId',
         '    Session.user: db.orm.users.where({ id: session.userId }).first()',
         '    User.sessions: db.orm["auth-sessions"].where({ userId: user.id }).all()',
         '  Profile.user (User) and User.profile (Profile): Profile.userId is string, User.id is objectId',
         '    Profile.user: db.orm.users.where({ id: profile.userId }).first()',
         '    User.profile: db.orm.Profile.where({ userId: user.id }).first()',
+        '  Part.blob (Blob) and Blob.parts (Part): Part.blobId is binData, Blob.id is objectId',
+        "    Part.blob: db.orm.Blob.where({ id: Buffer.from(part.blobId).toString('hex') }).first()",
+        "    Blob.parts: db.orm.Part.where({ blobId: Buffer.from(blob.id, 'hex') }).all()",
       ].join('\n'),
       sourceId: 'relation-types-differ/schema.prisma',
       span: startingAt(19),
@@ -61,7 +64,7 @@ describe('the relations of a Prisma 6 schema whose two fields never match', () =
     const [, actions] = await warningsOf('relation-types-differ');
     expect(actions?.message.split('\n').slice(1)).toEqual([
       '  onDelete: Cascade: Session.user (User)',
-      '  onDelete: Restrict (the Prisma 6 default): Profile.user (User), Post.author (User)',
+      '  onDelete: Restrict (the Prisma 6 default): Profile.user (User), Post.author (User), Part.blob (Blob)',
     ]);
   });
 

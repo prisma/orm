@@ -1789,7 +1789,7 @@ function isIdListJoin(
 }
 
 /**
- * Takes out of `builds` each to-one relation, and the relation back, whose fields MongoDB can never match, and returns them. The Prisma 6 client compares ids as text, so they work there.
+ * Takes out of `builds` each to-one relation, and the relation back, whose fields MongoDB can never match, and returns them. The Prisma 6 client converts the key to the type of the id, so they work there.
  */
 function leaveOutRelationsThatNeverMatch(
   builds: ReadonlyMap<string, ModelBuild>,

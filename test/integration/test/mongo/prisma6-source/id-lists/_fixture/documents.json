@@ -105,5 +105,25 @@
         "$numberInt": "2"
       }
     }
+  ],
+  "Blob": [
+    {
+      "_id": {
+        "$oid": "6b2d3a8064f4b426e3658517"
+      }
+    }
+  ],
+  "Part": [
+    {
+      "_id": {
+        "$numberLong": "1"
+      },
+      "blobId": {
+        "$binary": {
+          "base64": "ay06gGT0tCbjZYUX",
+          "subType": "00"
+        }
+      }
+    }
   ]
 }

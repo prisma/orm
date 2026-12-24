@@ -1135,16 +1135,30 @@ A `map:` that Prisma 6 refuses: an empty string, or a name longer than 127 bytes
 
 The list of ids of a many-to-many relation has `@map`, as in `tagIDs String[] @map("tag_ids")` with `tags Tag[] @relation(fields: [tagIDs], references: [id])`. Prisma 6 then uses two keys: `connect`, `disconnect` and `include` use `tagIDs`, and reading or writing the field `tagIDs` itself uses `tag_ids`. One document can hold both, so no contract describes the relation.
 
-Remove `@map`. The Prisma 6 client then uses `tagIDs` for both, and no longer sees the ids under `tag_ids`. So copy those over in every document that has them, before you deploy the change and once more after it, because the running application may have written some in between:
+Remove `@map`. The Prisma 6 client then uses `tagIDs` for both, and no longer sees the ids under `tag_ids`. So copy those over, in two passes.
 
-```js
-db.Post.updateMany({ tag_ids: { $type: 'array' } }, [
-  { $set: { tagIDs: { $setUnion: [{ $ifNull: ['$tagIDs', []] }, '$tag_ids'] } } },
-  { $unset: 'tag_ids' },
-]);
-```
+1. Before you deploy the change, run this in `mongosh`. It adds the ids to `tagIDs` and notes in `tag_ids_copied` which ones it copied. The old application goes on using `tag_ids`. Its relation shows the added links at once, because it already reads them from `tagIDs`:
 
-Leave the `$unset` line out the first time, while the old application still reads `tag_ids`. After the change, the relation also shows the ids that were only under `tag_ids`. If the two lists disagree on purpose, decide for each document which ids are right.
+   ```js
+   db.Post.updateMany({ tag_ids: { $type: 'array' } }, [
+     { $set: {
+       tagIDs: { $concatArrays: [{ $ifNull: ['$tagIDs', []] }, { $filter: { input: '$tag_ids', cond: { $not: { $in: ['$$this', { $ifNull: ['$tagIDs', []] }] } } } }] },
+       tag_ids_copied: '$tag_ids',
+     } },
+   ]);
+   ```
+
+2. Deploy the change. As soon as the last instance of the old application has stopped, run this. It adds only the ids the old application wrote since the first pass, so a link the new application removed does not come back, and then removes both helper fields:
+
+   ```js
+   db.Post.updateMany({ tag_ids: { $type: 'array' } }, [
+     { $set: { tag_ids: { $filter: { input: '$tag_ids', cond: { $not: { $in: ['$$this', { $ifNull: ['$tag_ids_copied', []] }] } } } } } },
+     { $set: { tagIDs: { $concatArrays: [{ $ifNull: ['$tagIDs', []] }, { $filter: { input: '$tag_ids', cond: { $not: { $in: ['$$this', { $ifNull: ['$tagIDs', []] }] } } } }] } } },
+     { $unset: ['tag_ids', 'tag_ids_copied'] },
+   ]);
+   ```
+
+Run each pass once. Until the second one, ids that the old application adds under `tag_ids` are missing from the relation. Added ids come after those already in `tagIDs`, so the order can change. The passes don't touch the list on the other model, so a query from there still misses the ids that were only under `tag_ids`. If the two lists disagree on purpose, decide for each document which ids are right.
 
 Reported by the Prisma 6 MongoDB contract source (`prisma6Schema`) during `contract emit`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
 
@@ -1200,9 +1214,9 @@ model Session {
 }
 ```
 
-The Prisma 6 client compares the two as text, so the relation works there. MongoDB never matches text with an ObjectId, so an include in Prisma 8 would find nothing and give no error. The contract therefore leaves the relation out on both models, and keeps the fields. `include('user')` does not compile.
+The Prisma 6 client converts the key to the type of the id, so the relation works there. MongoDB never matches text with an ObjectId, so an include in Prisma 8 would find nothing and give no error. The contract therefore leaves the relation out on both models, and keeps the fields. `include('user')` does not compile.
 
-For each relation, the message gives the types and the two queries that replace the include. For an optional key, check for `null` first. The first query fails when the key is not the text of an ObjectId.
+For each relation, the message gives the types and the two queries that replace the include. For an optional key, check for `null` first. The first query fails when the key is not the text of an ObjectId. A `Bytes` key works in Prisma 6 too; Prisma 8 reads such a key as bytes and the id as hexadecimal text, so the queries convert between the two.
 
 Do not convert the stored keys while Prisma 6 still writes them: its lookups would miss some documents until every value is converted. Once Prisma 6 is gone, give the key the type of the id, convert the stored values, and declare the relation in the Prisma 8 schema.
 

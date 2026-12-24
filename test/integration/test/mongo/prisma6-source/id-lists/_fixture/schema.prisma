@@ -36,3 +36,14 @@ model Game {
   levelId String?
   level   Level?  @relation(fields: [levelId], references: [id])
 }
+
+model Blob {
+  id    Bytes  @id @default(auto()) @map("_id") @db.ObjectId
+  parts Part[]
+}
+
+model Part {
+  id     Int   @id @map("_id")
+  blobId Bytes
+  blob   Blob  @relation(fields: [blobId], references: [id])
+}

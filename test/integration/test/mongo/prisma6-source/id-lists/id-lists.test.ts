@@ -7,7 +7,7 @@ import { type MongoPortContext, withMongoPort } from '../../../_harness/mongo';
 import type { Contract } from './_fixture/generated/contract';
 import contractJson from './_fixture/generated/contract.json' with { type: 'json' };
 
-/** The documents the Prisma 6.19.3 client stored, by `projects/mongo-prisma6-reader/prisma6-probe/id-lists`. */
+/** The documents the Prisma 6.19.3 client stored, by `id-lists` and `key-type-actions` in `projects/mongo-prisma6-reader/prisma6-probe`. */
 const documents: Record<string, BSON.Document[]> = BSON.EJSON.parse(
   readFileSync(join(__dirname, '_fixture/documents.json'), 'utf-8'),
   { relaxed: false },
@@ -133,6 +133,18 @@ describe('relations over the id lists the Prisma 6 client stored', () => {
           { id: 1, levelId: game.levelId },
         ]);
         await expect(db.Level.where({ id: 'not an ObjectId' }).first()).rejects.toThrow();
+
+        const part = await db.Part.where({ id: 1 }).first();
+        if (part === null) throw new Error('no part');
+        const blob = await db.Blob.where({
+          id: Buffer.from(part.blobId).toString('hex'),
+        }).first();
+        if (blob === null) throw new Error('no blob');
+        expect(
+          await db.Part.where({ blobId: Buffer.from(blob.id, 'hex') })
+            .all()
+            .toArray(),
+        ).toEqual([part]);
       }),
     timeouts.spinUpMongoMemoryServer,
   );

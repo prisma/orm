@@ -31,6 +31,20 @@ function variableOf(model: string): string {
   return `${model.charAt(0).toLowerCase()}${model.slice(1)}`;
 }
 
+/** The value a query compares with the field on `side`. Prisma 8 reads a `Bytes` key as bytes and an ObjectId as hexadecimal text; a text key needs no conversion. */
+function convertedTo(
+  side: 'local' | 'target',
+  value: string,
+  mismatch: JoinTypeMismatch | undefined,
+): string {
+  const isBytesKey =
+    mismatch?.localTypes.includes('binData') && mismatch.targetTypes.includes('objectId');
+  if (!isBytesKey) return value;
+  return side === 'target'
+    ? `Buffer.from(${value}).toString('hex')`
+    : `Buffer.from(${value}, 'hex')`;
+}
+
 function linesOf(relation: LeftOutRelation): string[] {
   const { model, field, targetModel, keys, back } = relation;
   const types = keys.flatMap(({ local, target, mismatch }) =>
@@ -42,7 +56,7 @@ function linesOf(relation: LeftOutRelation): string[] {
   );
   const filter = (document: string, side: 'local' | 'target') => {
     const other = side === 'local' ? 'target' : 'local';
-    return `{ ${keys.map((key) => `${key[side]}: ${variableOf(document)}.${key[other]}`).join(', ')} }`;
+    return `{ ${keys.map((key) => `${key[side]}: ${convertedTo(side, `${variableOf(document)}.${key[other]}`, key.mismatch)}`).join(', ')} }`;
   };
   return [
     `${model}.${field} (${targetModel})${back === undefined ? '' : ` and ${targetModel}.${back.field} (${model})`}: ${types.join('; ')}`,
@@ -62,7 +76,7 @@ export function relationsLeftOut(
   return listingWarning({
     code: 'PSL.PRISMA6_MONGO_RELATIONS_LEFT_OUT',
     intro:
-      'The contract leaves these relations out, on both sides, because each joins two fields stored as different BSON types. MongoDB never matches those, so an include in Prisma 8 would find nothing. The Prisma 6 client goes on loading them, because it compares the values as text. The fields themselves are in the contract. In Prisma 8, replace each include with the query below it. Do not convert the stored values while Prisma 6 still writes them.',
+      'The contract leaves these relations out, on both sides, because each joins two fields stored as different BSON types. MongoDB never matches those, so an include in Prisma 8 would find nothing. The Prisma 6 client goes on loading them, because it converts the key to the type of the id itself. The fields themselves are in the contract. In Prisma 8, replace each include with the query below it. Do not convert the stored values while Prisma 6 still writes them.',
     lines: relations.flatMap(linesOf),
     first: relations[0],
   });

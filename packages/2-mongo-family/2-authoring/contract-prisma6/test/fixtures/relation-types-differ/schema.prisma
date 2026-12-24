@@ -32,3 +32,14 @@ model Post {
   authorId String @db.ObjectId
   author   User   @relation(fields: [authorId], references: [id])
 }
+
+model Blob {
+  id    Bytes  @id @default(auto()) @map("_id") @db.ObjectId
+  parts Part[]
+}
+
+model Part {
+  id     Int   @id @map("_id")
+  blobId Bytes
+  blob   Blob  @relation(fields: [blobId], references: [id])
+}
