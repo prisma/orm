@@ -128,7 +128,6 @@ describe('buildMysqlSchemaIR', () => {
                 referencedTable: 'User',
                 referencedColumns: ['id'],
                 name: 'Post_authorId_fkey',
-                onDelete: 'restrict',
               },
               {
                 columns: ['editorId'],
