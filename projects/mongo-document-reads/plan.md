@@ -51,9 +51,10 @@ Spec: [spec.md](spec.md). Coordinator of this project: luthien-77. Pull requests
 - **Not a document, but stops the move:** a database not signed with the current contract. An `@ignore` field is reported as undeclared until contract-fields records those fields (its slice B5).
 - **Note:** the contract-fields project (kurtz-37) supplies the checks and drops its own queries for the guide, so that a team has one script for the whole move. It is a slice of its own so that slice 1, which other projects wait for, does not grow. The upgrade guide needs both.
 
-## Before the release
+## Merge order and what others change later
 
-- **The migration writes missing lists, also inside composite values.** The upgrade instructions of slice 1 promise it for the move from a Prisma 6 to a Prisma 8 schema. The spec of the contract-fields project says so, but its code is not on `main` yet. If that fill is not in the release, correct "With a Prisma 6 schema" in the instructions. The spec makes one exception that the instructions do not name yet: nothing is filled below the point where a composite type contains itself.
+- **Transactions (prisma/orm#31627):** if they are on `main` first, slice 1 also ships `write: 'in-transaction'`. If slice 1 merges first, the transactions project adds the value.
+- **The migration that writes missing lists:** slice A4 of the contract-fields project, not started on 2026-12-24. A release can be cut before it lands, so the upgrade instructions of slice 1 say how to write the lists by hand, inside composite values too. A4 changes that text and ADR 356 when it lands. By its spec, it fills nothing below the point where a composite type contains itself.
 
 ## Tickets
 
