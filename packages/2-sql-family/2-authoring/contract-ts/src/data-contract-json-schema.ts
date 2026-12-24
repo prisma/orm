@@ -94,7 +94,7 @@ export function generateDataContractJsonSchema(): JsonSchemaObject {
     description: 'Reference to this JSON schema for IDE validation',
   };
   properties['formatVersion'] = {
-    enum: [1],
+    enum: [1, 2],
     description: "The version of the contract file's format",
   };
   properties['_generated'] = {

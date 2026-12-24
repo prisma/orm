@@ -162,7 +162,7 @@ describe('assertDescriptorSelfConsistency', () => {
     expect(() =>
       assertDescriptorSelfConsistency({
         extensionId: 'test-extension',
-        contractJson: { formatVersion: 2, target: TARGET, targetFamily: FAMILY, storage: STORAGE },
+        contractJson: { formatVersion: 3, target: TARGET, targetFamily: FAMILY, storage: STORAGE },
         headRefHash: REAL_HASH,
         ...SQL_HOOKS,
       }),

@@ -37,7 +37,7 @@ describe('contractSpaceFromJson', () => {
     const error = refusal(() =>
       contractSpaceFromJson({
         ...inputs,
-        contractJson: { ...inputs.contractJson, formatVersion: 2 },
+        contractJson: { ...inputs.contractJson, formatVersion: 3 },
       }),
     );
     expect(error).toMatchObject({
@@ -171,7 +171,7 @@ describe('contractSpaceFromJson', () => {
         migrations: [
           {
             ...installMigration,
-            endContractJson: { ...inputs.contractJson, formatVersion: 2 },
+            endContractJson: { ...inputs.contractJson, formatVersion: 3 },
           },
         ],
       }),

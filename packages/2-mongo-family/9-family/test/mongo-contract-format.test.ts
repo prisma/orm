@@ -21,7 +21,7 @@ function refusal(document: unknown): unknown {
   throw new Error('expected the contract to be refused');
 }
 
-describe('MongoDB contract file format version 1', () => {
+describe('MongoDB contract file format', () => {
   it('prints the format version first', () => {
     expect(Object.keys(printed)[0]).toBe('formatVersion');
     expect(printed['formatVersion']).toBe(1);
@@ -35,8 +35,19 @@ describe('MongoDB contract file format version 1', () => {
     );
   });
 
+  it('reads a version 2 file, to which version 2 adds nothing, and writes it as version 1', () => {
+    const parsed = serializer.deserializeContract({ ...printed, formatVersion: 2 });
+    expect(serializer.serializeContract(parsed)).toEqual(printed);
+  });
+
+  it('refuses a field it does not know in a version 2 file', () => {
+    expect(refusal({ ...printed, formatVersion: 2, unknownField: true })).toMatchObject({
+      code: 'CONTRACT.VALIDATION_FAILED',
+    });
+  });
+
   it('refuses a file written by a newer release', () => {
-    expect(refusal({ ...printed, formatVersion: 2 })).toMatchObject({
+    expect(refusal({ ...printed, formatVersion: 3 })).toMatchObject({
       code: 'CONTRACT.FORMAT_VERSION_NEWER',
     });
   });

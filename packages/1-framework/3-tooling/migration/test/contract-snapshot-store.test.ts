@@ -153,7 +153,7 @@ describe('writeContractSnapshot', () => {
   it('refuses to write a contract in a format version this release does not know', async () => {
     await expect(
       writeContractSnapshot(migrationsDir, STORAGE_HASH, {
-        contractJson: { ...contractFixture(STORAGE_HASH), formatVersion: 2 },
+        contractJson: { ...contractFixture(STORAGE_HASH), formatVersion: 3 },
         contractDts: 'export type Contract = {};',
       }),
     ).rejects.toThrow(expect.objectContaining({ code: 'CONTRACT.FORMAT_VERSION_NEWER' }));

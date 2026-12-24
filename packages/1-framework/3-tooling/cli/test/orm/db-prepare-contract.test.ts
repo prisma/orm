@@ -38,7 +38,7 @@ describe('readContractDocument, which db init and db update read the contract wi
       { schemaVersion: '2' },
       'CONTRACT.FORMAT_VERSION_MISSING',
     ],
-    ['a newer release wrote', { formatVersion: 2 }, 'CONTRACT.FORMAT_VERSION_NEWER'],
+    ['a newer release wrote', { formatVersion: 3 }, 'CONTRACT.FORMAT_VERSION_NEWER'],
   ])('refuses a contract %s, naming the file', async (_, version, code) => {
     await writeContract(version);
     const read = await readContractDocument(contractPath);

@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'pathe';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -6,6 +6,7 @@ import {
   contractSnapshotDir,
   readContractSnapshotJson,
   readContractSnapshotJsonTolerant,
+  writeContractSnapshot,
 } from '../src/contract-snapshot-store';
 
 const STORAGE_HASH = 'e'.repeat(64);
@@ -27,9 +28,19 @@ describe('contract snapshot format version', () => {
     await writeFile(jsonPath(), JSON.stringify(document));
   }
 
-  const newer = { formatVersion: 2, storage: { storageHash: STORAGE_HASH } };
+  const newer = { formatVersion: 3, storage: { storageHash: STORAGE_HASH } };
   const releaseCandidate = { schemaVersion: '1', storage: { storageHash: STORAGE_HASH } };
   const unversioned = { storage: { storageHash: STORAGE_HASH } };
+
+  it.each([1, 2])(
+    'is stored and read back in version %i when the contract is in it',
+    async (formatVersion) => {
+      const contractJson = { formatVersion, storage: { storageHash: STORAGE_HASH } };
+      await writeContractSnapshot(migrationsDir, STORAGE_HASH, { contractJson, contractDts: '' });
+      expect(JSON.parse(await readFile(jsonPath(), 'utf-8'))).toEqual(contractJson);
+      expect(await readContractSnapshotJson(migrationsDir, STORAGE_HASH)).toEqual(contractJson);
+    },
+  );
 
   it('is refused by the strict read when a newer release wrote it, naming the file', async () => {
     await writeSnapshot(newer);
