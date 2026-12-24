@@ -1841,10 +1841,11 @@ function rejectedDocumentOf(
     : { text: ` The copy wrote the rejected document with _id ${value}.`, findable: false };
 }
 
-/** Whether a `$merge` changes the document it matches, and so may write a document the copy did not send. */
-function mergesIntoMatched(merge: unknown): boolean {
+/** Whether a `$merge` may write another document than the copy sends: one merged into the document it matches, or, matched on another field than `_id`, one with that document's `_id`. */
+function mayChangeDocument(merge: unknown): boolean {
   const whenMatched: unknown =
     typeof merge === 'object' && merge !== null ? Reflect.get(merge, 'whenMatched') : undefined;
+  if (whenMatched === 'replace') return !mergesById(merge);
   return whenMatched === undefined || whenMatched === 'merge' || Array.isArray(whenMatched);
 }
 
@@ -1910,7 +1911,7 @@ function unidentifiedDocumentText(
   source: OperationSource,
 ): string {
   const merge = command.pipeline.find((stage) => Object.hasOwn(stage, '$merge'))?.['$merge'];
-  if (merge !== undefined && mergesIntoMatched(merge)) {
+  if (merge !== undefined && mayChangeDocument(merge)) {
     const rules = brokenRulesOf(error);
     return rules.length === 0
       ? ''

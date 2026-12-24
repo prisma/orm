@@ -334,6 +334,11 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
         '',
       ],
       ['a $merge that replaces', { $merge: { into: 'members', whenMatched: 'replace' } }, FIND],
+      [
+        'a $merge that replaces a document matched on another field, and so keeps its _id',
+        { $merge: { into: 'members', on: 'email', whenMatched: 'replace' } },
+        '',
+      ],
       ['a $merge that only inserts', { $merge: { into: 'members', whenMatched: 'fail' } }, FIND],
     ])(
       'says before its advice how to find the documents that do not fit, unless the copy may change existing ones, for %s',

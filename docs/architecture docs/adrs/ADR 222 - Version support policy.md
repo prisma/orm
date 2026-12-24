@@ -24,7 +24,7 @@ For example, the PostgreSQL floor does not rise above 15 in 8.x releases, howeve
 Some floors depart from this principle:
 
 - **Node.js:** the range is `^22.18.0 || ^24.11.0 || >=26.0.0`, and CI runs only the version in `.tool-versions`, a Node.js 24. Node.js 22.18 and 26 are not run, and nothing in CI notices when a change uses something Node.js 22 lacks.
-- **MongoDB:** the floor is 8.0, and the tests run 8.2. A second CI job runs them on 9.0. Nothing runs 8.0 itself.
+- **MongoDB:** the floor is 8.0, and the tests run 8.2. A second CI job runs those that `scripts/test-mongodb.mjs` selects on 9.0. Nothing runs 8.0 itself.
 - **Bun:** CI does not run it.
 - **SQLite:** the floor is 3.38, the version whose `->` operator [Prisma's own tables](../../glossary.md#prisma-contract-space) (the contract signatures and the ledger) use. The tests run a newer SQLite: the repository pins Node 24.22.0 in `.tool-versions`, which bundles SQLite 3.53.4. Earlier releases in the supported Node.js range bundle an older SQLite, which a floor at the tested version would refuse.
 - **MySQL and MariaDB:** the floors, 8.4 and 10.11, are not the latest GA releases. They are the long-term support lines CI runs, and they hold every feature in the capability tables, the same reasoning [ADR 248](ADR%20248%20-%20PostgreSQL%20floor%20lowered%20to%2015.md) gives for PostgreSQL 15. No feature audit like ADR 248's has been done for them.
