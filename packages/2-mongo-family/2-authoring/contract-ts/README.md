@@ -22,7 +22,7 @@ It also holds the builder every MongoDB contract source calls ([ADR 306](../../.
 The current implementation supports:
 
 - aggregate roots and collection-backed models
-- typed reference relations via `rel.belongsTo`, `rel.hasOne`, and `rel.hasMany`
+- typed reference relations via `rel.belongsTo`, `rel.hasOne`, and `rel.hasMany`; `rel.hasMany` also takes a list of ids on either side (`from: 'tagIDs', to: 'id'`, and `from: 'id', to: 'tagIDs'` on the other model). A join that would load the wrong documents or none is refused ([ADR 354](../../../../docs/architecture%20docs/adrs/ADR%20354%20-%20A%20relation's%20cardinality%20says%20what%20its%20own%20side%20loads.md))
 - owned models via `owner` plus parent `storageRelations`
 - discriminator-based polymorphism via `base`, `discriminator`, and `variants`
 - top-level value objects referenced from fields

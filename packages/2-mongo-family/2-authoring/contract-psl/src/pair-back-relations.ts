@@ -8,8 +8,10 @@ import {
 } from '@internal/psl-parser/interpret';
 import type { PslSources } from '@internal/psl-parser/syntax';
 
-/** A relation field that holds the foreign key, with its local and referenced fields as stored. */
+/** A relation field that states its keys with `fields` and `references`. */
 export interface MongoForeignKeyRelation {
+  /** `1:N` when the local field is a list of ids. */
+  readonly cardinality: 'N:1' | '1:N';
   readonly declaringModel: string;
   readonly targetModel: string;
   readonly relationName?: string;
@@ -68,7 +70,7 @@ export function pairMongoBackRelations(input: {
       if (consumeInvalidFkPairing(candidate, pairKey, input.invalidFkPairings)) continue;
       diagnostics.push({
         code: 'PSL_ORPHANED_BACKRELATION',
-        message: `Backrelation list field "${modelName}.${field.name}" has no matching FK-side relation on model "${targetModelName}". Add @relation(fields: [...], references: [...]) on the FK-side relation or use an explicit join model for many-to-many.`,
+        message: `Backrelation list field "${modelName}.${field.name}" has no matching relation on model "${targetModelName}". Give "${targetModelName}" a relation field with @relation(fields: [...], references: [...]) whose fields name the key: one id, or a list of ids for many-to-many.`,
         ...source.at(field.span),
       });
       continue;
@@ -78,6 +80,15 @@ export function pairMongoBackRelations(input: {
       diagnostics.push({
         code: 'PSL_AMBIGUOUS_BACKRELATION',
         message: `Backrelation list field "${modelName}.${field.name}" matches multiple FK-side relations on model "${targetModelName}". Add @relation("...") to both sides to disambiguate.`,
+        ...source.at(field.span),
+      });
+      continue;
+    }
+
+    if (candidate.cardinality === '1:1' && fk.cardinality === '1:N') {
+      diagnostics.push({
+        code: 'PSL_NON_UNIQUE_BACKRELATION',
+        message: `Backrelation field "${modelName}.${field.name}" is singular, but the matching relation on "${targetModelName}" stores a list of ids (${fk.localFields.map((name) => `"${targetModelName}.${name}"`).join(', ')}), so several documents can refer to one "${modelName}". Make it a list: "${field.name} ${targetModelName}[]".`,
         ...source.at(field.span),
       });
       continue;

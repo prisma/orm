@@ -132,7 +132,7 @@ If `contract:` is an entry, or a string ending in `.prisma`, the source is PSL: 
 
 ## Workflow — Edit a model / field / relation (PSL)
 
-The concept: PSL models lower to tables (or collections, on Mongo); fields lower to columns; `@relation(...)` declares the FK side. The other model gets a relation, and something to `include` from, only when it declares the back-reference itself with no `fields`/`references`: a list field (`posts Post[]`), or an optional singular field for a one-to-one (`profile Profile?`). A singular back-reference needs the FK fields to be unique (`@unique`, or `@@unique([...])` on the FK side); otherwise emit fails with `PSL_NON_UNIQUE_BACKRELATION`.
+The concept: PSL models lower to tables (or collections, on Mongo); fields lower to columns; `@relation(...)` declares the FK side. The other model gets a relation, and something to `include` from, only when it declares the back-reference itself with no `fields`/`references`: a list field (`posts Post[]`), or an optional singular field for a one-to-one (`profile Profile?`). A singular back-reference needs the FK fields to be unique (`@unique`, or `@@unique([...])` on the FK side); otherwise emit fails with `PSL_NON_UNIQUE_BACKRELATION`. On Mongo, both joined fields need the same type (number types can be mixed): a `String` key to an `ObjectId` id would never match, so emit refuses it. For many-to-many, a SQL target needs a join model; on Mongo, keep a list of ids, see *Many-to-many on Mongo* below.
 
 ```prisma
 model User {
@@ -270,6 +270,34 @@ Values the client generates are written `@onCreate(fn())` and `@onUpdate(fn())`:
 In the TS builder, an alias is a constant passed as the field, because field builders are immutable: `const Slug = field.column(type.String({ storage: 'varchar', length: 64 }))`, `const UpdatedAt = field.column(type.TimestampString(3)).onCreate(gen.now()).onUpdate(gen.now())`, then `slug: Slug, updatedAt: UpdatedAt.default(now())`. `type.*` has a helper for every PSL type constructor, and the contributed aliases are `type.temporal.CreatedAt()`, `type.temporal.UpdatedAt()` and the identifier aliases such as `type.Ulid()` (`type.sql.Ulid()` on every SQL target), used as `field.column(type.temporal.UpdatedAt())` and `field.column(type.Ulid()).id().onCreate(gen.ulid())`. A definition has no `types` key (`CONTRACT.TYPES_KEY_REMOVED`), and `field.namedType(...)` takes only an enum handle.
 
 Note: scalar lists (e.g. `String[]`) are gated on the contract requiring `db.scalarList`, which `postgres15` to `postgres18` include, so `tags String[]` lowers to an array column (with a generated no-NULL-elements check; write `tags String?[]` for a list whose elements may be null, which gets no such check); SQLite's list does not, and SQLite rejects the field with `PSL_SCALAR_LIST_UNSUPPORTED_TARGET`. Implicit Prisma-ORM many-to-many (list navigation on both sides without a join model) is rejected by the SQL interpreter — declare the join model explicitly and the ORM traverses it for you (`references/queries.md`). Composite/embeddable types (`type Address { ... }` with `address Address` on a model) are supported: the interpreter lowers them to storage value objects, at `storage.namespaces.<ns>.entries.valueObject`, and stores them as `jsonb` columns. See *Workflow — Value objects* below.
+
+### Many-to-many on Mongo
+
+Keep the related ids in a list on one model, and write the relation on that model with `fields` and `references`. A bare list on the other model is the back-reference:
+
+```prisma
+model Post {
+  id     ObjectId   @id @map("_id")
+  tagIDs ObjectId[]
+  tags   Tag[]      @relation(fields: [tagIDs], references: [id])
+}
+
+model Tag {
+  id    ObjectId @id @map("_id")
+  posts Post[]
+}
+```
+
+```typescript
+// contract.ts: rel.hasMany on both sides
+Post: { relations: { tags: rel.hasMany('Tag', { from: 'tagIDs', to: 'id' }) } }
+Tag: { relations: { posts: rel.hasMany('Post', { from: 'id', to: 'tagIDs' }) } }
+```
+
+- **Prefer one list.** Put it on the side whose list stays short, because a document is limited to 16 MB and is read whole. With one list nothing can disagree. Both `Post.include('tags')` and `Tag.include('posts')` work.
+- **A list on each model** (`Tag.postIDs` too, with its own `@relation(fields: [postIDs], ...)`) is what a Prisma 6 schema has. These are two relations, and Prisma 8 does not keep them in step: write both lists, as in `references/queries-mongo.md`.
+- **Use a model of its own for the link** when it has data (who added the tag, when) or when both lists would grow without limit: `PostTag` with `postId` and `tagId`, and an ordinary relation to each. An include then loads one step at a time.
+- The list has the type of the id, and is the only field in `fields`. The field it refers to is required.
 
 ## Workflow — Edit a model / field / relation (TS builder)
 
@@ -739,7 +767,7 @@ Infer captures indexes at full fidelity — expression, partial (`where:`), uniq
 - **Soft delete / `paranoid: true`.** No built-in soft-delete column. Add a nullable `deletedAt DateTime?` and filter explicitly in queries (or in middleware). The maintainers decided it stays out of the core; an extension may provide it (prisma/orm ADR 293).
 - **Scopes / default filters.** No ActiveRecord-style scopes. Compose query helpers yourself. To request scopes, file via `references/feedback.md`.
 - **Derived back-references.** A model has a relation back only when it declares the field itself (`posts Post[]`); nothing adds it for you, and it is optional. The maintainers decided this (prisma/orm ADR 319). `prisma contract infer` writes both sides when it reads an existing database.
-- **Implicit Prisma-ORM many-to-many.** List navigation on both sides without an explicit join model is rejected. Author the join model explicitly. To request implicit M2M, file via `references/feedback.md`.
+- **Implicit Prisma-ORM many-to-many.** On SQL, list navigation on both sides without an explicit join model is rejected. Author the join model explicitly. On Mongo, use a list of ids (*Many-to-many on Mongo*). To request implicit M2M, file via `references/feedback.md`.
 
 ## Reference
 

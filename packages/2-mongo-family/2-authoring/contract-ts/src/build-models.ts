@@ -156,6 +156,7 @@ function toOneRelationNullable(
       localFields.push(localField);
     }
   }
+  if (localFields.some((localField) => localField.many)) return relation.nullable ?? false;
   const { nullable, contradiction } = resolveToOneRelationNullable({
     declaredNullable: relation.nullable,
     localFieldNullability: localFields.map((localField) => localField.nullable === true),

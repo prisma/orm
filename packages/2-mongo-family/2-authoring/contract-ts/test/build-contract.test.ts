@@ -547,7 +547,7 @@ describe('buildMongoContractFromDefinition refusals', () => {
           },
         ],
       },
-      [{ kind: 'generatedOnVariant', key: modelField('Bug', 'at') }],
+      [{ kind: 'generatedOnVariant', key: modelField('Bug', 'at'), generatedOnBase: false }],
     ],
     [
       'a generated value on a model without a collection',

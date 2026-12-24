@@ -104,6 +104,7 @@ import {
   interpretFieldAttribute,
   interpretModelAttribute,
   mongoAttributeSpecs,
+  type RelationFieldOutput,
 } from './mongo-attribute-specs';
 import {
   type MongoBackRelationCandidate,
@@ -1035,13 +1036,32 @@ function withoutMergedIndexSites(
   );
 }
 
+/** Why a list relation field cannot state its keys as it does, or undefined when it states none or names a list of ids. */
+function listRelationProblem(
+  model: ModelSymbol,
+  fieldName: string,
+  relation: RelationFieldOutput | undefined,
+): string | undefined {
+  const label = `List relation field "${model.name}.${fieldName}"`;
+  if (relation?.fields === undefined && relation?.references === undefined) return undefined;
+  if (relation.fields === undefined || relation.references === undefined) {
+    return `${label} has only one of fields and references. Write both when "${model.name}" has a list of the related documents' ids, or neither when the other model has the key.`;
+  }
+  return relation.fields.some((name) => model.fields[name]?.list)
+    ? undefined
+    : `${label} names no list in fields. A list relation has fields and references only when its field is a list of ids, such as fields: [tagIDs]. When the other model has the key, remove them: Prisma 8 takes them from the relation field there.`;
+}
+
 /** Whether PSL already reported the cause of a refusal, so the builder's refusal would repeat it. */
 function alreadyReported(
   refusal: BuildRefusal,
   dropped: ReadonlySet<string>,
   reported: ReportedPolymorphism,
+  pairedBackRelations: ReadonlySet<string>,
 ): boolean {
   switch (refusal.kind) {
+    case 'relationJoin':
+      return pairedBackRelations.has(fieldSiteKey(refusal.key.model, refusal.key.relation));
     case 'indexFieldUnknown':
       return dropped.has(fieldSiteKey(refusal.key.model, refusal.fieldName));
     case 'relationLocalFieldUnknown':
@@ -1271,7 +1291,25 @@ export function interpretPslDocumentToMongoContract(
             })
           : undefined;
 
-        if (field.list || !(relation?.fields && relation?.references)) {
+        const listProblem = field.list
+          ? listRelationProblem(pslModel, field.name, relation)
+          : undefined;
+        if (listProblem !== undefined) {
+          diagnostics.push({
+            code: 'PSL_INVALID_RELATION_ATTRIBUTE',
+            message: listProblem,
+            ...source.at(
+              relationNode === undefined ? field.span : nodePslSpan(relationNode.syntax, sources),
+            ),
+          });
+          invalidFkPairings.push({
+            pairKey: fkRelationPairKey(pslModel.name, target.name),
+            ...ifDefined('relationName', relation?.name),
+          });
+          continue;
+        }
+
+        if (!(relation?.fields && relation?.references)) {
           backrelationCandidates.push({
             modelName: pslModel.name,
             targetModelName: target.name,
@@ -1284,13 +1322,20 @@ export function interpretPslDocumentToMongoContract(
         }
 
         if (!physicalNames.has(target)) continue;
-        relations.push({
-          relationName: field.name,
-          toModel: target.name,
-          cardinality: 'N:1',
-          on: { localFields: relation.fields, targetFields: relation.references },
-          nullable: field.optional,
-        });
+        const on = { localFields: relation.fields, targetFields: relation.references };
+        const foreignKey = {
+          declaringModel: pslModel.name,
+          targetModel: target.name,
+          ...ifDefined('relationName', relation.name),
+          ...on,
+        };
+        const related = { relationName: field.name, toModel: target.name, on };
+        if (field.list) {
+          relations.push({ ...related, cardinality: '1:N', nullable: undefined });
+          allFkRelations.push({ ...foreignKey, cardinality: '1:N' });
+          continue;
+        }
+        relations.push({ ...related, cardinality: 'N:1', nullable: field.optional });
         const nullability = resolveToOneRelationNullable({
           declaredNullable: field.optional,
           localFieldNullability: relation.fields.map(
@@ -1305,13 +1350,7 @@ export function interpretPslDocumentToMongoContract(
           });
           continue;
         }
-        allFkRelations.push({
-          declaringModel: pslModel.name,
-          targetModel: target.name,
-          ...ifDefined('relationName', relation.name),
-          localFields: relation.fields,
-          targetFields: relation.references,
-        });
+        allFkRelations.push({ ...foreignKey, cardinality: 'N:1' });
         continue;
       }
 
@@ -1494,6 +1533,10 @@ export function interpretPslDocumentToMongoContract(
     relationsByModel.get(modelName)?.push(relationNodeOf(fieldName, relation));
   }
 
+  const pairedBackRelations = new Set(
+    paired.relations.map(({ modelName, fieldName }) => fieldSiteKey(modelName, fieldName)),
+  );
+
   const modelNodes = modelDrafts.map(({ node }) => ({
     ...node,
     relations: relationsByModel.get(node.modelName) ?? [],
@@ -1524,7 +1567,9 @@ export function interpretPslDocumentToMongoContract(
   };
   const built = buildMongoContractFromDefinition(definition, codecLookup, input.dataTypes);
   for (const refusal of built.ok ? [] : built.failure.refusals) {
-    if (alreadyReported(refusal, droppedFields, polymorphism.reported)) continue;
+    if (alreadyReported(refusal, droppedFields, polymorphism.reported, pairedBackRelations)) {
+      continue;
+    }
     const diagnostic = refusalDiagnostic(refusal, sites);
     if ('range' in diagnostic) diagnostics.push(diagnostic);
     else diagnostics.pushExternal(diagnostic);

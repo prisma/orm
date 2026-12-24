@@ -7,6 +7,8 @@ export type {
   IndexShapeRule,
   RefusalKey,
   RestatedFieldDifference,
+  JoinedFieldName,
+  RelationJoinProblem,
 } from '../build-refusals';
 export type {
   ContractAuthoringHelpers,

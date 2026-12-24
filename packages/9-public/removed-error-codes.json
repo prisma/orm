@@ -6,6 +6,12 @@
     "reason": "The Prisma 6 MongoDB source reads an id of any type MongoDB allows as _id, so what remains refused is not about ObjectIds; MongoDB is at Early Access."
   },
   {
+    "code": "PSL.PRISMA6_MONGO_LIST_RELATION_UNSUPPORTED",
+    "lastRelease": "8.0.1",
+    "replacedBy": null,
+    "reason": "The Prisma 6 MongoDB source reads a relation over a list of ids. PSL.PRISMA6_MONGO_MAPPED_ID_LIST_UNSUPPORTED refuses only a list with @map; MongoDB is at Early Access."
+  },
+  {
     "code": "PSL.PRISMA6_MONGO_OPTIONAL_GENERATED_FIELD_UNSUPPORTED",
     "lastRelease": "8.0.1",
     "replacedBy": null,

@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { mongoTypeLookups } from '../src/fake-type-lookups';
+import { joinTypeMismatchOf } from '../src/join-type-mismatch';
+import { scalarField, voField } from './derive-json-schema-helpers';
+
+const mismatch = (local: string, target: string) =>
+  joinTypeMismatchOf(scalarField(local), scalarField(target), mongoTypeLookups);
+
+describe('joinTypeMismatchOf', () => {
+  it.each([
+    ['one BSON type', 'mongo/string@1', 'mongo/string@1'],
+    ['one BSON type under two codecs', 'mongo/objectId@1', 'custom/oid@2'],
+    ['an int and a long', 'mongo/int32@1', 'mongo/int64@1'],
+    ['a double and a decimal', 'mongo/double@1', 'mongo/decimal128@1'],
+    ['a number and a codec of several types', 'mongo/double@1', 'test/int-or-long@1'],
+    ['text and Json, which can hold text', 'mongo/string@1', 'mongo/json@1'],
+    ['an ObjectId and Bson, which can hold any value', 'mongo/objectId@1', 'mongo/bson@1'],
+    ['a codec stored as an array of unknown elements', 'mongo/vector@1', 'mongo/objectId@1'],
+    ['a codec no pack provides', 'unknown/codec@1', 'mongo/objectId@1'],
+  ])('finds none for %s, in either direction', (_case, local, target) => {
+    expect(mismatch(local, target)).toBeUndefined();
+    expect(mismatch(target, local)).toBeUndefined();
+  });
+
+  it.each([
+    ['text and an ObjectId', 'mongo/string@1', 'mongo/objectId@1', ['string'], ['objectId']],
+    ['text and a number', 'mongo/string@1', 'mongo/int32@1', ['string'], ['int']],
+    [
+      'Json and an ObjectId, which no JSON value is',
+      'mongo/json@1',
+      'mongo/objectId@1',
+      ['object', 'array', 'string', 'double', 'int', 'long', 'bool'],
+      ['objectId'],
+    ],
+    [
+      'two codecs that share only null',
+      'test/number-or-null@1',
+      'mongo/objectId@1',
+      ['int'],
+      ['objectId'],
+    ],
+  ])('gives the types of %s', (_case, local, target, localTypes, targetTypes) => {
+    expect(mismatch(local, target)).toEqual({ localTypes, targetTypes });
+    expect(mismatch(target, local)).toEqual({ localTypes: targetTypes, targetTypes: localTypes });
+  });
+
+  it('treats a value object as an object', () => {
+    const key = voField('Key');
+    expect(joinTypeMismatchOf(key, scalarField('mongo/string@1'), mongoTypeLookups)).toEqual({
+      localTypes: ['object'],
+      targetTypes: ['string'],
+    });
+    expect(joinTypeMismatchOf(key, voField('Key'), mongoTypeLookups)).toBeUndefined();
+    expect(joinTypeMismatchOf(key, scalarField('mongo/json@1'), mongoTypeLookups)).toBeUndefined();
+  });
+});

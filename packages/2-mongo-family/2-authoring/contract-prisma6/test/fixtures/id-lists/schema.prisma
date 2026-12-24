@@ -1,0 +1,38 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model Post {
+  id     String   @id @default(auto()) @map("_id") @db.ObjectId
+  tagIDs String[] @db.ObjectId
+  tags   Tag[]    @relation(fields: [tagIDs], references: [id])
+
+  @@index([tagIDs])
+}
+
+model Tag {
+  id      String   @id @default(auto()) @map("_id") @db.ObjectId
+  postIDs String[] @db.ObjectId
+  posts   Post[]   @relation(fields: [postIDs], references: [id])
+}
+
+model Person {
+  id           String   @id @map("_id")
+  followingIDs String[]
+  following    Person[] @relation("follows", fields: [followingIDs], references: [id])
+  followerIDs  String[]
+  followers    Person[] @relation("follows", fields: [followerIDs], references: [id])
+}
+
+model Shop {
+  id      Int    @id @map("_id")
+  itemIDs String[]
+  items   Item[] @relation(fields: [itemIDs], references: [id]) @ignore
+}
+
+model Item {
+  id      String @id @map("_id")
+  shopIDs Int[]
+  shops   Shop[] @relation(fields: [shopIDs], references: [id])
+}

@@ -1,0 +1,38 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model Post {
+  id     String   @id @default(auto()) @map("_id") @db.ObjectId
+  title  String
+  tagIDs String[] @db.ObjectId
+  tags   Tag[]    @relation(fields: [tagIDs], references: [id])
+}
+
+model Tag {
+  id      String   @id @default(auto()) @map("_id") @db.ObjectId
+  name    String
+  postIDs String[] @db.ObjectId
+  posts   Post[]   @relation(fields: [postIDs], references: [id])
+}
+
+model Person {
+  id           String   @id @map("_id")
+  followingIDs String[]
+  following    Person[] @relation("follows", fields: [followingIDs], references: [id])
+  followerIDs  String[]
+  followers    Person[] @relation("follows", fields: [followerIDs], references: [id])
+}
+
+model Level {
+  id    String @id @default(auto()) @map("_id") @db.ObjectId
+  name  String
+  games Game[]
+}
+
+model Game {
+  id      Int     @id @map("_id")
+  levelId String?
+  level   Level?  @relation(fields: [levelId], references: [id])
+}

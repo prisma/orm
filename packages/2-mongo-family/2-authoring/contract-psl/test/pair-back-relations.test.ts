@@ -44,6 +44,7 @@ const postsCandidate = {
 };
 
 const authorFk: MongoForeignKeyRelation = {
+  cardinality: 'N:1',
   declaringModel: 'Post',
   targetModel: 'User',
   localFields: ['authorId'],
@@ -132,6 +133,7 @@ describe('pairMongoBackRelations', () => {
     const result = pairMongoBackRelations({
       foreignKeys: [
         {
+          cardinality: 'N:1',
           declaringModel: 'Profile',
           targetModel: 'User',
           localFields: ['userId'],

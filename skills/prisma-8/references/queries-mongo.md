@@ -143,6 +143,10 @@ const posts = await db.orm.posts
 
 Relation names match the contract's `@relation` field names. `.include(...)` takes only the relation name: there is no refinement callback, so the included documents cannot be filtered, ordered or limited, and their own relations are not loaded. Only a reference relation on a single field can be included; an embedded relation is already part of the document, and naming one in `.include(...)` is a type error.
 
+A relation over a list of ids is included from either side (`references/contract.md`, *Many-to-many on Mongo*). The related documents come in no promised order, not the order of the list, and an id whose document is gone is left out. Sort them in your code if the order matters.
+
+A relation of a Prisma 6 schema that `contract emit` lists in the warning `PSL.PRISMA6_MONGO_RELATIONS_LEFT_OUT` is not in the contract, because its two fields never match in MongoDB. Use the two queries the warning gives. Do not add a cast to make `.include(...)` compile.
+
 ## Workflow — ORM writes
 
 The six writes, `updateFirst`, `updateAll`, `updateAndCount`, `deleteFirst`, `deleteAll` and `deleteAndCount`, and `upsert` require a preceding `.where(...)` with at least one condition, or [`.where(all())`](#workflow--orm-writes) to change every document with the four bulk ones; `.create` and `.createAll` need none. Updates accept either a partial document or a field-accessor callback for Mongo operators:
@@ -226,6 +230,15 @@ await db.orm.users.where({ id }).deleteFirst();
 ```
 
 If the deleted posts have relations of their own, such as comments, do those first. For a relation listed under `onUpdate`, do the same when you change the field it refers to. Each step is a write of its own, so a failure between two of them leaves the work half done; a MongoDB transaction would keep them together, but this client cannot start one yet (pitfall 6 below). With or without one, a post that another client adds at the same moment can be left pointing at a user that is gone.
+
+**Linking documents through a list of ids.** There is no `connect`. Change the list:
+
+```typescript
+await db.orm.posts.where({ id: postId }).updateFirst((p) => [p.tagIDs.addToSet(tagId)]); // link
+await db.orm.posts.where({ id: postId }).updateFirst((p) => [p.tagIDs.pull(tagId)]);     // unlink
+```
+
+When the other model keeps a list too, as every many-to-many relation of a Prisma 6 schema does (`contract emit` lists them in the warning `PSL.PRISMA6_MONGO_ID_LISTS_NOT_SYNCED`), make the same change there: `db.orm.tags.where({ id: tagId }).updateFirst((t) => [t.postIDs.addToSet(postId)])`. Otherwise the include from the tag, and Prisma 6 code that is still running, does not see the link, without an error. These are two writes, so a failure in between leaves the lists different; both are safe to repeat. Deleting a document does not remove its id from any list. An include ignores such an id; to clean up, `db.orm.posts.where({ tagIDs: tagId }).updateAndCount((p) => [p.tagIDs.pull(tagId)])`.
 
 **`Bson` fields.** Such a field holds any stored value; an `Unsupported("...")` field of a Prisma 6 schema is one. A stored 64-bit integer or whole double reads as a plain number, and writing that number back stores a 32-bit integer. So don't write back what you read. Leave the field out of updates; when it is inside an embedded document, which is written as a whole, update the other keys by path: `.updateFirst((u) => [u('reading.label').set('x')])`. To write a value yourself, wrap the number in `Long` from `@prisma/orm-mongo/bson` or in `Double` from the `mongodb` driver. `create` must pass a required one. For an `Unsupported` field, the Prisma 6 client hid the value, so use `select` where a row leaves the application.
 

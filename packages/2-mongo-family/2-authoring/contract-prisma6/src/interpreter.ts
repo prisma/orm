@@ -21,7 +21,7 @@ import {
   type ParsedPslExtensionBlock,
   type WrittenValue,
 } from '@internal/framework-components/authoring';
-import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
+import type { CodecLookupWithDescriptors, TypeLookups } from '@internal/framework-components/codec';
 import type { GeneratorFunctionRegistry } from '@internal/framework-components/components';
 import type { AssembledAuthoringContributions } from '@internal/framework-components/control';
 import {
@@ -29,6 +29,7 @@ import {
   type MongoForeignKeyRelation,
   pairMongoBackRelations,
 } from '@internal/mongo-contract-psl';
+import { joinTypeMismatchOf } from '@internal/mongo-contract';
 import {
   buildMongoContractFromDefinition,
   type FieldNode,
@@ -72,7 +73,9 @@ import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { basename } from 'pathe';
+import { isDeepStrictEqual } from 'node:util';
 import { prisma6Diagnostic } from './diagnostics';
+import { type IdListRelation, idListsNotSynced, mappedIdListProblem } from './id-lists';
 import {
   type IndexAttribute,
   type IndexDirection,
@@ -81,6 +84,7 @@ import {
   prisma6IndexName,
   prisma6IndexNameProblem,
 } from './indexes';
+import { type LeftOutRelation, relationsLeftOut } from './left-out-relations';
 import {
   actionsInEffect,
   type ReferentialAction,
@@ -423,6 +427,10 @@ export function interpretPrisma6Documents(
     const build = builds.get(modelName);
     build?.relations.set(fieldName, relation);
   }
+  const leftOut = leaveOutRelationsThatNeverMatch(builds, {
+    codecLookup: input.codecLookup,
+    dataTypeLookup: input.dataTypes.lookup,
+  });
 
   const modelNodes: ModelNode[] = [];
   const sites: Prisma6Sites = { fields: new Map(), indexes: new Map(), enums: enumSites };
@@ -492,8 +500,13 @@ export function interpretPrisma6Documents(
   if (!built.ok || diagnostics.length > 0) {
     return notOk({ summary: SUMMARY, diagnostics: inSourceOrder(diagnostics, input.documents) });
   }
-  const notApplied = referentialActionsNotApplied(readRelationActions(allModels, builds));
-  if (notApplied !== undefined) input.reportWarning?.(notApplied);
+  for (const warning of [
+    relationsLeftOut(leftOut),
+    referentialActionsNotApplied(readRelationActions(allModels, builds)),
+    idListsNotSynced(readIdLists(allModels, builds)),
+  ]) {
+    if (warning !== undefined) input.reportWarning?.(warning);
+  }
   return ok(built.value.contract);
 }
 
@@ -1570,18 +1583,6 @@ function readRelationFields(
       });
       continue;
     }
-    if (field.list) {
-      diagnostics.push(
-        prisma6Diagnostic(
-          'PSL.PRISMA6_MONGO_LIST_RELATION_UNSUPPORTED',
-          `${label} is a list relation that stores its keys in a list field (a many-to-many relation on MongoDB), which Prisma 8 does not support yet. Remove the relation fields from the schema this contract source reads and keep the key list as a plain field. The Prisma 6 client then loses the relation fields too, so Prisma 6 code that reads or writes the relation through them (\`include\`, \`connect\`) has to use the key list instead.`,
-          sourceId,
-          relation?.span ?? field.span,
-        ),
-      );
-      reject();
-      continue;
-    }
     const localNames = args?.fields ?? [];
     const targetNames = args?.references ?? [];
     const ignoredLocal = localNames.filter((name) => build.ignoredFields.has(name));
@@ -1636,6 +1637,35 @@ function readRelationFields(
       reject();
       continue;
     }
+    const on = { localFields: localNames, targetFields: targetNames };
+    if (field.list) {
+      const mapped = localNames.find(
+        (name) => symbol.fields[name]?.list && build.storedNames.get(name) !== name,
+      );
+      if (mapped !== undefined) {
+        diagnostics.push(
+          prisma6Diagnostic(
+            'PSL.PRISMA6_MONGO_MAPPED_ID_LIST_UNSUPPORTED',
+            mappedIdListProblem({
+              model: symbol.name,
+              relation: field.name,
+              idList: mapped,
+              storedName: build.storedNames.get(mapped) ?? mapped,
+            }),
+            sourceId,
+            symbol.fields[mapped]?.span ?? field.span,
+          ),
+        );
+        reject();
+        continue;
+      }
+      build.relations.set(field.name, {
+        to: crossRef(field.typeName, namespaceId),
+        cardinality: '1:N',
+        on,
+      });
+      continue;
+    }
     const nullability = resolveToOneRelationNullable({
       declaredNullable: field.optional,
       localFieldNullability: localNames.map((name) => symbol.fields[name]?.optional === true),
@@ -1657,16 +1687,98 @@ function readRelationFields(
       to: crossRef(field.typeName, namespaceId),
       cardinality: 'N:1',
       nullable: field.optional,
-      on: { localFields: localNames, targetFields: targetNames },
+      on,
     });
     out.foreignKeys.push({
+      cardinality: 'N:1',
       declaringModel: symbol.name,
       targetModel: field.typeName,
       ...ifDefined('relationName', args?.name),
-      localFields: localNames,
-      targetFields: targetNames,
+      ...on,
     });
   }
+}
+
+/**
+ * Takes out of `builds` each to-one relation, and the relation back, whose fields MongoDB can never match, and returns them. The Prisma 6 client compares ids as text, so they work there.
+ */
+function leaveOutRelationsThatNeverMatch(
+  builds: ReadonlyMap<string, ModelBuild>,
+  lookups: TypeLookups,
+): LeftOutRelation[] {
+  const leftOut: LeftOutRelation[] = [];
+  for (const [modelName, build] of builds) {
+    for (const [fieldName, relation] of build.relations) {
+      const target = builds.get(relation.to.model);
+      const symbol = build.located.symbol.fields[fieldName];
+      if (relation.cardinality !== 'N:1' || target === undefined || symbol === undefined) continue;
+      const { localFields, targetFields } = relation.on;
+      const keys = localFields.flatMap((local, position) => {
+        const targetName = targetFields[position];
+        const localField = build.fields.get(local);
+        const targetField = targetName === undefined ? undefined : target.fields.get(targetName);
+        return targetName === undefined || localField === undefined || targetField === undefined
+          ? []
+          : [
+              {
+                local,
+                target: targetName,
+                mismatch: joinTypeMismatchOf(localField, targetField, lookups),
+              },
+            ];
+      });
+      if (keys.every(({ mismatch }) => mismatch === undefined)) continue;
+      const back = [...target.relations].find(
+        ([, candidate]) =>
+          candidate.cardinality !== 'N:1' &&
+          candidate.to.model === modelName &&
+          isDeepStrictEqual(candidate.on, { localFields: targetFields, targetFields: localFields }),
+      );
+      build.relations.delete(fieldName);
+      if (back !== undefined) target.relations.delete(back[0]);
+      leftOut.push({
+        model: modelName,
+        field: fieldName,
+        collection: build.collection,
+        targetModel: relation.to.model,
+        targetCollection: target.collection,
+        keys,
+        back: back && { field: back[0], list: back[1].cardinality === '1:N' },
+        sourceId: build.located.sourceId,
+        span: symbol.span,
+      });
+    }
+  }
+  return leftOut;
+}
+
+/** The relation fields over a list of ids that concern a model of the contract, those marked `@ignore` included, since the Prisma 6 client updates their lists too. */
+function readIdLists(
+  models: readonly Located<ModelSymbol>[],
+  builds: ReadonlyMap<string, ModelBuild>,
+): IdListRelation[] {
+  return models.flatMap(({ symbol, sourceId }) =>
+    Object.values(symbol.fields).flatMap((field): IdListRelation[] => {
+      const relation = field.attributes.find((attribute) => attribute.name === 'relation');
+      const inContract = builds.has(symbol.name) || builds.has(field.typeName);
+      if (!field.list || relation === undefined || !inContract) return [];
+      const args = readRelationArguments(relation, `${symbol.name}.${field.name}`, sourceId, []);
+      const idList = args?.fields?.[0];
+      return idList === undefined
+        ? []
+        : [
+            {
+              model: symbol.name,
+              field: field.name,
+              targetModel: field.typeName,
+              relationName: args?.name,
+              idList,
+              sourceId,
+              span: field.span,
+            },
+          ];
+    }),
+  );
 }
 
 /** What the Prisma 6 client does for each relation to a model of the contract. It also acts for a relation field or model marked `@ignore`, which the contract leaves out. */

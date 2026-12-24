@@ -1,0 +1,16 @@
+// use prisma-8
+
+model Post {
+  id ObjectId @id @map("_id")
+  tagIDs ObjectId[]
+  tags Tag[] @relation(fields: [tagIDs], references: [code])
+
+  @@map("posts")
+}
+
+model Tag {
+  id ObjectId @id @map("_id")
+  code ObjectId?
+
+  @@map("tags")
+}

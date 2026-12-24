@@ -4,12 +4,14 @@ import {
   describeDiscriminatorRefusal,
   enumMemberProblemDiagnostic,
 } from '@internal/framework-components/authoring';
-import type { MongoContractRefusal } from '@internal/mongo-contract';
+import { DOCUMENT_ID, type MongoContractRefusal } from '@internal/mongo-contract';
 import type {
   BuildRefusal,
   FieldKey,
   IndexNode,
   IndexShapeRule,
+  JoinedFieldName,
+  RelationJoinProblem,
   RestatedFieldDifference,
 } from '@internal/mongo-contract-ts/contract-builder';
 import type { DiagnosticSource, FieldSymbol, PslDiagnostic, PslSpan } from '@internal/psl-parser';
@@ -122,6 +124,29 @@ function generatedListDiagnostic(field: FieldSite, label: string): PslDiagnostic
     'PSL_LIST_EXECUTION_DEFAULT_UNSUPPORTED',
     `${label} is a list, and its type alias "${field.typeAlias?.name}" generates a value. ${perElement} remove "[]" or type the field without the alias.`,
   );
+}
+
+function joinedFieldText({ model, field }: JoinedFieldName): string {
+  return `"${model}.${field}"`;
+}
+
+function relationJoinWording(problem: RelationJoinProblem, relation: FieldSymbol): string {
+  switch (problem.kind) {
+    case 'toOneOverList':
+      return `loads one document, but it joins on ${joinedFieldText(problem.list)}, which is a list, so several documents can match. Make it a list: "${relation.name} ${relation.typeName}[]".`;
+    case 'twoLists':
+      return `joins two lists, ${joinedFieldText(problem.local)} and ${joinedFieldText(problem.target)}. Join a list to a field that holds one value, such as the id.`;
+    case 'listBesideOtherField':
+      return `joins on the list ${joinedFieldText(problem.list)} together with another field. Join on the list alone.`;
+    case 'typesNeverEqual':
+      return `can never find a document: ${joinedFieldText(problem.local)} is stored as BSON ${problem.localTypes.join(' or ')} and ${joinedFieldText(problem.target)} as BSON ${problem.targetTypes.join(' or ')}, and MongoDB never matches the two. Give both fields the same type, or remove the relation.`;
+    case 'optionalBesideList':
+      return `joins the list ${joinedFieldText(problem.list)} to ${joinedFieldText(problem.optional)}, which is optional. MongoDB matches a missing value to every document that lacks the other, so it would load documents that are not related. Make ${joinedFieldText(problem.optional)} required, or join on a required field.`;
+    default: {
+      const later: FutureCase = problem.kind;
+      throw new InvariantError(`A join problem of kind "${later}" has no wording.`);
+    }
+  }
 }
 
 function documentIdOnUpdateDiagnostic(field: FieldSite, label: string): PslDiagnostic {
@@ -333,7 +358,7 @@ export function refusalDiagnostic(
       return atField(
         fieldSiteOf(sites, refusal.key),
         'PSL_DUPLICATE_STORED_NAME',
-        `Fields "${refusal.baseModel}.${refusal.baseField}" and "${refusal.key.owner.name}.${refusal.key.field}" are both stored as "${refusal.storedName}", and a variant's documents hold its base's fields too. Give each field its own stored name with @map.`,
+        `Fields "${refusal.baseModel}.${refusal.baseField}" and "${refusal.key.owner.name}.${refusal.key.field}" are both stored as "${refusal.storedName}", and a variant's documents hold its base's fields too. ${refusal.storedName === DOCUMENT_ID ? `"${refusal.key.owner.name}" already has the id: remove "${refusal.key.field}" from it.` : 'Give each field its own stored name with @map.'}`,
       );
     case 'documentIdOnVariant':
       return atField(
@@ -372,6 +397,19 @@ export function refusalDiagnostic(
         }),
         model,
         refusal.ownsForeignKey,
+      );
+    }
+    case 'relationJoin': {
+      const { model, relation } = refusal.key;
+      const field = fieldSiteOf(sites, {
+        kind: 'field',
+        owner: { kind: 'model', name: model },
+        field: relation,
+      });
+      return atField(
+        field,
+        'PSL_INVALID_RELATION_ATTRIBUTE',
+        `Relation field "${model}.${relation}" ${relationJoinWording(refusal.problem, field.symbol)}`,
       );
     }
     case 'variantCollectionDiffers': {
@@ -459,7 +497,7 @@ export function refusalDiagnostic(
       return atField(
         field,
         'PSL_GENERATOR_ON_VARIANT_FIELD',
-        `Generated value on variant "${refusal.key.owner.name}" field "${refusal.key.field}": execution defaults apply to every document in collection "${refusal.collection}", so declare them on the base model.`,
+        `Generated value on variant "${refusal.key.owner.name}" field "${refusal.key.field}": execution defaults apply to every document in collection "${refusal.collection}", ${refusal.generatedOnBase ? `and "${refusal.baseModel}.${refusal.key.field}" already declares them, so remove "${refusal.key.field}" from "${refusal.key.owner.name}".` : 'so declare them on the base model.'}`,
       );
     }
     case 'generatedConflict': {
