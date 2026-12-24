@@ -263,7 +263,7 @@ MongoDB does not enforce the contract, so a document can lack a required field, 
 
   `DATABASE_URL` holds the URL, with the name of the database; leave `--env-file=.env` out when it is already set. The script only reads, but it reads every document: ask the user before you run it on production, and use a copy, or a secondary with `readPreference=secondary` in the URL. Add `--extensions <module>` when the client takes `extensions`. Run it when another program, or Prisma 6, writes to the same collections.
 - **Two models in one collection without a discriminator:** reading one fails on a document of the other. Filter on a field only one of them has, `.where(MongoExistsExpr.exists('company'))`, importing `MongoExistsExpr` from `@prisma/orm-mongo/query-ast/execution`. A read that succeeds without the filter is no proof, because a document of the other model with the same required fields comes back as a row.
-- **With a Prisma 6 schema,** a list the document lacks reads as `[]`, but `.where({ tags: [] })` does not find it. Inside a composite value Prisma 6 returned `null` for such a list: change code that checks for that `null`.
+- **With a Prisma 6 schema,** a list the document lacks reads as `[]`, but `.where({ tags: [] })` does not find it. Inside a composite value Prisma 6 returned `null` for such a list: change code that checks for that `null`. Nothing writes these lists: write `[]` yourself before you move to a Prisma 8 schema, where the read of such a document fails.
 
 ## Workflow — Aggregates
 

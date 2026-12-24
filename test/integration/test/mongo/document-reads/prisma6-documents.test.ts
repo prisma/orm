@@ -181,6 +181,47 @@ describe('documents Prisma 6 wrote or read, with the contract of the Prisma 6 sc
     expect(await read()).toEqual([{ id: HEX, tags: [] }]);
   });
 
+  it('writes the lists missing inside composite values, and changes nothing else', async () => {
+    const missing = { $eq: null, $not: { $type: 'array' } };
+    const kept = [
+      {},
+      { point: null },
+      { point: { x: 1, s: ['a', null] } },
+      { point: [{ x: 1 }] },
+      { points: null },
+      { points: [null, 5, { s: ['a', null] }, { s: 'b' }] },
+    ];
+    const lacking = [
+      { point: { x: 1 } },
+      { point: { x: 1, s: null } },
+      { points: [null, { x: 1 }, { x: 2, s: null }, { x: 3, s: ['a'] }] },
+    ];
+    await stored().insertMany(
+      [...kept, ...lacking].map((d) => ({ ...d, _id: new ObjectId() })) as never,
+    );
+
+    await stored().updateMany(
+      { point: { $type: 'object', $not: { $type: 'array' } }, 'point.s': missing },
+      { $set: { 'point.s': [] } },
+    );
+    await stored().updateMany(
+      { points: { $elemMatch: { s: missing } } },
+      { $set: { 'points.$[point].s': [] } },
+      { arrayFilters: [{ point: { $type: 'object' }, 'point.s': missing }] },
+    );
+
+    expect(
+      await stored()
+        .find({}, { projection: { _id: 0 } })
+        .toArray(),
+    ).toEqual([
+      ...kept,
+      { point: { x: 1, s: [] } },
+      { point: { x: 1, s: [] } },
+      { points: [null, { x: 1, s: [] }, { x: 2, s: [] }, { x: 3, s: ['a'] }] },
+    ]);
+  });
+
   it.each<[Field, unknown, Document, readonly Document[] | Document, unknown]>([
     [
       'tags',

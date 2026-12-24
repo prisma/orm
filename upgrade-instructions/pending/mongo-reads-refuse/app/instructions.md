@@ -35,7 +35,7 @@ users: age (collection users): value-refused in 12 documents
 
 It also lists two things that no read refuses:
 
-- **Lists that are not stored** and read as `[]`; see "With a Prisma 6 schema".
+- **Lists that are not stored** and read as `[]`. Write them before you move to a Prisma 8 schema; see "With a Prisma 6 schema".
 - **Relations whose two fields the contract stores as different types.** An include over such a relation finds nothing, without an error. Give both fields the same type, and convert the stored values to it. The same happens when a stored key is not of the type its field declares; the script reports that as a refused field.
 
 ### 2. Repair them
@@ -117,15 +117,40 @@ Your code can go on writing and filtering with `09:30`.
 
 A list that a document lacks, or that is `null`, reads as `[]`, as in Prisma 6. A list whose key is missing inside a composite value, or inside one of a list of them, is the exception: Prisma 6.19.3 returns `null` for it, although its type says a list, and Prisma 8 returns `[]`. A `null` stored there reads as `[]` in both. So change code that checks such a list for `null`, as in `row.address.tags === null`, to check for an empty list.
 
-This ends when you move to a Prisma 8 schema: from then on a read fails on a document that lacks a required list, inside a composite value too. On the collections Prisma manages, the migration that makes the move writes the missing lists, also inside composite values. There is one exception: where a composite type contains itself, it does not fill the lists below that point. Write those yourself before you deploy the new contract, or declare them optional. On a collection you give another control policy, such as `tolerated`, write them yourself before you deploy the new contract, or declare the lists optional.
+**A list you read is not always stored.** Prisma 6 and Prisma 8 (with your Prisma 6 schema) both read a missing list as `[]`, and neither writes it. That matters in two places:
 
-**A list you read is not always stored.** Prisma 6 and Prisma 8 (with your Prisma 6 schema) both read a missing list as `[]`, and neither writes it. A filter looks at what is stored, so `where({ tags: [] })` does not find a document that lacks `tags`. Write the lists into the old documents before you rely on such a filter:
+- A filter looks at what is stored, so `where({ tags: [] })` does not find a document that lacks `tags`.
+- With a Prisma 8 schema a missing list is no longer filled: a read fails on a document that lacks a required list, inside a composite value too. Nothing writes these lists for you. On a collection Prisma manages, the move also adds a validator, and `prisma db update` or `prisma db migrate` stops before it adds it: `MIGRATION.PRECHECK_FAILED` gives the number of documents, one `_id` and a query that finds them all, and nothing is changed. On a collection with another control policy, such as `tolerated`, nothing stops you, and the reads fail after the deploy.
+
+So write the lists yourself before you move, or make them optional in the Prisma 8 schema. The script lists each field to write, with `[]` in the path for each list it goes through: `tags`, `address.tags`, `homes[].tags`. Use the command of the same form, with stored names, and repeat it for each field:
 
 ```js
-db.users.updateMany({ tags: { $eq: null, $not: { $type: 'array' } } }, { $set: { tags: [] } })
+// tags
+db.users.updateMany(
+  { tags: { $eq: null, $not: { $type: 'array' } } },
+  { $set: { tags: [] } },
+)
+
+// address.tags
+db.users.updateMany(
+  { address: { $type: 'object', $not: { $type: 'array' } }, 'address.tags': { $eq: null, $not: { $type: 'array' } } },
+  { $set: { 'address.tags': [] } },
+)
+
+// homes[].tags
+db.users.updateMany(
+  { homes: { $elemMatch: { tags: { $eq: null, $not: { $type: 'array' } } } } },
+  { $set: { 'homes.$[home].tags': [] } },
+  { arrayFilters: [{ home: { $type: 'object' }, 'home.tags': { $eq: null, $not: { $type: 'array' } } }] },
+)
 ```
 
-`$eq: null` matches a missing field and a stored `null`. It also matches a list that holds a `null`, so keep the `$not`: without it the update empties that list. Both Prisma versions read these documents the same before and after, so you can do this while Prisma 6 is still running. It writes only lists of the document itself, not those inside composite values. Do it only for required lists: in an optional field, a missing value means `null`. It does not last while Prisma 6 writes, because Prisma 6 leaves out a list that your code does not set, so run it again once Prisma 6 has stopped writing.
+- Keep every `$not`. `$eq: null` matches a missing field and a stored `null`, but also a list that holds a `null`, and without the `$not` the update empties that list. Keep `$type: 'object'` too: it leaves out documents that lack the composite value.
+- For a deeper field, name each list on the way: `homes[].rooms[].tags` is `'homes.$[home].rooms.$[room].tags'`, with one array filter for `home` and one for `room`.
+- Write only required lists: in an optional field, a missing value means `null`.
+- Prisma 6 reads `[]` for a list of the document before and after. For a list inside a composite value it reads `null` before and `[]` after, so change code that checks for that `null` first.
+- Prisma 6 goes on leaving out the lists your code does not set. So run the commands again once it has stopped writing, and before you deploy the contract of the Prisma 8 schema. Then run the script with the contract of the Prisma 6 schema: it must report no list that is not stored.
+- Where a composite type contains itself, neither the script, nor a read, nor the validator looks below that point, and the values there come as they are stored. Write those lists too if your code reads them.
 
 Prisma 6 also fails on most documents that do not fit its schema. These it reads, and Prisma 8 refuses:
 
