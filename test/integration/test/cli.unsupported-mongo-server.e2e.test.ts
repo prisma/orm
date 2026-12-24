@@ -76,6 +76,10 @@ function expectRunRefused(run: EngineCommandResult): void {
   expect(`${error?.summary} ${error?.why}`).toContain(REFUSAL);
 }
 
+function codesOf(run: EngineCommandResult): readonly string[] {
+  return (run.presented?.diagnostics ?? run.envelope?.diagnostics ?? []).map(({ code }) => code);
+}
+
 function expectVerificationRefused(run: EngineCommandResult): void {
   expect(run.exitCode, run.stderr).not.toBe(0);
   const diagnostics = run.presented?.diagnostics ?? run.envelope?.diagnostics ?? [];
@@ -202,6 +206,10 @@ describe(`commands on MongoDB ${UNSUPPORTED_VERSION}`, {
     expectSuccess(await runMigrationPlan(ctx, ['--name', 'second', '--from', initial]));
     expectSuccess(await runMigrate(ctx, ['--dry-run', '--json']));
     expectRunRefused(await runMigrate(ctx, ['--json']));
+    expect(codesOf(await runDbVerify(ctx, ['--json']))).toEqual(['CONTRACT.SIGNATURE_MISMATCH']);
+    expect(codesOf(await runDbVerify(ctx, ['--schema-only', '--json']))).toEqual([
+      'CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED',
+    ]);
 
     expect(await contentOf(db)).toEqual(before);
   });

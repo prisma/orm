@@ -7,7 +7,7 @@ Tickets: TML-4265, TML-4102, TML-4180, TML-2320, TML-4018, TML-4452. Evidence an
 After the MongoDB packages become Generally Available, no 8.x release may break their users. Today three things would force that, or leave users stuck:
 
 - **The driver.** We accept only version 7 of `mongodb`. Version 8 came out on 21 December 2026, and an application that has it cannot install Prisma. Under our record on drivers (ADR 219), it would have to wait for Prisma 9.
-- **An old server.** We state MongoDB 8.0 as the oldest, but a 7.0 server is accepted without a word. Refusing it after GA would stop applications that work.
+- **An old server.** We state MongoDB 8.0 as the oldest, but a 7.0 server is accepted without a word. Refusing it after GA would stop the commands and deploys of teams that rely on it.
 - **A new server.** Nothing tests 9.0, and Atlas moves free clusters to the newest version by itself. Our planner takes a value that 9.0 adds to a time-series collection for a change. No user meets that yet, because a time-series collection that Prisma manages can't be created at all today (TML-4131).
 
 ## Who it is for
