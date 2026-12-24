@@ -310,6 +310,21 @@ describe('defineContract — indexes that differ only in how they write their co
     );
   });
 
+  it('gives no reason for two simple indexes of which one sets another field', () => {
+    const models = {
+      Doc: model('Doc', {
+        collection: 'docs',
+        fields: { _id: field.scalar(type.ObjectId()), a: field.scalar(type.String()) },
+        indexes: [
+          index({ a: 1 }, { name: 'a1', collation: simple }),
+          index({ a: 1 }, { name: 'a2', collation: { ...simple, strength: 1 } }),
+        ],
+      }),
+    };
+
+    expect(build({ models })).toThrow(/on model "Doc"\. Remove one of them\.$/);
+  });
+
   it('does not speak of collations when two indexes differ only in name', () => {
     const models = {
       Doc: model('Doc', {

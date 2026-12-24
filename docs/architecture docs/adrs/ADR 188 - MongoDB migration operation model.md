@@ -142,7 +142,7 @@ Every other comparison, such as `collation.locale` with `'en'` or `collation.str
 
 The rule is in the runner and not in the stored check, so it also holds for hand-written migrations and for those written before the rule existed. The alternative was to write the collection's collation into each `createIndex`, which would not have helped either of these. It also changes what an older migration does in one case: a `dropIndex` without a collation used to accept a `simple` index in a collection with a default collation, and now stops with `MIGRATION.PRECHECK_FAILED`.
 
-The planner and `db verify` read an index's collation the same way ([ADR 317](ADR%20317%20-%20MongoDB%20indexes%20carry%20their%20names.md#schemas-read-from-a-database)).
+`db verify`, and the planner when it starts from a database, read an index's collation the same way ([ADR 317](ADR%20317%20-%20MongoDB%20indexes%20carry%20their%20names.md#schemas-read-from-a-database)).
 
 ### A validator change can check the documents
 

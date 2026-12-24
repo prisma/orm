@@ -267,7 +267,7 @@ function checkNoCollectionSettings(model: ModelNode, refusals: BuildRefusal[]): 
 interface IndexOwner {
   readonly key: IndexKey;
   readonly signature: string;
-  readonly writtenLookupKey: string;
+  readonly namesCollation: boolean;
 }
 
 /** Each collection the models are stored in, with its indexes, options and control policy. Validators are added later. */
@@ -343,7 +343,7 @@ export function buildCollections(input: {
         checked.index,
         collationByCollection.get(collection),
       );
-      const writtenLookupKey = indexLookupKey(checked.index);
+      const namesCollation = checked.index.collation !== undefined;
       const first = indexOwners.get(lookupKey);
       if (first !== undefined) {
         refusals.push({
@@ -354,7 +354,7 @@ export function buildCollections(input: {
           firstPosition: first.key.position,
           firstSignature: first.signature,
           signature,
-          equalByDefaultCollation: first.writtenLookupKey !== writtenLookupKey,
+          equalByDefaultCollation: first.namesCollation !== namesCollation,
         });
         return;
       }
@@ -370,7 +370,7 @@ export function buildCollections(input: {
         });
         return;
       }
-      indexOwners.set(lookupKey, { key, signature, writtenLookupKey });
+      indexOwners.set(lookupKey, { key, signature, namesCollation });
       nameOwners.set(checked.index.name, key);
       storageIndexes.push(checked.index);
     });

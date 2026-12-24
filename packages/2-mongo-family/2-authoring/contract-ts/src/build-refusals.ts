@@ -160,7 +160,7 @@ export type BuildRefusal = NonExhaustive<
       readonly firstPosition: number;
       readonly firstSignature: string;
       readonly signature: string;
-      /** Whether the two write their collation differently, so that only the collection's default makes them equal. */
+      /** Whether exactly one of the two names no collation. They are equal because it gets the one the other names: the collection's default, or `simple` when the collection has none. */
       readonly equalByDefaultCollation: boolean;
     }
   /** Two indexes of one collection with one name, written or given by `nameIndexes`. */
