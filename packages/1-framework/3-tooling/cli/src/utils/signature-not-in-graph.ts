@@ -194,7 +194,7 @@ function reconcileArgs(
 function findTheBranch(found: ContractSignatureOutsideGraph, { newest }: MissingMigrations) {
   const directory = printedPath(found.invocation, join(found.migrationsDir, found.spaceId, newest));
   return runCommandAction(
-    `${newest} most likely comes from another branch that was deployed and is not merged here. If git finds nothing, ask whoever deployed it, because the branch may not be pushed. Find the branch`,
+    `${newest} is probably from another branch that was deployed and is not merged here. If git finds nothing, ask whoever deployed it. If it names your own branch, you deleted or planned it again there. Find the branch`,
     `git fetch --all && git log --all --source --oneline -- ${shellQuoted(directory)}`,
   );
 }
@@ -224,7 +224,7 @@ function mergeTheBranch(
   ];
   return chooseAction(
     [
-      `Merge that branch into yours, or merge \`main\` once that branch is merged there. Nothing the missing ${names.length === 1 ? 'migration' : 'migrations'} added is lost.`,
+      `Merge that branch, or \`main\` once it is merged there, and keep both sides' changes in the contract source, so nothing ${names.length === 1 ? newest : 'the missing migrations'} added is lost.`,
       atTarget ? `Then ${emit} and deploy again.` : `Then ${steps.join(', ')}.`,
       ...(atTarget && endsAtNewest
         ? ['The database is already at the target, so it needs no new migration.']
@@ -238,28 +238,21 @@ function mergeTheBranch(
   );
 }
 
-/** The recovery of `advice` for a migration deleted on purpose: `db update` only as a dry run, and never as the next step of a sequence. */
-function whenDeletedOnPurpose(
-  found: ContractSignatureOutsideGraph,
+/** The recovery of `advice` for a migration no other branch has: `db update` only as a dry run, and never as the next step of a sequence. */
+function whenPlannedAgainOrDeleted(
   { names, newest }: MissingMigrations,
   advice: ApplicationAdvice,
 ): NextAction {
-  const one = names.length === 1;
-  const deleted = `Only if ${one ? newest : 'the missing migrations'} ${one ? 'was' : 'were'} deleted on purpose`;
-  const mayGo = `${deleted} and what ${one ? 'it' : 'they'} added may go`;
-  switch (advice.kind) {
-    case 'reconcile':
-      return runCommandAction(
-        `${mayGo}: db update moves the database to the target without a reset. It drops what the target contract does not have, including what ${one ? 'that migration' : 'those migrations'} added and the rows in it. Without --dry-run it applies the changes, and asks before losing data unless the database permits it. Preview the changes`,
+  const condition =
+    names.length === 1
+      ? `Only if you planned ${newest} again under another name, or deleted it on purpose`
+      : 'Only if you planned the missing migrations again under other names, or deleted them on purpose';
+  return advice.kind === 'reconcile'
+    ? runCommandAction(
+        `${condition}: db update moves the database to the target, and drops everything the target contract does not have, with its rows. Preview the changes`,
         advice.dryRun,
-      );
-    case 'author':
-      return chooseAction(
-        `${found.signatureHash === found.targetHash ? deleted : mayGo}: ${lowerFirst(advice.text)}`,
-      );
-    case 'policies-unreadable':
-      return chooseAction(`${deleted}: ${lowerFirst(advice.text)}`);
-  }
+      )
+    : chooseAction(`${condition}: ${lowerFirst(advice.text)}`);
 }
 
 function lowerFirst(text: string): string {
@@ -274,7 +267,7 @@ function missingMigrationsAdvice(
   const nextActions = [
     findTheBranch(found, missing),
     mergeTheBranch(found, missing),
-    whenDeletedOnPurpose(found, missing, advice),
+    whenPlannedAgainOrDeleted(missing, advice),
   ];
   return {
     fix: actionsAsText(nextActions),

@@ -125,8 +125,8 @@ async function incidentDatabase(ctx: JourneyContext): Promise<Incident> {
   return { initialHash, deleted, signatureHash, targetHash };
 }
 
-const DELETED_ON_PURPOSE = (migration: string) =>
-  `Only if ${migration} was deleted on purpose and what it added may go: db update moves the database to the target without a reset. It drops what the target contract does not have, including what that migration added and the rows in it. Without --dry-run it applies the changes, and asks before losing data unless the database permits it. Preview the changes`;
+const NOT_ON_A_BRANCH = (migration: string) =>
+  `Only if you planned ${migration} again under another name, or deleted it on purpose: db update moves the database to the target, and drops everything the target contract does not have, with its rows. Preview the changes`;
 
 /** The `db update` arguments of a printed next action, after `<bin> db update`. */
 function printedDbUpdateArgs(error: MigrateErrorJson, label: string): readonly string[] {
@@ -204,7 +204,7 @@ withTempDir(({ createTempDir }) => {
               nextActions: [
                 {
                   kind: 'run-command',
-                  label: expect.stringContaining('most likely comes from another branch'),
+                  label: expect.stringContaining('is probably from another branch'),
                   command: `git fetch --all && git log --all --source --oneline -- migrations/app/${deleted}`,
                 },
                 {
@@ -215,7 +215,7 @@ withTempDir(({ createTempDir }) => {
                 },
                 {
                   kind: 'run-command',
-                  label: DELETED_ON_PURPOSE(deleted),
+                  label: NOT_ON_A_BRANCH(deleted),
                   command: `prisma-test db update --to ${targetHash} --dry-run`,
                 },
               ],
@@ -254,7 +254,7 @@ withTempDir(({ createTempDir }) => {
               ),
             );
             expect(actions[2]).toBe(
-              `→ ${DELETED_ON_PURPOSE(deleted)}: prisma-test db update --to ${targetHash} --dry-run`,
+              `→ ${NOT_ON_A_BRANCH(deleted)}: prisma-test db update --to ${targetHash} --dry-run`,
             );
           });
         });
@@ -271,7 +271,7 @@ withTempDir(({ createTempDir }) => {
             const refused = parseJsonOutput<MigrateErrorJson>(await runMigrate(ctx, ['--json']));
             expect(refused.code).toBe('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
 
-            const previewArgs = printedDbUpdateArgs(refused, DELETED_ON_PURPOSE(deleted));
+            const previewArgs = printedDbUpdateArgs(refused, NOT_ON_A_BRANCH(deleted));
             const preview = await runDbUpdate(ctx, [...previewArgs, '--json']);
             expect(preview.exitCode).toBe(0);
             expect(preview.stdout).toContain('User.name');

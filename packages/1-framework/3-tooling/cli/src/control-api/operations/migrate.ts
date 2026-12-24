@@ -1371,7 +1371,7 @@ function buildSeparateMigrationsFailure(
   return errorPathUnreachable(
     {
       ...failure,
-      why: `${failure.why} The database applied migrations the target does not have, and the target has migrations the database did not apply. They usually come from two branches.`,
+      why: `${failure.why} The database and the target each have migrations the other lacks. They usually come from two branches.`,
     },
     planAgainThenApply(
       {

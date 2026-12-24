@@ -682,14 +682,9 @@ describe('executeMigrate with no path to the target', () => {
       ).toEnvelope();
 
     const PLAN =
-      'Put the changes of both in the contract source and run `{bin} contract emit`. Then plan again from the contract the database is at, so what only the database has is kept';
+      "Put both sides' changes in the contract source, run `{bin} contract emit`, and plan again from the database's contract";
     const STRAIGHT =
-      "Only if the database may lose what the target contract does not have, which is usually another branch's work, plan straight to the target";
-    const LIST = {
-      kind: 'run-command',
-      label: 'Inspect the on-disk graph',
-      command: '{bin} migration list',
-    };
+      'Only if the database may lose what the target does not have: plan straight to the target';
 
     it('leads with a plan to the merged contract and moving the ref, and leaves the plan to the ref as it is for last', () => {
       const envelope = envelopeOf(
@@ -698,7 +693,7 @@ describe('executeMigrate with no path to the target', () => {
       );
 
       expect(envelope.why).toContain(
-        'The database applied migrations the target does not have, and the target has migrations the database did not apply. They usually come from two branches.',
+        'The database and the target each have migrations the other lacks. They usually come from two branches.',
       );
       expect(envelope.nextActions).toEqual([
         {
@@ -716,7 +711,6 @@ describe('executeMigrate with no path to the target', () => {
           label: 'Apply it',
           command: '{bin} db migrate --to production --no-advance-ref --db <url>',
         },
-        LIST,
         {
           kind: 'run-command',
           label: STRAIGHT,
@@ -736,7 +730,6 @@ describe('executeMigrate with no path to the target', () => {
       ).toEqual([
         `{bin} migration plan --from ${WAITING_LIST} --name <name>`,
         '{bin} db migrate --db <url>',
-        '{bin} migration list',
         `{bin} migration plan --from ${WAITING_LIST} --to ${OWN}`,
       ]);
     });
@@ -749,17 +742,17 @@ describe('executeMigrate with no path to the target', () => {
       ).toEqual([
         `{bin} migration plan --from ${WAITING_LIST} --name <name>`,
         '{bin} db migrate --db <url>',
-        '{bin} migration list',
       ]);
     });
 
-    it('plans from where the history the database is on ends', () => {
+    it('plans from where the history the database is on ends, and says that migration may already be the plan', () => {
       const envelope = envelopeOf(
         { kind: 'ref', ref: production },
         { packages: [...twoBranches, edge('20260104T0000_later', WAITING_LIST, LATER)] },
       );
 
       expect(envelope.nextActions?.[0]).toMatchObject({
+        label: `${PLAN}. If the plan finds no changes, the migration is already on disk, so use the newest one. Plan again`,
         command: `{bin} migration plan --from ${LATER} --name <name>`,
       });
     });

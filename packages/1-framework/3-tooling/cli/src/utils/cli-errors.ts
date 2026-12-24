@@ -1538,7 +1538,7 @@ export function planAgainThenApply(
     plans.toTarget === undefined ? undefined : printedPlan(invocation, plans.toTarget, []);
   const nextActions = [
     planAction(
-      `Put the changes of both in the contract source and run \`${cliCommand(invocation, 'contract emit')}\`. Then plan again from the contract the database is at, so what only the database has is kept`,
+      `Put both sides' changes in the contract source, run \`${cliCommand(invocation, 'contract emit')}\`, and plan again from the database's contract${plans.toEmitted.startsAfterUnapplied === true ? '. If the plan finds no changes, the migration is already on disk, so use the newest one. Plan again' : ''}`,
       printedPlan(invocation, plans.toEmitted, ['--name', '<name>']),
     ),
     ...(ref === undefined
@@ -1557,12 +1557,11 @@ export function planAgainThenApply(
             ),
           ),
         ]),
-    runCommandAction('Inspect the on-disk graph', cliCommand(invocation, 'migration list')),
     ...(toTarget === undefined || toTarget.kind === 'none'
       ? []
       : [
           planAction(
-            "Only if the database may lose what the target contract does not have, which is usually another branch's work, plan straight to the target",
+            'Only if the database may lose what the target does not have: plan straight to the target',
             toTarget,
           ),
         ]),

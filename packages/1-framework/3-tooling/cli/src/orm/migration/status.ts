@@ -268,8 +268,11 @@ export type StatusTarget =
       readonly refName: string | undefined;
       readonly plan: PrintedPlan;
       readonly listCommand: string;
-      /** Present when the database and the target each have migrations the other lacks: `plan` then goes to the emitted contract, which `emitCommand` writes. */
-      readonly separateMigrations?: { readonly emitCommand: string };
+      /** Present when the database and the target each have migrations the other lacks: `plan` then goes to the emitted contract, which `emitCommand` writes. `mayBePlanned` says that migrations on disk already continue from the database's contract, so that plan may be one of them. */
+      readonly separateMigrations?: {
+        readonly emitCommand: string;
+        readonly mayBePlanned: boolean;
+      };
     }
   | { readonly kind: 'extension'; readonly spaceId: string };
 
@@ -297,7 +300,7 @@ function firstPlanText(plan: PrintedPlan | undefined): string {
 function authorText(target: Extract<StatusTarget, { readonly kind: 'app' }>): string {
   const { plan, separateMigrations } = target;
   if (separateMigrations !== undefined && plan.kind !== 'none') {
-    return `The database and the target each have migrations the other does not. Put the changes of both in the contract source, run \`${separateMigrations.emitCommand}\`, then plan again with ${quotedPlan(plan)}`;
+    return `The database and the target each have migrations the other lacks. Put both sides' changes in the contract source, run \`${separateMigrations.emitCommand}\`, then plan again with ${quotedPlan(plan)}${separateMigrations.mayBePlanned ? ' (if the plan finds no changes, the migration is already on disk, so use the newest one)' : ''}`;
   }
   switch (plan.kind) {
     case 'runs':
@@ -706,9 +709,9 @@ export const migrationStatusCommand = defineOrmCommand({
 
         const signature = database.signaturesBySpace.get(entry.space);
         const originHash = contractHashAtSignature(signature);
-        /** The plan arguments for the application space; `adopts` says whether its advice may offer `db sign` to adopt a database with no signature, which reads the policies to decide. */
         const separateMigrations =
           isAppSpace && haveSeparateMigrations(graph, originHash, targetHash);
+        /** The plan arguments for the application space; `adopts` says whether its advice may offer `db sign` to adopt a database with no signature, which reads the policies to decide. */
         const appPlanArguments = async (adopts: boolean) => {
           const position = databasePositionOf(signature?.storageHash);
           const policies =
@@ -777,6 +780,8 @@ export const migrationStatusCommand = defineOrmCommand({
                     ? {
                         separateMigrations: {
                           emitCommand: cliCommand(invocation, 'contract emit'),
+                          mayBePlanned:
+                            (await appPlanArguments(false)).startsAfterUnapplied === true,
                         },
                       }
                     : {}),

@@ -71,7 +71,7 @@ withTempDir(({ createTempDir }) => {
           const drift = await runMigrate(ctx, ['--json']);
           const status = await runMigrationStatus(ctx, ['--json']);
 
-          const recovery = `Only if ${deleted} was deleted on purpose and what it added may go: this database's change policy permits only migrations. Author migrations that bring it back onto the graph: one from ${initialHash} to its current contract, then one from there to ${targetHash}. Commit them and deploy again.`;
+          const recovery = `Only if you planned ${deleted} again under another name, or deleted it on purpose: this database's change policy permits only migrations. Author migrations that bring it back onto the graph: one from ${initialHash} to its current contract, then one from there to ${targetHash}. Commit them and deploy again.`;
           expect(errorOf(drift)).toEqual({
             code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
             severity: 'error',
@@ -82,7 +82,7 @@ withTempDir(({ createTempDir }) => {
             nextActions: [
               {
                 kind: 'run-command',
-                label: expect.stringContaining('most likely comes from another branch'),
+                label: expect.stringContaining('is probably from another branch'),
                 command: `git fetch --all && git log --all --source --oneline -- migrations/app/${deleted}`,
               },
               {

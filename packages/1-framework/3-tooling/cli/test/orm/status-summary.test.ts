@@ -106,11 +106,11 @@ describe('buildNoPathSummary when the database and the target each have migratio
           refName: 'prod',
           plan: { kind: 'runs', command: '{bin} migration plan --from aaaa --name <name>' },
           listCommand: '{bin} migration list',
-          separateMigrations: { emitCommand: '{bin} contract emit' },
+          separateMigrations: { emitCommand: '{bin} contract emit', mayBePlanned: false },
         },
       }),
     ).toBe(
-      'No migration path from the database state (aaaaaaaaaaaa) to the target (bbbbbbbbbbbb via `prod`). The database and the target each have migrations the other does not. Put the changes of both in the contract source, run `{bin} contract emit`, then plan again with `{bin} migration plan --from aaaa --name <name>`, or pass `--to <contract>` to pick a reachable target.',
+      "No migration path from the database state (aaaaaaaaaaaa) to the target (bbbbbbbbbbbb via `prod`). The database and the target each have migrations the other lacks. Put both sides' changes in the contract source, run `{bin} contract emit`, then plan again with `{bin} migration plan --from aaaa --name <name>`, or pass `--to <contract>` to pick a reachable target.",
     );
   });
 });

@@ -207,7 +207,7 @@ function errorStorageHashMismatch(
 ): ActionableCliError {
   const choices = [
     `If migrations on disk lead from the database's contract to this one and the database's change policy permits migrate, apply them with \`${cliCommand(invocation, 'db migrate')}\`; \`${cliCommand(invocation, 'migration status')}\` shows whether they do.`,
-    `If this contract is the one the database should be at, no migration leads to it, and the database's change policy permits reconcile, change the database to it with \`${cliCommand(invocation, 'db update')}\`.`,
+    `If this contract is the one the database should be at, no migration leads to it, and the database's change policy permits reconcile, change the database to it with \`${cliCommand(invocation, 'db update')}\`. It drops what this contract does not have, which may be another branch's work; \`${cliCommand(invocation, 'migration status')}\` names a migration this checkout lacks.`,
     'If this contract is older than the one the database is signed with, deploy the application with the newer contract instead of changing the database.',
   ];
   return new ActionableCliError(

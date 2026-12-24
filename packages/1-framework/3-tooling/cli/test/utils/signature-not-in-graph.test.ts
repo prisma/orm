@@ -328,20 +328,21 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
 
   const FIND = {
     kind: 'run-command',
-    label: `${MISSING} most likely comes from another branch that was deployed and is not merged here. If git finds nothing, ask whoever deployed it, because the branch may not be pushed. Find the branch`,
+    label: `${MISSING} is probably from another branch that was deployed and is not merged here. If git finds nothing, ask whoever deployed it. If it names your own branch, you deleted or planned it again there. Find the branch`,
     command: `git fetch --all && git log --all --source --oneline -- migrations/app/${MISSING}`,
   };
-  const MERGE =
-    'Merge that branch into yours, or merge `main` once that branch is merged there. Nothing the missing migration added is lost.';
+  const mergeKeeping = (added: string) =>
+    `Merge that branch, or \`main\` once it is merged there, and keep both sides' changes in the contract source, so nothing ${added} added is lost.`;
+  const MERGE = mergeKeeping(MISSING);
   const PLAN_AGAIN = `${MERGE} Then run \`{bin} contract emit\`, plan your change again on top of it with \`{bin} migration plan --from ${MISSING} --name <name>\`, and deploy again.`;
   const MOVED_SINCE =
     'The database was moved again after that migration, so the deploy may still refuse it. The error then says what is left to do.';
-  const DELETED = `Only if ${MISSING} was deleted on purpose and what it added may go`;
-  const dropLabel = (deleted: string, added: string) =>
-    `${deleted}: db update moves the database to the target without a reset. It drops what the target contract does not have, including ${added} and the rows in it. Without --dry-run it applies the changes, and asks before losing data unless the database permits it. Preview the changes`;
+  const NOT_ON_A_BRANCH = `Only if you planned ${MISSING} again under another name, or deleted it on purpose`;
+  const dropLabel = (condition: string) =>
+    `${condition}: db update moves the database to the target, and drops everything the target contract does not have, with its rows. Preview the changes`;
   const PREVIEW_DROP = {
     kind: 'run-command',
-    label: dropLabel(DELETED, 'what that migration added'),
+    label: dropLabel(NOT_ON_A_BRANCH),
     command: DRY_RUN,
   };
 
@@ -370,18 +371,18 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
 
   it('names every missing migration in the why, and looks for the newest', () => {
     const envelope = mismatch(twoMissing);
-    const severalDeleted =
-      'Only if the missing migrations were deleted on purpose and what they added may go';
+    const several =
+      'Only if you planned the missing migrations again under other names, or deleted them on purpose';
 
     expect(envelope).toMatchObject({
       summary: SEVERAL,
       why: `The database applied ${EARLIER}, ${MISSING}, which are not in this checkout. ${NOT_IN_GRAPH} ${LAST}`,
       nextActions: [
         FIND,
-        choice(PLAN_AGAIN.replace('the missing migration', 'the missing migrations')),
+        choice(PLAN_AGAIN.replace(MERGE, mergeKeeping('the missing migrations'))),
         {
           ...PREVIEW_DROP,
-          label: dropLabel(severalDeleted, 'what those migrations added'),
+          label: dropLabel(several),
         },
       ],
       meta: { missingMigrations: [EARLIER, MISSING] },
@@ -468,7 +469,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
         `${MERGE} Then run \`{bin} contract emit\` and deploy again. The database is already at the target, so it needs no new migration.`,
       ),
       choice(
-        `Only if ${MISSING} was deleted on purpose: the database is already at the target, but no migration ends there. Author a migration from ${HASH_A} to ${HASH_DELETED}, commit it, and deploy again.`,
+        `${NOT_ON_A_BRANCH}: the database is already at the target, but no migration ends there. Author a migration from ${HASH_A} to ${HASH_DELETED}, commit it, and deploy again.`,
       ),
     ]);
   });
@@ -479,7 +480,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     expect(envelope.nextActions).toEqual([
       FIND,
       choice(PLAN_AGAIN),
-      choice(`${DELETED}: this ${migrationsOnlyPolicy(HASH_A).slice('This '.length)}`),
+      choice(`${NOT_ON_A_BRANCH}: this ${migrationsOnlyPolicy(HASH_A).slice('This '.length)}`),
     ]);
     expect(JSON.stringify(envelope)).not.toContain('db update');
   });
@@ -490,7 +491,9 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     expect(envelope.nextActions).toEqual([
       FIND,
       choice(PLAN_AGAIN),
-      choice(`${DELETED}: plan ${migrationsOnly(HASH_A, HASH_OTHER).slice('Plan '.length)}`),
+      choice(
+        `${NOT_ON_A_BRANCH}: plan ${migrationsOnly(HASH_A, HASH_OTHER).slice('Plan '.length)}`,
+      ),
     ]);
   });
 
@@ -501,7 +504,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
       FIND,
       choice(PLAN_AGAIN),
       choice(
-        `Only if ${MISSING} was deleted on purpose: the database's change policy cannot be read, so the way back onto the graph cannot be chosen. Have whoever owns the database make its policies readable first.`,
+        `${NOT_ON_A_BRANCH}: the database's change policy cannot be read, so the way back onto the graph cannot be chosen. Have whoever owns the database make its policies readable first.`,
       ),
     ]);
     expect(JSON.stringify(envelope)).not.toContain('db update');

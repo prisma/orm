@@ -676,13 +676,13 @@ When the error names an extension's contract space (`meta.spaceId` is not `app`)
 
 ### When the migration is on another branch
 
-Do this first: both recoveries below take the database to a contract without the other branch's work, and drop its tables and rows.
+Do this first, unless you know the user's own branch planned the migration again: both recoveries below drop what the target contract does not have, such as another branch's tables and rows.
 
-1. Run the `git` command the error prints. It names a branch that has the migration. If it finds nothing, ask the user who deployed it: the branch may not be pushed.
-2. Merge that branch, or `main` once the branch is merged there, and plan your change again from the missing migration: `references/migration-review.md` § *Workflow — bring `main` into your branch*. If the branch is not merged into `main`, ask the user which of the two to do.
+1. Run the `git` command the error prints. It names a branch that has the migration. If it finds nothing, ask the user who deployed it: the branch may not be pushed. If it names only the user's own branch, the migration was planned again or deleted there: skip to the last paragraph.
+2. Merge that branch, or `main` once the branch is merged there, keep both sides' changes in the contract source, and plan your change again from the missing migration: `references/migration-review.md` § *Workflow — bring `main` into your branch*. If the branch is not merged into `main`, ask the user which of the two to do.
 3. Deploy again.
 
-Go on to the recoveries below only when `meta.missingMigrations` is empty, or when the user confirms that the migration was deleted on purpose and that what it added may go.
+Go on to the recoveries below only when `meta.missingMigrations` is empty, when the user's own branch planned the migration again under another name, or when the user confirms that it was deleted on purpose. The dry run must drop nothing the user needs.
 
 ### When the database's history does not need to be kept (local, development, staging, preview)
 

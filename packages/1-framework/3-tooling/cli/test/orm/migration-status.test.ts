@@ -148,6 +148,47 @@ describe('migration status', () => {
     });
   });
 
+  it.each([
+    { case: 'the merged contract is not planned', continues: false },
+    { case: 'a migration already continues from the database', continues: true },
+  ])(
+    'plans to the emitted contract, not to the ref, when the database and the ref are on two branches and $case',
+    async ({ continues }) => {
+      const project = await createOfflineProject({ storageHash: HASH_HEAD });
+      const own = 'c'.repeat(64);
+      const waitingList = 'd'.repeat(64);
+      const migrations = [
+        { dirName: DIR_BASE, from: null, to: HASH_BASE },
+        { dirName: '20260201T0000_waiting_list', from: HASH_BASE, to: waitingList },
+        { dirName: '20260202T0000_own', from: HASH_BASE, to: own },
+        ...(continues
+          ? [{ dirName: '20260203T0000_own_again', from: waitingList, to: HASH_HEAD }]
+          : []),
+      ];
+      for (const migration of migrations) {
+        await seedMigrationPackage({ appMigrationsDir: project.appMigrationsDir, ...migration });
+      }
+      await writeRef(join(project.appMigrationsDir, 'refs'), 'production', {
+        hash: own,
+        invariants: [],
+      });
+      const db = fakeDatabase({ signatures: signaturesAt(waitingList) });
+
+      const run = await harness(driverConfig(project, db)).run(
+        ['migration', 'status', '--to', 'production'],
+        { cwd: project.dir },
+      );
+
+      const plan = `\`prisma-test migration plan --from ${continues ? HASH_HEAD : waitingList} --name <name>\``;
+      const mayBeOnDisk = continues
+        ? ' (if the plan finds no changes, the migration is already on disk, so use the newest one)'
+        : '';
+      expect(statusHeadline(run)).toEqual(
+        `No migration path from the database state (${waitingList.slice(0, 12)}) to the target (${own.slice(0, 12)} via \`production\`). The database and the target each have migrations the other lacks. Put both sides' changes in the contract source, run \`prisma-test contract emit\`, then plan again with ${plan}${mayBeOnDisk}, or pass \`--to <contract>\` to pick a reachable target.`,
+      );
+    },
+  );
+
   it('stays quiet when the app space has no migrations and the signature is the emitted contract', async () => {
     const project = await createOfflineProject({ storageHash: HASH_HEAD });
     const db = fakeDatabase({ signatures: signaturesAt(HASH_HEAD) });
