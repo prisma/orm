@@ -1,0 +1,59 @@
+# MongoDB driver and server versions we can stand behind for all of Prisma 8
+
+Tickets: TML-4265, TML-4102, TML-4180, TML-2320, TML-4018, TML-4452. Evidence and trials: [evidence.md](evidence.md). Order of work: [plan.md](plan.md).
+
+## Problem
+
+After the MongoDB packages become Generally Available, no 8.x release may break their users. Today three things would force that, or leave users stuck:
+
+- **The driver.** We accept only version 7 of `mongodb`. Version 8 came out on 21 December 2026, and an application that has it cannot install Prisma. Under our record on drivers (ADR 219), it would have to wait for Prisma 9.
+- **An old server.** We state MongoDB 8.0 as the oldest, but a 7.0 server is accepted without a word. Refusing it after GA would stop applications that work.
+- **A new server.** Nothing tests 9.0, and a project with a time-series collection cannot plan a migration there. Atlas moves free clusters to the newest version by itself.
+
+## Who it is for
+
+- A team on Prisma 6 that wants to move to Prisma 8 without upgrading its database or replacing its driver first.
+- An application that installs the newest driver, or shares one connection between Prisma and Mongoose, which uses driver 7.
+- A user whose cluster Atlas moves to a new MongoDB version.
+
+## What we decided, and why
+
+Agreed on 2026-12-24. Each decision is open to evidence.
+
+**We accept drivers `^7.6.0 || ^8.0.0`.** A later 8.x release may add a major. One we accept is dropped only in Prisma 9.
+
+- ADR 219 allows one major at a time and ties each new one to "a breaking framework release". The compatibility policy allows no such release before Prisma 9, so for a database that is GA the two contradict each other, and the published policy wins.
+- ADR 219 rejects two majors because their classes differ. They do, and each driver refuses the other's `ObjectId`. But an application that installs one driver has one set of classes, and one build of ours passed the tests on both.
+- 7.6 is the first version MongoDB lists with full support for server 9.0.
+- Only 8 would shut out applications that share a connection with Mongoose 9, and Node.js 22.18 to 22.23.
+
+**The oldest server is 7.0**, until MongoDB stops supporting it on 31 August 2027. After that date an 8.x release may drop it, as the version support policy (ADR 222) allows. That policy lowers a minimum only for a concrete need, which here is the team on Prisma 6. MongoDB ended support for 6.0 in July 2025.
+
+**Signing, verifying and migrating refuse an older server**, as on every SQL database (ADR 335), in the words the framework already has.
+
+## Requirements
+
+1. An application with driver 7 and one with driver 8 each install, type-check and run, with every package manager we support. Each ends up with one `mongodb` and one `bson`.
+2. An application can pass one driver connection to both Prisma and Mongoose 9.
+3. If two copies of the driver or of `bson` meet anyway, the error says so and says what to do.
+4. No type of our own has another shape under one driver than under the other. The classes that `@prisma/orm-mongo/bson` passes on from the driver are the exception: they are the installed driver's, so they change when the user changes the driver. ADR 219 says so.
+5. ADR 219 states the rule for every driver: what we do when a driver publishes a major while its database package is GA. It shows that adding a major later breaks nobody.
+6. `db sign`, `db verify`, `db init`, `db update` and `db migrate` refuse a server older than 7.0, and one whose version cannot be read, before they change anything.
+7. An audit says which features our documentation offers that 7.0 lacks, as ADR 248 did for PostgreSQL 15. Where there is one, the documentation says which version it needs.
+8. The MongoDB tests pass on 9.0. A time-series collection that has not changed plans nothing there, and no error message states what is untrue on 9.0.
+9. Every pull request runs the MongoDB tests on server 7.0 and on 9.0, and on driver 7.6.0 and driver 8. A failure blocks the merge.
+10. The supported versions page gives the driver range, the oldest server, and 31 August 2027 as the end of MongoDB's support for 7.0.
+
+## Not in this project
+
+- **A check that the server is a replica set.** Nothing in a contract needs one today, and it would need a new kind of refusal in the framework. The transactions project raises it if it needs it.
+- **A warning when an application connects to an old server (TML-2320).** ADR 335 rejected reading the database at connect time, because it costs a query at every start. The ticket gets that answer.
+- **Atlas, sharded clusters, and services that imitate MongoDB.** The proof project tries the deployments we claim. One that reports a version below 7.0 will be refused.
+- **Bun's minimum version**, the other half of TML-4018. That half moves to its own ticket.
+- Any change in `packages/1-framework` beyond the driver range that `prisma orm init` installs, which is an existing list.
+
+## Assumptions to test early
+
+- Our target can take every BSON class from `mongodb` in place of its own `bson` dependency, without pulling the driver into code that must run without it.
+- Every package manager gives one copy with a peer range of two majors.
+- Every feature we document works on 7.0.
