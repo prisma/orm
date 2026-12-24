@@ -199,7 +199,7 @@ Geo, window, multi-pipeline, search, and densify/fill stages are also exposed. T
 | `$search` / `$searchMeta` | `.search(config, indexName?)`, `.searchMeta(config)` |
 | `$vectorSearch` | `.vectorSearch({ index, path, queryVector, … })` |
 
-The Atlas-only search stages take their config as an object that mirrors the MongoDB Atlas Search shape — Prisma 8 does not provide a typed wrapper for those configs.
+The search stages need MongoDB Atlas, or a self-managed server from 8.2 on with MongoDB Search set up. They take their config as an object that mirrors the MongoDB Atlas Search shape — Prisma 8 does not provide a typed wrapper for those configs.
 
 ## Writing
 
@@ -293,6 +293,29 @@ What is *not* statically guaranteed:
 - Filter values in the raw-AST form of `match(filter)` — use the callback form for full checking.
 - Stage option objects whose shape the typed accessor cannot reach (`bucket.groupBy`, `setWindowFields.partitionBy`, `geoNear.near`, …). The [primitives reference](./mongodb-primitives-reference.md) covers the wire-level shapes.
 - Atlas Search and `$vectorSearch` configs — these are passed through as plain objects.
+
+## Server versions
+
+The builder works on every MongoDB version [Prisma supports](../Supported%20Versions.md#database-servers), from 7.0 on. A few uses need a newer server, and fail with a MongoDB error on an older one:
+
+| Use | Needs |
+| --- | --- |
+| `fn.getField` with a computed field name, such as `f.key`. A constant name works on 7.0. | [MongoDB 7.2](https://www.mongodb.com/docs/manual/reference/operator/aggregation/getField/) |
+| `fn.convert` to `binData` from a number | [MongoDB 8.1](https://www.mongodb.com/docs/manual/reference/operator/aggregation/convert/) |
+| `fn.convert` to `array` or `object` from a string, and `fn.convert` or `fn.toString_` to a string from an object, an array or a timestamp | [MongoDB 8.3](https://www.mongodb.com/docs/manual/reference/operator/aggregation/convert/) |
+| `fn.convert` to `binData` from an object | [MongoDB 9.0](https://www.mongodb.com/docs/manual/reference/operator/aggregation/convert/) |
+| `.out()` into a time-series collection | [MongoDB 7.0.3](https://www.mongodb.com/docs/manual/reference/operator/aggregation/out/) |
+| `.vectorSearch()` inside `.unionWith()` | [MongoDB 8.0](https://www.mongodb.com/docs/manual/reference/operator/aggregation/vectorSearch/) on Atlas, 8.2 elsewhere |
+
+On 7.0, `fn.convert` takes these values of `to`: `double`, `string`, `objectId`, `bool`, `date`, `int`, `long` and `decimal`. `fn.convert` between a string and `binData` fails on every version, because MongoDB needs a `format` that the helper does not take.
+
+A few corner cases give another result on MongoDB 7.0 than on 8.0 and later:
+
+- A filter for null or not null, a `lookup` and an `include` treat a stored value of the old BSON type `undefined` as null. The driver does not write such values.
+- `.densify()` with two equal bounds adds a document for the bound; later versions add none.
+- `.densify()` with `partitionByFields` and `bounds: 'full'` gives the right documents. On later versions, a group that starts after the smallest value gets a second document for its own first value.
+- `$rank` and `$denseRank` in `.setWindowFields()` rank a null and a missing field apart; later versions rank them the same.
+- `.geoNear()` accepts a malformed GeoJSON type, such as `Pt`; later versions refuse it.
 
 ## Escape hatches
 
