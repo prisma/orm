@@ -15,9 +15,6 @@
     "lint:fix:unsafe": "biome check --write --unsafe .",
     "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output"
   },
-  "dependencies": {
-    "mongodb": "catalog:"
-  },
   "devDependencies": {
     "@repo/tsconfig": "workspace:8.0.1",
     "@repo/tsdown": "workspace:8.0.1",
@@ -40,7 +37,6 @@
   "types": "./dist/index.d.mts",
   "exports": {
     ".": "./dist/index.mjs",
-    "./mongodb-types": "./dist/mongodb-types.mjs",
     "./package.json": "./package.json"
   },
   "engines": {
