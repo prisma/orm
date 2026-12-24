@@ -113,4 +113,4 @@ A one-to-one relation is refused unless its key on the other model is `_id` or h
 
 ## Open questions
 
-- **How a Prisma 8 schema states a plain unique index on an optional field,** which `contract print` needs for a database Prisma 6 built, and a team needs to avoid the replacement. Proposal: `@unique(sparse: false)` isn't it, because it means nothing today. Decided with the reviewers of this spec and the owner of project 2.2.
+- **How a Prisma 8 schema states a plain unique index on an optional field.** `contract print` needs it for a database Prisma 6 built, and a team needs it to avoid the replacement. Proposal: `@unique(nullsDistinct: false)`, also on `@@unique` and in TypeScript, after PostgreSQL's `NULLS NOT DISTINCT`. It means that at most one document may be without a value, and gives the index without the filter. It is refused where no field is optional, because it would change nothing.
