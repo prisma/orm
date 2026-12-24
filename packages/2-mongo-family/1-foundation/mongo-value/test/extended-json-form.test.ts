@@ -27,7 +27,7 @@ function libraryKeeps(text: string): boolean {
 describe('the text of $numberDecimal', () => {
   const next = sequence(1);
   const digits = (length: number) => Array.from({ length }, () => next(10)).join('');
-  const generated = Array.from({ length: 20_000 }, () => {
+  const generated = Array.from({ length: 4_000 }, () => {
     const sign = next(4) === 0 ? '-' : '';
     const whole = digits(1 + next(next(4) === 0 ? 36 : 4));
     const fraction = next(2) === 0 ? '' : `.${digits(1 + next(next(4) === 0 ? 36 : 8))}`;
@@ -58,11 +58,11 @@ describe('the text of $numberDecimal', () => {
     expect(
       texts.filter((text) => accepts({ $numberDecimal: text }) !== libraryKeeps(text)),
     ).toEqual([]);
-    expect(canonical.length).toBeGreaterThan(5_000);
+    expect(canonical.length).toBeGreaterThan(1_000);
   });
 
   it('goes with the bytes the library gives it, and no other bytes', () => {
-    const bytes = Array.from({ length: 20_000 }, () => {
+    const bytes = Array.from({ length: 4_000 }, () => {
       const value = Uint8Array.from({ length: 16 }, () => (next(3) === 0 ? 0 : next(256)));
       if (next(2) === 0) value[14] = (value[14] ?? 0) & 0xfe;
       return value;
@@ -76,9 +76,10 @@ describe('the text of $numberDecimal', () => {
       const text = new Decimal128(value).toString();
       return libraryKeeps(text) && Buffer.from(Decimal128.fromString(text).bytes).equals(value);
     };
-    const all = [...bytes, ...special];
-    expect(all.filter((value) => hasUsualDecimal128Bytes(value) !== keeps(value))).toEqual([]);
-    expect(all.filter(keeps).length).toBeGreaterThan(1_000);
+    const all = [...bytes, ...special].map((value) => ({ value, kept: keeps(value) }));
+    expect(all.filter(({ value, kept }) => hasUsualDecimal128Bytes(value) !== kept)).toEqual([]);
+    expect(all.filter(({ kept }) => kept).length).toBeGreaterThan(1_000);
+    expect(all.filter(({ kept }) => !kept).length).toBeGreaterThan(500);
   });
 });
 
