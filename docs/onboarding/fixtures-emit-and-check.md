@@ -9,7 +9,7 @@
 1. `emit` on the fixture-bearing packages (`examples/*`, `apps/*`, `sql-builder`, `sql-orm-client`, `e2e-tests`, `integration-tests`) — runs the **contract emitter** and rewrites each `contract.json` + `contract.d.ts`. The `integration-tests` package also runs `test/integration/scripts/emit-fixture-configs.mjs`, which walks `test/ports/`, `test/enum-order-by/`, and `test/sql-builder/fixtures/` and re-emits a `prisma.config.ts` only when a committed `generated/` directory sits beside it; every other config is skipped (it belongs to a non-ported suite, or its own test emits to a temp dir).
 2. `build:contract-space` on `packages/3-extensions/*` — the extensions' emitted `contract.json`.
 3. `migrations:regen` (`scripts/regen-extension-migrations.mjs`) — extension migration artifacts.
-4. `migrations:regen:examples` (`scripts/regen-example-migrations.mjs`) — for each example migration: re-emits its bookend contracts into the content-addressed store at `migrations/snapshots/<hex>/contract.*`, then re-runs `tsx migration.ts` to rewrite `ops.json` + `migration.json`. Steps 3 and 4 both write the store through `refreshContractSnapshot` (`scripts/refresh-contract-snapshot.mjs`): the plain `writeContractSnapshot` never rewrites an entry whose hash already exists, so the wrapper compares the entry's `contract.json` and `contract.d.ts` with the fresh emit and replaces the whole entry when either file differs.
+4. `migrations:regen:examples` (`scripts/regen-example-migrations.mjs`) — for each example migration: re-emits its bookend contracts into the content-addressed store at `migrations/snapshots/<hex>/contract.*`, then re-runs `tsx migration.ts` to rewrite `ops.json` + `migration.json` + `ops.source.json`. Steps 3 and 4 both write the store through `refreshContractSnapshot` (`scripts/refresh-contract-snapshot.mjs`): the plain `writeContractSnapshot` never rewrites an entry whose hash already exists, so the wrapper compares the entry's `contract.json` and `contract.d.ts` with the fresh emit and replaces the whole entry when either file differs.
 
 `fixtures:check` runs `fixtures:emit` and then:
 
@@ -26,7 +26,7 @@ git diff --exit-code -- ':(glob)**/contract.*' ':(glob)**/expected.contract.json
 **Planner-generated migration operations.** A change to `MigrationPlanner.plan()` — how the migration planner turns a schema diff into DDL ops — will **not** be caught by `fixtures:check`, for two independent reasons:
 
 1. **The example ops are static, not re-planned.** Each `examples/*/migrations/**/migration.ts` carries its operations as literal factory calls in an `override get operations()` getter (authored once, then committed). Step 4 above re-runs `tsx migration.ts`, which **serializes that static getter** into `ops.json` — it never calls `plan()`. Change the planner and these outputs do not move.
-2. **The diff glob excludes them anyway.** `ops.json`, `migration.json`, and `migration.ts` are not in the `git diff` glob, so even a change there would not fail the check.
+2. **The diff glob excludes them anyway.** `ops.json`, `ops.source.json`, `migration.json`, and `migration.ts` are not in the `git diff` glob, so even a change there would not fail the check.
 
 So `fixtures:check` answers "does the contract emitter still produce identical contracts?" — **not** "does the migration planner still produce identical operations?"
 

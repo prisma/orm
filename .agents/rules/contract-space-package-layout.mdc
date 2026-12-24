@@ -24,6 +24,7 @@ applications) uses the **same** on-disk shape:
 │   └── <timestamp>_<name>/          ← one dir per migration
 │       ├── migration.json
 │       ├── ops.json
+│       ├── ops.source.json          ← emitted with ops.json: the migration.ts it was written from
 │       └── migration.ts
 └── src/
     ├── contract.prisma              ← PSL source when the space has app-visible schema (preferred; exceptions below)

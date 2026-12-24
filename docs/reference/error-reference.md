@@ -2476,7 +2476,7 @@ When Prisma writes `ops.json`, it also writes `ops.source.json`, which holds the
 
 What to do depends on whether a deployed database has already passed the migration:
 
-- **None has.** Run `node <migration dir>/migration.ts`, which writes `ops.json` again, commit the folder, and deploy again.
+- **None has.** Run `node <migration dir>/migration.ts`, which writes `ops.json` again, commit the folder, and deploy again. If your own development database has already run the migration, it doesn't get the edit by itself: run `prisma db update` against it, and when the edit changes only rows, make the same change to its rows by hand.
 - **One may have.** Run `node <migration dir>/migration.ts --dry-run`, which writes nothing. If it prints the `migrationHash` that is in `migration.json`, the operations are the same: run the file without `--dry-run` and commit. Otherwise that database would never get the change, so it usually belongs in a new migration. The Prisma 8 skill's section "`ops.json` is out of date" (`references/deployed-migrations.md`) separates the cases, and has the command that writes the earlier text back into `migration.ts`.
 
 If the edit has to stay and `ops.json` holds the right operations, for example after an upgrade renamed an import, delete `ops.source.json` and commit that. Prisma then has nothing to compare, and runs `ops.json`.

@@ -64,7 +64,7 @@ export default UsersMigration;
 MigrationCLI.run(import.meta.url, UsersMigration);
 ```
 
-Run `tsx migration.ts` to produce `ops.json` and `migration.json` (when `describe()` is implemented). Use `--dry-run` to preview without writing.
+Run `tsx migration.ts` to produce `ops.json`, `migration.json` and `ops.source.json` (when `describe()` is implemented). Use `--dry-run` to preview without writing.
 
 ### Available factories
 
