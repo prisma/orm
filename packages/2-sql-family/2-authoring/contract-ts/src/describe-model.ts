@@ -14,7 +14,7 @@ import {
 import { contractError } from './contract-errors';
 import { describeColumn } from './describe-column';
 import { buildDomainField, valueObjectReference } from './domain-fields';
-import { modelNamespaceId } from './model-references';
+import { isViewNode, modelNamespaceId } from './model-references';
 import { lowerRelations } from './model-relations';
 import { type NameSite, writeNamedEntry } from './named-entries';
 import { type ForeignKeyResolutionContext, resolveForeignKey } from './resolve-foreign-key';
@@ -87,6 +87,43 @@ export function describeFields(
   };
 }
 
+function resolvedForeignKeys(
+  model: ModelNode,
+  context: ForeignKeyResolutionContext,
+): readonly ForeignKeyAuthoringInput[] {
+  return (model.foreignKeys ?? []).map((fk) =>
+    resolveForeignKey(
+      fk,
+      {
+        namespaceId: modelNamespaceId(model, context.defaultNamespaceId),
+        tableName: model.tableName,
+        owner: { kind: 'model', modelName: model.modelName },
+      },
+      context,
+    ),
+  );
+}
+
+/** For a single-table variant, the foreign keys of the model that owns its table: a definition may list a key on the variant's columns there. */
+function foreignKeysOfTableOwner(
+  model: ModelNode,
+  context: ForeignKeyResolutionContext,
+): readonly ForeignKeyAuthoringInput[] {
+  if (model.sharesBaseTable !== true) return [];
+  const namespaceId = modelNamespaceId(model, context.defaultNamespaceId);
+  for (const candidate of context.modelsByCoordinate.values()) {
+    if (
+      !isViewNode(candidate) &&
+      candidate.sharesBaseTable !== true &&
+      candidate.tableName === model.tableName &&
+      modelNamespaceId(candidate, context.defaultNamespaceId) === namespaceId
+    ) {
+      return resolvedForeignKeys(candidate, context);
+    }
+  }
+  return [];
+}
+
 /**
  * Converts one model into the storage it implies and its domain model. Other models are read only to resolve the references this one makes to them.
  */
@@ -116,17 +153,7 @@ export function describeModel(
         ];
   });
 
-  const foreignKeys = (model.foreignKeys ?? []).map((fk) =>
-    resolveForeignKey(
-      fk,
-      {
-        namespaceId,
-        tableName: model.tableName,
-        owner: { kind: 'model', modelName: model.modelName },
-      },
-      context,
-    ),
-  );
+  const foreignKeys = resolvedForeignKeys(model, context);
   const storage = describeModelStorage(model, namespaceId, foreignKeys, context.defaultNamespaceId);
 
   return {
@@ -137,7 +164,12 @@ export function describeModel(
       model: {
         storage: { table: tableName, namespaceId, fields: storageFields },
         fields: domainFields,
-        relations: lowerRelations(model, columnToField, foreignKeys, context),
+        relations: lowerRelations(
+          model,
+          columnToField,
+          [...foreignKeys, ...foreignKeysOfTableOwner(model, context)],
+          context,
+        ),
         ...ifDefined('discriminator', model.discriminator),
         ...ifDefined('variants', model.variants),
         ...ifDefined('base', model.base),

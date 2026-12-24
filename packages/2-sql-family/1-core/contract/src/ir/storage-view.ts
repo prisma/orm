@@ -6,7 +6,7 @@ import { StorageColumn, type StorageColumnInput } from './storage-column';
 /** The control policies of a view. Prisma never creates or changes a view, so it is never `managed` or `tolerated`. */
 export type ViewControlPolicy = NonExhaustive<'external' | 'observed'>;
 
-/** Columns whose values together identify a row of a view. It is the author's statement: no database records a unique key for a view. */
+/** Columns whose values together identify a row of a view. It is the author's statement, which Prisma doesn't compare with the database. */
 export interface ViewUniqueKey {
   readonly columns: readonly string[];
 }

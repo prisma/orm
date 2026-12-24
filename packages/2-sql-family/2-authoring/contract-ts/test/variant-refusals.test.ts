@@ -798,7 +798,7 @@ describe('an optional relation of a variant over a required field', () => {
     references: { model: 'User', table: 'users', columns: ['id'] },
     constraint,
   });
-  const sharingWith = (constraint: boolean) => [
+  const sharingWith = (constraint: boolean): readonly ModelNode[] => [
     user,
     task([field('owner_id', 'pg/int4@1', { nullable: true })]),
     {
@@ -807,6 +807,15 @@ describe('an optional relation of a variant over a required field', () => {
       foreignKeys: [keyToUser('owner_id', constraint)],
     },
   ];
+  const sharingWithKeyOnBase = (constraint: boolean) => {
+    const [, base, variant] = sharingWith(constraint);
+    const { foreignKeys: _, ...withoutKey } = variant ?? sharing('Bug', []);
+    return [
+      user,
+      { ...(base ?? task()), foreignKeys: [keyToUser('owner_id', constraint)] },
+      withoutKey,
+    ];
+  };
   const ownTableWith = (constraint: boolean) => {
     const variant = linked([field('owner_id')]);
     return [
@@ -822,6 +831,7 @@ describe('an optional relation of a variant over a required field', () => {
 
   it.each([
     ['shares the table of its base', sharingWith(true), 'Bug'],
+    ['shares the table of its base, which lists the key', sharingWithKeyOnBase(true), 'Bug'],
     ['has a table of its own', ownTableWith(true), 'Feature'],
   ])('is refused with a foreign key when the variant %s', (_, models, modelName) => {
     expect(() => build(definitionOf(models))).toThrow(
@@ -846,6 +856,7 @@ describe('an optional relation of a variant over a required field', () => {
 
   it.each([
     ['shares the table of its base', sharingWith(false)],
+    ['shares the table of its base, which lists the key', sharingWithKeyOnBase(false)],
     ['has a table of its own', ownTableWith(false)],
   ])('is accepted without a foreign key when the variant %s', (_, models) => {
     expect(() => build(definitionOf(models))).not.toThrow();

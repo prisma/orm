@@ -207,7 +207,7 @@ A `migration.json` and a ref file have one version, so there is nothing to choos
 | Version | Content |
 | --- | --- |
 | 1 | The contract as the first stable release wrote it |
-| 2 | Version 1, and the content listed here. A feature that adds content to version 2 adds it to this list. In a SQL contract: a database view and a model read from it, and an optional to-one relation over required fields that has no foreign key ([ADR 360](ADR%20360%20-%20A%20database%20view%20is%20an%20entity%20of%20the%20SQL%20family%20that%20Prisma%20verifies%20and%20never%20changes.md)) |
+| 2 | Version 1, and the content listed here. A feature that adds content to version 2 adds it to this list. In a SQL contract: a database view and a model read from it, and an optional many-to-one relation over required fields, without a foreign key, between two of its own models ([ADR 360](ADR%20360%20-%20A%20database%20view%20is%20an%20entity%20of%20the%20SQL%20family%20that%20Prisma%20verifies%20and%20never%20changes.md)) |
 
 A SQL contract is written as version 2 only when it has content that version 2 added. A database view is such content, so the SQL family has this entry in its list of new content (`formatVersionContent`, see "How the code is arranged"):
 

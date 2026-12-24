@@ -277,13 +277,22 @@ describe('what a table may not do with a view', () => {
     expect(table?.indexes.map((index) => index.columns)).toEqual([['stock_id']]);
   });
 
-  it('refuses a foreign key that names the view by its table name, without a model', () => {
-    const byTable = movement({
-      foreignKeys: [
-        { columns: ['stock_id'], references: { table: 'stock_metadata', columns: ['stock_id'] } },
-      ],
-    });
-    expect(() => withView({}, {}, [stock, byTable])).toThrow(
+  it('treats a foreign key that names the view by its table name, without a model, the same', () => {
+    const byTable = (constraint: boolean) =>
+      movement({
+        foreignKeys: [
+          {
+            columns: ['stock_id'],
+            references: { table: 'stock_metadata', columns: ['stock_id'] },
+            constraint,
+          },
+        ],
+      });
+    const contract = withView({}, {}, [stock, byTable(false)]);
+    const table = contract.storage.namespaces['public']?.entries.table?.['movement'];
+    expect(table?.foreignKeys).toEqual([]);
+    expect(table?.indexes.map((index) => index.columns)).toEqual([['stock_id']]);
+    expect(() => withView({}, {}, [stock, byTable(true)])).toThrow(
       invalid('CONTRACT.FOREIGN_KEY_INVALID', 'which is read from view "stock_metadata"'),
     );
   });

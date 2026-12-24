@@ -3,7 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-05-20
 
-> **Note:** the SQL family has since gained a second built-in kind, `view`, for a model that is read from a database view ([ADR 360](ADR%20360%20-%20A%20database%20view%20is%20an%20entity%20of%20the%20SQL%20family%20that%20Prisma%20verifies%20and%20never%20changes.md)). It is built in, not contributed, because a view is what a model is read from.
+> **Note:** the SQL family has since gained another built-in kind, `view`, for a model that is read from a database view ([ADR 360](ADR%20360%20-%20A%20database%20view%20is%20an%20entity%20of%20the%20SQL%20family%20that%20Prisma%20verifies%20and%20never%20changes.md)). It is built in, not contributed, because a view is what a model is read from.
 
 > **Note:** value objects have since moved out of the domain plane. They are storage entities, at `storage.namespaces.<ns>.entries.valueObject`, and a domain field refers to one by coordinate ([ADR 309](ADR%20309%20-%20Value%20objects%20are%20storage%20entities%2C%20and%20a%20discriminator%20column%20names%20a%20value%20set.md)). The domain `valueObjects` key shown below no longer exists.
 

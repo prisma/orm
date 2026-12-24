@@ -11,8 +11,8 @@ Spec: [spec.md](spec.md). Coordinator: isabella-33.
 | 0 | Type-checking trial, thrown away | – | Done, within the limit |
 | 1 | Contract format version 2 | – | Merged, #31638 |
 | 2a | The stored view | 0, 1 | In progress |
-| 2b | The client reads a view | 2a | Not started |
-| 3a | PostgreSQL verifies a view | 2a | Not started |
+| 2b | The client reads a view | 2a | In progress |
+| 3a | PostgreSQL verifies a view | 2a | In progress |
 | 3b | PostgreSQL plans around a view | 3a | Not started |
 | 3c | TypeScript declares a view | 2b, 3b | Not started |
 | 4 | `@@view` in a Prisma 8 schema, and `contract print` | 3c | Not started |
@@ -63,6 +63,8 @@ Looking up a model's columns in a table or a view changes conditional types that
 
 From the trial: `pnpm type-perf` passes without raising the budget of `orm/renameProject`, by making that query's types cheaper. Only a person may raise a budget, so if it can't be done, the coordinating session hears of it with the numbers. The write methods are also hidden inside a `fragment()` body and on `this` in a custom collection class. A model name that is a table in one namespace and a view in another resolves to both. The error for a nested write names the view.
 
+From the review of 2a: the startup checks and the codec registry in `5-runtime/src/sql-context.ts` and `codecs/validation.ts` walk only tables (criterion 11).
+
 **Criteria.** 2 and 3 on a view the test creates with SQL, 11, 14, and the missing related row in 10.
 
 ## 3a. PostgreSQL verifies a view
@@ -72,6 +74,8 @@ From the trial: `pnpm type-perf` passes without raising the budget of `orm/renam
 **Work.** Introspection from `pg_catalog`, because `information_schema.columns` leaves out materialized views; comparison, with parameters only where stated; one text for a type mismatch that gives the database's type and the edit in each schema language, because the verifier can't know which one the contract came from.
 
 **Watch.** Verification and planning build their trees with the same code, and the planner throws on a node it doesn't know, so this slice leaves views out of the plan diff until 3b. `pruneTableLessNamespaces` removes a schema without tables, so views in a schema of their own would never be checked. Such a schema must be compared without counting as Prisma's to clean up.
+
+Remove the sentence in "1. Data Contract.md" that PostgreSQL accepts a view without verifying it.
 
 **Criteria.** 4.
 
@@ -91,6 +95,10 @@ From the trial: `pnpm type-perf` passes without raising the budget of `orm/renam
 
 **Work.** The builder and its inferred types, which are a second implementation beside the emitter's; `hasMany` and `hasOne` on a view, which look for a field called `id` today (`contract-ts/src/contract-lowering.ts:371-386`); the docs on declaring a view, which also say that `contract infer` doesn't write views yet, and on migrations, the `prisma-8` skill, and upgrade notes. The fixtures of 2a change their source to this, and their output must stay the same.
 
+The TypeScript project in the stored samples, which 2a adds for optional relations, gets a view.
+
+The builder pairs a many-to-many relation's junction columns with the columns of a view's unique key by position, in the order the author wrote them. The inferred types follow that order too.
+
 **Criteria.** 10 in TypeScript, and 14 again on a large contract that isn't emitted.
 
 ## 4. `@@view` in a Prisma 8 schema, and `contract print`
@@ -98,6 +106,8 @@ From the trial: `pnpm type-perf` passes without raising the budget of `orm/renam
 **Outcome.** The same in PSL. A `view` block in a Prisma 8 schema gives an error that shows the `@@view` form, unless a pack claims the keyword.
 
 **Work.** `@@view` as a family attribute beside `@@control`; the allow-list; relations without a foreign key and with the author's nullability; printing; the language server's completion and documentation of the attribute; the skill's contract reference, tried by a fresh agent.
+
+The stored form sorts a view's unique keys and the columns within each, and the builder pairs a many-to-many relation with the key by position. So what `contract print` writes must not rely on the stored order, or the relation joins the wrong columns without an error. A test prints and emits again such a relation to a view with a compound key.
 
 **Criteria.** 10 in PSL.
 
@@ -114,6 +124,8 @@ From the trial: `pnpm type-perf` passes without raising the budget of `orm/renam
 **Outcome.** The same reading, verification and planning. MySQL's planner has no step left to fill in at all yet, so 6b builds that. A plain `String` on a MySQL view arrives with length 191 from its type constructor and has to ask for the real length, in TypeScript and PSL. Its DDL commits as it runs, so the state after a failed migration needs a test.
 
 **The error codes.** Two refusals go away in this project: `PSL.PRISMA7_RELATION_MODE_UNSUPPORTED` in slice 5, and `PSL.PRISMA7_VIEW_UNSUPPORTED` in the last of 5, 6a and 6b to merge. For each, that slice checks whether every input that raised the code in 8.0.1 is now accepted. If some are still refused, the code stays for them. If none are, the slice proves it, removes the code and records it in `packages/9-public/removed-error-codes.json`, starts its entry in the error reference with "Retired.", and adds a line for the release notes to TML-4382. The first slice to do so also adds this case to "Public API Compatibility" and ADR 239: a code may go when every input that raised it in the last release is now accepted, and no other code is raised for it.
+
+From the review of 2a: the `SqliteDatabase` and `MysqlDatabase` classes turn only tables into class instances, and MySQL's filling of type parameters turns a `StorageView` into a plain object. Both must construct views once the refusal goes.
 
 **Criteria.** 13, 6 and 7 on each database.
 

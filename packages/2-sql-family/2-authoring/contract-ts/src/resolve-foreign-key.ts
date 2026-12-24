@@ -95,18 +95,20 @@ export function resolveForeignKey(
             candidate.viewName === references.table &&
             modelNamespaceId(candidate, context.defaultNamespaceId) === namespaceId,
         );
-      if (view !== undefined) refuseReferenceToView(sourceTable.owner, view);
-      throw contractError(
-        'CONTRACT.TABLE_UNKNOWN',
-        `Foreign key on ${referenceOwnerSubject(sourceTable.owner)} references table "${references.table}"${inNamespace(namespaceId)}, which no model or table node declares. Declare the table with a model or a table node, or correct the name.`,
-        {
-          meta: {
-            ...referenceOwnerMeta(sourceTable.owner),
-            referencedTable: references.table,
-            namespaceId,
+      if (view === undefined) {
+        throw contractError(
+          'CONTRACT.TABLE_UNKNOWN',
+          `Foreign key on ${referenceOwnerSubject(sourceTable.owner)} references table "${references.table}"${inNamespace(namespaceId)}, which no model or table node declares. Declare the table with a model or a table node, or correct the name.`,
+          {
+            meta: {
+              ...referenceOwnerMeta(sourceTable.owner),
+              referencedTable: references.table,
+              namespaceId,
+            },
           },
-        },
-      );
+        );
+      }
+      if (options.constraint) refuseReferenceToView(sourceTable.owner, view);
     }
     return {
       source,
