@@ -61,5 +61,41 @@
     "lastRelease": "8.0.1",
     "fingerprint": "ea8a50e761cc6dfa",
     "reason": "It returns `BuildRefusal`, an open set, which gains nine kinds for the refusals of a model that is not stored in one place; code that switches over it already needs a default branch."
+  },
+  {
+    "path": "./contract",
+    "export": "SameKindOfDocument",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It told the root models of a collection validator apart by position, which changes when a model is renamed. Use `pairValidators`, which pairs the shapes of two validators by what they say. See upgrade-instructions/pending/mongo-validator-pairing."
+  },
+  {
+    "path": "./contract",
+    "export": "ValidatorDocumentShape",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "c5bcc7e73fd51c13",
+    "reason": "A `ValidatorDocumentShape` no longer has `key` and `rootIndex`, which held the position of a root model in a validator, and its `root` is now the root model's shape. Use `pairValidators` to find the same documents in another validator. See upgrade-instructions/pending/mongo-validator-pairing."
+  },
+  {
+    "path": "./contract",
+    "export": "sameKindOfDocumentIn",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It told the root models of a collection validator apart by position, which changes when a model is renamed. Use `pairValidators`, which pairs the shapes of two validators by what they say. See upgrade-instructions/pending/mongo-validator-pairing."
+  },
+  {
+    "path": "./contract",
+    "export": "validatorDocumentShapesOf",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "b16251e5e63c6db2",
+    "reason": "A `ValidatorDocumentShape` no longer has `key` and `rootIndex`, which held the position of a root model in a validator, and its `root` is now the root model's shape. Use `pairValidators` to find the same documents in another validator. See upgrade-instructions/pending/mongo-validator-pairing."
   }
 ]

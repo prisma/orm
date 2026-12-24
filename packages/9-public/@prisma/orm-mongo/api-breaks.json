@@ -1,1 +1,38 @@
-[]
+[
+  {
+    "path": "./contract-types",
+    "export": "SameKindOfDocument",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It told the root models of a collection validator apart by position, which changes when a model is renamed. Use `pairValidators`, which pairs the shapes of two validators by what they say. See upgrade-instructions/pending/mongo-validator-pairing."
+  },
+  {
+    "path": "./contract-types",
+    "export": "sameKindOfDocumentIn",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It told the root models of a collection validator apart by position, which changes when a model is renamed. Use `pairValidators`, which pairs the shapes of two validators by what they say. See upgrade-instructions/pending/mongo-validator-pairing."
+  },
+  {
+    "path": "./family-contract",
+    "export": "SameKindOfDocument",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It told the root models of a collection validator apart by position, which changes when a model is renamed. Use `pairValidators`, which pairs the shapes of two validators by what they say. See upgrade-instructions/pending/mongo-validator-pairing."
+  },
+  {
+    "path": "./family-contract",
+    "export": "sameKindOfDocumentIn",
+    "test": "exists",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It told the root models of a collection validator apart by position, which changes when a model is renamed. Use `pairValidators`, which pairs the shapes of two validators by what they say. See upgrade-instructions/pending/mongo-validator-pairing."
+  }
+]

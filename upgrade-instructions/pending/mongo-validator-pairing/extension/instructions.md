@@ -2,7 +2,7 @@
 changes:
   - id: mongo-validator-pairing
     summary: |
-      `@prisma/orm-family-mongo/contract` no longer exports `sameKindOfDocumentIn` and `SameKindOfDocument`, and a `ValidatorDocumentShape` no longer has `key` and `rootIndex`; its `root` is now the root model's shape. They told the root models of a collection validator apart by position, which changes when a model is renamed. Use `pairValidators(before, after)`, which pairs the shapes of two validators by what they say.
+      `@prisma/orm-family-mongo/contract`, and `@prisma/orm-mongo/family-contract` and `@prisma/orm-mongo/contract-types`, which pass its names on, no longer export `sameKindOfDocumentIn` and `SameKindOfDocument`, and a `ValidatorDocumentShape` no longer has `key` and `rootIndex`; its `root` is now the root model's shape. They told the root models of a collection validator apart by position, which changes when a model is renamed. Use `pairValidators(before, after)`, which pairs the shapes of two validators by what they say.
     detection:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
       matches:
