@@ -172,7 +172,7 @@ describe('stored fields that no field of a model maps', () => {
       } as const;
       expect(unmappedOf({ Item, Bare }, { Item: { legacy }, Bare: { title } })).toEqual({
         Item: ['legacy'],
-        Bare: ['title', 'legacy'],
+        Bare: ['legacy', 'title'],
       });
     });
 
