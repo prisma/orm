@@ -150,6 +150,37 @@ describe('diffMongoSchemas', () => {
       ]);
     });
 
+    it.each([
+      {
+        controlPolicy: 'managed' as const,
+        text: 'MongoDB is still building this index. The contract does not have it, so db update drops it, which ends the build.',
+      },
+      { controlPolicy: 'tolerated' as const, text: 'MongoDB is still building this index.' },
+    ])(
+      'says that an extra index of a $controlPolicy collection is still being built',
+      ({ controlPolicy, text }) => {
+        const unfinished = new MongoSchemaIndex({
+          name: 'email_1',
+          keys: [{ field: 'email', direction: 1 }],
+          building: true,
+        });
+        const result = diffMongoSchemas(
+          ir({ users: coll('users', { indexes: [unfinished] }) }),
+          ir({ users: coll('users') }),
+          true,
+          () => controlPolicy,
+        );
+
+        expect(result.failures).toEqual([
+          {
+            path: ['users', 'index:email_1'],
+            actual: unfinished,
+            explanation: { text, cause: 'differs' },
+          },
+        ]);
+      },
+    );
+
     it('warns on extra index in non-strict mode', () => {
       const live = ir({
         users: coll('users', { indexes: [idx([{ field: 'email', direction: 1 }])] }),

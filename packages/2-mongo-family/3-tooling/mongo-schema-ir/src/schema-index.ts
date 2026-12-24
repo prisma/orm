@@ -25,7 +25,7 @@ export class MongoSchemaIndex extends MongoSchemaIRNode {
   readonly id: string;
   readonly name: string;
   readonly keys: ReadonlyArray<MongoIndexKey>;
-  /** True while MongoDB is still building the index, which can still fail. Absent when the build has ended, and always on a standalone server, which does not report it. */
+  /** True while MongoDB is still building the index, which can still fail. Absent when the build has ended. */
   readonly building?: boolean | undefined;
   readonly unique: boolean;
   readonly sparse?: boolean | undefined;

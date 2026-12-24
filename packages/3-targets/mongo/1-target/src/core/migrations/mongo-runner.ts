@@ -571,13 +571,17 @@ const ID_INDEX_NAME = '_id_';
 function idIndexRefusal(
   op: MongoMigrationPlanOperation,
   create: CreateIndexCommand,
+  before: Ran,
   migration: MigrationOfOperation,
 ): MongoMigrationRunnerResult {
   const removed = thenEmit('Remove this index from the contract source');
   const wayOut = {
-    appMigration: `${removed}; then delete this migration and plan again.`,
+    appMigration: rerunText(
+      `${removed}; then delete this migration, plan again and run the command again`,
+      before,
+    ),
     extensionMigration: `${EXTENSION_MIGRATION_TEXT}.`,
-    contract: `${removed}; then run the command again.`,
+    contract: rerunText(`${removed}; then run the command again`, before),
   }[sourceOf(migration)];
   return runnerFailure(
     'MIGRATION.PRECHECK_FAILED',
@@ -590,7 +594,7 @@ function idIndexRefusal(
 }
 
 /**
- * The failure when a createIndex's before-check finds the same index under another name: that name, and how to keep the index. `inContract` says that the contract the run leads to has the index under that name, as when a later operation of the run renames it.
+ * The failure when a createIndex's before-check finds the same index under another name: that name, and how to keep the index. `inContract` says that the contract the run leads to already has an index of that name on the collection, as when a later operation of the run drops the index and creates it again under that name.
  */
 function indexUnderOtherNameRefusal(
   op: MongoMigrationPlanOperation,
@@ -614,7 +618,7 @@ function indexUnderOtherNameRefusal(
       before,
     );
   const wayOut = inContract
-    ? `The contract already gives the index the name ${found}, so leave the contract as it is. ${drop('Drop')}`
+    ? `The contract already has an index named ${found} on this collection, so leave the contract as it is. ${drop('Drop')}`
     : `${keep} ${drop(source === 'extensionMigration' ? 'Drop' : 'Otherwise drop')}`;
   return runnerFailure(
     'MIGRATION.PRECHECK_FAILED',
@@ -1660,6 +1664,39 @@ function checksListedIndex(operation: MongoMigrationPlanOperation, collection: s
   );
 }
 
+function isUnauthorizedError(error: unknown): error is object {
+  return (
+    typeof error === 'object' && error !== null && Reflect.get(error, 'code') === MONGO_UNAUTHORIZED
+  );
+}
+
+/** The failure when the database user may not create indexes, which a run needs also for an index that exists. */
+function createIndexUnauthorizedFailure(
+  op: MongoMigrationPlanOperation,
+  command: CreateIndexCommand,
+  error: object,
+  before: Ran,
+): MongoMigrationRunnerResult {
+  const index = command.name ?? defaultMongoIndexName(command.keys);
+  const named = /not authorized on (\S+) to execute/.exec(
+    String(Reflect.get(error, 'message')),
+  )?.[1];
+  const database = named === undefined ? 'the database' : `database ${named}`;
+  return runnerFailure(
+    'MIGRATION.EXECUTION_FAILED',
+    `Operation ${op.id} failed: the database user may not create index ${index} on collection ${command.collection}`,
+    {
+      why: `The user lacks the createIndex right on ${database}. A run needs it also for an index that already exists: MongoDB may still be building that index, and sending createIndexes again is how the run waits for the build. The built-in role readWrite includes the right; add it to a custom role. ${rerunText('Then run the command again', before)}`,
+      meta: {
+        operationId: op.id,
+        mongoCode: MONGO_UNAUTHORIZED,
+        index,
+        collection: command.collection,
+      },
+    },
+  );
+}
+
 /** The server's refusal of an index because it holds one with that name or those keys that it calls different. */
 function isIndexConflictError(error: unknown): boolean {
   const code = typeof error === 'object' && error !== null ? Reflect.get(error, 'code') : undefined;
@@ -2303,9 +2340,11 @@ export class MongoMigrationRunner {
             return undefined;
           } catch (error) {
             if (!refusedByServer(error)) progress.inFlightMayHaveWritten = true;
-            if (!(command instanceof CreateIndexCommand) || !isDuplicateKeyError(error)) {
-              throw error;
+            if (!(command instanceof CreateIndexCommand)) throw error;
+            if (isUnauthorizedError(error)) {
+              return createIndexUnauthorizedFailure(operation, command, error, ran(operationIndex));
             }
+            if (!isDuplicateKeyError(error)) throw error;
             const inPlace = await this.collectionInPlace(command.collection);
             return indexBuildFailure(
               operation,
@@ -2557,7 +2596,7 @@ export class MongoMigrationRunner {
     ) {
       return undefined;
     }
-    if (found === ID_INDEX_NAME) return idIndexRefusal(operation, create, migration);
+    if (found === ID_INDEX_NAME) return idIndexRefusal(operation, create, before, migration);
     const inContract =
       contractToMongoSchemaIR(contract)
         .collection(create.collection)

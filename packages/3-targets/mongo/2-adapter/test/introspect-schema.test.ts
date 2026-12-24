@@ -280,29 +280,38 @@ describe('introspectSchema', () => {
   describe('defensive parsing paths (synthesized inputs)', () => {
     type IndexDoc = Record<string, unknown>;
     type CollectionInfo = Record<string, unknown>;
+    interface ShardStatistics {
+      readonly building?: readonly string[];
+      readonly finished?: readonly string[];
+    }
 
     function makeDb(
       collections: ReadonlyArray<{
         readonly info: CollectionInfo;
         readonly indexes: readonly IndexDoc[];
-        /** The answer with `includeBuildUUIDs`, when it differs from `indexes`. */
-        readonly marked?: readonly IndexDoc[] | Error;
+        /** What each shard's statistics say; one that has built every index when not given. */
+        readonly shards?: readonly ShardStatistics[] | Error;
       }>,
     ): Db {
       const named = (name: string) => collections.find((c) => c.info['name'] === name);
+      const statisticsOf = (name: string) => {
+        const collection = named(name);
+        const shards = collection?.shards;
+        if (shards instanceof Error) throw shards;
+        const finished = collection?.indexes.map((index) => String(index['name'])) ?? [];
+        return (shards ?? [{ finished }]).map(({ building = [], finished = [] }) => ({
+          indexBuilds: building,
+          indexSizes: Object.fromEntries([...building, ...finished].map((index) => [index, 4096])),
+        }));
+      };
       const fake = {
+        databaseName: 'shop',
         listCollections: () => ({
           toArray: async () => collections.map((c) => c.info),
         }),
         collection: (name: string) => ({
           listIndexes: () => ({ toArray: async () => named(name)?.indexes ?? [] }),
-        }),
-        runCursorCommand: ({ listIndexes }: { readonly listIndexes: string }) => ({
-          toArray: async () => {
-            const marked = named(listIndexes)?.marked;
-            if (marked instanceof Error) throw marked;
-            return marked ?? named(listIndexes)?.indexes ?? [];
-          },
+          aggregate: () => ({ toArray: async () => statisticsOf(name) }),
         }),
       };
       return fake as unknown as Db;
@@ -316,62 +325,78 @@ describe('introspectSchema', () => {
       expect(isDefaultIdIndex({ key: { _id: 1 } })).toBe(true);
     });
 
-    it.each([
-      {
-        answer: 'marks it with its buildUUID',
-        unfinished: [{ buildUUID: 'uuid', spec: { name: 'new', key: { a: 1 } } }],
-      },
-      { answer: 'leaves it out, as MongoDB 8.0 does for a time-series collection', unfinished: [] },
-    ])('takes an index as still being built when the server $answer', async ({ unfinished }) => {
-      const ready = { name: 'ready', key: { b: 1 } };
+    describe('an index whose build has not ended', () => {
+      const introspected = async (shards: readonly ShardStatistics[] | Error) => {
+        const ir = await introspectSchema(
+          makeDb([
+            {
+              info: { name: 'users' },
+              indexes: [
+                { name: '_id_', key: { _id: 1 } },
+                { name: 'ready', key: { a: 1 } },
+                { name: 'new', key: { b: 1 } },
+              ],
+              shards,
+            },
+          ]),
+        );
+        return ir.collection('users')?.indexes.map(({ name, building }) => ({ name, building }));
+      };
+      const finished = ['_id_', 'ready', 'new'];
+      const unfinished = [
+        { name: 'ready', building: undefined },
+        { name: 'new', building: true },
+      ];
+
+      it('is marked when one of several shards is still building it', async () => {
+        expect(
+          await introspected([{ finished }, { building: ['new'], finished: ['_id_', 'ready'] }]),
+        ).toEqual(unfinished);
+      });
+
+      it('is marked when its build failed after the list of indexes was read, so that the statistics no longer have it', async () => {
+        expect(await introspected([{ finished: ['_id_', 'ready'] }])).toEqual(unfinished);
+      });
+
+      it('is not marked when a shard has built it and another shard does not have it', async () => {
+        expect(await introspected([{ finished }, { finished: ['_id_', 'ready'] }])).toEqual([
+          { name: 'ready', building: undefined },
+          { name: 'new', building: undefined },
+        ]);
+      });
+
+      it('names the right the user lacks when the server refuses the statistics', async () => {
+        const cause = new MongoServerError({ ok: 0, code: 13, errmsg: 'not authorized on shop' });
+
+        await expect(introspected(cause)).rejects.toMatchObject({
+          code: 'CONTRACT.INDEX_BUILDS_READ_FAILED',
+          message: 'Could not read whether MongoDB is still building an index of collection users',
+          why: 'The database user lacks the collStats right on database shop. Prisma needs it to see whether an index is still being built: such an index is listed, but its build can still fail.',
+          fix: 'Give the user a role that includes collStats on database shop. The built-in roles read and readWrite include it; add it to a custom role.',
+          meta: { database: 'shop', collection: 'users', right: 'collStats' },
+          cause,
+        });
+      });
+
+      it('passes on any other error of the statistics', async () => {
+        const gone = new MongoServerError({ ok: 0, code: 26, errmsg: 'ns does not exist' });
+
+        await expect(introspected(gone)).rejects.toBe(gone);
+      });
+    });
+
+    it('reads no statistics of a collection that has only the index on _id', async () => {
       const ir = await introspectSchema(
         makeDb([
           {
-            info: { name: 'metrics' },
-            indexes: [ready, { name: 'new', key: { a: 1 } }],
-            marked: [ready, ...unfinished],
+            info: { name: 'logs' },
+            indexes: [{ name: '_id_', key: { _id: 1 } }],
+            shards: new Error('the statistics were read'),
           },
         ]),
       );
 
-      expect(
-        ir.collection('metrics')?.indexes.map(({ name, keys, building }) => ({
-          name,
-          keys,
-          building,
-        })),
-      ).toEqual([
-        { name: 'ready', keys: [{ field: 'b', direction: 1 }], building: undefined },
-        { name: 'new', keys: [{ field: 'a', direction: 1 }], building: true },
-      ]);
-    });
-
-    describe('when the server refuses the option that marks unfinished indexes', () => {
-      const introspect = (marked: Error) =>
-        introspectSchema(
-          makeDb([
-            {
-              info: { name: 'users' },
-              indexes: [{ name: 'email_1', key: { email: 1 } }],
-              marked,
-            },
-          ]),
-        );
-      const refusal = (code: number) => new MongoServerError({ ok: 0, code, errmsg: 'refused' });
-
-      it('takes every listed index as finished when it does not know the option', async () => {
-        const ir = await introspect(refusal(40415));
-
-        expect(
-          ir.collection('users')?.indexes.map(({ name, building }) => ({ name, building })),
-        ).toEqual([{ name: 'email_1', building: undefined }]);
-      });
-
-      it('passes on any other error', async () => {
-        const unauthorized = refusal(13);
-
-        await expect(introspect(unauthorized)).rejects.toBe(unauthorized);
-      });
+      expect(ir.collection('logs')?.indexes).toEqual([]);
     });
 
     it('treats a non-jsonSchema validator as no validator', async () => {

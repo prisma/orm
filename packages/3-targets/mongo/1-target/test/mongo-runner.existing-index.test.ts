@@ -6,7 +6,7 @@ import {
 } from '@internal/mongo-query-ast/control';
 import { MongoServerError } from 'mongodb';
 import { describe, expect, it } from 'vitest';
-import { createIndex, dropIndex } from '../src/core/migrations/migration-factories';
+import { createIndex, dataTransform, dropIndex } from '../src/core/migrations/migration-factories';
 import {
   ALL_POLICY,
   execute,
@@ -15,6 +15,7 @@ import {
   makeContract,
   makeHarness,
   makePlan,
+  makeRunPlan,
   synthEdges,
 } from './mongo-runner-harness';
 
@@ -96,10 +97,36 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
   });
 
   it('passes on any other error', async () => {
-    const refused = mongoError(13, 'Unauthorized');
+    const refused = mongoError(112, 'WriteConflict');
     const harness = harnessWithIndex({ ddlError: refused });
 
     await expect(execute(harness, [createEmailIndex])).rejects.toBe(refused);
+  });
+
+  it('names the right the user lacks, and why a run needs it for an index that exists', async () => {
+    const harness = harnessWithIndex({
+      ddlError: mongoError(
+        13,
+        'Unauthorized',
+        'not authorized on shop to execute command { createIndexes: "users" }',
+      ),
+    });
+
+    const result = await execute(harness, [createEmailIndex]);
+
+    expect(failureFields(result.assertNotOk())).toEqual({
+      code: 'MIGRATION.EXECUTION_FAILED',
+      message:
+        'Operation index.users.create(email_1) failed: the database user may not create index email_1 on collection users',
+      why: 'The user lacks the createIndex right on database shop. A run needs it also for an index that already exists: MongoDB may still be building that index, and sending createIndexes again is how the run waits for the build. The built-in role readWrite includes the right; add it to a custom role. Then run the command again; operations that already ran are skipped. The failed apply changed nothing.',
+      meta: {
+        operationId: 'index.users.create(email_1)',
+        mongoCode: 13,
+        index: 'email_1',
+        collection: 'users',
+        databaseUnchanged: true,
+      },
+    });
   });
 });
 
@@ -115,7 +142,7 @@ describe('MongoMigrationRunner, a createIndex on only _id', () => {
     {
       source: 'an application migration',
       directory: { dirName: '20261224T0000_id' },
-      why: `${always} ${remove} delete this migration and plan again. ${unchanged}`,
+      why: `${always} ${remove} delete this migration, plan again and run the command again; operations that already ran are skipped. ${unchanged}`,
     },
     {
       source: "an extension's migration",
@@ -125,7 +152,7 @@ describe('MongoMigrationRunner, a createIndex on only _id', () => {
     {
       source: 'db update',
       directory: undefined,
-      why: `${always} ${remove} run the command again. ${unchanged}`,
+      why: `${always} ${remove} run the command again; operations that already ran are skipped. ${unchanged}`,
     },
   ])('says that MongoDB makes that index itself, for $source', async ({ directory, why }) => {
     const harness = makeHarness();
@@ -145,6 +172,18 @@ describe('MongoMigrationRunner, a createIndex on only _id', () => {
         databaseUnchanged: true,
       },
     });
+  });
+
+  it('says that an operation with no check, which ran before it, runs again', async () => {
+    const harness = makeHarness();
+    harness.inspectionExecutor.indexes = [{ name: '_id_', key: { _id: 1 } }];
+    const copy = dataTransform('copy', { run: () => makeRunPlan() });
+
+    const result = await execute(harness, [copy, createIdIndex]);
+
+    expect(result.assertNotOk().why).toContain(
+      `${remove} run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again.`,
+    );
   });
 });
 
@@ -233,7 +272,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
     });
 
     expect(result.assertNotOk().why).toBe(
-      `${cannotHoldBoth} The contract already gives the index the name users_email, so leave the contract as it is. D${drop.slice(1)}`,
+      `${cannotHoldBoth} The contract already has an index named users_email on this collection, so leave the contract as it is. D${drop.slice(1)}`,
     );
   });
 

@@ -66,14 +66,14 @@ async function startStandalone(): Promise<Server> {
 }
 
 describe.each([
-  { topology: 'a replica set', start: startReplicaSet, marksUnfinished: true },
-  { topology: 'a standalone server', start: startStandalone, marksUnfinished: false },
+  { topology: 'a replica set', start: startReplicaSet },
+  { topology: 'a standalone server', start: startStandalone },
 ])(
   'an index MongoDB is still building, on $topology',
   {
     timeout: timeouts.spinUpMongoMemoryServer,
   },
-  ({ start, marksUnfinished }) => {
+  ({ start }) => {
     let server: Server;
     let client: MongoClient;
     let db: Db;
@@ -247,7 +247,7 @@ describe.each([
       });
     });
 
-    it('is marked in the introspected schema only where the server reports it', async () => {
+    it('is marked in the introspected schema', async () => {
       await leaveBuildRunning(['a', 'b']);
 
       const schema = await introspectSchema(db);
@@ -256,78 +256,72 @@ describe.each([
         schema.collection('posts')?.indexes.map(({ name, building }) => ({ name, building })),
       ).toEqual([
         { name: 'slug_1', building: undefined },
-        { name: 'slug_unique', building: marksUnfinished ? true : undefined },
+        { name: 'slug_unique', building: true },
       ]);
     });
 
-    it.runIf(marksUnfinished)(
-      'is marked on a time-series collection, and planned as a drop when the contract lacks it',
-      async () => {
-        const timeseries = { timeField: 'at', metaField: 'meta' };
-        const metrics = await db.createCollection('metrics', { timeseries });
-        await metrics.insertOne({ at: new Date(), meta: { host: 'a' } });
-        await holdBuilds('alwaysOn');
-        const ended = metrics.createIndex({ 'meta.host': 1 }, { name: 'by_host' }).catch(() => {});
-        await until(async () =>
-          (await metrics.listIndexes().toArray()).some(({ name }) => name === 'by_host'),
-        );
+    it('is marked on a time-series collection, and planned as a drop when the contract lacks it', async () => {
+      const timeseries = { timeField: 'at', metaField: 'meta' };
+      const metrics = await db.createCollection('metrics', { timeseries });
+      await metrics.insertOne({ at: new Date(), meta: { host: 'a' } });
+      await holdBuilds('alwaysOn');
+      const ended = metrics.createIndex({ 'meta.host': 1 }, { name: 'by_host' }).catch(() => {});
+      await until(async () =>
+        (await metrics.listIndexes().toArray()).some(({ name }) => name === 'by_host'),
+      );
 
-        const schema = await introspectSchema(db);
-        const operations = planned(
-          contractWith([], { metrics: { options: { timeseries } } }),
-          schema,
-        );
-        await holdBuilds('off');
-        await ended;
-        await metrics.drop();
+      const schema = await introspectSchema(db);
+      const operations = planned(
+        contractWith([], { metrics: { options: { timeseries } } }),
+        schema,
+      );
+      await holdBuilds('off');
+      await ended;
+      await metrics.drop();
 
-        expect({
-          building: schema
-            .collection('metrics')
-            ?.indexes.filter(({ building }) => building)
-            .map(({ name }) => name),
-          plansDrop: operations.some(({ id }) => id === 'index.metrics.drop(by_host)'),
-        }).toEqual({ building: ['by_host'], plansDrop: true });
-      },
-    );
+      expect({
+        building: schema
+          .collection('metrics')
+          ?.indexes.filter(({ building }) => building)
+          .map(({ name }) => name),
+        plansDrop: operations.some(({ id }) => id === 'index.metrics.drop(by_host)'),
+      }).toEqual({ building: ['by_host'], plansDrop: true });
+    });
 
-    it.runIf(marksUnfinished)(
-      'fails a schema check, and is planned as a create that waits for the build',
-      async () => {
-        await leaveBuildRunning(['a', 'b']);
-        const contract = contractWith([{ name: 'slug_1', keys: slug }, newContractIndex]);
-        const schema = await introspectSchema(db);
-        const verify = verifyMongoSchema({
-          contract,
-          schema,
-          strict: true,
-          frameworkComponents: [],
-        });
-        const operations = planned(contract, schema);
+    it('fails a schema check, and is planned as a create that waits for the build', async () => {
+      await leaveBuildRunning(['a', 'b']);
+      const contract = contractWith([{ name: 'slug_1', keys: slug }, newContractIndex]);
+      const schema = await introspectSchema(db);
+      const verify = verifyMongoSchema({
+        contract,
+        schema,
+        strict: true,
+        frameworkComponents: [],
+      });
+      const operations = planned(contract, schema);
 
-        const { waited, result } = await runDuringBuild(operations, contract);
+      const { waited, result } = await runDuringBuild(operations, contract);
 
-        expect({
-          issues: verify.schema.issues.map(({ path, explanation }) => ({ path, explanation })),
-          operations: operations.map(({ id }) => id),
-          waited,
-          ok: result.ok,
-        }).toEqual({
-          issues: [
-            {
-              path: ['posts', 'index:slug_unique'],
-              explanation: {
-                text: 'MongoDB is still building this index, and the build can still fail. Nothing has to change: run the command again when the build has ended.',
-                cause: 'differs',
-              },
+      expect({
+        issues: verify.schema.issues.map(({ path, explanation }) => ({ path, explanation })),
+        operations: operations.map(({ id }) => id),
+        waited,
+        ok: result.ok,
+      }).toEqual({
+        issues: [
+          {
+            path: ['posts', 'index:slug_unique'],
+            explanation: {
+              text: 'MongoDB is still building this index, and the build can still fail. Nothing has to change: run the command again when the build has ended.',
+              cause: 'differs',
             },
-          ],
-          operations: ['index.posts.create(slug_unique)'],
-          waited: true,
-          ok: true,
-        });
-      },
-    );
+          },
+        ],
+        operations: ['index.posts.create(slug_unique)'],
+        waited: true,
+        ok: true,
+      });
+    });
 
     it('is planned as a drop, which ends the build, when the contract does not have it', async () => {
       const { ended } = await leaveBuildRunning(['a', 'b']);

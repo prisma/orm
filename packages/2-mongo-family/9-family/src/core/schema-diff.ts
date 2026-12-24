@@ -129,6 +129,15 @@ const UNFINISHED_BUILD: NodeMismatchExplanation = {
   cause: 'differs',
 };
 
+/** Why an index the contract lacks is there: `db update` drops one only from a collection Prisma manages. */
+function unfinishedExtra(controlPolicy: ControlPolicy): NodeMismatchExplanation {
+  const drop =
+    controlPolicy === 'managed'
+      ? ' The contract does not have it, so db update drops it, which ends the build.'
+      : '';
+  return { text: `MongoDB is still building this index.${drop}`, cause: 'differs' };
+}
+
 function diffIndexes(
   collName: string,
   live: MongoSchemaCollection,
@@ -170,6 +179,10 @@ function diffIndexes(
         {
           path: [collName, `index:${idx.name}`],
           actual: idx,
+          ...ifDefined(
+            'explanation',
+            idx.building ? unfinishedExtra(collectionControlPolicy) : undefined,
+          ),
         },
         strict ? 'fail' : 'warn',
         failures,

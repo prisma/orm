@@ -53,7 +53,7 @@ const op: MongoMigrationPlanOperation = {
 };
 ```
 
-Every piece — `CreateIndexCommand`, `ListIndexesCommand`, `MongoFieldFilter`, `MongoAndExpr` — is a frozen AST node with plain-property fields. The runner runs the same three-phase loop for every operation, whatever its commands do: evaluate prechecks, dispatch execute commands, evaluate postchecks. There is one exception: before it skips an operation that already ran, it sends its `createIndex` steps again, as [An index that is still being built](#an-index-that-is-still-being-built) describes.
+Every piece — `CreateIndexCommand`, `ListIndexesCommand`, `MongoFieldFilter`, `MongoAndExpr` — is a frozen AST node with plain-property fields. The runner runs the same three-phase loop for every operation, whatever its commands do: evaluate prechecks, dispatch execute commands, evaluate postchecks. An operation whose postchecks already hold before the loop has run, and is skipped. There is one exception: before it skips an operation, it sends its `createIndex` steps again, as [An index that is still being built](#an-index-that-is-still-being-built) describes.
 
 ## Decision
 
@@ -138,49 +138,44 @@ Each operation of a migration is self-contained: its precheck, execute and postc
 
 ### An index that is still being built
 
-Say a run of `db migrate` creates a unique index on a large collection and is killed during the build. MongoDB goes on building without it. The build can still fail on repeated values, and MongoDB then removes the index. But `listIndexes` lists an index from the start of its build, so the postcheck of `createIndex` already holds. If the next run skipped the operation, it would sign the database for an index that may never exist. In a hand-written migration that creates the new index first, it would also go on to drop the index the new one replaces.
+Say a run of `db migrate` creates a unique index on a large collection and is killed during the build. MongoDB goes on building without it. The build can still fail on repeated values, and MongoDB then removes the index. But `listIndexes` lists an index from the start of its build, so the postcheck of `createIndex` already holds. If the next run skipped the operation, it would sign the database, that is, record that it matches the contract, for an index that may never exist. A hand-written migration can also create the new index before it drops the one it replaces (planned migrations drop first). That run would go on to the drop.
 
-So the runner treats `createIndex` steps as an exception to its generic loop. It evaluates an operation's postchecks before its prechecks, to see whether the operation already ran. When they hold, and one of them requires an index in the list of the collection, the runner sends the `createIndex` steps on that collection again before it skips the operation. It repeats no other step. A `createIndex` step is MongoDB's command `createIndexes`, and the server decides what it means:
+So the runner treats `createIndex` steps as an exception to its generic loop. Before anything else it evaluates an operation's postchecks, to see whether the operation already ran. When they hold, it would skip the operation. But a postcheck that reads `listIndexes` and expects an index to exist also holds during the build. So the runner first sends the operation's `createIndex` steps on that collection again, and no other step. In the grounding example, the postcheck finds `email_1` in the list, so its `CreateIndexCommand` is sent again. An operation whose only postcheck reads `listCollections` is skipped as it is.
+
+A `createIndex` step is MongoDB's command `createIndexes`, and the server decides what it means:
 
 - **The index is finished.** The command changes nothing.
-- **The index is being built.** The command waits for that build and succeeds with it. If the build fails, the server makes one more attempt for the caller that waits, and then returns the error. That stops the run, as it would stop a first run.
-- **The server calls the listed index a different one.** It answers with error 85, `IndexOptionsConflict`, or 86, `IndexKeySpecsConflict`. Example: someone hid `email_1` with `hideIndex`. The postcheck does not look at `hidden`, so it holds, and MongoDB refuses the same command without `hidden`. The runner then skips the operation, and does not learn whether the index is finished. The same goes for an index with its own `prepareUnique` or `storageEngine` option, or whose collation sets a field the migration does not write, such as `numericOrdering`.
+- **The index is still being built.** The command waits for that build and succeeds with it, on a sharded cluster for the build on every shard. If the build fails, the server builds the index a second time for the caller that waits, and returns an error if that fails too, so the error can take twice as long as a build. The run then stops as a first run would: the user repairs the data and runs the command again, which creates the index anew.
+- **The server has an index with that name or those keys, but with other options.** It answers with error 85, `IndexOptionsConflict`, or 86, `IndexKeySpecsConflict`. This happens although the postcheck holds, because the postcheck does not compare every option. Example: someone hid `email_1` with `hideIndex`. The runner skips the operation.
 
-An operation skipped this way does not count as executed, also when the run waited. The checks in `ops.json` are unchanged, so migrations written earlier are covered too.
+Error 85 or 86 leaves the runner without an answer whether the build has ended. The check of the whole schema after the run settles it, as the next section describes, so the run still does not sign for an unfinished index.
 
-- **Why the runner does not look first whether a build is running.** On a standalone server, one that is not part of a replica set, `listIndexes` cannot say so. The aggregation stages that can, `$indexStats` and `$currentOp`, need rights that a user who applies migrations may lack.
-- **Why the run waits and does not stop with a message.** A first run waits just as long, and the user could only wait and run the command again. A waiting run can be killed too: the build goes on.
-- **A user without the `createIndex` right.** When somebody else builds the indexes, the user who applies migrations may not have this right. The runner used to skip the index without a command. Now MongoDB refuses the command with `not authorized`, and the run stops. We accept that, because without the command the runner cannot know that the build has ended, and it would sign on a guess. The built-in role `readWrite` includes the right.
+An operation skipped this way is not counted among the executed operations the command reports, even when the run waited. The checks in `ops.json` are unchanged, so migrations written earlier are covered too.
+
+Choices and costs:
+
+- **The runner does not look first whether a build is running.** Sending the command is one step that both asks and waits, and nothing can change in between.
+- **The run waits and does not stop with a message.** A first run waits just as long, and the user could only wait and run the command again. A waiting run can be killed too: the build goes on.
+- **The user needs the `createIndex` right, also when somebody else builds the indexes.** Without it, the run stops and names the right. It used to skip the index without a command, but then it would sign on a guess. The built-in role `readWrite` includes the right.
 
 #### Commands that read the schema
 
-`db verify`, `db sign`, the check after a migration, `db schema`, and the planning of `db init` and `db update` read the whole schema and must recognise an unfinished index as well. Introspection reads the list of indexes twice, first plain, then with the option `includeBuildUUIDs: true`, and marks an index of the plain list as `building` in the schema IR in two cases:
+`db verify`, `db sign`, `db schema`, the check after a migration, and the planning of `db init` and `db update` read the whole schema and create no index while they read. For them, introspection asks MongoDB which indexes are still being built. For each collection that has more than the index on `_id`, it reads `listIndexes`, then the aggregation stage `$collStats` with `storageStats`, which answers once for each shard. An index is marked `building` in the schema IR when
 
-- the second list reports it as unfinished;
-- the second list does not have it. Some servers leave an unfinished index of a time-series collection out, as the table below shows.
+- a shard names it in `indexBuilds`, the indexes being built, or
+- no shard has it in `indexSizes`, which has every index, finished or not. Then its build failed, or it was dropped, after the list was read.
 
-An index whose build ends between the two reads is in the second list as finished, so it is not marked.
+An index whose build ends well between the two reads counts as finished.
 
 What the commands do with an index that is `building`:
 
-- A schema check reports it as a mismatch and says why, so `db sign` does not sign. The advice printed below that is the general one for a schema that differs, such as running `db update`. The explanation says that nothing has to change.
+- A schema check reports it and says that MongoDB is still building it, so `db sign` does not sign. When the contract has the index, the message adds that nothing has to change. The general advice for a schema that differs, such as running `db update`, still follows. It does no harm: `db update` waits for the build.
 - `db init` and `db update` plan a `createIndex` for it when the contract has it. The index already satisfies the postcheck of that operation, so the runner sends the step again and waits, as above.
 - `db update` plans a `dropIndex` for it when the contract does not have it, which ends the build. `db init` refuses that, as it refuses every drop.
 
-MongoDB's manual documents neither `includeBuildUUIDs` nor the similar `includeIndexBuildInfo`. This is what an unfinished index looks like in the second list, on the versions we ran:
+The user needs the `collStats` right for this. Without it these commands stop with `CONTRACT.INDEX_BUILDS_READ_FAILED`, which names the right, also when nothing is being built, because they cannot know that. The built-in roles `read` and `readWrite` include it.
 
-| Server | Ordinary collection | Time-series collection |
-| --- | --- | --- |
-| Replica set 7.0.50, 8.0.40, 8.3.18 | reported as unfinished | left out |
-| Replica set 9.0.9 | reported as unfinished | reported as unfinished |
-| `mongos` 8.0.40, 9.0.9 | reported as unfinished | not tried |
-| Standalone 8.0.40, 8.3.18, 9.0.9 | listed like a finished one | not tried |
-
-On the replica sets a user with only the `readWrite` role got the same answers for an ordinary collection. Integration tests hold a build open, on an ordinary and on a time-series collection of a replica set. They fail if a server lists the unfinished index like a finished one.
-
-If a later server no longer knows the option, it should answer with error 40415, as the versions above do for an unknown field. Introspection then takes every listed index for a finished one, as on a standalone server. We prefer losing the mark to breaking every command that reads the schema. Any other error stops the command. The driver does not retry the second read after a lost connection, although it retries the first, so a failover during `db verify` can end it with an error. We accept that too.
-
-**On a standalone server these commands do not recognise an unfinished index.** During a build `db verify` passes, `db sign` signs, and `db update` plans nothing for that index and signs. We accept this because no command open to such a user tells the two apart without creating anything, and because MongoDB's manual says to [always use a replica set in production](https://www.mongodb.com/docs/manual/tutorial/convert-standalone-to-replica-set/). `db migrate` still waits there for every index its operations create.
+**Rejected: `listIndexes` with `includeBuildUUIDs`.** It marks an unfinished index in the list itself and needs no further right. But through `mongos` only one shard answers: with a build running on the other of two shards, it reported the index as finished (MongoDB 8.0.40 and 9.0.9), and `db sign` would have signed. It also marks nothing on a standalone server, and MongoDB's manual does not document it.
 
 ### DML operations and unified check shape
 

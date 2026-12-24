@@ -10,6 +10,7 @@ import type { CollationOptions } from '@internal/mongo-value/mongodb-types';
 import { isReservedCollectionName } from '@internal/target-mongo/prisma-collections';
 import { blindCast } from '@internal/utils/casts';
 import { type Db, type Document, MongoServerError } from 'mongodb';
+import { mongoAdapterError } from './errors';
 
 function parseIndexKeys(keySpec: Record<string, unknown>): MongoIndexKey[] {
   const keys: MongoIndexKey[] = [];
@@ -31,39 +32,71 @@ export function isDefaultIdIndex(doc: Document): boolean {
   return entries.length === 1 && entries[0]?.[0] === '_id' && entries[0]?.[1] === 1;
 }
 
-const UNKNOWN_FIELD = 40415;
+/** What one shard, or a server that is not sharded, reports about a collection's indexes. */
+interface IndexStatistics {
+  /** The names of the indexes being built. */
+  readonly indexBuilds: readonly string[];
+  /** The size of each index, finished or not, by its name. */
+  readonly indexSizes: Readonly<Record<string, number>>;
+}
+
+const UNAUTHORIZED = 13;
+
+async function readIndexStatistics(
+  db: Db,
+  collection: string,
+): Promise<readonly IndexStatistics[]> {
+  try {
+    return await db
+      .collection(collection)
+      .aggregate<IndexStatistics>(
+        [
+          { $collStats: { storageStats: {} } },
+          {
+            $project: {
+              _id: 0,
+              indexBuilds: '$storageStats.indexBuilds',
+              indexSizes: '$storageStats.indexSizes',
+            },
+          },
+        ],
+        { readPreference: 'primary' },
+      )
+      .toArray();
+  } catch (error) {
+    if (!(error instanceof MongoServerError) || error.code !== UNAUTHORIZED) throw error;
+    throw mongoAdapterError(
+      'CONTRACT.INDEX_BUILDS_READ_FAILED',
+      `Could not read whether MongoDB is still building an index of collection ${collection}`,
+      {
+        why: `The database user lacks the collStats right on database ${db.databaseName}. Prisma needs it to see whether an index is still being built: such an index is listed, but its build can still fail.`,
+        fix: `Give the user a role that includes collStats on database ${db.databaseName}. The built-in roles read and readWrite include it; add it to a custom role.`,
+        meta: { database: db.databaseName, collection, right: 'collStats' },
+        cause: error,
+      },
+    );
+  }
+}
 
 /**
- * The indexes of a collection, each with whether MongoDB is still building it. A replica set or a sharded cluster answers `includeBuildUUIDs` with `{ buildUUID, spec }` for an unfinished index, or, on some versions for a time-series collection, leaves the index out. The plain list is read first, so an index whose build ends between the two reads is not taken for an unfinished one. MongoDB does not document the option, so a server that no longer knows it is treated as a standalone one, which ignores it: every listed index counts as finished. See ADR 188, "An index that is still being built".
+ * The indexes of a collection, each with whether MongoDB is still building it, which `listIndexes` does not say: see ADR 188, "An index that is still being built". The list is read before the statistics. An index whose build ends in between then counts as finished, and one whose build fails in between is in the statistics of no shard, so it does not count as finished.
  */
 async function listIndexesWithBuilds(
   db: Db,
   collection: string,
 ): Promise<readonly { readonly spec: Document; readonly building: boolean }[]> {
   const listed = await db.collection(collection).listIndexes().toArray();
-  const finished = await finishedIndexNames(db, collection);
-  return listed.map((spec) => ({
-    spec,
-    building: finished !== undefined && !finished.has(spec['name']),
-  }));
-}
-
-/** The names of the indexes whose build has ended, or `undefined` when the server does not know the option that tells them apart. */
-async function finishedIndexNames(
-  db: Db,
-  collection: string,
-): Promise<ReadonlySet<unknown> | undefined> {
-  try {
-    const marked = await db
-      .runCursorCommand({ listIndexes: collection, cursor: {}, includeBuildUUIDs: true })
-      .toArray();
-    return new Set(
-      marked.filter((doc) => doc['buildUUID'] === undefined).map((doc) => doc['name']),
-    );
-  } catch (error) {
-    if (error instanceof MongoServerError && error.code === UNKNOWN_FIELD) return undefined;
-    throw error;
-  }
+  if (listed.every(isDefaultIdIndex)) return listed.map((spec) => ({ spec, building: false }));
+  const shards = await readIndexStatistics(db, collection);
+  return listed.map((spec) => {
+    const name = String(spec['name']);
+    return {
+      spec,
+      building:
+        shards.some(({ indexBuilds }) => indexBuilds.includes(name)) ||
+        !shards.some(({ indexSizes }) => Object.hasOwn(indexSizes, name)),
+    };
+  });
 }
 
 function parseIndex(doc: Document, building: boolean): MongoSchemaIndex {
