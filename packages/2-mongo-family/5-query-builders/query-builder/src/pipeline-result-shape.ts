@@ -70,12 +70,32 @@ function fieldsAfterAddFields(
   return fields;
 }
 
+function projectReplacesDiscriminator(
+  stage: MongoProjectStage,
+  discriminatorField: string,
+): boolean {
+  if (!Object.hasOwn(stage.projection, discriminatorField)) return false;
+  const value = stage.projection[discriminatorField];
+  if (value === 0 || value === 1) return false;
+  return !(value instanceof MongoAggFieldRef && value.path === discriminatorField);
+}
+
+function addFieldsReplacesDiscriminator(
+  stage: MongoAddFieldsStage,
+  discriminatorField: string,
+): boolean {
+  if (!Object.hasOwn(stage.fields, discriminatorField)) return false;
+  const expr = stage.fields[discriminatorField];
+  return !(expr instanceof MongoAggFieldRef && expr.path === discriminatorField);
+}
+
 function transformResultShape(
   currentShape: DocumentResultShape,
   transform: (fields: Readonly<Record<string, MongoFieldShape>>) => Record<string, MongoFieldShape>,
+  keepVariants: boolean,
 ): MongoResultShape {
   const variants: VariantShapes | undefined =
-    currentShape.variants === undefined
+    currentShape.variants === undefined || !keepVariants
       ? undefined
       : {
           discriminatorField: currentShape.variants.discriminatorField,
@@ -100,7 +120,14 @@ function resultShapeAfterProject(
   if (currentShape.kind !== 'document') {
     return { kind: 'unknown' as const };
   }
-  return transformResultShape(currentShape, (fields) => fieldsAfterProject(fields, stage));
+  const keepVariants =
+    currentShape.variants === undefined ||
+    !projectReplacesDiscriminator(stage, currentShape.variants.discriminatorField);
+  return transformResultShape(
+    currentShape,
+    (fields) => fieldsAfterProject(fields, stage),
+    keepVariants,
+  );
 }
 
 function resultShapeAfterAddFields(
@@ -110,7 +137,14 @@ function resultShapeAfterAddFields(
   if (currentShape.kind !== 'document') {
     return { kind: 'unknown' as const };
   }
-  return transformResultShape(currentShape, (fields) => fieldsAfterAddFields(fields, stage));
+  const keepVariants =
+    currentShape.variants === undefined ||
+    !addFieldsReplacesDiscriminator(stage, currentShape.variants.discriminatorField);
+  return transformResultShape(
+    currentShape,
+    (fields) => fieldsAfterAddFields(fields, stage),
+    keepVariants,
+  );
 }
 
 export function computePipelineResultShape(

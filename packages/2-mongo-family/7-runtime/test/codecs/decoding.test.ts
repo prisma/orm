@@ -106,6 +106,35 @@ describe('decodeMongoRow', () => {
     });
   });
 
+  it('selects the variant shape for a "__proto__" discriminator value', async () => {
+    const registry = registryWithDefaults();
+    const base = {
+      type: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false },
+      title: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false },
+    } as const;
+    const shape: MongoResultShape = {
+      kind: 'document',
+      fields: base,
+      variants: {
+        discriminatorField: 'type',
+        byValue: {
+          ['__proto__']: {
+            ...base,
+            ownerId: { kind: 'leaf', codecId: 'mongo/objectId@1', nullable: false },
+          },
+        },
+      },
+    };
+    const owner = new ObjectId('65f0000000000000000000b4');
+    const out = await decodeMongoRow(
+      { type: '__proto__', title: 'Proto', ownerId: owner },
+      shape,
+      registry,
+      'tasks',
+    );
+    expect(out).toEqual({ type: '__proto__', title: 'Proto', ownerId: owner.toHexString() });
+  });
+
   it('falls back to the base shape for an unknown discriminator value', async () => {
     const registry = registryWithDefaults();
     const base = {

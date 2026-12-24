@@ -114,7 +114,12 @@ function variantShapeFields(
       if (field === undefined) continue;
       fields[key] = contractFieldToMongoFieldShape(field, storage);
     }
-    byValue[value] = fields;
+    Object.defineProperty(byValue, value, {
+      value: fields,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
   }
   if (Object.keys(byValue).length === 0) return undefined;
   return { discriminatorField, byValue };

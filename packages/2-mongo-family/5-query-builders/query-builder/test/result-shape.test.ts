@@ -319,6 +319,33 @@ describe('contractModelToMongoResultShape', () => {
         fields: baseFields,
       });
     });
+
+    it('keeps a "__proto__" discriminator value as an own variant key', () => {
+      const protoContract = structuredClone(polymorphicContract) as unknown as {
+        domain: {
+          namespaces: {
+            unbound: {
+              models: {
+                Task: {
+                  variants: Record<string, { model: string; namespace: string }>;
+                };
+              };
+            };
+          };
+        };
+      };
+      protoContract.domain.namespaces.unbound.models.Task.variants = Object.fromEntries([
+        ['__proto__', { model: 'Bug', namespace: 'unbound' }],
+      ]);
+      const shape = modelDocumentResultShape(protoContract as unknown as MongoContract, 'Task');
+      if (shape.kind !== 'document') throw new Error('expected a document shape');
+      const byValue = shape.variants?.byValue ?? {};
+      expect(Object.hasOwn(byValue, '__proto__')).toBe(true);
+      expect(Object.getOwnPropertyDescriptor(byValue, '__proto__')?.value).toEqual({
+        ...baseFields,
+        sev: { kind: 'leaf', codecId: 'mongo/objectId@1', nullable: false },
+      });
+    });
   });
 });
 

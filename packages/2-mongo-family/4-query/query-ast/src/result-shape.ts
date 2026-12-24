@@ -36,7 +36,12 @@ function freezeVariantShapes(variants: MongoVariantShapes): MongoVariantShapes {
     for (const [k, v] of Object.entries(fields)) {
       frozenFields[k] = freezeMongoFieldShape(v);
     }
-    byValue[value] = Object.freeze(frozenFields);
+    Object.defineProperty(byValue, value, {
+      value: Object.freeze(frozenFields),
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
   }
   return Object.freeze({
     discriminatorField: variants.discriminatorField,
