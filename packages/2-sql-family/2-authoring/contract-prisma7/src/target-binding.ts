@@ -40,6 +40,45 @@ export interface Prisma7DatabaseExtensions {
   readonly packs: Readonly<Record<string, Prisma7ExtensionPack>>;
 }
 
+/** What the SQL text of `ops: raw("...")` names, as the database reads it: a class, by its name in the catalog; a class with its schema in front; a class with parameters, such as `gist_trgm_ops(siglen=32)`; or no class. `unqualified` is the text of the name alone, without schema and parameters. */
+export type Prisma7RawOperatorClass =
+  | { readonly kind: 'class'; readonly name: string }
+  | { readonly kind: 'schemaQualified'; readonly unqualified: string }
+  | { readonly kind: 'parameterized'; readonly unqualified: string }
+  | { readonly kind: 'notAClass' };
+
+/** How the target reads `ops` on an index field. */
+export interface Prisma7OperatorClasses {
+  /** Prisma 7's named operator classes, such as `JsonbPathOps`, to the names in the database's catalog. */
+  readonly named: Readonly<Record<string, string>>;
+  readonly raw: (sql: string) => Prisma7RawOperatorClass;
+}
+
+/** A value a Prisma 7 index `where` compares a field with. */
+export type Prisma7IndexValue =
+  | { readonly kind: 'boolean'; readonly value: boolean }
+  /** `value` is the number as the schema writes it, not normalised: `007` stays `007`. */
+  | { readonly kind: 'number'; readonly value: string }
+  | { readonly kind: 'string'; readonly value: string }
+  | { readonly kind: 'null' };
+
+/** One field of the object a Prisma 7 index takes as `where`: its column compared with a value, or with `{ not: value }`. */
+export interface Prisma7IndexComparison {
+  readonly columnName: string;
+  readonly column: Prisma7ColumnType;
+  readonly list: boolean;
+  /** The native enum type of the column; a member's `value` is its label in the database. */
+  readonly nativeEnum:
+    | {
+        readonly namespaceId: string;
+        readonly typeName: string;
+        readonly members: readonly { readonly value: string }[];
+      }
+    | undefined;
+  readonly not: boolean;
+  readonly value: Prisma7IndexValue;
+}
+
 /** Everything a target supplies to the Prisma 7 interpreter. */
 export interface Prisma7TargetBinding {
   readonly target: TargetPackRef<'sql', string>;
@@ -58,6 +97,10 @@ export interface Prisma7TargetBinding {
   readonly indexTypes: Readonly<Record<string, string>>;
   /** The target's index types, among those in `indexTypes`, whose columns the database can sort. When absent, no index type is ordered. An index without a `type` is always ordered. */
   readonly orderedIndexTypes?: readonly string[];
+  /** When absent, `ops` on an index field is refused. */
+  readonly operatorClasses?: Prisma7OperatorClasses;
+  /** The text the database stores for an index predicate that joins these comparisons with `AND`, or `undefined` when the target cannot state it exactly. */
+  readonly indexPredicate?: (comparisons: readonly Prisma7IndexComparison[]) => string | undefined;
   /** The longest identifier the database keeps, in bytes. Prisma 7 cuts the names it generates to fit. */
   readonly identifierMaxBytes: number;
   /** The names the target's migration planner gives a primary key or foreign key the contract leaves unnamed. */

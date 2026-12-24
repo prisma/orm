@@ -77,16 +77,41 @@ describe('adopting a Prisma 7 database with a trigram index', {
       `SELECT oid::int, relfilenode::int FROM pg_class WHERE relname ILIKE 'post%' ORDER BY oid`,
     );
 
-  it('moves through migrations with the index line removed, and the renamed index is not rebuilt', async () => {
+  it('signs the database with ops: in the schema, and a new database gets the same index', async () => {
     await project.write('schema.prisma', prisma7SchemaText);
-    const withOps = await project.run('contract', 'emit');
-    await project.write('schema.prisma', prisma7SchemaText.replace(prisma7Index, ''));
     await project.runOk('contract', 'emit');
     await project.runOk('db', 'sign');
-    await project.runOk('db', 'verify');
+    await project.runOk('db', 'verify', '--strict');
+    const plan = await project.runOk('migration', 'plan', '--name', 'baseline');
+
+    expect(plan).toContain('("title" "gin_trgm_ops")');
+    expect(await migrateNewDatabase()).toMatchObject({ exitCode: 0 });
+  });
+
+  it('is refused by db sign when the database has another operator class', async () => {
+    await sql('DROP INDEX "Post_title_idx"');
+    await sql('CREATE INDEX "Post_title_idx" ON "Post" USING gist ("title" gist_trgm_ops)');
+    await project.write(
+      'schema.prisma',
+      prisma7SchemaText.replace('gin_trgm_ops', 'gist_text_ops').replace('type: Gin', 'type: Gist'),
+    );
+    await project.runOk('contract', 'emit');
+    const signed = await project.run('db', 'sign');
+
+    expect(signed.exitCode).not.toBe(0);
+    expect(signed.output).toContain('"gist_text_ops"');
+    expect(signed.output).toContain('"gist_trgm_ops"');
+  });
+
+  it("moves to Prisma 8's own schema through migrations, and the renamed index is not rebuilt", async () => {
+    await project.write('schema.prisma', prisma7SchemaText);
+    await project.runOk('contract', 'emit');
+    await project.runOk('db', 'sign');
     await project.runOk('migration', 'plan', '--name', 'baseline');
     await project.runOk('db', 'migrate');
+    const refused = await project.run('contract', 'print', '--output', 'contract.prisma');
 
+    await project.write('schema.prisma', prisma7SchemaText.replace(prisma7Index, ''));
     await project.runOk('contract', 'print', '--output', 'contract.prisma');
     const printed = await project.read('contract.prisma');
     const withIndex = printed.replace(
@@ -104,12 +129,12 @@ describe('adopting a Prisma 7 database with a trigram index', {
     await project.runOk('db', 'migrate');
     await project.runOk('db', 'verify', '--strict');
 
-    expect({ withOps, plan }).toEqual({
-      withOps: {
-        exitCode: 2,
-        output: expect.stringContaining('PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED'),
+    expect({ refused, plan }).toEqual({
+      refused: {
+        exitCode: expect.not.toBeOneOf([0]),
+        output: expect.stringContaining('"Post_title_idx" on "public"."Post"'),
       },
-      plan: expect.stringContaining('Planned 1 operation(s)'),
+      plan: expect.stringContaining('Planned 2 operation(s)'),
     });
     expect(await relations()).toEqual(before);
     expect(await sql('SELECT count(*)::int AS rows FROM "Post"')).toEqual([{ rows: 50 }]);
@@ -144,7 +169,7 @@ describe('adopting a Prisma 7 database with a trigram index', {
     expect(await relations()).toEqual(before);
   });
 
-  it('today plans a baseline that cannot build a new database when only ops: is removed', async () => {
+  it('plans a baseline that cannot build a new database when only ops: is removed', async () => {
     await project.write(
       'schema.prisma',
       prisma7SchemaText.replace('title(ops: raw("gin_trgm_ops"))', 'title'),

@@ -68,7 +68,12 @@ import {
   opaqueSql,
 } from '@internal/sql-relational-core/ast';
 import { col } from '@internal/sql-relational-core/contract-free';
-import { type IndexColumn, namingOf } from '@internal/sql-schema-ir/naming';
+import {
+  type IndexColumn,
+  type IndexOpclasses,
+  isIndexOpclasses,
+  namingOf,
+} from '@internal/sql-schema-ir/naming';
 import {
   type ImportRequirement,
   jsonToTsSource,
@@ -1658,6 +1663,8 @@ export class CreateIndexCall extends PostgresOpFactoryCallNode {
   readonly indexName: string;
   /** Column tuple when the index is column-based; absent for expression indexes. */
   readonly columns: readonly IndexColumn[] | undefined;
+  /** The operator class of each column that states one, by column name. */
+  declare readonly opclasses?: IndexOpclasses;
   /** Opaque whole element list when the index is expression-based. */
   readonly expression: string | undefined;
   // Named indexType (not typeName): `locationForCall` in issue-planner.ts reads
@@ -1680,6 +1687,16 @@ export class CreateIndexCall extends PostgresOpFactoryCallNode {
     this.tableName = tableName;
     this.indexName = indexName;
     this.columns = 'columns' in elements ? elements.columns : undefined;
+    if ('columns' in elements && elements.opclasses !== undefined) {
+      if (!isIndexOpclasses(elements.opclasses, elements.columns)) {
+        throw postgresError(
+          'CONTRACT.INDEX_INVALID',
+          `Index "${indexName}": opclasses must give an operator class to one or more of the index's columns, and to nothing else.`,
+          { meta: { index: indexName, columns: elements.columns, opclasses: elements.opclasses } },
+        );
+      }
+      this.opclasses = elements.opclasses;
+    }
     this.expression = 'expression' in elements ? elements.expression : undefined;
     this.indexType = extras?.type;
     this.options = extras?.options;
@@ -1712,7 +1729,7 @@ export class CreateIndexCall extends PostgresOpFactoryCallNode {
       this.tableName,
       this.indexName,
       this.columns !== undefined
-        ? { columns: this.columns }
+        ? { columns: this.columns, ...ifDefined('opclasses', this.opclasses) }
         : { expression: this.expression ?? '' },
       lowerer,
       extras,
@@ -1737,6 +1754,9 @@ export class CreateIndexCall extends PostgresOpFactoryCallNode {
     opts.push(`index: ${jsonToTsSource(this.indexName)}`);
     if (this.columns !== undefined) {
       opts.push(`columns: ${jsonToTsSource(this.columns.map(canonicalIndexColumn))}`);
+      if (this.opclasses !== undefined) {
+        opts.push(`opclasses: ${jsonToTsSource(this.opclasses)}`);
+      }
     } else {
       opts.push(`expression: ${sql.source(this.expression ?? '')}`);
     }

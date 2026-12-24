@@ -184,6 +184,25 @@ describe('SQLite planner with a unique ordered index', () => {
     }
   });
 
+  it('refuses an index with operator classes, naming the index', () => {
+    const index: IndexInput = {
+      naming: { kind: 'exact', name: 'item_a_idx' },
+      columns: ['a'],
+      opclasses: { a: 'text_pattern_ops' },
+      where: undefined,
+      unique: false,
+      type: undefined,
+      options: undefined,
+    };
+    expect(() => sqliteContractToSchema(withItem('a', item([index])), sqliteTestTypes)).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.INDEX_INVALID',
+        message: 'Index "item_a_idx" on table "item" states operator classes, but SQLite has none.',
+        meta: { index: 'item_a_idx', opclasses: { a: 'text_pattern_ops' } },
+      }),
+    );
+  });
+
   it('creates the unique index again when it recreates the table', async () => {
     const planned = plan(
       sqliteContractToSchema(

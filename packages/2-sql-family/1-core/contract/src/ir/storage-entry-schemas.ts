@@ -118,6 +118,7 @@ export const IndexSchema = type({
   name: 'string',
   'prefix?': 'string',
   'columns?': IndexColumnSchema.array().readonly(),
+  'opclasses?': type({ '[string]': 'string > 0' }).readonly(),
   'expression?': 'string',
   'where?': 'string',
   unique: 'boolean',

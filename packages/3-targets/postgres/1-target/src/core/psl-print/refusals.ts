@@ -28,6 +28,7 @@ import {
   StorageColumn,
 } from '@internal/sql-contract/types';
 import { ifDefined } from '@internal/utils/defined';
+import { docsUrlFor } from '@internal/utils/structured-error';
 import { PG_ENUM_CODEC_ID } from '../codec-ids';
 import { postgresError } from '../errors';
 import { DEFAULT_NAMESPACE_ID } from '../namespace-ids';
@@ -49,6 +50,7 @@ function unsupported(message: string, why: string, fix: string, meta: Record<str
     why,
     fix,
     meta,
+    docsUrl: docsUrlFor('CONTRACT.PRINT_UNSUPPORTED'),
   });
 }
 
@@ -579,6 +581,27 @@ export function refuseUnderivedChecks(
   }
 }
 
+/** Refuses the indexes with an operator class on a column, all at once: Prisma 8 PSL cannot declare one yet, so only a contract read from a Prisma 7 schema has them. */
+export function refuseOperatorClasses(contract: Contract<SqlStorage>): void {
+  const indexes = Object.entries(contract.storage.namespaces).flatMap(([namespaceId, namespace]) =>
+    Object.entries(namespace.entries.table ?? {}).flatMap(([table, { indexes }]) =>
+      indexes
+        .filter((index) => index.opclasses !== undefined)
+        .map((index) => ({ namespaceId, table, index: index.name })),
+    ),
+  );
+  if (indexes.length === 0) return;
+  const names = indexes.map(
+    ({ namespaceId, table, index }) => `"${index}" on "${namespaceId}"."${table}"`,
+  );
+  throw unsupported(
+    `${indexes.length === 1 ? 'an index gives a column' : `${indexes.length} indexes give a column`} an operator class, which cannot be written in Prisma 8 PSL yet: ${names.join(', ')}.`,
+    'An `@@index` field list has no place for an operator class, and printing the index without it would describe a different index.',
+    'Keep the Prisma 7 schema as the contract source for now. To leave Prisma 7 today, delete `ops` where the class is the default and declare the other indexes as expression indexes. The documentation of this error has the steps.',
+    { indexes },
+  );
+}
+
 /**
  * Refuses index options PSL cannot write: `options:` takes string values under identifier keys,
  * and requires a `type`.
@@ -868,7 +891,6 @@ export function refuseUnwrittenNamespaces(input: {
   }
 }
 
-/** Refuses top-level `meta` entries: the PSL source reads back an empty `meta`. */
 /** Refuses a contract that registers database types in `storage.types`: only an extension's contract space does, and PSL has no syntax to declare one. */
 export function refuseRegisteredDatabaseTypes(contract: Contract<SqlStorage>): void {
   const types = Object.keys(contract.storage.types ?? {}).sort();
@@ -881,6 +903,7 @@ export function refuseRegisteredDatabaseTypes(contract: Contract<SqlStorage>): v
   );
 }
 
+/** Refuses top-level `meta` entries: the PSL source reads back an empty `meta`. */
 export function refuseContractMeta(contract: Contract<SqlStorage>): void {
   const keys = Object.keys(contract.meta);
   if (keys.length === 0) return;

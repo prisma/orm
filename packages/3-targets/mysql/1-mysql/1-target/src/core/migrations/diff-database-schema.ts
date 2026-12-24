@@ -10,6 +10,7 @@ import type { SqlStorage, StorageTable } from '@internal/sql-contract/types';
 import { SqlSchemaIR, type SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
 import { mysqlResolveDefault } from '../default-normalizer';
 import { mysqlError } from '../errors';
+import { refuseOperatorClasses } from './index-column-ordering';
 
 /**
  * The schema IR a contract describes on MySQL: one flat tree of tables, each column typed by the data type its codec represents. A MySQL database holds no schemas, so foreign keys name no referenced schema, as introspection reports them.
@@ -18,12 +19,14 @@ export function mysqlContractToSchema(
   contract: Contract<SqlStorage> | null,
   types: TypeLookups,
 ): SqlSchemaIR {
-  return contractToSchemaIR(contract, {
+  const schema = contractToSchemaIR(contract, {
     annotationNamespace: 'mysql',
     resolveDefault: mysqlResolveDefault,
     dataTypeLookup: types.dataTypeLookup,
     codecLookup: types.codecLookup,
   });
+  refuseOperatorClasses(schema);
+  return schema;
 }
 
 /** The control policy of the table an issue is about. The tree is flat, so the table's name is the second segment of the issue's path. */

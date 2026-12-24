@@ -1,6 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import type { NewestContractFormatVersion } from '@internal/contract/format-version';
-import { CONTRACT_FORMAT, readStoredDocument } from '@internal/contract/stored-format';
+import { convertContractDocument } from '@internal/contract/format-version';
 import type { ControlTargetDescriptor } from '@internal/framework-components/control';
 import { hasMigrations } from '@internal/framework-components/control';
 import type { MigrationGraph } from '@internal/migration-tools/graph';
@@ -155,7 +154,6 @@ export function getTargetMigrations(target: ControlTargetDescriptor<string, stri
  */
 export interface ContractEnvelope {
   readonly storageHash: string;
-  readonly formatVersion: NewestContractFormatVersion;
   readonly target: string;
   readonly targetFamily: string;
   readonly profileHash?: string;
@@ -164,8 +162,8 @@ export interface ContractEnvelope {
 
 /**
  * Reads and parses contract.json, reading its format version first and
- * converting it to the newest one, then validating the framework-level
- * envelope fields (storageHash, target, targetFamily). A format version this
+ * then validating the framework-level envelope fields (storageHash, target,
+ * targetFamily). A format version this
  * release cannot read throws a format version error naming the file.
  *
  * Family-specific validation (storage structure, codec mappings, etc.)
@@ -184,9 +182,7 @@ export async function readContractEnvelope(config: {
       { where: { path: contractPath } },
     );
   }
-  const { formatVersion, document: json } = readStoredDocument(parsed, CONTRACT_FORMAT, {
-    path: contractPath,
-  });
+  const json = convertContractDocument(parsed, { path: contractPath });
 
   const { target, targetFamily, profileHash } = json;
   const storage = json['storage'] as Record<string, unknown> | undefined;
@@ -217,7 +213,6 @@ export async function readContractEnvelope(config: {
   return {
     ...json,
     storageHash,
-    formatVersion,
     target,
     targetFamily,
     ...(typeof profileHash === 'string' ? { profileHash } : {}),

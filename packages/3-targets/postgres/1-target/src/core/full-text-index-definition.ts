@@ -190,7 +190,7 @@ export function assertFullTextIndexes(
 }
 
 function assertFullTextIndex(
-  index: Pick<StorageIndex, 'name' | 'unique' | 'columns' | 'type' | 'options'>,
+  index: Pick<StorageIndex, 'name' | 'unique' | 'columns' | 'opclasses' | 'type' | 'options'>,
   codecs: FullTextColumnCodecs | undefined,
 ): void {
   if (index.type !== FULL_TEXT_INDEX_TYPE) return;
@@ -220,6 +220,13 @@ function assertFullTextIndex(
       index,
       `Full-text index "${index.name}" orders the column "${indexColumnName(ordered)}".`,
       'A full-text index is a gin index, which has no column order: the search document is rendered from the weight groups, so a direction or nulls placement on a column would be dropped.',
+    );
+  }
+  if (index.opclasses !== undefined) {
+    throw invalidFullTextIndex(
+      index,
+      `Full-text index "${index.name}" states operator classes.`,
+      'A full-text index is a gin index over a search document rendered from the weight groups, not over its columns, so an operator class on a column would be dropped.',
     );
   }
   const fields = definition.weightGroups.flat();

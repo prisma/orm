@@ -17,6 +17,9 @@ export {
   FOREIGN_KEY_INDEX_UNRESOLVED,
   materializeForeignKeysAndIndexes,
 } from '../foreign-key-materialization';
+export { sqlContractFormatVersion } from '../format-version';
+export type { SqlContractJson } from '../format-version-content';
+export { SQL_CONTRACT_FORMAT_VERSIONS } from '../format-version-content';
 export type { GeneratedIdColumnAlias } from '../generated-id-column-aliases';
 export { GENERATED_ID_COLUMN_ALIAS_NAMESPACES } from '../generated-id-column-aliases';
 export {

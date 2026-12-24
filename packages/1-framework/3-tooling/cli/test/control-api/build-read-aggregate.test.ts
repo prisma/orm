@@ -148,7 +148,7 @@ describe('buildReadAggregate', () => {
   });
 
   it.each([
-    ['written by a newer release', { formatVersion: 2 }, 'CONTRACT.FORMAT_VERSION_NEWER'],
+    ['written by a newer release', { formatVersion: 3 }, 'CONTRACT.FORMAT_VERSION_NEWER'],
     ['with no version field', {}, 'CONTRACT.FORMAT_VERSION_MISSING'],
     ['a release candidate wrote', { schemaVersion: '1' }, 'CONTRACT.FORMAT_VERSION_MISSING'],
   ])(
@@ -170,7 +170,7 @@ describe('buildReadAggregate', () => {
     await writeAppMigration(migrationsDir);
     const config = makeConfig(contractPath);
     vi.mocked(config.family.create).mockReturnValue({
-      deserializeContract: () => convertContractDocument({ formatVersion: 2 }),
+      deserializeContract: () => convertContractDocument({ formatVersion: 3 }),
     } as unknown as ReturnType<PrismaConfig['family']['create']>);
 
     const result = await buildReadAggregate(config, { migrationsDir });

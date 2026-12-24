@@ -33,11 +33,17 @@ function foreignKey(
 
 function declared(
   columns: readonly IndexColumn[],
-  names: { readonly map?: string; readonly name?: string; readonly unique?: boolean } = {},
+  names: {
+    readonly map?: string;
+    readonly name?: string;
+    readonly unique?: boolean;
+    readonly opclasses?: Readonly<Record<string, string>>;
+  } = {},
 ): IndexCandidate {
   return {
     index: lowerAuthoredIndex('post', {
       columns,
+      opclasses: names.opclasses,
       where: undefined,
       unique: names.unique,
       map: names.map,
@@ -70,6 +76,13 @@ describe('a derived backing index beside a declared index with ordering', () => 
     const result = materialize([foreignKey(['author_id'], true)], [desc]);
     expect(result.indexes).toEqual([desc.index]);
     expect(result.foreignKeys[0]?.index).toEqual({ name: nameOf(desc.index.naming) });
+  });
+
+  it('is dropped for a declared index with an operator class on exactly the foreign key columns', () => {
+    const classed = declared(['author_id'], { opclasses: { author_id: 'text_pattern_ops' } });
+    const result = materialize([foreignKey(['author_id'], true)], [classed]);
+    expect(result.indexes).toEqual([classed.index]);
+    expect(result.foreignKeys[0]?.index).toEqual({ name: nameOf(classed.index.naming) });
   });
 
   it('is dropped for a multi-column foreign key whose declared index orders one column', () => {

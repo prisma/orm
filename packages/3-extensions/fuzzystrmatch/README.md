@@ -221,7 +221,7 @@ What to know about this form:
 - **Building the index blocks writes.** On a large table, building the index takes time and the table is locked against writes while it builds; plan for that.
 - **The expression names the database column, quoted:** `"name"`, or the name in `@map` when the field has one.
 - **Use `name:`, not `map:`.** The name gains a hash suffix, such as `person_name_dmetaphone_1a2b3c4d`, which changes when the index changes.
-- **`db verify` checks an expression index by its name only.** A change to the expression in the contract changes the name, and the planner rebuilds the index. A change made by hand in the database is not detected.
+- **`db verify` does not compare the expression of an index.** It finds the index by its name, and compares only its type, options and uniqueness. A change to the expression in the contract changes the name, and the planner rebuilds the index. A change made by hand to the expression in the database is not detected.
 
 ## Prisma 7 projects
 

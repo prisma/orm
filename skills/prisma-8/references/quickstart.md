@@ -19,6 +19,7 @@ This skill does **not** cover migrating from another ORM (Drizzle, Sequelize, Ty
 - User has an existing database (no Prisma 8 contract) and wants to introduce Prisma 8. **Brownfield-DB** path.
 - User typed *"prisma orm init"*, *"get started with Prisma 8"*, *"set up Prisma 8"*, *"how do I scaffold a project"*. **Greenfield** path.
 - User says *"I have an existing Postgres/Mongo, how do I start using Prisma 8?"*. **Brownfield-DB** path.
+- User runs Prisma 7 and 8 side by side (`prisma7Schema(...)`), wants to drop Prisma 7, and has an index with `ops:`. **Leaving Prisma 7** workflow.
 
 ## When Not to Use
 
@@ -249,11 +250,11 @@ The agent should pause here and read the inferred PSL. Symptoms a re-author pass
 - Field names you'd prefer to alias.
 - An index whose definition in the database names an operator class (`SELECT indexdef FROM pg_indexes WHERE schemaname = '<schema>' AND indexname = '<name>'`), such as pgvector's `vector_cosine_ops` or pg_trgm's `gin_trgm_ops`. `contract infer` leaves the operator class out. Fix the line before you sign, or the baseline that the first `migration plan` writes fails on a new database, or builds the index with the default operator class. First write it as an expression index, ``@@index(expression: sql`"embedding" vector_cosine_ops`, type: "hnsw", name: "item_embedding")``, and run `contract emit`.
 
-  On **each** database, compare the operator class in your expression with that database's `indexdef`, whatever a dry run says: Prisma does not compare it, so no command reports a wrong one, and queries then stop using the index. Then take one of two routes.
+  On **each** database, compare the operator class in your expression with that database's `indexdef`, whatever a dry run says: Prisma does not compare the class inside an expression, so no command reports a wrong one, and queries then stop using the index. Then take one of two routes.
 
   **No migrations yet**, and `prisma migration status --db <url>` does not show the change policy `migrate` alone. Do these steps for each existing database, naming it with `--db <url>`, because each can have another index name:
   1. Run `prisma db update --dry-run`. If it plans nothing, sign this database as below. Otherwise it lists the drop of the old index and the creation of one with a new name, and `db sign` refuses until that name exists.
-  2. Compare the `CREATE INDEX` statement the dry run prints with `indexdef`. Everything but the name and the quotes must be the same. Then, with the user's agreement, rename the index: `ALTER INDEX "<schema>"."<old name>" RENAME TO "<name from the dry run>"`. Nothing is rebuilt. Always name the schema: another schema can have an index of the same name, and without a schema PostgreSQL renames the first one on the search path.
+  2. Compare the `CREATE INDEX` statement the dry run prints with `indexdef`. These differences are expected: the name, the quotes, `USING btree` where the statement has no `USING`, a default class that `indexdef` leaves out, and a class printed with its schema. Everything else must be the same. Then, with the user's agreement, rename the index: `ALTER INDEX "<schema>"."<old name>" RENAME TO "<name from the dry run>"`. Nothing is rebuilt. Always name the schema: another schema can have an index of the same name, and without a schema PostgreSQL renames the first one on the search path.
   3. Run the dry run again, check that it plans nothing, and sign this database as below. Do not let `db update` make the change on production or a large table: it builds the index again and blocks writes to the table meanwhile.
 
   **With migrations, or with that policy.** Do not sign: a database with the change policy `migrate` alone refuses it with `MIGRATION.CHANGE_POLICY_FORBIDS`, and any other would be left at a contract outside its migrations, which the next `db migrate` refuses. Plan a migration. On each database, compare the `CREATE INDEX` statement the plan prints with `indexdef`, rename the index, with its schema as above, to the name the plan shows before the deploy that applies the migration, run `prisma db migrate`, then `prisma db verify`.
@@ -270,6 +271,23 @@ pnpm prisma db verify   # exit 0 immediately after a pull; exit 4 with findings 
 ```
 
 Then run the snippet from *Your first arc — connect, write, read* above, using one of your existing tables in place of the starter model. The arc is the same; only the path that got you there differs.
+
+## Workflow — Leaving Prisma 7 with an operator class on an index
+
+Use this when `contract:` is `prisma7Schema(...)` and an index in that schema has an operator class (`ops:`). Prisma 8's own schema has no syntax for one in a field list yet, so `contract print` fails with `CONTRACT.PRINT_UNSUPPORTED`. If the user has no reason to leave the Prisma 7 schema now, keep it as the source. The steps below rebuild no index. They assume `prisma/schema.prisma`.
+
+1. **Stop Prisma 7 migrations, and match `ops:` to the database.** Run `SELECT schemaname, tablename, indexname, indexdef FROM pg_indexes WHERE schemaname NOT IN ('pg_catalog', 'information_schema') ORDER BY 1, 2, 3`. `indexdef` shows a class only when it is not the default. Delete each `ops:` whose class `indexdef` does not show, keep the others, and add one where `indexdef` shows a class that the schema lacks. If the project already has Prisma 8 migrations, run `prisma contract emit`, `prisma migration plan --name default-classes`, which has no operations, and `prisma db migrate` on each database. If you added an `ops:`, that plan fails: follow [`contract.md`](contract.md) § *Key Concepts*, "Operator classes of a Prisma 7 index".
+2. **Without migrations yet, take ownership.** Run `prisma contract emit`, `prisma db sign` for the development database, `prisma db sign --db <url> --no-advance-ref` for each other existing one, and `prisma migration plan --name baseline`.
+3. **Print.** Delete the `@@index` lines that still have `ops:` from the Prisma 7 schema, and keep a copy of them. Run `prisma contract print --output prisma/contract.prisma`. Do not run `prisma contract emit` before step 4, because the contract would lose those indexes.
+4. **Add each index to its model in the printed file, as an expression index.** `@@index([title(ops: raw("text_pattern_ops"), sort: Desc), slug])` becomes:
+
+   ```prisma
+   @@index(expression: sql`"title" text_pattern_ops DESC, "slug"`, name: "doc_title_slug")
+   ```
+
+   Write the whole field list in order: the quoted database column names, each followed by its class, with any parameters `indexdef` shows, and then its sort order. Keep `type:`, in lower case. Use `name:`, not `map:`. Point `contract:` at `./prisma/contract.prisma` without `requiredCapabilities`. Run `prisma contract emit` and `prisma migration plan --name operator-class-indexes`. The plan drops each old index and creates a new one, whose name has a hash added.
+5. **On each database, compare the planned `CREATE INDEX` with `indexdef`.** The differences to expect are those listed under *Workflow — Brownfield-DB*. No command reports a wrong class inside an expression, and queries then stop using the index. For any other difference, correct the line, emit, delete the planned migration and plan it again. If only one database differs, do not rename the index there: the migration then builds the right one, and blocks writes to the table meanwhile.
+6. **On each database, rename, then migrate.** With the user's agreement, run `ALTER INDEX "<schema>"."<old name>" RENAME TO "<name from the plan>"` just before `prisma db migrate` (`--db <url> --no-advance-ref` for a database other than the development one), then `prisma db verify`. The migration then leaves the index as it is. Without the rename it builds the index again and blocks writes to the table meanwhile, which can take long on production or a large table.
 
 ## Commands you'll use day-to-day
 

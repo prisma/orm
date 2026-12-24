@@ -1,0 +1,455 @@
+{
+  "formatVersion": 2,
+  "target": "postgres",
+  "targetFamily": "sql",
+  "domain": {
+    "namespaces": {
+      "public": {
+        "models": {
+          "Doc": {
+            "storage": {
+              "table": "Doc",
+              "namespaceId": "public",
+              "fields": {
+                "id": {
+                  "column": "id"
+                },
+                "title": {
+                  "column": "title"
+                },
+                "slug": {
+                  "column": "slug"
+                },
+                "code": {
+                  "column": "code"
+                },
+                "tags": {
+                  "column": "tags"
+                },
+                "labels": {
+                  "column": "labels"
+                },
+                "views": {
+                  "column": "views"
+                },
+                "address": {
+                  "column": "address"
+                },
+                "authorId": {
+                  "column": "authorId"
+                }
+              }
+            },
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/int4@1"
+                },
+                "nullable": false
+              },
+              "title": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/text@1"
+                },
+                "nullable": false
+              },
+              "slug": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "sql/varchar@1",
+                  "typeParams": {
+                    "length": 80
+                  }
+                },
+                "nullable": false
+              },
+              "code": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "sql/char@1",
+                  "typeParams": {
+                    "length": 8
+                  }
+                },
+                "nullable": false
+              },
+              "tags": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/jsonb@1"
+                },
+                "nullable": false
+              },
+              "labels": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/text@1"
+                },
+                "nullable": true,
+                "many": {
+                  "elementNullable": true
+                }
+              },
+              "views": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/int4@1"
+                },
+                "nullable": false
+              },
+              "address": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/inet@1"
+                },
+                "nullable": false
+              },
+              "authorId": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/int4@1"
+                },
+                "nullable": false
+              }
+            },
+            "relations": {
+              "author": {
+                "to": {
+                  "namespace": "public",
+                  "model": "Author"
+                },
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": ["authorId"],
+                  "targetFields": ["id"]
+                }
+              }
+            }
+          },
+          "Author": {
+            "storage": {
+              "table": "Author",
+              "namespaceId": "public",
+              "fields": {
+                "id": {
+                  "column": "id"
+                }
+              }
+            },
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/int4@1"
+                },
+                "nullable": false
+              }
+            },
+            "relations": {
+              "docs": {
+                "to": {
+                  "namespace": "public",
+                  "model": "Doc"
+                },
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": ["id"],
+                  "targetFields": ["authorId"]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "roots": {
+    "Doc": {
+      "namespace": "public",
+      "model": "Doc"
+    },
+    "Author": {
+      "namespace": "public",
+      "model": "Author"
+    }
+  },
+  "extensions": {},
+  "requiredCapabilities": ["conn.interactiveTransactions", "db.returning"],
+  "profileHash": "12c248ca5c3528412859837597a57a47e3af2150f3ec993b2ba5d88803347f79",
+  "meta": {},
+  "storage": {
+    "storageHash": "5f6f1a0dff80d6723412b4e245c415949b6b70064987149c413215f91500bb78",
+    "namespaces": {
+      "public": {
+        "id": "public",
+        "kind": "postgres-schema",
+        "entries": {
+          "table": {
+            "Doc": {
+              "columns": {
+                "id": {
+                  "dataType": "pg/int4",
+                  "codecId": "pg/int4@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "title": {
+                  "dataType": "pg/text",
+                  "codecId": "pg/text@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "slug": {
+                  "dataType": "pg/varchar",
+                  "codecId": "sql/varchar@1",
+                  "nullable": false,
+                  "many": false,
+                  "typeParams": {
+                    "length": 80
+                  }
+                },
+                "code": {
+                  "dataType": "pg/char",
+                  "codecId": "sql/char@1",
+                  "nullable": false,
+                  "many": false,
+                  "typeParams": {
+                    "length": 8
+                  }
+                },
+                "tags": {
+                  "dataType": "pg/jsonb",
+                  "codecId": "pg/jsonb@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "labels": {
+                  "dataType": "pg/text",
+                  "codecId": "pg/text@1",
+                  "nullable": true,
+                  "many": {
+                    "elementNullable": true
+                  }
+                },
+                "views": {
+                  "dataType": "pg/int4",
+                  "codecId": "pg/int4@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "address": {
+                  "dataType": "pg/inet",
+                  "codecId": "pg/inet@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "authorId": {
+                  "dataType": "pg/int4",
+                  "codecId": "pg/int4@1",
+                  "nullable": false,
+                  "many": false
+                }
+              },
+              "uniques": [],
+              "indexes": [
+                {
+                  "name": "Doc_tags_idx",
+                  "unique": false,
+                  "columns": ["tags"],
+                  "opclasses": {
+                    "tags": "jsonb_path_ops"
+                  },
+                  "type": "gin",
+                  "options": {}
+                },
+                {
+                  "name": "Doc_tags_default",
+                  "unique": false,
+                  "columns": ["tags"],
+                  "opclasses": {
+                    "tags": "jsonb_ops"
+                  },
+                  "type": "gin",
+                  "options": {}
+                },
+                {
+                  "name": "Doc_tags_raw",
+                  "unique": false,
+                  "columns": ["tags"],
+                  "opclasses": {
+                    "tags": "jsonb_path_ops"
+                  },
+                  "type": "gin",
+                  "options": {}
+                },
+                {
+                  "name": "Doc_tags_raw_upper",
+                  "unique": false,
+                  "columns": ["tags"],
+                  "opclasses": {
+                    "tags": "jsonb_path_ops"
+                  },
+                  "type": "gin",
+                  "options": {}
+                },
+                {
+                  "name": "Doc_labels_idx",
+                  "unique": false,
+                  "columns": ["labels"],
+                  "opclasses": {
+                    "labels": "array_ops"
+                  },
+                  "type": "gin",
+                  "options": {}
+                },
+                {
+                  "name": "Doc_title_idx",
+                  "unique": false,
+                  "columns": ["title"],
+                  "opclasses": {
+                    "title": "text_pattern_ops"
+                  }
+                },
+                {
+                  "name": "Doc_title_sorted",
+                  "unique": false,
+                  "columns": [
+                    {
+                      "name": "title",
+                      "direction": "desc"
+                    },
+                    "views"
+                  ],
+                  "opclasses": {
+                    "title": "text_pattern_ops"
+                  }
+                },
+                {
+                  "name": "Doc_title_default",
+                  "unique": false,
+                  "columns": ["title"],
+                  "opclasses": {
+                    "title": "text_ops"
+                  }
+                },
+                {
+                  "name": "Doc_title_plain",
+                  "unique": false,
+                  "columns": ["title"]
+                },
+                {
+                  "name": "Doc_slug_code_idx",
+                  "unique": false,
+                  "columns": ["slug", "code"],
+                  "opclasses": {
+                    "slug": "varchar_pattern_ops",
+                    "code": "bpchar_pattern_ops"
+                  }
+                },
+                {
+                  "name": "Doc_address_idx",
+                  "unique": false,
+                  "columns": ["address"],
+                  "opclasses": {
+                    "address": "inet_ops"
+                  },
+                  "type": "gist",
+                  "options": {}
+                },
+                {
+                  "name": "Doc_title_spgist",
+                  "unique": false,
+                  "columns": ["title"],
+                  "opclasses": {
+                    "title": "text_ops"
+                  },
+                  "type": "spgist",
+                  "options": {}
+                },
+                {
+                  "name": "Doc_views_idx",
+                  "unique": false,
+                  "columns": ["views"],
+                  "opclasses": {
+                    "views": "int4_minmax_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "Doc_views_bloom",
+                  "unique": false,
+                  "columns": ["views"],
+                  "opclasses": {
+                    "views": "int4_bloom_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "Doc_views_hash",
+                  "unique": false,
+                  "columns": ["views"],
+                  "opclasses": {
+                    "views": "int4_ops"
+                  },
+                  "type": "hash",
+                  "options": {}
+                },
+                {
+                  "name": "Doc_authorId_idx",
+                  "unique": false,
+                  "columns": ["authorId"],
+                  "opclasses": {
+                    "authorId": "int4_ops"
+                  }
+                }
+              ],
+              "foreignKeys": [
+                {
+                  "source": {
+                    "namespaceId": "public",
+                    "tableName": "Doc",
+                    "columns": ["authorId"]
+                  },
+                  "target": {
+                    "namespaceId": "public",
+                    "tableName": "Author",
+                    "columns": ["id"]
+                  },
+                  "onDelete": "restrict",
+                  "onUpdate": "cascade",
+                  "index": {
+                    "name": "Doc_authorId_idx"
+                  }
+                }
+              ],
+              "primaryKey": {
+                "columns": ["id"]
+              }
+            },
+            "Author": {
+              "columns": {
+                "id": {
+                  "dataType": "pg/int4",
+                  "codecId": "pg/int4@1",
+                  "nullable": false,
+                  "many": false
+                }
+              },
+              "uniques": [],
+              "indexes": [],
+              "foreignKeys": [],
+              "primaryKey": {
+                "columns": ["id"]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

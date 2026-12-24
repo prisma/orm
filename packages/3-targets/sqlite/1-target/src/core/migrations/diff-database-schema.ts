@@ -23,6 +23,7 @@ import type {
 import { relationalNodeGranularity, SqlColumnIR, SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { sqliteResolveDefault } from '../default-normalizer';
+import { refuseOperatorClasses } from './index-column-ordering';
 
 interface SqliteDiffDatabaseSchemaInput {
   readonly contract: Contract<SqlStorage>;
@@ -48,12 +49,14 @@ export function sqliteContractToSchema(
   // node, so derivation stamps no referenced namespace — the same absence
   // flat introspection produces — and the derived expected FK pairs with its
   // introspected counterpart by construction. No pre-diff pass, no flag.
-  return contractToSchemaIR(contract, {
+  const schema = contractToSchemaIR(contract, {
     annotationNamespace: 'sqlite',
     resolveDefault: sqliteResolveDefault,
     dataTypeLookup: types.dataTypeLookup,
     codecLookup: types.codecLookup,
   });
+  refuseOperatorClasses(schema);
+  return schema;
 }
 
 /**

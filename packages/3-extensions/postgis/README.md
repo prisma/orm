@@ -393,7 +393,7 @@ Place: model('Place', {
 
 - In the expression, the column is the database column name, quoted.
 - The index's name gains a hash suffix, as every named index does.
-- `db verify` checks an expression index by its name only, so a change made by hand to the expression in the database is not detected.
+- `db verify` finds an expression index by its name and does not compare the expression, so a change made by hand to the expression in the database is not detected.
 - BRIN suits large tables whose rows are inserted roughly in spatial order; it serves bounding-box filters, not `<field>_nearest`.
 
 ## SRID and units

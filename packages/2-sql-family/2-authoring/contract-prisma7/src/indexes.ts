@@ -11,9 +11,10 @@ import {
 } from '@internal/psl-parser/syntax';
 import type { IndexColumn } from '@internal/sql-contract/index-naming';
 import type { IndexNode } from '@internal/sql-contract-ts/contract-builder';
+import { notOk, ok, type Result } from '@internal/utils/result';
 import { clipToUtf8Bytes, utf8ByteLength } from '@internal/utils/text';
 import { prisma7Diagnostic } from './diagnostics';
-import type { Prisma7TargetBinding } from './target-binding';
+import type { Prisma7OperatorClasses, Prisma7TargetBinding } from './target-binding';
 
 export type IndexDirection = 'asc' | 'desc';
 
@@ -21,6 +22,7 @@ export type IndexDirection = 'asc' | 'desc';
 export interface IndexAttribute {
   readonly fields: readonly string[] | undefined;
   readonly directions: readonly (IndexDirection | undefined)[];
+  readonly operatorClasses: readonly (string | undefined)[];
   readonly map: string | undefined;
   readonly type: string | undefined;
   readonly span: PslSpan;
@@ -30,7 +32,7 @@ export function parseIndexAttribute(
   attribute: ResolvedAttribute,
   owner: string,
   sourceId: string,
-  binding: Pick<Prisma7TargetBinding, 'indexTypes' | 'orderedIndexTypes'>,
+  binding: Pick<Prisma7TargetBinding, 'indexTypes' | 'orderedIndexTypes' | 'operatorClasses'>,
   diagnostics: ContractSourceDiagnostic[],
 ): IndexAttribute | undefined {
   const { indexTypes, orderedIndexTypes = [] } = binding;
@@ -49,6 +51,7 @@ export function parseIndexAttribute(
   };
   let fields: readonly string[] | undefined;
   let directions: readonly (IndexDirection | undefined)[] = [];
+  let operatorClasses: readonly (string | undefined)[] = [];
   let map: string | undefined;
   let type: string | undefined;
   let typeToken: string | undefined;
@@ -62,6 +65,7 @@ export function parseIndexAttribute(
         if (array === undefined) return unsupported('expects a list of field names.', arg.span);
         const names: string[] = [];
         const written: (IndexDirection | undefined)[] = [];
+        const writtenClasses: (string | undefined)[] = [];
         for (const element of array.elements()) {
           const path =
             PathExprAst.cast(element.syntax) ?? FunctionCallAst.cast(element.syntax)?.memberPath();
@@ -75,6 +79,7 @@ export function parseIndexAttribute(
           if (name !== undefined) {
             names.push(name);
             written.push(undefined);
+            writtenClasses.push(undefined);
             continue;
           }
           const call = FunctionCallAst.cast(element.syntax);
@@ -83,6 +88,7 @@ export function parseIndexAttribute(
             return unsupported('expects a list of field names.', arg.span);
           }
           let direction: IndexDirection | undefined;
+          let operatorClass: string | undefined;
           for (const fieldArg of call.args()) {
             const fieldKey = fieldArg.name()?.name();
             if (fieldKey === 'sort') {
@@ -91,14 +97,26 @@ export function parseIndexAttribute(
               if (direction === undefined) {
                 return unsupported(invalidSortMessage(callee), arg.span);
               }
+            } else if (
+              fieldKey === 'ops' &&
+              attribute.name === 'index' &&
+              binding.operatorClasses !== undefined
+            ) {
+              const read = operatorClassOf(fieldArg.value(), binding.operatorClasses);
+              if (!read.ok) {
+                return unsupported(`argument "ops"${onField(callee)} ${read.failure}`, arg.span);
+              }
+              operatorClass = read.value;
             } else {
               return unsupported(unsupportedFieldArgumentMessage(callee, fieldKey), arg.span);
             }
           }
           names.push(callee);
           written.push(direction);
+          writtenClasses.push(operatorClass);
         }
         directions = written;
+        operatorClasses = writtenClasses;
         fields = names;
         break;
       }
@@ -154,13 +172,56 @@ export function parseIndexAttribute(
       );
     }
   }
-  return { fields, directions, map, type, span: attribute.span };
+  return { fields, directions, operatorClasses, map, type, span: attribute.span };
 }
 
 function directionOf(expression: ExpressionAst | undefined): IndexDirection | undefined {
   const token =
     expression === undefined ? undefined : IdentifierAst.cast(expression.syntax)?.name();
   return token === 'Asc' ? 'asc' : token === 'Desc' ? 'desc' : undefined;
+}
+
+/** The class an `ops` value names, by its name in the database's catalog, or why it cannot be described. */
+function operatorClassOf(
+  expression: ExpressionAst | undefined,
+  { named, raw }: Prisma7OperatorClasses,
+): Result<string, string> {
+  if (expression !== undefined) {
+    const name = IdentifierAst.cast(expression.syntax)?.name();
+    const mapped = name !== undefined && Object.hasOwn(named, name) ? named[name] : undefined;
+    if (mapped !== undefined) return ok(mapped);
+  }
+  const sql = rawSqlOf(expression);
+  const read = sql === undefined ? undefined : raw(sql);
+  switch (read?.kind) {
+    case 'class':
+      return ok(read.name);
+    case 'schemaQualified':
+      return notOk(
+        `names the operator class with its schema, "${sql}", which Prisma 8 cannot describe. Write ${rawOps(read.unqualified)}. The edit changes nothing in Prisma 7. On a new database, the class's schema must be on the search path when the index is created.`,
+      );
+    case 'parameterized':
+      return notOk(
+        `gives the operator class parameters, "${sql}", which Prisma 8 cannot describe. Write ${rawOps(read.unqualified)}. The edit changes nothing in Prisma 7, and the index in an existing database stays as it is, but a new database gets the default parameters, and no command reports that difference.`,
+      );
+    default:
+      return notOk(
+        'must name an operator class, as in ops: JsonbPathOps or ops: raw("text_pattern_ops"). Write a sort order as sort: Asc or sort: Desc.',
+      );
+  }
+}
+
+function rawOps(name: string): string {
+  return `ops: raw(${JSON.stringify(name)})`;
+}
+
+function rawSqlOf(expression: ExpressionAst | undefined): string | undefined {
+  const call = expression === undefined ? undefined : FunctionCallAst.cast(expression.syntax);
+  if (call === undefined || call.path().join('.') !== 'raw') return undefined;
+  const [argument, ...others] = [...call.args()];
+  const value =
+    others.length === 0 && argument?.name() === undefined ? argument?.value() : undefined;
+  return value === undefined ? undefined : StringLiteralExprAst.cast(value.syntax)?.value();
 }
 
 function onField(field: string | undefined): string {
@@ -183,9 +244,9 @@ function unsupportedFieldArgumentMessage(
     case 'length':
       return `argument "length"${onField(field)} is not supported: a Prisma 8 index column has no prefix length. Remove "length".`;
     case 'ops':
-      return `argument "ops"${onField(field)} is not supported: a Prisma 8 index column carries no operator class. Remove "ops"; the index then uses the column type's default operator class.`;
+      return `argument "ops"${onField(field)} is not supported here: Prisma 7 accepts "ops" only on a field in the list of @@index, as in title(ops: raw("text_pattern_ops")).`;
     default:
-      return `argument "${key ?? ''}"${onField(field)} is not supported: the only argument an index field takes is "sort". Remove it.`;
+      return `argument "${key ?? ''}"${onField(field)} is not supported: the only arguments an index field takes are "sort" and "ops". Remove it.`;
   }
 }
 
@@ -225,8 +286,13 @@ export function indexNode(
     const direction = attribute.directions[position];
     return direction === undefined ? name : { name, direction };
   });
+  const opclasses = columns.flatMap((name, position) => {
+    const operatorClass = attribute.operatorClasses[position];
+    return operatorClass === undefined ? [] : [[name, operatorClass] as const];
+  });
   return {
     columns: indexColumns,
+    ...(opclasses.length === 0 ? {} : { opclasses: Object.fromEntries(opclasses) }),
     ...(attribute.type === undefined
       ? { type: undefined, options: undefined }
       : { type: attribute.type, options: {} }),

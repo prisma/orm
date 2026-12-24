@@ -444,6 +444,7 @@ describe('sql-target-family-hook', () => {
             indexes: [
               {
                 columns: ['email', { name: 'score', direction: 'desc', nulls: 'last' }],
+                opclasses: { email: 'text_pattern_ops' },
                 name: 'idx_email_score',
                 unique: false,
               },
@@ -456,7 +457,7 @@ describe('sql-target-family-hook', () => {
 
     const types = generateContractDts(ir, sqlEmission, [], testHashes, TYPES_MODULE);
     expect(types).toContain(
-      'indexes: readonly [{ readonly name: "idx_email_score"; readonly columns: readonly ["email", { readonly name: "score"; readonly direction: "desc"; readonly nulls: "last" }]; readonly unique: false }]',
+      'indexes: readonly [{ readonly name: "idx_email_score"; readonly columns: readonly ["email", { readonly name: "score"; readonly direction: "desc"; readonly nulls: "last" }]; readonly opclasses: { readonly email: "text_pattern_ops" }; readonly unique: false }]',
     );
   });
 
