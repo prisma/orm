@@ -4,16 +4,17 @@ The spec is [spec.md](spec.md). The coordinator of the MongoDB GA work and the p
 
 | # | Slice | Outcome | Depends on | State |
 | --- | --- | --- | --- | --- |
-| 1 | MongoDB 9.0 works, and CI runs it (TML-4452) | Requirement 8, and a CI job for 9.0 that takes the server version as an input | | In progress |
-| 2 | Our published types no longer depend on one driver major (TML-4102) | Requirement 4 | | Specified |
+| 1 | MongoDB 9.0 works, and CI runs it (TML-4452, TML-4466) | Requirement 8, and a CI job for 9.0 that takes the server version as an input | | In review, prisma/orm#31622 |
+| 2 | Our published types no longer depend on one driver major (TML-4102) | Requirement 4 | | Merged in prisma/orm#31630 |
 | 2b | Our packages bring no `bson` of their own (TML-4102) | Requirement 11, and one `bson` in requirement 1 | The project on migration values, which builds BSON values in the family package | Drafted |
 | 3 | Drivers 7 and 8 are accepted (TML-4265) | Requirements 1, 2, 3 and 5, and the drivers in 9 and 10 | 2, 2b | Not started |
 | 4 | 7.0 is the oldest server, and older ones are refused (TML-4180, TML-4018) | Requirements 6 and 7, and the servers in 9 and 10 | 1 | Not started |
 
-- Slice 2b carries the riskiest assumption, that the BSON classes can be handed over at run time, so it begins with a trial. Only one implementer runs at a time, so slice 2 follows as soon as slice 1 is in review.
+- Slice 2b carries the riskiest assumption, that the BSON classes can be handed over at run time, so it begins with a trial.
 - The feature audit of requirement 7 is done: [audit-7.0.md](audit-7.0.md). It confirms 7.0, which compound wildcard indexes need. Slice 4 writes the notes it asks for into the documentation: three uses need a newer server, six corner cases differ, and `$out` into a time-series collection needs 7.0.3. The minimum stays `7.0`, because one documented step is no reason to refuse a server.
 - Slice 2 was split after its review: the types can start at once, the values wait for another branch. Both land before the release that makes MongoDB GA.
 - Until slice 4, every ordinary job runs 8.2.6, so tests of index use run on an 8.x server already. Slice 4 moves those jobs to 7.0, and adds the `explain` tests on 8.0 in the same pull request, so that no gap opens between.
+- Slice 3 tells extension authors that the driver's `CreateIndexesOptions` no longer holds index options in version 8, and that `IndexOptions` does. The upgrade trial of slice 2 ran into it.
 - Slices 2 and 3 change what the three packages publish, so the project that reduces the published names has to know about them.
 
 ## Close-out
