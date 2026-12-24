@@ -86,7 +86,7 @@ Go back one version only, because each migration is safe only for the version ju
 - **Fewer steps for less.** Removing a field is deploys 3 and 4, after one that makes it optional if it is required and has no `@default`. Making a field required, or adding a required one, is deploys 1 and 2 without the old field.
 - **Removing a model** is deploys 3 and 4 too. The table is still there after deploy 3, so one deploy before it takes out what would make the new version fail:
   - Take the model's own relations out of the contract, but keep their foreign key fields, if a foreign key would refuse to delete a row it points to. Until deploy 3 has finished, such a delete succeeds and leaves the model's rows behind. One with `onDelete: Cascade` or `SetNull` doesn't refuse, so leave that relation in.
-  - Make a required field of another model that references it optional, or that model's creates fail. The field then leaves the contract together with the model. A join model whose key holds the reference goes together with the model too.
+  - Make a required field of another model that references it optional, or that model's creates fail. The field then leaves the contract together with the model. A join model whose key holds the reference goes together with the model too. Its relations to models that stay follow the first point.
 - **SQLite and MySQL:** the condition is `"shippingAddress" IS NOT "address"` on SQLite and ``NOT (`shippingAddress` <=> `address`)`` on MySQL. On MySQL, and on SQLite when deploy 2 changes no field, the fill is a `rawSql` step (`references/migrations.md` § *Rows in a `rawSql` step (SQLite and MySQL)*). On MySQL `migration plan` can't make a column optional, so write deploy 2 with `migration new`.
 
 ### A deploy to the emitted contract
