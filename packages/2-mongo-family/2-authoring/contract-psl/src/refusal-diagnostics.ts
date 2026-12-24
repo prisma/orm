@@ -562,9 +562,10 @@ export function refusalDiagnostic(
       return validatorDiagnostic(refusal.refusal, sites);
     case 'duplicateModel':
     case 'duplicateValueObject':
-    case 'ownedModelWithCollection':
+    case 'ownedModelHasCollection':
     case 'ownerOnVariant':
-    case 'referenceToOwnedModel':
+    case 'rootWithoutCollection':
+    case 'referenceToModelWithoutCollection':
     case 'embeddedModelNotOwned':
     case 'embeddedModelHasCollection':
     case 'embeddedModelContainsItself':

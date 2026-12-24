@@ -1,3 +1,4 @@
+import { ifDefined } from '@internal/utils/defined';
 import type { StructuredError } from '@internal/utils/structured-error';
 import type { BuildRefusal } from './build-refusals';
 import { contractError } from './contract-errors';
@@ -6,9 +7,10 @@ type ModelOwnershipRefusal = Extract<
   BuildRefusal,
   {
     kind:
-      | 'ownedModelWithCollection'
+      | 'ownedModelHasCollection'
       | 'ownerOnVariant'
-      | 'referenceToOwnedModel'
+      | 'rootWithoutCollection'
+      | 'referenceToModelWithoutCollection'
       | 'embeddedModelNotOwned'
       | 'embeddedModelHasCollection'
       | 'embeddedModelContainsItself'
@@ -17,11 +19,29 @@ type ModelOwnershipRefusal = Extract<
   }
 >;
 
+function withoutCollectionWording(
+  what: 'root' | 'relation',
+  model: string,
+  {
+    baseModel,
+    owner,
+  }: { readonly baseModel: string | undefined; readonly owner: string | undefined },
+): string {
+  const variant = baseModel === undefined ? '' : `is a variant of "${baseModel}", which `;
+  const inside = owner === undefined ? '' : `is stored inside "${owner}" and `;
+  const instead = owner === undefined ? '' : ` instead of inside "${owner}"`;
+  const stored =
+    baseModel === undefined && owner === undefined
+      ? ` Earlier releases used collection "${model}" for it, so keep that name if the collection holds documents.`
+      : '';
+  return `but "${model}" ${variant}${inside}has no collection. Remove the ${what}, or store "${baseModel ?? model}" in a collection${instead}.${stored}`;
+}
+
 /** The error `defineContract` throws for a model, or a relation to one, that is not stored in one place. */
 export function modelOwnershipError(refusal: ModelOwnershipRefusal): StructuredError {
   const { model } = refusal.key;
   switch (refusal.kind) {
-    case 'ownedModelWithCollection': {
+    case 'ownedModelHasCollection': {
       const { owner, collection } = refusal;
       return contractError(
         'CONTRACT.COLLECTION_INVALID',
@@ -37,18 +57,36 @@ export function modelOwnershipError(refusal: ModelOwnershipRefusal): StructuredE
         { meta: { modelName: model, owner, baseModel, reason: 'owner-on-variant' } },
       );
     }
-    case 'referenceToOwnedModel': {
-      const { targetModel, owner } = refusal;
+    case 'rootWithoutCollection': {
+      const { root, baseModel, owner } = refusal;
       return contractError(
-        'CONTRACT.RELATION_INVALID',
-        `Relation "${model}.${refusal.key.relation}" refers to documents of model "${targetModel}", but "${targetModel}" is stored inside "${owner}" and has no collection. Remove the relation, or store "${targetModel}" in a collection instead of inside "${owner}".`,
+        'CONTRACT.COLLECTION_INVALID',
+        `Root "${root}" names model "${model}", ${withoutCollectionWording('root', model, refusal)}`,
         {
           meta: {
             modelName: model,
-            relationName: refusal.key.relation,
+            rootName: root,
+            ...ifDefined('baseModel', baseModel),
+            ...ifDefined('owner', owner),
+            reason: 'root-without-collection',
+          },
+        },
+      );
+    }
+    case 'referenceToModelWithoutCollection': {
+      const { targetModel, baseModel, owner } = refusal;
+      const { relation } = refusal.key;
+      return contractError(
+        'CONTRACT.RELATION_INVALID',
+        `Relation "${model}.${relation}" refers to documents of model "${targetModel}", ${withoutCollectionWording('relation', targetModel, refusal)}`,
+        {
+          meta: {
+            modelName: model,
+            relationName: relation,
             targetModel,
-            owner,
-            reason: 'reference-to-owned-model',
+            ...ifDefined('baseModel', baseModel),
+            ...ifDefined('owner', owner),
+            reason: 'reference-to-model-without-collection',
           },
         },
       );
@@ -60,7 +98,13 @@ export function modelOwnershipError(refusal: ModelOwnershipRefusal): StructuredE
 
 type EmbedRelationRefusal = Exclude<
   ModelOwnershipRefusal,
-  { kind: 'ownedModelWithCollection' | 'ownerOnVariant' | 'referenceToOwnedModel' }
+  {
+    kind:
+      | 'ownedModelHasCollection'
+      | 'ownerOnVariant'
+      | 'rootWithoutCollection'
+      | 'referenceToModelWithoutCollection';
+  }
 >;
 
 function embedRelationError(refusal: EmbedRelationRefusal): StructuredError {
@@ -81,7 +125,7 @@ function embedRelationError(refusal: EmbedRelationRefusal): StructuredError {
     case 'embeddedModelHasCollection':
       return refused(
         'embedded-model-has-collection',
-        `, but "${embeddedModel}" is stored in collection "${refusal.collection}". Give the relation { from, to } to refer to its documents, or use a value object to hold a copy.`,
+        `, but "${embeddedModel}" is stored in collection "${refusal.collection}". Give the relation { from, to } to refer to its documents, or use a value object to store the data inside "${model}".`,
       );
     case 'embeddedModelContainsItself':
       return refused(
@@ -96,7 +140,7 @@ function embedRelationError(refusal: EmbedRelationRefusal): StructuredError {
     case 'embedRelationOnVariant':
       return refused(
         'embed-relation-on-variant',
-        `, but "${model}" is a variant of "${refusal.baseModel}", and Prisma reads and writes only the embedded models of the base. Use an optional value object field on "${model}" instead.`,
+        `, but "${model}" is a variant of "${refusal.baseModel}", and Prisma reads and writes only the embedded models of the base. Use an optional value object field on "${model}" instead, under a name that "${refusal.baseModel}" does not use.`,
       );
   }
 }

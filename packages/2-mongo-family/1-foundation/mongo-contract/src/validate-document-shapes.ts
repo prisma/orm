@@ -278,9 +278,9 @@ function ownershipErrors(models: Models): readonly string[] {
       const target = entryIn(models, targetName);
       if (target === undefined) continue;
       if (!isEmbedRelation(relation)) {
-        if (target.owner !== undefined) {
+        if (target.storage.collection === undefined) {
           errors.push(
-            `Relation "${name}.${relationName}" refers to documents of model "${targetName}", which is stored inside "${target.owner}"`,
+            `Relation "${name}.${relationName}" refers to documents of model "${targetName}", which has no collection`,
           );
         }
         continue;
@@ -291,6 +291,16 @@ function ownershipErrors(models: Models): readonly string[] {
       }
     }
     return errors;
+  });
+}
+
+function rootErrors(contract: MongoContract): readonly string[] {
+  return Object.entries(contract.roots).flatMap(([root, { namespace, model, space }]) => {
+    const target =
+      space === undefined ? entryIn(mongoModelsOf(contract.domain, namespace), model) : undefined;
+    return target === undefined || target.storage.collection !== undefined
+      ? []
+      : [`Root "${root}" names model "${model}", which has no collection`];
   });
 }
 
@@ -320,6 +330,7 @@ export function documentShapeErrors(
         : shapeErrors(contract.storage, name, documentShapes),
     ),
     ...namespaces.flatMap(ownershipErrors),
+    ...rootErrors(contract),
     ...(storedNamesAreComplete
       ? namespaces.flatMap((models) => modelErrors(withinThisSpace(models), shapesByCollection))
       : []),

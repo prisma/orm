@@ -400,11 +400,25 @@ describe('validateMongoStorage() on documentShapes', () => {
           }),
           Part: part({ owner: 'Node' }),
         },
-        'Relation "Node.parts" refers to documents of model "Part", which is stored inside "Node"',
+        'Relation "Node.parts" refers to documents of model "Part", which has no collection',
       ],
     ])('refuses %s, and accepts it in a contract 8.0.1 wrote', (_label, broken, expected) => {
       expect(errorsOf(contractOf(broken, shapes))).toContain(expected);
       expect(errorsOf(contractOf(broken, { nodes: undefined }))).toEqual([]);
+    });
+
+    it('refuses a root without a collection, and accepts it in a contract 8.0.1 wrote', () => {
+      const models = { Node: node({ part: embedOne('Part') }), Part: part({ owner: 'Node' }) };
+      const withRoot = (contract: MongoContract): MongoContract => ({
+        ...contract,
+        roots: { parts: crossRef('Part') },
+      });
+
+      const shapes = { ...collectionDocumentShapesOf(models), posts: [] };
+      expect(errorsOf(withRoot(contractOf(models, shapes)))).toEqual([
+        'Root "parts" names model "Part", which has no collection',
+      ]);
+      expect(errorsOf(withRoot(contractOf(models, { nodes: undefined })))).toEqual([]);
     });
   });
 });

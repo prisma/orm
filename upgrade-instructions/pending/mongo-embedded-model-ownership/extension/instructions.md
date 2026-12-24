@@ -2,12 +2,14 @@
 changes:
   - id: mongo-embedded-model-ownership
     summary: |
-      A MongoDB TypeScript contract is refused when it stores a model in more than one place, or inside itself. A relation written without `{ from, to }`, such as `comments: rel.hasMany('Comment')` on `Post`, embeds its target. `Comment` must now have `owner: 'Post'` and no `collection`, may not be a variant, and may not contain itself. A variant may not embed a model or have an `owner`. A model may not have both an `owner` and a `collection`, and a relation with `{ from, to }` may not point at a model with an `owner`. `contract emit` fails with `CONTRACT.RELATION_INVALID` or `CONTRACT.COLLECTION_INVALID`. Contracts already emitted, and databases, keep working.
+      A MongoDB TypeScript contract is refused when it stores a model in more than one place, or inside itself. A relation written without `{ from, to }`, such as `comments: rel.hasMany('Comment')` on `Post`, embeds its target. `Comment` must now have `owner: 'Post'` and no `collection`, may not be a variant, and may not contain itself. A variant may not embed a model or have an `owner`. A model may not have both an `owner` and a `collection`, and a root or a relation with `{ from, to }` may not name a model without a collection, such as one with an `owner`. `contract emit` fails with `CONTRACT.RELATION_INVALID` or `CONTRACT.COLLECTION_INVALID`. Contracts already emitted, and databases, keep working.
     detection:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
       matches:
         - '\bhas(?:Many|One)\s*\(\s*[^\s,(){}]+\s*,?\s*\)'
         - '\bowner\s*:'
+        - '\broots\s*:'
+        - '\bfrom\s*:[\s\S]*?\bto\s*:'
 ---
 
 ## `mongo-embedded-model-ownership`
@@ -46,7 +48,43 @@ Each error names the relation or the model. Before you change the contract, find
 
 ### The relation was meant to refer to other documents
 
-The documents then hold nothing under its name, or only an id. Give the relation the fields it joins on, one of which holds the other document's id: `posts: rel.hasMany('Post', { from: '_id', to: 'authorId' })`. The model it refers to needs a collection and may not have an `owner`, so remove the `owner` if it has one. To refer to a variant, relate to its base.
+The documents then hold nothing under its name, or only an id. Give the relation the fields it joins on, one of which holds the other document's id:
+
+- the other documents hold this one's id: `posts: rel.hasMany('Post', { from: '_id', to: 'authorId' })`;
+- this document holds the other's id: `author: rel.belongsTo('User', { from: 'authorId', to: '_id' })`. Here `rel.hasOne` is refused when `authorId` is a required field.
+
+The model it refers to needs a collection, as the next section describes. If the model's data is inside this model's documents, leave out `{ from, to }` instead: the relation then embeds it.
+
+### A root or a reference names a model without a collection
+
+**Look in the database before you choose a name.** Until now the ORM stored the documents of such a model in a collection with the name of the model, `Comment` for the model `Comment`, although the contract did not list it. With `collection: 'comments'` the contract emits and migrates, and every query then returns nothing, without an error.
+
+- **The database has a collection `Comment`.** Write `collection: 'Comment'`.
+- **The application read or wrote the model through the pipeline query builder, or through the MongoDB driver.** The query builder used the name of the root, so look for a collection `comments` as well. If both hold documents, copy them into one collection first, and name that one.
+- **Neither exists in any database.** Choose any name, or remove the root or the relation if nothing uses it.
+
+If the model has an `owner`, remove it when you add the collection. A variant is stored in the collection of its base: give the base the `collection`, and remove the base's `owner`.
+
+Then apply the contract to each database that already has the collection:
+
+1. Run `prisma db update`. It adds the validator to the existing collection. If a document does not fit, it names the document and changes nothing: correct the document and run it again.
+2. If you use migrations, run `prisma migration plan` as well, for the databases that do not have the collection. On a database you updated in step 1, `prisma db migrate` has nothing left to do, and `prisma db verify` passes.
+
+Do not start with `db migrate` on a database that has the collection. It stops with `MIGRATION.PRECHECK_FAILED`, and the first thing the error offers is to drop the collection. **Do not drop it: it holds your documents.** Run `db update` instead.
+
+If you may not run `db update` on a database, set the validator by hand in `mongosh`, with the schema from the `createCollection` call in the plan's `migration.ts`. First find the documents that do not fit, and correct them, because `collMod` does not check them:
+
+```js
+db.getCollection('Comment').find({ $nor: [{ $jsonSchema: schema }] })
+db.runCommand({
+  collMod: 'Comment',
+  validator: { $jsonSchema: schema },
+  validationLevel: 'strict',
+  validationAction: 'error',
+})
+```
+
+Then run `prisma db migrate`.
 
 ### A model has both an owner and a collection
 
@@ -74,11 +112,11 @@ List each new value object under `valueObjects` in the contract.
 Code that uses the data changes in three ways:
 
 - **Values.** The ORM client returns the fields of an embedded model as the MongoDB driver gives them, such as an `ObjectId` object, and those of a value object as the types the contract declares, such as an id as a string. Two reads still return the driver's values: the nested levels inside a value object that contains itself, and a value object field of a variant that is read through the base, `db.orm.tasks.all()`. Read it through the variant, `db.orm.tasks.variant('bug').all()`, to get the declared types.
-- **Missing data.** A row had no key for embedded data its document does not hold. With a value object field it has `null`, so change a check such as `row.children !== undefined`.
+- **Missing data.** A row had no key for embedded data its document does not hold. With a value object field it has `null`, so change a check such as `row.children !== undefined`. Inside a value object that contains itself, nested data that is missing still has no key.
 - **Creating.** TypeScript requires every optional field inside a value object to be written, such as `children: null`.
 
-Unless you only added a missing `owner`, plan and apply a migration: `prisma migration plan`, then `prisma db migrate`, or `prisma db update`. Read the plan before you apply it, above all for a collection it drops. The new validator also checks the fields of a nested object that the old one accepted as any object. If existing documents do not fit, the migration stops before it changes the validator and says which ones.
+Unless you only added a missing `owner`, or gave a model the collection that already holds its documents, plan and apply a migration: `prisma migration plan`, then `prisma db migrate`, or `prisma db update`. Read the plan before you apply it, above all for a collection it drops. The new validator also checks the fields of a nested object that the old one accepted as any object. If existing documents do not fit, the migration stops before it changes the validator and says which ones.
 
 ### A contract source of your own
 
-A source that calls `buildMongoContractFromDefinition` from `@prisma/orm-family-mongo/contract-ts/contract-builder` gets these as refusals of the kinds `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant`, `embedRelationOnVariant` and `referenceToOwnedModel`, each with the key of the relation, and `ownedModelWithCollection` and `ownerOnVariant`, each with the key of the model. Add wording for them if the source produces relations without `on`, or models with an `owner`.
+A source that calls `buildMongoContractFromDefinition` from `@prisma/orm-family-mongo/contract-ts/contract-builder` gets these as refusals of the kinds `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant`, `embedRelationOnVariant` and `referenceToModelWithoutCollection`, each with the key of the relation, and `ownedModelHasCollection`, `ownerOnVariant` and `rootWithoutCollection`, each with the key of the model. Add wording for them if the source produces relations without `on`, models with an `owner`, or roots.

@@ -361,9 +361,10 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
         },
       );
     }
-    case 'ownedModelWithCollection':
+    case 'ownedModelHasCollection':
     case 'ownerOnVariant':
-    case 'referenceToOwnedModel':
+    case 'rootWithoutCollection':
+    case 'referenceToModelWithoutCollection':
     case 'embeddedModelNotOwned':
     case 'embeddedModelHasCollection':
     case 'embeddedModelContainsItself':

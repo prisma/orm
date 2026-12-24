@@ -100,7 +100,7 @@ A contract without the key was written by 8.0.1 or earlier, and is read, planned
 5. For each root model, one entry of its collection holds all of the model's stored fields, embedded models and variants, with the same types, nullability and list settings. The entry may hold more, because documents may hold fields no model maps ([ADR 267](ADR%20267%20-%20A%20table%20may%20hold%20columns%20its%20model%20does%20not%20map.md)).
 6. CLI commands check that each type accepts its parameters.
 7. No stored name is `__proto__`.
-8. Each embedded model belongs to the model that embeds it, as "[10. MongoDB Family](../subsystems/10.%20MongoDB%20Family.md#embedded-documents)" describes.
+8. Each embedded model belongs to the model that embeds it, and each root and reference is to a model with a collection, as "[10. MongoDB Family](../subsystems/10.%20MongoDB%20Family.md#embedded-documents)" describes.
 9. Every `kind` that Prisma writes on a collection, index, validator or options object is there.
 10. Every other collection of the contract has the key too. This looks at one contract: an extension's contract may lack the key while the application's has it.
 
