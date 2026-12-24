@@ -15,10 +15,14 @@ const POLLS_WHILE_HELD = 25;
 
 const live = useStatementsDatabase(DATABASE);
 
-const items = { Item: { collection: 'items', fields: ['_id', 'name'] } };
-const policy: MigrationOperationPolicy = { allowedOperationClasses: ['data'] };
-const from = contract('from', items, { items: new MongoCollection({}) });
-const to = contract('to', items, { items: new MongoCollection({}) });
+const migrationOf = (...collections: readonly string[]) => {
+  const models = Object.fromEntries(
+    collections.map((collection) => [collection, { collection, fields: ['_id', 'name'] }]),
+  );
+  const stored = () =>
+    Object.fromEntries(collections.map((collection) => [collection, new MongoCollection({})]));
+  return { from: contract('from', models, stored()), to: contract('to', models, stored()) };
+};
 
 type Into = string | { readonly db: string; readonly coll: string };
 
@@ -61,6 +65,7 @@ describe('MongoMigrationRunner - a $merge whose connection drops while it runs',
   ])(
     'prints a query that lists $copy in every poll until it ends, after which the run succeeds',
     async ({ operation, database, hidden }) => {
+      const { from, to } = migrationOf('items', ...(database === DATABASE ? ['items_copy'] : []));
       const admin = live.db().admin();
       const target = live.db().client.db(database).collection('items_copy');
       await live.initSignature(from);
@@ -146,6 +151,7 @@ describe('MongoMigrationRunner - a $merge whose connection drops while it runs',
   );
 
   it('prints a query that leaves out only the operations it knows to be reads', async () => {
+    const { from, to } = migrationOf('items');
     const lsid = { id: 1 };
     const items = `${DATABASE}.items`;
     const reading = { aggregate: 'items', pipeline: [{ $match: {} }] };
