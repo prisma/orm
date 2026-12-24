@@ -47,6 +47,8 @@ const Session = model('Session', {
   fields: { id: field.column(int4).id(), userId: field.column(int4) },
 });
 
+declare const sometimes: boolean;
+
 const contract = defineContract({
   requiredCapabilities: [...postgres18, ...postgresDriver],
   namespaces: ['auth'],
@@ -67,6 +69,21 @@ const contract = defineContract({
     Review: Review.relations({
       post: rel.belongsTo(Post, { from: 'postId', to: 'id', optional: false }),
       editor: rel.belongsTo(User, { from: 'editorId', to: 'id', optional: true }),
+      importedPost: rel.belongsTo(Post, { from: 'postId', to: 'id', optional: true }),
+      sometimesPost: rel.belongsTo(Post, { from: 'postId', to: 'id', optional: sometimes }),
+      requiredPost: rel.belongsTo<typeof Post, 'postId', 'id'>(Post, {
+        from: 'postId',
+        to: 'id',
+        optional: false,
+      }),
+      optionalPost: rel.belongsTo<'Post', 'postId', 'id'>('Post', {
+        from: 'postId',
+        to: 'id',
+        optional: true,
+      }),
+      indexedPost: rel
+        .belongsTo(Post, { from: 'postId', to: 'id', optional: true })
+        .sql({ fk: { constraint: false } }),
     }).sql({ table: 'reviews' }),
     Employee: Employee.relations({
       manager: rel.belongsTo(Employee, { from: 'managerId', to: 'id' }),
@@ -192,5 +209,37 @@ test('a belongs-to declared optional: true is one row or null', async () => {
     postId: number;
     editorId: number | null;
     editor: UserRow | null;
+  } | null>();
+});
+
+test('a belongs-to with the three type arguments of 8.0 still compiles, and optional decides the row', async () => {
+  const review = await db.orm.public.Review.include('requiredPost').include('optionalPost').first();
+  expectTypeOf(review).toEqualTypeOf<{
+    id: number;
+    postId: number;
+    editorId: number | null;
+    requiredPost: PostRow;
+    optionalPost: PostRow | null;
+  } | null>();
+});
+
+test('a belongs-to over a required field whose optional is only known to be a boolean is one row', async () => {
+  const review = await db.orm.public.Review.include('sometimesPost').first();
+  expectTypeOf(review).toEqualTypeOf<{
+    id: number;
+    postId: number;
+    editorId: number | null;
+    sometimesPost: PostRow;
+  } | null>();
+});
+
+test('a belongs-to declared optional: true over a required field is one row or null', async () => {
+  const review = await db.orm.public.Review.include('importedPost').include('indexedPost').first();
+  expectTypeOf(review).toEqualTypeOf<{
+    id: number;
+    postId: number;
+    editorId: number | null;
+    importedPost: PostRow | null;
+    indexedPost: PostRow | null;
   } | null>();
 });

@@ -49,7 +49,7 @@ No parsing or printing code runs from the extension. The descriptor is registere
 
 PSL's grammar is closed and uniform: a top-level block is a keyword, an optional name, and a body of `x = y` assignments and double-quoted values. The framework already parses exactly this shape for the built-in keywords (`model`, `type`, `types`, `namespace`, `enum`). A contributed block has the same shape, so its structure can be *described* — keyword, parameters, parameter types — and interpreted by the same generic machinery. Nothing about a new block requires the extension to re-implement parsing.
 
-The constraint this addresses: PSL's keyword set was closed, so an extension that wanted a new top-level construct (an RLS policy, a role, a view) had no way to add one without a core change — which conflicts with the thin-core, fat-targets principle ([ADR 005](ADR%20005%20-%20Thin%20Core%20Fat%20Targets.md)). Describing blocks as data opens the keyword set to extensions while keeping all parsing in the framework.
+The constraint this addresses: PSL's keyword set was closed, so an extension that wanted a new top-level construct (an RLS policy, a role, a sequence) had no way to add one without a core change — which conflicts with the thin-core, fat-targets principle ([ADR 005](ADR%20005%20-%20Thin%20Core%20Fat%20Targets.md)). Describing blocks as data opens the keyword set to extensions while keeping all parsing in the framework.
 
 ## Parameter value-kinds
 

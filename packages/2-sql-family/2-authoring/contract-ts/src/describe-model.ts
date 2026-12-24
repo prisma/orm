@@ -14,7 +14,7 @@ import {
 import { contractError } from './contract-errors';
 import { describeColumn } from './describe-column';
 import { buildDomainField, valueObjectReference } from './domain-fields';
-import { modelNamespaceId } from './model-references';
+import { isViewModelNode, modelNamespaceId } from './model-references';
 import { lowerRelations } from './model-relations';
 import { type NameSite, writeNamedEntry } from './named-entries';
 import { type ForeignKeyResolutionContext, resolveForeignKey } from './resolve-foreign-key';
@@ -41,23 +41,24 @@ export interface ModelDescription {
   readonly domain: ModelDomain;
 }
 
-/**
- * Converts one model into the storage it implies and its domain model. Other models are read only to resolve the references this one makes to them.
- */
-export function describeModel(
-  model: ModelNode,
-  context: ModelDescriptionContext,
-): ModelDescription {
-  const namespaceId = modelNamespaceId(model, context.defaultNamespaceId);
-  const { tableName } = model;
+/** What a model's fields give its domain: the domain fields, the column each is held in, and the field of each column. */
+export interface FieldsDescription {
+  readonly domainFields: Record<string, ContractField>;
+  readonly storageFields: Record<string, { readonly column: string }>;
+  readonly columnToField: ReadonlyMap<string, string>;
+}
 
-  const fieldToColumn: Record<string, string> = {};
+export function describeFields(
+  modelName: string,
+  fields: readonly ModelField[],
+  namespaceId: string,
+  context: Pick<ModelDescriptionContext, 'defaultNamespaceId' | 'qualifyColumnType'>,
+): FieldsDescription {
   const domainFields: Record<string, ContractField> = {};
-  const executionDefaults: ExecutionMutationDefault[] = [];
-  const fieldSite: NameSite = { kind: 'field', modelName: model.modelName };
-  for (const field of model.fields) {
-    const executionDefault = executionDefaultOf(field);
-    writeNamedEntry(fieldToColumn, field.fieldName, field.columnName, fieldSite);
+  const storageFields: Record<string, { readonly column: string }> = {};
+  const fieldSite: NameSite = { kind: 'field', modelName };
+  for (const field of fields) {
+    writeNamedEntry(storageFields, field.fieldName, { column: field.columnName }, fieldSite);
     writeNamedEntry(
       domainFields,
       field.fieldName,
@@ -76,33 +77,84 @@ export function describeModel(
       ),
       fieldSite,
     );
-    if (executionDefault) {
-      executionDefaults.push({
-        ref: { namespace: namespaceId, entry: tableName, field: field.columnName },
-        ...ifDefined('onCreate', executionDefault.onCreate),
-        ...ifDefined('onUpdate', executionDefault.onUpdate),
-      });
-    }
   }
+  return {
+    domainFields,
+    storageFields,
+    columnToField: new Map(
+      Object.entries(storageFields).map(([field, { column }]) => [column, field]),
+    ),
+  };
+}
 
-  const foreignKeys = (model.foreignKeys ?? []).map((fk) =>
+function resolvedForeignKeys(
+  model: ModelNode,
+  context: ForeignKeyResolutionContext,
+): readonly ForeignKeyAuthoringInput[] {
+  return (model.foreignKeys ?? []).map((fk) =>
     resolveForeignKey(
       fk,
       {
-        namespaceId,
+        namespaceId: modelNamespaceId(model, context.defaultNamespaceId),
         tableName: model.tableName,
         owner: { kind: 'model', modelName: model.modelName },
       },
       context,
     ),
   );
-  const storage = describeModelStorage(model, namespaceId, foreignKeys, context.defaultNamespaceId);
+}
 
-  const storageFields: Record<string, { readonly column: string }> = {};
-  for (const [fieldName, columnName] of Object.entries(fieldToColumn)) {
-    writeNamedEntry(storageFields, fieldName, { column: columnName }, fieldSite);
+/** For a single-table variant, the foreign keys of the model that owns its table: a definition may list a key on the variant's columns there. */
+function foreignKeysOfTableOwner(
+  model: ModelNode,
+  context: ForeignKeyResolutionContext,
+): readonly ForeignKeyAuthoringInput[] {
+  if (model.sharesBaseTable !== true) return [];
+  const namespaceId = modelNamespaceId(model, context.defaultNamespaceId);
+  for (const candidate of context.modelsByCoordinate.values()) {
+    if (
+      !isViewModelNode(candidate) &&
+      candidate.sharesBaseTable !== true &&
+      candidate.tableName === model.tableName &&
+      modelNamespaceId(candidate, context.defaultNamespaceId) === namespaceId
+    ) {
+      return resolvedForeignKeys(candidate, context);
+    }
   }
-  const columnToField = new Map(Object.entries(fieldToColumn).map(([field, col]) => [col, field]));
+  return [];
+}
+
+/**
+ * Converts one model into the storage it implies and its domain model. Other models are read only to resolve the references this one makes to them.
+ */
+export function describeModel(
+  model: ModelNode,
+  context: ModelDescriptionContext,
+): ModelDescription {
+  const namespaceId = modelNamespaceId(model, context.defaultNamespaceId);
+  const { tableName } = model;
+
+  const { domainFields, storageFields, columnToField } = describeFields(
+    model.modelName,
+    model.fields,
+    namespaceId,
+    context,
+  );
+  const executionDefaults = model.fields.flatMap((field): ExecutionMutationDefault[] => {
+    const executionDefault = executionDefaultOf(field);
+    return executionDefault === undefined
+      ? []
+      : [
+          {
+            ref: { namespace: namespaceId, entry: tableName, field: field.columnName },
+            ...ifDefined('onCreate', executionDefault.onCreate),
+            ...ifDefined('onUpdate', executionDefault.onUpdate),
+          },
+        ];
+  });
+
+  const foreignKeys = resolvedForeignKeys(model, context);
+  const storage = describeModelStorage(model, namespaceId, foreignKeys, context.defaultNamespaceId);
 
   return {
     storage,
@@ -112,7 +164,12 @@ export function describeModel(
       model: {
         storage: { table: tableName, namespaceId, fields: storageFields },
         fields: domainFields,
-        relations: lowerRelations(model, columnToField, context),
+        relations: lowerRelations(
+          model,
+          columnToField,
+          [...foreignKeys, ...foreignKeysOfTableOwner(model, context)],
+          context,
+        ),
         ...ifDefined('discriminator', model.discriminator),
         ...ifDefined('variants', model.variants),
         ...ifDefined('base', model.base),
@@ -171,7 +228,7 @@ function describeModelStorage(
   };
 }
 
-function describeFieldColumn(
+export function describeFieldColumn(
   modelName: string,
   field: ModelField,
   defaultNamespaceId: string,

@@ -67,6 +67,28 @@ const StorageColumnSchema = type({
   'valueSet?': StorageValueSetRefSchema,
 });
 
+const StorageViewColumnSchema = type({
+  '+': 'reject',
+  dataType: DATA_TYPE_ID_PATTERN,
+  codecId: 'string',
+  nullable: 'boolean',
+  'many?': type('false').or({ '+': 'reject', elementNullable: 'boolean' }),
+  'typeParams?': 'Record<string, unknown>',
+  'valueSet?': StorageValueSetRefSchema,
+});
+
+export const StorageViewSchema = type({
+  '+': 'reject',
+  columns: type({ '[string]': StorageViewColumnSchema }),
+  'uniqueKeys?': type({
+    '+': 'reject',
+    columns: type.string.array().atLeastLength(1).readonly(),
+  })
+    .array()
+    .readonly(),
+  control: "'external' | 'observed'",
+});
+
 /**
  * Storage value-set entry under `storage.namespaces[id].entries.valueSet[name]`.
  * Carries a `kind: 'valueSet'` discriminator (enumerable, survives JSON) and an

@@ -1,0 +1,150 @@
+{
+  "formatVersion": 2,
+  "target": "sqlite",
+  "targetFamily": "sql",
+  "domain": {
+    "namespaces": {
+      "unbound": {
+        "models": {
+          "Totals": {
+            "storage": {
+              "view": "customer_totals",
+              "namespaceId": "unbound",
+              "fields": {
+                "customerId": {
+                  "column": "customer_id"
+                },
+                "orders": {
+                  "column": "orders"
+                },
+                "spent": {
+                  "column": "spent"
+                },
+                "region": {
+                  "column": "region"
+                }
+              }
+            },
+            "fields": {
+              "customerId": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "sqlite/integer@1"
+                },
+                "nullable": false
+              },
+              "orders": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "sqlite/bigint@1"
+                },
+                "nullable": false
+              },
+              "spent": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "sqlite/decimal@1"
+                },
+                "nullable": true
+              },
+              "region": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "sqlite/text@1"
+                },
+                "nullable": false,
+                "valueSet": {
+                  "plane": "domain",
+                  "entityKind": "enum",
+                  "namespaceId": "unbound",
+                  "entityName": "Region"
+                }
+              }
+            },
+            "relations": {}
+          }
+        },
+        "enum": {
+          "Region": {
+            "codecId": "sqlite/text@1",
+            "members": [
+              {
+                "name": "North",
+                "value": "north"
+              },
+              {
+                "name": "South",
+                "value": "south"
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "roots": {
+    "customer_totals": {
+      "namespace": "unbound",
+      "model": "Totals"
+    }
+  },
+  "extensions": {},
+  "requiredCapabilities": [],
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
+  "meta": {},
+  "storage": {
+    "storageHash": "c653e6473ac50438ebeaf4a0b84783faaf7a78d0e4ee91936876a17da265190d",
+    "namespaces": {
+      "unbound": {
+        "id": "unbound",
+        "entries": {
+          "table": {},
+          "view": {
+            "customer_totals": {
+              "columns": {
+                "customer_id": {
+                  "dataType": "sqlite/integer",
+                  "codecId": "sqlite/integer@1",
+                  "nullable": false
+                },
+                "orders": {
+                  "dataType": "sqlite/integer",
+                  "codecId": "sqlite/bigint@1",
+                  "nullable": false
+                },
+                "spent": {
+                  "dataType": "sqlite/decimal",
+                  "codecId": "sqlite/decimal@1",
+                  "nullable": true
+                },
+                "region": {
+                  "dataType": "sqlite/text",
+                  "codecId": "sqlite/text@1",
+                  "nullable": false,
+                  "valueSet": {
+                    "plane": "storage",
+                    "entityKind": "valueSet",
+                    "namespaceId": "unbound",
+                    "entityName": "Region"
+                  }
+                }
+              },
+              "control": "external",
+              "uniqueKeys": [
+                {
+                  "columns": ["customer_id"]
+                }
+              ]
+            }
+          },
+          "valueSet": {
+            "Region": {
+              "kind": "valueSet",
+              "values": ["north", "south"]
+            }
+          }
+        }
+      }
+    }
+  }
+}

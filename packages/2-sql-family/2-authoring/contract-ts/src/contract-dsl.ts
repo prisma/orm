@@ -823,7 +823,10 @@ type BelongsToRelation<
   readonly sql?: SqlSpec;
   /**
    * Whether the related row may be absent. Defaults to whether any `from`
-   * field is nullable; an explicit value that contradicts them is rejected.
+   * field is nullable. `true` over required `from` fields is accepted only
+   * without a foreign key, and `false` over a nullable one is rejected.
+   * Write `true` itself, not a `boolean` variable, for the type of the
+   * related row to include `null` over required fields.
    */
   readonly optional?: boolean;
   /**
@@ -843,6 +846,11 @@ type BelongsToRelation<
    */
   readonly namespaceId?: string;
 };
+
+// The marker is type-only and may be absent, so that a relation with it and one without it can be assigned to each other, as in 8.0.
+type StatedOptional = { readonly __statedOptional?: true };
+
+export type IsStatedOptional<State> = '__statedOptional' extends keyof State ? true : false;
 
 type HasManyRelation<
   ToModel extends string = string,
@@ -901,7 +909,9 @@ type ApplyBelongsToRelationSqlSpec<
     BelongsToRelationSqlSpec | undefined,
     infer TargetSpaceId
   >
-    ? BelongsToRelation<ToModel, FromField, ToField, SqlSpec, TargetSpaceId>
+    ? IsStatedOptional<State> extends true
+      ? BelongsToRelation<ToModel, FromField, ToField, SqlSpec, TargetSpaceId> & StatedOptional
+      : BelongsToRelation<ToModel, FromField, ToField, SqlSpec, TargetSpaceId>
     : never;
 
 export class RelationBuilder<State extends RelationState = RelationState> {
@@ -2573,9 +2583,36 @@ function belongsTo<
   const ToField extends RelationFieldSelection<RelationModelFieldNames<Token>>,
 >(
   toModel: Token | LazyNamedModelToken<Token>,
+  options: { readonly from: FromField; readonly to: ToField; readonly optional: true },
+): RelationBuilder<
+  BelongsToRelation<
+    RelationModelName<Token>,
+    FromField,
+    ToField,
+    undefined,
+    RelationSpaceId<Token>
+  > &
+    StatedOptional
+>;
+function belongsTo<
+  Token extends AnyNamedModelToken,
+  const FromField extends string | readonly string[],
+  const ToField extends RelationFieldSelection<RelationModelFieldNames<Token>>,
+>(
+  toModel: Token | LazyNamedModelToken<Token>,
   options: { readonly from: FromField; readonly to: ToField; readonly optional?: boolean },
 ): RelationBuilder<
   BelongsToRelation<RelationModelName<Token>, FromField, ToField, undefined, RelationSpaceId<Token>>
+>;
+function belongsTo<
+  ToModel extends string,
+  const FromField extends string | readonly string[],
+  const ToField extends string | readonly string[],
+>(
+  toModel: ToModel,
+  options: { readonly from: FromField; readonly to: ToField; readonly optional: true },
+): RelationBuilder<
+  BelongsToRelation<ToModel, FromField, ToField, undefined, '<self>'> & StatedOptional
 >;
 function belongsTo<
   ToModel extends string,

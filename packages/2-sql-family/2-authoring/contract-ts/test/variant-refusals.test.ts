@@ -772,3 +772,93 @@ describe('the base key an own-table variant restates', () => {
     );
   });
 });
+
+describe('an optional relation of a variant over a required field', () => {
+  const user: ModelNode = {
+    modelName: 'User',
+    tableName: 'users',
+    fields: [field('id')],
+    id: { columns: ['id'] },
+  };
+  const to = (toModel: string, toTable: string, table: string, column: string) => ({
+    fieldName: 'related',
+    toModel,
+    toTable,
+    cardinality: 'N:1' as const,
+    nullable: true,
+    on: {
+      parentTable: table,
+      parentColumns: [column],
+      childTable: toTable,
+      childColumns: ['id'],
+    },
+  });
+  const keyToUser = (column: string, constraint = true) => ({
+    columns: [column],
+    references: { model: 'User', table: 'users', columns: ['id'] },
+    constraint,
+  });
+  const sharingWith = (constraint: boolean): readonly ModelNode[] => [
+    user,
+    task([field('owner_id', 'pg/int4@1', { nullable: true })]),
+    {
+      ...sharing('Bug', [field('owner_id')]),
+      relations: [to('User', 'users', 'tasks', 'owner_id')],
+      foreignKeys: [keyToUser('owner_id', constraint)],
+    },
+  ];
+  const sharingWithKeyOnBase = (constraint: boolean) => {
+    const [, base, variant] = sharingWith(constraint);
+    const { foreignKeys: _, ...withoutKey } = variant ?? sharing('Bug', []);
+    return [
+      user,
+      { ...(base ?? task()), foreignKeys: [keyToUser('owner_id', constraint)] },
+      withoutKey,
+    ];
+  };
+  const ownTableWith = (constraint: boolean) => {
+    const variant = linked([field('owner_id')]);
+    return [
+      user,
+      task(),
+      {
+        ...variant,
+        relations: [to('User', 'users', 'features', 'owner_id')],
+        foreignKeys: [...(variant.foreignKeys ?? []), keyToUser('owner_id', constraint)],
+      },
+    ];
+  };
+
+  it.each([
+    ['shares the table of its base', sharingWith(true), 'Bug'],
+    ['shares the table of its base, which lists the key', sharingWithKeyOnBase(true), 'Bug'],
+    ['has a table of its own', ownTableWith(true), 'Feature'],
+  ])('is refused with a foreign key when the variant %s', (_, models, modelName) => {
+    expect(() => build(definitionOf(models))).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.RELATION_INVALID',
+        message: expect.stringContaining(
+          `Relation "${modelName}.related" is optional but every local field it joins on is required, and its foreign key guarantees the related row`,
+        ),
+      }),
+    );
+  });
+
+  it('is refused over the key it joins its base on, which it inherits, with a foreign key or without', () => {
+    const variant = { ...linked([]), relations: [to('User', 'users', 'features', 'id')] };
+    const foreignKeys = [...(variant.foreignKeys ?? []), keyToUser('id')];
+    for (const feature of [variant, { ...variant, foreignKeys }]) {
+      expect(() => build(definitionOf([user, task(), feature]))).toThrow(
+        'A relation of a variant cannot use a field it inherits yet',
+      );
+    }
+  });
+
+  it.each([
+    ['shares the table of its base', sharingWith(false)],
+    ['shares the table of its base, which lists the key', sharingWithKeyOnBase(false)],
+    ['has a table of its own', ownTableWith(false)],
+  ])('is accepted without a foreign key when the variant %s', (_, models) => {
+    expect(() => build(definitionOf(models))).not.toThrow();
+  });
+});

@@ -19,11 +19,11 @@ import {
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import {
   isMaterializedSqlNamespace,
-  type SqlModelStorage,
   type SqlNamespaceInput,
   SqlStorage,
   type SqlStorageInput,
   type SqlStorageTypeEntry,
+  type SqlTableOrViewModelStorage,
 } from '@internal/sql-contract/types';
 import {
   createSqlContractSchema,
@@ -55,7 +55,7 @@ export type SqlEntityHydrationFactory = (entry: unknown) => unknown;
 function withSqlToOneRelationNullability(contract: Contract<SqlStorage>): Contract<SqlStorage> {
   const domain = withDerivedToOneRelationNullability(contract.domain, ({ model, relation }) => {
     const storage = blindCast<
-      SqlModelStorage,
+      SqlTableOrViewModelStorage,
       'validateSqlContractFully checked every model storage against the SQL model storage schema'
     >(model.storage);
     const { ownsForeignKey, columns } = resolveSqlToOneRelationStorage(contract, storage, relation);
@@ -128,18 +128,23 @@ export abstract class SqlContractSerializerBase<TContract extends Contract<SqlSt
 
   serializeContract(contract: TContract): JsonObject {
     const printed = this.printContractV1(contract);
+    const domain = normalizeSqlDomain(printed['domain']);
     return {
       formatVersion: sqlContractFormatVersion({
         storage: blindCast<
           SqlContractJson['storage'],
           'every SQL printer writes storage in the shape a contract file has, and its normal form is plain JSON'
         >(this.normalizeStorage(printed['storage'])),
+        domain: blindCast<
+          SqlContractJson['domain'],
+          'every SQL printer writes the domain in the shape a contract file has'
+        >(this.serializeJsonValue(domain)),
       }),
       ...printed,
       domain: blindCast<
         JsonValue,
         'the domain normal form only leaves fields out of the printed JSON domain'
-      >(normalizeSqlDomain(printed['domain'])),
+      >(domain),
     };
   }
 

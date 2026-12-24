@@ -50,11 +50,11 @@ describe('SqliteContractView', () => {
     expect(view.storage.storageHash).toBe(contract.storage.storageHash);
   });
 
-  it('view.entries exposes pack-contributed kinds', () => {
-    // SQLite emits only the built-in `table` kind, so this hand-builds a
-    // contract with an extra pack-contributed `policy` kind to prove non-built-in
-    // kinds land under `.entries`.
-    const fakeEntry = { name: 'test-pack-entity' };
+  it.each(['policy', 'view'])('view.entries exposes the kind %s, which is not promoted', (kind) => {
+    // SQLite emits only the built-in `table` kind and refuses a database view,
+    // so this hand-builds a contract with an extra kind to prove that kinds
+    // which are not promoted land under `.entries`.
+    const fakeEntry = { name: 'test-entity' };
     const contractWithPackKind = {
       ...contract,
       storage: {
@@ -64,7 +64,7 @@ describe('SqliteContractView', () => {
             ...contract.storage.namespaces[UNBOUND_NAMESPACE_ID],
             entries: {
               ...contract.storage.namespaces[UNBOUND_NAMESPACE_ID].entries,
-              policy: { readPolicy: fakeEntry },
+              [kind]: { byName: fakeEntry },
             },
           },
         },
@@ -72,6 +72,7 @@ describe('SqliteContractView', () => {
     } as unknown as Contract;
 
     const view = SqliteContractView.from(contractWithPackKind);
-    expect((view.entries as Record<string, unknown>)['policy']).toEqual({ readPolicy: fakeEntry });
+    expect((view.entries as Record<string, unknown>)[kind]).toEqual({ byName: fakeEntry });
+    expect(view).not.toHaveProperty(kind);
   });
 });

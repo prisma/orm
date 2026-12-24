@@ -41,6 +41,9 @@ export type {
   ValueObjectFieldNode,
   ValueObjectMemberNode,
   ValueObjectNode,
+  ViewFieldNode,
+  ViewModelNode,
+  ViewValueObjectFieldNode,
 } from '../contract-definition';
 export type {
   ColumnRef,

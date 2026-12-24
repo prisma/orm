@@ -121,6 +121,7 @@ import {
   type ValueObjectNode,
 } from '@internal/sql-contract-ts/contract-builder';
 import {
+  assertNoManagedEntityKinds,
   columnsPhrase,
   composedExtensionPackRefs,
   foreignKeyNodeView,
@@ -3190,6 +3191,13 @@ export function interpretPslDocumentToSqlContract(
         }
       }
     }
+    // An extension's entity may derive a value set, which joins the namespace's own below. A block may store a table, as in 8.0.
+    const {
+      valueSet: _valueSets,
+      table: _tables,
+      ...otherEntities
+    } = { ...entities, ...attributeEntities };
+    assertNoManagedEntityKinds(nsInput.id, otherEntities);
     const mergedValueSet = { ...nsInput.entries['valueSet'], ...entities?.['valueSet'] };
     const extended: SqlNamespaceInput = {
       ...nsInput,

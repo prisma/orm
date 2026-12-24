@@ -34,6 +34,7 @@ import type {
   AttributeStageIdFieldNames,
   FieldStateOf,
   IndexOptionsFunction,
+  IsStatedOptional,
   ScalarFieldBuilder,
 } from './contract-dsl';
 import type { EnumTypeHandle } from './enum-type';
@@ -570,16 +571,15 @@ type AnyFieldNullable<Definition, ModelName extends ModelNames<Definition>, Fiel
   ? true
   : false;
 
-// A declared `optional` that disagrees with the `from` fields fails the build, so the fields decide.
-type BelongsToNullable<
-  Definition,
-  ModelName extends ModelNames<Definition>,
-  State,
-> = AnyFieldNullable<
-  Definition,
-  ModelName,
-  State extends { readonly from: infer From } ? From : never
->;
+// A literal `optional: true` is optional whatever the `from` fields are. Otherwise the fields decide: `optional: false` over a nullable field fails the build, and a plain `boolean` keeps the type it had in 8.0.
+type BelongsToNullable<Definition, ModelName extends ModelNames<Definition>, State> =
+  IsStatedOptional<State> extends true
+    ? true
+    : AnyFieldNullable<
+        Definition,
+        ModelName,
+        State extends { readonly from: infer From } ? From : never
+      >;
 
 type BuiltRelationTarget<Definition, Target extends ModelNames<Definition>> = {
   readonly namespace: ModelNamespace<Definition, Target> & NamespaceId;

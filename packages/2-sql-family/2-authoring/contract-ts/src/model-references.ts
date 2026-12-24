@@ -1,4 +1,4 @@
-import type { ContractDefinition, ModelNode } from './contract-definition';
+import type { ContractDefinition, ModelNode, ViewModelNode } from './contract-definition';
 import { contractError } from './contract-errors';
 import {
   type ReferenceOwner,
@@ -7,14 +7,26 @@ import {
 } from './declaration-sites';
 import { namespaceIdOrDefault } from './namespace-id';
 
+/** A model as a relation sees it: stored in a table, or read from a view. */
+export type TableOrViewModelNode = ModelNode | ViewModelNode;
+
+export function isViewModelNode(model: TableOrViewModelNode): model is ViewModelNode {
+  return 'viewName' in model;
+}
+
+/** The table or view a model names. */
+export function sourceNameOf(model: TableOrViewModelNode): string {
+  return isViewModelNode(model) ? model.viewName : model.tableName;
+}
+
 export function assertKnownTargetModel(
-  modelsByName: ReadonlyMap<string, ModelNode>,
-  modelsByCoordinate: ReadonlyMap<string, ModelNode>,
+  modelsByName: ReadonlyMap<string, TableOrViewModelNode>,
+  modelsByCoordinate: ReadonlyMap<string, TableOrViewModelNode>,
   owner: ReferenceOwner,
   targetModelName: string,
   targetNamespaceId: string | undefined,
   context: string,
-): ModelNode {
+): TableOrViewModelNode {
   const targetModel =
     targetNamespaceId !== undefined && targetNamespaceId.length > 0
       ? modelsByCoordinate.get(`${targetNamespaceId}:${targetModelName}`)
@@ -35,19 +47,20 @@ export function assertKnownTargetModel(
 
 export function assertTargetTableMatches(
   owner: ReferenceOwner,
-  targetModel: ModelNode,
+  targetModel: TableOrViewModelNode,
   referencedTableName: string,
   context: string,
 ): void {
-  if (targetModel.tableName !== referencedTableName) {
+  const mappedTable = sourceNameOf(targetModel);
+  if (mappedTable !== referencedTableName) {
     throw contractError(
       'CONTRACT.TABLE_MISMATCH',
-      `${context} on ${referenceOwnerSubject(owner)} references table "${referencedTableName}" but model "${targetModel.modelName}" maps to "${targetModel.tableName}"`,
+      `${context} on ${referenceOwnerSubject(owner)} references table "${referencedTableName}" but model "${targetModel.modelName}" maps to "${mappedTable}"`,
       {
         meta: {
           ...referenceOwnerMeta(owner),
           referencedTable: referencedTableName,
-          mappedTable: targetModel.tableName,
+          mappedTable,
           context,
         },
       },
@@ -58,18 +71,21 @@ export function assertTargetTableMatches(
 /** The definition's models, indexed for resolving the references one model makes to another. */
 export interface ModelLookups {
   readonly defaultNamespaceId: string;
-  readonly modelsByName: ReadonlyMap<string, ModelNode>;
-  readonly modelsByCoordinate: ReadonlyMap<string, ModelNode>;
+  readonly modelsByName: ReadonlyMap<string, TableOrViewModelNode>;
+  readonly modelsByCoordinate: ReadonlyMap<string, TableOrViewModelNode>;
   readonly tableNamespaceByName: ReadonlyMap<string, string>;
 }
 
-export function modelNamespaceId(model: ModelNode, defaultNamespaceId: string): string {
+export function modelNamespaceId(
+  model: Pick<TableOrViewModelNode, 'namespaceId'>,
+  defaultNamespaceId: string,
+): string {
   return namespaceIdOrDefault(model.namespaceId, defaultNamespaceId);
 }
 
 export function modelLookupsOf(definition: ContractDefinition): ModelLookups {
   const defaultNamespaceId = definition.target.defaultNamespaceId;
-  const { models } = definition;
+  const models = [...definition.models, ...(definition.viewModels ?? [])];
   return {
     defaultNamespaceId,
     modelsByName: new Map(models.map((m) => [m.modelName, m])),
@@ -77,7 +93,7 @@ export function modelLookupsOf(definition: ContractDefinition): ModelLookups {
       models.map((m) => [`${modelNamespaceId(m, defaultNamespaceId)}:${m.modelName}`, m]),
     ),
     tableNamespaceByName: new Map(
-      models.map((m) => [m.tableName, modelNamespaceId(m, defaultNamespaceId)]),
+      definition.models.map((m) => [m.tableName, modelNamespaceId(m, defaultNamespaceId)]),
     ),
   };
 }

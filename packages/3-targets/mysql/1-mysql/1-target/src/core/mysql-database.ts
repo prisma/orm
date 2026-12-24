@@ -191,41 +191,66 @@ function withFilledColumnParams(
   return column;
 }
 
+type FillColumnParams = typeof withFilledColumnParams;
+
+/** A view's column gets its enum's members and nothing else: a parameter the author left out is not stated, so `db verify` does not compare it. */
+const withFilledViewColumnParams: FillColumnParams = (namespace, viewName, columnName, column) =>
+  isEnumColumn(column) ? enumColumnWithMembers(namespace, viewName, columnName, column) : column;
+
 function withFilledTypeParams(
   namespace: SqlNamespaceInput,
-  tableName: string,
-  table: unknown,
+  name: string,
+  tableOrView: unknown,
+  fill: FillColumnParams,
 ): unknown {
-  if (!isLoose(table)) return table;
-  const columns = table['columns'];
-  if (!isLoose(columns)) return table;
+  if (!isLoose(tableOrView)) return tableOrView;
+  const columns = tableOrView['columns'];
+  if (!isLoose(columns)) return tableOrView;
   const filled = Object.fromEntries(
     Object.entries(columns).map(([columnName, column]) => [
       columnName,
-      withFilledColumnParams(namespace, tableName, columnName, column),
+      fill(namespace, name, columnName, column),
     ]),
   );
-  return { ...table, columns: filled };
+  return { ...tableOrView, columns: filled };
 }
 
 /**
- * Writes the type parameters MySQL gives a column that the authored schema leaves out. Each MySQL enum column's members, from the value set the column names, go into its type parameters in the order the enum declares them, and a column whose own members differ from them is refused; the column's type is then `enum('A','B')`, so the database enforces the members and `db verify` sees a change to them as a change of the column's type. A `datetime`, `timestamp` or `time` column with no precision records precision 0, and a `decimal` column with no precision or scale the precision and scale the server gives it.
+ * Writes the type parameters MySQL gives a column that the authored schema leaves out. Each MySQL enum column's members, from the value set the column names, go into its type parameters in the order the enum declares them, and a column whose own members differ from them is refused; the column's type is then `enum('A','B')`, so the database enforces the members and `db verify` sees a change to them as a change of the column's type. A `datetime`, `timestamp` or `time` column with no precision records precision 0, and a `decimal` column with no precision or scale the precision and scale the server gives it. A column of a view gets only its enum's members.
  */
-function fillTypeParams(input: SqlNamespaceInput): SqlNamespaceInput {
-  const tables = input.entries['table'];
-  if (tables === undefined) return input;
+export function fillTypeParams(input: SqlNamespaceInput): SqlNamespaceInput {
+  const filledSlot = (entityKind: 'table' | 'view', fill: FillColumnParams) => {
+    const slot = input.entries[entityKind];
+    return slot === undefined
+      ? {}
+      : {
+          [entityKind]: Object.fromEntries(
+            Object.entries(slot).map(([name, entry]) => [
+              name,
+              withFilledTypeParams(input, name, entry, fill),
+            ]),
+          ),
+        };
+  };
   return {
     ...input,
     entries: {
       ...input.entries,
-      table: Object.fromEntries(
-        Object.entries(tables).map(([tableName, table]) => [
-          tableName,
-          withFilledTypeParams(input, tableName, table),
-        ]),
-      ),
+      ...filledSlot('table', withFilledColumnParams),
+      ...filledSlot('view', withFilledViewColumnParams),
     },
   };
+}
+
+/** The refusal of views, which the MySQL and MariaDB targets neither introspect nor verify yet: `db sign` would sign a database without looking at the view. */
+function rejectViews(input: SqlNamespaceInput): void {
+  const [viewName] = Object.keys(input.entries['view'] ?? {});
+  if (viewName === undefined) return;
+  throw mysqlError(
+    'CONTRACT.ARGUMENT_INVALID',
+    `The MySQL and MariaDB targets do not support views yet: the contract declares view "${viewName}".`,
+    { meta: { view: viewName } },
+  );
 }
 
 /**
@@ -259,5 +284,6 @@ export function mysqlCreateNamespace(input: SqlNamespaceInput): MysqlDatabase {
     );
   }
   rejectSqlBodyIndexes(input);
+  rejectViews(input);
   return new MysqlDatabase(fillTypeParams(input));
 }

@@ -48,6 +48,7 @@ import {
   type StorageTableInput,
   type StorageTypeInstance,
   type StorageValueSetInput,
+  type StorageView,
   toStorageTypeInstance,
 } from '@internal/sql-contract/types';
 import { missingBaseKeyLink, validateStorageSemantics } from '@internal/sql-contract/validators';
@@ -57,6 +58,7 @@ import type { ContractDefinition, ModelNode } from './contract-definition';
 import { contractError } from './contract-errors';
 import { describeModel, type ModelDescription } from './describe-model';
 import { describeTableNode } from './describe-table-node';
+import { describeView, type ViewDescription } from './describe-view';
 import { buildValueObjectMember } from './domain-fields';
 import { lowerRenderedChecks } from './lower-column';
 import { inCanonicalOrder, lowerTable, type TableLoweringContext } from './lower-table';
@@ -70,7 +72,7 @@ import {
   readNamedEntry,
   writeNamedEntry,
 } from './named-entries';
-import { namespaceIdOrDefault } from './namespace-id';
+import { inNamespace, namespaceIdOrDefault } from './namespace-id';
 import {
   assertNoManagedEntityKinds,
   type CollectedColumnEntities,
@@ -182,6 +184,7 @@ function collectStorageNamespaceCoordinateIds(definition: ContractDefinition): S
   const declared = [
     ...(definition.namespaces ?? []),
     ...definition.models.map((model) => model.namespaceId),
+    ...(definition.viewModels ?? []).map((view) => view.namespaceId),
     ...(definition.tables ?? []).map((table) => table.namespaceId),
     ...Object.keys(definition.attachedEntities ?? {}),
   ];
@@ -521,6 +524,59 @@ function assertVariantTablesJoinTheirBase(
   }
 }
 
+/** Refuses a model read from a view that has the name of another model of its namespace. */
+function assertViewModelNamesAreFree(
+  components: readonly ModelDescription[],
+  views: readonly ViewDescription[],
+): void {
+  const modelKey = ({ domain }: Pick<ModelDescription, 'domain'>) =>
+    JSON.stringify([domain.namespaceId, domain.modelName]);
+  const taken = new Set(components.map(modelKey));
+  for (const view of views) {
+    const key = modelKey(view);
+    const { modelName, namespaceId } = view.domain;
+    if (taken.has(key)) {
+      throw contractError(
+        'CONTRACT.NAME_DUPLICATE',
+        `Model "${modelName}"${inNamespace(namespaceId)} is read from view "${view.viewName}", and another model of the contract has the same name. Give one of them another name.`,
+        { meta: { kind: 'model', name: modelName, namespaceId } },
+      );
+    }
+    taken.add(key);
+  }
+}
+
+/** The views of each namespace. Refuses two models read from one view, and a view with the name of a table of its namespace. */
+function viewsByNamespaceOf(
+  views: readonly ViewDescription[],
+  tablesByNamespace: Readonly<Record<string, Readonly<Record<string, StorageTableInput>>>>,
+): Record<string, Record<string, StorageView>> {
+  const viewsByNamespace: Record<string, Record<string, StorageView>> = {};
+  for (const { namespaceId, viewName, view, domain } of views) {
+    const inThisNamespace = ensureNamedEntries(viewsByNamespace, namespaceId, {
+      kind: 'namespace',
+      modelName: domain.modelName,
+      tableName: undefined,
+      entityKind: undefined,
+      entityName: undefined,
+    });
+    const taken = Object.hasOwn(inThisNamespace, viewName)
+      ? 'another view'
+      : Object.hasOwn(readNamedEntry(tablesByNamespace, namespaceId) ?? {}, viewName)
+        ? 'a table'
+        : undefined;
+    if (taken !== undefined) {
+      throw contractError(
+        'CONTRACT.NAME_DUPLICATE',
+        `Model "${domain.modelName}" is read from view "${viewName}"${inNamespace(namespaceId)}, but ${taken} already has that name. The tables and views of a namespace have different names.`,
+        { meta: { kind: 'view', name: viewName, namespaceId } },
+      );
+    }
+    writeNamedEntry(inThisNamespace, viewName, view, { kind: 'view', namespaceId });
+  }
+  return viewsByNamespace;
+}
+
 export function buildSqlContractFromDefinition(
   definition: ContractDefinition,
   codecLookup: CodecLookupWithDescriptors,
@@ -638,6 +694,11 @@ export function buildSqlContractFromDefinition(
     );
   }
   assertVariantTablesJoinTheirBase(definition, tablesByNamespace);
+  const views = (definition.viewModels ?? []).map((view) =>
+    describeView(view, modelDescriptionContext, tableLoweringContext),
+  );
+  assertViewModelNamesAreFree(components, views);
+  const viewsByNamespace = viewsByNamespaceOf(views, tablesByNamespace);
   const managedCheckRenderer = (table: StorageTableInput) =>
     renderCheckExpressions !== undefined &&
     effectiveControlPolicy(table.control, definition.defaultControlPolicy) === 'managed'
@@ -655,7 +716,7 @@ export function buildSqlContractFromDefinition(
     (c) => c.domain.executionDefaults,
   );
   const modelsByNamespace: Record<string, Record<string, ContractModel>> = {};
-  for (const { domain } of components) {
+  for (const { domain } of [...components, ...views]) {
     writeNamedEntry(
       ensureNamedEntries(modelsByNamespace, domain.namespaceId, {
         kind: 'namespace',
@@ -669,7 +730,7 @@ export function buildSqlContractFromDefinition(
       { kind: 'model', namespaceId: domain.namespaceId },
     );
   }
-  const roots = buildRoots(components);
+  const roots = buildRoots(components, views);
 
   // Normalise raw codec-triple inputs to the `kind: 'codec-instance'`
   // discriminator shape before hashing so the storageHash matches the
@@ -717,6 +778,7 @@ export function buildSqlContractFromDefinition(
         id,
         entries: {
           table: readNamedEntry(tablesByNamespace, id) ?? {},
+          ...ifDefined('view', readNamedEntry(viewsByNamespace, id)),
           ...entitiesForNs,
           ...(valueSetEntries !== undefined && Object.keys(valueSetEntries).length > 0
             ? { valueSet: valueSetEntries }
@@ -818,10 +880,13 @@ export function buildSqlContractFromDefinition(
 }
 
 /**
- * Aggregate roots, one per model that owns a table, keyed by bare storage table name. When two models in different namespaces map to the same bare table name, the bare key would collide, so those entries fall back to a namespace-qualified key. Single-namespace contracts never collide and keep their bare keys.
+ * Aggregate roots, one per model that owns a table or is read from a view, keyed by the bare name of the table or view. When two models in different namespaces map to the same bare name, the bare key would collide, so those entries fall back to a namespace-qualified key. Single-namespace contracts never collide and keep their bare keys.
  */
-function buildRoots(components: readonly ModelDescription[]): Record<string, CrossReference> {
-  const rootEntries = components.flatMap(({ storage, domain }) =>
+function buildRoots(
+  components: readonly ModelDescription[],
+  views: readonly ViewDescription[],
+): Record<string, CrossReference> {
+  const tableEntries = components.flatMap(({ storage, domain }) =>
     storage.kind === 'ownTable'
       ? [
           {
@@ -833,6 +898,15 @@ function buildRoots(components: readonly ModelDescription[]): Record<string, Cro
         ]
       : [],
   );
+  const rootEntries = [
+    ...tableEntries,
+    ...views.map(({ viewName, domain }) => ({
+      tableName: viewName,
+      modelName: domain.modelName,
+      namespaceId: domain.namespaceId,
+      ref: crossRef(domain.modelName, domain.namespaceId),
+    })),
+  ];
   const rootTableNameCounts = new Map<string, number>();
   for (const entry of rootEntries) {
     rootTableNameCounts.set(entry.tableName, (rootTableNameCounts.get(entry.tableName) ?? 0) + 1);

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PostgresContractSerializer } from '../src/core/postgres-contract-serializer';
 import { PostgresContractView } from '../src/core/postgres-contract-view';
+import { contractWithViewJson } from './fixtures/contract-with-view';
 import type { Contract } from './fixtures/namespaced-contract.d';
 import contractJson from './fixtures/namespaced-contract.json' with { type: 'json' };
 
@@ -109,5 +110,14 @@ describe('PostgresContractView', () => {
     expect((view.namespace.public.entries as Record<string, unknown>)['policy']).toEqual({
       readAll: fakePolicy,
     });
+  });
+
+  it('view.namespace.<id>.entries exposes the database views, which are not promoted', () => {
+    const withView = new PostgresContractSerializer().deserializeContract(contractWithViewJson());
+    const { public: schema } = PostgresContractView.from(withView).namespace;
+    const views = withView.storage.namespaces['public']?.entries.view;
+    expect(views?.['customer_totals']).toBeDefined();
+    expect(schema?.entries).toMatchObject({ view: views });
+    expect(schema).not.toHaveProperty('view');
   });
 });

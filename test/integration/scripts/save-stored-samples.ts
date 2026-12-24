@@ -253,6 +253,16 @@ const savePostgresDbUpdate = (destination: Destination) =>
     }),
   );
 
+/** A project whose contract is written in TypeScript. */
+const savePostgresTypescript = (destination: Destination) =>
+  onPostgres(async (url) => {
+    const running = startProject(destination, 'postgres-typescript', url);
+    await running.prisma('contract', 'emit');
+    await running.prisma('db', 'init');
+    await running.writeRows();
+    writeFileSync(join(running.project, 'database.json'), await recordedByPostgres(url));
+  });
+
 async function recordedByMongo(db: Db): Promise<string> {
   const collections: Document[] = [];
   const listed = await db.listCollections({}, { nameOnly: true }).toArray();
@@ -326,6 +336,7 @@ async function writeSamples(destination: Destination): Promise<void> {
     await allDone([
       savePostgres(destination),
       savePostgresDbUpdate(destination),
+      savePostgresTypescript(destination),
       saveMongo(destination),
     ]);
   } catch (error) {

@@ -8,7 +8,7 @@ import { createContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { col, fk, table } from '../src/factories';
 import { SqlStorage } from '../src/ir/sql-storage';
-import { resolveSqlToOneRelationStorage } from '../src/relation-storage';
+import { joinsSameColumns, resolveSqlToOneRelationStorage } from '../src/relation-storage';
 import { createTestSqlNamespace } from './test-support';
 
 function makeRelation(overrides: {
@@ -22,6 +22,20 @@ function makeRelation(overrides: {
     on: { localFields: overrides.localFields, targetFields: ['id'] },
   };
 }
+
+describe('joinsSameColumns', () => {
+  const twoPairs = { local: ['a', 'b'], target: ['x', 'y'] };
+
+  it('accepts the same pairs in another order', () => {
+    expect(joinsSameColumns(twoPairs, { local: ['b', 'a'], target: ['y', 'x'] })).toBe(true);
+  });
+
+  it('tells a pair listed twice from two pairs, whichever comes first', () => {
+    const repeated = { local: ['a', 'a'], target: ['x', 'x'] };
+    expect(joinsSameColumns(repeated, twoPairs)).toBe(false);
+    expect(joinsSameColumns(twoPairs, repeated)).toBe(false);
+  });
+});
 
 describe('resolveSqlToOneRelationStorage', () => {
   it('resolves a mapped, non-nullable column for an existing field', () => {

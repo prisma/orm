@@ -41,7 +41,7 @@ Each target's view unwraps that target's default namespace and surfaces its enti
 | SQLite | `view.table.<name>`, `view.valueSet.<name>` | single namespace unwrapped to the root |
 | Postgres | `view.namespace.<schema>.table.<name>` | schemas addressed under a fixed `namespace` member |
 
-Pack-contributed entity kinds (beyond a family's built-in kinds) remain reachable under `entries` on the projected namespace, keyed by the kind's registered name.
+A database view, which the SQL family owns but does not promote ([ADR 360](ADR%20360%20-%20A%20database%20view%20is%20an%20entity%20of%20the%20SQL%20family%20that%20Prisma%20verifies%20and%20never%20changes.md)), and pack-contributed entity kinds remain reachable under `entries` on the projected namespace, keyed by the kind's registered name.
 
 ## Schemas are addressed under a member, not the contract root
 

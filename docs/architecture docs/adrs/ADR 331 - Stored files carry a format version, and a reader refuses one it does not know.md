@@ -207,9 +207,9 @@ A `migration.json` and a ref file have one version, so there is nothing to choos
 | Version | Content |
 | --- | --- |
 | 1 | The contract as the first stable release wrote it |
-| 2 | Version 1, and the content listed here. A feature that adds content to version 2 adds it to this list: nothing yet |
+| 2 | Version 1, and the content listed here. A feature that adds content to version 2 adds it to this list. In a SQL contract: a database view and a model read from it, and an optional many-to-one relation over required fields, without a foreign key, between two of its own models ([ADR 360](ADR%20360%20-%20A%20database%20view%20is%20an%20entity%20of%20the%20SQL%20family%20that%20Prisma%20verifies%20and%20never%20changes.md)) |
 
-A SQL contract is written as version 2 only when it has content that version 2 added. Suppose database views were such content. The SQL family would then have this entry in its list of new content (`formatVersionContent`, see "How the code is arranged"):
+A SQL contract is written as version 2 only when it has content that version 2 added. A database view is such content, so the SQL family has this entry in its list of new content (`formatVersionContent`, see "How the code is arranged"):
 
 ```ts
 {
@@ -344,7 +344,7 @@ A feature that adds content:
 4. adds the content to the table under rule 4, and to the projects in `test/integration/scripts/stored-samples/`;
 5. tests that a contract with the content is written in the new version, and that the nearest content the earlier version already allowed is still written and read in the earlier version.
 
-An entry gets the namespaces of the contract's `storage` as plain JSON, never as class instances. The answer that counts, on writing and on reading, is the one for the family's normal form, which leaves out fields that equal their absence, such as an index's empty `options`. To keep reading cheap, an entry first gets the file as it is, and the normal form only if it finds something. A feature whose content is only somewhere else, such as in `storage.types` or `domain`, adds that part to `SqlContractJson`, in the same file. For a section other than `storage`, it also adds the section to what `serializeContract` and `assertFormatVersionHolds` pass to the entries.
+An entry gets the namespaces of the contract's `storage` and the models of its `domain` as plain JSON, never as class instances. The answer that counts, on writing and on reading, is the one for the family's normal form, which leaves out fields that equal their absence, such as an index's empty `options`. To keep reading cheap, an entry first gets the file as it is, and the normal form only if it finds something. A feature whose content is only somewhere else, such as in `storage.types`, adds that part to `SqlContractJson`, in the same file. For another section, such as `execution`, it also adds the section to what `serializeContract` and `assertFormatVersionHolds` pass to the entries.
 
 **If the open version does not exist yet,** the feature first creates it:
 

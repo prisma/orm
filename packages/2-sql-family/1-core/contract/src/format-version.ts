@@ -5,7 +5,7 @@ import {
   type SqlContractFormatVersion,
   type SqlContractJson,
 } from './format-version-content';
-import { normalizeSqlStorage } from './normal-form';
+import { normalizeSqlDomain, normalizeSqlStorage } from './normal-form';
 
 /** The oldest format version that can hold `contract`, which is the one a file of it is written in. */
 export function sqlContractFormatVersion(contract: SqlContractJson): SqlContractFormatVersion {
@@ -28,6 +28,9 @@ export function assertFormatVersionHolds(
       SqlContractJson['storage'],
       'the normal form only leaves fields out and orders lists'
     >(normalizeSqlStorage(file.storage)),
+    domain: blindCast<SqlContractJson['domain'], 'the normal form only leaves fields out'>(
+      normalizeSqlDomain(file.domain),
+    ),
   };
   const needed = sqlContractFormatVersion(contract);
   if (formatVersion >= needed) return;

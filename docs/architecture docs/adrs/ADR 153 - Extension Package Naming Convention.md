@@ -31,7 +31,7 @@ The `ext-*` pattern is deprecated and should not be used for new packages.
 |----------------|--------------|----------------|
 | pgvector support | `@internal/extension-pgvector` | `@internal/ext-pgvector` |
 | PostGIS support | `@internal/extension-postgis` | `@internal/ext-postgis` |
-| SQL views | `@internal/extension-sql-views` | `@internal/ext-sql-views` |
+| pg_trgm support | `@internal/extension-pg-trgm` | `@internal/ext-pg-trgm` |
 
 ## Rationale
 

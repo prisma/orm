@@ -1,4 +1,4 @@
-import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
+import { crossRef, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { generateContractDts } from '@internal/emitter';
 import { describe, expect, it } from 'vitest';
 import { sqlEmission } from '../src/index';
@@ -55,8 +55,92 @@ function contractWithEntries() {
   });
 }
 
+describe('a model read from a view', () => {
+  const text = { dataType: 'pg/text', codecId: 'pg/text@1', nullable: false, many: false };
+  const contract = createContract({
+    domain: {
+      namespaces: {
+        public: {
+          models: {
+            Totals: {
+              fields: {
+                customerId: { nullable: false, type: { kind: 'scalar', codecId: 'pg/text@1' } },
+                region: { nullable: false, type: { kind: 'scalar', codecId: 'pg/text@1' } },
+              },
+              relations: {},
+              storage: {
+                view: 'customer_totals',
+                namespaceId: 'public',
+                fields: { customerId: { column: 'customer_id' }, region: { column: 'region' } },
+              },
+            },
+          },
+        },
+      },
+    },
+    roots: { customer_totals: crossRef('Totals', 'public') },
+    storage: {
+      namespaces: {
+        public: {
+          id: 'public',
+          entries: {
+            table: {},
+            view: {
+              customer_totals: {
+                columns: {
+                  customer_id: text,
+                  region: {
+                    ...text,
+                    valueSet: {
+                      plane: 'storage',
+                      namespaceId: 'public',
+                      entityKind: 'valueSet',
+                      entityName: 'Region',
+                    },
+                  },
+                },
+                uniqueKeys: [{ columns: ['customer_id'] }],
+                control: 'external',
+              },
+            },
+            valueSet: { Region: { kind: 'valueSet', values: ['north', 'south'] } },
+          },
+        },
+      },
+    },
+  });
+  const dts = generateContractDts(
+    contract,
+    sqlEmission,
+    [],
+    testHashes,
+    TYPES_MODULE,
+    undefined,
+    identityCodecLookup,
+  );
+
+  it('has the view in its storage type', () => {
+    expect(dts).toContain('readonly view: "customer_totals"; readonly namespaceId: "public"');
+    expect(dts).not.toContain('readonly table: "customer_totals"');
+  });
+
+  it('has the view with its columns, unique keys and policy in the storage type', () => {
+    expect(dts).toContain('readonly table: {}; readonly view: { readonly customer_totals: {');
+    expect(dts).toContain(
+      'readonly uniqueKeys: readonly [{ readonly columns: readonly ["customer_id"] }]; readonly control: "external"',
+    );
+  });
+
+  it('types a field and its column by the value set of the column', () => {
+    const [, overrides] =
+      /type ColumnTypeOverrides = ([^;]*(?:;[^;]*)*?);\nexport type/.exec(dts) ?? [];
+    expect(overrides).toContain('customer_totals');
+    expect(overrides).toContain('"north" | "south"');
+  });
+});
+
 describe('storage namespace entries type emission', () => {
-  it('emits the valueSet slot literally — the only non-table entries slot with a type-level consumer', () => {
+  it('emits the valueSet slot literally — an entries slot with a type-level consumer', () => {
     const dts = generateContractDts(
       contractWithEntries(),
       sqlEmission,

@@ -14,11 +14,12 @@ import {
   validateCodecTypeParams,
 } from '@internal/framework-components/codec';
 import type { AssembledAuthoringContributions } from '@internal/framework-components/control';
+import { modelSourceOf } from '@internal/sql-contract/family-wiring';
 import {
   isStorageTypeInstance,
   nonEmptyTypeParams,
-  type SqlModelStorage,
   type SqlStorage,
+  type SqlTableOrViewModelStorage,
   type StorageTable,
 } from '@internal/sql-contract/types';
 import { valueObjectStorageTypeMissingMessage } from '@internal/sql-contract/validators';
@@ -46,13 +47,29 @@ function tablesOf(storage: SqlStorage) {
   );
 }
 
+/** Every table and view, with its columns. */
+function tablesAndViewsOf(
+  storage: SqlStorage,
+): readonly { readonly path: string; readonly columns: StorageTable['columns'] }[] {
+  const views = Object.entries(storage.namespaces).flatMap(([namespaceId, namespace]) =>
+    Object.entries(namespace.entries.view ?? {}).map(([viewName, view]) => ({
+      path: `storage.namespaces.${namespaceId}.entries.view.${viewName}`,
+      columns: view.columns,
+    })),
+  );
+  return [
+    ...tablesOf(storage).map(({ path, table }) => ({ path, columns: table.columns })),
+    ...views,
+  ];
+}
+
 function dataTypeProblems(
   storage: SqlStorage,
   codecLookup: CodecLookupWithDescriptors,
 ): readonly string[] {
   const typed = [
-    ...tablesOf(storage).flatMap(({ path, table }) =>
-      Object.entries(table.columns).map(([columnName, column]) => ({
+    ...tablesAndViewsOf(storage).flatMap(({ path, columns }) =>
+      Object.entries(columns).map(([columnName, column]) => ({
         path: `${path}.columns.${columnName}`,
         codecId: column.codecId,
         dataType: column.dataType,
@@ -104,8 +121,8 @@ function fieldTypesOf(
 function parameterizedPlaces(contract: Contract<SqlStorage>): readonly ParameterizedPlace[] {
   const storage = contract.storage;
   return [
-    ...tablesOf(storage).flatMap(({ path, table }) =>
-      Object.entries(table.columns).map(([columnName, column]) => ({
+    ...tablesAndViewsOf(storage).flatMap(({ path, columns }) =>
+      Object.entries(columns).map(([columnName, column]) => ({
         path: `${path}.columns.${columnName}`,
         codecId: column.codecId,
         typeParams: column.typeParams,
@@ -165,7 +182,7 @@ function typeParamsProblems(
 /** Refuses, with the data type's own `CONTRACT.TYPE_PARAMS_INVALID`, the first column or storage type that gives type parameters its data type refuses, as planning and the client refuse them. */
 function assertDataTypesAcceptParams(storage: SqlStorage, dataTypes: DataTypeLookup): void {
   const places = [
-    ...tablesOf(storage).flatMap(({ table }) => Object.values(table.columns)),
+    ...tablesAndViewsOf(storage).flatMap(({ columns }) => Object.values(columns)),
     ...Object.values(storage.types ?? {}).filter(isStorageTypeInstance),
   ];
   for (const { dataType, typeParams } of places) {
@@ -272,20 +289,20 @@ function valueObjectProblems(
     storageTypeName === undefined
       ? undefined
       : collectScalarTypeConstructors(authoring.type).get(storageTypeName)?.codecId;
-  const tables = new Map(
-    tablesOf(contract.storage).map((entry) => [`${entry.namespaceId}\0${entry.tableName}`, entry]),
-  );
   return Object.values(contract.domain.namespaces).flatMap((namespace) =>
     Object.values(namespace.models).flatMap((model) => {
-      const storage = blindCast<SqlModelStorage, 'SQL contract model storage'>(model.storage);
-      const table = tables.get(`${storage.namespaceId}\0${storage.table}`);
-      if (table === undefined) return [];
+      const storage = blindCast<SqlTableOrViewModelStorage, 'SQL contract model storage'>(
+        model.storage,
+      );
+      const source = modelSourceOf(contract.storage, storage);
+      if (source === undefined) return [];
+      const sourcePath = `storage.namespaces.${storage.namespaceId}.entries.${source.entityKind}.${source.name}`;
       return Object.entries(model.fields).flatMap(([fieldName, field]) => {
         if (field.type.kind !== 'valueObject') return [];
         const columnName = storage.fields[fieldName]?.column;
-        const column = columnName === undefined ? undefined : table.table.columns[columnName];
+        const column = columnName === undefined ? undefined : source.columns[columnName];
         if (columnName === undefined || column === undefined) return [];
-        const path = `${table.path}.columns.${columnName}`;
+        const path = `${sourcePath}.columns.${columnName}`;
         if (expectedCodecId === undefined) {
           return [valueObjectStorageTypeMissingMessage(path)];
         }

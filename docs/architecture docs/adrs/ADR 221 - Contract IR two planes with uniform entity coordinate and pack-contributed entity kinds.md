@@ -3,6 +3,8 @@
 **Status:** Accepted
 **Date:** 2026-05-20
 
+> **Note:** the SQL family has since gained another built-in kind, `view`, for a model that is read from a database view ([ADR 360](ADR%20360%20-%20A%20database%20view%20is%20an%20entity%20of%20the%20SQL%20family%20that%20Prisma%20verifies%20and%20never%20changes.md)). It is built in, not contributed, because a view is what a model is read from.
+
 > **Note:** value objects have since moved out of the domain plane. They are storage entities, at `storage.namespaces.<ns>.entries.valueObject`, and a domain field refers to one by coordinate ([ADR 309](ADR%20309%20-%20Value%20objects%20are%20storage%20entities%2C%20and%20a%20discriminator%20column%20names%20a%20value%20set.md)). The domain `valueObjects` key shown below no longer exists.
 
 ---
@@ -139,7 +141,11 @@ The `enum` slot in the opening example is not built into the framework. It is co
 
 There is no separate "slot key" field. The property name where a kind's entries land on the namespace envelope (`enum`) is purely a hydration-iteration concern: the family base knows its own built-in slots (`tables` for SQL, `collections` for Mongo) and hydrates those through hardcoded construction, then dispatches every *other* entity-bearing property's entries through the discriminator-keyed registry. One key, one registry.
 
-**Slot keys are named by kind essence, in the singular** — `enum`, `policy`, `role`, `materializedView` — not by the contributing pack (`postgresEnums`) and not by plural-collection convention (`enums`). The slot key then reads as the entity kind itself: `for (const [name, entry] of Object.entries(ns.enum))`. A second target that emulated enums would contribute to the same `enum` slot under a different discriminator. The singular form also leaves room for a future convention in which the built-in plural slots (`tables`, `collections`) are renamed to match; pack contributions written today would not need to change when that happens.
+**Slot keys are named by kind essence, in the singular** — `enum`, `policy`, `role`, `sequence` — not by the contributing pack (`postgresEnums`) and not by plural-collection convention (`enums`). The slot key then reads as the entity kind itself: `for (const [name, entry] of Object.entries(ns.enum))`. A second target that emulated enums would contribute to the same `enum` slot under a different discriminator.
+
+**A kind's name without a prefix belongs to Prisma's own families and targets.** An extension published outside this repository prefixes its kinds, as in `acme-sequence`. A later release can then add a built-in kind named `sequence` and break nobody's contract. Without a prefix, the built-in kind wins, because a stored file can give a kind only one meaning; [ADR 342](ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md) says why, and how it treats the other names an extension adds. The built-in kind `view` was added before this rule existed, as an exception to the versioning policy: an extension's kind of that name is refused since, and has to be renamed.
+
+The singular form also leaves room for a future convention in which the built-in plural slots (`tables`, `collections`) are renamed to match; pack contributions written today would not need to change when that happens.
 
 The built-in kinds (`tables`, `collections`) stay hardcoded inside their family packs rather than going through the descriptor mechanism. They guarantee a stable family-shape contract for consumers, and routing them through the descriptor surface would touch every framework consumer to deliver nothing but conceptual symmetry. The result is a dual surface — hardcoded built-ins alongside descriptor-driven contributed kinds — and that is a deliberate, acceptable trade. The descriptor mechanism earns its keep on *extensibility*, not on retrofitting surfaces that already work.
 
@@ -161,7 +167,7 @@ IR constructors accept only fully-constructed `Namespace` instances — no plain
 
 **The framework/family boundary is visible.** `domain` is framework-shaped; `storage` is family-owned. Layering violations show up as code naming the wrong plane's idioms.
 
-**Pack-contributed kinds are first-class.** Adding RLS policies, roles, sequences, or materialised views is one descriptor registration; the framework dispatches generically. A namespace-aware DSL surface (`db.auth.User`) becomes cheaper too, because it reads `domain.namespaces.auth.models.User` directly with no flat-by-name collapse to invert.
+**Pack-contributed kinds are first-class.** Adding RLS policies, roles, or sequences is one descriptor registration; the framework dispatches generically. A namespace-aware DSL surface (`db.auth.User`) becomes cheaper too, because it reads `domain.namespaces.auth.models.User` directly with no flat-by-name collapse to invert.
 
 **The contract shape — and its hashes — are part of the public contract.** Both `storageHash` and `profileHash` are content-addressed, so any change to the IR shape changes every existing contract's hashes; the emitted `contract.d.ts` shape changes with it, and downstream TypeScript that walks the IR programmatically (as opposed to authoring through handles) sees the new shape. Authoring through DSL handles is unaffected.
 

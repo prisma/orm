@@ -10,10 +10,16 @@ type ColumnTypeParams<Column> = Column extends { readonly typeParams: infer Type
   ? TypeParams
   : undefined;
 
-type TablesOf<Namespace> = Lookup<Lookup<Namespace, 'entries'>, 'table'>;
+// The tables and views of a namespace, which never share a name.
+type SourcesOf<Namespace> =
+  Lookup<Namespace, 'entries'> extends infer Entries
+    ? Entries extends { readonly view: infer Views }
+      ? (Entries extends { readonly table: infer Tables } ? Tables : unknown) & Views
+      : Lookup<Entries, 'table'>
+    : never;
 
 /**
- * `StorageColumnTypes` (`Side` `'output'`) or `StorageColumnInputTypes` (`'input'`) of a contract whose storage is `Storage`, by the rules of `FieldTypesFromDomain` (`@internal/contract/types`), with `Overrides` keyed by namespace, table and column.
+ * `StorageColumnTypes` (`Side` `'output'`) or `StorageColumnInputTypes` (`'input'`) of a contract whose storage is `Storage`, by the rules of `FieldTypesFromDomain` (`@internal/contract/types`), with `Overrides` keyed by namespace, table or view, and column.
  */
 export type ColumnTypesFromStorage<
   Storage,
@@ -23,11 +29,11 @@ export type ColumnTypesFromStorage<
   Side extends ValueTypeSide,
 > = {
   readonly [Ns in keyof Lookup<Storage, 'namespaces'>]: {
-    readonly [T in keyof TablesOf<Lookup<Storage, 'namespaces'>[Ns]>]: {
+    readonly [T in keyof SourcesOf<Lookup<Storage, 'namespaces'>[Ns]>]: {
       readonly [C in keyof Lookup<
-        TablesOf<Lookup<Storage, 'namespaces'>[Ns]>[T],
+        SourcesOf<Lookup<Storage, 'namespaces'>[Ns]>[T],
         'columns'
-      >]: Lookup<TablesOf<Lookup<Storage, 'namespaces'>[Ns]>[T], 'columns'>[C] extends infer Column
+      >]: Lookup<SourcesOf<Lookup<Storage, 'namespaces'>[Ns]>[T], 'columns'>[C] extends infer Column
         ? StoredValueType<
             Column,
             Lookup<Column, 'codecId'>,
