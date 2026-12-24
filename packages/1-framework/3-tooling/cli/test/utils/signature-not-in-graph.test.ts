@@ -329,10 +329,15 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     applied(MISSING, HASH_OTHER, HASH_DELETED),
   ];
 
+  const FETCH = {
+    kind: 'run-command',
+    label: 'Fetch every branch',
+    command: 'git fetch --all',
+  };
   const FIND = {
     kind: 'run-command',
     label: `${MISSING} is probably from another branch that was deployed and is not merged here. If git finds nothing, ask whoever deployed it. If it names your own branch, pull it, unless ${MISSING} was planned again or deleted there. Find the branch`,
-    command: `git fetch --all && git log --all --source --oneline -- migrations/app/${MISSING}`,
+    command: `git log --all --source --oneline -- migrations/app/${MISSING}`,
   };
   const mergeKeeping = (added: string) =>
     `Merge that branch, or \`main\` once it is merged there, and keep both sides' changes in the contract source, so nothing ${added} added is lost.`;
@@ -361,13 +366,15 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
       summary: ONE,
       why: `The database applied ${MISSING}, which is not in this checkout. ${NOT_IN_GRAPH} ${LAST}`,
       fix: [
+        `${FETCH.label}:`,
+        `  ${FETCH.command}`,
         `${FIND.label}:`,
         `  ${FIND.command}`,
         PLAN_AGAIN,
         `${PREVIEW_DROP.label}:`,
         `  ${PREVIEW_DROP.command}`,
       ].join('\n'),
-      nextActions: [FIND, choice(PLAN_AGAIN), PREVIEW_DROP],
+      nextActions: [FETCH, FIND, choice(PLAN_AGAIN), PREVIEW_DROP],
       meta: { ...META, lastGraphHash: HASH_A, missingMigrations: [MISSING] },
     });
   });
@@ -381,6 +388,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
       summary: SEVERAL,
       why: `The database applied ${EARLIER}, ${MISSING}, which are not in this checkout. ${NOT_IN_GRAPH} ${LAST}`,
       nextActions: [
+        FETCH,
         FIND,
         choice(PLAN_AGAIN.replace(MERGE, mergeKeeping('the missing migrations'))),
         {
@@ -409,6 +417,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     const envelope = mismatch(ledger, { targetRefName: 'production' });
 
     expect(envelope.nextActions).toEqual([
+      FETCH,
       FIND,
       choice(
         `${MERGE} Then run \`{bin} contract emit\` and plan your change again with \`{bin} migration plan --from ${MISSING} --name <name>\`, or from the last migration after ${MISSING} if the merge brought any. Copy your own data changes into its migration.ts, run that with \`node <migration directory>/migration.ts\`, point the ref at the new migration with \`{bin} migration ref set production <new migration>\`, and deploy again.`,
@@ -420,7 +429,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
   it('does not say to point the db ref, which records where the database is, at the new migration', () => {
     const envelope = mismatch(ledger, { targetRefName: 'db' });
 
-    expect(envelope.nextActions?.[1]).toEqual(choice(PLAN_AGAIN));
+    expect(envelope.nextActions?.[2]).toEqual(choice(PLAN_AGAIN));
   });
 
   it.each([
@@ -455,7 +464,8 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     expect(envelope.why).toBe(
       `The database applied ${MISSING}, which is not in this checkout. ${NOT_IN_GRAPH} ${LAST} ${afterwards}`,
     );
-    expect(envelope.nextActions?.slice(0, 2)).toEqual([
+    expect(envelope.nextActions?.slice(0, 3)).toEqual([
+      FETCH,
       FIND,
       choice(
         `${MERGE} Then run \`{bin} contract emit\` and plan your change again on top of it. Copy your own data changes into its migration.ts, run that with \`node <migration directory>/migration.ts\`, point the ref at the new migration with \`{bin} migration ref set production <new migration>\`, and deploy again. ${MOVED_SINCE}`,
@@ -467,6 +477,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     const envelope = mismatch(ledger, { targetHash: HASH_DELETED });
 
     expect(envelope.nextActions).toEqual([
+      FETCH,
       FIND,
       choice(
         `${MERGE} Then run \`{bin} contract emit\` and deploy again. The database is already at the target, so it needs no new migration.`,
@@ -487,7 +498,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
       { targetHash: HASH_DELETED },
     );
 
-    expect(envelope.nextActions?.[1]).toEqual(
+    expect(envelope.nextActions?.[2]).toEqual(
       choice(`${MERGE} Then run \`{bin} contract emit\` and deploy again. ${MOVED_SINCE}`),
     );
   });
@@ -524,6 +535,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     const envelope = mismatch(ledger, { change: ['migrate'] });
 
     expect(envelope.nextActions).toEqual([
+      FETCH,
       FIND,
       choice(PLAN_AGAIN),
       choice(`${NOT_ON_A_BRANCH}: this ${migrationsOnlyPolicy(HASH_A).slice('This '.length)}`),
@@ -538,7 +550,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     const mergeAction = (
       rows: readonly LedgerEntryRecord[],
       overrides: Partial<ContractSignatureOutsideGraph> = {},
-    ) => mismatch(rows, { change: ['reconcile'], ...overrides }).nextActions?.[1];
+    ) => mismatch(rows, { change: ['reconcile'], ...overrides }).nextActions?.[2];
     const moved = [
       applied('20261001T0000_initial', null, HASH_A),
       applied(MISSING, HASH_A, HASH_OTHER),
@@ -588,6 +600,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     const envelope = mismatch(ledger, { targetHash: HASH_OTHER });
 
     expect(envelope.nextActions).toEqual([
+      FETCH,
       FIND,
       choice(PLAN_AGAIN),
       choice(
@@ -600,6 +613,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     const envelope = mismatch(ledger, { change: undefined });
 
     expect(envelope.nextActions).toEqual([
+      FETCH,
       FIND,
       choice(PLAN_AGAIN),
       choice(
@@ -623,7 +637,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
       expect(envelope).toMatchObject({
         summary: SEVERAL,
         why: `The database applied ${EARLIER}, ${MISSING}, which are not in this checkout. ${NOT_IN_GRAPH}`,
-        nextActions: [FIND, { kind: 'user-choice' }, { kind: 'run-command' }],
+        nextActions: [FETCH, FIND, { kind: 'user-choice' }, { kind: 'run-command' }],
       });
       expect(envelope.meta).toEqual({ ...META, missingMigrations: [EARLIER, MISSING] });
     },
@@ -647,8 +661,8 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     ({ cwd, migrationsDir, path }) => {
       const envelope = mismatch(ledger, { migrationsDir, invocation: { ...invocation, cwd } });
 
-      expect(envelope.nextActions?.[0]).toMatchObject({
-        command: `git fetch --all && git log --all --source --oneline -- ${path}`,
+      expect(envelope.nextActions?.[1]).toMatchObject({
+        command: `git log --all --source --oneline -- ${path}`,
       });
     },
   );
@@ -713,8 +727,8 @@ describe('errorSignatureOutsideGraph on a database with no recorded change polic
       applied('20261013T0910_waiting_list', HASH_A, HASH_DELETED),
     ]);
 
-    expect(envelope.nextActions).toHaveLength(3);
-    expect(envelope.nextActions?.[2]).toEqual(
+    expect(envelope.nextActions).toHaveLength(4);
+    expect(envelope.nextActions?.[3]).toEqual(
       author(
         'Only if 20261013T0910_waiting_list was planned again under another name, or deleted on purpose: this database has been changed by migrations. Unless its history does not need to be kept, as for a preview database, author',
       ),

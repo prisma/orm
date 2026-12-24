@@ -210,10 +210,11 @@ withTempDir(({ createTempDir }) => {
               summary: 'The database has a migration that this checkout does not have',
               why: `The database applied ${deleted}, which is not in this checkout. Its contract signature names ${signatureHash}, which no migration in migrations/app starts or ends at. The last contract it reached that is in the migration graph here is ${initialHash}.`,
               nextActions: [
+                { kind: 'run-command', label: 'Fetch every branch', command: 'git fetch --all' },
                 {
                   kind: 'run-command',
                   label: expect.stringContaining('is probably from another branch'),
-                  command: `git fetch --all && git log --all --source --oneline -- migrations/app/${deleted}`,
+                  command: `git log --all --source --oneline -- migrations/app/${deleted}`,
                 },
                 {
                   kind: 'user-choice',
@@ -239,7 +240,7 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'prints the git command that finds the branch first, and authored migrations last, for a database changed by migrations',
+      'prints the git commands that find the branch first, and authored migrations last, for a database changed by migrations',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withJourney(createTempDir, connectionString, async (ctx) => {
@@ -251,13 +252,12 @@ withTempDir(({ createTempDir }) => {
             const actions = stripAnsi(`${drift.stdout}\n${drift.stderr}`)
               .split('\n')
               .filter((line) => line.startsWith('→ '));
-            expect(actions).toHaveLength(3);
-            expect(actions[0]).toMatch(
-              new RegExp(
-                `Find the branch: git fetch --all && git log .* migrations/app/${deleted}$`,
-              ),
+            expect(actions).toHaveLength(4);
+            expect(actions[0]).toBe('→ Fetch every branch: git fetch --all');
+            expect(actions[1]).toMatch(
+              new RegExp(`Find the branch: git log .* migrations/app/${deleted}$`),
             );
-            expect(actions[2]).toBe(`→ ${AUTHOR_MIGRATIONS(deleted, initialHash, targetHash)}`);
+            expect(actions[3]).toBe(`→ ${AUTHOR_MIGRATIONS(deleted, initialHash, targetHash)}`);
           });
         });
       },

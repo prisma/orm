@@ -173,11 +173,12 @@ describe('executeMigrate with no path to the target', () => {
       why: `The database applied 20261013T0910_request_description, which is not in this checkout. Its contract signature names ${DELETED}, which no migration in migrations/app starts or ends at. The last contract it reached that is in the migration graph here is ${APP_HEAD}.`,
       fix: expect.any(String),
       nextActions: [
+        { kind: 'run-command', label: 'Fetch every branch', command: 'git fetch --all' },
         {
           kind: 'run-command',
           label: expect.any(String),
           command:
-            'git fetch --all && git log --all --source --oneline -- migrations/app/20261013T0910_request_description',
+            'git log --all --source --oneline -- migrations/app/20261013T0910_request_description',
         },
         {
           kind: 'user-choice',
@@ -221,11 +222,11 @@ describe('executeMigrate with no path to the target', () => {
       why: `The database applied 20260101T0000_initial, which is not in this checkout. Its contract signature names ${DELETED}, which no migration in migrations/app starts or ends at.`,
       fix: expect.any(String),
       nextActions: [
+        { kind: 'run-command', label: 'Fetch every branch', command: 'git fetch --all' },
         {
           kind: 'run-command',
           label: expect.any(String),
-          command:
-            'git fetch --all && git log --all --source --oneline -- migrations/app/20260101T0000_initial',
+          command: 'git log --all --source --oneline -- migrations/app/20260101T0000_initial',
         },
         { kind: 'user-choice', label: expect.any(String) },
         {

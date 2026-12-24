@@ -210,7 +210,7 @@ function findTheBranch(found: ContractSignatureOutsideGraph, { newest }: Missing
   const directory = printedPath(found.invocation, join(found.migrationsDir, found.spaceId, newest));
   return runCommandAction(
     `${newest} is probably from another branch that was deployed and is not merged here. If git finds nothing, ask whoever deployed it. If it names your own branch, pull it, unless ${newest} was planned again or deleted there. Find the branch`,
-    `git fetch --all && git log --all --source --oneline -- ${shellQuoted(directory)}`,
+    `git log --all --source --oneline -- ${shellQuoted(directory)}`,
   );
 }
 
@@ -305,6 +305,7 @@ function missingMigrationsAdvice(
   advice: ApplicationAdvice,
 ): Advice {
   const nextActions = [
+    runCommandAction('Fetch every branch', 'git fetch --all'),
     findTheBranch(found, missing),
     mergeTheBranch(found, missing),
     whenPlannedAgainOrDeleted(missing, advice),

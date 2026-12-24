@@ -80,10 +80,11 @@ withTempDir(({ createTempDir }) => {
             summary: 'The database has a migration that this checkout does not have',
             why: `The database applied ${deleted}, which is not in this checkout. Its contract signature names ${signatureHash}, which no migration in migrations/app starts or ends at. The last contract it reached that is in the migration graph here is ${initialHash}.`,
             nextActions: [
+              { kind: 'run-command', label: 'Fetch every branch', command: 'git fetch --all' },
               {
                 kind: 'run-command',
                 label: expect.stringContaining('is probably from another branch'),
-                command: `git fetch --all && git log --all --source --oneline -- migrations/app/${deleted}`,
+                command: `git log --all --source --oneline -- migrations/app/${deleted}`,
               },
               {
                 kind: 'user-choice',
@@ -155,7 +156,8 @@ withTempDir(({ createTempDir }) => {
             controlApi: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
           });
           expect(errorOf(throughCli)['nextActions']).toMatchObject([
-            { command: expect.stringMatching(/^git fetch --all && git log /) },
+            { command: 'git fetch --all' },
+            { command: expect.stringMatching(/^git log /) },
             { label: expect.stringContaining('migration ref set production <new migration>') },
             {
               label: expect.stringContaining(
