@@ -27,7 +27,7 @@ import {
   MongoSchemaIndex as MongoSchemaIndexCtor,
   MongoSchemaIR as MongoSchemaIRCtor,
 } from '@internal/mongo-schema-ir';
-import type { CollationOptions } from '@internal/mongo-value/mongodb-types';
+import type { MongoCollation } from '@internal/mongo-value';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -399,8 +399,8 @@ function canonicalizeExpectedOptions(
  * only the fields `expected` gives are compared, since MongoDB fills in the rest.
  */
 export function collationsMatch(
-  expected: CollationOptions | undefined,
-  live: CollationOptions | undefined,
+  expected: MongoCollation | undefined,
+  live: MongoCollation | undefined,
 ): boolean {
   const given = isSimpleCollation(expected) ? undefined : expected;
   const reported = isSimpleCollation(live) ? undefined : live;
@@ -422,12 +422,12 @@ export function collationsMatch(
  * never asked for, hiding real drift.)
  */
 function stripCollationFields(
-  live: CollationOptions,
-  expected: CollationOptions | undefined,
-): CollationOptions {
+  live: MongoCollation,
+  expected: MongoCollation | undefined,
+): MongoCollation {
   return blindCast<
-    CollationOptions,
-    'locale is required in CollationOptions so stripUnspecifiedFields preserves it when expected is defined'
+    MongoCollation,
+    'locale is required in MongoCollation so stripUnspecifiedFields preserves it when expected is defined'
   >(stripUnspecifiedFields(live, expected));
 }
 

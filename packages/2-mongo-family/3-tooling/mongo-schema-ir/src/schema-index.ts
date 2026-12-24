@@ -1,6 +1,6 @@
 import { freezeNode } from '@internal/framework-components/ir';
 import type { MongoIndexKey } from '@internal/mongo-contract';
-import type { CollationOptions } from '@internal/mongo-value/mongodb-types';
+import type { MongoCollation } from '@internal/mongo-value';
 import { MongoSchemaIRNode } from './schema-node';
 import type { MongoSchemaVisitor } from './visitor';
 
@@ -13,7 +13,7 @@ export interface MongoSchemaIndexOptions {
   readonly expireAfterSeconds?: number | undefined;
   readonly partialFilterExpression?: Record<string, unknown> | undefined;
   readonly wildcardProjection?: Record<string, 0 | 1> | undefined;
-  readonly collation?: CollationOptions | undefined;
+  readonly collation?: MongoCollation | undefined;
   readonly weights?: Record<string, number> | undefined;
   readonly default_language?: string | undefined;
   readonly language_override?: string | undefined;
@@ -32,7 +32,7 @@ export class MongoSchemaIndex extends MongoSchemaIRNode {
   readonly expireAfterSeconds?: number | undefined;
   readonly partialFilterExpression?: Record<string, unknown> | undefined;
   readonly wildcardProjection?: Record<string, 0 | 1> | undefined;
-  readonly collation?: CollationOptions | undefined;
+  readonly collation?: MongoCollation | undefined;
   readonly weights?: Record<string, number> | undefined;
   readonly default_language?: string | undefined;
   readonly language_override?: string | undefined;
