@@ -364,24 +364,24 @@
 ./target/migration: export MigrationCLI from @prisma/orm-toolchain/cli/migration-cli
 ./target/migration: export placeholder from @prisma/orm-framework/errors/migration
 ./target/migration: export storeBsonValues from @prisma/orm-family-mongo/family/migration
-./target/migration: function castField(given: CastFieldOptions): MongoDmlOperation
-./target/migration: function collMod(collectionName: string, given: CollModOptions, meta?: CollModMeta): MongoMigrationPlanOperation
-./target/migration: function createCollection(collectionName: string, given?: CreateCollectionOptions): MongoMigrationPlanOperation
-./target/migration: function createIndex(collectionName: string, keys: ReadonlyArray<MongoIndexKey>, given?: CreateIndexOptions): MongoMigrationPlanOperation
+./target/migration: function castField(options: CastFieldOptions): MongoDmlOperation
+./target/migration: function collMod(collectionName: string, options: CollModOptions, meta?: CollModMeta): MongoMigrationPlanOperation
+./target/migration: function createCollection(collectionName: string, options?: CreateCollectionOptions): MongoMigrationPlanOperation
+./target/migration: function createIndex(collectionName: string, keys: ReadonlyArray<MongoIndexKey>, options?: CreateIndexOptions): MongoMigrationPlanOperation
 ./target/migration: function dataTransform(name: string, options: { invariantId?: string; check?: { source: () => Buildable | MongoQueryPlan; filter?: MongoFilterExpr; expect?: 'exists' | 'notExists'; description?: string; }; run: () => Buildable | MongoQueryPlan; }): MongoDmlOperation
-./target/migration: function deleteDocuments(given: DeleteDocumentsOptions): MongoDmlOperation
+./target/migration: function deleteDocuments(options: DeleteDocumentsOptions): MongoDmlOperation
 ./target/migration: function dropCollection(collectionName: string): MongoMigrationPlanOperation
-./target/migration: function dropIndex(collectionName: string, keys: ReadonlyArray<MongoIndexKey>, given?: CreateIndexOptions): MongoMigrationPlanOperation
-./target/migration: function fillField(given: FillFieldOptions): MongoDmlOperation
-./target/migration: function fillStoredKey(given: FillStoredKeyOptions): MongoDmlOperation
+./target/migration: function dropIndex(collectionName: string, keys: ReadonlyArray<MongoIndexKey>, options?: CreateIndexOptions): MongoMigrationPlanOperation
+./target/migration: function fillField(options: FillFieldOptions): MongoDmlOperation
+./target/migration: function fillStoredKey(options: FillStoredKeyOptions): MongoDmlOperation
 ./target/migration: function rawAggregate(collectionName: string, pipeline: readonly Document[], options?: { readonly bypassDocumentValidation?: boolean; }): MongoQueryPlan
 ./target/migration: function rawUpdateMany(collectionName: string, filter: Document, update: Document | readonly Document[], options?: { readonly bypassDocumentValidation?: boolean; }): MongoQueryPlan
-./target/migration: function removeStoredKey(given: StoredKeyOptions): MongoDmlOperation
-./target/migration: function removeStoredValue(given: RemoveStoredValueOptions): MongoDmlOperation
+./target/migration: function removeStoredKey(options: StoredKeyOptions): MongoDmlOperation
+./target/migration: function removeStoredValue(options: RemoveStoredValueOptions): MongoDmlOperation
 ./target/migration: function renameCollection(from: string, to: string): MongoMigrationPlanOperation
 ./target/migration: function renameField(collectionName: string, from: string, to: string, options?: FieldRewriteOptions): MongoDmlOperation
-./target/migration: function renameStoredKey(given: RenameStoredKeyOptions): MongoDmlOperation
-./target/migration: function replaceStoredValue(given: ReplaceStoredValueOptions): MongoDmlOperation
+./target/migration: function renameStoredKey(options: RenameStoredKeyOptions): MongoDmlOperation
+./target/migration: function replaceStoredValue(options: ReplaceStoredValueOptions): MongoDmlOperation
 ./target/migration: function setValidation(collectionName: string, schema: Record<string, unknown>, options?: { validationLevel?: 'moderate' | 'strict'; validationAction?: 'error' | 'warn'; checkDocuments?: boolean; }): MongoMigrationPlanOperation
 ./target/migration: function unsetField(collectionName: string, field: string, options?: FieldRewriteOptions): MongoDmlOperation
 ./target/migration: function validatedCollection(name: string, schema: Record<string, unknown>, indexes: ReadonlyArray<{ keys: MongoIndexKey[]; unique?: boolean; }>): MongoMigrationPlanOperation[]
@@ -582,18 +582,18 @@
 ./target: export MigrationCLI from @prisma/orm-toolchain/cli/migration-cli
 ./target: export placeholder from @prisma/orm-framework/errors/migration
 ./target: export storeBsonValues from @prisma/orm-family-mongo/family/migration
-./target: function castField(given: CastFieldOptions): MongoDmlOperation
-./target: function collMod(collectionName: string, given: CollModOptions, meta?: CollModMeta): MongoMigrationPlanOperation
-./target: function createCollection(collectionName: string, given?: CreateCollectionOptions): MongoMigrationPlanOperation
-./target: function createIndex(collectionName: string, keys: ReadonlyArray<MongoIndexKey>, given?: CreateIndexOptions): MongoMigrationPlanOperation
+./target: function castField(options: CastFieldOptions): MongoDmlOperation
+./target: function collMod(collectionName: string, options: CollModOptions, meta?: CollModMeta): MongoMigrationPlanOperation
+./target: function createCollection(collectionName: string, options?: CreateCollectionOptions): MongoMigrationPlanOperation
+./target: function createIndex(collectionName: string, keys: ReadonlyArray<MongoIndexKey>, options?: CreateIndexOptions): MongoMigrationPlanOperation
 ./target: function dataTransform(name: string, options: { invariantId?: string; check?: { source: () => Buildable | MongoQueryPlan; filter?: MongoFilterExpr; expect?: 'exists' | 'notExists'; description?: string; }; run: () => Buildable | MongoQueryPlan; }): MongoDmlOperation
-./target: function deleteDocuments(given: DeleteDocumentsOptions): MongoDmlOperation
+./target: function deleteDocuments(options: DeleteDocumentsOptions): MongoDmlOperation
 ./target: function deserializeMongoOp(json: unknown): AnyMongoMigrationOperation
 ./target: function deserializeMongoOps(json: readonly unknown[], location?: MongoOperationsLocation): AnyMongoMigrationOperation[]
 ./target: function dropCollection(collectionName: string): MongoMigrationPlanOperation
-./target: function dropIndex(collectionName: string, keys: ReadonlyArray<MongoIndexKey>, given?: CreateIndexOptions): MongoMigrationPlanOperation
-./target: function fillField(given: FillFieldOptions): MongoDmlOperation
-./target: function fillStoredKey(given: FillStoredKeyOptions): MongoDmlOperation
+./target: function dropIndex(collectionName: string, keys: ReadonlyArray<MongoIndexKey>, options?: CreateIndexOptions): MongoMigrationPlanOperation
+./target: function fillField(options: FillFieldOptions): MongoDmlOperation
+./target: function fillStoredKey(options: FillStoredKeyOptions): MongoDmlOperation
 ./target: function isReservedCollectionName(collection: string): boolean
 ./target: function mongoCalendarDateText(text: string): string
 ./target: function mongoDescriptorById(codecId: string): CodecDescriptor | undefined
@@ -602,14 +602,14 @@
 ./target: function mongoTimeText(text: string): string
 ./target: function rawAggregate(collectionName: string, pipeline: readonly Document[], options?: { readonly bypassDocumentValidation?: boolean; }): MongoQueryPlan
 ./target: function rawUpdateMany(collectionName: string, filter: Document, update: Document | readonly Document[], options?: { readonly bypassDocumentValidation?: boolean; }): MongoQueryPlan
-./target: function removeStoredKey(given: StoredKeyOptions): MongoDmlOperation
-./target: function removeStoredValue(given: RemoveStoredValueOptions): MongoDmlOperation
+./target: function removeStoredKey(options: StoredKeyOptions): MongoDmlOperation
+./target: function removeStoredValue(options: RemoveStoredValueOptions): MongoDmlOperation
 ./target: function renameCollection(from: string, to: string): MongoMigrationPlanOperation
 ./target: function renameField(collectionName: string, from: string, to: string, options?: FieldRewriteOptions): MongoDmlOperation
-./target: function renameStoredKey(given: RenameStoredKeyOptions): MongoDmlOperation
+./target: function renameStoredKey(options: RenameStoredKeyOptions): MongoDmlOperation
 ./target: function renderCallsToTypeScript(calls: ReadonlyArray<OpFactoryCall>, meta: RenderMigrationMeta): string
 ./target: function renderOps(calls: ReadonlyArray<OpFactoryCall>): (AnyMongoMigrationOperation | Promise<AnyMongoMigrationOperation>)[]
-./target: function replaceStoredValue(given: ReplaceStoredValueOptions): MongoDmlOperation
+./target: function replaceStoredValue(options: ReplaceStoredValueOptions): MongoDmlOperation
 ./target: function schemaCollectionToCreateCollectionOptions(coll: MongoSchemaCollection): CreateCollectionOptions | undefined
 ./target: function schemaIndexToCreateIndexOptions(index: MongoSchemaIndex): IndexCallOptions
 ./target: function serializeMongoOps(ops: readonly AnyMongoMigrationOperation[]): string

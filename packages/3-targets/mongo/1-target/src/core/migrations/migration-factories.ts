@@ -492,10 +492,10 @@ function castExpression(field: string, to: string, list: boolean): Document {
  * type. A value `$convert` cannot cast fails the update. Widening when every type in `from` casts
  * to `to` keeping its value, destructive otherwise.
  */
-export function castField(given: CastFieldOptions): MongoDmlOperation {
-  const documents = documentsOf('castField', given.collection);
-  const options = storedAt(documents, given, 'filter');
-  const { collection: collectionName, field, to, filter } = options;
+export function castField(options: CastFieldOptions): MongoDmlOperation {
+  const documents = documentsOf('castField', options.collection);
+  const stored = storedAt(documents, options, 'filter');
+  const { collection: collectionName, field, to, filter } = stored;
   assertRewritableField(collectionName, field);
   if (!isConvertTarget(to)) {
     throw mongoTargetError(
@@ -504,15 +504,15 @@ export function castField(given: CastFieldOptions): MongoDmlOperation {
       { meta: { context: 'castField', collection: collectionName, field, to } },
     );
   }
-  const listOf = (types: string) => (options.list === true ? `list of ${types}` : types);
+  const listOf = (types: string) => (stored.list === true ? `list of ${types}` : types);
   const id = `field.${collectionName}.${field}.cast(${to})${idSuffix(filter)}`;
-  const toCast = documentsToCast(field, to, options);
+  const toCast = documentsToCast(field, to, stored);
   return documents.finish({
     id,
     meta: { rewrite: { kind: 'cast', collection: collectionName, field, to } },
-    label: `Cast field ${field} in collection ${collectionName}${options.from.length === 0 ? '' : ` from ${listOf(options.from.join(', '))}`} to ${listOf(to)}${labelSuffix(filter)}`,
+    label: `Cast field ${field} in collection ${collectionName}${stored.from.length === 0 ? '' : ` from ${listOf(stored.from.join(', '))}`} to ${listOf(to)}${labelSuffix(filter)}`,
     operationClass:
-      options.from.length > 0 && options.from.every((from) => convertKeepsEveryValue(from, to))
+      stored.from.length > 0 && stored.from.every((from) => convertKeepsEveryValue(from, to))
         ? 'widening'
         : 'destructive',
     name: id,
@@ -523,14 +523,14 @@ export function castField(given: CastFieldOptions): MongoDmlOperation {
         new RawUpdateManyCommand(
           collectionName,
           toCast,
-          [{ $set: { [field]: castExpression(field, to, options.list === true) } }],
+          [{ $set: { [field]: castExpression(field, to, stored.list === true) } }],
           { bypassDocumentValidation: true },
         ),
       ),
     ],
     postcheck: [
       {
-        description: `no document in ${collectionName} holds ${field} as ${options.from.length === 0 ? `another type than ${to}` : `a type it is cast from, ${options.from.join(', ')}`}`,
+        description: `no document in ${collectionName} holds ${field} as ${stored.from.length === 0 ? `another type than ${to}` : `a type it is cast from, ${stored.from.join(', ')}`}`,
         source: rewritePlan(
           collectionName,
           new RawAggregateCommand(collectionName, [{ $match: toCast }, { $limit: 1 }]),
@@ -554,13 +554,13 @@ export interface FillFieldOptions {
  * Sets a field to `value` in the documents where it is missing or `null`, skipping document
  * validation, as a migration fills a new required field with a temporary value.
  */
-export function fillField(given: FillFieldOptions): MongoDmlOperation {
-  const documents = documentsOf('fillField', given.collection);
-  const options = {
-    ...storedAt(documents, given, 'filter'),
-    value: documents.store('value', given.value),
+export function fillField(options: FillFieldOptions): MongoDmlOperation {
+  const documents = documentsOf('fillField', options.collection);
+  const stored = {
+    ...storedAt(documents, options, 'filter'),
+    value: documents.store('value', options.value),
   };
-  const { collection: collectionName, field, value, filter } = options;
+  const { collection: collectionName, field, value, filter } = stored;
   assertRewritableField(collectionName, field);
   const id = `field.${collectionName}.${field}.fill${idSuffix(filter)}`;
   const unfilled = documentsMissingOrNull(field);
@@ -704,17 +704,17 @@ function literal(key: string): Document {
  * Renames the last key of `path` to `to` in every object at the path inside root field `field`,
  * skipping document validation. The precheck stops when an object holds both names.
  */
-export function renameStoredKey(given: RenameStoredKeyOptions): MongoDmlOperation {
-  const documents = documentsOf('renameStoredKey', given.collection);
-  const options = storedAt(documents, given, 'filter');
-  const keyPath = rewritableKeyPath('renameStoredKey', options);
-  const { collection: collectionName, field, path, to, filter } = options;
-  assertRewritableKey(options, keyPath, to);
+export function renameStoredKey(options: RenameStoredKeyOptions): MongoDmlOperation {
+  const documents = documentsOf('renameStoredKey', options.collection);
+  const stored = storedAt(documents, options, 'filter');
+  const keyPath = rewritableKeyPath('renameStoredKey', stored);
+  const { collection: collectionName, field, path, to, filter } = stored;
+  assertRewritableKey(stored, keyPath, to);
   const { key } = keyPath;
   if (key === to) {
     throw mongoTargetError(
       'MIGRATION.INVALID_OPERATION_ENTRY',
-      `renameStoredKey renames key ${JSON.stringify(key)} ${keyPlace(options, keyPath)} to its own name.`,
+      `renameStoredKey renames key ${JSON.stringify(key)} ${keyPlace(stored, keyPath)} to its own name.`,
       {
         meta: {
           context: 'renameStoredKey',
@@ -726,7 +726,7 @@ export function renameStoredKey(given: RenameStoredKeyOptions): MongoDmlOperatio
       },
     );
   }
-  const place = keyPlace(options, keyPath);
+  const place = keyPlace(stored, keyPath);
   const holdingKey = withFilter(
     filter,
     documentsWithObject(keyPath, (object) => holdsKey(object, key)),
@@ -737,7 +737,7 @@ export function renameStoredKey(given: RenameStoredKeyOptions): MongoDmlOperatio
       $and: [holdsKey(object, key), holdsKey(object, to)],
     })),
   );
-  const id = storedKeyId(options, `rename(${to})`);
+  const id = storedKeyId(stored, `rename(${to})`);
   return documents.finish({
     id,
     meta: { rewrite: { kind: 'renameStoredKey', collection: collectionName, field, path, to } },
@@ -752,7 +752,7 @@ export function renameStoredKey(given: RenameStoredKeyOptions): MongoDmlOperatio
       ),
     ],
     run: [
-      storedKeyRewrite(options, holdingKey, keyPath, (object) => ({
+      storedKeyRewrite(stored, holdingKey, keyPath, (object) => ({
         $cond: [
           holdsKey(object, key),
           {
@@ -777,26 +777,26 @@ export function renameStoredKey(given: RenameStoredKeyOptions): MongoDmlOperatio
 }
 
 /** Removes the last key of `path` from every object at the path inside root field `field`, skipping document validation. */
-export function removeStoredKey(given: StoredKeyOptions): MongoDmlOperation {
-  const documents = documentsOf('removeStoredKey', given.collection);
-  const options = storedAt(documents, given, 'filter');
-  const keyPath = rewritableKeyPath('removeStoredKey', options);
-  const { collection: collectionName, field, path, filter } = options;
+export function removeStoredKey(options: StoredKeyOptions): MongoDmlOperation {
+  const documents = documentsOf('removeStoredKey', options.collection);
+  const stored = storedAt(documents, options, 'filter');
+  const keyPath = rewritableKeyPath('removeStoredKey', stored);
+  const { collection: collectionName, field, path, filter } = stored;
   const { key } = keyPath;
   const holdingKey = withFilter(
     filter,
     documentsWithObject(keyPath, (object) => holdsKey(object, key)),
   );
-  const id = storedKeyId(options, 'remove');
+  const id = storedKeyId(stored, 'remove');
   return documents.finish({
     id,
     meta: { rewrite: { kind: 'removeStoredKey', collection: collectionName, field, path } },
-    label: `Remove key ${JSON.stringify(key)} ${keyPlace(options, keyPath)}${labelSuffix(filter)}`,
+    label: `Remove key ${JSON.stringify(key)} ${keyPlace(stored, keyPath)}${labelSuffix(filter)}`,
     operationClass: 'destructive',
     name: id,
     precheck: [],
     run: [
-      storedKeyRewrite(options, holdingKey, keyPath, (object) => ({
+      storedKeyRewrite(stored, holdingKey, keyPath, (object) => ({
         $unsetField: { field: literal(key), input: object },
       })),
     ],
@@ -804,7 +804,7 @@ export function removeStoredKey(given: StoredKeyOptions): MongoDmlOperation {
       noDocumentMatches(
         collectionName,
         holdingKey,
-        `no object ${keyPlace(options, keyPath)} holds key ${JSON.stringify(key)}`,
+        `no object ${keyPlace(stored, keyPath)} holds key ${JSON.stringify(key)}`,
       ),
     ],
   });
@@ -814,29 +814,29 @@ export function removeStoredKey(given: StoredKeyOptions): MongoDmlOperation {
  * Sets the last key of `path` to `value` in every object at the path inside root field `field`
  * where it is missing or `null`, skipping document validation.
  */
-export function fillStoredKey(given: FillStoredKeyOptions): MongoDmlOperation {
-  const documents = documentsOf('fillStoredKey', given.collection);
-  const options = {
-    ...storedAt(documents, given, 'filter'),
-    value: documents.store('value', given.value),
+export function fillStoredKey(options: FillStoredKeyOptions): MongoDmlOperation {
+  const documents = documentsOf('fillStoredKey', options.collection);
+  const stored = {
+    ...storedAt(documents, options, 'filter'),
+    value: documents.store('value', options.value),
   };
-  const keyPath = rewritableKeyPath('fillStoredKey', options);
-  const { collection: collectionName, field, path, value, filter } = options;
+  const keyPath = rewritableKeyPath('fillStoredKey', stored);
+  const { collection: collectionName, field, path, value, filter } = stored;
   const { key } = keyPath;
   const lackingKey = withFilter(
     filter,
     documentsWithObject(keyPath, (object) => lacksKey(object, key)),
   );
-  const id = storedKeyId(options, 'fill');
+  const id = storedKeyId(stored, 'fill');
   return documents.finish({
     id,
     meta: { rewrite: { kind: 'fillStoredKey', collection: collectionName, field, path } },
-    label: `Fill key ${JSON.stringify(key)} ${keyPlace(options, keyPath)} where it is missing or null${labelSuffix(filter)}`,
+    label: `Fill key ${JSON.stringify(key)} ${keyPlace(stored, keyPath)} where it is missing or null${labelSuffix(filter)}`,
     operationClass: 'widening',
     name: id,
     precheck: [],
     run: [
-      storedKeyRewrite(options, lackingKey, keyPath, (object) => ({
+      storedKeyRewrite(stored, lackingKey, keyPath, (object) => ({
         $cond: [
           lacksKey(object, key),
           { $setField: { field: literal(key), input: object, value } },
@@ -848,7 +848,7 @@ export function fillStoredKey(given: FillStoredKeyOptions): MongoDmlOperation {
       noDocumentMatches(
         collectionName,
         lackingKey,
-        `no object ${keyPlace(options, keyPath)} lacks key ${JSON.stringify(key)} or holds null there`,
+        `no object ${keyPlace(stored, keyPath)} lacks key ${JSON.stringify(key)} or holds null there`,
       ),
     ],
   });
@@ -1032,16 +1032,16 @@ function holdingDescription(options: StoredValueOptions, value: StoredValue): st
  * Replaces the stored value `from` with `to` where the field, or the key at `path` inside it, holds
  * it: the value itself, or each element of a list equal to it. Skips document validation.
  */
-export function replaceStoredValue(given: ReplaceStoredValueOptions): MongoDmlOperation {
-  const documents = documentsOf('replaceStoredValue', given.collection);
-  const options = {
-    ...storedAt(documents, given, 'filter'),
-    to: documents.store('to', given.to),
+export function replaceStoredValue(options: ReplaceStoredValueOptions): MongoDmlOperation {
+  const documents = documentsOf('replaceStoredValue', options.collection);
+  const stored = {
+    ...storedAt(documents, options, 'filter'),
+    to: documents.store('to', options.to),
   };
-  const { collection: collectionName, field, path, from, to, filter } = options;
-  const place = storedValuePlace('replaceStoredValue', options, from);
-  const holding = documentsWhereValue(options, place, (held) => holdsValue(held, from));
-  const id = storedValueId(options, `replace(${JSON.stringify(from)})`);
+  const { collection: collectionName, field, path, from, to, filter } = stored;
+  const place = storedValuePlace('replaceStoredValue', stored, from);
+  const holding = documentsWhereValue(stored, place, (held) => holdsValue(held, from));
+  const id = storedValueId(stored, `replace(${JSON.stringify(from)})`);
   return documents.finish({
     id,
     meta: {
@@ -1061,7 +1061,7 @@ export function replaceStoredValue(given: ReplaceStoredValueOptions): MongoDmlOp
         collectionName,
         holding,
         storedValuePipeline(
-          options,
+          stored,
           place,
           from,
           (list) => ({
@@ -1076,7 +1076,7 @@ export function replaceStoredValue(given: ReplaceStoredValueOptions): MongoDmlOp
         { bypassDocumentValidation: true },
       ),
     ],
-    postcheck: [noDocumentMatches(collectionName, holding, holdingDescription(options, from))],
+    postcheck: [noDocumentMatches(collectionName, holding, holdingDescription(stored, from))],
   });
 }
 
@@ -1086,13 +1086,13 @@ export function replaceStoredValue(given: ReplaceStoredValueOptions): MongoDmlOp
  * `required`, the operation first checks that no document holds the value there outside a list.
  * Skips document validation.
  */
-export function removeStoredValue(given: RemoveStoredValueOptions): MongoDmlOperation {
-  const documents = documentsOf('removeStoredValue', given.collection);
-  const options = storedAt(documents, given, 'filter');
-  const { collection: collectionName, field, path, value, filter, required, enumValue } = options;
-  const place = storedValuePlace('removeStoredValue', options, value);
-  const holding = documentsWhereValue(options, place, (held) => holdsValue(held, value));
-  const id = storedValueId(options, `remove(${JSON.stringify(value)})`);
+export function removeStoredValue(options: RemoveStoredValueOptions): MongoDmlOperation {
+  const documents = documentsOf('removeStoredValue', options.collection);
+  const stored = storedAt(documents, options, 'filter');
+  const { collection: collectionName, field, path, value, filter, required, enumValue } = stored;
+  const place = storedValuePlace('removeStoredValue', stored, value);
+  const holding = documentsWhereValue(stored, place, (held) => holdsValue(held, value));
+  const id = storedValueId(stored, `remove(${JSON.stringify(value)})`);
   return documents.finish({
     id,
     meta: {
@@ -1115,8 +1115,8 @@ export function removeStoredValue(given: RemoveStoredValueOptions): MongoDmlOper
         ? [
             noDocumentMatches(
               collectionName,
-              documentsWhereValue(options, place, (held) => equalsValue(held, value)),
-              `${holdingDescription(options, value)}, which is required`,
+              documentsWhereValue(stored, place, (held) => equalsValue(held, value)),
+              `${holdingDescription(stored, value)}, which is required`,
             ),
           ]
         : [],
@@ -1125,7 +1125,7 @@ export function removeStoredValue(given: RemoveStoredValueOptions): MongoDmlOper
         collectionName,
         holding,
         storedValuePipeline(
-          options,
+          stored,
           place,
           value,
           (list) => ({
@@ -1140,7 +1140,7 @@ export function removeStoredValue(given: RemoveStoredValueOptions): MongoDmlOper
         { bypassDocumentValidation: true },
       ),
     ],
-    postcheck: [noDocumentMatches(collectionName, holding, holdingDescription(options, value))],
+    postcheck: [noDocumentMatches(collectionName, holding, holdingDescription(stored, value))],
   });
 }
 
@@ -1152,10 +1152,10 @@ export interface DeleteDocumentsOptions {
 }
 
 /** Deletes the documents of a collection that `filter` selects, as a variant's documents are deleted. */
-export function deleteDocuments(given: DeleteDocumentsOptions): MongoDmlOperation {
-  const { collection: collectionName, collation } = given;
+export function deleteDocuments(options: DeleteDocumentsOptions): MongoDmlOperation {
+  const { collection: collectionName, collation } = options;
   const documents = documentsOf('deleteDocuments', collectionName);
-  const filter = documents.store('filter', given.filter);
+  const filter = documents.store('filter', options.filter);
   const id = `documents.${collectionName}.delete${idSuffix(filter)}`;
   return documents.finish({
     id,
@@ -1346,12 +1346,12 @@ const TEXT_INDEX_DEFAULT_LANGUAGE_OVERRIDE = 'language';
 export function createIndex(
   collectionName: string,
   keys: ReadonlyArray<MongoIndexKey>,
-  given?: CreateIndexOptions,
+  options?: CreateIndexOptions,
 ): MongoMigrationPlanOperation {
   const documents = documentsOf('createIndex', collectionName);
-  const options = given && storedAt(documents, given, 'partialFilterExpression');
-  const name = options?.name ?? defaultMongoIndexName(keys);
-  const definition = indexDefinitionFilter(keys, options);
+  const stored = options && storedAt(documents, options, 'partialFilterExpression');
+  const name = stored?.name ?? defaultMongoIndexName(keys);
+  const definition = indexDefinitionFilter(keys, stored);
 
   return documents.finish({
     id: buildIndexOpId('create', collectionName, name),
@@ -1399,12 +1399,12 @@ export function createIndex(
 export function dropIndex(
   collectionName: string,
   keys: ReadonlyArray<MongoIndexKey>,
-  given?: CreateIndexOptions,
+  options?: CreateIndexOptions,
 ): MongoMigrationPlanOperation {
   const documents = documentsOf('dropIndex', collectionName);
-  const options = given && storedAt(documents, given, 'partialFilterExpression');
-  const name = options?.name ?? defaultMongoIndexName(keys);
-  const content = options === undefined ? keyFilter(keys) : indexDefinitionFilter(keys, options);
+  const stored = options && storedAt(documents, options, 'partialFilterExpression');
+  const name = stored?.name ?? defaultMongoIndexName(keys);
+  const content = stored === undefined ? keyFilter(keys) : indexDefinitionFilter(keys, stored);
 
   return documents.finish({
     id: buildIndexOpId('drop', collectionName, name),
@@ -1439,10 +1439,10 @@ export function dropIndex(
 
 export function createCollection(
   collectionName: string,
-  given?: CreateCollectionOptions,
+  options?: CreateCollectionOptions,
 ): MongoMigrationPlanOperation {
   const documents = documentsOf('createCollection', collectionName);
-  const options = given && storedAt(documents, given, 'validator');
+  const stored = options && storedAt(documents, options, 'validator');
   const f = createFieldAccessor<CollectionInfoDocShape>();
 
   return documents.finish({
@@ -1461,7 +1461,7 @@ export function createCollection(
     execute: [
       {
         description: `create collection ${collectionName}`,
-        command: collection(collectionName).createCollection(options),
+        command: collection(collectionName).createCollection(stored),
       },
     ],
     postcheck: [
@@ -1470,7 +1470,7 @@ export function createCollection(
         source: new ListCollectionsCommand(),
         filter: MongoAndExpr.of([
           f.name.eq(collectionName),
-          ...createdCollectionOptionFilters(options ?? {}),
+          ...createdCollectionOptionFilters(stored ?? {}),
         ]),
         expect: 'exists',
         object: `collection "${collectionName}"`,
@@ -1684,12 +1684,12 @@ function documentsFitValidator(
 
 export function collMod(
   collectionName: string,
-  given: CollModOptions,
+  options: CollModOptions,
   meta?: CollModMeta,
 ): MongoMigrationPlanOperation {
   const documents = documentsOf('collMod', collectionName);
-  const options = storedAt(documents, given, 'validator');
-  const hasValidator = options.validator != null && Object.keys(options.validator).length > 0;
+  const stored = storedAt(documents, options, 'validator');
+  const hasValidator = stored.validator != null && Object.keys(stored.validator).length > 0;
   if (meta?.checkDocuments === true && !hasValidator) {
     throw mongoTargetError(
       'MIGRATION.INVALID_OPERATION_ENTRY',
@@ -1703,7 +1703,7 @@ export function collMod(
     label: meta?.label ?? `Modify collection ${collectionName}`,
     operationClass: meta?.operationClass ?? 'widening',
     precheck:
-      options.validator != null
+      stored.validator != null
         ? [
             {
               description: `collection ${collectionName} exists`,
@@ -1713,14 +1713,14 @@ export function collMod(
               object: `collection "${collectionName}"`,
             },
             ...(meta?.checkDocuments === true
-              ? [documentsFitValidator(collectionName, options.validator)]
+              ? [documentsFitValidator(collectionName, stored.validator)]
               : []),
           ]
         : [],
     execute: [
       {
         description: `modify ${collectionName}`,
-        command: new CollModCommand(collectionName, options),
+        command: new CollModCommand(collectionName, stored),
       },
     ],
     postcheck: hasValidator
@@ -1730,13 +1730,13 @@ export function collMod(
             source: new ListCollectionsCommand(),
             filter: MongoAndExpr.of([
               MongoFieldFilter.eq('name', collectionName),
-              ...(options.validationLevel
-                ? [MongoFieldFilter.eq('options.validationLevel', options.validationLevel)]
+              ...(stored.validationLevel
+                ? [MongoFieldFilter.eq('options.validationLevel', stored.validationLevel)]
                 : []),
-              ...(options.validationAction
-                ? [MongoFieldFilter.eq('options.validationAction', options.validationAction)]
+              ...(stored.validationAction
+                ? [MongoFieldFilter.eq('options.validationAction', stored.validationAction)]
                 : []),
-              validatorBodyFilter(options.validator ?? {}),
+              validatorBodyFilter(stored.validator ?? {}),
             ]),
             expect: 'exists' as const,
           },
