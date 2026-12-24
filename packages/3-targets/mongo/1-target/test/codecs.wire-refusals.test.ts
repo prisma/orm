@@ -1,9 +1,21 @@
 import type { MongoCodec } from '@internal/mongo-codec';
+import type { BsonInputValue } from '@internal/mongo-value';
 import { ObjectId as OtherObjectId } from 'bson';
-import { BSON, BSONSymbol, Decimal128, Double, Int32, Long, ObjectId, Timestamp } from 'mongodb';
+import {
+  BSON,
+  BSONSymbol,
+  Code,
+  Decimal128,
+  Double,
+  Int32,
+  Long,
+  ObjectId,
+  Timestamp,
+} from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import {
   mongoBooleanCodec,
+  mongoBsonCodec,
   mongoDateCodec,
   mongoDoubleCodec,
   mongoInt32Codec,
@@ -101,7 +113,7 @@ describe.each(Object.entries(CLIENTS))('codecs read with %s', (_name, options) =
       'Int',
       mongoInt32Codec,
       Long.fromBigInt(2n ** 60n),
-      'a whole number from -2147483648 to 2147483647; received 1152921504606846976. A field of type BigInt(as: number)',
+      'a whole number from -2147483648 to 2147483647; received 1152921504606846976',
     ],
     ['Int', mongoInt32Codec, '5', 'a whole number from -2147483648 to 2147483647; received string'],
     ['BigInt', mongoInt64Codec, '5', 'a Long or a safe integer; received string "5"'],
@@ -123,6 +135,31 @@ describe.each(Object.entries(CLIENTS))('codecs read with %s', (_name, options) =
       code: 'RUNTIME.DECODE_FAILED',
       message: expect.stringContaining(`wire value must be ${message}`),
     });
+  });
+
+  it.each([
+    ['NaN', new Double(Number.NaN)],
+    ['Infinity', new Double(Number.POSITIVE_INFINITY)],
+    ['1e20', new Double(1e20)],
+    ['a long past the safe integers', Long.fromBigInt(2n ** 60n)],
+  ])(
+    'Int does not recommend BigInt(as: number) for %s, which that type refuses too',
+    async (_what, stored) => {
+      await expect(read(mongoInt32Codec, stored, options)).rejects.toMatchObject({
+        message: expect.not.stringContaining('BigInt'),
+      });
+    },
+  );
+
+  it('Bson reads a long as a Long at any depth, which its write takes', async () => {
+    const long = Long.fromBigInt(2n ** 60n);
+    const value = await read(
+      mongoBsonCodec,
+      { n: long, list: [long], code: new Code('f', { n: long }) },
+      options,
+    );
+    expect(value).toEqual({ n: long, list: [long], code: new Code('f', { n: long }) });
+    await expect(mongoBsonCodec.toWire(value as BsonInputValue, {})).resolves.toBeDefined();
   });
 
   it('Int says how to rewrite a fraction', async () => {

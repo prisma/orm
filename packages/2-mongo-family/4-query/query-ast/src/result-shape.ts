@@ -28,6 +28,8 @@ export type MongoFieldShape =
       readonly fields: Readonly<Record<string, MongoFieldShape>>;
       /** A stored document of the plan's collection inside a command result, such as the document an insert returns: a decode failure in it names its `_id` and gives the field's path from it. */
       readonly row?: true;
+      /** The included relation whose documents these are. They are documents of another collection than the plan's. */
+      readonly relation?: { readonly name: string };
     }
   | {
       readonly kind: 'array';
@@ -57,6 +59,10 @@ export function freezeMongoFieldShape(shape: MongoFieldShape): MongoFieldShape {
         nullable: shape.nullable,
         fields: freezeFields(shape.fields),
         ...ifDefined('row', shape.row),
+        ...ifDefined(
+          'relation',
+          shape.relation === undefined ? undefined : Object.freeze({ ...shape.relation }),
+        ),
       });
     case 'array':
       return Object.freeze({

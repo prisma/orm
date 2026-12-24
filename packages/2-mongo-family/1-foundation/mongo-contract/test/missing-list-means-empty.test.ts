@@ -34,9 +34,9 @@ describe('missingListMeansEmpty', () => {
 
   it('does not hold for a time series, with or without a validator', () => {
     expect(missingListMeansEmpty(contractWith({ options: { timeseries } }), 'posts')).toBe(false);
-    expect(missingListMeansEmpty(contractWith({ validator, options: { timeseries } }), 'posts')).toBe(
-      false,
-    );
+    expect(
+      missingListMeansEmpty(contractWith({ validator, options: { timeseries } }), 'posts'),
+    ).toBe(false);
   });
 
   it.each(['tolerated', 'external', 'observed'] as const)(

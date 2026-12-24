@@ -3,11 +3,12 @@ import type { CodecCallContext } from '@internal/framework-components/codec';
 import { type RuntimeErrorEnvelope, runtimeError } from '@internal/framework-components/runtime';
 import type { MongoCodec } from '@internal/mongo-codec';
 import { isMongoDataType } from '@internal/mongo-contract/data-type';
-import type {
-  MongoCodecLookup,
-  MongoDecodeProblem,
-  MongoFieldShape,
-  MongoResultShape,
+import {
+  type MongoCodecLookup,
+  type MongoDecodeProblem,
+  type MongoFieldShape,
+  type MongoResultShape,
+  shapeCodecMissing,
 } from '@internal/mongo-query-ast/execution';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { blindCast } from '@internal/utils/casts';
@@ -51,6 +52,7 @@ function describeDocumentId(id: unknown): string | undefined {
 interface DocumentLocation {
   readonly collection: string;
   readonly documentId: string | undefined;
+  /** Empty inside an included relation, whose documents are in another collection. */
   readonly otherModels: readonly string[];
 }
 
@@ -107,43 +109,6 @@ function valueRefused(
   return failure;
 }
 
-function codecMissing(codecId: string, collection: string, path: string): RuntimeErrorEnvelope {
-  return runtimeError(
-    'RUNTIME.CODEC_DESCRIPTOR_MISSING',
-    `No codec is registered for codecId '${codecId}', which field ${path} in collection '${collection}' uses. Pass the extension that provides the codec to the client.`,
-    { codecId, collection, path },
-  );
-}
-
-/** Refuses a shape that names a codec the runtime does not have. Called before a command is sent, so that a write is not applied and then fails to be read. */
-export function assertShapeCodecs(
-  shape: MongoResultShape,
-  registry: MongoCodecLookup,
-  collection: string,
-): void {
-  function visit(field: MongoFieldShape, path: string): void {
-    switch (field.kind) {
-      case 'leaf':
-        if (!registry.has(field.codecId)) throw codecMissing(field.codecId, collection, path);
-        return;
-      case 'array':
-        visit(field.element, path);
-        return;
-      case 'document':
-        visitFields(field.fields, field.row ? '' : `${path}.`);
-        return;
-      case 'unknown':
-        return;
-      default:
-        field satisfies never;
-    }
-  }
-  function visitFields(fields: Readonly<Record<string, MongoFieldShape>>, prefix: string): void {
-    for (const [name, field] of Object.entries(fields)) visit(field, `${prefix}${name}`);
-  }
-  if (shape.kind === 'document') visitFields(shape.fields, '');
-}
-
 function ownValue(document: Readonly<Record<string, unknown>>, key: string): unknown {
   return Object.hasOwn(document, key) ? document[key] : undefined;
 }
@@ -185,7 +150,7 @@ function isMember(
 }
 
 /**
- * Decodes a row through the codecs its shape names. A value the field's type does not hold fails with a `RUNTIME.DECODE_FAILED` that names the collection, the field and the `_id` of the document when the row carries one; inside a document shape marked `row`, that document's `_id` and the field's path from it. ADR 356.
+ * Decodes a row through the codecs its shape names. A value the field's type does not hold fails with a `RUNTIME.DECODE_FAILED` that names the collection, the field and the `_id` of the document when the row carries one; inside a document shape marked `row`, that document's `_id` and the field's path from it. For a field of an included relation they are still those of the document that was read, and the path starts with the relation. ADR 356.
  */
 export async function decodeMongoRow(
   row: unknown,
@@ -211,7 +176,7 @@ export async function decodeMongoRow(
 
   function codecOf(codecId: string, path: string): MongoCodec<string> | undefined {
     const codec = registry.get(codecId);
-    if (codec === undefined) fail(codecMissing(codecId, collection, path));
+    if (codec === undefined) fail(shapeCodecMissing(codecId, collection, path));
     return codec;
   }
 
@@ -331,9 +296,11 @@ export async function decodeMongoRow(
         // Keys the shape does not name stay, so that writing the document back does not lose them.
         const nested: Record<string, unknown> = { ...value };
         assign(nested);
-        const inside = fieldShape.row
-          ? { ...location, documentId: describeDocumentId(value['_id']) }
-          : location;
+        const inside = {
+          ...location,
+          ...(fieldShape.row ? { documentId: describeDocumentId(value['_id']) } : {}),
+          ...(fieldShape.relation === undefined ? {} : { otherModels: [] }),
+        };
         for (const [fk, fShape] of Object.entries(fieldShape.fields)) {
           walkField(
             ownValue(value, fk),

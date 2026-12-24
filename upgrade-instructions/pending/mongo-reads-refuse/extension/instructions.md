@@ -30,7 +30,7 @@ changes:
 **A plan with a `resultShape` you write yourself.** `nullable: false` is now checked, as are `kind: 'array'` and `kind: 'document'`. Set `nullable: true` where a value may be missing, and use `kind: 'unknown'` for a position that may hold anything.
 
 - A `codecId` the client has no codec for fails with `RUNTIME.CODEC_DESCRIPTOR_MISSING` before the command is sent. It returned the stored value before.
-- A leaf can carry `members`, an array `whenMissing`, and the root document `otherModels`. Keep them when you copy a shape.
+- A leaf can carry `members`, an array `whenMissing`, an included document `relation`, and the root document `otherModels`. Keep them when you copy a shape.
 
 **A middleware** gets each document with its `_id` also when a `select` leaves the id out: the `$project` stage has `_id: 1` where it had `_id: 0`. The rows of the query do not have it.
 

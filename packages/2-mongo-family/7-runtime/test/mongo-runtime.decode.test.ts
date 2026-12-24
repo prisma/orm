@@ -4,6 +4,7 @@ import { mongoCodec, mongoCodecDescriptor } from '@internal/mongo-codec';
 import type { MongoDriver, MongoLoweredDraft } from '@internal/mongo-lowering';
 import type { MongoQueryPlan } from '@internal/mongo-query-ast/execution';
 import type { AnyMongoWireCommand } from '@internal/mongo-wire';
+import { structuredError } from '@internal/utils/structured-error';
 import { describe, expect, it, vi } from 'vitest';
 import {
   createMongoExecutionContext,
@@ -17,21 +18,22 @@ const textType = dataType('test/text', { read: (json) => readJsonString('test/te
 
 const meta: PlanMeta = { target: 'mongo', targetFamily: 'mongo', storageHash: 'test', lane: 'orm' };
 
-const adapterInstance = (command: { readonly kind: string }) => ({
-  familyId: 'mongo',
-  targetId: 'mongo',
-  lower: vi.fn(),
-  structuralLower: vi.fn(
-    (plan: MongoQueryPlan): MongoLoweredDraft => ({
-      kind: 'rawAggregate',
-      collection: plan.collection,
-      pipeline: [],
-    }),
-  ),
-  resolveParams: vi.fn(
-    async () => ({ ...command, collection: 'users' }) as unknown as AnyMongoWireCommand,
-  ),
-}) as unknown as MongoRuntimeAdapterInstance<'mongo'>;
+const adapterInstance = (command: { readonly kind: string }) =>
+  ({
+    familyId: 'mongo',
+    targetId: 'mongo',
+    lower: vi.fn(),
+    structuralLower: vi.fn(
+      (plan: MongoQueryPlan): MongoLoweredDraft => ({
+        kind: 'rawAggregate',
+        collection: plan.collection,
+        pipeline: [],
+      }),
+    ),
+    resolveParams: vi.fn(
+      async () => ({ ...command, collection: 'users' }) as unknown as AnyMongoWireCommand,
+    ),
+  }) as unknown as MongoRuntimeAdapterInstance<'mongo'>;
 
 function runtimeOver(driver: MongoDriver, commandKind = 'aggregate') {
   const stack = createMongoExecutionStack({
@@ -48,6 +50,21 @@ function runtimeOver(driver: MongoDriver, commandKind = 'aggregate') {
               mongoCodec({
                 typeId: 'test/upper@1',
                 fromWire: (wire: string) => wire.toUpperCase(),
+                toWire: (value: string) => value,
+                dataType: textType,
+                fromDataTypeValue: (value: DataTypeValue<string>) => value.value,
+              }),
+              { traits: [] },
+            ),
+            mongoCodecDescriptor(
+              mongoCodec({
+                typeId: 'test/unavailable@1',
+                fromWire: (): string => {
+                  throw structuredError('RUNTIME.TEMPORAL_UNAVAILABLE', 'No Temporal.', {
+                    fix: 'Install a polyfill.',
+                    meta: { operation: 'decode' },
+                  });
+                },
                 toWire: (value: string) => value,
                 dataType: textType,
                 fromDataTypeValue: (value: DataTypeValue<string>) => value.value,
@@ -137,6 +154,24 @@ describe('MongoRuntime', () => {
       });
     },
   );
+
+  it('says so, keeping the code, when a codec fails with another structured error', async () => {
+    const read = (kind: string) =>
+      runtimeOver(driverYielding([{ _id: 1, name: 'x' }]), kind)
+        .query(planReading('test/unavailable@1'))
+        .toArray();
+    await expect(read('findOneAndUpdate')).rejects.toMatchObject({
+      code: 'RUNTIME.TEMPORAL_UNAVAILABLE',
+      message:
+        'No Temporal. The write was applied before its result was read, so do not repeat it.',
+      fix: 'Install a polyfill.',
+      meta: { operation: 'decode', write: 'applied' },
+    });
+    await expect(read('aggregate')).rejects.toMatchObject({
+      message: 'No Temporal.',
+      meta: { operation: 'decode' },
+    });
+  });
 
   it('says nothing about a write when a read fails', async () => {
     const error: unknown = await runtimeOver(driverYielding([{ _id: 1 }]))

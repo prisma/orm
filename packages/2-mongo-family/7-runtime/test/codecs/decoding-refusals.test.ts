@@ -2,10 +2,14 @@ import { type DataTypeValue, dataType, readJsonString } from '@internal/framewor
 import { isRuntimeError } from '@internal/framework-components/runtime';
 import { type MongoCodecRegistry, mongoCodec, newMongoCodecRegistry } from '@internal/mongo-codec';
 import { mongoDataType } from '@internal/mongo-contract/data-type';
-import type { MongoFieldShape, MongoResultShape } from '@internal/mongo-query-ast/execution';
+import {
+  assertShapeCodecs,
+  type MongoFieldShape,
+  type MongoResultShape,
+} from '@internal/mongo-query-ast/execution';
 import { ObjectId } from 'mongodb';
 import { describe, expect, it } from 'vitest';
-import { assertShapeCodecs, decodeMongoRow } from '../../src/codecs/decoding';
+import { decodeMongoRow } from '../../src/codecs/decoding';
 
 const REPAIR =
   'Repair the stored value, change the type of the field to one that holds it, or leave the field out of the read. db.raw reads the document as it is stored.';
@@ -165,9 +169,9 @@ describe('decodeMongoRow refuses a document that does not fit its shape', () => 
     expect(await failureOf(decode(row, { homes }))).toMatchObject({
       details: { problem: 'missing-value', path: 'homes.1.tags' },
     });
-    expect(
-      await failureOf(decode({ _id: 1, homes: [null] }, { homes })),
-    ).toMatchObject({ details: { problem: 'null-value', path: 'homes.0' } });
+    expect(await failureOf(decode({ _id: 1, homes: [null] }, { homes }))).toMatchObject({
+      details: { problem: 'null-value', path: 'homes.0' },
+    });
   });
 
   it('refuses a value that is not a member of the enum, listing the members', async () => {
@@ -208,6 +212,31 @@ describe('decodeMongoRow refuses a document that does not fit its shape', () => 
     });
   });
 
+  it('names the document that was read when a related document does not fit, and not the other models', async () => {
+    const shape: MongoResultShape = {
+      kind: 'document',
+      otherModels: ['Person'],
+      fields: {
+        posts: {
+          kind: 'array',
+          nullable: false,
+          element: {
+            kind: 'document',
+            nullable: false,
+            fields: { title: text },
+            relation: { name: 'posts' },
+          },
+        },
+      },
+    };
+    expect(
+      await failureOf(decodeMongoRow({ _id: 1, posts: [{ _id: 2 }] }, shape, registry(), 'users')),
+    ).toMatchObject({
+      message: `Failed to decode field posts.0.title of the document with _id 1 in collection 'users': the document has no value for the field, and the field is required. ${REPAIR}`,
+      details: { ...at, path: 'posts.0.title' },
+    });
+  });
+
   it('reports one failure when several fields do not fit, and leaves none unobserved', async () => {
     const row = { _id: 1, name: 5, home: 'x' };
     expect(await failureOf(decode(row, { name: text, home: address, tags: texts }))).toMatchObject({
@@ -229,7 +258,12 @@ describe('decodeMongoRow fills a missing list where the shape says so', () => {
         { b: null, home: {}, homes: [{}, { tags: null }, { tags: ['x'] }] },
         { a: filledTexts, b: filledTexts, home, homes },
       ),
-    ).toEqual({ a: [], b: [], home: { tags: [] }, homes: [{ tags: [] }, { tags: [] }, { tags: ['x'] }] });
+    ).toEqual({
+      a: [],
+      b: [],
+      home: { tags: [] },
+      homes: [{ tags: [] }, { tags: [] }, { tags: ['x'] }],
+    });
   });
 
   it('still refuses a null member and a value that is not a list', async () => {

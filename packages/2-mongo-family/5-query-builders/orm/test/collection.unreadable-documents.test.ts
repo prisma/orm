@@ -1,5 +1,6 @@
 import { AsyncIterableResult, runtimeError } from '@internal/framework-components/runtime';
 import type { MongoQueryExecutor, MongoQueryPlan } from '@internal/mongo-query-ast/execution';
+import { structuredError } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
 import { createMongoCollection } from '../src/collection';
 import { collectionContext } from './collection-context';
@@ -64,7 +65,9 @@ describe('updateAll()', () => {
   it('says that the write was applied when a document it changed cannot be read', async () => {
     const failure = decodeFailed();
     await expect(
-      users([{ _id: 'u1' }], [], failure).updateAll({ displayName: 'Eve' }).toArray(),
+      users([{ _id: 'u1' }], [], failure)
+        .updateAll({ displayName: 'Eve' })
+        .toArray(),
     ).rejects.toMatchObject({
       code: 'RUNTIME.DECODE_FAILED',
       message:
@@ -74,10 +77,49 @@ describe('updateAll()', () => {
     });
   });
 
-  it('passes any other failure through unchanged', async () => {
+  it('says so when sending the read fails with an error of ours', async () => {
+    const closed = structuredError('DRIVER.NOT_CONNECTED', 'Runtime is closed', { fix: 'Wait.' });
+    await expect(
+      users([{ _id: 'u1' }], [], closed)
+        .updateAll({ displayName: 'Eve' })
+        .toArray(),
+    ).rejects.toMatchObject({
+      code: 'DRIVER.NOT_CONNECTED',
+      message:
+        'Runtime is closed. The write was applied before its result was read, so do not repeat it.',
+      fix: 'Wait.',
+      meta: { write: 'applied' },
+    });
+  });
+
+  it('sends nothing when the client lacks the codec of a field it reads back', async () => {
+    const sent: MongoQueryPlan[] = [];
+    const executor: MongoQueryExecutor = {
+      query<Row>(plan: MongoQueryPlan<Row>): AsyncIterableResult<Row> {
+        sent.push(plan);
+        return new AsyncIterableResult((async function* (): AsyncGenerator<Row> {})());
+      },
+      execute: async () => ({ affectedRows: 0 }),
+    };
+    const { context } = collectionContext(contract, executor);
+    const codecs = { ...context.codecs, has: (id: string) => id !== 'mongo/objectId@1' };
+    const collection = createMongoCollection(
+      { context: { ...context, codecs }, runtime: executor },
+      'User',
+    ).where({ displayName: 'Ada' });
+    await expect(collection.updateAll({ displayName: 'Eve' }).toArray()).rejects.toMatchObject({
+      code: 'RUNTIME.CODEC_DESCRIPTOR_MISSING',
+      details: { codecId: 'mongo/objectId@1', collection: 'users', path: '_id' },
+    });
+    expect(sent).toEqual([]);
+  });
+
+  it('passes an error of the driver through unchanged', async () => {
     const lost = new Error('connection lost');
     await expect(
-      users([{ _id: 'u1' }], [], lost).updateAll({ displayName: 'Eve' }).toArray(),
+      users([{ _id: 'u1' }], [], lost)
+        .updateAll({ displayName: 'Eve' })
+        .toArray(),
     ).rejects.toBe(lost);
   });
 });

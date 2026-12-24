@@ -16,7 +16,10 @@ import {
   MongoSortStage,
   MongoUnwindStage,
 } from '@internal/mongo-query-ast/execution';
-import { contractModelToMongoResultShape, type MongoShapeSource } from '@internal/mongo-query-builder';
+import {
+  contractModelToMongoResultShape,
+  type MongoShapeSource,
+} from '@internal/mongo-query-builder';
 import { ifDefined } from '@internal/utils/defined';
 import type { MongoCollectionState, MongoIncludeExpr } from './collection-state';
 import { keptStoredKeys, projectionOf } from './selection';
@@ -36,9 +39,14 @@ function includeShape(
     source: { contract, collection: include.from },
   });
   const fields = target.kind === 'document' ? target.fields : {};
+  const relation = { name: include.relationName };
   return isToOne(include)
-    ? { kind: 'document', nullable: true, fields }
-    : { kind: 'array', nullable: false, element: { kind: 'document', nullable: false, fields } };
+    ? { kind: 'document', nullable: true, fields, relation }
+    : {
+        kind: 'array',
+        nullable: false,
+        element: { kind: 'document', nullable: false, fields, relation },
+      };
 }
 
 function compileIncludes(includes: readonly MongoIncludeExpr[]): MongoPipelineStage[] {

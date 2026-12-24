@@ -41,12 +41,13 @@ import type {
   MongoResultShape,
 } from '@internal/mongo-query-ast/execution';
 import {
+  assertShapeCodecs,
   DeleteManyCommand,
+  decodeFailureBeforeDelete,
   enumMemberCodecFor,
   FindOneAndDeleteCommand,
   FindOneAndUpdateCommand,
-  decodeFailureAfterWrite,
-  decodeFailureBeforeDelete,
+  failureAfterWrite,
   freezeMongoResultShape,
   InsertManyCommand,
   InsertOneCommand,
@@ -61,8 +62,8 @@ import {
 import {
   contractFieldToMongoFieldShape,
   contractModelToMongoResultShape,
-  rootModelsStoredWith,
   type PagingCount,
+  rootModelsStoredWith,
 } from '@internal/mongo-query-builder';
 import type { MongoValue } from '@internal/mongo-value';
 import {
@@ -808,6 +809,10 @@ export class MongoCollectionImpl<
     this.#rejectWindowing('updateAll');
     const self = this;
     async function* gen(): AsyncGenerator<SelectedRow<TContract, ModelName, TIncludes, TSelected>> {
+      const { resultShape } = self.#compile();
+      if (resultShape !== undefined) {
+        assertShapeCodecs(resultShape, self.#ctx.context.codecs, self.#collectionName);
+      }
       const ids = await self.#readMatchingIds();
       if (ids.length === 0) return;
 
@@ -823,7 +828,7 @@ export class MongoCollectionImpl<
       try {
         yield* self.#clone({ filters: [idFilter] }).#query();
       } catch (error) {
-        throw decodeFailureAfterWrite(error);
+        throw failureAfterWrite(error);
       }
     }
     return new AsyncIterableResult(gen());

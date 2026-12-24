@@ -24,11 +24,11 @@ import type {
   MongoQueryPlan,
   MongoResultShape,
 } from '@internal/mongo-query-ast/execution';
-import { decodeFailureAfterWrite } from '@internal/mongo-query-ast/execution';
+import { assertShapeCodecs, failureAfterWrite } from '@internal/mongo-query-ast/execution';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
-import { assertShapeCodecs, decodeMongoRow } from './codecs/decoding';
+import { decodeMongoRow } from './codecs/decoding';
 import { runtimeLog } from './console-log';
 import { computeMongoContentHash } from './content-hash';
 import type { MongoExecutionPlan } from './mongo-execution-plan';
@@ -411,7 +411,7 @@ class MongoRuntimeImpl
           );
         } catch (error) {
           throw WRITES_THAT_RETURN_DOCUMENTS.has(exec.command.kind)
-            ? decodeFailureAfterWrite(error)
+            ? failureAfterWrite(error)
             : error;
         }
         yield blindCast<Row, 'decodeMongoRow output matches plan _row phantom'>(decoded);

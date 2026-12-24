@@ -233,7 +233,11 @@ export function int32Decode(codecId: string, wire: unknown): number {
     ? refuseWire(codecId, range, wire)
     : decodeFailed(
         codecId,
-        `wire value must be ${range}; received ${describeWire(wire)}. A field of type BigInt(as: number) reads whole numbers up to ${SAFE_INTEGER_RANGE.max}`,
+        `wire value must be ${range}; received ${describeWire(wire)}${
+          Number.isSafeInteger(number)
+            ? `. A field of type BigInt(as: number) reads whole numbers up to ${SAFE_INTEGER_RANGE.max}`
+            : ''
+        }`,
         wire,
       );
 }

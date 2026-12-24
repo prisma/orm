@@ -42,15 +42,8 @@ const userFields = {
 };
 const User = model('User', { collection: 'users', fields: userFields });
 
-const contract = defineContract({ enums: { Role } }, () => ({
-  roots: {
-    users: 'User',
-    guests: 'Guest',
-    posts: 'Post',
-    shops: 'Shop',
-    people: 'Person',
-    customers: 'Customer',
-  },
+const contract = defineContract({
+  enums: { Role },
   valueObjects: { Address },
   models: {
     User,
@@ -72,6 +65,11 @@ const contract = defineContract({ enums: { Role } }, () => ({
       collection: 'shops',
       fields: { _id: field.scalar(type.String()), opensAt: field.scalar(type.Time()) },
     }),
+  },
+});
+
+const sharedContract = defineContract({}, ({ field, model, type }) => ({
+  models: {
     Person: model('Person', {
       collection: 'people',
       fields: { _id: field.scalar(type.ObjectId()), name: field.scalar(type.String()) },
@@ -81,6 +79,7 @@ const contract = defineContract({ enums: { Role } }, () => ({
       fields: { _id: field.scalar(type.ObjectId()), company: field.scalar(type.String()) },
     }),
   },
+  roots: { people: 'Person', customers: 'Customer' },
 }));
 
 const fits = { _id: id, name: 'Ada', tags: ['a'] };
@@ -117,6 +116,7 @@ beforeEach(async () => {
 });
 
 const database = () => mongo({ contract, mongoClient: client, dbName: DB });
+const sharedDatabase = () => mongo({ contract: sharedContract, mongoClient: client, dbName: DB });
 const stored = (collection: string) => client.db(DB).collection(collection);
 
 function failure(collection: string, details: Readonly<Record<string, unknown>>) {
@@ -355,7 +355,7 @@ describe('a collection that stores two models', () => {
   });
 
   it('fails when a model meets a document of the other, and says what to do', async () => {
-    await expect(database().orm.customers.all().toArray()).rejects.toMatchObject({
+    await expect(sharedDatabase().orm.customers.all().toArray()).rejects.toMatchObject({
       code: 'RUNTIME.DECODE_FAILED',
       message: expect.stringMatching(
         /Collection 'people' also stores Person, .*filter that only its own documents match.*discriminator.*separate collections/,
@@ -366,11 +366,11 @@ describe('a collection that stores two models', () => {
 
   it('reads a document of the other model that has every required field', async () => {
     await stored('people').updateOne({ _id: id }, { $set: { company: 'Ada Ltd' } });
-    expect(await database().orm.customers.select('company').all()).toHaveLength(2);
+    expect(await sharedDatabase().orm.customers.select('company').all()).toHaveLength(2);
   });
 
   it('reads each model through a filter that only its documents match', async () => {
-    const { people, customers } = database().orm;
+    const { people, customers } = sharedDatabase().orm;
     expect({
       people: await people.where(MongoExistsExpr.exists('name')).all(),
       customers: await customers.where(MongoExistsExpr.exists('company')).all(),

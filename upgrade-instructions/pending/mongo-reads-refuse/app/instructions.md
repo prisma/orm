@@ -21,6 +21,8 @@ From the root of the application, run the script `references/scripts/find-unread
 node <skill>/references/scripts/find-unreadable-documents.ts <path to contract.json> 'mongodb://…/<database>'
 ```
 
+If the application passes `extensions` to its client, add `--extensions <module>`, a module whose default export, or whose export `extensions`, is the same array. Node loads it as it is, without a bundler. A contract with `Temporal` fields needs nothing: the script uses the `temporal-polyfill` that `@prisma/orm-mongo` requires.
+
 It passes every document through the installed `@prisma/orm-mongo`, and prints for each field how many documents a read refuses, why, and the first ids:
 
 ```text
@@ -31,7 +33,7 @@ users: age (collection users): value-refused in 12 documents
 
 It reports the first problem in each field of a document, so run it again after you have repaired some. It also counts the documents that lack a list a read fills with `[]`; those are not refused.
 
-A relation's key stored in another type than the id it refers to is in the list too. An include over it finds nothing, without an error: `include('posts')` returns `[]` when the posts hold `authorId` as text and the author's id is an `ObjectId`. Convert the keys to the declared type.
+An include over a key stored in another type than the id it refers to finds nothing, without an error: `include('posts')` returns `[]` when the posts hold `authorId` as text and the author's id is an `ObjectId`. The script reports both ways this happens. A key that is not of the type its field declares is in the list: convert the stored keys. A relation whose two fields the contract stores as different types is listed apart, because no document is wrong: give both fields the same type, and convert the stored values to it.
 
 ### 2. Repair them
 

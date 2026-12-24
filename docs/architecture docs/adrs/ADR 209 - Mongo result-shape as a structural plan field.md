@@ -88,7 +88,8 @@ export type MongoFieldShape =
   | { readonly kind: 'leaf';     readonly codecId: string; readonly nullable: boolean;
                                  readonly members?: readonly JsonValue[] }
   | { readonly kind: 'document'; readonly nullable: boolean;
-                                 readonly fields: Readonly<Record<string, MongoFieldShape>> }
+                                 readonly fields: Readonly<Record<string, MongoFieldShape>>;
+                                 readonly relation?: { readonly name: string } }
   | { readonly kind: 'array';    readonly nullable: boolean; readonly element: MongoFieldShape;
                                  readonly whenMissing?: { readonly kind: 'empty-list' } }
   | { readonly kind: 'unknown' };
@@ -109,6 +110,7 @@ A row field that the shape *doesn't mention at all* also passes through unchange
 
 - **`members`** on a leaf: the field is typed by an enum, and these are its members in the form `contract.json` holds them. The runtime compares the decoded value, through the codec's own conversion to that form.
 - **`whenMissing: { kind: 'empty-list' }`** on an array: the document may lack the list, or hold `null`, and it then reads as `[]`. Without it such a document fails.
+- **`relation: { name }`** on a document that an include brought in. It is of another collection than the plan's, so a failure inside it does not speak of `otherModels`.
 - **`otherModels`** on the root document: other models whose documents the collection stores with nothing to tell them apart. The failure names them, because the document may be one of theirs.
 
 ```ts

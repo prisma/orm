@@ -137,7 +137,9 @@ describe('contractModelToMongoResultShape', () => {
       { type: valueObjectRef('Node'), nullable: false },
       sourceWith({
         unbound: valueObjects({
-          Node: { fields: { label: string, child: { type: valueObjectRef('Node'), nullable: true } } },
+          Node: {
+            fields: { label: string, child: { type: valueObjectRef('Node'), nullable: true } },
+          },
         }),
       }),
     );
@@ -319,7 +321,10 @@ describe('the members of the enum that types a field', () => {
   const members = ['USER', 'ADMIN'];
 
   it('come from the domain for a field of a model', () => {
-    expect(contractFieldToMongoFieldShape(role, sourceWith({}))).toEqual({ ...stringLeaf, members });
+    expect(contractFieldToMongoFieldShape(role, sourceWith({}))).toEqual({
+      ...stringLeaf,
+      members,
+    });
   });
 
   it('come from the storage value set for a field of a value object, on each element of a list', () => {
@@ -364,7 +369,11 @@ describe('the members of the enum that types a field', () => {
 });
 
 describe('the other models a collection stores', () => {
-  const stored = (collection: string) => ({ fields: {}, relations: {}, storage: { collection, fields: {} } });
+  const stored = (collection: string) => ({
+    fields: {},
+    relations: {},
+    storage: { collection, fields: {} },
+  });
   const contract = {
     domain: {
       namespaces: {
