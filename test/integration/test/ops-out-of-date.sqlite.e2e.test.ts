@@ -153,8 +153,8 @@ withTempDir(({ createTempDir }) => {
       addCopyStep();
       const before = databaseContent(ctx);
 
-      const migrated = await runMigrate(ctx);
-      const dryRun = await runMigrate(ctx, ['--dry-run']);
+      const migrated = await runMigrate(ctx, ['--json']);
+      const dryRun = await runMigrate(ctx, ['--dry-run', '--json']);
       const throughControlApi = await migrateThroughControlApi();
       const checked = await runMigrationCheck(ctx);
       const checkedAlone = await runMigrationCheck(ctx, [dirName]);
@@ -210,12 +210,12 @@ withTempDir(({ createTempDir }) => {
       const planned = metadata().migrationHash;
       edit('export default class M', "const COLUMN = 'displayName';\n\nexport default class M");
       edit("name: 'displayName'", 'name: COLUMN');
-      expect(errorOf(await runMigrate(ctx))).toBe('MIGRATION.OPS_OUT_OF_DATE');
+      expect(errorOf(await runMigrate(ctx, ['--json']))).toBe('MIGRATION.OPS_OUT_OF_DATE');
 
       const preview = await run('--dry-run');
       succeeded(preview);
       expect(preview.stdout).toContain(`"migrationHash": "${planned}"`);
-      expect(errorOf(await runMigrate(ctx))).toBe('MIGRATION.OPS_OUT_OF_DATE');
+      expect(errorOf(await runMigrate(ctx, ['--json']))).toBe('MIGRATION.OPS_OUT_OF_DATE');
       succeeded(await run());
       expect(metadata().migrationHash).toBe(planned);
 
@@ -257,7 +257,7 @@ withTempDir(({ createTempDir }) => {
       it('but not because ops.source.json has a field it does not know', async () => {
         addCopyStep();
         rewriteSource({ later: true });
-        expect(errorOf(await runMigrate(ctx))).toBe('MIGRATION.OPS_OUT_OF_DATE');
+        expect(errorOf(await runMigrate(ctx, ['--json']))).toBe('MIGRATION.OPS_OUT_OF_DATE');
         expect((await runMigrationCheck(ctx)).exitCode).toBe(4);
       });
     });
@@ -272,7 +272,7 @@ withTempDir(({ createTempDir }) => {
     it('gets other advice inside an installed package, but not inside a linked one', async () => {
       addCopyStep();
       const labels = async () =>
-        engineError(await runMigrate(ctx))?.nextActions.map(({ label }) => label);
+        engineError(await runMigrate(ctx, ['--json']))?.nextActions.map(({ label }) => label);
       const migrations = join(ctx.testDir, 'migrations');
       const installed = join(ctx.testDir, 'node_modules/@acme/orders/migrations');
       const workspacePackage = join(ctx.testDir, 'packages/orders/migrations');
@@ -322,7 +322,7 @@ withTempDir(({ createTempDir }) => {
       const file = join(migrationDir, 'migration.ts');
       const before = databaseContent(ctx);
       succeeded(await runMigrationCheck(ctx));
-      expect(errorOf(await runMigrate(ctx))).toBe('MIGRATION.UNFILLED_PLACEHOLDER');
+      expect(errorOf(await runMigrate(ctx, ['--json']))).toBe('MIGRATION.UNFILLED_PLACEHOLDER');
 
       writeFileSync(
         file,
@@ -331,7 +331,7 @@ withTempDir(({ createTempDir }) => {
           .replace(/placeholder\([^)]*\)/g, "'free'"),
       );
       expect(readFileSync(file, 'utf-8')).not.toContain('placeholder(');
-      expect(errorOf(await runMigrate(ctx))).toBe('MIGRATION.OPS_OUT_OF_DATE');
+      expect(errorOf(await runMigrate(ctx, ['--json']))).toBe('MIGRATION.OPS_OUT_OF_DATE');
       expect(databaseContent(ctx)).toEqual(before);
       expect(existsSync(join(migrationDir, 'ops.source.json'))).toBe(true);
     });
