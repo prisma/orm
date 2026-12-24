@@ -495,10 +495,7 @@ Postgres and SQLite first; MongoDB below. `migration plan` cannot see rows, so t
   - a field under a unique index.
 
   No temporary value and no warning: a variant's discriminator, since no temporary value names a variant.
-- **A rule somebody added to a MongoDB validator by hand,** such as an `$expr` beside Prisma's `$jsonSchema`. The database may hold the only copy, so find such rules before you change anything: `prisma db verify` lists them as warnings (`users/validator:$expr`), and `--strict` fails on them.
-  - `db update` removes the rule and prints the whole old validator as one line for `mongosh`, in a `MIGRATION.VALIDATOR_CONDITION_REMOVED` warning. The warning comes when the command ends, so run `db update --dry-run` first, which prints it and changes nothing, and show the user the line.
-  - `db migrate` stops with `MIGRATION.PRECHECK_FAILED` before it changes anything, and prints that line and one that removes the rule. Ask the user what the rule is for. If it can go, keep the first line, run the second in `mongosh`, and run `db migrate` again. Set `removeOtherConditions: true` on the `collMod` in `migration.ts` only when the migration is meant to remove the rule from every database and no database has applied it yet.
-  - To keep the rule, the collection needs another control policy than `managed`, which only a contract written in TypeScript can give it. Prisma then no longer sets its own validator there either.
+- **A rule somebody added to a MongoDB validator by hand,** such as an `$expr` beside Prisma's `$jsonSchema`: `db update` removes it, and `db migrate` stops at it. See *Workflow — A rule somebody added to a MongoDB validator*.
 - **Adopting a Prisma 6 MongoDB database.** A Prisma 6 database has no validator, and the first Prisma 8 plan adds one, which checks the documents first. If documents do not fit, the apply stops and names what the change touches, one `_id`, and the `mongosh` query that finds the rest. The error says why the document it shows does not fit, such as a field the new validator does not name. Fix those documents and run the command again; a plain update works, since the collection has no validator yet. Or, under `db migrate`, apply the validator over them: set `checkDocuments: false` on that `collMod` in `migration.ts`, run the file with `node`, and run `db migrate` again; they then fail their next update until they fit.
 - **Following failure advice under `db migrate`:** the migration is already written, so the error says to copy any code you wrote in its `migration.ts`, delete its directory, and run the printed `migration plan --from <hash> --name <name> …` command, which keeps the migration's name, together with the other statements you planned it with. When a way out changes the contract source first, such as making a field optional again, it says to run `contract emit` before planning again, because `migration plan` reads the emitted contract. Paths in the advice are relative to the directory the command ran from, and the commands it prints repeat the `--config` it was given, so each runs as printed from there. A printed command that connects to a database carries `--db <url>` when the run was given `--db`, or when `db.connection` in `prisma.config.ts` has no value (for example, its environment variable is not set): replace `<url>` with the database's URL.
 
@@ -727,6 +724,37 @@ pnpm prisma db verify --db $DATABASE_URL --json
 
 Use `db verify` to confirm which side is wrong, then re-run it after either branch until it returns `ok` with no diagnostics.
 
+## Workflow — A rule somebody added to a MongoDB validator
+
+The concept: Prisma gives a MongoDB collection a validator with one condition, a `$jsonSchema` made from the contract. Somebody can add conditions of their own by hand, such as an `$expr`. A contract can't hold them, and the database may hold the only copy. MongoDB replaces a validator as a whole, so a change of it removes them.
+
+You are here when `db migrate` stopped with `MIGRATION.PRECHECK_FAILED` and `meta.removedConditions`, when `db verify` reports `users/validator:$expr` (or `users/validator`, a validator for which the contract has none), or when `db update` printed `MIGRATION.VALIDATOR_CONDITION_REMOVED`.
+
+**First ask the user what the rule is for and whether it may go.** Don't run `db update` because `db verify` advises it: it removes the rule. To find such rules in a database, run `prisma db verify --schema-only --db <url>`. Without `--schema-only`, a database with pending migrations stops at its contract signature, and the schema isn't looked at. That output also lists what the pending migrations will change.
+
+**When `db migrate` stopped,** normally nothing has changed; the message says so. For each collection it prints two lines for `mongosh`. The first adds the rule to whatever validator the collection has at that time: keep it. The second removes the rule from this database.
+
+- **The rule has to stay.** In the migration's `migration.ts`, write it into the validator of the operation, beside `$jsonSchema`; the message prints it. Use `collMod`, since `setValidation` takes only a `$jsonSchema`:
+
+  ```ts
+  collMod(
+    'users',
+    { validator: { $jsonSchema: { /* as it is */ }, $expr: { $ne: ['$name', 'root'] } }, /* … */ },
+    { /* … */ },
+  );
+  ```
+
+  `ObjectId("…")` in the message is `new ObjectId('…')` here, `ISODate("…")` is `new Date('…')`, and `@prisma/orm-mongo/bson` exports the BSON classes. The rule stays without a gap, and new databases get it. Tell the user the cost: `db verify` goes on warning and `--strict` fails, and each later migration that changes this validator has to set the rule again. `migration plan` leaves it out. Then a database that has passed the earlier migration stops, but a new one, which runs both, loses the rule without a message.
+- **The rule may go, from every database.** Name it in the last argument of the operation: `removeConditions: ['$expr']`. A rule the list doesn't name still stops the run, so look at each database first. Prisma 8.0.1 refuses a migration with this option.
+- **The rule may go, from this database only.** Run the second line in `mongosh`, then run `db migrate` again.
+- **The migration is an extension's.** Nobody in this project can change it. Run the second line, then `db migrate`, and when the rule has to stay, the first line again. Writes are not checked against the rule in between.
+
+After a change to a `migration.ts`, run it with `node`, commit it, and deploy it. This is a repair (`references/deployed-migrations.md` § *Key Concepts*), so it is safe when staging or another database has applied the migration. That database doesn't get a rule you wrote into the migration: add it there with the first line.
+
+**When `db update` removes it.** The warning comes when the command ends, so run `db update --dry-run` first and show the user what it prints. The first line sets the whole old validator again, with its old `$jsonSchema`, so MongoDB then refuses documents with fields the new one added. To put back only the rule, use the second line.
+
+**To keep the rule for good,** take the collection out of Prisma's hands: `controlPolicy: 'external'` (`references/contract.md` § *Workflow — `@@control`*), which only a contract written in TypeScript can set on MongoDB. Emit the contract, plan a migration, which has no operations for the collection, and deploy it. A migration that is already pending still sets the validator, so get that one through first, as above. The costs: Prisma then sets neither the validator nor the indexes of that collection and doesn't create it. `db verify` ignores what it has beyond the contract, and still fails when the collection or an index the contract declares is missing. A new database gets the rule only if a migration sets it or you add it by hand. `tolerated` doesn't help, because `db verify --strict` then fails on the whole validator.
+
 ## Workflow — Recover from a partially-applied migration
 
 The concept: on **Postgres**, the whole `db migrate` run is one transaction — a failure anywhere rolls back every migration the run had applied, and the contract signature stays where it was before the command. On **MySQL**, every DDL statement commits as it runs, so no transaction can undo an apply. The runner applies one contract space at a time and writes each space's signature and ledger entries (its record of the migrations it ran) as soon as that space's schema check passes. So a failure leaves every space before it migrated and signed, and leaves the operations that ran in the failing space applied. That space still records the contract it had, while holding part of the migration. Running `db migrate` again skips each operation whose check shows it already ran. On **Mongo**, DDL is resumable with verify-gated signature advancement. On MySQL and Mongo, diagnose with `db verify` / `db schema`, fix the failed package's `migration.ts`, self-emit, and re-run `db migrate`.
@@ -842,7 +870,7 @@ For the full graph topology: `pnpm prisma migration graph` (also supports `--leg
 
 ## `@@control` and DDL scope
 
-Objects whose `@@control` policy excludes them from Prisma 8's managed surface are omitted from planned DDL. The four policies are: `managed` (Prisma plans and applies DDL), `tolerated` (Prisma creates it when it is missing, and never alters or drops it), `external` (no DDL; `db verify` fails when it is missing or differs), `observed` (no DDL; `db verify` warns when it is missing or differs, and never fails). On an `observed` table, `db verify` reports what the contract does not declare, such as an extra column or row-level security policy, only with `--strict`, as a warning. Declare `@@control(managed|tolerated|external|observed)` in your schema; see `references/contract.md` and [`packages/2-sql-family/2-authoring/contract-psl/README.md`](https://github.com/prisma/orm/blob/main/packages/2-sql-family/2-authoring/contract-psl/README.md) for authoring syntax.
+Objects whose `@@control` policy excludes them from Prisma 8's managed surface are omitted from planned DDL. The four policies are: `managed` (Prisma plans and applies DDL), `tolerated` (Prisma creates it when it is missing, and never alters or drops it), `external` (no DDL; `db verify` fails when it is missing or differs), `observed` (no DDL; `db verify` warns when it is missing or differs, and never fails). On an `observed` table, `db verify` reports what the contract does not declare, such as an extra column or row-level security policy, only with `--strict`, as a warning. Declare `@@control(managed|tolerated|external|observed)` in your schema, or, on MongoDB, `controlPolicy` in a TypeScript contract; see `references/contract.md` and [`packages/2-sql-family/2-authoring/contract-psl/README.md`](https://github.com/prisma/orm/blob/main/packages/2-sql-family/2-authoring/contract-psl/README.md) for authoring syntax.
 
 ## Telemetry
 

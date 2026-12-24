@@ -365,7 +365,7 @@ const StepJson = type({
 
 const OperationMetaJson = type({
   '+': 'reject',
-  'removeOtherConditions?': 'true',
+  'removeConditions?': 'string[]',
   'rewrite?': type({
     '+': 'reject',
     kind: '"cast"',

@@ -15,7 +15,7 @@ import {
   useUsersDatabase,
 } from './runner-users-fixtures';
 
-const { db, run } = useUsersDatabase('runner_hand_written_conditions_test');
+const { db, run, migrate } = useUsersDatabase('runner_hand_written_conditions_test');
 
 const name = { name: { bsonType: 'string' } };
 const both = { ...name, plan: { bsonType: 'string' } };
@@ -28,7 +28,11 @@ async function validatorOf(collection = 'users'): Promise<unknown> {
 }
 
 function createUsers(validator: Record<string, unknown>) {
-  return db().createCollection('users', { validator });
+  return db().createCollection('users', {
+    validator,
+    validationLevel: 'strict',
+    validationAction: 'error',
+  });
 }
 
 /** The validator change as 8.0.1 wrote it, whose check looks only at the `$jsonSchema`. */
@@ -71,22 +75,28 @@ describe('a validator change of a migration, over a condition somebody added by 
 
     expect(failure.code).toBe('MIGRATION.PRECHECK_FAILED');
     expect(failure.message).toBe(
-      'Operation validator.users.update stopped: it would remove a condition that no operation of it sets from the validator of collection users',
+      'Operation validator.users.update stopped: it would remove the condition $expr, which it does not set, from the validator of collection users',
     );
     expect(failure.meta).toMatchObject({
       operationId: 'validator.users.update',
       removedConditions: [
-        { operationId: 'validator.users.update', collection: 'users', conditions: ['$expr'] },
+        {
+          space: 'app',
+          migration: migration.dirName,
+          operationId: 'validator.users.update',
+          collection: 'users',
+          conditions: ['$expr'],
+        },
       ],
       databaseUnchanged: true,
     });
     const schema = JSON.stringify(usersSchema(name));
     const level = '"validationLevel":"strict","validationAction":"error"';
     expect(failure.why?.split('\n').filter((line) => line.startsWith('db.'))).toEqual([
-      `db.runCommand({"collMod":"users","validator":{"$jsonSchema":${schema},"$expr":{"$ne":["$_id",ObjectId("64b000000000000000000001")]}},${level}})`,
+      'db.runCommand({"collMod":"users","validator":{...db.getCollectionInfos({"name":"users"})[0].options.validator,"$expr":{"$ne":["$_id",ObjectId("64b000000000000000000001")]}}})',
       `db.runCommand({"collMod":"users","validator":{"$jsonSchema":${schema}},${level}})`,
     ]);
-    expect(failure.why).toContain('removeOtherConditions');
+    expect(failure.why).toContain('removeConditions: ["$expr"]');
     expect(await validatorOf()).toEqual(live);
   });
 
@@ -133,12 +143,12 @@ describe('a validator change of a migration, over a condition somebody added by 
         collMod(
           'users',
           { validator: { $jsonSchema: usersSchema(name) } },
-          { removeOtherConditions: true },
+          { removeConditions: ['$expr'] },
         ),
     ],
     [
       'setValidation',
-      () => setValidation('users', usersSchema(name), { removeOtherConditions: true }),
+      () => setValidation('users', usersSchema(name), { removeConditions: ['$expr'] }),
     ],
   ])('removes the condition when %s accepts it', async (_factory, operation) => {
     await createUsers({ $jsonSchema: usersSchema(name), ...rule });
@@ -163,7 +173,8 @@ describe('a validator change of a migration, over a condition somebody added by 
     );
     expect(failureOf(other).meta).toMatchObject({ removedConditions: [{ conditions: ['$expr'] }] });
 
-    await run(change(live), usersContract(name), migration);
+    const same = await run(change(live), usersContract(name), migration);
+    if (!same.ok) expect(same.failure.code).toBe('MIGRATION.SCHEMA_VERIFY_FAILED');
     const [info] = await db().listCollections({ name: 'users' }).toArray();
     expect(info).toMatchObject({ options: { validator: live, validationLevel: 'moderate' } });
   });
@@ -172,8 +183,11 @@ describe('a validator change of a migration, over a condition somebody added by 
     const live = { $jsonSchema: usersSchema(name), ...rule };
     await createUsers(live);
 
-    await run([writtenBy801(name)], usersContract(name), migration);
+    const result = await migrate([
+      { ...migration, operations: [writtenBy801(name)], contract: usersContract(name) },
+    ]);
 
+    expect(result.ok, JSON.stringify(result)).toBe(true);
     expect(await validatorOf()).toEqual(live);
   });
 
@@ -187,6 +201,109 @@ describe('a validator change of a migration, over a condition somebody added by 
     expect(await validatorOf()).toEqual(live);
   });
 
+  it.each([
+    ['a new database', { $jsonSchema: usersSchema({}) }],
+    ['a database that already has it', { $jsonSchema: usersSchema(name), ...rule }],
+  ])(
+    'lets a run drop a condition that an earlier operation of it sets, on %s',
+    async (_name, live) => {
+      await createUsers(live);
+      const sets = collMod('users', { validator: { $jsonSchema: usersSchema(name), ...rule } });
+
+      const result = await migrate([
+        {
+          ...migration,
+          operations: [sets, usersValidatorChange(both)],
+          contract: usersContract(both),
+        },
+      ]);
+
+      expect(result.ok, JSON.stringify(result)).toBe(true);
+      expect(await validatorOf()).toEqual({ $jsonSchema: usersSchema(both) });
+    },
+  );
+
+  it('looks at every collection an operation sets a validator of', async () => {
+    await createUsers({ $jsonSchema: usersSchema(name), ...rule });
+    await db().createCollection('posts', { validator: rule });
+    const first = collMod('users', { validator: { $jsonSchema: usersSchema(name), ...rule } });
+    const operation = {
+      ...first,
+      postcheck: [],
+      execute: [...first.execute, ...collMod('posts', { validator: {} }).execute],
+    };
+
+    const failure = failureOf(await run([operation], usersContract(name), migration));
+
+    expect(failure.meta).toMatchObject({
+      removedConditions: [{ collection: 'posts', conditions: ['$expr'] }],
+    });
+    expect(await validatorOf('posts')).toEqual(rule);
+  });
+
+  it('names a condition that a check cannot compare', async () => {
+    const owner = { $ref: 'users', $id: new ObjectId('64b000000000000000000001'), $db: 'crm' };
+    await createUsers({ $jsonSchema: usersSchema(name), owner });
+    const change = {
+      operations: [usersValidatorChange(both)],
+      contract: usersContract(both),
+      ...migration,
+    };
+
+    for (const result of [
+      await migrate([change]),
+      await run(change.operations, change.contract, migration),
+    ]) {
+      if (result.ok) throw new Error('Expected the run to stop');
+      expect(result.failure.meta).toMatchObject({ removedConditions: [{ conditions: ['owner'] }] });
+    }
+  });
+
+  it('leaves a check it cannot evaluate to the run, which names the operation', async () => {
+    await createUsers({ $jsonSchema: usersSchema(name) });
+    const operation = usersValidatorChange(both);
+    const [check] = operation.postcheck;
+    if (check === undefined) throw new Error('Expected a check after the validator change');
+    const unsupported = {
+      ...operation,
+      postcheck: [{ ...check, filter: MongoFieldFilter.of('name', '$regex', 'users') }],
+    };
+
+    await expect(
+      migrate([{ ...migration, operations: [unsupported], contract: usersContract(both) }]),
+    ).rejects.toThrow('validator.users.update');
+  });
+
+  it('names the space and the migration of each stop, over two contract spaces', async () => {
+    const live = { $jsonSchema: usersSchema(name), ...rule };
+    await createUsers(live);
+    await db().createCollection('audit', { validator: rule });
+
+    const result = await migrate([
+      {
+        space: 'an-extension',
+        dirName: '20270101T0000_audit',
+        operations: [collMod('audit', { validator: {} })],
+        contract: usersContract(name),
+      },
+      { ...migration, operations: [usersValidatorChange(both)], contract: usersContract(both) },
+    ]);
+
+    if (result.ok) throw new Error('Expected the run to stop');
+    expect(result.failure.meta).toMatchObject({
+      databaseUnchanged: true,
+      removedConditions: [
+        { space: 'an-extension', migration: '20270101T0000_audit', collection: 'audit' },
+        { space: 'app', migration: migration.dirName, collection: 'users' },
+      ],
+    });
+    expect(result.failure.why).toContain(
+      'migration 20270101T0000_audit of extension "an-extension"',
+    );
+    expect(await validatorOf('audit')).toEqual(rule);
+    expect(await validatorOf()).toEqual(live);
+  });
+
   it("does not offer the option for an extension's migration", async () => {
     await createUsers({ $jsonSchema: usersSchema(name), ...rule });
 
@@ -197,8 +314,8 @@ describe('a validator change of a migration, over a condition somebody added by 
       }),
     );
 
-    expect(failure.why).not.toContain('removeOtherConditions');
-    expect(failure.why).toContain('only be changed by a new version of the extension');
+    expect(failure.why).not.toContain('removeConditions');
+    expect(failure.why).toContain('of extension "an-extension"');
   });
 
   it('does not stop db update, which prints what it removes', async () => {

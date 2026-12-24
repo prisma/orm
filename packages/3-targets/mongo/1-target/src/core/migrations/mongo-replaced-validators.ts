@@ -13,7 +13,7 @@ import type { MongoPlannerConflict } from './mongo-planner-conflict';
 
 /** How to keep a rule that a contract cannot hold. */
 export const KEEP_RULE_TEXT =
-  'A contract cannot hold a rule of your own. To keep one, give the collection another control policy than "managed", which only a contract written in TypeScript can do; Prisma then no longer changes its validator.';
+  "A contract cannot hold a rule of your own. For good, set controlPolicy: 'external' on the model in a contract written in TypeScript, emit it, and plan a migration. From then on Prisma sets neither the validator nor the indexes of that collection, and db verify accepts the rule. A new database gets the rule only when you add it there.";
 
 /** The names of the conditions a validator has beside its `$jsonSchema`, in words, or `undefined` when it has none. */
 export function otherConditionsText(
@@ -39,6 +39,15 @@ export function setValidatorCommand(input: {
   })})`;
 }
 
+/** The command that adds conditions to whatever validator a collection has, as `mongosh` takes it, on one line. It keeps the validation level and action. */
+export function addConditionsCommand(
+  collection: string,
+  conditions: Readonly<Record<string, unknown>>,
+): string {
+  const present = `...db.getCollectionInfos(${mongoshText({ name: collection })})[0].options.validator`;
+  return `db.runCommand({"collMod":${JSON.stringify(collection)},"validator":{${present},${mongoshText(conditions).slice(1, -1)}}})`;
+}
+
 /**
  * The warning for a validator the plan replaces or removes although part of it is in no contract Prisma has: a condition beside the `$jsonSchema`, or a `$jsonSchema` that is neither the destination's nor that of the contract the database is at. Somebody wrote that part by hand and may have no other copy, so the warning holds the whole validator.
  */
@@ -46,6 +55,8 @@ export function replacedValidatorWarning(
   collection: string,
   origin: MongoSchemaCollection | undefined,
   knownValidators: readonly (MongoSchemaValidator | undefined)[],
+  /** The collection's name before the plan renames it. */
+  renamedFrom: string | undefined,
 ): MongoPlannerConflict | undefined {
   const validator = origin?.validator;
   if (validator === undefined) return undefined;
@@ -65,13 +76,22 @@ export function replacedValidatorWarning(
     kind: 'MIGRATION.VALIDATOR_CONDITION_REMOVED',
     summary: `The validator change of collection ${JSON.stringify(collection)} removes ${removed}`,
     why: [
-      'The database may hold the only copy. In mongosh, this command sets the whole validator as it was before the change:',
+      'The database may hold the only copy. In mongosh, this line sets the whole validator as it was before the change, so MongoDB again refuses what its $jsonSchema does not allow:',
       setValidatorCommand({
         collection,
         validator: validatorDocumentOf(validator),
         validationLevel: validator.validationLevel,
         validationAction: validator.validationAction,
       }),
+      ...(validator.otherConditions === undefined
+        ? []
+        : [
+            'This line adds only what stood beside the $jsonSchema, to the validator the collection has at that time:',
+            addConditionsCommand(collection, validator.otherConditions),
+          ]),
+      ...(renamedFrom === undefined
+        ? []
+        : [`Until the change renames it, the collection is ${JSON.stringify(renamedFrom)}.`]),
       KEEP_RULE_TEXT,
     ].join('\n'),
   };

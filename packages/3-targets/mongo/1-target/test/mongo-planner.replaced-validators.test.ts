@@ -60,6 +60,9 @@ function plan(input: {
   if (result.kind !== 'success') throw new Error(JSON.stringify(result.conflicts, null, 2));
   return {
     labels: result.plan.operations.map((operation) => Reflect.get(operation, 'label')),
+    whys: (result.warnings ?? []).flatMap(({ kind: code, why }) =>
+      code === kind ? [why ?? ''] : [],
+    ),
     warnings: (result.warnings ?? [])
       .filter((warning) => warning.kind === kind)
       .map(({ kind: code, summary, why }) => ({
@@ -77,7 +80,7 @@ describe('MongoMigrationPlanner, a validator with a part no contract has', () =>
   it('names a condition beside the $jsonSchema in the label, and warns with the whole validator', () => {
     expect(
       plan({ from: current, to: current, live: { jsonSchema: ours, otherConditions: { $expr } } }),
-    ).toEqual({
+    ).toMatchObject({
       labels: ['Update validator on users (removes a condition the contract does not have: $expr)'],
       warnings: [
         {
@@ -92,7 +95,7 @@ describe('MongoMigrationPlanner, a validator with a part no contract has', () =>
 
   it('removes a validator without a $jsonSchema when the contract has none', () => {
     const none = users('none', {});
-    expect(plan({ from: none, to: none, live: { otherConditions: { $expr } } })).toEqual({
+    expect(plan({ from: none, to: none, live: { otherConditions: { $expr } } })).toMatchObject({
       labels: ['Remove validator on users (removes a condition the contract does not have: $expr)'],
       warnings: [
         {
@@ -140,6 +143,31 @@ describe('MongoMigrationPlanner, a validator with a part no contract has', () =>
       'Update validator on members',
     ]);
     expect(afterRename.warnings).toEqual([]);
+  });
+
+  it('says which name the collection has before the plan renames it', () => {
+    const { whys } = plan({
+      from: current,
+      to: users('renamed', { required: ['name'] }, 'Member', 'members'),
+      live: { jsonSchema: ours, otherConditions: { $expr } },
+      statements: [renameModel('User', 'Member')],
+    });
+    expect(whys).toEqual([
+      expect.stringContaining('Until the change renames it, the collection is "users".'),
+    ]);
+    expect(whys[0]?.split('\n')[3]).toBe(
+      'db.runCommand({"collMod":"members","validator":{...db.getCollectionInfos({"name":"members"})[0].options.validator,"$expr":{"$ne":["$owner",ObjectId("64b000000000000000000001")]}}})',
+    );
+  });
+
+  it("changes nothing when the contract gives the collection to somebody else with 'external'", () => {
+    const external = users('external', { control: 'external' });
+    const planned = plan({
+      from: current,
+      to: external,
+      live: { jsonSchema: ours, otherConditions: { $expr } },
+    });
+    expect(planned).toEqual({ labels: [], whys: [], warnings: [] });
   });
 
   it('does not warn when the plan starts from a contract', () => {

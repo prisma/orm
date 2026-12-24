@@ -1,5 +1,9 @@
 import type { ControlPolicy } from '@internal/contract/types';
-import type { SchemaDiffIssue, VerifierOutcome } from '@internal/framework-components/control';
+import type {
+  NodeMismatchExplanation,
+  SchemaDiffIssue,
+  VerifierOutcome,
+} from '@internal/framework-components/control';
 import { canonicalize, indexLookupKey } from '@internal/mongo-contract';
 import {
   deepEqual,
@@ -17,8 +21,8 @@ import { verifierDisposition } from './schema-verify/verifier-disposition';
  *
  * Each issue's `path` carries the coordinate — `[collectionName]` for a
  * whole-collection finding, `[collectionName, 'index:…' | 'validator' |
- * 'validator:…' | 'options']` for an auxiliary, where `validator:…` names the
- * conditions a validator has beside its `$jsonSchema` — and `expected`/`actual` carry the real
+ * 'validator:…' | 'options']` for an auxiliary, where `validator:…` names one
+ * condition a validator has beside its `$jsonSchema` — and `expected`/`actual` carry the real
  * Mongo schema-IR node the finding concerns.
  */
 export interface MongoSchemaDiff {
@@ -121,6 +125,14 @@ export function diffMongoSchemas(
   return { failures, warnings };
 }
 
+/** Says what the ways on are, because the command's own advice is `db update`, which deletes the rule, or a change of the contract, which cannot hold it. */
+function addedByHand(what: string): NodeMismatchExplanation {
+  return {
+    cause: 'differs',
+    text: `Somebody added ${what}, and the database may hold the only copy. A contract cannot hold it, and db update removes it. Run db update --dry-run first to see it in full. To keep it, set controlPolicy: 'external' on the model in a contract written in TypeScript`,
+  };
+}
+
 function diffIndexes(
   collName: string,
   live: MongoSchemaCollection,
@@ -200,6 +212,7 @@ function diffValidator(
       {
         path: [collName, 'validator'],
         actual: live.validator,
+        explanation: addedByHand('this validator, for which the contract has none'),
       },
       strict ? 'fail' : 'warn',
       failures,
@@ -231,12 +244,13 @@ function diffValidator(
     );
   }
 
-  if (liveVal.otherConditions !== undefined) {
+  for (const condition of Object.keys(liveVal.otherConditions ?? {})) {
     emitMongoIssueUnderControlPolicy(
       collectionControlPolicy,
       {
-        path: [collName, `validator:${Object.keys(liveVal.otherConditions).join(',')}`],
+        path: [collName, `validator:${condition}`],
         actual: liveVal,
+        explanation: addedByHand(`the condition ${condition} to this validator`),
       },
       strict ? 'fail' : 'warn',
       failures,

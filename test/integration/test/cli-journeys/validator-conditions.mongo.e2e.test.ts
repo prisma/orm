@@ -4,7 +4,7 @@
  * Somebody adds a condition to the validator of a collection by hand, beside the contract's `$jsonSchema` or in its place. `db verify` reports it, and `db update` removes it and prints the whole validator, so that pasting the text into `mongosh` puts it back. `db migrate` stops before it changes anything, unless the migration accepts the removal.
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
@@ -67,17 +67,23 @@ function commandsIn(text: string): readonly string[] {
     .filter((line) => line.startsWith('db.runCommand({"'));
 }
 
+/** The line of a warning that sets the whole validator. */
 function commandIn(text: string): string {
-  const lines = commandsIn(text);
-  expect(lines, text).toHaveLength(1);
-  return lines[0] ?? '';
+  const [line] = commandsIn(text);
+  if (line === undefined) throw new Error(`No line for mongosh in:\n${text}`);
+  return line;
 }
 
 /** Runs a line as `mongosh` does, with the functions it has for BSON values. */
 async function paste(db: Db, line: string): Promise<void> {
+  const collections = await db.listCollections({}, { bsonRegExp: true }).toArray();
   const evaluate = new Function('db', 'ObjectId', 'ISODate', 'BSONRegExp', `return ${line};`);
   await evaluate(
-    { runCommand: (command: Document) => db.command(command) },
+    {
+      runCommand: (command: Document) => db.command(command),
+      getCollectionInfos: ({ name }: { name: string }) =>
+        collections.filter((info) => info.name === name),
+    },
     (hex: string) => new BSON.ObjectId(hex),
     (text: string) => new Date(text),
     (pattern: string, options: string) => new BSON.BSONRegExp(pattern, options),
@@ -174,7 +180,10 @@ describe('Journeys (MongoDB): conditions in a validator that the contract does n
   }
 
   const acceptRemoval = (source: string) =>
-    source.replace(/checkDocuments: true/g, 'checkDocuments: true, removeOtherConditions: true');
+    source.replace(
+      /checkDocuments: true/g,
+      'checkDocuments: true, removeConditions: ["$nor", "$expr"]',
+    );
 
   /** A project at its first migration, with a second one planned that changes both validators. */
   async function migratedProject(dbName: string) {
@@ -187,21 +196,31 @@ describe('Journeys (MongoDB): conditions in a validator that the contract does n
   }
 
   it.each([
-    ['beside the $jsonSchema', 'validator_beside', true, 'users/validator:$nor,$expr'],
-    ['in place of the $jsonSchema', 'validator_instead', false, 'users/validator:$nor,$expr'],
+    [
+      'beside the $jsonSchema',
+      'validator_beside',
+      true,
+      ['users/validator:$nor', 'users/validator:$expr'],
+    ],
+    [
+      'in place of the $jsonSchema',
+      'validator_instead',
+      false,
+      ['users/validator:$nor', 'users/validator:$expr'],
+    ],
   ])(
     'reports conditions %s, and prints them when db update removes them',
-    async (_where, dbName, beside, path) => {
+    async (_where, dbName, beside, paths) => {
       const { ctx, db, validator, ours } = await updatedProject(dbName);
       const byHand = { ...(beside ? ours : {}), ...CONDITIONS };
       await db.command({ collMod: 'users', validator: byHand });
 
       const verified = await runDbVerify(ctx);
       expect(verified.exitCode === 0, outputOf(verified)).toBe(beside);
-      expect(outputOf(verified)).toContain(path);
+      for (const path of paths) expect(outputOf(verified)).toContain(path);
       const strict = await runDbVerify(ctx, ['--strict']);
       expect(strict.exitCode, outputOf(strict)).not.toBe(0);
-      expect(outputOf(strict)).toContain(path);
+      for (const path of paths) expect(outputOf(strict)).toContain(`${path}. Somebody added`);
 
       const dryRun = await runDbUpdate(ctx, ['--dry-run']);
       expect(dryRun.exitCode, outputOf(dryRun)).toBe(0);
@@ -281,6 +300,12 @@ describe('Journeys (MongoDB): conditions in a validator that the contract does n
     expect(finished.exitCode, outputOf(finished)).toBe(0);
     const verified = await runDbVerify(ctx, ['--strict']);
     expect(verified.exitCode, outputOf(verified)).toBe(0);
+
+    const deployed = await validator('users');
+    expect(deployed).not.toEqual({ $jsonSchema: users['$jsonSchema'] });
+    const addsBack = commands.find((line) => line.includes('getCollectionInfos({"name":"users"})'));
+    await paste(db, addsBack ?? '');
+    expect(await validator('users')).toEqual({ ...deployed, ...CONDITIONS });
   });
 
   it('removes the conditions when the migration accepts it', async () => {
@@ -297,25 +322,69 @@ describe('Journeys (MongoDB): conditions in a validator that the contract does n
     expect(Object.keys(await validator('users'))).toEqual(['$jsonSchema']);
   });
 
-  it('stops a new database at a migration that drops the condition an earlier one sets, unless it accepts that', async () => {
-    const { ctx, db, validator, emit } = await newProject('validator_migrate_new');
+  it('keeps a condition that the pending migration sets too', async () => {
+    const { ctx, db, validator, dir } = await migratedProject('validator_migrate_keep');
+    const { $expr } = CONDITIONS;
+    await db.command({ collMod: 'users', validator: { ...(await validator('users')), $expr } });
+    const stopped = await runMigrate(ctx);
+    const line = /beside \$jsonSchema: (.*)$/m.exec(outputOf(stopped))?.[1];
+    expect(line).toBe('"$expr":{"$ne":["$name","root"]}');
+
+    await rewrite(ctx, dir, (source) =>
+      source.replace(
+        /(collMod\(\s*'users',\s*\{\s*validator: \{)/,
+        `$1 ${line?.replaceAll('$', '$$$$')},`,
+      ),
+    );
+    const migrated = await runMigrate(ctx);
+
+    expect(migrated.exitCode, outputOf(migrated)).toBe(0);
+    expect(await validator('users')).toMatchObject({ $expr });
+    const verified = await runDbVerify(ctx);
+    expect(verified.exitCode, outputOf(verified)).toBe(0);
+    expect(outputOf(verified)).toContain('users/validator:$expr');
+  });
+
+  it('brings a new database past a migration that drops the condition an earlier one sets', async () => {
+    const { ctx, validator, emit } = await newProject('validator_migrate_new');
     const initial = await planned(ctx, 'initial');
     await rewrite(ctx, initial, (source) =>
       source.replace(/validator: \{/, "validator: { $expr: { $ne: ['$name', 'root'] },"),
     );
     await emit('  note String?');
     const { to } = JSON.parse(readFileSync(join(initial, 'migration.json'), 'utf-8'));
-    const next = await planned(ctx, 'add_note', ['--from', to]);
+    await planned(ctx, 'add_note', ['--from', to]);
 
-    const stopped = await runMigrate(ctx);
-    expect(stopped.exitCode).not.toBe(0);
-    expect(outputOf(stopped)).toContain('it would remove a condition');
-
-    await db.dropDatabase();
-    await rewrite(ctx, next, acceptRemoval);
     const migrated = await runMigrate(ctx);
+
     expect(migrated.exitCode, outputOf(migrated)).toBe(0);
     expect(Object.keys(await validator('users'))).toEqual(['$jsonSchema']);
     expect(Object.keys(await validator('posts'))).toEqual(['$jsonSchema']);
+  });
+
+  it("accepts a rule on a collection with controlPolicy 'external'", async () => {
+    const { ctx, db, validator } = await newProject('validator_external');
+    const fixtures = join(fixtureAppDir, 'fixtures/mongo-cli-journeys');
+    const url = new URL(replSet.getUri());
+    url.pathname = '/validator_external';
+    copyFileSync(
+      join(fixtures, 'contract-external-auth-users.ts'),
+      join(ctx.testDir, 'contract.ts'),
+    );
+    writeFileSync(
+      ctx.configPath,
+      readFileSync(join(fixtures, 'prisma.config.with-db.ts'), 'utf-8').replace('{{DB_URL}}', () =>
+        url.toString(),
+      ),
+    );
+    const emitted = await runContractEmit(ctx);
+    expect(emitted.exitCode, outputOf(emitted)).toBe(0);
+    await db.createCollection('auth_users', { validator: CONDITIONS });
+
+    const updated = await runDbUpdate(ctx);
+    expect(updated.exitCode, outputOf(updated)).toBe(0);
+    expect(await validator('auth_users')).toEqual(CONDITIONS);
+    const strict = await runDbVerify(ctx, ['--strict']);
+    expect(strict.exitCode, outputOf(strict)).toBe(0);
   });
 });

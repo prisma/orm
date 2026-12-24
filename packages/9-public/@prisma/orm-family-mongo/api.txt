@@ -1624,7 +1624,7 @@
 ./query-ast/control: interface MongoMigrationStep, readonly required property command: AnyMongoDdlCommand
 ./query-ast/control: interface MongoMigrationStep, readonly required property description: string
 ./query-ast/control: interface MongoOperationMeta
-./query-ast/control: interface MongoOperationMeta, readonly optional property removeOtherConditions?: true
+./query-ast/control: interface MongoOperationMeta, readonly optional property removeConditions?: readonly string[]
 ./query-ast/control: interface MongoOperationMeta, readonly optional property rewrite?: MongoFieldRewriteMeta
 ./query-ast/control: type AnyMongoDdlCommand = CollModCommand | CreateCollectionCommand | CreateIndexCommand | DropCollectionCommand | DropIndexCommand | RenameCollectionCommand
 ./query-ast/control: type AnyMongoInspectionCommand = ListCollectionsCommand | ListIndexesCommand
@@ -2956,7 +2956,7 @@
 ./query-ast: interface MongoMigrationStep, readonly required property command: AnyMongoDdlCommand
 ./query-ast: interface MongoMigrationStep, readonly required property description: string
 ./query-ast: interface MongoOperationMeta
-./query-ast: interface MongoOperationMeta, readonly optional property removeOtherConditions?: true
+./query-ast: interface MongoOperationMeta, readonly optional property removeConditions?: readonly string[]
 ./query-ast: interface MongoOperationMeta, readonly optional property rewrite?: MongoFieldRewriteMeta
 ./query-ast: interface MongoPreparable, readonly required property plan: MongoQueryPlan<Row>
 ./query-ast: interface MongoPreparable, required method consume(rows: AsyncIterableResult<Row>): Result

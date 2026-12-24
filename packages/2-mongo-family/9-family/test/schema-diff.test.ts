@@ -207,7 +207,7 @@ describe('diffMongoSchemas', () => {
     ])('%s a condition beside the $jsonSchema (strict: %s)', (_verb, strict) => {
       const withCondition = new MongoSchemaValidator({
         jsonSchema: schema1,
-        otherConditions: { $expr: { $ne: ['$name', ''] } },
+        otherConditions: { $nor: [{ name: 'root' }], $expr: { $ne: ['$name', ''] } },
         validationLevel: 'strict',
         validationAction: 'error',
       });
@@ -218,7 +218,22 @@ describe('diffMongoSchemas', () => {
         failures: [],
         warnings: [],
         [strict ? 'failures' : 'warnings']: [
-          { path: ['users', 'validator:$expr'], actual: withCondition },
+          {
+            path: ['users', 'validator:$nor'],
+            actual: withCondition,
+            explanation: {
+              cause: 'differs',
+              text: expect.stringContaining('the condition $nor to this validator'),
+            },
+          },
+          {
+            path: ['users', 'validator:$expr'],
+            actual: withCondition,
+            explanation: {
+              cause: 'differs',
+              text: expect.stringContaining('the condition $expr to this validator'),
+            },
+          },
         ],
       });
     });

@@ -10,9 +10,7 @@ import { bsonClassTag, documentEntries, type MongoCollation } from '@internal/mo
 import { isReservedCollectionName } from '@internal/target-mongo/prisma-collections';
 import { blindCast } from '@internal/utils/casts';
 import type { Db, Document } from 'mongodb';
-
-/** The driver's own regular expressions keep only the options `i`, `m` and `s`, so a validator printed from one would lose `x`. */
-const REPORTED_WHOLE = { bsonRegExp: true } as const;
+import { REPORTED_WHOLE } from './reported-whole';
 
 function parseIndexKeys(keySpec: Record<string, unknown>): MongoIndexKey[] {
   const keys: MongoIndexKey[] = [];

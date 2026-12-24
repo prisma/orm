@@ -2,7 +2,7 @@
 changes:
   - id: mongo-validator-conditions
     summary: |
-      Prisma now sees every condition in the validator of a MongoDB collection, also one that somebody added by hand beside Prisma's `$jsonSchema` or in its place. `prisma db verify` reports it and `--strict` fails on it, `prisma db update` prints it when it removes it, and `prisma db migrate` stops before it would remove it. 8.0.1 passed over such conditions, so look for them in each database before the next deploy.
+      Prisma now sees every condition in the validator of a MongoDB collection, also one that somebody added by hand beside Prisma's `$jsonSchema` or in its place. `prisma db verify` reports it and `--strict` fails on it, `prisma db update` prints it when it removes it, and `prisma db migrate` stops instead of removing it. 8.0.1 passed over such conditions, so look for them in each database before the next deploy.
     detection:
       glob: "**/*.{prisma,ts}"
       matches:
@@ -20,33 +20,44 @@ MongoDB checks each written document against the validator of its collection. Pr
 Ask the user which databases the project has, and run this for each:
 
 ```sh
-prisma db verify --db <url>
+prisma db verify --schema-only --db <url>
 ```
 
-A warning such as `users/validator:$expr` names the collection and the condition. A warning `users/validator` is a validator on a collection for which the contract has none. If there is no such line, there is nothing to do for that database. In a pipeline that runs `prisma db verify --strict`, such a condition now fails the run.
+Without `--schema-only`, a database that has migrations pending stops at its contract signature, and its schema isn't looked at. That is the database at which the next deploy would stop. The output also lists what the pending migrations will change; look only for validators.
 
-Otherwise ask the user what the condition is for, and whether it is written down anywhere else. This prints the whole validator in `mongosh`:
+`users/validator:$expr` names a collection and a condition. An extra `users/validator` is a validator on a collection for which the contract has none. If there is no such line, there is nothing to do for that database. In a pipeline that runs `prisma db verify --strict`, such a condition now fails the run.
+
+Otherwise ask the user what the condition is for, and whether it is written down anywhere else. Keep a copy of the validator. In `mongosh`:
 
 ```js
-EJSON.stringify(db.getCollectionInfos({ name: 'users' })[0].options.validator);
+EJSON.stringify(db.getCollectionInfos({ name: 'users' })[0].options, { relaxed: false });
 ```
+
+To set it again exactly as it was, put the printed text between the backticks:
+
+```js
+db.runCommand({ collMod: 'users', ...EJSON.parse(String.raw`…`, { relaxed: false }) });
+```
+
+This works for a collection with only a validator. If the text also has other options, such as `capped`, keep only `validator`, `validationLevel` and `validationAction`. `mongosh` leaves out the option `x` of a regular expression when it reads one. Don't run it after a migration has changed the validator: it brings back the old `$jsonSchema`, and MongoDB then refuses documents with the new fields.
 
 Then choose one of these with the user:
 
-- **It can go.** Keep what the command above printed. `prisma db update` removes the condition and prints the old validator; run it with `--dry-run` first, because it prints when it ends. `prisma db migrate` does not remove it: it stops, before it changes anything, at a migration that sets the validator of that collection. Its error gives two lines for `mongosh`. The first is the validator as it is, and the second removes the condition. Run the second, then `prisma db migrate` again.
-- **It has to stay.** A contract cannot hold it. Give the collection another control policy than `managed`, which only a contract written in TypeScript can do. The cost: Prisma then changes nothing in that collection any more, so it no longer sets its own validator or indexes there, and the contract gets another storage hash. Before the deploy that brings the new contract, `prisma db migrate` still stops at a pending migration that sets the validator, so remove the condition for that run and add it again afterwards.
+- **It can go.** `prisma db update` removes the condition and prints the old validator; run it with `--dry-run` first, because it prints when it ends. `prisma db migrate` doesn't remove it: it stops at a migration that sets the validator of that collection, normally before it changes anything. Its error gives two lines for `mongosh`. The first adds the condition again, and the second removes it. Keep the first, run the second, then run `prisma db migrate` again.
+- **It has to stay.** Write it into the validator of the pending migration that sets this collection's validator, in its `migration.ts`, beside `$jsonSchema`. Run the file with `node` and deploy it. `prisma db verify` goes on warning about the condition and `--strict` fails, and each later migration that changes the validator has to set it again. If one leaves it out, a database that has passed the earlier migration stops, but a new database loses the condition without a message.
+- **It has to stay, and Prisma no longer has to manage the collection.** In a contract written in TypeScript, set `controlPolicy: 'external'` on the model, run `prisma contract emit`, and plan a migration. From then on Prisma sets neither the validator nor the indexes of that collection and doesn't create it. `prisma db verify` accepts the condition, and still fails when an index the contract declares is missing. A new database doesn't get the condition by itself. A migration that is already pending still sets the validator, so get that one through first in one of the ways above.
 
 ### Migrations written by hand that set a condition
 
-This concerns a `migration.ts` that calls `collMod` or `setValidation` for a collection to which an earlier migration of the project gave a condition beside `$jsonSchema`. If the later one leaves the condition out, or gives it another value, `prisma db migrate` stops there, on a new database too. If the later migration is meant to remove it, and no database has applied that migration, say so in its last argument and run the file with `node`:
+This concerns a `migration.ts` that calls `collMod` or `setValidation` for a collection to which an earlier migration of the project gave a condition beside `$jsonSchema`, and that leaves the condition out or gives it another value. A run that applies both migrations goes through. A database that has applied only the earlier one stops at the later one. If the condition is meant to go, name it in the last argument of the later operation and run the file with `node`:
 
 ```diff
 -collMod('users', { validator: { $jsonSchema: schema } }, { checkDocuments: true })
-+collMod('users', { validator: { $jsonSchema: schema } }, { checkDocuments: true, removeOtherConditions: true })
++collMod('users', { validator: { $jsonSchema: schema } }, { checkDocuments: true, removeConditions: ['$expr'] })
 ```
 
-8.0.1 refuses a migration that has this option, so upgrade everyone who runs migrations, and the deploy, first. If a database has applied the migration already, leave the file as it is, and remove the condition by hand on the databases that have not.
+8.0.1 refuses a migration that has this option, so upgrade everyone who runs migrations, and the deploy, first. The change is safe when another database has applied the migration, because the contract it ends at stays the same. `prisma migration status` then shows the migration on that database as neither applied nor pending.
 
 ### Running a `migration.ts` again
 
-Running an unchanged `migration.ts` that calls `collMod` with a `$jsonSchema` again writes another hash once, because its check now covers the whole validator. Don't do that for a migration that a database has applied. The files that are there keep working as they are.
+Running an unchanged `migration.ts` that calls `collMod` with a `$jsonSchema` again writes another hash once, because its check now covers the whole validator. There is no reason to do that: the files that are there keep working as they are.

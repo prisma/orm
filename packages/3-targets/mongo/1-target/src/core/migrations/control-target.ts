@@ -43,6 +43,7 @@ import { mongoTargetDescriptorMeta } from '../descriptor-meta';
 import type { MongoTargetContract } from '../mongo-target-contract';
 import { MongoTargetContractSerializer } from '../mongo-target-contract-serializer';
 import { mongoTargetError } from '../mongo-target-errors';
+import { handWrittenConditionsFailure } from './mongo-hand-written-conditions';
 import { MongoMigrationPlanner } from './mongo-planner';
 import {
   checkDatabasePolicies,
@@ -257,9 +258,7 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
             if (!checked.ok) return notOk(checked.failure);
           }
           cachedDeps ??= family.createRunnerDependencies({ driver });
-          const handWritten = await new MongoMigrationRunner(
-            cachedDeps,
-          ).handWrittenConditionsFailure(perSpaceOptions);
+          const handWritten = await handWrittenConditionsFailure(cachedDeps, perSpaceOptions);
           if (handWritten !== undefined) return notOk(withDatabaseUnchanged(handWritten, true));
           const contracts = perSpaceOptions.map((opts) =>
             blindCast<Contract, 'destinationContract validated at aggregate boundary'>(

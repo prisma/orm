@@ -236,6 +236,11 @@ describe('mongo db verify command (e2e)', { timeout: timeouts.spinUpMongoMemoryS
       const strict = await runOnEngine(testSetup, ['db', 'verify', '--schema-only', '--strict']);
       expect(strict.exitCode).toBe(4);
       expect(`${strict.stdout}${strict.stderr}`).toContain('users/validator');
+
+      const updated = await runOnEngine(testSetup, ['db', 'update']);
+      expect(updated.exitCode, updated.stderr).toBe(0);
+      const [info] = await db.listCollections({ name: 'users' }).toArray();
+      expect(Reflect.get(Reflect.get(info ?? {}, 'options') ?? {}, 'validator')).toBeUndefined();
     });
 
     it('runs signature-only verification with matching signature', async () => {

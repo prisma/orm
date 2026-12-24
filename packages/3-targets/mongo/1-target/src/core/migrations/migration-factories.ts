@@ -1619,6 +1619,12 @@ export function renameCollection(from: string, to: string): MongoMigrationPlanOp
   };
 }
 
+function removeConditionsMeta(names: readonly string[] | undefined) {
+  return names === undefined || names.length === 0
+    ? {}
+    : { meta: { removeConditions: [...names] } };
+}
+
 export function setValidation(
   collectionName: string,
   schema: Record<string, unknown>,
@@ -1627,8 +1633,8 @@ export function setValidation(
     validationAction?: 'error' | 'warn';
     /** Whether to check first that every document fits the new validator, and stop if one does not. */
     checkDocuments?: boolean;
-    /** Whether the operation may remove conditions that somebody added to the validator beside its `$jsonSchema`, such as an `$expr`. Without it, `db migrate` stops when the validator has one. */
-    removeOtherConditions?: boolean;
+    /** The conditions the operation may remove that somebody added to the validator beside its `$jsonSchema`, such as `['$expr']`. `db migrate` stops at any other. */
+    removeConditions?: readonly string[];
   },
 ): MongoMigrationPlanOperation {
   const documents = documentsOf('setValidation', collectionName);
@@ -1646,9 +1652,7 @@ export function setValidation(
     id: `collection.${collectionName}.setValidation`,
     label: `Set validation on ${collectionName}`,
     operationClass: 'widening',
-    ...(options?.removeOtherConditions === true
-      ? { meta: { removeOtherConditions: true as const } }
-      : {}),
+    ...removeConditionsMeta(options?.removeConditions),
     precheck: checks.precheck,
     execute: [
       {
@@ -1708,7 +1712,7 @@ export function collMod(
       { meta: { context: 'collMod', collection: collectionName } },
     );
   }
-  if (meta?.removeOtherConditions === true && stored.validator === undefined) {
+  if (meta?.removeConditions !== undefined && stored.validator === undefined) {
     throw mongoTargetError(
       'MIGRATION.INVALID_OPERATION_ENTRY',
       `collMod of collection ${collectionName} accepts removing conditions from the validator, but sets no validator.`,
@@ -1720,9 +1724,7 @@ export function collMod(
     id: meta?.id ?? `collection.${collectionName}.collMod`,
     label: meta?.label ?? `Modify collection ${collectionName}`,
     operationClass: meta?.operationClass ?? 'widening',
-    ...(meta?.removeOtherConditions === true
-      ? { meta: { removeOtherConditions: true as const } }
-      : {}),
+    ...removeConditionsMeta(meta?.removeConditions),
     precheck:
       stored.validator != null
         ? [

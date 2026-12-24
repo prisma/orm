@@ -83,8 +83,8 @@ export interface CollModMeta {
   readonly operationClass?: MigrationOperationClass;
   /** Whether the operation first checks that every document fits the new validator, and stops if one does not. */
   readonly checkDocuments?: boolean;
-  /** Whether the operation may remove conditions that somebody added to the validator beside its `$jsonSchema`, such as an `$expr`. Without it, `db migrate` stops when the validator has one that the operation does not set. */
-  readonly removeOtherConditions?: boolean;
+  /** The conditions the operation may remove that somebody added to the validator beside its `$jsonSchema`, such as `['$expr']`. `db migrate` stops at any other condition that the operation does not set. */
+  readonly removeConditions?: readonly string[];
 }
 
 export const MIGRATION_MODULE = '<migrations.module>';

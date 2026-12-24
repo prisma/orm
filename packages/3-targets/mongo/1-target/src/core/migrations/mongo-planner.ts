@@ -226,13 +226,12 @@ function planMongoCalls(
     ...schemas.destination.collectionNames,
   ]);
 
+  const collectionRenames = (options.statementCalls?.collectionRenames ?? []).filter(
+    (call) => call instanceof RenameCollectionCall,
+  );
   const originCollections = originContractCollections(
     options.fromContract,
-    new Map(
-      (options.statementCalls?.collectionRenames ?? []).flatMap((call) =>
-        call instanceof RenameCollectionCall ? [[call.from, call.to] as const] : [],
-      ),
-    ),
+    new Map(collectionRenames.map(({ from, to }) => [from, to])),
   );
 
   for (const collName of [...allCollectionNames].sort()) {
@@ -252,10 +251,15 @@ function planMongoCalls(
     creates.push(...planned.creates);
     validatorOps.push(...planned.validatorOps);
     if (schema.fromDatabase && planned.validatorOps.length > 0) {
-      const replaced = replacedValidatorWarning(collName, schemas.origin.collection(collName), [
-        originCollections.get(collName)?.validator,
-        schemas.destination.collection(collName)?.validator,
-      ]);
+      const replaced = replacedValidatorWarning(
+        collName,
+        schemas.origin.collection(collName),
+        [
+          originCollections.get(collName)?.validator,
+          schemas.destination.collection(collName)?.validator,
+        ],
+        collectionRenames.find(({ to }) => to === collName)?.from,
+      );
       if (replaced !== undefined) warnings.push(replaced);
     }
     mutableOptionOps.push(...planned.mutableOptionOps);

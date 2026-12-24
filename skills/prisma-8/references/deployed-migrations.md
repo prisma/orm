@@ -13,6 +13,7 @@ This reference covers what to do once a migration has reached a deployed databas
 
 ## When Not to Use
 
+- `db migrate` on MongoDB stopped at a condition of a validator (`meta.removedConditions`, "would remove the condition") → `references/migrations.md` § *Workflow — A rule somebody added to a MongoDB validator*. There, changing the database by hand is one of the ways on.
 - The database's signature names a contract outside the migration graph (`MIGRATION.SIGNATURE_NOT_IN_GRAPH`) → `references/migrations.md` § *Workflow — A database whose contract signature is not in the migration graph*.
 - A migration failed part way on MySQL or MongoDB → `references/migrations.md` § *Workflow — Recover from a partially-applied migration* first, then come back here.
 - A database with no contract signature that is already ahead of the migrations → `references/migrations.md` § *Common Pitfalls*, "Replaying migrations onto a database that is already ahead".
