@@ -1,0 +1,122 @@
+# Database views — plan
+
+Spec: [spec.md](spec.md). Coordinator: isabella-33.
+
+**Merge policy.** Every pull request stays a draft until its checks are green, both passes of `drive-review` are clean, and the coordinating session has judged it. Will approves on GitHub; then the implementer turns on auto-merge.
+
+**Version 2 and releases.** A release that reads version 2 fixes its content, even if it never writes it: a later contract with something new in version 2 would fail there on an unknown key, not with "a newer release wrote this". So slice 1 merges only when the first change that uses version 2 is ready to follow it at once. What isn't on `main` when the next release is cut needs version 3. Nobody holds a release for this (TML-4382).
+
+| # | Slice | Depends on | State |
+|---|---|---|---|
+| 0 | Type-checking trial, thrown away | – | Done, within the limit |
+| 1 | Contract format version 2 | – | Merged, #31638 |
+| 2a | The stored view | 0, 1 | In progress |
+| 2b | The client reads a view | 2a | Not started |
+| 3a | PostgreSQL verifies a view | 2a | Not started |
+| 3b | PostgreSQL plans around a view | 3a | Not started |
+| 3c | TypeScript declares a view | 2b, 3b | Not started |
+| 4 | `@@view` in a Prisma 8 schema, and `contract print` | 3c | Not started |
+| 5 | The Prisma 7 reader reads `view` blocks | 4, TML-4404 | Not started |
+| 6a | SQLite | 2b, 3b | Not started |
+| 6b | MySQL and MariaDB | 2b, 3b | Not started |
+
+Every slice tests first, and proves itself with the test files it touches, `pnpm typecheck` and lint for its packages, and `pnpm lint:deps`. CI runs the whole suites. Each slice updates the docs its own change makes wrong. "Criteria" are the spec's acceptance criteria.
+
+**Until a target supports views, its namespace factory refuses them,** as MySQL's already refuses expression indexes. Without that, SQLite, MySQL and MariaDB would sign a database without looking at the view. Slice 2a adds the refusals; 6a and 6b each remove their own.
+
+## 0. Type-checking trial
+
+Looking up a model's columns in a table or a view changes conditional types that every query goes through. If that costs too much, the stored shape may have to change, so this comes before anything permanent. Limit: at most 5% more instantiations, and no measurable rise in check time, on contracts without a view.
+
+**Result.** The stored shape stands. On contracts without a view, instantiations rise by 3.7% in the ORM client's type tests, 0.6% in the SQL builder and 0.3% on a contract with 500 models. Check time showed no clear rise, but the machine was too busy to rule out a few percent. Most of the 3.7% comes from keeping the write methods hidden after `select()` and `variant()`; hiding them only on the root collection costs 1.3%, and lets `create` and `deleteAll` come back after `select()`. One existing check, `pnpm type-perf`, would fail: the query `orm/renameProject` had 55 instantiations left in its budget and needs 179.
+
+## 1. Contract format version 2
+
+**Outcome.** Prisma reads versions 1 and 2 and writes the oldest that holds the contract; every contract is still version 1. The operator-class work (dali-65) builds on it.
+
+**Criteria.** 9 without its last sentence.
+
+## 2a. The stored view
+
+**Outcome.** A contract with a view validates, hashes, is written as version 2 and has emitted types. This is everything that can't change later, in one review.
+
+**Work**
+
+- The `view` kind, its schema and normal form; the model storage type beside `SqlModelStorage`; `view` in `SQL_BUILTIN_KINDS`; the published JSON schema; the emitted types.
+- The condition for version 2, with a test on each reading path that a version 1 file with a view is refused.
+- The stored columns for all four targets, with fixed-answer hash tests for each: an aggregate, an enum, a MySQL `varchar` with a stated length. One without is refused. The refusal of views in a target's factory also blocks reading a contract, so on SQLite, MySQL and MariaDB these tests call the normal form and the filling directly; don't weaken the refusal for them. MySQL's factory fills parameters for tables; for a view it fills enum members and no defaults.
+- A view and a table with one name in one namespace are refused. So are views on targets that don't support them yet.
+- `ContractDefinition` is public and requires a table name for each model, so views go into a separate optional list.
+- **Optional relations.** A relation without a foreign key may be optional over required fields; a required one stays required. The rule is "this relation has no foreign key", not "a side is a view", because TML-4404 needs it too. ADR 250 states the old rule. `resolveToOneRelationNullable` in the framework stays as it is: the exception goes into the SQL family's validator and its builder (`contract-ts/src/model-relations.ts`, and `belongsToNullable` in `contract-lowering.ts`, which refuses first). Release 8.0.x refuses such a contract, so it is a second thing that needs version 2, also without a view.
+- The new ADR and the records it changes, except ADR 252. It also records two gaps: a name shared by a table and a view in two contract spaces, and a view that only an extension declares, which `db verify` checks but `db init` and `db update` don't compare beforehand.
+- Run `pnpm api:compat` as soon as the types stand. The operator-class work had to change its stored shape because the first one broke published types.
+- Upgrade notes for the public types that change. The pull request says that a contract built from a definition can be signed on PostgreSQL without its view being checked until 3a.
+- Fixtures whose source is `typescriptContract(buildSqlContractFromDefinition(…))`, so that `contract emit` writes them and `fixtures:check` covers them.
+
+**Criteria.** The last sentence of 9.
+
+## 2b. The client reads a view
+
+**Outcome.** Every query surface reads a view, and none offers a write.
+
+**Work.** One function for everything a model can be read from; every use of `entries.table` and `storage.table` sorted into reading or table work, with the sorted list in the pull request; runtime codecs and startup checks; the SQL builder; the ORM client, nested writes included; collection methods from extensions; includes that need a row identity.
+
+From the trial: `pnpm type-perf` passes without raising the budget of `orm/renameProject`, by making that query's types cheaper. Only a person may raise a budget, so if it can't be done, the coordinating session hears of it with the numbers. The write methods are also hidden inside a `fragment()` body and on `this` in a custom collection class. A model name that is a table in one namespace and a view in another resolves to both. The error for a nested write names the view.
+
+**Criteria.** 2 and 3 on a view the test creates with SQL, 11, 14, and the missing related row in 10.
+
+## 3a. PostgreSQL verifies a view
+
+**Outcome.** `db verify` and `db sign` check a declared view.
+
+**Work.** Introspection from `pg_catalog`, because `information_schema.columns` leaves out materialized views; comparison, with parameters only where stated; one text for a type mismatch that gives the database's type and the edit in each schema language, because the verifier can't know which one the contract came from.
+
+**Watch.** Verification and planning build their trees with the same code, and the planner throws on a node it doesn't know, so this slice leaves views out of the plan diff until 3b. `pruneTableLessNamespaces` removes a schema without tables, so views in a schema of their own would never be checked. Such a schema must be compared without counting as Prisma's to clean up.
+
+**Criteria.** 4.
+
+## 3b. PostgreSQL plans around a view
+
+**Outcome.** `migration plan` leaves a named step for each view, `db init` and `db update` refuse before changing anything, and no plan drops a view, or an undeclared table that stands in a view's place.
+
+**Work.** A planner call that renders one SQL text to fill in, with its comment and no postcheck, placed after foreign keys, and the method a user's `migration.ts` contains; the comparison before `db init` and `db update`, returned as a planner conflict; a schema value that says whether it came from a database or a contract; moves between a table and a view; a refusal of renames that name a view; the advice for a table change under a declared view, written by the target's runner.
+
+**Watch.** A view just removed from the contract is still introspected, because the origin contract declares it, so the diff must drop every unexpected view itself. A table that has the name of an `observed` view would be planned for dropping today. A schema that leaves the contract while a view stays in it can't be dropped, so no `DROP SCHEMA` is planned for it.
+
+**Criteria.** 6 and 7.
+
+## 3c. TypeScript declares a view
+
+**Outcome.** `.sql({ view: '…' })` works, with its refusals. This opens the feature, when everything behind it works.
+
+**Work.** The builder and its inferred types, which are a second implementation beside the emitter's; `hasMany` and `hasOne` on a view, which look for a field called `id` today (`contract-ts/src/contract-lowering.ts:371-386`); the docs on declaring a view, which also say that `contract infer` doesn't write views yet, and on migrations, the `prisma-8` skill, and upgrade notes. The fixtures of 2a change their source to this, and their output must stay the same.
+
+**Criteria.** 10 in TypeScript, and 14 again on a large contract that isn't emitted.
+
+## 4. `@@view` in a Prisma 8 schema, and `contract print`
+
+**Outcome.** The same in PSL. A `view` block in a Prisma 8 schema gives an error that shows the `@@view` form, unless a pack claims the keyword.
+
+**Work.** `@@view` as a family attribute beside `@@control`; the allow-list; relations without a foreign key and with the author's nullability; printing; the language server's completion and documentation of the attribute; the skill's contract reference, tried by a fresh agent.
+
+**Criteria.** 10 in PSL.
+
+## 5. The Prisma 7 reader reads `view` blocks
+
+**Outcome.** The schema in prisma/orm#31367 emits, signs and reads. TML-3269 is done.
+
+**Work.** Lower a `view` block as a view; extend TML-4404's condition for relations without a foreign key; keep an optional relation without one optional, for `relationMode = "prisma"` as well, where TML-4404 refuses it until then (`PSL.PRISMA7_RELATION_UNRESOLVED`) and has a fixture to turn round; leave out default type parameters; raise `PSL.PRISMA7_VIEW_UNSUPPORTED` only for a target that doesn't support views yet, and update the error reference and both READMEs; `orm init` stops refusing such schemas; ADR 252; the upgrade guide.
+
+**Criteria.** 1, 2, 5, 8 and 12.
+
+## 6a and 6b. SQLite; MySQL and MariaDB
+
+**Outcome.** The same reading, verification and planning. MySQL's planner has no step left to fill in at all yet, so 6b builds that. A plain `String` on a MySQL view arrives with length 191 from its type constructor and has to ask for the real length, in TypeScript and PSL. Its DDL commits as it runs, so the state after a failed migration needs a test.
+
+**The error code.** The last of 5, 6a and 6b to merge checks whether every input that raised `PSL.PRISMA7_VIEW_UNSUPPORTED` in 8.0.1 is now accepted. If some are still refused, the code stays for them. If none are, that slice removes the code and records it in `packages/9-public/removed-error-codes.json`, adds this case to "Public API Compatibility" and ADR 239, marks the entry in the error reference "Retired.", and adds a line for the release notes to TML-4382.
+
+**Criteria.** 13, 6 and 7 on each database.
+
+## Close-out
+
+Manual QA of the whole path by a fresh agent, an answer on prisma/orm#31367 once a release has it, and removal of this folder.
