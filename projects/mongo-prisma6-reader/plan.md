@@ -44,7 +44,6 @@ Every slice updates the documents its own change makes untrue: the package READM
 
 - **Criteria:** spec 1 to 3, 5 and 6 for id lists.
 - **Also here,** two older refusals whose advice does not fit an id on a variant (found in slice 1's QA). A variant that copies its base's id with `@onCreate(now())` is told to declare the default on the base, where it already is: say to remove it from the variant. A variant whose own field is stored as `_id` beside the base's is told to give it another stored name, which an id can't have: say to remove the field.
-- **Also here,** because this slice changes the shared builder: it checks the types of ids only when it has no other refusal, so one `contract emit` can leave out a refused `Json @id`. Report them all together, for every source (spec 6).
 - **Notes:** the warning that lists id lists. The new decision record, with links from ADR 174, 178 and 319. An upgrade instruction covers contracts the builder now refuses and PSL list relations whose `fields` was ignored until now.
 
 ### 5. `id-generators`
