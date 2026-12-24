@@ -93,7 +93,7 @@ It exits with 1 and says why. Values that are no UUID, such as other text, stay 
   ```
 
   Rewrite with this option only when one driver wrote every value, the UUIDs printed for each subtype match ones the user knows, and all are valid. Use it for every related field too, also one with only plain bytes. If the user isn't sure, leave the field as it is. If the values are UUIDs in the usual order without a standard version, the option is `--byte-order python`.
-- **A UUID is stored in two documents,** in different forms, in an `_id` or another unique field. `count` lists these beforehand, and then `rewrite` writes nothing. With a unique index over several fields, or one with a `partialFilterExpression`, only `rewrite` finds them, after it has changed other documents. The user has to decide which one to keep, and which one the references belong to.
+- **A UUID is stored in two documents,** in different forms, in an `_id` or another unique field. `count` lists these beforehand, and then `rewrite` writes nothing. Only `rewrite` finds them, after it has changed other documents, when both are text in different spellings, such as upper and lower case, or when the unique index is over several fields or has a `partialFilterExpression`. The user has to decide which one to keep, and which one the references belong to.
 - **A document can't be copied** to get its new `_id`, because JavaScript can't copy a value in it unchanged, such as a date after the year 275760. It needs another tool.
 
 ### Leave the field as it is
