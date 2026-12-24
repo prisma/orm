@@ -119,7 +119,11 @@ const storedBy801 = [
   },
 ];
 
-async function run(operations: readonly unknown[], contract: MongoContract) {
+async function run(
+  operations: readonly unknown[],
+  contract: MongoContract,
+  strictVerification = true,
+) {
   const result = await new MongoMigrationRunner(
     controlAdapter.createRunnerDependencies(new MongoControlDriver(db, client)),
   ).execute({
@@ -137,6 +141,7 @@ async function run(operations: readonly unknown[], contract: MongoContract) {
       }),
     ],
     destinationContract: contract,
+    strictVerification,
     policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
     frameworkComponents: [],
   });
@@ -184,13 +189,21 @@ describe('indexes of a collection with a default collation', {
   });
 
   it('reads the default collation of a time-series collection', async () => {
+    // Strict verification reports the index MongoDB creates by itself on the metaField and timeField.
+    const strictVerification = false;
     const timeseries = { timeField: 'at', metaField: 'email' };
     await db.dropCollection('people');
     await db.createCollection('people', { collation, timeseries });
     const reported = await db.listCollections({ name: 'people' }).toArray();
 
     expect(reported).toMatchObject([{ type: 'timeseries', options: { collation } }]);
-    expect(await run(storedBy801, contractWith([inherited], { collation, timeseries }))).toEqual({
+    expect(
+      await run(
+        storedBy801,
+        contractWith([inherited], { collation, timeseries }),
+        strictVerification,
+      ),
+    ).toEqual({
       ok: true,
       executed: 1,
     });
