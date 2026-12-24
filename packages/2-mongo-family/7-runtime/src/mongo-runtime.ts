@@ -236,7 +236,7 @@ class MongoRuntimeImpl
     };
   }
 
-  /* v8 ignore start -- one-phase lower satisfies RuntimeCore; operations use the split preparation pipeline */
+  /* v8 ignore start -- these satisfy RuntimeCore, whose query and execute are overridden: operations use the split preparation pipeline and a StatementRoute */
   protected override async lower(
     plan: MongoQueryPlan,
     ctx: CodecCallContext,
@@ -247,7 +247,6 @@ class MongoRuntimeImpl
       ...ifDefined('resultShape', plan.resultShape),
     };
   }
-  /* v8 ignore stop */
 
   protected override runDriver(exec: MongoExecutionPlan): AsyncIterable<Record<string, unknown>> {
     return this.#runtimeRoute.stream(exec);
@@ -256,6 +255,7 @@ class MongoRuntimeImpl
   protected override runExecute(exec: MongoExecutionPlan): Promise<RuntimeStatementStats> {
     return this.#readDriverStatistics(this.#runtimeRoute, exec);
   }
+  /* v8 ignore stop */
 
   #assertNotClosed(): void {
     if (this.#closing !== undefined) throw runtimeClosedError();

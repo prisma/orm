@@ -84,6 +84,11 @@ describe('MongoRuntime.transaction', () => {
       new Error('Connection lost.'),
       'Transaction commit failed: Connection lost. The transaction may have been stored. Read the data before you run it again.',
     ],
+    [
+      'the driver threw something that is not an error',
+      'gone',
+      'Transaction commit failed: gone The transaction may have been stored. Read the data before you run it again.',
+    ],
   ])('says when a commit failed and %s', async (_name, cause, message) => {
     const { runtime, calls } = setUp({ commit: () => Promise.reject(cause) });
     await expect(runtime.transaction(async () => 1)).rejects.toMatchObject({
