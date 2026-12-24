@@ -83,7 +83,22 @@ A **variant** is a model with `@@base`, stored in the collection of its base mod
 
 4. **Plan the migration:** `prisma migration plan --name add-relation-indexes`. It lists one `createIndex` for each index the contract gained, and a drop for each one that step 1 renamed or removed. It lists none for a `tolerated` collection that the previous contract already had. Relations on the same fields share one index.
 
-5. **Tell the user which collections get an index before you apply it to a database with a lot of data,** because building an index reads the whole collection. Then apply the migration as you apply any other. A project that uses `prisma db update` instead of migrations skips step 4; `db update` creates the indexes.
+5. **Tell the user which collections get an index before you apply it to a database with a lot of data,** because building an index reads the whole collection. As an example, not a promise: with 2 million posts of about 700 bytes, on one local MongoDB 8.3 server under a light load, the build took 3 to 4 seconds, and reads and writes went on meanwhile.
+
+   For a large collection in production, the user can have the index built beforehand, with the name and keys the plan shows, such as `db.posts.createIndex({ authorId: 1 }, { name: 'authorId_1' })`. When the build has ended, `prisma db migrate` skips that index.
+
+   Then apply the migration as you apply any other. A project that uses `prisma db update` instead of migrations skips step 4; `db update` creates the indexes.
+
+   **If `prisma db migrate` is interrupted while an index is being built,** MongoDB goes on building it. Wait until the build has ended before you run `prisma db migrate` again. A second run takes the unfinished index for a finished one and signs the database, although the build can still fail. In `mongosh`, this lists the builds that are running, and an empty list means that there are none:
+
+   ```js
+   db.getSiblingDB('admin').aggregate([
+     { $currentOp: { allUsers: true, idleConnections: true } },
+     { $match: { $or: [{ 'command.createIndexes': { $exists: true } }, { msg: /^Index Build/ }] } },
+   ])
+   ```
+
+   Then run `prisma db migrate` again, and `prisma db verify` to check that the index is there.
 
 You can keep an `@@index([authorId])` you wrote for a relation of the same model: it serves the relation, and nothing changes.
 

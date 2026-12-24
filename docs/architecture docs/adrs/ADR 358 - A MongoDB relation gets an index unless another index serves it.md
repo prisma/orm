@@ -140,7 +140,7 @@ The collection gets one index, `ownerId_1`, without a condition, and both relati
 
 An `@@index([ownerId])` written on `Article` serves the relation of `Article`, but not the one of `Video`. The relation of `Video` then needs its own `ownerId_1`, and the schema is refused as described above. The simplest way out is to remove the written index: both relations then share the one they get. Giving it another name works too.
 
-When the index on `Article` is unique, the message offers each relation a plain index whose name begins with the model: `Article_ownerId_lookup` and `Video_ownerId_lookup`. Each gets its variant's condition, so they are two indexes and need two names.
+When the index on `Article` is unique, the message offers `Video` a plain index of its own, `Video_ownerId_lookup`. The name begins with the model because an index written on a variant gets that variant's condition: with a third variant, the two plain indexes are different and need two names.
 
 An index built by hand has no such condition, so writing it on a variant would describe another index. Its relations say `index: false` instead, and the index in the database keeps serving them.
 
