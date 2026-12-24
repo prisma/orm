@@ -13,7 +13,7 @@ Spec: [spec.md](spec.md). Coordinator: isabella-33.
 | 2a | The stored view | 0, 1 | Merged, #31654 |
 | 2b | The client reads a view | 2a | In progress |
 | 3a | PostgreSQL verifies a view | 2a | Merged, #31662 |
-| 3b | PostgreSQL plans around a view | 3a | Not started |
+| 3b | PostgreSQL plans around a view | 3a | In progress |
 | 3c | TypeScript declares a view | 2b, 3b | Not started |
 | 4 | `@@view` in a Prisma 8 schema, and `contract print` | 3c | Not started |
 | 5 | The Prisma 7 reader reads `view` blocks | 4, TML-4404 | Not started |
@@ -87,13 +87,13 @@ Remove the sentence in "1. Data Contract.md" that these commands refuse a view o
 
 **Outcome.** `migration plan` leaves a named step for each view, `db init` and `db update` refuse before changing anything, and no plan drops a view.
 
-**Work.** A planner call that renders one SQL text to fill in, with its comment and no postcheck, placed after foreign keys, and the method a user's `migration.ts` contains; the comparison before `db init` and `db update`, returned as a planner conflict; a schema value that says whether it came from a database or a contract; moves between a table and a view; a refusal of renames that name a view; the advice for a table change under a declared view, written by the target's runner.
+**Work.** A planner call that renders one SQL text to fill in, with its comment and no postcheck, placed after foreign keys. It is written into `migration.ts` as the documented `rawSql`, because that publishes no new method and stores nothing new, and SQLite and MySQL have it too; the comparison before `db init` and `db update`, returned as a planner conflict; a schema value that says whether it came from a database or a contract; moves between a table and a view; a refusal of renames that name a view; the advice for a table change under a declared view, written by the target's runner.
 
 **Watch.** A view just removed from the contract is still introspected, because the origin contract declares it, so the diff must drop every unexpected view itself. 3a already leaves an undeclared table alone that has the name of a declared view, but a table that the origin contract declares is still dropped, because then the model moved to a view. A schema that leaves the contract while a view stays in it can't be dropped, so no `DROP SCHEMA` is planned for it.
 
 A native enum declared in a schema that has only views is compared by nothing, because a schema without tables is pruned. A database whose enum has other members is signed today. Verification and planning both have to compare it, and nothing else in that schema may count as Prisma's. TML-4103 is the same fault without views.
 
-After a difference in a view, `db verify` suggests `db update`, which can't fix a view, and the dry runs of `db init` and `db update` don't mention a missing one. The first text is in the framework: find a way without changing it, or ask the coordinator.
+After a difference in a view, `db verify` suggests `db update`, which can't fix a view, and the dry runs of `db init` and `db update` don't mention a missing one. The first text is in the framework and stays. The finding itself says that `db update` doesn't create or change a view, and `db update` refuses with a way that works.
 
 From the final review of 3a, about the filter that leaves alone a table with the name of a declared view: if a table it keeps uses an enum type nobody declares, the plan still drops the type, PostgreSQL refuses, and the run rolls back. If it has a foreign key to a table whose primary key changes, the plan is refused with the wrong reason. No test shows yet that `db migrate` succeeds with a view; this slice adds one.
 
