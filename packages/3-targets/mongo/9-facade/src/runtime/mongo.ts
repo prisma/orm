@@ -2,6 +2,7 @@ import mongoRuntimeAdapter from '@internal/adapter-mongo/runtime';
 import mongoRuntimeDriver, { type MongoBinding } from '@internal/driver-mongo/runtime';
 import {
   AsyncIterableResult,
+  checkAborted,
   type RuntimeExecuteOptions,
   type RuntimeLog,
   type RuntimeMode,
@@ -52,7 +53,7 @@ export interface MongoClient<
   readonly context: MongoExecutionContext<TContract>;
   /** Runs a plan from `db.mql` or `db.raw` and returns its rows. The first statement connects the client. */
   query<Row>(plan: MongoQueryPlan<Row>, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>;
-  /** Runs an update or delete plan and resolves the number of documents it matched or deleted. The first statement connects the client. */
+  /** Runs an update or delete plan and resolves `affectedRows`: the documents an update matched, plus one it inserted with `upsert: true`, or the documents a delete removed. The first statement connects the client. */
   execute(plan: MongoQueryPlan, options?: RuntimeExecuteOptions): Promise<RuntimeStatementStats>;
   connect(bindingInput?: MongoBindingInput): Promise<MongoRuntime>;
   runtime(): Promise<MongoRuntime>;
@@ -179,6 +180,7 @@ export default function mongo<
     options?: RuntimeExecuteOptions,
   ): AsyncIterableResult<Row> {
     async function* iterate(): AsyncGenerator<Row, void, unknown> {
+      checkAborted(ifDefined('signal', options?.signal), 'stream');
       const runtime = await getRuntime();
       yield* runtime.query(plan, options);
     }
@@ -186,6 +188,7 @@ export default function mongo<
   }
 
   async function execute(plan: MongoQueryPlan, options?: RuntimeExecuteOptions) {
+    checkAborted(ifDefined('signal', options?.signal), 'stream');
     const runtime = await getRuntime();
     return runtime.execute(plan, options);
   }
