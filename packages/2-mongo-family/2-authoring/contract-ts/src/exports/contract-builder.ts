@@ -1,9 +1,4 @@
-export type {
-  MissingRelationIndex,
-  RelationIndexes,
-  RelationIndexRefusal,
-} from '../add-relation-indexes';
-export { addRelationIndexes, missingRelationIndexesOf } from '../add-relation-indexes';
+export type { RelationIndexRefusal } from '../add-relation-indexes';
 export type { BuildFailure, BuiltContract } from '../build-contract';
 export { buildMongoContractFromDefinition } from '../build-contract';
 export type {
@@ -54,6 +49,6 @@ export type {
   RelationBuilder,
   ValueObjectBuilder,
 } from '../contract-dsl';
-export type { MergedIndexes, RemovedIndex } from '../merge-redundant-indexes';
-export { mergeRedundantIndexes } from '../merge-redundant-indexes';
-export { nameIndexes } from '../name-indexes';
+export type { RemovedIndex } from '../merge-redundant-indexes';
+export type { PreparedIndexes } from '../prepare-indexes';
+export { prepareIndexes } from '../prepare-indexes';

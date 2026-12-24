@@ -29,7 +29,7 @@ function positionKey({ model, position }: RemovedIndex): string {
 }
 
 /**
- * Removes each identical or redundant index in a collection, for the Prisma 8 authoring sources to call after `nameIndexes` and `addRelationIndexes` and before the builder. Two indexes match when they have the same name and their storage indexes, variant scope applied, have the same `indexLookupKey` with `unique` left out. Indexes with different names are both kept: the user named them apart, and the builder refuses two identical ones. Of a matching pair the first is kept, unless only the later one is unique; then the later one is kept and the earlier removed. Indexes the builder refuses are left for it to refuse. A source that reports the builder's refusals by index position maps them back through `removedIndexes`.
+ * Removes each identical or redundant index in a collection, which `prepareIndexes` calls last. Two indexes match when they have the same name and their storage indexes, variant scope applied, have the same `indexLookupKey` with `unique` left out. Indexes with different names are both kept: the user named them apart, and the builder refuses two identical ones. Of a matching pair the first is kept, unless only the later one is unique; then the later one is kept and the earlier removed. Indexes the builder refuses are left for it to refuse. A source that reports the builder's refusals by index position maps them back through `removedIndexes`.
  */
 export function mergeRedundantIndexes(
   definition: ContractDefinition,

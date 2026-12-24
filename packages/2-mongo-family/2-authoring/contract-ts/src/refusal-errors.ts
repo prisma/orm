@@ -4,7 +4,7 @@ import type { MongoContractRefusal } from '@internal/mongo-contract';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
 import type { FutureCase } from '@internal/utils/types';
-import type { RelationIndexRefusal } from './add-relation-indexes';
+import { type RelationIndexRefusal, suggestedIndexNameOf } from './add-relation-indexes';
 import type {
   BuildRefusal,
   BuildWarning,
@@ -684,13 +684,13 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
 
 /** The error `defineContract` throws for a relation whose index has a name another index already has. */
 export function relationIndexError(refusal: RelationIndexRefusal): StructuredError {
-  const { key, collection, name, takenBy, fields, separateIndexName } = refusal;
+  const { key, collection, name, takenBy, fields } = refusal;
   const holder =
     takenBy.kind === 'index'
       ? `index ${takenBy.position} of model "${takenBy.model}"`
       : `the index of relation "${takenBy.model}.${takenBy.relation}"`;
-  const wayOut = separateIndexName
-    ? `Write index({ ${fields.map((field) => `${field}: 1`).join(', ')} }, { name: '${separateIndexName}' }) on model "${key.model}" for the relation, which leaves the unique index as it is`
+  const wayOut = refusal.takenByUnique
+    ? `Write index({ ${fields.map((field) => `${field}: 1`).join(', ')} }, { name: '${suggestedIndexNameOf(refusal)}' }) on model "${key.model}" for the relation, which leaves the unique index as it is`
     : takenBy.kind === 'index'
       ? 'Give that index another name with the index option name'
       : 'Write an index for one of the two relations with the index option name';

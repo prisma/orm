@@ -37,14 +37,12 @@ import {
 import {
   type AuthoredContractDefinition,
   type AuthoredRelationNode,
-  addRelationIndexes,
   type BuildRefusal,
   buildMongoContractFromDefinition,
   type FieldNode,
   type IndexNode,
   type ModelNode,
-  mergeRedundantIndexes,
-  nameIndexes,
+  prepareIndexes,
   type RelationNode,
   type RemovedIndex,
   type ValueObjectNode,
@@ -1529,9 +1527,8 @@ export function interpretPslDocumentToMongoContract(
     writesCollectionValidators: true,
     warnings: undefined,
   };
-  const indexed = addRelationIndexes(nameIndexes(written), codecLookup, input.dataTypes);
-  const { definition, removedIndexes } = mergeRedundantIndexes(
-    indexed.definition,
+  const { definition, relationRefusals, removedIndexes } = prepareIndexes(
+    written,
     codecLookup,
     input.dataTypes,
   );
@@ -1548,7 +1545,7 @@ export function interpretPslDocumentToMongoContract(
     if ('range' in diagnostic) diagnostics.push(diagnostic);
     else diagnostics.pushExternal(diagnostic);
   }
-  for (const refusal of indexed.refusals) {
+  for (const refusal of relationRefusals) {
     diagnostics.push(relationIndexDiagnostic(refusal, { ...sites, models: modelSites }));
   }
 

@@ -44,8 +44,6 @@ export interface IndexNode {
   /** Field name to its direction or index kind, in key order. */
   readonly fields: Readonly<Record<string, MongoIndexFieldValue>>;
   readonly options?: MongoIndexOptionsInput;
-  /** On a variant, the index covers the whole collection and gets no variant condition. Only `addRelationIndexes` sets it. */
-  readonly coversCollection?: boolean;
 }
 
 interface RelationNodeBase {
@@ -68,6 +66,8 @@ export interface ReferenceRelationNode extends RelationNodeBase {
     readonly localFields: readonly string[];
     readonly targetFields: readonly string[];
   };
+  /** An `index` choice belongs to an `AuthoredContractDefinition`, which `prepareIndexes` turns into this form. */
+  readonly index?: never;
 }
 
 export type RelationNode = EmbedRelationNode | ReferenceRelationNode;
@@ -75,7 +75,7 @@ export type RelationNode = EmbedRelationNode | ReferenceRelationNode;
 /** A relation as a Prisma 8 source writes it, with whether it asks for an index. */
 export type AuthoredRelationNode =
   | EmbedRelationNode
-  | (ReferenceRelationNode & {
+  | (Omit<ReferenceRelationNode, 'index'> & {
       /** `false` leaves the relation without an index of its own. */
       readonly index?: boolean;
     });
@@ -110,8 +110,8 @@ export interface ModelNode {
   readonly base?: VariantBaseNode;
 }
 
-/** A model as a Prisma 8 source writes it, before `addRelationIndexes`. */
-export interface AuthoredModelNode extends ModelNode {
+/** A model as a Prisma 8 source writes it, before `prepareIndexes`. */
+export interface AuthoredModelNode extends Omit<ModelNode, 'relations'> {
   readonly relations?: readonly AuthoredRelationNode[];
 }
 
@@ -136,7 +136,7 @@ export interface ContractDefinition {
   readonly warnings: readonly AuthoringWarning[] | undefined;
 }
 
-/** A definition as a Prisma 8 source writes it. `addRelationIndexes` turns it into the definition the builder takes. */
-export interface AuthoredContractDefinition extends ContractDefinition {
+/** A definition as a Prisma 8 source writes it. The builder does not take it: `prepareIndexes` turns it into the definition the builder takes. */
+export interface AuthoredContractDefinition extends Omit<ContractDefinition, 'models'> {
   readonly models: readonly AuthoredModelNode[];
 }

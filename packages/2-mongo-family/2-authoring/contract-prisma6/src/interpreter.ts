@@ -34,12 +34,14 @@ import {
   type ContractDefinition,
   type FieldNode,
   type IndexNode,
-  type MissingRelationIndex,
   type ModelNode,
-  missingRelationIndexesOf,
   type RelationNode,
   type ValueObjectNode,
 } from '@internal/mongo-contract-ts/contract-builder';
+import {
+  type MissingRelationIndex,
+  missingRelationIndexesOf,
+} from '@internal/mongo-contract-ts/relation-indexes';
 import {
   type BlockSymbol,
   buildSymbolTable,

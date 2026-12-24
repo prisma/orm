@@ -52,6 +52,7 @@
   "exports": {
     "./config-types": "./dist/config-types.mjs",
     "./contract-builder": "./dist/contract-builder.mjs",
+    "./relation-indexes": "./dist/relation-indexes.mjs",
     "./package.json": "./package.json"
   },
   "engines": {

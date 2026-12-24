@@ -59,7 +59,6 @@ import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import type { BigNumber } from 'bignumber.js';
 import type { Temporal } from 'temporal-spec';
-import { addRelationIndexes } from './add-relation-indexes';
 import { createTypeHelpersFromNamespace } from './authoring-helper-runtime';
 import { buildMongoContractFromDefinition } from './build-contract';
 import {
@@ -86,8 +85,8 @@ import {
 import { contractError } from './contract-errors';
 import { buildContractDefinition, type DslContractInput } from './contract-lowering';
 import type { EnumTypeHandle } from './enum-type';
-import { mergeRedundantIndexes, refusalAtWrittenPositions } from './merge-redundant-indexes';
-import { nameIndexes } from './name-indexes';
+import { refusalAtWrittenPositions } from './merge-redundant-indexes';
+import { prepareIndexes } from './prepare-indexes';
 import { authoringWarningOf, refusalError, relationIndexError } from './refusal-errors';
 import { refuseScalarArgument, refusingRemovedFieldHelpers } from './removed-field-presets';
 import type { MongoTypeInstance, ScalarFieldType, TypeHelpersOfPacks } from './type-helpers';
@@ -1663,18 +1662,17 @@ function buildContractFromDsl<const Input extends DslContractInput>(
   const { codecLookup, dataTypes } =
     lookups ??
     stackLookupsOf([input.family, input.target, ...Object.values(input.extensions ?? {})]);
-  const indexed = addRelationIndexes(nameIndexes(definition), codecLookup, dataTypes);
-  const merged = mergeRedundantIndexes(indexed.definition, codecLookup, dataTypes);
-  const built = buildMongoContractFromDefinition(merged.definition, codecLookup, dataTypes);
+  const prepared = prepareIndexes(definition, codecLookup, dataTypes);
+  const built = buildMongoContractFromDefinition(prepared.definition, codecLookup, dataTypes);
   flushAuthoringWarnings(
     (built.ok ? built.value.warnings : built.failure.warnings).map(authoringWarningOf),
   );
   if (!built.ok) {
     const [first] = built.failure.refusals;
     assertDefined(first, 'a refused build has at least one refusal');
-    throw refusalError(refusalAtWrittenPositions(first, merged.removedIndexes));
+    throw refusalError(refusalAtWrittenPositions(first, prepared.removedIndexes));
   }
-  const [relationRefusal] = indexed.refusals;
+  const [relationRefusal] = prepared.relationRefusals;
   if (relationRefusal !== undefined) throw relationIndexError(relationRefusal);
   return blindCast<
     MongoContractResult<Input>,
