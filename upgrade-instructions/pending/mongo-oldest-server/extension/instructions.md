@@ -42,11 +42,18 @@ schema.withCollections(collections);
 
 ## `mongo-runner-dependencies-read-database-version`
 
-Skip this if you use the control adapter of `@prisma/orm-target-mongo`. In an adapter of your own, or a test double, add the method to what `createRunnerDependencies` returns. Return `undefined` when the server gives no version, and let a connection error through:
+Skip this if you use the control adapter of `@prisma/orm-target-mongo`. In an adapter of your own, or a test double, add the method to what `createRunnerDependencies` returns. Return `undefined` when the server refuses to give its version or answers without one, and let every other error through. This example treats a missing permission (code 13) and an unknown command (code 59) as refusals:
 
 ```ts
 readDatabaseVersionText: async () => {
-  const { version } = await db.command({ buildInfo: 1 });
-  return typeof version === 'string' ? version : undefined;
+  try {
+    const { version } = await db.command({ buildInfo: 1 });
+    return typeof version === 'string' ? version : undefined;
+  } catch (error) {
+    if (error instanceof MongoServerError && (error.code === 13 || error.code === 59)) {
+      return undefined;
+    }
+    throw error;
+  }
 },
 ```

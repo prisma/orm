@@ -97,5 +97,167 @@
     "lastRelease": "8.0.1",
     "fingerprint": "c4afdbfeaa1d8207",
     "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
+  },
+  {
+    "path": "./family",
+    "export": "MongoControlFamilyInstance",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "215b9e966bbfda9f",
+    "reason": "A `MongoSchemaIR` has two new members, `databaseVersionText` and `withCollections`, and this export takes, returns or visits one. A schema made with this release's `MongoSchemaIR` has them; only one built by hand or by an earlier release does not. See upgrade-instructions/pending/mongo-oldest-server."
+  },
+  {
+    "path": "./family",
+    "export": "MongoControlTargetDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "843e2446689a5519",
+    "reason": "A `MongoSchemaIR` has two new members, `databaseVersionText` and `withCollections`, and this export takes, returns or visits one. A schema made with this release's `MongoSchemaIR` has them; only one built by hand or by an earlier release does not. See upgrade-instructions/pending/mongo-oldest-server."
+  },
+  {
+    "path": "./family",
+    "export": "canonicalizeSchemasForVerification",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "f39146a3542d3fd7",
+    "reason": "A `MongoSchemaIR` has two new members, `databaseVersionText` and `withCollections`, and this export takes, returns or visits one. A schema made with this release's `MongoSchemaIR` has them; only one built by hand or by an earlier release does not. See upgrade-instructions/pending/mongo-oldest-server."
+  },
+  {
+    "path": "./family",
+    "export": "createMongoFamilyInstance",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "1500da4fc8a8e157",
+    "reason": "A `MongoSchemaIR` has two new members, `databaseVersionText` and `withCollections`, and this export takes, returns or visits one. A schema made with this release's `MongoSchemaIR` has them; only one built by hand or by an earlier release does not. See upgrade-instructions/pending/mongo-oldest-server."
+  },
+  {
+    "path": "./family",
+    "export": "diffMongoSchemas",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "290ba751a5450511",
+    "reason": "A `MongoSchemaIR` has two new members, `databaseVersionText` and `withCollections`, and this export takes, returns or visits one. A schema made with this release's `MongoSchemaIR` has them; only one built by hand or by an earlier release does not. See upgrade-instructions/pending/mongo-oldest-server."
+  },
+  {
+    "path": "./family",
+    "export": "mongoFamilyDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "8ce87554e8616fca",
+    "reason": "A `MongoSchemaIR` has two new members, `databaseVersionText` and `withCollections`, and this export takes, returns or visits one. A schema made with this release's `MongoSchemaIR` has them; only one built by hand or by an earlier release does not. See upgrade-instructions/pending/mongo-oldest-server."
+  },
+  {
+    "path": "./family",
+    "export": "verifyMongoSchema",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "1efd7cfacfc2c6f2",
+    "reason": "A `MongoSchemaIR` has two new members, `databaseVersionText` and `withCollections`, and this export takes, returns or visits one. A schema made with this release's `MongoSchemaIR` has them; only one built by hand or by an earlier release does not. See upgrade-instructions/pending/mongo-oldest-server."
+  },
+  {
+    "path": "./family/control",
+    "export": "MongoControlFamilyInstance",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "215b9e966bbfda9f",
+    "reason": "A `MongoSchemaIR` has two new members, `databaseVersionText` and `withCollections`, and this export takes, returns or visits one. A schema made with this release's `MongoSchemaIR` has them; only one built by hand or by an earlier release does not. See upgrade-instructions/pending/mongo-oldest-server."
+  },
+  {
+    "path": "./family/control",
+    "export": "MongoControlTargetDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "843e2446689a5519",
+    "reason": "A `MongoSchemaIR` has two new members, `databaseVersionText` and `withCollections`, and this export takes, returns or visits one. A schema made with this release's `MongoSchemaIR` has them; only one built by hand or by an earlier release does not. See upgrade-instructions/pending/mongo-oldest-server."
+  },
+  {
+    "path": "./family/control",
+    "export": "canonicalizeSchemasForVerification",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "f39146a3542d3fd7",
+    "reason": "A `MongoSchemaIR` has two new members, `databaseVersionText` and `withCollections`, and this export takes, returns or visits one. A schema made with this release's `MongoSchemaIR` has them; only one built by hand or by an earlier release does not. See upgrade-instructions/pending/mongo-oldest-server."
+  },
+  {
+    "path": "./family/control",
+    "export": "createMongoFamilyInstance",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "1500da4fc8a8e157",
+    "reason": "A `MongoSchemaIR` has two new members, `databaseVersionText` and `withCollections`, and this export takes, returns or visits one. A schema made with this release's `MongoSchemaIR` has them; only one built by hand or by an earlier release does not. See upgrade-instructions/pending/mongo-oldest-server."
+  },
+  {
+    "path": "./family/control",
+    "export": "diffMongoSchemas",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "290ba751a5450511",
+    "reason": "A `MongoSchemaIR` has two new members, `databaseVersionText` and `withCollections`, and this export takes, returns or visits one. A schema made with this release's `MongoSchemaIR` has them; only one built by hand or by an earlier release does not. See upgrade-instructions/pending/mongo-oldest-server."
+  },
+  {
+    "path": "./family/control",
+    "export": "mongoFamilyDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "8ce87554e8616fca",
+    "reason": "A `MongoSchemaIR` has two new members, `databaseVersionText` and `withCollections`, and this export takes, returns or visits one. A schema made with this release's `MongoSchemaIR` has them; only one built by hand or by an earlier release does not. See upgrade-instructions/pending/mongo-oldest-server."
+  },
+  {
+    "path": "./family/schema-verify",
+    "export": "verifyMongoSchema",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "1efd7cfacfc2c6f2",
+    "reason": "A `MongoSchemaIR` has two new members, `databaseVersionText` and `withCollections`, and this export takes, returns or visits one. A schema made with this release's `MongoSchemaIR` has them; only one built by hand or by an earlier release does not. See upgrade-instructions/pending/mongo-oldest-server."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "MongoSchemaCollection",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "967b0181e430a27a",
+    "reason": "A `MongoSchemaIR` has two new members, `databaseVersionText` and `withCollections`, and this export takes, returns or visits one. A schema made with this release's `MongoSchemaIR` has them; only one built by hand or by an earlier release does not. See upgrade-instructions/pending/mongo-oldest-server."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "MongoSchemaIR",
+    "test": "constructor",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "967b0181e430a27a",
+    "reason": "`new MongoSchemaIR(collections, { fromDatabase: true })` also needs `databaseVersionText`, the server's version text, so that a server older than MongoDB 7.0 can be refused. See upgrade-instructions/pending/mongo-oldest-server."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "MongoSchemaIRNode",
+    "test": "abstract",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "967b0181e430a27a",
+    "reason": "A `MongoSchemaIR` has two new members, `databaseVersionText` and `withCollections`, and this export takes, returns or visits one. A schema made with this release's `MongoSchemaIR` has them; only one built by hand or by an earlier release does not. See upgrade-instructions/pending/mongo-oldest-server."
+  },
+  {
+    "path": "./schema-ir",
+    "export": "MongoSchemaVisitor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "967b0181e430a27a",
+    "reason": "A `MongoSchemaIR` has two new members, `databaseVersionText` and `withCollections`, and this export takes, returns or visits one. A schema made with this release's `MongoSchemaIR` has them; only one built by hand or by an earlier release does not. See upgrade-instructions/pending/mongo-oldest-server."
   }
 ]
