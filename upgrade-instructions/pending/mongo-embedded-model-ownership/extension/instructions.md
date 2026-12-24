@@ -61,16 +61,23 @@ The model it refers to needs a collection, as the next section describes. If the
 
 - **The database has a collection `Comment`.** Write `collection: 'Comment'`.
 - **The application read or wrote the model through the pipeline query builder, or through the MongoDB driver.** The query builder used the name of the root, so look for a collection `comments` as well. If both hold documents, copy them into one collection first, and name that one.
-- **Neither exists in any database.** Choose any name, or remove the root or the relation if nothing uses it.
+- **The root or the relation names a variant whose base has no collection,** such as `Bug`, a variant of `Task`. The documents are in a collection `Bug`. A variant is stored in the collection of its base, so write `collection: 'Bug'` on `Task`. If `Task` was a root too, its own documents are in a collection `Task`: copy the documents of both into one collection first, and name that one. Do the same if several variants have a collection each.
+- **None of these exists in any database.** Choose any name, or remove the root or the relation if nothing uses it.
 
-If the model has an `owner`, remove it when you add the collection. A variant is stored in the collection of its base: give the base the `collection`, and remove the base's `owner`.
+If the model has an `owner`, remove it when you add the collection. For a variant, give the collection to the base, and remove the base's `owner`.
 
-Then apply the contract to each database that already has the collection:
+Then apply the contract, in this order:
 
-1. Run `prisma db update`. It adds the validator to the existing collection. If a document does not fit, it names the document and changes nothing: correct the document and run it again.
-2. If you use migrations, run `prisma migration plan` as well, for the databases that do not have the collection. On a database you updated in step 1, `prisma db migrate` has nothing left to do, and `prisma db verify` passes.
+1. If you use migrations, run `prisma migration plan`. Do this before `db update`, which moves the `db` ref to a contract no migration ends at, so that `migration plan` stops with `MIGRATION.HASH_NOT_IN_GRAPH`.
+2. Run `prisma db update` on each database that already has the collection. It adds the validator to it. If a document does not fit, it names the document and changes nothing: correct the document and run it again.
+3. If you use migrations, run `prisma db migrate` on every database. It creates the collection where there is none, and has nothing left to do on those you updated. `prisma db verify` then passes on all of them.
 
-Do not start with `db migrate` on a database that has the collection. It stops with `MIGRATION.PRECHECK_FAILED`, and the first thing the error offers is to drop the collection. **Do not drop it: it holds your documents.** Run `db update` instead.
+`db update` asks before it drops a collection that holds documents and that the contract does not list:
+
+- **It asks to drop the collection you copied documents from,** such as `comments`. Pass `--delete comments` only after you have checked the copy, and only if nothing else uses that collection.
+- **It asks to drop the collection named after the model,** `Comment`. The name in the contract is then wrong. Do not agree; correct the `collection`.
+
+Do not run `db migrate` first on a database that has the collection. It stops with `MIGRATION.PRECHECK_FAILED`, and the first thing the error offers is to drop the collection. **Do not drop it: it holds your documents.** Run `db update` instead.
 
 If you may not run `db update` on a database, set the validator by hand in `mongosh`, with the schema from the `createCollection` call in the plan's `migration.ts`. First find the documents that do not fit, and correct them, because `collMod` does not check them:
 

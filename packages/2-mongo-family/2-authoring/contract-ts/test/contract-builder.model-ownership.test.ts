@@ -162,7 +162,7 @@ describe('a model without a collection', () => {
     expect(errorOf(Referring, Comment)).toEqual({
       code: 'CONTRACT.RELATION_INVALID',
       message:
-        'Relation "Post.comments" refers to documents of model "Comment", but "Comment" has no collection. Remove the relation, or store "Comment" in a collection. Earlier releases used collection "Comment" for it, so keep that name if the collection holds documents.',
+        'Relation "Post.comments" refers to documents of model "Comment", but "Comment" has no collection. Remove the relation, or store "Comment" in a collection. Earlier releases used collection "Comment" for its documents, so look there before you choose a name.',
       meta: {
         modelName: 'Post',
         relationName: 'comments',
@@ -199,6 +199,57 @@ describe('a model without a collection', () => {
     });
   });
 
+  it('is refused as the target of a reference when it is a variant of a base without a collection', () => {
+    const UnstoredTask = model('Task', {
+      fields: { kind: text },
+      discriminator: { field: 'kind', variants: { Bug: { value: 'bug' } } },
+    });
+    const UnstoredBug = model('Bug', { base: 'Task', fields: { reportId: _id } });
+    const Report = model('Report', {
+      collection: 'reports',
+      fields: { _id },
+      relations: { bugs: rel.hasMany('Bug', { from: '_id', to: 'reportId' }) },
+    });
+    expect(errorOf(UnstoredTask, UnstoredBug, Report)).toEqual({
+      code: 'CONTRACT.RELATION_INVALID',
+      message:
+        'Relation "Report.bugs" refers to documents of model "Bug", but "Bug" is a variant of "Task", which has no collection. Remove the relation, or store "Task" in a collection. Earlier releases used collection "Task" or "Bug" for its documents, so look there before you choose a name.',
+      meta: {
+        modelName: 'Report',
+        relationName: 'bugs',
+        targetModel: 'Bug',
+        baseModel: 'Task',
+        reason: 'reference-to-model-without-collection',
+      },
+    });
+  });
+
+  it('is refused as a root when it is a variant of a base without a collection', () => {
+    const UnstoredTask = model('Task', {
+      fields: { kind: text },
+      discriminator: { field: 'kind', variants: { Bug: { value: 'bug' } } },
+    });
+    const UnstoredBug = model('Bug', { base: 'Task', fields: { severity: text } });
+    expect(() =>
+      defineContract({
+        ...scaffold,
+        models: { Task: UnstoredTask, Bug: UnstoredBug },
+        roots: { bugs: UnstoredBug },
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        message:
+          'Root "bugs" names model "Bug", but "Bug" is a variant of "Task", which has no collection. Remove the root, or store "Task" in a collection. Earlier releases used collection "Task" or "Bug" for its documents, so look there before you choose a name.',
+        meta: {
+          modelName: 'Bug',
+          rootName: 'bugs',
+          baseModel: 'Task',
+          reason: 'root-without-collection',
+        },
+      }),
+    );
+  });
+
   it('is refused as a root when it has an owner', () => {
     const Owned = model('Comment', { owner: 'User', fields: { text } });
     expect(() =>
@@ -224,7 +275,7 @@ describe('a model without a collection', () => {
       expect.objectContaining({
         code: 'CONTRACT.COLLECTION_INVALID',
         message:
-          'Root "comments" names model "Comment", but "Comment" has no collection. Remove the root, or store "Comment" in a collection. Earlier releases used collection "Comment" for it, so keep that name if the collection holds documents.',
+          'Root "comments" names model "Comment", but "Comment" has no collection. Remove the root, or store "Comment" in a collection. Earlier releases used collection "Comment" for its documents, so look there before you choose a name.',
         meta: {
           modelName: 'Comment',
           rootName: 'comments',
@@ -437,11 +488,13 @@ it.each([
   ['a model that does not exist', 'Missing'],
 ])('refuses only the base, not a reference or a root, of a variant of %s', (_label, base) => {
   const value = (written: string) => ({ kind: 'string', text: written }) as const;
+  const stringField = (fieldName: string) =>
+    ({ fieldName, type: text.__type, nullable: false, many: false }) as const;
   const models: readonly ModelNode[] = [
     {
       modelName: 'Task',
       collection: 'tasks',
-      fields: [],
+      fields: [stringField('kind')],
       discriminator: { field: 'kind' },
     },
     { modelName: 'Bug', base: { model: 'Task', value: value('bug') }, fields: [] },
@@ -449,7 +502,7 @@ it.each([
     {
       modelName: 'Report',
       collection: 'reports',
-      fields: [],
+      fields: [stringField('crashId')],
       relations: [
         {
           relationName: 'crash',

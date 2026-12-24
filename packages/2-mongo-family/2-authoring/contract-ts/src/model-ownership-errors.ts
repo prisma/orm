@@ -30,9 +30,10 @@ function withoutCollectionWording(
   const variant = baseModel === undefined ? '' : `is a variant of "${baseModel}", which `;
   const inside = owner === undefined ? '' : `is stored inside "${owner}" and `;
   const instead = owner === undefined ? '' : ` instead of inside "${owner}"`;
+  const usedNames = baseModel === undefined ? `"${model}"` : `"${baseModel}" or "${model}"`;
   const stored =
-    baseModel === undefined && owner === undefined
-      ? ` Earlier releases used collection "${model}" for it, so keep that name if the collection holds documents.`
+    owner === undefined
+      ? ` Earlier releases used collection ${usedNames} for its documents, so look there before you choose a name.`
       : '';
   return `but "${model}" ${variant}${inside}has no collection. Remove the ${what}, or store "${baseModel ?? model}" in a collection${instead}.${stored}`;
 }
