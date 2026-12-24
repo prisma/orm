@@ -20,7 +20,7 @@ Each row is one applied migration edge: which migration ran, what contract it mo
 
 ## Decision
 
-The apply ledger is a per-migration journal: every `migrate` run appends **one row per applied migration edge**. Two read commands consume it — `migration status`, to tell which migrations have run against the live database, and `migration log`, to show the apply history. `MIGRATION.SIGNATURE_NOT_IN_GRAPH` reads it too, only to explain itself: to name an applied migration this checkout lacks and, when no change policy is declared, to fit its advice to what changed the database last ([ADR 320](ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)).
+The apply ledger is a per-migration journal: every `migrate` run appends **one row per applied migration edge**. `db update` and `db init` append one row too, with an empty `migrationName`, since no migration package is behind it. Two read commands consume it — `migration status`, to tell which migrations have run against the live database, and `migration log`, to show the apply history. `MIGRATION.SIGNATURE_NOT_IN_GRAPH` reads it too, only to explain itself: to name an applied migration this checkout lacks and, when no change policy is declared, to fit its advice to what changed the database last ([ADR 320](ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)).
 
 A row is self-contained:
 
