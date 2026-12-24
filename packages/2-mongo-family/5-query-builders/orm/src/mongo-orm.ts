@@ -4,15 +4,18 @@ import type {
   MongoContractWithTypeMaps,
   RootModelName,
 } from '@internal/mongo-contract';
-import type { MongoExecutionContext } from '@internal/mongo-query-ast/execution';
+import type {
+  MongoExecutionContext,
+  MongoQueryExecutor,
+} from '@internal/mongo-query-ast/execution';
 import { blindCast } from '@internal/utils/casts';
-import type { MongoCollection, MongoOrmRuntime } from './collection';
+import type { MongoCollection } from './collection';
 import { buildEnumAccessors, MongoCollectionImpl } from './collection';
 
 export interface MongoOrmOptions<TContract extends MongoContract> {
   /** The validated contract, its codecs, and the execution defaults filled on writes. */
   readonly context: MongoExecutionContext<TContract>;
-  readonly runtime: MongoOrmRuntime;
+  readonly runtime: MongoQueryExecutor;
 }
 
 export type MongoOrmClient<

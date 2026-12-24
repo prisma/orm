@@ -1,5 +1,11 @@
 import type { MongoAdapter } from '@internal/mongo-lowering';
 import { isDriverErrorOf } from '@internal/mongo-query-ast/driver-errors';
+import {
+  FindOneAndUpdateCommand,
+  MongoFieldFilter,
+  type MongoQueryExecutor,
+  type MongoQueryPlan,
+} from '@internal/mongo-query-ast/execution';
 import { FindOneAndUpdateWireCommand } from '@internal/mongo-wire';
 import { describe, expect, it } from 'vitest';
 import type { MongoMiddleware } from '../src/mongo-middleware';
@@ -29,6 +35,33 @@ describe('an error of a findOneAndUpdate', () => {
     await expect(runtimeOver(refusing).query(plan).toArray()).rejects.toBe(failure);
     expect(isDriverErrorOf(failure, plan)).toBe(true);
     expect(isDriverErrorOf(failure, createPlan())).toBe(false);
+  });
+
+  it.each<[string, (tx: MongoQueryExecutor) => MongoQueryExecutor]>([
+    ['a plan sent on tx', (tx) => tx],
+    [
+      'a plan sent on an executor that wraps tx',
+      (tx) => ({ query: (plan) => tx.query(plan), execute: (plan) => tx.execute(plan) }),
+    ],
+  ])('is not recorded in a transaction, for %s', async (_, executorOver) => {
+    const failure = new Error('refused');
+    const refusing = {
+      ...createMockDriver(),
+      beginTransaction: async () => ({
+        execute: () => ({ [Symbol.asyncIterator]: () => ({ next: () => fail(failure) }) }),
+        commit: async () => undefined,
+        rollback: async () => undefined,
+      }),
+    } as ReturnType<typeof createMockDriver>;
+    const filter = MongoFieldFilter.eq('email', 'a');
+    const command = new FindOneAndUpdateCommand('users', filter, { $set: { a: 1 } }, true);
+    const plan: MongoQueryPlan = { ...createPlan(), command };
+
+    await expect(
+      runtimeOver(refusing).transaction((tx) => executorOver(tx).query(plan).toArray()),
+    ).rejects.toBe(failure);
+
+    expect(isDriverErrorOf(failure, plan)).toBe(false);
   });
 
   it.each(['onRow', 'activityEnded'] as const)(

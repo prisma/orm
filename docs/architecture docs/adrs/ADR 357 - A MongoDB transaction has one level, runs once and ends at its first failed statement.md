@@ -144,7 +144,7 @@ Reads in a transaction use the primary, whatever the connection string says, bec
 
 `rollback()` never rejects, and does nothing after a commit attempt or an abort. The driver sends the abort first, and then closes the cursors of open row streams, for at most one second. (While the transaction goes on, a stream that is stopped early has no such limit, because the next request must wait for its cursor.) When no primary can be reached, the abort waits for one as long as the client's `serverSelectionTimeoutMS` says, 30 seconds by default, so a failed statement, `rollback()` and a call whose `fn` threw reject only after that. When an abort cannot be delivered, the server ends the transaction at its time limit, so `RUNTIME.TRANSACTION_ROLLBACK_FAILED` does not occur on MongoDB.
 
-`inTransaction()` is `false` on a runtime and `true` on `tx`. Code that is given either, such as the ORM, uses it to decide whether it can send a second statement after a failure, or has to open a transaction of its own.
+`inTransaction()` is `false` on a runtime and `true` on `tx`. Code that is given either uses it to decide whether it has to open a transaction of its own.
 
 ## Consequences
 

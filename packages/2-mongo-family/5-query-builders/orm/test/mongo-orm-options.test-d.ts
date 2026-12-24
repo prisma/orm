@@ -4,18 +4,13 @@ import type {
 } from '@internal/mongo-query-ast/execution';
 import { expectTypeOf, test } from 'vitest';
 import type { Contract } from '../../../1-foundation/mongo-contract/test/fixtures/orm-contract';
-import {
-  createMongoCollection,
-  type MongoEnumAccessors,
-  type MongoOrmRuntime,
-} from '../src/collection';
+import { createMongoCollection, type MongoEnumAccessors } from '../src/collection';
 import { mongoOrm } from '../src/mongo-orm';
 import { mongoRaw } from '../src/mongo-raw';
 
 declare const contract: Contract;
 declare const context: MongoExecutionContext<Contract>;
-declare const runtime: MongoOrmRuntime;
-declare const executor: MongoQueryExecutor;
+declare const runtime: MongoQueryExecutor;
 declare const enums: MongoEnumAccessors;
 
 test('mongoOrm() takes a context and a runtime, as the SQL orm() does', () => {
@@ -24,13 +19,6 @@ test('mongoOrm() takes a context and a runtime, as the SQL orm() does', () => {
   mongoOrm({ context, runtime, enums });
   // @ts-expect-error the option is named runtime, as in the SQL orm()
   mongoOrm({ context, executor: runtime });
-});
-
-test('mongoOrm() and createMongoCollection() refuse a runtime that does not say whether it is in a transaction', () => {
-  // @ts-expect-error inTransaction is missing
-  mongoOrm({ context, runtime: executor });
-  // @ts-expect-error inTransaction is missing
-  createMongoCollection({ context, runtime: executor }, 'User');
 });
 
 test('mongoOrm() and mongoRaw() take an execution context, not a contract', () => {

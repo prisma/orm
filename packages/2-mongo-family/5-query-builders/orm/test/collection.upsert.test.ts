@@ -38,7 +38,7 @@ function failingExecutor(...errors: unknown[]) {
   return { executor, plans };
 }
 
-function usersOver(executor: Parameters<typeof collectionContext>[1]) {
+function usersOver(executor: MongoQueryExecutor) {
   return createMongoCollection(collectionContext(contract, executor), 'User').where({
     email: 'a@b.c',
   });
@@ -76,16 +76,6 @@ describe('a second attempt of an upsert', () => {
       second,
     );
     expect(plans).toHaveLength(2);
-  });
-
-  it('gives the caller the first duplicate key in a transaction, after one attempt', async () => {
-    const first = duplicateKey('first');
-    const { executor, plans } = failingExecutor(first);
-    const inTransaction = { ...executor, inTransaction: () => true };
-    await expect(usersOver(inTransaction).upsert({ create, update: { name: 'Bob' } })).rejects.toBe(
-      first,
-    );
-    expect(plans).toHaveLength(1);
   });
 
   it.each([

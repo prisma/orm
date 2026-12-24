@@ -296,7 +296,7 @@ describe('mongoOrm', () => {
     ]);
     const orm = mongoOrm({
       context: contextOf(contract, fakeMutationDefaults()),
-      runtime: { ...executor, inTransaction: () => false },
+      runtime: executor,
     });
     await orm.User.create(input(userData));
     expect(unwrap(commandOf(plans, 'insertOne')['document'])).toMatchObject({ loginCount: 7 });

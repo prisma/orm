@@ -201,7 +201,7 @@ A transaction is an activity of kind `transaction`, as the record on activities 
 
 Outside a transaction, `upsert` sends its command a second time after a duplicate-key error. The client API project left it to us to let the error through inside one, and we do. A second attempt could not be sent, and its error would hide the real one. In a race with another writer MongoDB reports a write conflict here.
 
-What `mongoOrm` takes as its `runtime` gets a required member `inTransaction(): boolean`, the name SQL's activity handles use. It is required so that a wrapped `tx` cannot lose it unnoticed. It is not on `MongoQueryExecutor`, which prepared handles take and which has no use for it. Nested writes will need the same answer.
+The ORM sends again only after an error that the runtime recorded for that command, and the runtime records none in a transaction. So no second attempt is the default, also through an executor that wraps `tx`, and what `mongoOrm` takes does not change. We had first given its `runtime` a required member `inTransaction()`, before the upsert work had that record. It asked the same question twice and broke every executor of someone's own. Nested writes will need to know whether they are in a transaction, and also a way to open one; both can be added then as optional members.
 
 ### 10. Closing
 

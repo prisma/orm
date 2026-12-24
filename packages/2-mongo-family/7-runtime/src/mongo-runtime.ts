@@ -470,7 +470,7 @@ class MongoRuntimeImpl
         async function* (run: MongoStatementActivityRun): AsyncGenerator<Row, void, unknown> {
           const exec = await self.prepareOperation(plan, codecCtx, run);
           yield* self.#decodedRows<Row>(run, exec, codecCtx, () =>
-            exec.command.kind === 'findOneAndUpdate'
+            exec.command.kind === 'findOneAndUpdate' && route.scope === 'runtime'
               ? self.#recordingDriverErrors(route, exec, plan)
               : route.stream(exec),
           );
@@ -480,7 +480,7 @@ class MongoRuntimeImpl
     return new AsyncIterableResult(generator());
   }
 
-  /** The ORM's `upsert` sends its command again after a duplicate key, but only when the server refused that very command. */
+  /** The ORM's `upsert` sends its command again after a duplicate key, but only when this has recorded the error for that very command. Not used in a transaction, which the error has ended. */
   async *#recordingDriverErrors(
     route: StatementRoute,
     exec: MongoExecutionPlan,

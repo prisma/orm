@@ -1,7 +1,7 @@
 import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import {
   createMongoCollection,
-  type MongoOrmRuntime,
+  type MongoQueryExecutor,
   type MongoQueryPlan,
 } from '@internal/mongo-orm';
 import { createFieldAccessor } from '@internal/mongo-query-builder';
@@ -28,9 +28,9 @@ const pathFilter = createFieldAccessor() as unknown as (path: string) => {
   eq(value: string): never;
 };
 
-function recordingRuntime(): { runtime: MongoOrmRuntime; plans: MongoQueryPlan[] } {
+function recordingRuntime(): { runtime: MongoQueryExecutor; plans: MongoQueryPlan[] } {
   const plans: MongoQueryPlan[] = [];
-  const runtime: MongoOrmRuntime = {
+  const runtime: MongoQueryExecutor = {
     query: <Row>(plan: MongoQueryPlan<Row>) => {
       plans.push(plan);
       return new AsyncIterableResult((async function* () {})());
@@ -39,7 +39,6 @@ function recordingRuntime(): { runtime: MongoOrmRuntime; plans: MongoQueryPlan[]
       plans.push(plan);
       return { affectedRows: 1 };
     },
-    inTransaction: () => false,
   };
   return { runtime, plans };
 }

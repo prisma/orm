@@ -1,5 +1,5 @@
 import { AsyncIterableResult } from '@internal/framework-components/runtime';
-import { createMongoCollection, type MongoOrmRuntime, mongoOrm } from '@internal/mongo-orm';
+import { createMongoCollection, type MongoQueryExecutor, mongoOrm } from '@internal/mongo-orm';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import {
   defineContract,
@@ -51,7 +51,7 @@ const contract = defineContract({
 
 const { enums, context } = mongoStatic({ contract });
 
-const unreachableDatabase: MongoOrmRuntime = {
+const unreachableDatabase: MongoQueryExecutor = {
   query: () =>
     new AsyncIterableResult(
       (async function* () {
@@ -62,7 +62,6 @@ const unreachableDatabase: MongoOrmRuntime = {
   execute: async () => {
     throw new Error('no database');
   },
-  inTransaction: () => false,
 };
 
 const reading = {

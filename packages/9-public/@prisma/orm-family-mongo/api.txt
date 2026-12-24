@@ -1364,13 +1364,11 @@
 ./orm: interface MongoCollection, required method with<Self>(this: Self, fn: (collection: Self) => { readonly any: never; }): Self
 ./orm: interface MongoCollection<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>, ModelName extends string & keyof MongoModelsMap<TContract>, TIncludes extends MongoIncludeSpec<TContract, ModelName> = NoIncludes, TVariantValue extends string = never, TSelected extends string = never>
 ./orm: interface MongoCollectionContext, readonly required property context: MongoExecutionContext<TContract>
-./orm: interface MongoCollectionContext, readonly required property runtime: MongoOrmRuntime
+./orm: interface MongoCollectionContext, readonly required property runtime: MongoQueryExecutor
 ./orm: interface MongoCollectionContext<TContract extends MongoContract>
 ./orm: interface MongoOrmOptions, readonly required property context: MongoExecutionContext<TContract>
-./orm: interface MongoOrmOptions, readonly required property runtime: MongoOrmRuntime
+./orm: interface MongoOrmOptions, readonly required property runtime: MongoQueryExecutor
 ./orm: interface MongoOrmOptions<TContract extends MongoContract>
-./orm: interface MongoOrmRuntime extends MongoQueryExecutor
-./orm: interface MongoOrmRuntime, required method inTransaction(): boolean
 ./orm: interface MongoPreparable, readonly required property plan: MongoQueryPlan<Row>
 ./orm: interface MongoPreparable, required method consume(rows: AsyncIterableResult<Row>): Result
 ./orm: interface MongoPreparable<Row, Result>

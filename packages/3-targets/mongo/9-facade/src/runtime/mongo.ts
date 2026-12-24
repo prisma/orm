@@ -40,7 +40,7 @@ import {
 import { prepareMongoQuery } from './prepared-row-query';
 
 /**
- * A MongoDB client. The first statement or transaction connects it. `prepare` opens no connection, so a client with no binding can prepare; run the handle against `await db.runtime()`. Declarations are checked against the contract's codec types.
+ * A MongoDB client. The first statement or transaction connects it. `prepare` opens no connection, so a client with no binding can prepare; run the handle against `await db.runtime()`, or against `tx` in a transaction. Declarations are checked against the contract's codec types.
  */
 export interface MongoClient<
   TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>,
@@ -191,7 +191,7 @@ export default function mongo<
 
   const orm = mongoOrm<TContract>({
     context,
-    runtime: { query, execute, inTransaction: () => false },
+    runtime: { query, execute },
   });
 
   return {

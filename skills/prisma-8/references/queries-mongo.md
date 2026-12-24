@@ -308,7 +308,9 @@ await withRetries(() =>
 
 If other models refer to the posts, repeat the steps for them: delete the posts with `deleteAll()`, which returns them, then handle the documents that refer to their ids. A post then needs a counter too.
 
-This alone does not stop another client from adding a post at the same time: both transactions commit, and the post has no user. They conflict only if adding a post also changes the user. So add a counter to the user, and change it wherever the code gives a user a post, whether it creates the post or moves it from another user. Declare it required, `postCount Int`: MongoDB contracts have no `@default`, so pass `postCount: 0` when you create a user. Set it to 0 in existing users in the migration that adds it. `inc` counts from 0 when the field is absent, but fails on a stored `null`, and the validator refuses other updates of a user without the field:
+Prisma 8 carries out no `onUpdate` either, where Prisma 6 cascaded by default. When code changes a field that other documents refer to, update those documents in the same transaction. A relation that refers to `_id` needs nothing, because MongoDB does not let you change `_id`.
+
+This alone does not stop another client from adding a post at the same time: both transactions commit, and the post has no user. They conflict only if adding a post also changes the user. So add a counter to the user, and change it wherever the code gives a user a post, whether it creates the post or moves it from another user. Declare it required, `postCount Int`: MongoDB contracts have no `@default`, so pass `postCount: 0` when you create a user. The migration that adds it sets it to 0 in existing users. `inc` counts from 0 when the field is absent, but fails on a stored `null`, and the validator refuses other updates of a user without the field:
 
 ```typescript
 await withRetries(() =>
@@ -471,7 +473,7 @@ In an ORM read, a placeholder goes in `limit`, `offset`, a scalar field's value 
 - [ ] Checked each required value before the query, and wrote each optional filter inside `.with(...)`: `value !== undefined && …`, or `value && …` for text and dates where a blank means no filter.
 - [ ] Used `.where(all())` only where the code is meant to change every document.
 - [ ] Ran query-builder plans with `db.query(plan)`; used `db.execute(plan)` only for the count of an update or delete.
-- [ ] For a query run many times with different values, used `db.prepare(...)` and ran the handle against `await db.runtime()`.
+- [ ] For a query run many times with different values, used `db.prepare(...)` and ran the handle against `await db.runtime()`, or against `tx` in a transaction.
 - [ ] For aggregations, used `db.mql.from(...).group(...)` rather than a non-existent ORM `.aggregate(...)`.
 - [ ] In a transaction: every call goes through `tx`, each document that must exist is checked for `null`, and nothing in the callback reaches outside the database.
 - [ ] Did NOT confabulate `db.sql` or ORM `.aggregate(...)` — routed to *What Prisma 8 doesn't do yet* / `references/feedback.md` instead.

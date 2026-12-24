@@ -1,7 +1,7 @@
 import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import {
   createMongoCollection,
-  type MongoOrmRuntime,
+  type MongoQueryExecutor,
   type MongoQueryPlan,
 } from '@internal/mongo-orm';
 import { describe, expect, it } from 'vitest';
@@ -21,9 +21,9 @@ const contract = defineContract({}, ({ field, model, gen, type }) => ({
   },
 }));
 
-function recordingRuntime(): { runtime: MongoOrmRuntime; plans: MongoQueryPlan[] } {
+function recordingRuntime(): { runtime: MongoQueryExecutor; plans: MongoQueryPlan[] } {
   const plans: MongoQueryPlan[] = [];
-  const runtime: MongoOrmRuntime = {
+  const runtime: MongoQueryExecutor = {
     query: <Row>(plan: MongoQueryPlan<Row>) => {
       plans.push(plan);
       return new AsyncIterableResult(
@@ -36,7 +36,6 @@ function recordingRuntime(): { runtime: MongoOrmRuntime; plans: MongoQueryPlan[]
       plans.push(plan);
       return { affectedRows: 1 };
     },
-    inTransaction: () => false,
   };
   return { runtime, plans };
 }
