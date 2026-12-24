@@ -307,7 +307,7 @@ function repeatedFieldOpsFix(
     operators.every((operator) => operator === adder),
   );
   if (method === 'upsert') {
-    const updateThenCreate = `Update the document first, with findOneAndUpdate of the query builder (db.query). Only if it returned none, call create() with the values of create and of where. ${guide} differences from the ORM.`;
+    const updateThenCreate = `Update the document first, with findOneAndUpdate of the query builder (db.query). Only if it returned none, call create() with the values of create and of where. Without a unique index on the fields of where, two callers at once can each create a document. ${guide} differences from the ORM.`;
     return addsItems
       ? updateThenCreate
       : `${combine}. If the operations cannot be combined, replace the upsert. ${updateThenCreate}`;
