@@ -15,7 +15,7 @@
 
 This is a one-safe-path case: another order breaks the app or loses values.
 
-**Does anyone use the app?** The project alone can't show that nobody does, because a host's dashboard can hold the deploy command and the database address. If the user says that nobody uses it yet, or has just created the project with you, one deploy is enough, and copying values is simplest as two migrations: one that fills, and a later one that drops. Otherwise assume people do.
+**Does anyone use the app?** The project alone can't show that nobody does, because a host's dashboard can hold the deploy command and the database address. If the user says that nobody uses it yet, or has just created the project with you, one deploy is enough, and copying values is simplest as two migrations: one that fills, and a later one that drops. If the database holds records, go through *Before deploy 3* before the drop. Otherwise assume people do.
 
 **Where does the deploy go?** Read its `db migrate` command, or Composer's `targetRef`.
 
@@ -35,12 +35,10 @@ To replace a field, or change its type or meaning, add a new field beside it. **
 | --- | --- | --- |
 | 1 | Adds `shippingAddress` as optional | Reads `address`. On every create, and whenever `address` changes, computes `shippingAddress` from it by the same rules as deploy 2's fill, never as NULL if deploy 2 makes it required |
 | 2 | Fills `shippingAddress` from `address`, makes it required if it should be, and makes `address` optional, so that deploy 3's version can create rows without it | Reads `shippingAddress`, and people can edit it. Still writes `address` for deploy 1's version: the closest value it can hold, and never NULL if it was required |
-| 3 | None. Take `address` out of the contract: only then does no query name the column, `create` and `update` included. Plan the migration that drops it and commit it, but leave the deploy's ref where it is | Neither writes nor reads `address` |
-| 4 | **First count what the drop would lose, and ask the user.** Then point the ref at the migration from deploy 3 | No change |
+| 3 | None. **First settle whether the old values may go** (*Before deploy 3*). Take `address` out of the contract: only then does no query name the column, `create` and `update` included. Plan the migration that drops it and commit it, but leave the deploy's ref where it is | Neither writes nor reads `address` |
+| 4 | Point the ref at the migration from deploy 3 | No change |
 
 Each deploy starts when the one before has replaced every instance of the old version, in each environment separately. Bring a deploy to production before the next one reaches staging: after all four on staging, `migration ref set production staging` would run them on production at once.
-
-**Before deploy 3, check that every environment's database may drop a column:** `prisma migration status --db <url>`, or `prisma migration ref policy show <ref>`. One with `data-loss-forbidden` refuses the drop, and every later migration with it. Then stop after deploy 2: keep `address` in the contract as optional, stop writing it in the next deploy, and tell the user that the column stays. Don't suggest changing the policy: whoever set it chose to keep the data.
 
 ### Deploy 2: the fill
 
@@ -67,20 +65,24 @@ If people could already edit the new field, fill only the empty rows, and tell t
 
 Run deploy 2 when few people are writing to the table. A request that updates a row being filled can deadlock with the migration, and Postgres then stops one of the two. A stopped migration changes nothing: deploy again.
 
-### Before deploy 4: count, then ask
+### Before deploy 3: may the old values go?
 
-Run this on the live database, or give it to the user to run: `SELECT count(*) FROM "Order" WHERE "address" IS NOT NULL AND "shippingAddress" IS NULL`. When several fields replace one, count the rows where any of them is empty. Such a row was missed by the fill, didn't convert, or was cleared since. Look at the rows.
+For every environment's database, in this order:
 
-Then tell the user, in their words, which old values will be deleted for good and what holds them now, show them any row you can't explain, and wait for a yes. Ask even when the count is zero: a conversion can lose part of a value, and the count doesn't show it.
+1. **Does its policy allow the drop?** `prisma migration status --db <url>` or `prisma migration ref policy show <ref>` shows it. A database with `data-loss-forbidden` refuses the drop, and every later migration with it. Don't suggest changing the policy: whoever set it chose to keep the data.
+2. **What would be lost?** Run this on the live database, or give it to the user to run: `SELECT count(*) FROM "Order" WHERE "address" IS NOT NULL AND "shippingAddress" IS NULL`. When several fields replace one, count the rows where any of them is empty; when none does, the rows where the old field isn't NULL. Look at the rows: each was missed by the fill, didn't convert, or was cleared since.
+3. **Does the user agree?** Tell them, in their words, which old values will be deleted for good and what holds them now, show them any row you can't explain, and wait for a yes. Ask even when the count is zero: a conversion can lose part of a value, and the count doesn't show it.
+
+If the policy forbids it or the user says no, stop after deploy 2: keep `address` in the contract as optional, stop writing it in the next deploy, and tell the user that the column stays.
 
 ### Rolling back
 
-Go back one version only, because each migration is safe only for the version just before it, and after deploy 4 not to a version that has the old field. Put back the app's code and contract, but keep `migrations/` as it is, refs included: the database doesn't go back, and with the old ref `db migrate` refuses (`MIGRATION.PATH_UNREACHABLE`). Don't follow its advice to plan a reverse migration, which would drop data.
+Go back one version only, because each migration is safe only for the version just before it, and after deploy 4 not to a version that has the old field. Put back the app's code and contract, but keep `migrations/` as it is, refs included: the database doesn't go back, and with the old ref `db migrate` refuses (`MIGRATION.PATH_UNREACHABLE`). Don't follow its advice to plan a reverse migration, which would drop data. If deploy 1's version comes back, count again: it can store an old value that doesn't convert.
 
 ### Other cases
 
 - **To keep the old field's name**, as after a type change, rename the new field with `@map`, but only after deploy 4.
-- **Between deploys 3 and 4**, one `CONTRACT.SIGNATURE_MISMATCH` warning per client is expected. Don't `db sign`: it would record the drop as done, and the column would stay. Don't run `db migrate` without `--to <ref>`: it would run the drop. Plan the next change with `--from` the migration that drops the column. Its deploy runs the drop too, so count and ask first.
+- **Between deploys 3 and 4**, one `CONTRACT.SIGNATURE_MISMATCH` warning per client is expected. Don't `db sign`: it would record the drop as done, and the column would stay. Don't run `db migrate` without `--to <ref>`: it would run the drop. Plan the next change with `--from` the migration that drops the column.
 - **Fewer steps for less.** Removing a field is deploys 3 and 4, after one that makes it optional if it is required and has no `@default`. Making a field required, or adding a required one, is deploys 1 and 2 without the old field.
 - **SQLite and MySQL:** the condition is `"shippingAddress" IS NOT "address"` on SQLite and ``NOT (`shippingAddress` <=> `address`)`` on MySQL. On MySQL, and on SQLite when deploy 2 changes no field, the fill is a `rawSql` step (`references/migrations.md` § *Rows in a `rawSql` step (SQLite and MySQL)*). On MySQL `migration plan` can't make a column optional, so write deploy 2 with `migration new`.
 
@@ -89,7 +91,7 @@ Go back one version only, because each migration is safe only for the version ju
 Deploys 1 and 2 are as in the table, with no ref to move. A fill that changes no field needs a deploy to a ref: without `--to`, `db migrate` skips it.
 
 - **Deploy 3** would run the drop if `address` left the contract. Keep it there, stop reading and writing it, and give every query that reads or returns an `Order` a `.select(...)` without it. Two calls read every column anyway, so leave them out: `.distinct(...)` on `Order`, and connecting or creating an `Order` through another model's relation callback (set the foreign key instead).
-- **Deploy 4:** count and ask, then take `address` out of the contract and plan the drop.
+- **Deploy 4:** take `address` out of the contract and plan the drop.
 - **Rolling back:** skip the deploy's migrate step.
 
 ## What Prisma 8 doesn't do yet
@@ -99,4 +101,4 @@ Deploys 1 and 2 are as in the table, with no ref to move. A fill that changes no
 ## Checklist
 
 - [ ] Each migration works for the version that is running, and each deploy waits for the one before.
-- [ ] Before a migration drops a replaced field: every database allows data loss, the fill ran, the count of old values without a new one is explained, and the user said yes to deleting the old values.
+- [ ] Before a field leaves the contract: every database allows the drop, the count of values it would lose is explained, and the user said yes to deleting them.
