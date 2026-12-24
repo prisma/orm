@@ -229,7 +229,7 @@ You avoid both by giving every new name a prefix of your own. It matters for que
 | A function, an operation or a method | `acmeDistance` |
 | A type or a helper | a namespace of your own, as in `acme.Money` |
 
-An index type is named after the database's access method, such as `hnsw`, so it can't have a prefix. The promise covers it without one. Leave the names you have already published as they are: they work, and renaming a kind of storage entry changes every contract that uses it. Only a kind that a release has made built in has to be renamed.
+An index type is named after the database's access method, such as `hnsw`, so it can't have a prefix. The promise covers it without one. Leave the names you have already published as they are: they work, and renaming a kind of storage entry changes every contract that uses it. Rename one only when a release takes it, in one of the two cases above.
 
 Version your own package as you see fit. We recommend taking the major and minor of the first Prisma release it works with, and using the same level suffixes. [ADR 330](../architecture%20docs/adrs/ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md#packages-maintained-outside-this-repository) has the full convention, and the [extension-upgrade reference](../../skills/prisma-8/references/upgrade-extension.md) has the steps.
 
