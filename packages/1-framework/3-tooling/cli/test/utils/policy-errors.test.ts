@@ -116,8 +116,15 @@ describe('errorChangePolicyForbids', () => {
       severity: 'error',
       summary: "This database's change policy permits only db update",
       why: 'The database records change: reconcile, so db migrate may not move it.',
-      fix: `Reconcile the database: ${reconcile}`,
-      nextActions: [{ kind: 'run-command', label: 'Reconcile the database', command: reconcile }],
+      fix: `Reconcile the database. db update drops what the target contract does not have, which may be another branch's work: ${reconcile}`,
+      nextActions: [
+        {
+          kind: 'run-command',
+          label:
+            "Reconcile the database. db update drops what the target contract does not have, which may be another branch's work",
+          command: reconcile,
+        },
+      ],
       meta: { spaceId: 'app', command: 'db migrate', change: ['reconcile'] },
     });
   });
@@ -167,8 +174,15 @@ describe('errorChangePolicyForbids', () => {
       severity: 'error',
       summary: 'production declares a change policy that permits only db update',
       why: 'production declares change: reconcile, so db migrate may not move it.',
-      fix: `Reconcile the database: ${reconcile}`,
-      nextActions: [{ kind: 'run-command', label: 'Reconcile the database', command: reconcile }],
+      fix: `Reconcile the database. db update drops what the target contract does not have, which may be another branch's work: ${reconcile}`,
+      nextActions: [
+        {
+          kind: 'run-command',
+          label:
+            "Reconcile the database. db update drops what the target contract does not have, which may be another branch's work",
+          command: reconcile,
+        },
+      ],
       meta: { spaceId: 'app', command: 'db migrate', change: ['reconcile'] },
     });
   });
@@ -196,8 +210,15 @@ describe('errorChangePolicyForbids', () => {
       ).toMatchObject({
         summary: "This database's change policy permits only db update",
         why: 'The database records change: reconcile, so db migrate may not move it.',
-        fix: `Reconcile the database: ${reconcile}`,
-        nextActions: [{ kind: 'run-command', label: 'Reconcile the database', command: reconcile }],
+        fix: `Reconcile the database. db update drops what the target contract does not have, which may be another branch's work: ${reconcile}`,
+        nextActions: [
+          {
+            kind: 'run-command',
+            label:
+              "Reconcile the database. db update drops what the target contract does not have, which may be another branch's work",
+            command: reconcile,
+          },
+        ],
       });
     },
   );

@@ -2,6 +2,7 @@ import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { describe, expect, it } from 'vitest';
 import {
   hasMigrationPath,
+  hasPassed,
   migrationsToTarget,
 } from '../../src/control-api/operations/graph-queries';
 import { buildGraph, entry } from '../utils/graph-helpers';
@@ -18,6 +19,61 @@ describe('hasMigrationPath', () => {
 
   it('reports false when no path exists', () => {
     expect(hasMigrationPath(graph, HASH_B, HASH_A)).toBe(false);
+  });
+});
+
+describe('hasPassed', () => {
+  const HASH_C = 'c'.repeat(64);
+  const HASH_D = 'd'.repeat(64);
+  const initial = entry(EMPTY_CONTRACT_HASH, HASH_A, 'm1');
+  const aToB = entry(HASH_A, HASH_B, 'm2');
+  const aToC = entry(HASH_A, HASH_C, 'm3');
+  const bToA = entry(HASH_B, HASH_A, 'm4');
+  const bToD = entry(HASH_B, HASH_D, 'm5');
+  const cToD = entry(HASH_C, HASH_D, 'm6');
+  const split = [aToB, aToC];
+
+  it.each([
+    {
+      when: 'migrations lead only from the target to it',
+      at: HASH_B,
+      target: HASH_A,
+      history: split,
+      passed: true,
+    },
+    { when: 'the target is ahead', at: HASH_A, target: HASH_B, history: split, passed: false },
+    { when: 'it is at the target', at: HASH_A, target: HASH_A, history: split, passed: false },
+    { when: 'two branches split them', at: HASH_B, target: HASH_C, history: split, passed: false },
+    {
+      when: 'the branches join again at it',
+      at: HASH_D,
+      target: HASH_B,
+      history: [...split, bToD, cToD],
+      passed: true,
+    },
+    {
+      when: 'the target is the empty contract',
+      at: HASH_B,
+      target: EMPTY_CONTRACT_HASH,
+      history: split,
+      passed: false,
+    },
+    {
+      when: 'a rollback leads back',
+      at: HASH_B,
+      target: HASH_A,
+      history: [...split, bToA],
+      passed: false,
+    },
+    {
+      when: 'it left the target by a rollback and then took another branch',
+      at: HASH_C,
+      target: HASH_B,
+      history: [...split, bToA],
+      passed: true,
+    },
+  ])('is $passed for a database when $when', ({ at, target, history, passed }) => {
+    expect(hasPassed(buildGraph([initial, ...history]), at, target)).toBe(passed);
   });
 });
 

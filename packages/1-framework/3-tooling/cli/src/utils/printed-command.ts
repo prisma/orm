@@ -37,6 +37,18 @@ export interface CliInvocation {
   readonly refToAdvance?: string;
 }
 
+/** What to do with refs after planning, for a run that named none; {@link refSetToNewMigration} is its command. */
+export const MOVE_THE_DEPLOYED_REF =
+  'Leave refs that deploy elsewhere: each moves when you release to its environment. If a ref, such as `production`, deploys to this database, point it at the new migration';
+
+/** The `migration ref set` that points `ref`, or one the user fills in, at a migration the user has yet to plan. */
+export function refSetToNewMigration(invocation: CliInvocation, ref?: string): string {
+  return cliCommand(invocation, 'migration ref set', [
+    ref === undefined ? '<ref>' : shellQuoted(ref),
+    '<new migration>',
+  ]);
+}
+
 /** The invocation of a command run with `ctx`, given `--db` when `db` is defined. */
 export function cliInvocation(
   ctx: {

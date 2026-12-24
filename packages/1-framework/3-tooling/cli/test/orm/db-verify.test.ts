@@ -382,7 +382,7 @@ describe('db verify', () => {
           {
             kind: 'user-choice',
             label:
-              "If this contract is the one the database should be at, no migration leads to it, and the database's change policy permits reconcile, change the database to it with `prisma-test db update`.",
+              "If this contract is the one the database should be at, no migration leads to it, and the database's change policy permits reconcile, change the database to it with `prisma-test db update`. It drops what this contract does not have, which may be another branch's work; `prisma-test migration status` shows whether this checkout lacks a migration.",
           },
           {
             kind: 'user-choice',
@@ -648,7 +648,8 @@ describe('db verify', () => {
       expect(diagnosticsOf(run)[0]?.nextActions).toEqual([
         {
           kind: 'run-command',
-          label: 'Change the database to match the contract, then verify again',
+          label:
+            "Change the database to match the contract, then verify again. db update drops what this contract does not have, which may be another branch's work",
           command: 'prisma-test db update',
         },
         {
@@ -690,7 +691,8 @@ describe('db verify', () => {
         expect(diagnosticsOf(run)[0]?.nextActions).toEqual([
           {
             kind: 'run-command',
-            label: 'Change the database to match the contract, then verify again',
+            label:
+              "Change the database to match the contract, then verify again. db update drops what this contract does not have, which may be another branch's work",
             command: 'prisma-test db update',
           },
           {

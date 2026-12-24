@@ -25,6 +25,15 @@ export function editFileAction(label: string): NextAction {
   return { kind: 'edit-file', label };
 }
 
+/** Next actions as the text of an error's `fix`: each command on its own line below its label. */
+export function actionsAsText(actions: readonly NextAction[]): string {
+  return actions
+    .flatMap((action) =>
+      action.kind === 'run-command' ? [`${action.label}:`, `  ${action.command}`] : [action.label],
+    )
+    .join('\n');
+}
+
 export interface MigrationPackagePlace {
   readonly spaceId: string;
   readonly packageDir: string;

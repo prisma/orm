@@ -33,7 +33,7 @@ function migrationTo(ctx: JourneyContext, dirName: string): string {
 withTempDir(({ createTempDir }) => {
   describe('database policies (PostgreSQL only)', () => {
     it(
-      'gives only the migrations recovery for a signature outside the graph on a migrations-only database',
+      'leads to the branch, and gives only the migrations recovery last, for a migrations-only database with a migration this checkout lacks',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const ctx = setupJourney({ connectionString, createTempDir });
@@ -71,15 +71,30 @@ withTempDir(({ createTempDir }) => {
           const drift = await runMigrate(ctx, ['--json']);
           const status = await runMigrationStatus(ctx, ['--json']);
 
-          const recovery = `This database's change policy permits only migrations. Author migrations that bring it back onto the graph: one from ${initialHash} to its current contract, then one from there to ${targetHash}. Commit them and deploy again.`;
+          const recovery = `Only if ${deleted} was planned again under another name, or deleted on purpose: this database's change policy permits only migrations. Author migrations that bring it back onto the graph: one from ${initialHash} to its current contract, then one from there to ${targetHash}. Commit them and deploy again.`;
           expect(errorOf(drift)).toEqual({
             code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
             severity: 'error',
             docsUrl:
               'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.SIGNATURE_NOT_IN_GRAPH',
-            summary: 'The database is at a contract that is not in the migration graph',
-            why: `The database's contract signature names ${signatureHash}, which no migration in migrations/app starts or ends at. After ${initialHash}, the last graph contract it reached, it applied ${deleted}, which is no longer on disk.`,
-            nextActions: [{ kind: 'user-choice', label: recovery }],
+            summary: 'The database has a migration that this checkout does not have',
+            why: `The database applied ${deleted}, which is not in this checkout. It is usually from another branch that was deployed and is not merged here. Its contract signature names ${signatureHash}, which no migration in migrations/app starts or ends at. The last contract it reached that is in the migration graph here is ${initialHash}.`,
+            nextActions: [
+              { kind: 'run-command', label: 'Fetch every branch', command: 'git fetch --all' },
+              {
+                kind: 'run-command',
+                label:
+                  'Find the branch that has it (if git finds nothing, ask whoever deployed it)',
+                command: `git log --all --source --oneline -- migrations/app/${deleted}`,
+              },
+              { kind: 'user-choice', label: expect.stringContaining("Keep both sides' changes") },
+              {
+                kind: 'run-command',
+                label: expect.stringContaining('copy your data changes into its migration.ts'),
+                command: `prisma-test migration plan --from ${deleted} --name <name>`,
+              },
+              { kind: 'user-choice', label: recovery },
+            ],
             meta: {
               spaceId: 'app',
               signature: { storageHash: signatureHash },
@@ -144,8 +159,18 @@ withTempDir(({ createTempDir }) => {
             controlApi: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
           });
           expect(errorOf(throughCli)['nextActions']).toMatchObject([
-            { command: expect.stringMatching(/ db update --to production --dry-run($| )/) },
-            { command: expect.stringMatching(/ db update --to production($| )/) },
+            { command: 'git fetch --all' },
+            { command: expect.stringMatching(/^git log /) },
+            { label: expect.stringContaining("Keep both sides' changes") },
+            {
+              label: expect.stringContaining('migration ref set production <new migration>'),
+              command: expect.stringMatching(/ migration plan --from /),
+            },
+            {
+              label: expect.stringContaining(
+                'production declares that its database changes only through migrations. Author migrations',
+              ),
+            },
           ]);
         });
       },

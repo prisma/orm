@@ -44,7 +44,7 @@ const writeAsStored = (retry: string) => ({
 });
 const dbUpdate = (verb: string, command = '{bin} db update') => ({
   kind: 'run-command',
-  label: `Change the database to match the contract, then ${verb} again`,
+  label: `Change the database to match the contract, then ${verb} again. db update drops what this contract does not have, which may be another branch's work`,
   command,
 });
 const describeOtherIssues = (retry: string) => ({
@@ -263,7 +263,8 @@ describe('schemaDriftNextActions', () => {
       })[0],
     ).toEqual({
       kind: 'run-command',
-      label: 'Change the database to match the contract, then verify again',
+      label:
+        "Change the database to match the contract, then verify again. db update drops what this contract does not have, which may be another branch's work",
       command: '{bin} db update --to "production" --db <url>',
     });
   });

@@ -1,5 +1,6 @@
-import { readdirSync, readFileSync, rmSync } from 'node:fs';
+import { readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { writeRef } from '@internal/migration-tools/refs';
 import { timeouts, withDevDatabase } from '@repo/test-utils';
 import stripAnsi from 'strip-ansi';
 import { describe, expect, it } from 'vitest';
@@ -14,7 +15,10 @@ import {
   runDbUpdate,
   runMigrate,
   runOnEngine,
+  runRef,
+  selfEmitMigration,
   setupJourney,
+  sql,
   swapContract,
 } from './utils/journey-test-helpers';
 
@@ -125,6 +129,32 @@ async function incidentDatabase(ctx: JourneyContext): Promise<Incident> {
   return { initialHash, deleted, signatureHash, targetHash };
 }
 
+const AUTHOR_MIGRATIONS = (migration: string, from: string, target: string) =>
+  `Only if ${migration} was planned again under another name, or deleted on purpose: this database has been changed by migrations. Unless its history does not need to be kept, as for a preview database, author migrations that bring it back onto the graph: one from ${from} to its current contract, then one from there to ${target}. Commit them and deploy again.`;
+
+const NOT_ON_A_BRANCH = (migration: string) =>
+  `Only if ${migration} was planned again under another name, or deleted on purpose: db update moves the database to the target, and drops everything the target contract does not have, with its rows. Preview the changes`;
+
+/** Adds a data change to a planned migration's `migration.ts` by hand, and runs that file. */
+async function addDataChange(
+  ctx: JourneyContext,
+  dirName: string,
+  statement: string,
+): Promise<void> {
+  const migrationTs = join(appMigrationsDir(ctx), dirName, 'migration.ts');
+  const scaffold = readFileSync(migrationTs, 'utf-8').replace(
+    /import \{ ([^}]*) \} from '([^']+\/migration)';/,
+    "import { $1, rawSql } from '$2';",
+  );
+  expect(scaffold).toContain(', rawSql }');
+  const end = scaffold.lastIndexOf('    ];');
+  expect(end).toBeGreaterThan(0);
+  const operation = `      rawSql({ id: 'data.own', label: 'Own data change', operationClass: 'data', target: { id: 'postgres' }, precheck: [], execute: [{ description: 'own', sql: ${JSON.stringify(statement)} }], postcheck: [] }),\n`;
+  writeFileSync(migrationTs, `${scaffold.slice(0, end)}${operation}${scaffold.slice(end)}`);
+  const emitted = await selfEmitMigration(ctx, ['--dir', join(appMigrationsDir(ctx), dirName)]);
+  expect(emitted.exitCode, emitted.stderr).toBe(0);
+}
+
 /** The `db update` arguments of a printed next action, after `<bin> db update`. */
 function printedDbUpdateArgs(error: MigrateErrorJson, label: string): readonly string[] {
   const command = error.nextActions?.find((action) => action.label === label)?.command;
@@ -155,6 +185,7 @@ withTempDir(({ createTempDir }) => {
             expect(firstApply.exitCode).toBe(0);
             const firstJson = parseJsonOutput<{ signature: { storageHash: string } }>(firstApply);
             const staleSignature = firstJson.signature.storageHash;
+            const missing = getLatestMigrationDir(ctx)!;
 
             removeAppMigrationBundles(ctx);
             swapContract(ctx, 'contract-additive');
@@ -169,11 +200,13 @@ withTempDir(({ createTempDir }) => {
             expect(err.code).toBe('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
             expect(err.meta).toMatchObject({
               signature: { storageHash: staleSignature },
-              missingMigrations: [],
+              missingMigrations: [missing],
             });
             expect(err.meta?.lastGraphHash).toBeUndefined();
-            expect(remediation(err)).toMatch(/db update/);
-            expect(remediation(err)).not.toMatch(/ref set db/);
+            expect(remediation(err)).toMatch(
+              /has been changed by migrations\. Unless .* author migrations/,
+            );
+            expect(remediation(err)).not.toMatch(/db update|ref set db/);
           });
         });
       },
@@ -195,20 +228,23 @@ withTempDir(({ createTempDir }) => {
               severity: 'error',
               docsUrl:
                 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.SIGNATURE_NOT_IN_GRAPH',
-              summary: 'The database is at a contract that is not in the migration graph',
-              why: `The database's contract signature names ${signatureHash}, which no migration in migrations/app starts or ends at. After ${initialHash}, the last graph contract it reached, it applied ${deleted}, which is no longer on disk.`,
+              summary: 'The database has a migration that this checkout does not have',
+              why: `The database applied ${deleted}, which is not in this checkout. It is usually from another branch that was deployed and is not merged here. Its contract signature names ${signatureHash}, which no migration in migrations/app starts or ends at. The last contract it reached that is in the migration graph here is ${initialHash}.`,
               nextActions: [
+                { kind: 'run-command', label: 'Fetch every branch', command: 'git fetch --all' },
                 {
                   kind: 'run-command',
                   label:
-                    'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes',
-                  command: `prisma-test db update --to ${targetHash} --dry-run`,
+                    'Find the branch that has it (if git finds nothing, ask whoever deployed it)',
+                  command: `git log --all --source --oneline -- migrations/app/${deleted}`,
                 },
+                { kind: 'user-choice', label: expect.stringContaining("Keep both sides' changes") },
                 {
                   kind: 'run-command',
-                  label: 'Reconcile the database',
-                  command: `prisma-test db update --to ${targetHash}`,
+                  label: expect.stringContaining('copy your data changes into its migration.ts'),
+                  command: `prisma-test migration plan --from ${deleted} --name <name>`,
                 },
+                { kind: 'user-choice', label: AUTHOR_MIGRATIONS(deleted, initialHash, targetHash) },
               ],
               meta: {
                 spaceId: 'app',
@@ -226,18 +262,26 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'prints that db update moves the database without a reset, and asks before losing data unless the database permits it',
+      'prints the git commands that find the branch first, and authored migrations last, for a database changed by migrations',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withJourney(createTempDir, connectionString, async (ctx) => {
-            const { targetHash } = await incidentDatabase(ctx);
+            const { deleted, initialHash, targetHash } = await incidentDatabase(ctx);
 
             const drift = await runMigrate(ctx, []);
 
             expect(drift.exitCode).toBe(2);
-            expect(stripAnsi(`${drift.stdout}\n${drift.stderr}`).split('\n')).toContain(
-              `→ db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes: prisma-test db update --to ${targetHash} --dry-run`,
+            const actions = stripAnsi(`${drift.stdout}\n${drift.stderr}`)
+              .split('\n')
+              .filter((line) => line.startsWith('→ '));
+            expect(actions).toHaveLength(5);
+            expect(actions[0]).toBe('→ Fetch every branch: git fetch --all');
+            expect(actions[1]).toMatch(
+              new RegExp(
+                `^→ Find the branch that has it .*: git log .* migrations/app/${deleted}$`,
+              ),
             );
+            expect(actions[4]).toBe(`→ ${AUTHOR_MIGRATIONS(deleted, initialHash, targetHash)}`);
           });
         });
       },
@@ -245,26 +289,28 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'brings the incident database to the target with the db update the error prints',
+      'brings the incident database to the target with the db update the error previews when the ref permits it, run without --dry-run',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withJourney(createTempDir, connectionString, async (ctx) => {
-            const { targetHash } = await incidentDatabase(ctx);
-            const refused = parseJsonOutput<MigrateErrorJson>(await runMigrate(ctx, ['--json']));
+            const { deleted, targetHash } = await incidentDatabase(ctx);
+            await writeRef(join(appMigrationsDir(ctx), 'refs'), 'staging', {
+              hash: targetHash,
+              invariants: [],
+              policies: { change: ['migrate', 'reconcile'] },
+            });
+            const refused = parseJsonOutput<MigrateErrorJson>(
+              await runMigrate(ctx, ['--to', 'staging', '--json']),
+            );
             expect(refused.code).toBe('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
 
-            const preview = await runDbUpdate(ctx, [
-              ...printedDbUpdateArgs(
-                refused,
-                'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes',
-              ),
-              '--json',
-            ]);
+            const previewArgs = printedDbUpdateArgs(refused, NOT_ON_A_BRANCH(deleted));
+            const preview = await runDbUpdate(ctx, [...previewArgs, '--json']);
             expect(preview.exitCode).toBe(0);
             expect(preview.stdout).toContain('User.name');
 
             const reconciled = await runDbUpdate(ctx, [
-              ...printedDbUpdateArgs(refused, 'Reconcile the database'),
+              ...previewArgs.filter((arg) => arg !== '--dry-run'),
               '--delete',
               'User.name',
             ]);
@@ -276,6 +322,142 @@ withTempDir(({ createTempDir }) => {
               parseJsonOutput<{ signature: { storageHash: string } }>(migrated).signature
                 .storageHash,
             ).toBe(targetHash);
+          });
+        });
+      },
+      timeouts.spinUpPpgDev,
+    );
+
+    it(
+      'keeps the rows of a branch deployed first when its migration is brought back and the printed plan is followed',
+      async () => {
+        await withDevDatabase(async ({ connectionString }) => {
+          await withJourney(createTempDir, connectionString, async (ctx) => {
+            const deploy = ['--to', 'production', '--no-advance-ref'];
+            const planTo = async (
+              contract: Parameters<typeof swapContract>[1],
+              args: readonly string[],
+            ) => {
+              swapContract(ctx, contract);
+              expect((await runContractEmit(ctx)).exitCode).toBe(0);
+              const plan = await planMigrationAndSelfEmit(ctx, args);
+              expect(plan.exitCode, plan.stderr).toBe(0);
+              const planned = getLatestMigrationDir(ctx)!;
+              expect((await runRef(ctx, ['set', 'production', planned])).exitCode).toBe(0);
+              return planned;
+            };
+            const initial = await planTo('contract-base', ['--name', 'initial']);
+            expect((await runMigrate(ctx, deploy)).exitCode).toBe(0);
+
+            const theirs = await planTo('contract-phone', ['--from', initial, '--name', 'a-phone']);
+            expect((await runMigrate(ctx, deploy)).exitCode).toBe(0);
+            await sql(
+              connectionString,
+              `insert into "user" (id, email, phone) values (1, 'ada@example.com', '555')`,
+            );
+
+            const theirDir = join(appMigrationsDir(ctx), theirs);
+            const otherBranch = join(ctx.testDir, 'other-branch');
+            renameSync(theirDir, otherBranch);
+            await planTo('contract-bio', ['--from', initial, '--name', 'b-bio']);
+            const refused = parseJsonOutput<MigrateErrorJson>(
+              await runMigrate(ctx, [...deploy, '--json']),
+            );
+            expect(refused.code).toBe('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
+            expect(refused.meta?.missingMigrations).toEqual([theirs]);
+
+            renameSync(otherBranch, theirDir);
+            swapContract(ctx, 'contract-phone-bio');
+            expect((await runContractEmit(ctx)).exitCode).toBe(0);
+            const unreachable = parseJsonOutput<MigrateErrorJson>(
+              await runMigrate(ctx, [...deploy, '--json']),
+            );
+            expect(unreachable.code).toBe('MIGRATION.PATH_UNREACHABLE');
+            expect(unreachable.why).toContain('each have migrations the other lacks');
+            const printedPlan = unreachable.nextActions?.[1]?.command ?? '';
+            expect(printedPlan).toMatch(/^prisma-test migration plan --from \S+ --name <name>$/);
+
+            await planTo('contract-phone-bio', [
+              ...printedPlan.replace('<name>', 'c-bio-again').split(' ').slice(3),
+            ]);
+            const deployed = await runMigrate(ctx, deploy);
+            expect(deployed.exitCode, deployed.stderr).toBe(0);
+            expect((await sql(connectionString, 'select * from "user"')).rows).toEqual([
+              { id: 1, email: 'ada@example.com', phone: '555', bio: null },
+            ]);
+          });
+        });
+      },
+      timeouts.spinUpPpgDev,
+    );
+
+    it.each([
+      { ref: "the user's own migration", leaveRefAt: 'own' },
+      { ref: "the other branch's contract", leaveRefAt: 'theirs' },
+      { ref: 'the contract before both branches', leaveRefAt: 'common' },
+    ] as const)(
+      'keeps the other branch and runs the data change of the user when the printed steps are followed and the merge leaves the ref at $ref',
+      async ({ leaveRefAt }) => {
+        await withDevDatabase(async ({ connectionString }) => {
+          await withJourney(createTempDir, connectionString, async (ctx) => {
+            const setRef = async (to: string) =>
+              expect((await runRef(ctx, ['set', 'production', to])).exitCode).toBe(0);
+            const emit = async (contract: Parameters<typeof swapContract>[1]) => {
+              swapContract(ctx, contract);
+              expect((await runContractEmit(ctx)).exitCode).toBe(0);
+            };
+            const plan = async (args: readonly string[]) => {
+              const planned = await planMigrationAndSelfEmit(ctx, args);
+              expect(planned.exitCode, planned.stderr).toBe(0);
+              return getLatestMigrationDir(ctx)!;
+            };
+            const deploy = ['--to', 'production', '--no-advance-ref'];
+
+            await emit('contract-base');
+            const initial = await plan(['--name', 'initial']);
+            await setRef(initial);
+            expect((await runMigrate(ctx, deploy)).exitCode).toBe(0);
+
+            await emit('contract-phone');
+            const theirs = await plan(['--from', initial, '--name', 'a-phone']);
+            expect((await runMigrate(ctx, ['--no-advance-ref'])).exitCode).toBe(0);
+            await sql(
+              connectionString,
+              `insert into "user" (id, email, phone) values (1, 'ada@example.com', '555')`,
+            );
+            const theirDir = join(appMigrationsDir(ctx), theirs);
+            const otherBranch = join(ctx.testDir, 'other-branch');
+            renameSync(theirDir, otherBranch);
+
+            await emit('contract-bio');
+            const own = await plan(['--from', initial, '--name', 'b-bio']);
+            if (leaveRefAt !== 'common') await setRef(own);
+            const refused = parseJsonOutput<MigrateErrorJson>(
+              await runMigrate(ctx, [...deploy, '--json']),
+            );
+            expect(refused.code).toBe('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
+
+            renameSync(otherBranch, theirDir);
+            if (leaveRefAt === 'theirs') await setRef(theirs);
+            await emit('contract-phone-bio');
+
+            const step = refused.nextActions?.find(({ command }) =>
+              command?.includes(' migration plan '),
+            );
+            const again = await plan([
+              ...(step?.command ?? '').replace('<name>', 'c-bio-again').split(' ').slice(3),
+            ]);
+            await addDataChange(ctx, again, `update "public"."user" set "bio" = 'new here'`);
+            const [refSet] =
+              /migration ref set production <new migration>/.exec(step?.label ?? '') ?? [];
+            const refSetArgs = (refSet ?? '').replace('<new migration>', again).split(' ').slice(2);
+            expect((await runRef(ctx, refSetArgs)).exitCode).toBe(0);
+
+            const deployed = await runMigrate(ctx, deploy);
+            expect(deployed.exitCode, deployed.stderr).toBe(0);
+            expect((await sql(connectionString, 'select * from "user"')).rows).toEqual([
+              { id: 1, email: 'ada@example.com', phone: '555', bio: 'new here' },
+            ]);
           });
         });
       },

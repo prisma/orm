@@ -368,7 +368,7 @@ Two different things, which share the word.
 
 ### Ledger
 
-An append-only audit log of executed migrations, per database. The ledger records what migration ran when. The framework reads the [contract signature](#contract-signature) (not the ledger) for routing decisions; the ledger is for visualization and auditing. One exception: for the [Prisma contract space](#prisma-contract-space), a release that finds the database at a contract it does not know reads that space's ledger rows to learn whether the database has already passed through the release's own form.
+An append-only audit log of executed migrations, per database. The ledger records what migration ran when. The framework reads the [contract signature](#contract-signature) (not the ledger) for routing decisions; the ledger is for visualization, auditing and advice: the error for a contract signature outside the migration graph reads it to name the migration this checkout lacks and, when no [change policy](#change-policy) is declared, to fit its advice to what changed the database last. One exception for routing: for the [Prisma contract space](#prisma-contract-space), a release that finds the database at a contract it does not know reads that space's ledger rows to learn whether the database has already passed through the release's own form.
 
 ### Contract store
 

@@ -95,6 +95,7 @@ function applied(migrationName: string, from: string | null, to: string): Ledger
 function fakeFamily(args: {
   readonly signatures: ReadonlyMap<string, ContractSignatureRecord>;
   readonly ledger: readonly LedgerEntryRecord[];
+  readonly policies: unknown;
 }): ControlFamilyInstance<'sql', unknown> {
   const used: Pick<
     ControlFamilyInstance<'sql', unknown>,
@@ -104,7 +105,7 @@ function fakeFamily(args: {
     deserializeContract: (json) =>
       blindCast<Contract, 'the snapshots in this test are written from Contract values'>(json),
     readAllSignatures: async () => args.signatures,
-    readDatabaseConfig: async () => databaseConfig(),
+    readDatabaseConfig: async () => databaseConfig(args.policies),
     readLedger: async ({ space }) => args.ledger.filter((entry) => entry.space === space),
   };
   return blindCast<
@@ -123,6 +124,7 @@ function migrate(args: {
   readonly ledger?: readonly LedgerEntryRecord[];
   readonly refHash?: string;
   readonly ref?: NamedRef;
+  readonly policies?: unknown;
 }) {
   return executeMigrate({
     driver: blindCast<
@@ -130,7 +132,11 @@ function migrate(args: {
       'no path is found, so nothing reaches the driver'
     >({ familyId: 'sql', targetId: 'postgres', close: async () => {} }),
     invocation: invocationIn(args.projectDir),
-    familyInstance: fakeFamily({ signatures: args.signatures, ledger: args.ledger ?? [] }),
+    familyInstance: fakeFamily({
+      signatures: args.signatures,
+      ledger: args.ledger ?? [],
+      policies: args.policies,
+    }),
     contract: APP_CONTRACT,
     migrations: blindCast<
       TargetMigrationsCapability<'sql', 'postgres', ControlFamilyInstance<'sql', unknown>>,
@@ -163,24 +169,28 @@ describe('executeMigrate with no path to the target', () => {
       ok: false,
       code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
       severity: 'error',
-      summary: 'The database is at a contract that is not in the migration graph',
-      why: `The database's contract signature names ${DELETED}, which no migration in migrations/app starts or ends at. After ${APP_HEAD}, the last graph contract it reached, it applied 20261013T0910_request_description, which is no longer on disk.`,
-      fix: [
-        'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes, then reconcile it:',
-        `  {bin} db update --to ${APP_HEAD} --dry-run --db <url>`,
-        `  {bin} db update --to ${APP_HEAD} --db <url>`,
-      ].join('\n'),
+      summary: 'The database has a migration that this checkout does not have',
+      why: `The database applied 20261013T0910_request_description, which is not in this checkout. It is usually from another branch that was deployed and is not merged here. Its contract signature names ${DELETED}, which no migration in migrations/app starts or ends at. The last contract it reached that is in the migration graph here is ${APP_HEAD}.`,
+      fix: expect.any(String),
       nextActions: [
+        { kind: 'run-command', label: 'Fetch every branch', command: 'git fetch --all' },
         {
           kind: 'run-command',
-          label:
-            'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes',
-          command: `{bin} db update --to ${APP_HEAD} --dry-run --db <url>`,
+          label: expect.any(String),
+          command:
+            'git log --all --source --oneline -- migrations/app/20261013T0910_request_description',
+        },
+        { kind: 'user-choice', label: expect.stringContaining('Keep both sides') },
+        {
+          kind: 'run-command',
+          label: expect.stringContaining('copy your data changes into its migration.ts'),
+          command: '{bin} migration plan --from 20261013T0910_request_description --name <name>',
         },
         {
-          kind: 'run-command',
-          label: 'Reconcile the database',
-          command: `{bin} db update --to ${APP_HEAD} --db <url>`,
+          kind: 'user-choice',
+          label: expect.stringContaining(
+            'this database has been changed by migrations. Unless its history does not need to be kept, as for a preview database, author migrations',
+          ),
         },
       ],
       meta: {
@@ -198,9 +208,6 @@ describe('executeMigrate with no path to the target', () => {
     const projectDir = createTestProjectDir('migrate-no-path');
     projectDirs.push(projectDir);
     await mkdir(join(projectDir, 'migrations', 'app'), { recursive: true });
-    const choice =
-      'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes, then reconcile it:';
-
     const result = await migrate({
       projectDir,
       signatures: new Map([['app', signatureAt(DELETED)]]),
@@ -211,22 +218,27 @@ describe('executeMigrate with no path to the target', () => {
       ok: false,
       code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
       severity: 'error',
-      summary: 'The database is at a contract that is not in the migration graph',
-      why: `The database's contract signature names ${DELETED}, which no migration in migrations/app starts or ends at. A migration it applied was planned again or deleted, or \`db update\` moved it to a contract no migration ends at.`,
-      fix: [choice, '  {bin} db update --dry-run --db <url>', '  {bin} db update --db <url>'].join(
-        '\n',
-      ),
+      summary: 'The database has a migration that this checkout does not have',
+      why: `The database applied 20260101T0000_initial, which is not in this checkout. It is usually from another branch that was deployed and is not merged here. Its contract signature names ${DELETED}, which no migration in migrations/app starts or ends at.`,
+      fix: expect.any(String),
       nextActions: [
+        { kind: 'run-command', label: 'Fetch every branch', command: 'git fetch --all' },
         {
           kind: 'run-command',
-          label:
-            'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes',
-          command: '{bin} db update --dry-run --db <url>',
+          label: expect.any(String),
+          command: 'git log --all --source --oneline -- migrations/app/20260101T0000_initial',
+        },
+        { kind: 'user-choice', label: expect.stringContaining('Keep both sides') },
+        {
+          kind: 'run-command',
+          label: expect.stringContaining('copy your data changes into its migration.ts'),
+          command: '{bin} migration plan --from 20260101T0000_initial --name <name>',
         },
         {
-          kind: 'run-command',
-          label: 'Reconcile the database',
-          command: '{bin} db update --db <url>',
+          kind: 'user-choice',
+          label: expect.stringContaining(
+            'this database has been changed by migrations. Unless its history does not need to be kept, as for a preview database, author migrations',
+          ),
         },
       ],
       meta: {
@@ -234,8 +246,50 @@ describe('executeMigrate with no path to the target', () => {
         signature: { storageHash: DELETED },
         targetHash: APP_HEAD,
         change: ['migrate', 'reconcile'],
-        missingMigrations: [],
+        missingMigrations: ['20260101T0000_initial'],
       },
+    });
+  });
+
+  it('offers no db update for a database changed by migrations that records both ways only as the default', async () => {
+    const projectDir = await projectWithOneAppEdge();
+
+    const result = await migrate({
+      projectDir,
+      signatures: new Map([['app', signatureAt(DELETED)]]),
+      ledger: [applied('20261013T0910_waiting_list', null, DELETED)],
+      policies: {
+        change: ['migrate', 'reconcile'],
+        dataProtection: {
+          dataLoss: 'data-loss-forbidden',
+          accessWidening: 'access-widening-with-consent',
+        },
+      },
+    });
+
+    const envelope = result.ok ? undefined : result.failure.toEnvelope();
+    expect(envelope?.code).toBe('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
+    expect(JSON.stringify(envelope)).not.toContain('db update');
+  });
+
+  it('offers db update for a database changed by migrations when the ref it goes to declares that way', async () => {
+    const projectDir = await projectWithOneAppEdge();
+
+    const result = await migrate({
+      projectDir,
+      signatures: new Map([['app', signatureAt(DELETED)]]),
+      ledger: [applied('20261013T0910_waiting_list', null, DELETED)],
+      ref: {
+        name: 'staging',
+        hash: APP_HEAD,
+        invariants: [],
+        policies: { change: ['migrate', 'reconcile'] },
+      },
+    });
+
+    expect(result.ok ? undefined : result.failure.toEnvelope().nextActions?.at(-1)).toMatchObject({
+      kind: 'run-command',
+      command: '{bin} db update --to staging --dry-run --db <url>',
     });
   });
 
@@ -558,6 +612,20 @@ describe('executeMigrate with no path to the target', () => {
     ]);
     const ADOPT_FIRST =
       'The database has no contract signature, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. A database that is not empty needs adopting first: record the contract it is at with `{bin} db sign <contract> --db <url>`, naming the migration whose result it matches (`{bin} migration list` shows them), and `db migrate` then applies only the migrations after it';
+    const CARRY =
+      'If you planned this change before, copy its data changes from the old migration.ts into the new one, then run that file';
+    const CARRY_ACTION = {
+      kind: 'run-command',
+      label: CARRY,
+      command: 'node <migration directory>/migration.ts',
+    };
+    const MOVE_REF =
+      'Leave refs that deploy elsewhere: each moves when you release to its environment. If a ref, such as `production`, deploys to this database, point it at the new migration';
+    const MOVE_REF_ACTION = {
+      kind: 'run-command',
+      label: MOVE_REF,
+      command: '{bin} migration ref set <ref> <new migration>',
+    };
     const envelopeOf = (
       signatureHash: string | undefined,
       change: readonly ('migrate' | 'reconcile')[] | undefined = undefined,
@@ -585,18 +653,22 @@ describe('executeMigrate with no path to the target', () => {
       const envelope = envelopeOf(undefined, ['migrate']);
       const refused =
         "The database has no contract signature, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database";
-      expect(envelope.fix?.split('\n').slice(0, 4)).toEqual([
+      expect(envelope.fix?.split('\n').slice(0, 6)).toEqual([
         `${refused}.`,
         'On an empty database, plan the missing edge, then apply it:',
         `  1. {bin} migration plan --from ${FIRST}`,
-        '  2. {bin} db migrate --db <url>',
+        `  2. ${CARRY}: node <migration directory>/migration.ts`,
+        `  3. ${MOVE_REF}: {bin} migration ref set <ref> <new migration>`,
+        '  4. {bin} db migrate --db <url>',
       ]);
-      expect(envelope.nextActions?.slice(0, 3)).toEqual([
+      expect(envelope.nextActions?.slice(0, 5)).toEqual([
         {
           kind: 'run-command',
           label: 'Plan the missing edge',
           command: `{bin} migration plan --from ${FIRST}`,
         },
+        CARRY_ACTION,
+        MOVE_REF_ACTION,
         { kind: 'user-choice', label: `${refused}.` },
         {
           kind: 'run-command',
@@ -609,18 +681,22 @@ describe('executeMigrate with no path to the target', () => {
 
     it('says a database with no signature that is not empty needs adopting before db migrate', () => {
       const envelope = envelopeOf(undefined);
-      expect(envelope.fix?.split('\n').slice(0, 4)).toEqual([
+      expect(envelope.fix?.split('\n').slice(0, 6)).toEqual([
         `${ADOPT_FIRST}.`,
         'Plan the missing edge, then apply it:',
         `  1. {bin} migration plan --from ${FIRST}`,
-        '  2. {bin} db migrate --db <url>',
+        `  2. ${CARRY}: node <migration directory>/migration.ts`,
+        `  3. ${MOVE_REF}: {bin} migration ref set <ref> <new migration>`,
+        '  4. {bin} db migrate --db <url>',
       ]);
-      expect(envelope.nextActions?.slice(0, 3)).toEqual([
+      expect(envelope.nextActions?.slice(0, 5)).toEqual([
         {
           kind: 'run-command',
           label: 'Plan the missing edge',
           command: `{bin} migration plan --from ${FIRST}`,
         },
+        CARRY_ACTION,
+        MOVE_REF_ACTION,
         { kind: 'user-choice', label: `${ADOPT_FIRST}.` },
         { kind: 'run-command', label: 'Apply it', command: '{bin} db migrate --db <url>' },
       ]);
@@ -628,6 +704,253 @@ describe('executeMigrate with no path to the target', () => {
 
     it('says nothing of adopting a database whose signature names the empty contract', () => {
       expect(envelopeOf(EMPTY_CONTRACT_HASH).fix).not.toContain('adopting');
+    });
+  });
+
+  describe('when the database and the target each have migrations the other lacks', () => {
+    const BASE = 'a'.repeat(64);
+    const WAITING_LIST = 'b'.repeat(64);
+    const OWN = 'c'.repeat(64);
+    const LATER = 'd'.repeat(64);
+    const edge = (dirName: string, from: string, to: string) => ({
+      dirName,
+      metadata: {
+        migrationHash: `sha256:${dirName}`,
+        from,
+        to,
+        providedInvariants: [],
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+      ops: [CREATE_TABLE],
+    });
+    const twoBranches = [
+      edge('20260101T0000_initial', EMPTY_CONTRACT_HASH, BASE),
+      edge('20260102T0000_waiting_list', BASE, WAITING_LIST),
+      edge('20260103T0000_own', BASE, OWN),
+    ];
+    const production: NamedRef = { name: 'production', hash: OWN, invariants: [] };
+    const envelopeOf = (
+      target: Parameters<typeof planEndOf>[0],
+      overrides: {
+        readonly packages?: Parameters<typeof reconstructGraph>[0];
+        readonly rerunArgs?: readonly string[];
+        readonly from?: string;
+        readonly to?: string;
+      } = {},
+    ) =>
+      unreachableSpaceFailure(
+        {
+          spaceId: 'app',
+          fromHash: overrides.from ?? WAITING_LIST,
+          targetHash: overrides.to ?? OWN,
+        },
+        {
+          appSpaceId: 'app',
+          appSpace: {
+            graph: reconstructGraph(overrides.packages ?? twoBranches),
+            refs: { production: { hash: OWN, invariants: [] } },
+          },
+          target,
+          invocation: {
+            ...invocationIn('/p'),
+            ...(overrides.rerunArgs === undefined ? {} : { rerunArgs: overrides.rerunArgs }),
+          },
+          change: undefined,
+        },
+      ).toEnvelope();
+
+    const PLAN =
+      "Put both sides' changes in the contract source, run `{bin} contract emit`, and plan again from the database's contract";
+    const PLAN_FOR_REF = PLAN.replace('Put', 'If it does: put');
+    const STRAIGHT =
+      'Only if the database may lose what the target does not have: plan straight to the target';
+
+    it('leads with a plan to the merged contract and moving the ref, and leaves the plan to the ref as it is for last', () => {
+      const envelope = envelopeOf(
+        { kind: 'ref', ref: production },
+        { rerunArgs: ['--to', 'production', '--no-advance-ref'] },
+      );
+
+      expect(envelope.why).toContain(
+        'The database and the target each have migrations the other lacks. They usually come from two branches.',
+      );
+      expect(envelope.nextActions).toEqual([
+        {
+          kind: 'user-choice',
+          label:
+            "If `production` does not deploy to this database, change nothing: this may be another environment's database. Check `--db`",
+        },
+        {
+          kind: 'run-command',
+          label: PLAN_FOR_REF,
+          command: `{bin} migration plan --from ${WAITING_LIST} --name <name>`,
+        },
+        {
+          kind: 'run-command',
+          label: 'Copy your own data changes into its migration.ts, then run that file',
+          command: 'node <migration directory>/migration.ts',
+        },
+        {
+          kind: 'run-command',
+          label: 'Point the ref at the new migration',
+          command: '{bin} migration ref set production <new migration>',
+        },
+        {
+          kind: 'run-command',
+          label: 'Apply it',
+          command: '{bin} db migrate --to production --no-advance-ref --db <url>',
+        },
+        {
+          kind: 'run-command',
+          label: STRAIGHT,
+          command: `{bin} migration plan --from ${WAITING_LIST} --to production`,
+        },
+      ]);
+      expect(envelope.fix).toContain(
+        `${PLAN_FOR_REF}:\n  {bin} migration plan --from ${WAITING_LIST} --name <name>`,
+      );
+    });
+
+    it('applies to the emitted contract when the target was a hash', () => {
+      const envelope = envelopeOf({ kind: 'hash', hash: OWN }, { rerunArgs: ['--to', OWN] });
+
+      expect(
+        envelope.nextActions?.map((action) => ('command' in action ? action.command : '')),
+      ).toEqual([
+        `{bin} migration plan --from ${WAITING_LIST} --name <name>`,
+        'node <migration directory>/migration.ts',
+        '{bin} migration ref set <ref> <new migration>',
+        '{bin} db migrate --db <url>',
+        `{bin} migration plan --from ${WAITING_LIST} --to ${OWN}`,
+      ]);
+    });
+
+    it('prints one plan when the target is the emitted contract, which the merge has yet to change', () => {
+      const envelope = envelopeOf(undefined);
+
+      expect(
+        envelope.nextActions?.map((action) => ('command' in action ? action.command : '')),
+      ).toEqual([
+        `{bin} migration plan --from ${WAITING_LIST} --name <name>`,
+        'node <migration directory>/migration.ts',
+        '{bin} migration ref set <ref> <new migration>',
+        '{bin} db migrate --db <url>',
+      ]);
+    });
+
+    it('plans from where the history the database is on ends, and says that migration may already be the plan', () => {
+      const envelope = envelopeOf(
+        { kind: 'ref', ref: production },
+        { packages: [...twoBranches, edge('20260104T0000_later', WAITING_LIST, LATER)] },
+      );
+
+      expect(envelope.nextActions?.[1]).toMatchObject({
+        label: `${PLAN_FOR_REF}. If the plan finds no changes, the migration is already on disk, so use the newest one. Plan again`,
+        command: `{bin} migration plan --from ${LATER} --name <name>`,
+      });
+    });
+
+    it('applies to the ref when the run did not say with which flags', () => {
+      const envelope = envelopeOf({ kind: 'ref', ref: production });
+
+      expect(envelope.nextActions?.[4]).toMatchObject({
+        command: '{bin} db migrate --to production --db <url>',
+      });
+    });
+
+    it('does not say to point the db ref, which records where the database is, at the new migration', () => {
+      const envelope = envelopeOf({ kind: 'ref', ref: { ...production, name: 'db' } });
+
+      expect(envelope.nextActions?.[2]).toEqual({
+        kind: 'run-command',
+        label: 'Apply it',
+        command: '{bin} db migrate --db <url>',
+      });
+      expect(JSON.stringify(envelope)).not.toContain('ref set');
+      expect(JSON.stringify(envelope)).not.toContain('does not deploy to');
+    });
+
+    it('keeps the plan to the target when the database is at the empty contract, where a history starts', () => {
+      const envelope = envelopeOf(
+        { kind: 'ref', ref: production },
+        {
+          from: EMPTY_CONTRACT_HASH,
+          packages: [
+            edge('20260101T0000_initial', EMPTY_CONTRACT_HASH, BASE),
+            edge('20260103T0000_own', WAITING_LIST, OWN),
+          ],
+        },
+      );
+
+      expect(envelope.why).not.toContain('each have migrations the other lacks');
+      expect(envelope.nextActions?.[0]).toMatchObject({ label: 'Plan the missing edge' });
+    });
+
+    it('plans on top first, and back to the ref last, when the database has already passed the ref', () => {
+      const envelope = envelopeOf(
+        { kind: 'ref', ref: { ...production, hash: BASE } },
+        { to: BASE, rerunArgs: ['--to', 'production'] },
+      );
+
+      expect(envelope.why).toContain(
+        'The database has already passed the target, which the ref still names.',
+      );
+      expect(envelope.nextActions).toEqual([
+        {
+          kind: 'user-choice',
+          label:
+            "If `production` does not deploy to this database, change nothing: this may be another environment's database. Check `--db`",
+        },
+        {
+          kind: 'run-command',
+          label:
+            "If it does: put what you want to deploy in the contract source, run `{bin} contract emit`, and plan again from the database's contract. If the plan finds no changes, go on to the ref. Plan again",
+          command: `{bin} migration plan --from ${WAITING_LIST} --name <name>`,
+        },
+        {
+          kind: 'run-command',
+          label: 'Copy your own data changes into its migration.ts, then run that file',
+          command: 'node <migration directory>/migration.ts',
+        },
+        {
+          kind: 'run-command',
+          label: 'Point the ref at the new migration, or at a later one that is already on disk',
+          command: '{bin} migration ref set production <new migration>',
+        },
+        {
+          kind: 'run-command',
+          label: 'Apply it',
+          command: '{bin} db migrate --to production --db <url>',
+        },
+        {
+          kind: 'run-command',
+          label:
+            'Only to go back on purpose, which drops what the database has gained since the target, with its rows: plan back to the target, then apply it as above',
+          command: `{bin} migration plan --from ${WAITING_LIST} --to production`,
+        },
+      ]);
+    });
+
+    it('does not ask whether the db ref, which records where the database is, deploys to it', () => {
+      const envelope = envelopeOf(
+        { kind: 'ref', ref: { name: 'db', hash: BASE, invariants: [] } },
+        { to: BASE },
+      );
+
+      expect(envelope.nextActions?.[0]).toMatchObject({
+        label:
+          "Put what you want to deploy in the contract source, run `{bin} contract emit`, and plan again from the database's contract",
+      });
+    });
+
+    it('keeps the plan to a contract the user named, which is going back on purpose', () => {
+      const envelope = envelopeOf({ kind: 'hash', hash: BASE }, { to: BASE });
+
+      expect(envelope.nextActions?.[0]).toEqual({
+        kind: 'run-command',
+        label: 'Plan the missing edge',
+        command: `{bin} migration plan --from ${WAITING_LIST} --to ${BASE}`,
+      });
     });
   });
 

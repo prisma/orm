@@ -1,25 +1,34 @@
 # ADR 307 — No recovery resets or drops a database
 
-**Status:** Accepted. Which of the two ways applies to a database is recorded by the database itself, as its change policy, and the off-graph error gives the one way it permits. See [ADR 320](ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md).
+**Status:** Accepted. Which of the two ways below applies to a database follows from the change policy declared for it, or, when nobody declared one, from how it has been changed so far; the off-graph error advises only that way. When the database applied a migration this checkout lacks, the error first says how to get that migration back. See [ADR 320](ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md).
 **Date:** 2026-10-23
 
 ## Decision
 
-No error, document or skill recommends resetting or dropping a database to fix a migration, contract signature or contract problem. Prisma 8 has no reset operation. A database can always be moved, in one of two ways:
+No error, document or skill recommends resetting or dropping a database to fix a migration, contract signature or contract problem. Prisma 8 has no reset operation.
+
+First check whether the database applied a migration that this checkout lacks. The usual reason is that another branch was deployed to it and is not merged here. Merging that branch brings the migration back, and the database keeps what it added.
+
+Otherwise the database can always be moved, in one of two ways:
 
 - **`db update`**, which plans the operations that make the live database satisfy a target contract, runs them, and signs the database. It is for a database whose migration history does not need to be kept: a local, development, staging or preview database, shared or not.
 - **Authored migrations**, for a database that changes only through migrations, such as production.
 
-The commonest case is a database whose signature names a contract that is not in the migration graph:
+The error for a database whose signature names a contract outside the migration graph follows that order. Here a production database, for which nobody declared a change policy, ran another branch's migration:
 
 ```text
-✘ [MIGRATION.SIGNATURE_NOT_IN_GRAPH] The database is at a contract that is not in the migration graph
-  why: The database's contract signature names 267755c4…, which no migration in migrations/app starts or ends at. After 9f1e02ab…, the last graph contract it reached, it applied 20261013T0910_request_description, which is no longer on disk.
-→ db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes: prisma db update --to 4b1c…e09a --dry-run --db <url>
-→ Reconcile the database: prisma db update --to 4b1c…e09a --db <url>
+✘ [MIGRATION.SIGNATURE_NOT_IN_GRAPH] The database has a migration that this checkout does not have
+  why: The database applied 20261013T0910_waiting_list, which is not in this checkout. It is usually from another branch that was deployed and is not merged here. Its contract signature names 267755c4…, which no migration in migrations/app starts or ends at. The last contract it reached that is in the migration graph here is 9f1e02ab….
+→ Fetch every branch: git fetch --all
+→ Find the branch that has it (if git finds nothing, ask whoever deployed it): git log --all --source --oneline -- migrations/app/20261013T0910_waiting_list
+→ Merge that branch up to the last commit that was deployed, or `main` once it is merged there. Later commits may be unfinished, and your deploy would release them: ask the branch's owner. The commit that added 20261013T0910_waiting_list has all that the database needs. Keep both sides' changes in the contract source, so nothing 20261013T0910_waiting_list added is lost. Then run `prisma contract emit`
+→ Plan your change again on top, from 20261013T0910_waiting_list or the last migration the merge brought after it. Before you deploy, copy your data changes into its migration.ts, run that file, and if `production` deploys to this database, point it at the new migration with `prisma migration ref set production <new migration>`: prisma migration plan --from 20261013T0910_waiting_list --name <name>
+→ Only if 20261013T0910_waiting_list was planned again under another name, or deleted on purpose: this database has been changed by migrations. Unless its history does not need to be kept, as for a preview database, author migrations that bring it back onto the graph: one from 9f1e02ab… to its current contract, then one from there to 4b1c…e09a. Commit them and deploy again.
 ```
 
-Here the error gives `db update`, because this database's change policy permits it and `db update` can reach the target; on a database that changes only through migrations, the error says instead to author migrations from 9f1e02ab… to the database's contract and on to the target, and to deploy again.
+The two ways to move the database come last because both take it to a contract without the other branch's work: `db update` drops that work, and so would a migration authored to the target. They are for a migration that no branch has any more, because it was planned again under another name or deleted on purpose.
+
+The last action here is to author migrations, because nobody declared a change policy for this database and a migration changed it last. It is a preview of `db update` instead when the declared policy permits `db update`, or when nothing was declared and `db update` changed it last. This is advice, not a refusal: such a database still permits `db update`, and somebody who knows that its history does not need to be kept can use it ([ADR 354](ADR%20354%20-%20When%20no%20change%20policy%20is%20declared,%20recovery%20advice%20follows%20how%20the%20database%20was%20last%20changed.md)).
 
 ## Why
 

@@ -304,7 +304,7 @@ describe('migration status on a signature outside the migration graph', () => {
   }
 
   const offGraphSummary = 'The database is at a contract that is not in the migration graph';
-  const offGraphWhy = `The database's contract signature names ${HASH_UNKNOWN}, which no migration in migrations/app starts or ends at. A migration it applied was planned again or deleted, or \`db update\` moved it to a contract no migration ends at.`;
+  const offGraphWhy = `The database's contract signature names ${HASH_UNKNOWN}, which no migration in migrations/app starts or ends at. Another branch that is not merged here may have been deployed, a migration it applied may have been planned again or deleted, or \`db update\` may have moved it to a contract no migration ends at.`;
 
   it('advises only authoring migrations when the change policy permits only migrations, in the words db migrate uses', async () => {
     const run = await offGraphStatus({ change: ['migrate'] });
@@ -328,8 +328,26 @@ describe('migration status on a signature outside the migration graph', () => {
     ]);
   });
 
-  it('advises previewing and running db update when the change policy permits reconciling, as db migrate does', async () => {
-    const run = await offGraphStatus(undefined);
+  it('advises authoring migrations when the database records only a data protection policy and nothing shows how it is changed', async () => {
+    const run = await offGraphStatus({ dataProtection: { dataLoss: 'data-loss-forbidden' } });
+
+    expect(run.presented?.diagnostics).toMatchObject([
+      {
+        code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: expect.stringMatching(
+              /^Nothing this database records shows how it is changed\. Unless its history does not need to be kept, as for a preview database, author migrations/,
+            ),
+          },
+        ],
+      },
+    ]);
+  });
+
+  it('advises previewing and running db update when the recorded change policy permits only that, as db migrate does', async () => {
+    const run = await offGraphStatus({ change: ['reconcile'] });
 
     expect(run.presented?.diagnostics).toMatchObject([
       {
@@ -398,7 +416,7 @@ describe('migration status on a signature outside the migration graph', () => {
         code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
         severity: 'warn',
         summary: offGraphSummary,
-        why: `${offGraphWhy} The database's change policy cannot be read, so the way back onto the graph cannot be chosen: have whoever owns the database make its policies readable first.`,
+        why: `${offGraphWhy} The database's change policy cannot be read, so the way back onto the graph cannot be chosen. Have whoever owns the database make its policies readable first.`,
         nextActions: [],
       },
     ]);

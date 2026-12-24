@@ -34,7 +34,12 @@ import {
   unreadableFiles,
   unreadableRefNamed,
 } from '../../control-api/operations/contract-space-aggregate-loader';
-import { hasMigrationPath } from '../../control-api/operations/graph-queries';
+import { declaredChangeOf } from '../../control-api/operations/database-policies';
+import {
+  hasMigrationPath,
+  hasPassed,
+  haveSeparateMigrations,
+} from '../../control-api/operations/graph-queries';
 import {
   refuseMissingInvariantPath,
   refuseUnknownInvariants,
@@ -58,7 +63,7 @@ import {
   requireDatabaseToRead,
   resolveContractRef,
 } from '../../control-api/operations/ref-resolution';
-import { CliStructuredError } from '../../utils/cli-errors';
+import { CliStructuredError, PLAN_ON_TOP_WHY, type PlanOnTopReason } from '../../utils/cli-errors';
 import {
   closeQuietly,
   maskConnectionUrl,
@@ -79,6 +84,7 @@ import type { MigrationListEntry } from '../../utils/formatters/migration-list-t
 import { toneDrawing } from '../../utils/formatters/tone-markup';
 import type { GlyphMode } from '../../utils/glyph-mode';
 import type { ViolationNotAboutAFolder } from '../../utils/integrity-violation-to-check-failure';
+import { DATABASE_REF } from '../../utils/next-actions';
 import {
   type CliInvocation,
   cliCommand,
@@ -88,6 +94,8 @@ import {
   type PrintedPlan,
   printedPlan,
   quotedInvariants,
+  quotedPlan,
+  refSetToNewMigration,
   rerunFlags,
 } from '../../utils/printed-command';
 import { defineOrmCommand } from '../define-command';
@@ -264,6 +272,14 @@ export type StatusTarget =
       readonly refName: string | undefined;
       readonly plan: PrintedPlan;
       readonly listCommand: string;
+      /** Present when a plan straight to the target would drop what the database has, for `reason`: `plan` then goes to the emitted contract, which `emitCommand` writes. `mayBePlanned` says that migrations on disk already continue from the database's contract, so that plan may be one of them. */
+      readonly planOnTop?: {
+        readonly reason: PlanOnTopReason;
+        readonly emitCommand: string;
+        readonly mayBePlanned: boolean;
+        /** Points the ref `--to` named at the new migration; absent without a ref, and for the `db` ref. */
+        readonly refSetCommand?: string;
+      };
     }
   | { readonly kind: 'extension'; readonly spaceId: string };
 
@@ -288,8 +304,30 @@ function firstPlanText(plan: PrintedPlan | undefined): string {
 }
 
 /** How the summary says to author the missing path, or why no `migration plan` can. */
-function authorText(target: { readonly plan: PrintedPlan; readonly listCommand: string }): string {
-  const { plan } = target;
+function authorText(target: Extract<StatusTarget, { readonly kind: 'app' }>): string {
+  const { plan, planOnTop } = target;
+  if (planOnTop !== undefined && plan.kind !== 'none') {
+    const ref = planOnTop.refSetCommand === undefined ? undefined : target.refName;
+    const state =
+      planOnTop.reason === 'separate'
+        ? 'The database and the target each have migrations the other lacks.'
+        : ref === undefined
+          ? PLAN_ON_TOP_WHY.passed
+          : 'The database has already passed the target.';
+    const put =
+      ref === undefined
+        ? 'Put'
+        : `If \`${ref}\` does not deploy to this database, change nothing, and check \`--db\`. If it does: put`;
+    const changes =
+      planOnTop.reason === 'separate' ? "both sides' changes" : 'what you want to deploy';
+    const noChanges =
+      planOnTop.reason === 'passed' && ref !== undefined
+        ? ' (if the plan finds no changes, go on to the ref)'
+        : planOnTop.mayBePlanned
+          ? ' (if the plan finds no changes, the migration is already on disk, so use the newest one)'
+          : '';
+    return `${state} ${put} ${changes} in the contract source, run \`${planOnTop.emitCommand}\`, then plan again with ${quotedPlan(plan)}${noChanges}${planOnTop.refSetCommand === undefined ? '' : `, and point the ref at it${planOnTop.reason === 'passed' ? ', or at a later migration that is already on disk,' : ''} with \`${planOnTop.refSetCommand}\``}`;
+  }
   switch (plan.kind) {
     case 'runs':
       return `Run \`${plan.command}\` to author one`;
@@ -676,6 +714,10 @@ export const migrationStatusCommand = defineOrmCommand({
         }
         return undefined;
       };
+      const appDeclaredChange = async () => {
+        const config = await database.readConfig();
+        return declaredChangeOf(config.ok ? config.value : { policies: undefined }, activeRefEntry);
+      };
       const held = new Set(appSignature?.invariants ?? []);
       const appInScope = scopedSpaces.some((entry) => entry.space === aggregate.app.spaceId);
       const requiredInvariants = appInScope
@@ -697,6 +739,13 @@ export const migrationStatusCommand = defineOrmCommand({
 
         const signature = database.signaturesBySpace.get(entry.space);
         const originHash = contractHashAtSignature(signature);
+        const planOnTopReason: PlanOnTopReason | undefined = !isAppSpace
+          ? undefined
+          : haveSeparateMigrations(graph, originHash, targetHash)
+            ? 'separate'
+            : activeRefName !== undefined && hasPassed(graph, originHash, targetHash)
+              ? 'passed'
+              : undefined;
         /** The plan arguments for the application space; `adopts` says whether its advice may offer `db sign` to adopt a database with no signature, which reads the policies to decide. */
         const appPlanArguments = async (adopts: boolean) => {
           const position = databasePositionOf(signature?.storageHash);
@@ -706,7 +755,9 @@ export const migrationStatusCommand = defineOrmCommand({
           return migrationPlanArguments(
             planSpace,
             position,
-            statusPlanEnd(activeRefName, targetHash),
+            planOnTopReason !== undefined
+              ? { kind: 'emitted' }
+              : statusPlanEnd(activeRefName, targetHash),
             signRefused ? undefined : cliCommand(invocation, 'db sign'),
           );
         };
@@ -721,6 +772,9 @@ export const migrationStatusCommand = defineOrmCommand({
         if (isAppSpace && originHash !== targetHash && graph.nodes.size === 0) {
           firstPlan = await appPlan();
         }
+        const unreadableMigrations = unreadableFiles(aggregate).flatMap((file) =>
+          file.kind === 'packageUnloadable' && file.spaceId === entry.space ? [file.dirName] : [],
+        );
         const signatureDiverged =
           signature !== undefined &&
           !isInSpaceHistory(signature.storageHash, { graph, headHash: space.headRef?.hash });
@@ -740,7 +794,9 @@ export const migrationStatusCommand = defineOrmCommand({
               ledger: database.ledgersBySpace.get(entry.space),
               invocation,
               change: (await appPoliciesInForce())?.change,
+              declaredChange: await appDeclaredChange(),
               targetRefName: isAppSpace ? activeRefName : undefined,
+              unreadableMigrations,
             }),
           );
         }
@@ -752,9 +808,7 @@ export const migrationStatusCommand = defineOrmCommand({
           noPath = {
             signature,
             targetHash,
-            migrationsLeftOut: unreadableFiles(aggregate).some(
-              (file) => file.kind === 'packageUnloadable' && file.spaceId === entry.space,
-            ),
+            migrationsLeftOut: unreadableMigrations.length > 0,
             target: isAppSpace
               ? {
                   kind: 'app',
@@ -762,6 +816,19 @@ export const migrationStatusCommand = defineOrmCommand({
                   refName: activeRefName,
                   plan: await appPlan(),
                   listCommand: cliCommand(invocation, 'migration list'),
+                  ...(planOnTopReason !== undefined
+                    ? {
+                        planOnTop: {
+                          reason: planOnTopReason,
+                          emitCommand: cliCommand(invocation, 'contract emit'),
+                          mayBePlanned:
+                            (await appPlanArguments(false)).startsAfterUnapplied === true,
+                          ...(activeRefName === undefined || activeRefName === DATABASE_REF
+                            ? {}
+                            : { refSetCommand: refSetToNewMigration(invocation, activeRefName) }),
+                        },
+                      }
+                    : {}),
                 }
               : { kind: 'extension', spaceId: entry.space },
           };
