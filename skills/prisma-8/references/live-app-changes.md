@@ -70,7 +70,7 @@ Run deploy 2 when few people are writing to the table. A request that updates a 
 For every environment's database, in this order:
 
 1. **Does its policy allow the drop?** `prisma migration status --db <url>` or `prisma migration ref policy show <ref>` shows it. A database with `data-loss-forbidden` refuses the drop, and every later migration with it. Don't suggest changing the policy: whoever set it chose to keep the data.
-2. **What would be lost?** Run this on the live database, or give it to the user to run: `SELECT count(*) FROM "Order" WHERE "address" IS NOT NULL AND "shippingAddress" IS NULL`. When several fields replace one, count the rows where any of them is empty; when none does, the rows where the old field isn't NULL; for a model, every row of its table. Look at the rows: for a replaced field, each was missed by the fill, didn't convert, or was cleared since.
+2. **What would be lost?** Run this on the live database, or give it to the user to run: `SELECT count(*) FROM "Order" WHERE "address" IS NOT NULL AND "shippingAddress" IS NULL`. When several fields replace one, count the rows where any of them is empty; when none does, the rows where the old field isn't NULL; for a model, every row of its table (for a variant in its base's table, its own rows). Look at the rows: for a replaced field, each was missed by the fill, didn't convert, or was cleared since.
 3. **Does the user agree?** Tell them, in their words, which old values, or how many records, will be deleted for good and what holds them now, show them any row you can't explain, and wait for a yes. Ask even when the count is zero: a conversion can lose part of a value, and the count doesn't show it.
 
 If the policy forbids it or the user says no, stop after deploy 2: keep `address` in the contract as optional, stop writing it in the next deploy, and tell the user that the column stays.
@@ -84,7 +84,9 @@ Go back one version only, because each migration is safe only for the version ju
 - **To keep the old field's name**, as after a type change, rename the new field with `@map`, but only after deploy 4.
 - **Between deploys 3 and 4**, one `CONTRACT.SIGNATURE_MISMATCH` warning per client is expected. Don't `db sign`: it would record the drop as done, and the column would stay. Don't run `db migrate` without `--to <ref>`: it would run the drop. Plan the next change with `--from` the migration that drops the column.
 - **Fewer steps for less.** Removing a field is deploys 3 and 4, after one that makes it optional if it is required and has no `@default`. Making a field required, or adding a required one, is deploys 1 and 2 without the old field.
-- **Removing a model** is deploys 3 and 4 too. The table is still there after deploy 3, so one deploy before it takes out what would make the new version fail: take the model's own relations out of the contract, or its foreign keys refuse to delete a row they point to; and make a required field of another model that references it optional, or that model's creates fail. That field then leaves the contract together with the model.
+- **Removing a model** is deploys 3 and 4 too. The table is still there after deploy 3, so one deploy before it takes out what would make the new version fail:
+  - Take the model's own relations out of the contract, but keep their foreign key fields, if a foreign key would refuse to delete a row it points to. Until deploy 3 has finished, such a delete succeeds and leaves the model's rows behind. One with `onDelete: Cascade` or `SetNull` doesn't refuse, so leave that relation in.
+  - Make a required field of another model that references it optional, or that model's creates fail. The field then leaves the contract together with the model. A join model whose key holds the reference goes together with the model too.
 - **SQLite and MySQL:** the condition is `"shippingAddress" IS NOT "address"` on SQLite and ``NOT (`shippingAddress` <=> `address`)`` on MySQL. On MySQL, and on SQLite when deploy 2 changes no field, the fill is a `rawSql` step (`references/migrations.md` § *Rows in a `rawSql` step (SQLite and MySQL)*). On MySQL `migration plan` can't make a column optional, so write deploy 2 with `migration new`.
 
 ### A deploy to the emitted contract
@@ -97,7 +99,7 @@ Deploys 1 and 2 are as in the table, with no ref to move. A fill that changes no
 
 ## What Prisma 8 doesn't do yet
 
-- **Replace a model by copying its rows into a new table while people use the app.** This skill has no tested route: the fill would also have to delete the rows the old version deleted, and new ids collide with the copied ones. Workaround: copy while nobody uses the app. A new name needs no copy. File a feature request via `references/feedback.md`.
+- **Replace a model by copying its rows into a new table while people use the app.** This skill has no tested route: the fill would also have to delete the rows the old version deleted, and new `autoincrement()` ids collide with the copied ones. Workaround: copy while nobody uses the app. A new name needs no copy. File a feature request via `references/feedback.md`.
 - **Move a variant to or from a table of its own while people use the app.** This skill has no tested way for a version of the app to write both. Workaround: apply the move while nobody uses the app (`references/migrations.md` § *A variant that gains or loses a table of its own*). File a feature request via `references/feedback.md`.
 
 ## Checklist
