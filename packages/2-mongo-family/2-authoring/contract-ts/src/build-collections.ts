@@ -53,6 +53,12 @@ function indexSignature(index: IndexNode, fields: readonly FieldNode[]): string 
   );
 }
 
+/** The index as a refusal of its filter shows it: without the filter. */
+export function signatureWithoutFilter(index: IndexNode, fields: readonly FieldNode[]): string {
+  const { partialFilterExpression: _, ...options } = index.options ?? {};
+  return indexSignature({ fields: index.fields, options }, fields);
+}
+
 function toStorageIndex(index: IndexNode, fields: readonly FieldNode[]): MongoIndex {
   if (index.options?.name === undefined) {
     throw new InvariantError(
@@ -176,12 +182,16 @@ function withStoredFilter(
   key: IndexKey,
   fields: readonly FieldNode[],
 ): Result<IndexNode, BuildRefusal> {
-  const { partialFilterExpression: filter, ...others } = index.options ?? {};
+  const filter = index.options?.partialFilterExpression;
   if (filter === undefined) return ok(index);
   const stored = storedIndexFilter(filter);
   if (!stored.ok) {
-    const signature = indexSignature({ fields: index.fields, options: others }, fields);
-    return notOk({ kind: 'indexFilter', key, refusal: stored.failure, signature });
+    return notOk({
+      kind: 'indexFilter',
+      key,
+      refusal: stored.failure,
+      signature: signatureWithoutFilter(index, fields),
+    });
   }
   const partialFilterExpression = blindCast<
     MongoIndexFilter,

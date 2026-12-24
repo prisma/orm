@@ -2088,6 +2088,19 @@ model Item {
       expect(messages[0]).toContain(fix);
     });
 
+    it('shows an example of the form when a filter names no value', () => {
+      const result = interpret(`
+        model Events {
+          id ObjectId @id @map("_id")
+          by ObjectId
+          @@index([by], filter: "{\\"by\\": {\\"$oid\\": \\"ann\\"}}")
+        }
+      `);
+      expect(result.ok ? [] : result.failure.diagnostics.map(({ message }) => message)).toEqual([
+        'The filter of an index on model "Events" holds at by {"$oid":"ann"}, which is not Extended JSON in the form Prisma writes. In the filter, write {\\"$oid\\":\\"64b000000000000000000001\\"} instead, with your own value.',
+      ]);
+    });
+
     it('takes a number in a filter that a JavaScript number keeps', () => {
       const ir = interpretOk(`
         model Events {

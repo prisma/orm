@@ -1,5 +1,6 @@
 import { storedIndexFilter } from '@internal/mongo-contract/index-filter';
 import { extendedJsonKeyOf } from '@internal/mongo-value/stored-values';
+import { signatureWithoutFilter } from './build-collections';
 import { storedNameOf } from './build-models';
 import type { BuildRefusal } from './build-refusals';
 import type { FieldNode, ModelNode, ValueObjectNode } from './contract-definition';
@@ -141,7 +142,7 @@ export function checkIndexFilterNames(input: {
             found: `the name "${key}", which documents store as "${name}"`,
             fix: `write "${name}" instead`,
           },
-          signature: JSON.stringify({ fields: index.fields }),
+          signature: signatureWithoutFilter(index, model.fields),
         });
       }
     }
