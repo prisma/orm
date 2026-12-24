@@ -1010,7 +1010,7 @@ export class MongoCollectionImpl<
     const command = new FindOneAndUpdateCommand(
       this.#collectionName,
       filter,
-      Object.keys(insertOnlyFields).length > 0
+      Object.keys(insertOnlyFields).length > 0 || updatedFields.size === 0
         ? { ...updateDoc, $setOnInsert: insertOnlyFields }
         : updateDoc,
       true,

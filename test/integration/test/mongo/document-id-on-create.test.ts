@@ -56,6 +56,10 @@ const contract = defineContract({}, ({ field, model, type, gen }) => {
             .onUpdate(gen.now()),
         },
       }),
+      Moment: model('Moment', {
+        collection: 'moments',
+        fields: { id: field.scalar(type.DateTime()).mongo({ field: '_id' }).onCreate(gen.now()) },
+      }),
       Plain: model('Plain', {
         collection: 'plain',
         fields: {
@@ -298,6 +302,7 @@ describe('the document id of a MongoDB create', {
 
     it.each([
       ['a range', MongoFieldFilter.gt('id', y3k)],
+      ['an $elemMatch', MongoFieldFilter.of('id', '$all', [{ $elemMatch: { $gt: 0 } }])],
       ['a list of several ids', MongoFieldFilter.in('id', [y2k, y3k])],
       [
         'a branch of an or',
@@ -316,6 +321,14 @@ describe('the document id of a MongoDB create', {
         expect(id.getTime()).toBeGreaterThanOrEqual(start);
         expect(id.getTime()).toBeLessThan(y3k.getTime());
       }
+    });
+
+    it('is the only field an upsert stores when create and update are empty', async () => {
+      const upsert = () => orm().moments.where({ id: y2k }).upsert({ create: {}, update: {} });
+
+      expect(await upsert()).toEqual({ id: y2k });
+      expect(await upsert()).toEqual({ id: y2k });
+      expect(await stored('moments')).toEqual([{ _id: y2k }]);
     });
 
     it('refuses an upsert that could take a matched document for a new one', async () => {

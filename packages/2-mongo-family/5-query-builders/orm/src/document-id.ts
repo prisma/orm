@@ -8,7 +8,7 @@ import { MongoParamRef, type MongoValue } from '@internal/mongo-value';
 export function fixesDocumentId(filter: MongoFilterExpr): boolean {
   switch (filter.kind) {
     case 'field':
-      return filter.field === DOCUMENT_ID && equalityValues(filter.op, filter.value).length === 1;
+      return filter.field === DOCUMENT_ID && isOneId(equalityValues(filter.op, filter.value));
     case 'and':
       return filter.exprs.some(fixesDocumentId);
     case 'or':
@@ -34,6 +34,15 @@ export function matchesNullDocumentId(filter: MongoFilterExpr): boolean {
 function equalityValues(op: string, value: MongoValue): readonly MongoValue[] {
   if (op === '$eq') return [value];
   return (op === '$in' || op === '$all') && Array.isArray(value) ? value : [];
+}
+
+function isOneId(values: readonly unknown[]): boolean {
+  const [value] = values;
+  return values.length === 1 && !(value instanceof RegExp) && !isElemMatch(value);
+}
+
+function isElemMatch(value: unknown): boolean {
+  return typeof value === 'object' && value !== null && Object.hasOwn(value, '$elemMatch');
 }
 
 function isNull(value: MongoValue): boolean {
