@@ -49,3 +49,28 @@ describe('a required column no field maps', () => {
     expect(warningsFor([field('id'), legacyKey], 'audit_rows')).toEqual([]);
   });
 });
+
+describe('an exact-named index with a predicate', () => {
+  const partialIndex = {
+    columns: ['id'],
+    where: '(id > 0)',
+    unique: undefined,
+    type: undefined,
+    options: undefined,
+    map: 'users_live',
+    name: undefined,
+  } as const;
+  const codesWith = (rest: { readonly exactIndexNamesOnly?: boolean }) => {
+    const emitWarning = vi.spyOn(process, 'emitWarning').mockImplementation(() => {});
+    build({ ...definitionOf([{ ...user, indexes: [partialIndex] }]), ...rest });
+    return emitWarning.mock.calls.map(([, options]) => options);
+  };
+
+  it('warns, because the author can use name: instead', () => {
+    expect(codesWith({})).toEqual([{ code: 'PN_EXACT_NAME_BODY_COMPARISON' }]);
+  });
+
+  it('does not warn when the source can only give exact names', () => {
+    expect(codesWith({ exactIndexNamesOnly: true })).toEqual([]);
+  });
+});

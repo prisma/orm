@@ -1355,6 +1355,7 @@
 ./contract-ts/contract-builder: interface ContractDefinition, readonly optional property databaseTypes?: Record<string, AuthoredStorageTypeInstance>
 ./contract-ts/contract-builder: interface ContractDefinition, readonly optional property defaultControlPolicy?: ControlPolicy
 ./contract-ts/contract-builder: interface ContractDefinition, readonly optional property enums?: Record<string, EnumTypeHandle>
+./contract-ts/contract-builder: interface ContractDefinition, readonly optional property exactIndexNamesOnly?: boolean
 ./contract-ts/contract-builder: interface ContractDefinition, readonly optional property extensions?: Record<string, ExtensionPackRef<'sql', string>>
 ./contract-ts/contract-builder: interface ContractDefinition, readonly optional property foreignKeyDefaults?: ForeignKeyDefaultsState
 ./contract-ts/contract-builder: interface ContractDefinition, readonly optional property namespaces?: readonly string[]
@@ -5302,6 +5303,7 @@
 ./schema-ir/types: class SqlForeignKeyIR, static required method is(node: SqlSchemaIRNode): node is SqlForeignKeyIR
 ./schema-ir/types: class SqlIndexIR extends SqlSchemaIRNode implements DiffableNode
 ./schema-ir/types: class SqlIndexIR, constructor(input: SqlIndexIRInput)
+./schema-ir/types: class SqlIndexIR, optional method explainMismatch?(actual: DiffableNode | undefined): NodeMismatchExplanation | undefined
 ./schema-ir/types: class SqlIndexIR, readonly optional property annotations?: SqlAnnotations
 ./schema-ir/types: class SqlIndexIR, readonly optional property columns?: readonly IndexColumn[]
 ./schema-ir/types: class SqlIndexIR, readonly optional property dependsOn?: readonly SchemaNodeRef[]

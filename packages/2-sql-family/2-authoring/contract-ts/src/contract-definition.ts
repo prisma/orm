@@ -354,6 +354,8 @@ export interface ContractDefinition {
    * `undefined` explicitly.
    */
   readonly warnings: readonly AuthoringWarning[] | undefined;
+  /** The source can only give an index its exact name, so the build raises no warning that advises `name:`. */
+  readonly exactIndexNamesOnly?: boolean;
   /** Target-supplied factory that materialises a `SqlNamespaceBase` concretion for a declared namespace coordinate. */
   readonly createNamespace: (input: SqlNamespaceInput) => SqlNamespaceBase;
   readonly models: readonly ModelNode[];

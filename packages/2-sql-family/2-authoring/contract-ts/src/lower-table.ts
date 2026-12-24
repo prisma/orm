@@ -44,8 +44,10 @@ function columnsProducingCheckPrefix(
 export interface TableLoweringContext extends ColumnLoweringContext {
   readonly defaultControlPolicy: ControlPolicy | undefined;
   readonly indexTypeRegistry: IndexTypeRegistry;
-  /** Receives the warnings index, check and foreign key lowering raise. */
+  /** Receives the warnings check and foreign key lowering raise. */
   readonly warnings: AuthoringWarning[];
+  /** Receives the warnings index lowering raises. */
+  readonly indexWarnings: AuthoringWarning[];
 }
 
 /**
@@ -81,7 +83,7 @@ export function lowerTable(
         index: lowerAuthoredIndex(
           tableName,
           authoredIndexInput(index),
-          context.warnings,
+          context.indexWarnings,
           context.indexTypeRegistry,
         ),
       }) as const,
