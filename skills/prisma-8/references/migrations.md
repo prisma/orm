@@ -1,7 +1,11 @@
 
 # Prisma 8 — Migration Authoring
 
-> **Edit your data contract. Prisma 8 plans the migration. You fill in any data transforms.**
+> **Do people use this app, and does the change touch what they have stored?** Unless the owner said that nobody uses it, assume that people do. Existing records (rows) that need a new form, unit or value (a backfill, data migration, data transform, raw SQL), or a field that is renamed, retyped, turned into an enum, removed, or made required or unique: start with `references/migrations-live-app.md`. It has the whole route and a complete `migration.ts`. A migration written from this page alone can break the version of the app that is running. **The owner said that nobody uses the app yet, or only new tables and optional fields are added: stay here.**
+
+## Existing records in an app people use (backfill, data migration, raw SQL): `references/migrations-live-app.md`
+
+Go there first; it links back here where it needs to. The rest of this page is about migrations in general: **edit your data contract, Prisma 8 plans the migration, you fill in any data transforms.**
 
 The three-step user model:
 
@@ -83,7 +87,7 @@ Treat the rendered import lines as framework-managed on both targets:
 | `CLI.CONSENT_UNUSED` | `migration plan` / `db update` | Every question was answered, and a `--delete` or `--allow` was left over: a typo, a subject the plan does not touch, or a `--confirm` (which consents to nothing). Fix or drop the flag. A typo next to a question nobody answered is reported as `CLI.CONSENT_REQUIRED` instead, which names the flag that matched nothing. On `db update --dry-run` the same mistake is `MIGRATION.STATEMENT_ANSWERS_NO_QUESTION`. |
 | `MIGRATION.VARIANT_ROWS_NOT_MOVED` (warning), then `MIGRATION.PRECHECK_FAILED` with `meta.variantRowsNotMoved` | `migration plan` / `db update` when a variant gains or loses a table of its own; `db migrate` / `db update` when the database holds rows of it | The plan does not move the variant's rows. Write the move by hand as *A variant that gains or loses a table of its own* says; with no rows of the variant, apply as planned. |
 | `MIGRATION.STATEMENT_DID_NOT_RESOLVE_LOSS` | A rename typed at the data-loss prompt | The plan was made again with the rename and still loses the subject's data. Answer with `delete`, or give a rename whose old name is the subject. |
-| `CONTRACT.SIGNATURE_MISMATCH` | `db verify` (finding, exit 4) | The contract signature disagrees with the contract hash (**Postgres:** `prisma.signatures`; **Mongo:** the `prisma_signatures` collection). The DB is at a different contract version than the code thinks. Either run a migration forward, or — if the DB is correct and the signature is stale after a manual fix-up — run `db sign`. Do neither when the deploy's ref is behind the app's contract on purpose (`references/live-app-changes.md` § *Other cases*). |
+| `CONTRACT.SIGNATURE_MISMATCH` | `db verify` (finding, exit 4) | The contract signature disagrees with the contract hash (**Postgres:** `prisma.signatures`; **Mongo:** the `prisma_signatures` collection). The DB is at a different contract version than the code thinks. Either run a migration forward, or — if the DB is correct and the signature is stale after a manual fix-up — run `db sign`. Do neither when the deploy's ref is behind the app's contract on purpose (`references/migrations-live-app.md` § *Clean up*). |
 | `CONTRACT.PRISMA_CONTRACT_SPACE_BEHIND` | `db verify`, `migration status`, `migration log`, dry runs; the client's first query (a warning, only when the client is given a `log`) | The Prisma contract space, which holds the records Prisma keeps for itself in the database, is behind the installed release, for example in a database a release candidate set up (on Postgres its tables are in `prisma_contract`; on MongoDB its records are in the `_prisma_migrations` collection), or one where a command of this release that changes the database was interrupted. Run the command the project already uses to change its database: `prisma db migrate` with migrations, `prisma db update` with `db update`, or `prisma db sign` if it only signs. Each brings the space up to date before its usual work, and finishes a migration of the space that stopped part way. Then run the read again. Once a command of this release has started to change a database, even if it failed, do not run a release candidate against it again. Act on the code; the `why` only describes what was found. |
 | `MIGRATION.CONTRACT_STORE_UNSUPPORTED` | `db init`, `db update` (dry runs included), `db migrate` and `db migrate --dry-run`, with `db.ledgerContracts: true` | The target cannot store contracts in the database; only Postgres can. Nothing was changed. Remove `db.ledgerContracts` from `prisma.config.ts`, or set it to `false`. Do not switch targets to satisfy it. |
 | `MIGRATION.CONTRACT_STORE_SNAPSHOT_UNAVAILABLE` | `db migrate` (and, for an extension's migration, `db init` and `db update`) with `db.ledgerContracts: true` | A migration's contract snapshot is missing or malformed, so its contract cannot be stored; `meta.spaceId` and `meta.dirName` name the migration, and `meta.path` the snapshot's file (or where it was expected). None of the project's migrations was applied. For an extension's migration (`meta.spaceId` is not `app`) whose snapshot is missing (no `meta.reason`), run `prisma contract emit`, which writes the snapshots the installed extension ships where none exists. For one whose snapshot is present but malformed, restore it from version control, or delete the folder that holds `meta.path` and run `prisma contract emit`. For an application migration, restore the snapshot from version control. If the person wants the migration applied without its stored contract, run once with `db.ledgerContracts` set to `false`, then put the setting back. |
@@ -99,13 +103,13 @@ Treat the rendered import lines as framework-managed on both targets:
 
 | Situation | Path | Why |
 |---|---|---|
+| Renaming, removing, replacing or retyping a field or a model, changing what its values mean, turning one into an enum, making one required or unique, or adding a required one, in an app people are using | `references/migrations-live-app.md` | A deploy migrates while the previous version still serves people, and one migration would break it. |
 | Moving a database whose history does not need to be kept (local, development, staging, preview) to the contract | `db update` | Fast, no migration files. Works whether or not the database is shared. |
 | A change other developers or environments will receive | `migration plan` + `db migrate` | Replayable, reviewable, content-hashed. |
 | A database that changes only through migrations, such as production | `migration plan` + `db migrate` | It must run a reviewed, hashed migration. |
 | A deploy says there is no migration path, or `MIGRATION.SIGNATURE_NOT_IN_GRAPH` | See *A database whose contract signature is not in the migration graph* | Never reset the database. |
-| Renaming, removing, replacing or retyping a field, changing what its values mean, making one required or adding a required one, in an app people are using | `references/live-app-changes.md` | A deploy migrates while the previous version still serves people, and one migration would break it. |
 | Adding a column that needs a backfill, in an app nobody uses yet | `migration plan --backfill Model.field` (writes `placeholder`), edit `migration.ts`, self-emit, then `db migrate` | `db update` does not author data transforms; the formal path does. Without `--backfill`, existing rows get a temporary value. |
-| Changing rows and not the contract | *Workflow — Author a migration by hand*: `migration new --from <ref>`, a data transform with an `invariantId`, and that id on the ref | Without the id, `node migration.ts` refuses it. If the ref does not require the id, `db migrate` skips the migration and only warns. |
+| Changing rows and not the contract | `references/migrations-live-app.md` § *Deploy 2*: `migration new --from <ref>`, a data transform with an `invariantId`, and that id on the ref | Without the id, `node migration.ts` refuses it. If the ref doesn't require the id, `db migrate` skips the migration and only warns. |
 | Changing a field's type so values may not survive | `migration plan --convert Model.field`, fill `using`, self-emit, `db migrate` | Or `--delete Model.field` to let the database cast; the cast may cut or round values (Postgres cuts a longer text to a shorter `varchar`), and a value it cannot cast fails the apply. |
 | Recovering from drift (DB diverged from contract) | `db sign` after manual fix, *or* `migration plan` if Prisma 8 can plan the fix | Depends on which side is right. See *Recover from drift* below. |
 
@@ -252,6 +256,8 @@ On the database `prisma.config.ts` connects to, when the CLI does not detect CI,
 `db migrate` runs without prompting: the data-loss questions were answered when `migration plan` wrote the package. Review `destructive` and `data` operations in the plan output or in `migration show` *before* applying.
 
 ## Workflow — Fill a placeholder
+
+**In an app people use, start with `references/migrations-live-app.md`:** a migration written from this page alone can break the version that is running.
 
 The concept: the planner can detect *that* a data transform is needed but not *what* it should do. It writes a typed scaffold and stops; you fill the transform, then self-emit.
 
@@ -403,13 +409,15 @@ In an app people are using, the move breaks the running version, which still rea
 
 To keep the rows, write the move in the planned `migration.ts` (with `db update`, plan it with `migration plan` first):
 
-1. Copy the variant's values into their new storage by the base table's key. The copy is a data change, so it goes in a data transform, as *Data changes go in a data transform* below says. On SQLite that is `dataTransform` with the copy as its SQL string. MySQL has no data transform yet, so there it is a `rawSql` step (*Rows in a `rawSql` step (SQLite and MySQL)*). On Postgres it is a `raw.sql` query in a `this.dataTransform`, as *Which tool to write a step with* shows, because the builder can't express it yet. Its `check` finds the variant's rows not yet copied. When the variant moves to a table of its own and another variant still stores one of its columns in the base table (`Chore.note` in `note`), the bug rows' values stay in that column after the copy. On SQLite and MySQL, also set that column to NULL in the variant's rows after copying them; on MySQL, in a `rawSql` step of its own, with its own checks. On Postgres the plan does it itself, with a `clearVariantColumn` step after the structural steps, which it asks nothing about.
+1. Copy the variant's values into their new storage by the base table's key. The copy is a data change, so it goes in a data transform, as *Data changes go in a data transform* below says. On SQLite that is `dataTransform` with the copy as its SQL string. MySQL has no data transform yet, so there it is a `rawSql` step (`references/migrations-live-app-cases.md` § *SQLite and MySQL*). On Postgres it is a `raw.sql` query in a `this.dataTransform`, as *Which tool to write a step with* shows, because the builder can't express it yet. Its `check` finds the variant's rows not yet copied. When the variant moves to a table of its own and another variant still stores one of its columns in the base table (`Chore.note` in `note`), the bug rows' values stay in that column after the copy. On SQLite and MySQL, also set that column to NULL in the variant's rows after copying them; on MySQL, in a `rawSql` step of its own, with its own checks. On Postgres the plan does it itself, with a `clearVariantColumn` step after the structural steps, which it asks nothing about.
 2. Put it after the steps that create the new storage (the variant's table, or its columns on the base table), and move after it the steps that drop the old columns or table, and any check added over the new columns, such as the check a required field of a shared-table variant gets. On Postgres, keep it before the `clearVariantColumn` step too, if the plan has one: that step clears the values the copy reads.
 3. Delete the operation that holds the planner's check (`requireNoVariantRows.<table>.<value>`, for example `requireNoVariantRows.task.bug`), which would otherwise still stop the migration, run `node` on `migration.ts` to write `ops.json` again, and apply it with `db migrate`.
 
 ## Data changes go in a data transform
 
-**The rule.** A statement that inserts, updates or deletes rows, or selects rows to decide what to write, goes in a data transform (`dataTransform`), never in a `rawSql` step, which is for DDL that no operation factory expresses. The one exception is *Rows in a `rawSql` step (SQLite and MySQL)* below. DDL includes statements that convert stored values as part of a schema change, such as `ALTER COLUMN … TYPE … USING` and SQLite's table recreation: use the operation factory (`this.alterColumnType`, `this.recreateTable`). A `rawSql` step you write carries a precheck and a postcheck that test the live schema, and the class *Operation classes* under *Key Concepts* describes.
+**In an app people use, start with `references/migrations-live-app.md`:** a migration written from this page alone can break the version that is running.
+
+**The rule.** A statement that inserts, updates or deletes rows, or selects rows to decide what to write, goes in a data transform (`dataTransform`), never in a `rawSql` step, which is for DDL that no operation factory expresses. The one exception is on SQLite and MySQL (`references/migrations-live-app-cases.md` § *SQLite and MySQL*). DDL includes statements that convert stored values as part of a schema change, such as `ALTER COLUMN … TYPE … USING` and SQLite's table recreation: use the operation factory (`this.alterColumnType`, `this.recreateTable`). A `rawSql` step you write carries a precheck and a postcheck that test the live schema, and the class *Operation classes* under *Key Concepts* describes.
 
 **Why.** A migration can run on any database at its `from` contract, and those share a schema but not their rows (`references/migration-model.md`): on one the work is already done, on another it was never needed. A data transform stays correct on all of them for two reasons:
 
@@ -421,29 +429,8 @@ To keep the rows, write the move in the planned `migration.ts` (with `db update`
 **What each target checks.**
 
 - **Postgres.** `this.dataTransform(this.endContract, name, { check, run })` takes query plans built with the SQL query builder, as *Fill a placeholder* shows. The check compares only the plan's storage hash, so it says nothing about the text of an `fns.raw` expression or a `raw.sql` query; see *Which tool to write a step with*.
-- **SQLite.** `dataTransform({ id, label, table, description, run })`, imported on the rendered `@prisma/orm-sqlite/migration` line, takes `run: () => string`, a SQL string. It has no `check`, and nothing checks the SQL against a contract. Write `run` so that it changes nothing on a database where the work is done, for example `UPDATE … WHERE "col" IS NULL`. In an app people are using, that keeps outdated values: see `references/live-app-changes.md` § *Other cases*.
+- **SQLite.** `dataTransform({ id, label, table, description, run })`, imported on the rendered `@prisma/orm-sqlite/migration` line, takes `run: () => string`, a SQL string. It has no `check`, and nothing checks the SQL against a contract. Write `run` so that it changes nothing on a database where the work is done, for example `UPDATE … WHERE "col" IS NULL`.
 - **Mongo.** `dataTransform(name, { check, run })` takes Mongo commands, such as the raw command classes in the example above. Nothing checks them against a contract. `check` works as on Postgres.
-
-### Rows in a `rawSql` step (SQLite and MySQL)
-
-Use one on MySQL, which has no data transform, and on SQLite in a migration that changes only rows, because SQLite's data transform takes no `invariantId`. Its precheck and postcheck ask whether any row still needs the change:
-
-```typescript
-const left = `EXISTS (SELECT 1 FROM "User" WHERE "plan" IS NULL)`;
-
-rawSql({
-  id: 'fill-user-plan',
-  label: 'Fill User.plan',
-  operationClass: 'data',
-  invariantId: 'user-plan-filled', // only when the migration changes no field
-  target: { id: 'sqlite' }, // or 'mysql'
-  precheck: [{ description: 'a row needs a plan', sql: `SELECT ${left}` }],
-  execute: [{ description: 'fill it', sql: `UPDATE "User" SET "plan" = 'free' WHERE "plan" IS NULL` }],
-  postcheck: [{ description: 'no row needs a plan', sql: `SELECT NOT ${left}` }],
-}),
-```
-
-On MySQL, quote names with backticks, written `` \` `` inside the template: ``FROM \`User\` ``.
 
 ### Which tool to write a step with
 
@@ -451,22 +438,11 @@ Use the first of these that does the job, and go down the list yourself when it 
 
 1. **The CLI:** `migration plan`, with `--rename`, `--convert` or `--backfill` where they fit.
 2. **A migration operation**, added to the planned `migration.ts`. *Author a migration by hand* lists them.
-3. **An operation of your own**, for a change to the schema or to rows that no operation expresses and that later migrations will need again. *Write your own operation* shows how.
+3. **An operation of your own**, for a change that no operation expresses and that later migrations will need again: a function in your project that returns a step with its own precheck and postcheck. For the schema that is a `rawSql` step (`references/supabase.md` shows a whole one); for rows, take the migration's `db` and return the `check` and `run` for `this.dataTransform`. Import it with its `.ts` extension, because Node runs `migration.ts` directly, and set `rewriteRelativeImportExtensions` in `tsconfig.json` if `tsc` refuses that.
 4. **The SQL query builder**, in a data transform.
 5. **Raw SQL**, when nothing above can say it: for rows, in a data transform with a `check`; for the schema, a `rawSql` step with a precheck and a postcheck.
 
-**Raw SQL for rows (Postgres): keep the raw part small.** The builder has no text functions, for example ([prisma/orm#30508](https://github.com/prisma/orm/issues/30508)). An `fns.raw` expression inside a builder query fills the gap, and the table, the columns you pass in and the type of the result are still checked when you typecheck `migration.ts`. `.returns(...)` takes the column's `codecId` from `contract.json`:
-
-```typescript
-this.dataTransform(this.endContract, 'fill-product-width', {
-  check: () => db.public.Product.select('id').where((f, fns) => fns.and(fns.ne(f.size, null), fns.eq(f.width, null))).limit(1),
-  run: () => db.public.Product.update((f, fns) => ({
-    width: fns.raw`substring(${f.size} from '^([0-9]+)$')::int4`.returns({ codecId: 'pg/int4@1', nullable: true }),
-  })).where((f, fns) => fns.eq(f.width, null)),
-}),
-```
-
-To use an expression more than once, write it as a function of `f` and `fns` (`references/live-app-changes.md` § *Deploy 2: the fill*). Write a whole raw query only when the builder can't express its shape: an insert from a select ([prisma/orm#30488](https://github.com/prisma/orm/issues/30488)), or an update from a subquery or a joined table ([prisma/orm#30489](https://github.com/prisma/orm/issues/30489)). Take `raw` from the same client as the builder, `const { sql: db, raw } = postgres({ … })`:
+**Raw SQL for rows (Postgres): keep the raw part small.** The builder has no text functions, for example ([prisma/orm#30508](https://github.com/prisma/orm/issues/30508)). An `fns.raw` expression inside a builder query fills the gap, and the table, the columns you pass in and the type of the result are still checked when you typecheck `migration.ts`. `references/migrations-live-app.md` § *Deploy 2* has a complete file. Write a whole raw query only when the builder can't express its shape: an insert from a select ([prisma/orm#30488](https://github.com/prisma/orm/issues/30488)), or an update from a subquery or a joined table ([prisma/orm#30489](https://github.com/prisma/orm/issues/30489)). Take `raw` from the same client as the builder, `const { sql: db, raw } = postgres({ … })`:
 
 ```typescript
 this.dataTransform(this.endContract, 'create-suppliers', {
@@ -475,17 +451,17 @@ this.dataTransform(this.endContract, 'create-suppliers', {
 }),
 ```
 
-**Run it before you hand it over.** Double every backslash in SQL text, in a template and in a plain string alike (`'\\d+'`), because JavaScript can drop a single one with no error. On MySQL and MariaDB write four inside a quoted string (`'\\\\d+'`), because the database drops one too. Nothing checks the raw text until a database runs it. Apply the migration to a local database holding awkward rows: empty, NULL, in an unexpected form, already changed. Then read the rows. A pattern must match the whole value: one that matches only the start turns `12.5` into 12, and no check notices. A value that doesn't convert becomes NULL or stops the migration, so write `check` to find a row whose old value is there and whose new one is not. Above, a `size` of `large` stops the migration. When the user has decided what to do with such values, name those values in `check`; don't loosen it for the rest.
+**Run it before you hand it over,** on a local database holding awkward rows: empty, NULL, in an unexpected form, already changed. Then read the rows. Nothing checks the raw text until a database runs it. Double every backslash (`'\\d+'`), because JavaScript can drop a single one with no error (four on MySQL and MariaDB: `references/migrations-live-app-cases.md` § *SQLite and MySQL*). A pattern must match the whole value: one that matches only the start turns `12.5` into 12, and no check notices.
 
 **Tell the user what will happen to their records**, in their words, and ask only what they can answer, such as what to do with the values that don't fit.
 
 ### How a transform refuses bad data
 
-Write `check` to find the rows the transform must fix. If `run` leaves any of them behind, for example rows whose values have no valid mapping, the postcheck fails and the migration stops with `MIGRATION.POSTCHECK_FAILED`. On Postgres `meta.failedCheck.operationId` names the transform. On Mongo `meta.operationId` and `meta.name` do. On Postgres the whole run rolls back. On Mongo nothing is undone: the documents `run` already changed stay changed, and operations that ran earlier stay applied; only the contract signature does not advance. So on Mongo, write `run` so it is safe to run again, for example by filtering on the documents that still need the change. A SQLite transform has no `check`, so it cannot refuse this way. Do not add a raw step that raises an error. If the user wants the offending rows named, run a read-only query that selects them before migrating.
+Write `check` to find the rows the transform must fix. When the user has decided to leave some values out, name those in `check`; don't loosen it for the rest. If `run` leaves any of them behind, for example rows whose values have no valid mapping, the postcheck fails and the migration stops with `MIGRATION.POSTCHECK_FAILED`. On Postgres `meta.failedCheck.operationId` names the transform. On Mongo `meta.operationId` and `meta.name` do. On Postgres the whole run rolls back. On Mongo nothing is undone: the documents `run` already changed stay changed, and operations that ran earlier stay applied; only the contract signature does not advance. So on Mongo, write `run` so it is safe to run again, for example by filtering on the documents that still need the change. A SQLite transform has no `check`, so it cannot refuse this way. Do not add a raw step that raises an error. If the user wants the offending rows named, run a read-only query that selects them before migrating.
 
 ## Type changes and new required fields
 
-Postgres and SQLite first; MongoDB below. `migration plan` cannot see rows, so these rules are about what you state, not what the table holds.
+**In an app people use, start with `references/migrations-live-app.md`:** a migration written from this page alone can break the version that is running. Postgres and SQLite first; MongoDB below. `migration plan` cannot see rows, so these rules are about what you state, not what the table holds.
 
 - **A type change that can lose values is a question.** Answer it with `--convert User.age` (the plan has a slot for the conversion: `using: placeholder('User.age:convert')` in `this.alterColumnType(...)` on Postgres, the column's copy expression in `this.recreateTable(...)` on SQLite; write SQL over the column, such as `'"age"::integer'`, self-emit, `db migrate`) or `--delete User.age` (the database's own cast runs; it is listed as `accept lossy type change of field "User.age"`). The cast may cut or round values: on Postgres a longer text is cut to a shorter `VarChar` and a number rounded to fewer digits. A value the cast cannot convert fails the apply, changes nothing, and the error names `--convert`. On SQLite the rebuild checks after its copy that every value took the new type: each column listed in `retypedColumns` is checked, as the conversion when it has a copy expression in `copyExpressions` and as SQLite's own cast when it has none, and a column with a copy expression that is not listed is checked as a conversion too. A hand-written rebuild that converts needs only its copy expression. A widening such as `int4` to `int8` asks nothing.
 - **A new required field** gets a temporary value in the existing rows (`''`, `0`, `false`, …) with no question and no placeholder; the output names the field and the value. On SQLite the rebuild writes it in `temporaryValues: { name: sql`''` }`, apart from the conversions in `copyExpressions`. `--backfill User.name` writes a data transform to fill instead: add nullable, fill (`check` and `run` slots on Postgres, `run` on SQLite), then make it required. A new unique, primary-key or foreign-key field, or one whose values come from a value set, gets no temporary value: on a table with rows, use `--backfill`. Neither does a column with no `@default` of an extension type with no safe value, such as `cube.Cube` or a PostGIS geometry (a list of one is filled with `[]`): `migration plan` does not warn, and on a table with rows `db update` and `db migrate` fail the precheck and change nothing, so use `--backfill`, or add the field as optional first.
@@ -521,14 +497,7 @@ The concept: the same `Migration` class shape lets you author operations directl
 pnpm prisma migration new --name <snake_slug>
 ```
 
-**A migration that changes only rows needs an `invariantId` that the deploy's ref requires, or no database runs it.** It starts and ends at the same contract, so a database at that contract already counts as up to date: `node migration.ts` refuses it without an id, and with an id the ref does not require, `db migrate` succeeds, changes nothing and warns with `MIGRATION.DATA_CHANGE_NOT_RUN`. This is a one-safe-path case: miss a step and the change is skipped.
-
-1. Run `migration new --from <ref>`, with the ref your deploy goes to, while the emitted contract is that ref's contract. The migration ends at the emitted contract, so with other contract changes emitted it would have to make those too.
-2. Give the data transform an `invariantId` that no other migration has used, because a database that already records the id skips the migration: `this.dataTransform(this.endContract, 'fill-item-plan', { invariantId: 'item-plan-filled', check, run })`. Run `migration.ts` with `node`.
-3. Add the id to that ref: `prisma migration ref invariant add <ref> <invariantId>`. Another ref gets it when you promote with `migration ref set <other-ref> <ref>`; if you point the other ref at a migration instead, add the id there too. For a database no ref deploys to, first write a new ref without policies: `prisma migration ref set <ref> <contract>`.
-4. `prisma db migrate --to <ref>` must now report the migration as applied. Read the rows. The deploy itself must also run it with `--to <ref>`: without `--to`, `db migrate` ignores the id and skips the migration.
-
-On SQLite and MySQL, the step that takes the id is a `rawSql` one (*Rows in a `rawSql` step (SQLite and MySQL)*). Without a data step, such a migration is refused with `MIGRATION.CONTRACT_SPACE_VIOLATION`, as is every later run, until you delete it or, if no database has applied it, add a data step and run its `migration.ts` again. When several refs deploy, `references/deployed-migrations.md` § *Workflow — Change what a deployed migration did* says which to plan from.
+**A migration that changes only rows needs an `invariantId` that the deploy's ref requires, or no database runs it.** It starts and ends at the same contract, so `node migration.ts` refuses it without an id, and with an id the ref doesn't require, `db migrate` changes nothing and only warns (`MIGRATION.DATA_CHANGE_NOT_RUN`). `references/migrations-live-app.md` § *Deploy 2* has the steps and a complete file; on SQLite and MySQL the id goes on a `rawSql` step (`references/migrations-live-app-cases.md` § *SQLite and MySQL*). For a database no ref deploys to, first write a ref without policies: `prisma migration ref set <ref> <contract>`. Without a data step, such a migration is refused with `MIGRATION.CONTRACT_SPACE_VIOLATION`, as is every later run, until you delete it or, if no database has applied it, add a data step and run its `migration.ts` again. When several refs deploy, `references/deployed-migrations.md` § *Workflow — Change what a deployed migration did* says which to plan from.
 
 On Postgres the operations are **methods on the `Migration` base class**, each taking one options object (`this.addColumn({ schema, table, column })`); only helpers such as `col(...)` and `rawSql(...)` are imported, on the rendered `@prisma/orm-postgres/migration` line. On Mongo the operations are **free factories** imported from `@prisma/orm-mongo/target/migration`. The authoritative list for either target is the base class / module's declaration file in your `node_modules`.
 
@@ -553,31 +522,6 @@ On Postgres the operations are **methods on the `Migration` base class**, each t
 - Data transforms: `dataTransform(name, { check, run })` (free factory; `check`/`run` use Mongo query-plan shapes).
 
 Self-emit (`node <package dir>/migration.ts`) after each edit.
-
-### Write your own operation
-
-For the schema, a function in your project that returns a `rawSql` step with its own checks. Keep it beside the migrations, and import it with its file extension, because Node runs `migration.ts` directly. If `tsc` refuses the `.ts` path, set `rewriteRelativeImportExtensions` in `tsconfig.json`:
-
-```typescript
-// migrations/operations.ts
-import { rawSql } from '@prisma/orm-postgres/migration';
-
-export function addExclusionConstraint(options: { schema: string; table: string; constraint: string; definition: string }) {
-  const { schema, table, constraint, definition } = options;
-  const named = `SELECT 1 FROM pg_constraint WHERE conname = '${constraint}' AND conrelid = to_regclass('"${schema}"."${table}"')`;
-  return rawSql({
-    id: `exclusionConstraint.${table}.${constraint}`,
-    label: `Add exclusion constraint "${constraint}" to "${table}"`,
-    operationClass: 'additive',
-    target: { id: 'postgres' },
-    precheck: [{ description: `"${constraint}" does not exist`, sql: `SELECT NOT EXISTS (${named})` }],
-    execute: [{ description: `Add "${constraint}"`, sql: `ALTER TABLE "${schema}"."${table}" ADD CONSTRAINT "${constraint}" ${definition}` }],
-    postcheck: [{ description: `"${constraint}" is as defined`, sql: `SELECT EXISTS (${named} AND pg_get_constraintdef(oid) = '${definition.replaceAll("'", "''")}')` }],
-  });
-}
-```
-
-In `migration.ts`, import it from `'../../operations.ts'` and add `addExclusionConstraint({ … })` to the operations. The postcheck compares the definition, so write it as `pg_get_constraintdef` prints it: `EXCLUDE USING gist (…)`. For a change to rows, write a function that takes the migration's `db` and returns the `check` and `run` for `this.dataTransform`, built with the query builder like any other.
 
 ## Workflow — Inspect the live schema
 
@@ -889,7 +833,7 @@ The CLI collects anonymous usage data by default. To opt out, set `PRISMA_DISABL
 - [ ] For `migration plan`: confirmed the output's `from:` line names the intended origin — not `(baseline)` over an existing graph (`references/migration-model.md`).
 - [ ] For `migration plan`: ran `migration show <dir>` to review before `db migrate`.
 - [ ] Filled every `placeholder(...)` in `migration.ts` (if any). On Postgres: SQL query builder queries over the end contract, keeping `this.endContract` as the first argument of `this.dataTransform`. On SQLite and Mongo: the forms in *What each target checks*.
-- [ ] Every insert, update and delete is in a `dataTransform`, with a `check` on Postgres and Mongo, or in the one form *Rows in a `rawSql` step (SQLite and MySQL)* allows; on Postgres its queries use the SQL query builder, with raw SQL only for what the builder can't express.
+- [ ] Every insert, update and delete is in a `dataTransform`, with a `check` on Postgres and Mongo, or in the `rawSql` form SQLite and MySQL need; on Postgres its queries use the SQL query builder, with raw SQL only for what the builder can't express.
 - [ ] Applied a migration with raw SQL to a local database with awkward rows, and read the rows afterwards.
 - [ ] A migration that changes only rows has an `invariantId`, and the deploy's ref requires it.
 - [ ] Every other `rawSql` step you wrote is DDL that no operation factory expresses, with a precheck and a postcheck that test the live schema.
