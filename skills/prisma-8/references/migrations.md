@@ -505,7 +505,7 @@ pnpm prisma migration new --name <snake_slug>
 
 1. `migration new` needs `--from <ref>` here, the ref your deploy goes to. Do it while the emitted contract is that ref's contract.
 2. Give the data transform an `invariantId`, a new name for this change: `this.dataTransform(this.endContract, 'fill-item-plan', { invariantId: 'item-plan-filled', check, run })`. Run `migration.ts` with `node`.
-3. `prisma migration ref invariant add <ref> <invariantId>`, for that ref. For a database no ref deploys to, write a new ref without policies first: `prisma migration ref set <ref> <contract>`.
+3. `prisma migration ref invariant add <ref> <invariantId>`, for that ref, and for each other ref when it is to deploy this migration: `migration ref set <ref> <other-ref>` copies the ids, but setting a ref to a migration doesn't. For a database no ref deploys to, write a new ref without policies first: `prisma migration ref set <ref> <contract>`.
 4. `prisma db migrate --to <ref>` must now report the migration as applied. Read the rows. The deploy itself must also run it with `--to <ref>`: without `--to`, `db migrate` ignores the id and skips the migration.
 
 This works on PostgreSQL and MongoDB. On SQLite and MySQL nothing carries an `invariantId`: run that SQL against the database yourself. Without a data step, such a migration is refused with `MIGRATION.CONTRACT_SPACE_VIOLATION`, as is every later run, until you delete it or, if no database has applied it, add a data step and run its `migration.ts` again. When several refs deploy, `references/deployed-migrations.md` § *Workflow — Change what a deployed migration did* says which to plan from.

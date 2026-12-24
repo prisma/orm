@@ -118,7 +118,7 @@ To replace a field, or change its type or meaning, add a new field beside it. **
 
 | Deploy | Migration | App code |
 | --- | --- | --- |
-| 1 | Adds `shippingAddress` as optional | Reads `address`. When it changes, computes `shippingAddress` from it, never as NULL if deploy 2 makes it required |
+| 1 | Adds `shippingAddress` as optional | Reads `address`. On every create, and whenever `address` changes, computes `shippingAddress` from it, never as NULL if deploy 2 makes it required |
 | 2 | Fills `shippingAddress` from `address`, makes it required if it should be, and makes `address` optional | Reads `shippingAddress`, and people can edit it. Still writes `address` for deploy 1's version: the closest value it can hold, and never NULL if it was required |
 | 3 | None. Take `address` out of the contract, plan the migration that drops it and commit it, but leave the deploy's ref where it is | Neither writes nor reads `address` |
 | 4 | **First count the values the drop would lose** (below). Then point the ref at the migration from deploy 3 | No change |
@@ -127,6 +127,11 @@ Each deploy starts when the one before has replaced every instance of the old ve
 
 ### Deploy 2: the fill
 
+| Deploy 2 | How to write the migration |
+| --- | --- |
+| Changes a field | `migration plan --from <ref> --name <name>`. If the new field becomes required, add `--backfill Order.shippingAddress` and replace only the two placeholders. If not, add the data transform yourself |
+| Changes no field, because both are optional | `migration plan` finds nothing. Use `migration new`, with an `invariantId` that the ref of every environment requires when it deploys the fill (`references/migrations.md` § *Workflow — Author a migration by hand*). Without the id the deploy succeeds, the fill never runs, and deploy 4 deletes the values |
+
 Fill every row where the two differ, not only the empty ones, because while deploy 1 rolled out the old version still changed and cleared `address` alone. On Postgres, use this condition in both `check` and `run`; it treats NULL as a value:
 
 ```ts
@@ -134,14 +139,9 @@ check: () => db.public.Order.select('id').where((f, fns) => fns.raw`${f.shipping
 run: () => db.public.Order.update((f) => ({ shippingAddress: f.address })).where((f, fns) => fns.raw`${f.shippingAddress} IS DISTINCT FROM ${f.address}`.returns({ codecId: 'pg/bool@1', nullable: false })),
 ```
 
-If the new value is computed, put the same SQL expression in place of `${f.address}` in both conditions, and in `update` (`references/migrations.md` § *Which tool to write a step with*). Values that don't convert then become empty without stopping the migration, so before deploy 2 list them, and ask the user what to do with them.
+If the new value is computed, put the same SQL expression in place of `${f.address}` in both conditions, and in `update` (`references/migrations.md` § *Which tool to write a step with*). Use this `check` even where that section shows a stricter one. When several fields replace one, compare each of them and join the conditions with `fns.or`. Before deploy 2, list the values that don't convert, and ask the user what to do with them: they become empty without a warning if the new field is optional, and stop the migration if it is required.
 
 If people could already edit the new field, this overwrites their edits: fill only the empty rows, and tell the user that rows the old version changed need checking.
-
-| Deploy 2 | How to write the migration |
-| --- | --- |
-| Changes a field | `migration plan --from <ref> --name <name>`. If the new field becomes required, add `--backfill Order.shippingAddress` and replace only the two placeholders. If not, add the data transform yourself |
-| Changes no field, because both are optional | `migration plan` finds nothing. Use `migration new`, with an `invariantId` that the ref requires (`references/migrations.md` § *Workflow — Author a migration by hand*). Without the id the deploy succeeds, the fill never runs, and deploy 4 deletes the values |
 
 ### Before deploy 4: count
 
@@ -149,12 +149,12 @@ Run this on the live database, or give it to the user to run: `SELECT count(*) F
 
 ### Rolling back
 
-Go back one version only. Put back the app's code and contract, but keep `migrations/` as it is, refs included: the database doesn't go back, and with the old ref `db migrate` refuses (`MIGRATION.PATH_UNREACHABLE`). Don't follow its advice to plan a reverse migration, which would drop data.
+Go back one version only, and after deploy 4 not to a version that has the old field. Put back the app's code and contract, but keep `migrations/` as it is, refs included: the database doesn't go back, and with the old ref `db migrate` refuses (`MIGRATION.PATH_UNREACHABLE`). Don't follow its advice to plan a reverse migration, which would drop data.
 
 ### Other cases
 
-- **To keep the old field's name**, as after a type change, rename the new field after deploy 4 as above, with `@map`. Before the drop, `migration plan` refuses it.
-- **Between deploys 3 and 4**, one `CONTRACT.SIGNATURE_MISMATCH` warning per client is expected: don't `db sign`. Plan the next change with `--from` the migration that drops the column.
+- **To keep the old field's name**, as after a type change, rename the new field after deploy 4 with `@map`, as for any new name. Before the drop, `migration plan` refuses it.
+- **Between deploys 3 and 4**, one `CONTRACT.SIGNATURE_MISMATCH` warning per client is expected: don't `db sign`. Plan the next change with `--from` the migration that drops the column. Its deploy runs the drop too, so count first.
 - **Fewer steps for less.** Removing a field is deploys 3 and 4, after one that makes it optional if it is required and has no `@default`. Making a field required, or adding a required one, is deploys 1 and 2 without the old field.
 - **A deploy that goes to the emitted contract instead of a ref** would run the drop in deploy 3. There, keep `address` in the contract until deploy 4, and in deploy 3 give every query that reads or returns an `Order` a `.select(...)` without it. Two calls read every column anyway, so leave them out: `.distinct(...)` on `Order`, and connecting or creating an `Order` through another model's relation callback (set the foreign key instead). For a fill that changes no field, that deploy has to use a ref. To roll back, it has to skip its migrate step.
 - **SQLite and MySQL:** `references/migrations.md` § *What each target checks* shows how to write the fill. When deploy 2 changes no field, no deploy can run it: the user runs it on each database by hand after deploy 1, before deploy 2's version starts.
