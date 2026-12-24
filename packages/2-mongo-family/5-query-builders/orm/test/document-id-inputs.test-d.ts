@@ -84,6 +84,17 @@ type Models = {
     readonly base: ModelRef<'RestatedBase'>;
   };
   readonly PlainVariant: VariantModel<'restated_bases', 'RestatedBase'>;
+  readonly KeyedByKind: {
+    readonly fields: { readonly kind: Field<'mongo/string@1'> };
+    readonly relations: Record<string, never>;
+    readonly storage: {
+      readonly collection: 'keyed_by_kind';
+      readonly fields: { readonly kind: StoredAs<'_id'> };
+    };
+    readonly discriminator: { readonly field: 'kind' };
+    readonly variants: { readonly v: ModelRef<'KeyedByKindVariant'> };
+  };
+  readonly KeyedByKindVariant: VariantModel<'keyed_by_kind', 'KeyedByKind'>;
 };
 
 type FieldTypes<Side extends 'input' | 'output'> = {
@@ -172,6 +183,13 @@ test('a variant that restates the id of its base takes the id of the base', () =
     label: string;
     id: Date | string;
   }>();
+});
+
+test('an id that is the discriminator is filled by the variant, and required on the base', () => {
+  expectTypeOf<Flat<VariantCreateInput<Contract, 'KeyedByKind', 'v'>>>().toEqualTypeOf<{
+    size: number;
+  }>();
+  expectTypeOf<Flat<CreateInput<Contract, 'KeyedByKind'>>>().toEqualTypeOf<{ kind: string }>();
 });
 
 test('a union of variants requires the id of their base', () => {
