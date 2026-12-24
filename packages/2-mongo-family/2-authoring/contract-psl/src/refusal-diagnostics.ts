@@ -343,6 +343,14 @@ export function refusalDiagnostic(
         'PSL_MONGO_ID_INVALID',
         `Field "${refusal.key.owner.name}.${refusal.key.field}" is stored as _id, but the base model "${refusal.baseModel}" declares no field stored as _id. All variants share the documents' one _id, so declare it on "${refusal.baseModel}" instead.`,
       );
+    case 'valueObjectAsDocumentId': {
+      const { key, problem } = refusal;
+      return atField(
+        fieldSiteOf(sites, key),
+        'PSL_MONGO_ID_INVALID',
+        `Field "${key.owner.name}.${key.field}" is stored as "_id", ${problem === 'list' ? 'but MongoDB does not allow a list there. Remove the "[]"' : 'but every document has an _id. Remove the "?"'}, or give the field another stored name with @map.`,
+      );
+    }
     case 'valueObjectFieldStoredName': {
       const field = fieldSiteOf(sites, refusal.key);
       const site = field.map ?? { source: field.source, span: field.symbol.span };
@@ -590,6 +598,19 @@ export function refusalDiagnostic(
       return validatorDiagnostic(refusal.refusal, sites);
     case 'duplicateModel':
     case 'duplicateValueObject':
+    case 'ownedModelHasCollection':
+    case 'ownerOnVariant':
+    case 'rootWithoutCollection':
+    case 'referenceToModelWithoutCollection':
+    case 'embeddedModelNotOwned':
+    case 'embeddedModelHasCollection':
+    case 'embeddedModelContainsItself':
+    case 'embeddedModelIsVariant':
+    case 'embedRelationOnVariant':
+    case 'storedNameSharedWithEmbed':
+    case 'storedNameSharedWithUnmapped':
+    case 'embeddedListAsDocumentId':
+    case 'variantCollectionWithoutBaseCollection':
     case 'collectionSettingWithoutCollection':
     case 'collectionSettingTwice':
     case 'generatorUnknown':

@@ -113,6 +113,36 @@
         "entries": {
           "collection": {
             "comments_optional": {
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "content": {
+                      "nullable": true,
+                      "type": {
+                        "entityKind": "valueObject",
+                        "entityName": "CommentContent",
+                        "kind": "valueObject",
+                        "namespaceId": "unbound",
+                        "plane": "storage"
+                      }
+                    },
+                    "country": {
+                      "nullable": true,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    }
+                  }
+                }
+              ],
               "kind": "mongo-collection",
               "validator": {
                 "jsonSchema": {
@@ -178,6 +208,36 @@
               }
             },
             "comments_required": {
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "content": {
+                      "nullable": false,
+                      "type": {
+                        "entityKind": "valueObject",
+                        "entityName": "CommentContent",
+                        "kind": "valueObject",
+                        "namespaceId": "unbound",
+                        "plane": "storage"
+                      }
+                    },
+                    "country": {
+                      "nullable": true,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    }
+                  }
+                }
+              ],
               "kind": "mongo-collection",
               "validator": {
                 "jsonSchema": {
@@ -286,7 +346,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "cae07a3e6bec21c0ab52aad871b19ce599059b73c4121449c5288eee46e761e7"
+    "storageHash": "bdd6f655d6d5c87a8166fc444ae2ed9696e48e8eaff88d6ec451301fae1effc8"
   },
   "requiredCapabilities": [],
   "extensions": {},

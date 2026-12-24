@@ -19,7 +19,7 @@ import type {
 } from '@internal/target-mongo/codec-types';
 
 export type StorageHash =
-  StorageHashBase<'a08cf57850bbd82926d87bce136f4f842fe479ff5f19945d704d501056f9f966'>;
+  StorageHashBase<'cd6ebb525e14f31bae2273d88fd279ae244eed5d9841dda37016a45c3a9d585f'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;

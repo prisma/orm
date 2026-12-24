@@ -119,7 +119,7 @@
     }
   },
   "storage": {
-    "storageHash": "9d655b9d13f0551cd12146a1feab61907efa3409e498a12b26b0f6bbfe8998d9",
+    "storageHash": "62116cc3321712adeb08e9608cd7665512b16be7907783e35f0f936a14fae1e5",
     "namespaces": {
       "unbound": {
         "id": "unbound",
@@ -127,7 +127,41 @@
         "entries": {
           "collection": {
             "Post": {
-              "kind": "mongo-collection"
+              "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/objectId@1"
+                      },
+                      "nullable": false
+                    },
+                    "createdAt": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/date@1"
+                      },
+                      "nullable": false
+                    },
+                    "updatedAt": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/date@1"
+                      },
+                      "nullable": false
+                    },
+                    "touchedAt": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/date@1"
+                      },
+                      "nullable": false
+                    }
+                  }
+                }
+              ]
             }
           }
         }

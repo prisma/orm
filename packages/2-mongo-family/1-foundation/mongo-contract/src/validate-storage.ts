@@ -6,7 +6,7 @@ import { collectionRootModelsOf } from './collection-root-models';
 import { lookupFreeRefusalsOf } from './contract-refusals';
 import type { MongoContract, MongoModelStorage } from './contract-types';
 import { documentIdRefusalOf } from './document-id-refusal';
-import { modelAndBasesOf, mongoModelsOf } from './mongo-models';
+import { allMongoModelsOf, modelAndBasesOf, mongoModelsOf } from './mongo-models';
 import { resolveMongoToOneRelationFields } from './relation-fields';
 import {
   ownDocumentIdFieldOf,
@@ -14,6 +14,7 @@ import {
   ownStoredNamesOf,
   unsupportedStoredNameReason,
 } from './stored-names';
+import { documentShapeErrors } from './validate-document-shapes';
 import { type ValidatorShape, validatorRootShapesOf } from './validator-shapes';
 
 function bsonTypesOf(schema: object): readonly string[] {
@@ -32,12 +33,7 @@ function idSchemaOf(shape: ValidatorShape): object | undefined {
  * What a collection validator gets wrong about `_id`: a root model's branch that does not require it, or an `_id` that can hold a BSON type an `_id` cannot have, refused with the reason the build gives.
  */
 function documentIdErrors(contract: MongoContract): string[] {
-  const models: Record<string, ContractModel<MongoModelStorage>> = Object.assign(
-    {},
-    ...Object.keys(contract.domain.namespaces).map((namespaceId) =>
-      mongoModelsOf(contract.domain, namespaceId),
-    ),
-  );
+  const models = allMongoModelsOf(contract.domain);
   const rootModels = collectionRootModelsOf(models);
   return Object.values(contract.storage.namespaces).flatMap((namespace) =>
     Object.entries(namespace.entries['collection'] ?? {}).flatMap(([name, collection]) => {
@@ -257,6 +253,7 @@ export function validateMongoStorage(contract: MongoContract): void {
   }
   if (fieldStorageComplete) errors.push(...documentIdErrors(contract));
   errors.push(...indexFilterErrors(contract));
+  errors.push(...documentShapeErrors(contract, fieldStorageComplete));
 
   if (errors.length > 0) {
     throw structuredError(

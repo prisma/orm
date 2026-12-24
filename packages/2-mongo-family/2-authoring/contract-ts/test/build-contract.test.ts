@@ -849,3 +849,65 @@ describe('buildMongoContractFromDefinition refusals with their whole data', () =
     ]);
   });
 });
+
+describe('stored fields that no model maps', () => {
+  const legacy = { storedName: 'legacy', type: int32Type, nullable: true, many: false } as const;
+
+  function itemShape(overrides: Partial<ContractDefinition>) {
+    const contract = contractOf(overrides);
+    return contract.storage.namespaces[UNBOUND_NAMESPACE_ID]?.entries.collection?.['tasks']
+      ?.documentShapes?.[0];
+  }
+
+  it('are in the documents of their root model or variant, and in no model', () => {
+    const models = [
+      { ...task, unmappedFields: [legacy] },
+      { ...bug, unmappedFields: [{ ...legacy, storedName: 'older' }] },
+    ];
+    const stored = { nullable: true, type: { kind: 'scalar', codecId: 'mongo/int32@1' } };
+
+    expect(itemShape({ models })).toMatchObject({
+      fields: { legacy: stored },
+      variants: { bug: { fields: { older: stored } } },
+    });
+    expect(
+      JSON.stringify(contractOf({ models }).domain.namespaces[UNBOUND_NAMESPACE_ID]?.models),
+    ).not.toMatch(/legacy|older/);
+  });
+
+  it('are described by the field of the model or its base that has the same stored name', () => {
+    const models = [
+      { ...task, unmappedFields: [{ ...legacy, storedName: 't' }] },
+      { ...bug, unmappedFields: [{ ...legacy, storedName: 't' }] },
+    ];
+    expect(itemShape({ models })).toEqual(itemShape({}));
+  });
+
+  it('are refused when a variant maps a name that its base keeps unmapped', () => {
+    const [field] = bug.fields;
+    const storedName = field?.storedName ?? field?.fieldName ?? '';
+    expect(
+      refusalsOf({ models: [{ ...task, unmappedFields: [{ ...legacy, storedName }] }, bug] }),
+    ).toEqual([
+      {
+        kind: 'storedNameSharedWithUnmapped',
+        key: modelField('Bug', field?.fieldName ?? ''),
+        storedName,
+        baseModel: 'Task',
+      },
+    ]);
+  });
+
+  it('are refused under a stored name that is no key', () => {
+    expect(
+      refusalsOf({
+        models: [{ ...task, unmappedFields: [{ ...legacy, storedName: '__proto__' }] }, bug],
+      }),
+    ).toEqual([
+      {
+        kind: 'storedNameUnsupported',
+        key: { kind: 'field', owner: { kind: 'model', name: 'Task' }, field: '__proto__' },
+      },
+    ]);
+  });
+});

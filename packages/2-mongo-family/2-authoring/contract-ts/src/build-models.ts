@@ -11,11 +11,14 @@ import {
 import { resolveToOneRelationNullable } from '@internal/contract-authoring';
 import {
   DOCUMENT_ID,
+  type MongoDocumentFields,
   type MongoModelStorage,
+  type UnmappedDocumentFields,
   unsupportedStoredNameReason,
 } from '@internal/mongo-contract';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { ifDefined } from '@internal/utils/defined';
+import { InvariantError } from '@internal/utils/invariant-error';
 import {
   type BuildRefusal,
   modelFieldKey,
@@ -32,6 +35,7 @@ import type {
   ValueObjectNode,
 } from './contract-definition';
 import { defineOwn } from './own-keys';
+import { storedMembersOf } from './stored-members';
 
 export function storedNameOf(field: FieldNode): string {
   return field.storedName ?? field.fieldName;
@@ -97,6 +101,45 @@ function buildValueObjectMembers(
       },
     ]),
   );
+}
+
+/** The stored fields of each root model and variant that no field of the model or its base maps, by model name. */
+export function buildUnmappedFields(
+  models: readonly ModelNode[],
+  namespaceId: string,
+  refusals: BuildRefusal[],
+): UnmappedDocumentFields {
+  const modelsByName = new Map(models.map((model) => [model.modelName, model]));
+  const mappedNames = (model: ModelNode | undefined) =>
+    model === undefined ? [] : storedMembersOf(model).map(({ storedName }) => storedName);
+  const unmapped: Record<string, MongoDocumentFields> = {};
+  for (const model of models) {
+    const { modelName, unmappedFields = [] } = model;
+    if (unmappedFields.length === 0) continue;
+    if (model.owner !== undefined) {
+      throw new InvariantError(
+        `Model "${modelName}" is embedded in "${model.owner}", so a source cannot give it unmapped fields`,
+      );
+    }
+    const base = model.base === undefined ? undefined : modelsByName.get(model.base.model);
+    const mapped = new Set([...mappedNames(model), ...mappedNames(base)]);
+    const fields = unmappedFields.filter(({ storedName }) => !mapped.has(storedName));
+    for (const { storedName } of fields) {
+      const reason = unsupportedStoredNameReason(storedName);
+      if (reason === undefined) continue;
+      const key = modelFieldKey(modelName, storedName);
+      refusals.push({ kind: 'storedNameUnsupported', key, reason });
+    }
+    defineOwn(
+      unmapped,
+      modelName,
+      buildValueObjectMembers(
+        fields.map(({ storedName, ...field }) => ({ fieldName: storedName, ...field })),
+        namespaceId,
+      ),
+    );
+  }
+  return unmapped;
 }
 
 function buildStorageFields(

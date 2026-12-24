@@ -164,3 +164,77 @@ describe('deserializeContract checks type parameters against their data type', (
     expect(() => familyInstance().deserializeContract(withPlainField({}))).not.toThrow();
   });
 });
+
+describe('deserializeContract checks the types in documentShapes', () => {
+  const id = { nullable: false, type: { kind: 'scalar', codecId: 'mongo/objectId@1' } };
+  const shapes = `storage.namespaces.${UNBOUND_NAMESPACE_ID}.entries.collection.items.documentShapes`;
+
+  function withEntry(entry: object) {
+    return mongoContractJson({
+      storageCollections: {
+        items: { kind: 'mongo-collection', documentShapes: [entry, { fields: { _id: id } }] },
+      },
+    });
+  }
+
+  it('refuses a parameter its type does not define, in a variant and an embedded model', () => {
+    const { many: _, ...vector } = vectorField({ length: 3, zzz: 1 });
+    const contract = withEntry({
+      fields: {
+        _id: id,
+        kind: { nullable: false, type: { kind: 'scalar', codecId: 'mongo/string@1' } },
+        part: { nullable: true, type: { kind: 'document', fields: { inner: vector } } },
+      },
+      discriminator: 'kind',
+      variants: { a: { fields: { own: vector } } },
+    });
+    const refusal = 'typeParams: test/vector: zzz must be removed';
+
+    expect(() => familyInstance().deserializeContract(contract)).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VALIDATION_FAILED',
+        message: expect.stringContaining(
+          [
+            `${shapes}[0].variants.a.fields.own.type.${refusal}`,
+            `${shapes}[0].fields.part.type.fields.inner.type.${refusal}`,
+          ].join('; '),
+        ),
+      }),
+    );
+  });
+
+  it('refuses a discriminator that is not text', () => {
+    const stack = createControlStack({
+      family: mongoFamilyDescriptor,
+      target: stubMongoTargetDescriptor,
+    });
+    const family = createMongoFamilyInstance({
+      ...stack,
+      codecLookup: { ...stack.codecLookup, ...codecLookup },
+      dataTypes: {
+        ...stack.dataTypes,
+        lookup: createDataTypeLookup([vectorType, plainType]),
+        dataTypeOfCodec: (codecId) => codecLookup.descriptorFor(codecId)?.dataType,
+        textDataTypes: [plainType.id],
+      },
+    });
+    const { many: _, ...vector } = vectorField({ length: 3 });
+    const text = { nullable: false, type: { kind: 'scalar', codecId: PLAIN_CODEC_ID } };
+    const toldApartBy = (kind: object) =>
+      withEntry({
+        fields: { _id: id, kind },
+        discriminator: 'kind',
+        variants: { a: { fields: {} } },
+      });
+
+    expect(() => family.deserializeContract(toldApartBy(text))).not.toThrow();
+    expect(() => family.deserializeContract(toldApartBy(vector))).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VALIDATION_FAILED',
+        message: expect.stringContaining(
+          `${shapes}[0].discriminator: field "kind" must be text, but its data type is "test/vector"`,
+        ),
+      }),
+    );
+  });
+});

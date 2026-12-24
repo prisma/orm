@@ -130,7 +130,7 @@
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "meta": {},
   "storage": {
-    "storageHash": "eee001b1ccac00ab1bc46aed872271b526bc995d2e754709e18ae5fe53e8ea27",
+    "storageHash": "c4842ba0be10cc1764933fa5364f21179536b00ee484c5a66abde4328419c82e",
     "namespaces": {
       "unbound": {
         "id": "unbound",
@@ -138,7 +138,79 @@
         "entries": {
           "collection": {
             "Post": {
-              "kind": "mongo-collection"
+              "kind": "mongo-collection",
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/objectId@1"
+                      },
+                      "nullable": false
+                    },
+                    "tags": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1"
+                      },
+                      "nullable": false,
+                      "many": {
+                        "elementNullable": false
+                      }
+                    },
+                    "scores": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/int64Number@1"
+                      },
+                      "nullable": false,
+                      "many": {
+                        "elementNullable": false
+                      }
+                    },
+                    "refs": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/objectId@1"
+                      },
+                      "nullable": false,
+                      "many": {
+                        "elementNullable": false
+                      }
+                    },
+                    "roles": {
+                      "type": {
+                        "kind": "scalar",
+                        "codecId": "mongo/string@1"
+                      },
+                      "nullable": false,
+                      "many": {
+                        "elementNullable": false
+                      },
+                      "valueSet": {
+                        "plane": "storage",
+                        "entityKind": "valueSet",
+                        "namespaceId": "unbound",
+                        "entityName": "Role"
+                      }
+                    },
+                    "address": {
+                      "type": {
+                        "kind": "valueObject",
+                        "plane": "storage",
+                        "namespaceId": "unbound",
+                        "entityKind": "valueObject",
+                        "entityName": "Address"
+                      },
+                      "nullable": false,
+                      "many": {
+                        "elementNullable": false
+                      }
+                    }
+                  }
+                }
+              ]
             }
           },
           "valueSet": {

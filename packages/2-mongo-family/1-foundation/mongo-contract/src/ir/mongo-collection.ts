@@ -1,5 +1,6 @@
 import type { ControlPolicy } from '@internal/contract/types';
 import { freezeNode, IRNodeBase } from '@internal/framework-components/ir';
+import type { MongoDocumentShape } from '../collection-document-shapes';
 import {
   MongoCollectionOptions,
   type MongoCollectionOptionsInput,
@@ -17,6 +18,7 @@ import { MongoValidator, type MongoValidatorInput } from './mongo-validator';
  * already-constructed class instances.
  */
 export interface MongoCollectionInput {
+  readonly documentShapes?: ReadonlyArray<MongoDocumentShape>;
   readonly indexes?: ReadonlyArray<MongoIndex | MongoIndexInput>;
   readonly validator?: MongoValidator | MongoValidatorInput;
   readonly options?: MongoCollectionOptions | MongoCollectionOptionsInput;
@@ -45,6 +47,8 @@ export interface MongoCollectionInput {
  */
 export class MongoCollection extends IRNodeBase {
   readonly kind = 'mongo-collection' as const;
+  /** The shapes of the documents the collection holds, one entry per kind of root document. Absent only in a contract written by 8.0.1, which did not record them. Without them, an object such as `{ $oid: '…' }` in an index's filter is an ordinary object, as 8.0.1 sent it, and not an ObjectId. */
+  declare readonly documentShapes?: ReadonlyArray<MongoDocumentShape>;
   declare readonly indexes?: ReadonlyArray<MongoIndex>;
   declare readonly validator?: MongoValidator;
   declare readonly options?: MongoCollectionOptions;
@@ -52,6 +56,7 @@ export class MongoCollection extends IRNodeBase {
 
   constructor(input: MongoCollectionInput = {}) {
     super();
+    if (input.documentShapes !== undefined) this.documentShapes = input.documentShapes;
     if (input.indexes !== undefined) {
       this.indexes = input.indexes.map((idx) =>
         idx instanceof MongoIndex ? idx : new MongoIndex(idx),

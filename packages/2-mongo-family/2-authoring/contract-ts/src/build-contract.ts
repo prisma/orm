@@ -4,6 +4,7 @@ import type { CodecLookupWithDescriptors, TypeLookups } from '@internal/framewor
 import { assembleGeneratorFunctions } from '@internal/framework-components/components';
 import {
   buildMongoStorage,
+  collectionDocumentShapesOf,
   deriveCollectionValidators,
   type MongoContract,
   type MongoContractRefusal,
@@ -19,9 +20,17 @@ import {
   checkValueObjectExecutionDefaults,
 } from './build-execution-defaults';
 import { checkFields } from './build-fields';
-import { buildModels, buildRoots, buildValueObjects, refuseUnsupportedNames } from './build-models';
+import { checkModelOwnership } from './build-model-ownership';
+import {
+  buildModels,
+  buildRoots,
+  buildUnmappedFields,
+  buildValueObjects,
+  refuseUnsupportedNames,
+} from './build-models';
 import { decidePolymorphism, inheritVariantCollections } from './build-polymorphism';
 import { type BuildRefusal, type BuildWarning, validatorRefusalKey } from './build-refusals';
+import { checkStoredMembers } from './build-stored-members';
 import { checkIndexFilterNames } from './check-index-filter-names';
 import type { ContractDefinition } from './contract-definition';
 import { ownEntry } from './own-keys';
@@ -75,7 +84,10 @@ export function buildMongoContractFromDefinition(
     dataTypes,
     refusals,
   });
+  checkModelOwnership({ ...definition, models }, refusals);
+  checkStoredMembers(models, refusals);
   const builtModels = buildModels({ models, variantValues, namespaceId, refusals });
+  const unmappedFields = buildUnmappedFields(models, namespaceId, refusals);
   const builtValueObjects = buildValueObjects(definition.valueObjects, namespaceId, refusals);
   checkFields({
     models,
@@ -132,14 +144,20 @@ export function buildMongoContractFromDefinition(
         },
         valueSets: storageValueSets,
         controlPolicies,
+        unmappedFields,
       })
     : {};
+  const documentShapes = collectionDocumentShapesOf(builtModels, unmappedFields);
   const storage = buildMongoStorage({
     namespaceId,
     collections: Object.fromEntries(
       Object.entries(collections).map(([name, collection]) => [
         name,
-        { ...collection, ...ifDefined('validator', ownEntry(validators, name)) },
+        {
+          ...collection,
+          documentShapes: ownEntry(documentShapes, name) ?? [],
+          ...ifDefined('validator', ownEntry(validators, name)),
+        },
       ]),
     ),
     valueSets: storageValueSets,

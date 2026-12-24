@@ -6,6 +6,7 @@ import {
 } from '@internal/contract/types';
 import { type Type, type } from 'arktype';
 import type { MongoJsonObject, MongoJsonPrimitive, MongoJsonValue } from './contract-types';
+import { DocumentShapeSchema } from './document-shape-schema';
 
 const ControlPolicySchema = type("'managed' | 'tolerated' | 'external' | 'observed'");
 
@@ -338,13 +339,66 @@ const MongoCollectionOptionsSchema = type({
   'clusteredIndex?': ClusteredIndexSchema,
 });
 
-export const StorageCollectionSchema = type({
+const CollectionEntrySchema = type({
   '+': 'reject',
   'kind?': "'mongo-collection'",
+  'documentShapes?': DocumentShapeSchema.array(),
   'indexes?': MongoStorageIndexSchema.array(),
   'validator?': MongoStorageValidatorSchema,
   'options?': MongoCollectionOptionsSchema,
   'control?': ControlPolicySchema,
+});
+
+/** Each object of a collection entry that Prisma writes a `kind` on, with its path and that kind. */
+function writtenKindsOf({
+  indexes = [],
+  validator,
+  options,
+}: typeof CollectionEntrySchema.infer): readonly {
+  readonly path: readonly PropertyKey[];
+  readonly object: object | undefined;
+  readonly kind: string;
+}[] {
+  const optionKinds = [
+    ['indexOptionDefaults', options?.indexOptionDefaults, 'mongo-index-option-defaults'],
+    ['timeseries', options?.timeseries, 'mongo-time-series-collection-options'],
+    ['collation', options?.collation, 'mongo-collation-options'],
+    [
+      'changeStreamPreAndPostImages',
+      options?.changeStreamPreAndPostImages,
+      'mongo-change-stream-pre-and-post-images-options',
+    ],
+  ] as const;
+  return [
+    ...indexes.map((object, index) => ({
+      path: ['indexes', index],
+      object,
+      kind: 'mongo-index',
+    })),
+    { path: ['validator'], object: validator, kind: 'mongo-validator' },
+    { path: ['options'], object: options, kind: 'mongo-collection-options' },
+    ...optionKinds.map(([key, object, kind]) => ({ path: ['options', key], object, kind })),
+  ];
+}
+
+/**
+ * One collection of a contract's storage. Every release that writes `documentShapes` also writes each `kind`, so beside them a missing `kind` is refused; a file written before may lack one.
+ */
+export const StorageCollectionSchema = CollectionEntrySchema.narrow((collection, ctx) => {
+  if (collection.documentShapes === undefined) return true;
+  const missing = [
+    { path: [], object: collection, kind: 'mongo-collection' },
+    ...writtenKindsOf(collection),
+  ].filter(({ object, kind }) => object !== undefined && Reflect.get(object, 'kind') !== kind);
+  for (const { path, object, kind } of missing) {
+    const written: unknown = object && Reflect.get(object, 'kind');
+    ctx.reject({
+      path: [...path, 'kind'],
+      expected: `"${kind}"`,
+      actual: written === undefined ? 'missing' : JSON.stringify(written),
+    });
+  }
+  return missing.length === 0;
 });
 
 export const StorageValueSetSchema = type({

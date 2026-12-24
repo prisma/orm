@@ -760,6 +760,7 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           unpublished: {
             'index-filter':
               'only our contract sources and schema reader convert the filter of an index',
+            'document-shape-walk': 'only packages bundled into the same shell import it',
           },
         },
         {

@@ -62,7 +62,8 @@ const article: ModelNode = {
 const other: ModelNode = {
   modelName: 'Other',
   collection: 'posts',
-  fields: [stored('own', 'authorId2'), stored('authorId2', 'x')],
+  fields: [stored('own', 'authorId2'), stored('authorId2', 'x'), stored('kept', 'k')],
+  unmappedFields: [{ storedName: 'kept', type: text, nullable: true, many: false }],
 };
 
 function misnamed(filter: MongoIndexFilter, on: ModelNode = post) {
@@ -119,6 +120,7 @@ describe('checkIndexFilterNames', () => {
     ['stored names', { author_id: 'a', 'addr.street': 'b', 'notes.written_by': 'c', words: 5 }],
     ['a schema name that is the stored name of another field', { title: 'a' }],
     ['a schema name that another model of the collection stores a field under', { authorId2: 'a' }],
+    ['a schema name that a field without a model field is stored under', { kept: 'a' }],
     ['a name the schema does not know', { legacy: 'a', 'legacy.authorId': 'b', 'addr.zip': 'c' }],
     ['a name inside a value', { at: { $gte: { $date: '2020-01-01T00:00:00Z' } } }],
     ['a name in a date', { at: { $gte: new Date(0) } }],

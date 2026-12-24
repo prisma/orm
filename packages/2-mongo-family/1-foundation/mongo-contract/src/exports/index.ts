@@ -6,6 +6,15 @@ export {
   collectionControlPoliciesOf,
   collectionControlPolicyOf,
 } from '../collection-control-policies';
+export type {
+  MongoDocumentField,
+  MongoDocumentFields,
+  MongoDocumentShape,
+  MongoDocumentType,
+  MongoDocumentVariant,
+  UnmappedDocumentFields,
+} from '../collection-document-shapes';
+export { collectionDocumentShapesOf } from '../collection-document-shapes';
 export { collectionRootModelsOf } from '../collection-root-models';
 export type {
   FieldOwner,
@@ -60,7 +69,10 @@ export {
   defaultMongoStorageNamespaceId,
 } from '../default-namespace';
 export type { CollectionValidatorsInput } from '../derive-collection-validators';
-export { deriveCollectionValidators } from '../derive-collection-validators';
+export {
+  deriveCollectionValidators,
+  deriveContractValidators,
+} from '../derive-collection-validators';
 export type { FieldValueSets } from '../derive-json-schema';
 export {
   documentIdRefusalReason,
@@ -151,6 +163,7 @@ export {
   unsupportedStoredNameReason,
   valueObjectStoredNamesOf,
 } from '../stored-names';
+export { unmappedStoredNamesOf } from '../unmapped-fields';
 export { validateMongoStorage } from '../validate-storage';
 export {
   validatorEnumMemberRefusalOf,

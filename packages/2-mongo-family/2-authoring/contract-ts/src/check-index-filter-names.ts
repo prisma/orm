@@ -17,17 +17,17 @@ interface Definitions {
   readonly valueObjects: ReadonlyMap<string, ValueObjectNode>;
 }
 
+function typeMembers(type: FieldNode['type'], definitions: Definitions): readonly Member[] {
+  return type.kind === 'valueObject'
+    ? fieldMembers(definitions.valueObjects.get(type.entityName)?.fields ?? [], definitions)
+    : [];
+}
+
 function fieldMembers(fields: readonly FieldNode[], definitions: Definitions): readonly Member[] {
   return fields.map((field) => ({
     name: field.fieldName,
     storedName: storedNameOf(field),
-    members: () =>
-      field.type.kind === 'valueObject'
-        ? fieldMembers(
-            definitions.valueObjects.get(field.type.entityName)?.fields ?? [],
-            definitions,
-          )
-        : [],
+    members: () => typeMembers(field.type, definitions),
   }));
 }
 
@@ -49,7 +49,12 @@ function ownMembers(model: ModelNode, definitions: Definitions): readonly Member
       storedName: ownEntry(model.storageRelations ?? {}, relationName)?.field ?? relationName,
       members: () => modelMembers(definitions.models.get(toModel), definitions),
     }));
-  return [...fieldMembers(model.fields, definitions), ...embeds];
+  const unmapped = (model.unmappedFields ?? []).map(({ storedName, type }) => ({
+    name: storedName,
+    storedName,
+    members: () => typeMembers(type, definitions),
+  }));
+  return [...fieldMembers(model.fields, definitions), ...unmapped, ...embeds];
 }
 
 interface FollowedPath {

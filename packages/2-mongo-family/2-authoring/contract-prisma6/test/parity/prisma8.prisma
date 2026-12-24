@@ -24,6 +24,31 @@ model Post {
   author    User                   @relation(fields: [authorId], references: [id])
   createdAt temporal.CreatedAt
   updatedAt temporal.UpdatedAt
+  status    Status
+  previous  Status?
+  tags      String[]
+  address   Address
+  history   Address[]
+  backup    Address?
 
   @@index([authorId], map: "Post_authorId_idx")
+}
+
+enum Status {
+  @@type("mongo/string@1")
+  Draft     = "draft"
+  Published = "published"
+}
+
+type Address {
+  street String
+  zip    String?
+  lines  String[]
+  status Status
+  geo    Geo
+}
+
+type Geo {
+  lat Double
+  lng Double
 }

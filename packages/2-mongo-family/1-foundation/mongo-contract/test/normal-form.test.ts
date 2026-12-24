@@ -3,7 +3,11 @@ import type { Contract } from '@internal/contract/types';
 import { blindCast } from '@internal/utils/casts';
 import type { JsonObject } from '@internal/utils/json';
 import { describe, expect, it } from 'vitest';
-import { normalizeMongoDomain, normalizeMongoStorage } from '../src/normal-form';
+import {
+  normalizeMongoDomain,
+  normalizeMongoStorage,
+  normalMongoDocumentShapes,
+} from '../src/normal-form';
 
 const storageWith = (
   collection: Record<string, unknown>,
@@ -377,6 +381,84 @@ describe('normalizeMongoDomain', () => {
           },
         },
       },
+    });
+  });
+});
+
+describe('normalMongoDocumentShapes', () => {
+  const string = { kind: 'scalar', codecId: 'mongo/string@1' };
+  const loose = { nullable: false, type: { ...string, typeParams: {} }, many: false };
+  const normal = { nullable: false, type: string };
+  const embedded = (fields: Record<string, unknown>) => ({
+    nullable: true,
+    type: { kind: 'document', fields },
+  });
+
+  it('leaves out many: false and an empty typeParams at every depth', () => {
+    const documentWith = (field: unknown, member: unknown) => ({
+      fields: {
+        title: field,
+        either: { nullable: false, type: { kind: 'union', members: [member] } },
+        author: embedded({ name: field, home: embedded({ city: field }) }),
+      },
+      discriminator: 'title',
+      variants: { long: { fields: { body: field, place: embedded({ city: field }) } } },
+    });
+
+    expect(normalMongoDocumentShapes([documentWith(loose, loose.type)])).toStrictEqual([
+      documentWith(normal, string),
+    ]);
+  });
+
+  it('keeps the settings that say something', () => {
+    const documents = [
+      {
+        fields: {
+          tags: { ...normal, many: { elementNullable: false } },
+          labels: { ...normal, dict: true },
+          vector: {
+            nullable: true,
+            type: { kind: 'scalar', codecId: 'mongo/vector@1', typeParams: { length: 3 } },
+          },
+        },
+      },
+    ];
+
+    expect(normalMongoDocumentShapes(documents)).toStrictEqual(documents);
+  });
+
+  describe('the order of entries', () => {
+    const documents = [
+      { fields: { b: normal } },
+      { fields: { '2': normal, '10': normal } },
+      { fields: { a: normal, c: normal } },
+      { fields: { '10': normal, x: normal } },
+      { fields: { B: normal } },
+      { fields: { c: loose, a: loose } },
+    ];
+
+    it('is by content, with names that are array indexes first in numeric order, and equal entries are written once', () => {
+      const text = '{"nullable":false,"type":{"kind":"scalar","codecId":"mongo/string@1"}}';
+
+      expect(JSON.stringify(normalMongoDocumentShapes(documents.slice(0, 5)))).toBe(
+        `[${[
+          `{"fields":{"10":${text},"x":${text}}}`,
+          `{"fields":{"2":${text},"10":${text}}}`,
+          `{"fields":{"B":${text}}}`,
+          `{"fields":{"a":${text},"c":${text}}}`,
+          `{"fields":{"b":${text}}}`,
+        ].join(',')}]`,
+      );
+      expect(normalMongoDocumentShapes(documents)).toStrictEqual(
+        normalMongoDocumentShapes(documents.slice(0, 5)),
+      );
+    });
+
+    it('does not depend on the order given, and a second pass changes nothing', () => {
+      const once = normalMongoDocumentShapes(documents);
+
+      expect(normalMongoDocumentShapes([...documents].reverse())).toStrictEqual(once);
+      expect(JSON.stringify(normalMongoDocumentShapes(once))).toBe(JSON.stringify(once));
     });
   });
 });
