@@ -12,7 +12,7 @@ Spec: [spec.md](spec.md). Coordinator of this project: luthien-77. Pull requests
 
 ## 1. Fields
 
-- **Criteria:** 1 to 4, 9 to 14 as far as they concern fields (without the length of `Vector(n)`), the script that finds documents a read refuses, the measurement, and TML-3384.
+- **Criteria:** 1 to 4, 9 to 14 as far as they concern fields (without the length of `Vector(n)`), the script that finds documents a read refuses, the measurement, and TML-3384, TML-4453 and TML-3243 (the decision record settles it).
 - **Files:** codecs in `packages/3-targets/mongo/1-target/src/core/`, `7-runtime/src/codecs/decoding.ts`, `query-ast/src/result-shape.ts`, `query-builder/src/result-shape.ts` (all under `packages/2-mongo-family/` where not stated), the condition in `mongo-contract`.
 - **Merge order with transactions:** if the runtime slice of `wmadden-electric/mongo-transactions` is on `main` first, this pull request also ships `write: 'in-transaction'`. The runtime tells the two apart by `ctx.inTransaction()`: whether the statement has a transaction as its parent. Check `main` for it before the pull request is marked ready, and again before it merges.
 - **`Time`** refuses a stored `09:30` on read, as the contract-fields project's validator will.
@@ -20,7 +20,7 @@ Spec: [spec.md](spec.md). Coordinator of this project: luthien-77. Pull requests
 
 ## 2. Relations
 
-- **Criteria:** 5, 6, 7 and the rest of 10, 13 and 14; TML-3245 and TML-3243.
+- **Criteria:** 5, 6, 7 and the rest of 10, 13 and 14; TML-4512, TML-4454 and TML-3245.
 - **Files:** `orm/src/compile.ts`, `orm/src/types.ts`, `query-builder/src/result-shape.ts`, the three contract sources, `validate-storage.ts`.
 - **Risk:** the ORM wrong-data project rewrites the include stages in `compile.ts`, and the contract-fields project the rules for embedded models. Merge `main` before starting and keep to the shape, not the stages.
 - **A variant's own embedded model:** lift the refusal that prisma/orm#31628 adds, once reading and creating through `variant(...)` both work. Start with `modelStoredNamesOf` in `orm/src/model-stored-names.ts`, which takes embedded models from the base only, then check the create type and the collection's validator.
@@ -31,7 +31,7 @@ Spec: [spec.md](spec.md). Coordinator of this project: luthien-77. Pull requests
 
 ## 3. Literal defaults
 
-- **Criteria:** 8.
+- **Criteria:** 8; TML-4513.
 - **Note:** the reader project's slice that accepts literals must not merge before this one.
 - **Shape, fixed on 2026-12-24:** "What the contract stores" in `projects/mongo-prisma6-reader/specs/literal-defaults.spec.md` on `wmadden-electric/mongo-prisma6-reader`: `onCreate: { kind: 'generator', id: 'literal', params: { value } }`, with `value` in the contract form of the field's data type.
 - This slice adds the id `literal` and the functions that read it, in `@internal/mongo-contract`; the Prisma 6 reader and contract-fields projects call them. The lane puts the stored form into the result shape, and the runtime decodes it, a fresh value for each read, because a caller may change a returned `Date`.
@@ -45,11 +45,15 @@ Spec: [spec.md](spec.md). Coordinator of this project: luthien-77. Pull requests
 
 ## 5. Cutover checks
 
-- **Criteria:** 15.
+- **Criteria:** 15; TML-4514.
 - **Supplied by contract-fields:** `deriveContractValidators(contract, lookups)`, published from `@prisma/orm-family-mongo/contract` (its slice A2, prisma/orm#31626), gives the validator each collection will get, also for a contract from a Prisma 6 schema. Its branches can be in another order than in a validator a stored contract holds, so compare the two without regard to order. The fields themselves are under `documentShapes` in each collection of `contract.json`. Another function takes a document and a validator and says what does not fit (its slice A3). The documents themselves are found with `{ $nor: [{ $jsonSchema }] }`, as the migration does.
 - **The output says** that the validators are derived from the Prisma 6 schema, so they are right only while the Prisma 8 schema says the same. A run with the Prisma 8 contract before `db migrate` is exact.
 - **Not a document, but stops the move:** a database not signed with the current contract. An `@ignore` field is reported as undeclared until contract-fields records those fields (its slice B5).
 - **Note:** the contract-fields project (kurtz-37) supplies the checks and drops its own queries for the guide, so that a team has one script for the whole move. It is a slice of its own so that slice 1, which other projects wait for, does not grow. The upgrade guide needs both.
+
+## Tickets
+
+Every slice has a ticket in the Linear project: Backlog until it is started, In Progress once it has code or a design of its own, Done when it has merged.
 
 ## Validation for every slice
 
