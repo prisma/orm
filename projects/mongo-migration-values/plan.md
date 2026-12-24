@@ -7,8 +7,9 @@ Merge policy: the MongoDB GA coordinator checks each pull request after its revi
 | # | Slice | Ticket | Depends on | State |
 | --- | --- | --- | --- | --- |
 | 1 | BSON values in `ops.json` | TML-4140 | – | In progress |
-| 2 | Transforms from the typed builder | TML-2506 | 1 | Not started |
-| 3 | The whole validator | TML-4138, TML-4478 | 1 (comparison) | Not started |
+| 2 | Each migration is recorded when it has finished | TML-4477 | – | Design sent for approval |
+| 3 | Transforms from the typed builder | TML-2506 | 1 | Not started |
+| 4 | The whole validator | TML-4138, TML-4478 | 1 (comparison) | Not started |
 
 ## 1. BSON values in `ops.json`
 
@@ -19,9 +20,17 @@ Merge policy: the MongoDB GA coordinator checks each pull request after its revi
 - Files: `1-target/src/core/migrations/{mongo-ops-serializer,migration-factories,filter-evaluator,op-factory-call}.ts`, `1-target/src/core/bson-codec-helpers.ts`, `mongo-runner.ts`, `control-target.ts` and `render-ops.ts` there; `9-family/src/core/{operation-preview,field-rewrite,mongo-migration}.ts`; `query-ast/src/migration-operation-types.ts`; `deepEqual` in `mongo-schema-ir/src/index-equivalence.ts`; `mongo-contract/src/canonicalize.ts`, which also treats all dates as equal and must keep its output for plain JSON; the exports of `9-facade/src/exports/bson.ts`; a new module with its own entry point in `1-foundation/mongo-value`, with `bson` as a dependency there and in the published family package.
 - By far the largest slice. Order inside it: module, factories, reader, check of hand-made operations, printing.
 - New tests `await` the result of `dataTransform` already, which also works on a plain value.
-- The writer stops storing `resultShape` here and not in slice 2, because the document reads project adds information to that shape, which would otherwise change the hash of an unchanged `migration.ts`. The reader keeps accepting it in existing files. No release may contain that project's additions without this change.
+- The writer stops storing `resultShape` here and not in slice 3, because the document reads project adds information to that shape, which would otherwise change the hash of an unchanged `migration.ts`. The reader keeps accepting it in existing files. No release may contain that project's additions without this change.
 
-## 2. Transforms from the typed builder
+## 2. Each migration is recorded when it has finished
+
+**Outcome:** a `db migrate` that stopped goes on at the migration that stopped.
+
+- Covers criteria 7 and 8, with ADR 190, 212 (the bullet on targets without transactional DDL) and 038, "7. Migration System", "10. MongoDB Family", the skill's section on a partially applied migration and the upgrade instructions. Starts with a test that shows the defect on a real server.
+- Files: `mongo-runner.ts` (`apply`, `recordLedgerEntries`) and `mongo-apply-progress.ts`. Check every reader of `existingSignature` after the first write, `databaseUnchanged`, the policies' second reading of the signature, and the Prisma contract space, whose signature also says that a release candidate's records were moved.
+- Independent of slice 1, except that both edit `mongo-runner.ts`.
+
+## 3. Transforms from the typed builder
 
 **Outcome:** every query the builder makes can be the check or the run of a transform.
 
@@ -33,7 +42,7 @@ Merge policy: the MongoDB GA coordinator checks each pull request after its revi
 - The object form `.match({ state: 'open' })`, which the skill's queries page teaches, writes a check that `db migrate` refuses with "Unknown filter expression kind" (found by the manual QA of slice 1). It has to work here too.
 - Stacked on slice 1, because both change what `dataTransform` returns.
 
-## 3. The whole validator
+## 4. The whole validator
 
 **Outcome:** no condition in a validator goes unseen.
 
@@ -42,7 +51,7 @@ Merge policy: the MongoDB GA coordinator checks each pull request after its revi
 - Two `mongo-demo` migrations and one of `retail-store` call `collMod`, and `pnpm fixtures:emit` runs them again, so their hashes change here on purpose.
 - Uses the comparison slice 1 corrects, so it starts from slice 1's branch while that is unmerged.
 
-Slice 3 needs nothing else from 1 and 2. At most one implementer runs at a time on this machine, so the order is 1, 2, 3, and a slice waiting for approval does not hold up the next.
+Slice 4 needs nothing else from the others. At most one implementer runs at a time on this machine, so the order is 1, 2, 3, 4, and a slice waiting for approval does not hold up the next.
 
 ## Close-out
 
