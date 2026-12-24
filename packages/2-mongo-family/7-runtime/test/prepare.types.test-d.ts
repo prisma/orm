@@ -90,12 +90,12 @@ describe('the handle a plan prepares into', () => {
     expectTypeOf<MongoPreparedFor<{ a: string }, unknown, RawDeleteOneCommand>>().toHaveProperty(
       'execute',
     );
-    expectTypeOf<MongoPreparedFor<{ a: string }, unknown, RawDeleteManyCommand>>().toHaveProperty(
-      'execute',
-    );
-    expectTypeOf<
-      MongoPreparedFor<{ a: string }, unknown, RawAggregateCommand>
-    >().not.toHaveProperty('execute');
+    expectTypeOf<MongoPreparedFor<{ a: string }, unknown, RawDeleteManyCommand>>().toEqualTypeOf<
+      MongoPreparedExecution<{ a: string }, unknown>
+    >();
+    expectTypeOf<MongoPreparedFor<{ a: string }, unknown, RawAggregateCommand>>().toEqualTypeOf<
+      MongoPreparedStatement<{ a: string }, unknown>
+    >();
   });
 
   test('other commands get query only', () => {
