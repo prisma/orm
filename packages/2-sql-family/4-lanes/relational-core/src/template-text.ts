@@ -27,7 +27,7 @@ function characterOf(written: string): string {
 }
 
 /** A backslash alone between two quotes, as in `ESCAPE '\'`, where neither quote belongs to a longer run of quotes or, as in `'it'\'s'`, is followed by a word. */
-const LONE_BACKSLASH = /(?<!['\\])'\\'(?!\\?'|\w)/g;
+const LONE_BACKSLASH = /(?<!['\\])'\\'(?!\\?'|[\p{L}\p{M}\p{N}_])/gu;
 
 function readEscapes(raw: string): string {
   return raw.replace(JAVASCRIPT_ESCAPE, characterOf);
