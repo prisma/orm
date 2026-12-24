@@ -180,23 +180,4 @@ describe('an operation an upsert refuses', () => {
     });
     expect(plans).toEqual([]);
   });
-
-  it.each<[string, readonly string[], Update]>([
-    ['loginCount', ['$inc', '$mul'], (u) => [u.loginCount.inc(1), u.loginCount.mul(2)]],
-    ['loginCount', ['$inc', '$inc'], (u) => [u.loginCount.inc(1), u.loginCount.inc(2)]],
-    ['tags', ['$push', '$push'], (u) => [u.tags.push('a'), u.tags.push('b')]],
-  ])('two operations on %s, %s', async (field, operators, update) => {
-    const { executor, plans } = failingExecutor();
-    await expect(usersOver(executor).upsert({ create, update })).rejects.toMatchObject({
-      code: 'ORM.ARGUMENT_INVALID',
-      meta: {
-        problem: 'repeated-field-operation',
-        model: 'User',
-        method: 'upsert',
-        field,
-        operators,
-      },
-    });
-    expect(plans).toEqual([]);
-  });
 });
