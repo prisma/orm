@@ -112,12 +112,17 @@ This is what ADR 001 says of an edge ("update signature to `toHash`, write ledge
 **What a failure says**, in the `why` the runner writes:
 
 - which migrations are recorded, and that the next run starts at the one that stopped;
-- after a failed schema verification: correct the last migration, or plan a new one, but don't edit a recorded one;
-- to plan a new migration with `--from` and the last recorded migration, because the `db` ref moves only when a command succeeds;
+- how to repair, in this order: fix the migration that stopped and keep its end contract, because staging may already have passed it; only if that can't work, plan another with `--from` and the last recorded migration, since the `db` ref moves only when a command succeeds. Never edit a recorded one;
+- how many operations of the stopped migration an earlier run had already done, when this run skipped some;
+- the collections whose validator the recorded migrations changed;
 - when another run moved the signature: this run may have undone part of the other's work, so run `db verify` when that one has ended. Without a lock this can't be prevented. Today the losing run goes on to the end and usually repairs it by accident;
 - advice about running a copy or a transform again is only about the migration that stopped.
 
-"The failed apply changed nothing" stays as it is. It is the framework's text, it is true of the run that prints it, and the case where it misled goes away.
+"The failed apply changed nothing" stays as it is, since it is the framework's text and true of the run that prints it. The count of operations done before corrects the impression that the database is untouched.
+
+**The old version of the application after a stop.** It keeps running, because the MongoDB client never compares the signature, and it keeps writing the old shape. A new validator may refuse those writes. And this design has a cost there: a recorded transform never runs again, so documents that the old version writes afterwards stay unconverted, where today a transform with a check would catch them on the next run. So the skill says: finish forward, because deploying the old version again undoes nothing, and look for such documents once it has stopped.
+
+**A database that 8.0.1 stopped** in its second migration still has the signature from before the first, so this change doesn't free it. The upgrade instructions give its way out, tried on a real database.
 
 No file format, collection or framework package changes. The invariants of a migration come from its operations, which carry them.
 
@@ -158,7 +163,7 @@ Files that are not written again keep their content and their hash. Running an u
 5. A transform whose check and filter select the documents still to change, stopped half way, finishes on the next `db migrate`.
 6. Each of the eight typed write commands, and a pipeline with a stage the old reader did not know, applies from `ops.json` with the effect it has when run through the client.
 7. Two pending migrations, of which the second stops after it filled a field and changed the validator: once its cause is fixed, `db migrate` finishes. The first migration's operations do not run again, also a data transform without a check. The same with three migrations, with a stop in the schema verification, and in an extension's space. `migration status` and `migration log` show the first as applied after the stop, and the failure names it.
-8. A process that dies between a migration's last operation, its ledger entry and its signature is finished by the next run, with one ledger entry for each migration. A run that was planned before another run recorded a migration stops before its first operation. A run whose signature is moved under it stops at its next operation, and says to run `db verify`. A signature never moves back. A policy change during a run that then stops is reported. A database that is ahead and has no signature gets none, and the advice to use `db sign`, on the first run and the second. The invariants of a finished migration are in the signature after a stop.
+8. A process that dies between a migration's last operation, its ledger entry and its signature is finished by the next run, with one ledger entry for each migration. A run that was planned before another run recorded a migration stops before its first operation. A run whose signature is moved under it stops at its next operation, and says to run `db verify`. A signature never moves back. A policy change during a run that then stops is reported. A database that is ahead and has no signature gets none, and the advice to use `db sign`, on the first run and the second. The invariants of a finished migration are in the signature after a stop. A second run that skips finished operations and stops says how many were done. A failure after a recorded validator change names the collection. A database that 8.0.1 stopped in its second migration is brought to the end by following the upgrade instructions.
 9. `db verify` warns and `db verify --strict` fails on a validator with an extra condition, with or without a `$jsonSchema`; `db update` restores the contract's validator, or removes it when the contract has none, and prints the whole of what it removes, so that pasting it into `mongosh` puts back a condition with an ObjectId and a date in it; a new `collMod` is not skipped over such a validator.
 10. The stored samples of 8.0.1 and the fixed migrations in `migration-format-1.test.ts` pass unchanged. An operation without the marker keeps its hash and its meaning, also when one of its documents has a `$date` or `$oid` key.
 11. The published 8.0.1 packages (`8.0.1-ea.0` for MongoDB) refuse a file with the marker, and one with `upsert`, before they run any operation of the application. Tested on a database already set up and on a new one, where 8.0.1 creates Prisma's own collections first.
