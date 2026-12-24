@@ -16,21 +16,15 @@ import type { IndexColumn } from '@internal/sql-contract/index-naming';
 import type { IndexNode } from '@internal/sql-contract-ts/contract-builder';
 import { clipToUtf8Bytes, utf8ByteLength } from '@internal/utils/text';
 import { prisma7Diagnostic } from './diagnostics';
-import type { Prisma7TargetBinding } from './target-binding';
+import type { Prisma7IndexValue, Prisma7TargetBinding } from './target-binding';
 
 export type IndexDirection = 'asc' | 'desc';
-
-export type IndexWhereValue =
-  | { readonly kind: 'boolean'; readonly value: boolean }
-  | { readonly kind: 'number'; readonly value: string }
-  | { readonly kind: 'string'; readonly value: string }
-  | { readonly kind: 'null' };
 
 export interface IndexWhereEntry {
   readonly field: string;
   /** Whether the value is written as `{ not: value }`. */
   readonly not: boolean;
-  readonly value: IndexWhereValue;
+  readonly value: Prisma7IndexValue;
 }
 
 export type IndexWhereClause =
@@ -234,7 +228,7 @@ function negatedValue(expression: ExpressionAst | undefined): ExpressionAst | un
   return fields.length === 1 && fields[0]?.keyName() === 'not' ? fields[0].value() : undefined;
 }
 
-function parseWhereValue(expression: ExpressionAst | undefined): IndexWhereValue | undefined {
+function parseWhereValue(expression: ExpressionAst | undefined): Prisma7IndexValue | undefined {
   if (expression === undefined) return undefined;
   const boolValue = BooleanLiteralExprAst.cast(expression.syntax)?.value();
   if (boolValue !== undefined) return { kind: 'boolean', value: boolValue };

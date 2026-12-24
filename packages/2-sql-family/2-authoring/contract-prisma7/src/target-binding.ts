@@ -1,7 +1,6 @@
 import type { JsonValue } from '@internal/contract/types';
 import type { TargetPackRef } from '@internal/framework-components/components';
 import type { SqlNamespaceBase, SqlNamespaceInput } from '@internal/sql-contract/types';
-import type { IndexWhereValue } from './indexes';
 import type { Prisma7ExtensionPack, Prisma7TypeMap } from './native-types';
 
 export interface Prisma7ColumnType {
@@ -84,7 +83,7 @@ export interface Prisma7TargetBinding {
   readonly indexTypes: Readonly<Record<string, string>>;
   /** The target's index types, among those in `indexTypes`, whose columns the database can sort. When absent, no index type is ordered. An index without a `type` is always ordered. */
   readonly orderedIndexTypes?: readonly string[];
-  /** The text the database stores for an index predicate that joins these comparisons with `AND`, or `undefined` when the target cannot state it exactly. */
+  /** The text the database stores for an index predicate that joins these comparisons with `AND`, or `undefined` when the target cannot state it exactly. When absent, only `raw("...")` predicates are read. */
   readonly indexPredicate?: (comparisons: readonly Prisma7IndexComparison[]) => string | undefined;
   /** The longest identifier the database keeps, in bytes. Prisma 7 cuts the names it generates to fit. */
   readonly identifierMaxBytes: number;

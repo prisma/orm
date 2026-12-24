@@ -85,6 +85,8 @@ export interface RelationModel {
   readonly rejectedFields: ReadonlySet<string>;
   readonly idFields: readonly string[];
   readonly uniqueFieldSets: readonly (readonly string[])[];
+  /** Whether the model has a unique index with `where`, which is not among `uniqueFieldSets`. */
+  readonly hasPartialUnique: boolean;
   readonly relationFields: readonly RelationField[];
 }
 
@@ -795,6 +797,12 @@ export function lowerRelations(
       diagnostics: pairingDiagnostics,
       sources,
     });
+    const pointsToPartialUnique = ({ span }: ContractSourceDiagnostic): boolean =>
+      backrelationCandidates.some(
+        ({ field, targetModelName }) =>
+          field.span.start.offset === span?.start.offset &&
+          models.get(targetModelName)?.hasPartialUnique === true,
+      );
     for (const diagnostic of pairingDiagnostics.toExternal()) {
       diagnostics.push(
         RELATION_PAIRING_CODES.has(diagnostic.code)
@@ -802,7 +810,8 @@ export function lowerRelations(
               ...diagnostic,
               code: 'PSL.PRISMA7_RELATION_UNRESOLVED' satisfies Prisma7DiagnosticCode,
               message:
-                diagnostic.code === 'PSL_NON_UNIQUE_BACKRELATION'
+                diagnostic.code === 'PSL_NON_UNIQUE_BACKRELATION' &&
+                pointsToPartialUnique(diagnostic)
                   ? `${diagnostic.message} A unique index with "where" does not count, because it covers only some rows.`
                   : diagnostic.message,
             }

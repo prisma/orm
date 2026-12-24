@@ -135,6 +135,6 @@
     "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 26,
-    "message": "Model \"Post\": Prisma 8 cannot work out from the schema the text the database stores for index argument \"where\". Write the predicate as raw(\"...\") with that text, which Prisma 7's `prisma db pull --print` shows. Prisma 7 plans no migration for this edit."
+    "message": "Model \"Post\": Prisma 8 cannot work out the text the database stores for index argument \"where\" on field \"score\". Copy the `where: raw(\"...\")` that Prisma 7's `prisma db pull --print` shows for the index; it is already escaped. Prisma 7 plans no migration for this edit."
   }
 ]

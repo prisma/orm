@@ -539,6 +539,7 @@ export function interpretPrisma7Documents(
       uniqueFieldSets: build.uniqueIndexes.flatMap((index) =>
         index.fields === undefined || index.where !== undefined ? [] : [index.fields],
       ),
+      hasPartialUnique: build.uniqueIndexes.some((index) => index.where !== undefined),
       relationFields: build.relationFields,
     });
   }
@@ -819,6 +820,16 @@ function lowerIndexWhere(
   if (where === undefined) return undefined;
   if (where.kind === 'raw') return where.sql;
   const comparisons: Prisma7IndexComparison[] = [];
+  const refuse = (message: string): undefined => {
+    diagnostics.push(
+      prisma7Diagnostic(
+        'PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED',
+        `Model "${model.modelName}": ${message}`,
+        model.sourceId,
+        attribute.span,
+      ),
+    );
+  };
   for (const entry of where.entries) {
     if (model.rejectedFields.has(entry.field)) return undefined;
     const column = model.columns.get(entry.field) ?? model.unmappedColumns.get(entry.field);
@@ -834,27 +845,35 @@ function lowerIndexWhere(
       return undefined;
     }
     const { codecId, typeParams } = column.descriptor;
+    const { value } = entry;
+    const nativeEnum = nativeEnumOf(entry.field);
+    if (value.kind === 'string' && nativeEnum?.members.every((m) => m.value !== value.value)) {
+      const labels = nativeEnum.members.map((member) => JSON.stringify(member.value)).join(', ');
+      return refuse(
+        `index argument "where" compares field "${entry.field}" with ${JSON.stringify(value.value)}, which is not a value of enum "${nativeEnum.name}" in the database. Write one of ${labels}.`,
+      );
+    }
     const lookups = { codecLookup: input.codecLookup, dataTypeLookup: input.dataTypes.lookup };
     comparisons.push({
       columnName: column.columnName,
       column: { codecId, dataType: sqlDataTypeOfCodec(codecId, lookups).id, typeParams },
       list: column.many === true,
-      nativeEnum: nativeEnumOf(entry.field),
+      nativeEnum,
       not: entry.not,
-      value: entry.value,
+      value,
     });
   }
-  const predicate = input.binding.indexPredicate?.(comparisons);
+  const { indexPredicate } = input.binding;
+  const predicate = indexPredicate?.(comparisons);
   if (predicate !== undefined) return predicate;
-  diagnostics.push(
-    prisma7Diagnostic(
-      'PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED',
-      `Model "${model.modelName}": Prisma 8 cannot work out from the schema the text the database stores for index argument "where". Write the predicate as raw("...") with that text, which Prisma 7's \`prisma db pull --print\` shows. Prisma 7 plans no migration for this edit.`,
-      model.sourceId,
-      attribute.span,
-    ),
+  const fields = where.entries
+    .filter(
+      (_, position) => indexPredicate?.(comparisons.slice(position, position + 1)) === undefined,
+    )
+    .map(({ field }) => `"${field}"`);
+  return refuse(
+    `Prisma 8 cannot work out the text the database stores for index argument "where" on ${fields.length === 1 ? 'field' : 'fields'} ${fields.join(', ')}. Copy the \`where: raw("...")\` that Prisma 7's \`prisma db pull --print\` shows for the index; it is already escaped. Prisma 7 plans no migration for this edit.`,
   );
-  return undefined;
 }
 
 function readModelDeclaration(

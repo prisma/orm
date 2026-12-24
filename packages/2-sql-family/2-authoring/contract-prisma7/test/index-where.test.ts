@@ -196,6 +196,48 @@ model Child {
     ]);
   });
 
+  describe('a predicate the binding states no text for', () => {
+    const messagesFor = (where: string) => {
+      const result = interpretSchemaTextResult(
+        schema(`model Item {
+  id     Int      @id
+  at     DateTime
+  ref    String   @db.Uuid
+  live   Boolean
+  status Status
+
+  @@index([id], where: ${where})
+}
+
+enum Status {
+  ACTIVE
+  OLD    @map("old one")
+}`),
+      );
+      return result.ok ? [] : result.failure.diagnostics.map(({ message }) => message);
+    };
+    const edit =
+      'Copy the `where: raw("...")` that Prisma 7\'s `prisma db pull --print` shows for the index; it is already escaped. Prisma 7 plans no migration for this edit.';
+
+    it('names the one field it is about', () => {
+      expect(messagesFor('{ live: true, at: "2020-01-01T00:00:00Z" }')).toEqual([
+        `Model "Item": Prisma 8 cannot work out the text the database stores for index argument "where" on field "at". ${edit}`,
+      ]);
+    });
+
+    it('names every field it is about', () => {
+      expect(messagesFor('{ at: { not: "2020-01-01T00:00:00Z" }, live: true, ref: "x" }')).toEqual([
+        `Model "Item": Prisma 8 cannot work out the text the database stores for index argument "where" on fields "at", "ref". ${edit}`,
+      ]);
+    });
+
+    it('lists the values of the enum for a value it does not have', () => {
+      expect(messagesFor('{ status: "OLD" }')).toEqual([
+        'Model "Item": index argument "where" compares field "status" with "OLD", which is not a value of enum "Status" in the database. Write one of "ACTIVE", "old one".',
+      ]);
+    });
+  });
+
   it('reports a field that did not load once', () => {
     const result = interpretSchemaTextResult(
       schema(`model Item {
