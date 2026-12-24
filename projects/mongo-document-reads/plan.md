@@ -20,7 +20,7 @@ Spec: [spec.md](spec.md). Coordinator of this project: luthien-77. Pull requests
 - **Criteria:** 5, 6, 7 and the rest of 10, 13 and 14; TML-3245 and TML-3243.
 - **Files:** `orm/src/compile.ts`, `orm/src/types.ts`, `query-builder/src/result-shape.ts`, the three contract sources, `validate-storage.ts`.
 - **Risk:** the ORM wrong-data project rewrites the include stages in `compile.ts`, and the contract-fields project the rules for embedded models. Merge `main` before starting and keep to the shape, not the stages.
-- **Framework:** two edits, agreed with Will on 2026-12-24. `relationLine` in `packages/1-framework/3-tooling/emitter/src/model-types-emission.ts` writes `| null` for a single embedded model, and `pnpm fixtures:check` shows that no SQL output changes. The comment on `resolveToOneRelationNullable` in `packages/1-framework/2-authoring/contract/src/relation-nullability.ts` is corrected: the function derives nullability from the fields, and a family without foreign keys may accept a relation declared optional.
+- **Framework:** two edits, for the reasons the spec gives from ADR 250. The operator was told before they are built, as the framework rule asks. `relationLine` in `packages/1-framework/3-tooling/emitter/src/model-types-emission.ts` writes `| null` for a single embedded model, and `pnpm fixtures:check` shows that no SQL output changes. The comment on `resolveToOneRelationNullable` in `packages/1-framework/2-authoring/contract/src/relation-nullability.ts` is corrected: the function derives nullability from the fields, and a family without foreign keys may accept a relation declared optional.
 
 ## 3. Literal defaults
 
