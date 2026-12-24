@@ -17,7 +17,7 @@ export function isSimpleCollation(value: { readonly locale: string } | undefined
 function writtenContent(collation: { readonly locale: string }): string {
   return canonicalize(
     Object.fromEntries(
-      Object.entries(collation).filter(
+      Object.entries<unknown>(collation).filter(
         ([option, value]) =>
           value !== undefined &&
           !(value === false && FALSE_BY_DEFAULT_COLLATION_FLAGS.has(option)) &&

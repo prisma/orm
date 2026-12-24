@@ -413,7 +413,6 @@
 ./contract-ts/config-types: function typescriptContractFromPath(contractPath: string, output?: string, options?: TypeScriptContractSpecifierOptions): ContractConfig
 ./contract-ts/contract-builder: const field: { readonly scalar: typeof scalarField; readonly valueObject: <const ValueObject extends ValueObjectNameInput>(valueObjectName: ValueObject) => FieldBuilder<{ readonly kind: "valueObject"; readonly plane: "storage"; readonly namespaceId: typeof UNBOUND_NAMESPACE_ID; readonly entityKind: "valueObject"; readonly entityName: NormalizeValueObjectName<ValueObject>; }, false, false, undefined, undefined, undefined>; readonly namedType: <const Handle extends EnumTypeHandle>(handle: Handle) => FieldBuilder<{ readonly kind: "scalar"; readonly codecId: Handle["codecId"]; }, false, false, Handle, undefined, undefined>; }
 ./contract-ts/contract-builder: const rel: { readonly belongsTo: typeof belongsTo; readonly hasMany: typeof hasMany; readonly hasOne: typeof hasOne; }
-./contract-ts/contract-builder: function addRelationIndexes(definition: AuthoredContractDefinition, codecLookup: CodecLookupWithDescriptors, dataTypes: DataTypeSupport): RelationIndexes
 ./contract-ts/contract-builder: function buildBoundContract<const F extends FamilyPackRef<string>, const T extends TargetPackRef<string, string>, const Definition extends BoundDefinitionInput<Record<string, AnyModelBuilder>, Record<string, AnyValueObjectBuilder>, Record<string, ExtensionPackRef<string, string>> | undefined, Record<string, ModelNameInput> | undefined>, const Built extends { readonly models?: Record<string, AnyModelBuilder>; readonly valueObjects?: Record<string, AnyValueObjectBuilder>; readonly roots?: Record<string, ModelNameInput> | undefined; }>(family: F, target: T, definition: Definition, factory: (helpers: ContractAuthoringHelpers<F, T, NonNullable<Definition['extensions']>>) => Built): MongoContractResult<WithFamilyTarget<Definition & Built, F, T>>
 ./contract-ts/contract-builder: function buildBoundContract<const F extends FamilyPackRef<string>, const T extends TargetPackRef<string, string>, const Definition extends BoundDefinitionInput<Record<string, AnyModelBuilder>, Record<string, AnyValueObjectBuilder>, Record<string, ExtensionPackRef<string, string>> | undefined, Record<string, ModelNameInput> | undefined>>(family: F, target: T, definition: Definition, factory?: undefined): MongoContractResult<WithFamilyTarget<Definition, F, T>>
 ./contract-ts/contract-builder: function buildMongoContractFromDefinition(definition: ContractDefinition, codecLookup: CodecLookupWithDescriptors, dataTypes: DataTypeSupport): Result<BuiltContract, BuildFailure>
@@ -422,14 +421,12 @@
 ./contract-ts/contract-builder: function defineContract<const Definition extends ContractScaffold<FamilyPackRef<string>, TargetPackRef<string, string>, Record<string, ExtensionPackRef<string, string>> | undefined, Record<string, ModelNameInput> | undefined>, const Built extends { readonly models?: Record<string, AnyModelBuilder>; readonly valueObjects?: Record<string, AnyValueObjectBuilder>; readonly roots?: Record<string, ModelNameInput> | undefined; }>(definition: Definition, factory: (helpers: ContractAuthoringHelpers<Definition['family'], Definition['target'], ScaffoldExtensions<Definition>>) => Built): MongoContractResult<Definition & Built>
 ./contract-ts/contract-builder: function index<const Fields extends MongoIndexFields, const Options>(fields: Fields, options: StrictShape<Options, MongoIndexOptionsInput>): { readonly fields: Fields; readonly options: Options & MongoIndexOptionsInput; }
 ./contract-ts/contract-builder: function index<const Fields extends MongoIndexFields>(fields: Fields): { readonly fields: Fields; }
-./contract-ts/contract-builder: function mergeRedundantIndexes(definition: ContractDefinition, codecLookup: CodecLookupWithDescriptors, dataTypes: DataTypeSupport): MergedIndexes
-./contract-ts/contract-builder: function missingRelationIndexesOf(definition: ContractDefinition, codecLookup: CodecLookupWithDescriptors, dataTypes: DataTypeSupport): readonly MissingRelationIndex[]
 ./contract-ts/contract-builder: function model<const Name extends string, const Fields extends Record<string, AnyFieldBuilder>, const Relations extends Record<string, AnyRelationBuilder> | undefined = undefined, const Collection extends string | undefined = undefined, const Indexes extends readonly MongoIndexAuthoringInput[] | undefined = undefined, const CollectionOptions = undefined, const Owner extends ModelNameInput | undefined = undefined, const Base extends ModelNameInput | undefined = undefined, const StorageRelations extends Record<string, StorageRelationSpec> | undefined = undefined, const Discriminator extends ModelDiscriminatorInput<Record<string, VariantSpec>> | undefined = undefined>(name: Name, input: ModelInput<Fields, Relations, Collection, Indexes, CollectionOptions, Owner, Base, StorageRelations, Discriminator>): ModelBuilder<Name, Fields, Relations extends Record<string, AnyRelationBuilder> ? Relations : Record<never, never>, Collection, NormalizeModelNameOrUndefined<Owner>, NormalizeModelNameOrUndefined<Base>, StorageRelations, Discriminator extends { readonly field: infer Field extends string; } ? { readonly field: Field; } : undefined, Discriminator extends { readonly variants: infer Variants extends Record<string, VariantSpec>; } ? Variants : undefined>
-./contract-ts/contract-builder: function nameIndexes(definition: AuthoredContractDefinition): AuthoredContractDefinition
+./contract-ts/contract-builder: function prepareIndexes(authored: AuthoredContractDefinition, codecLookup: CodecLookupWithDescriptors, dataTypes: DataTypeSupport): PreparedIndexes
 ./contract-ts/contract-builder: function valueObject<const Name extends string, const Fields extends Record<string, AnyFieldBuilder>>(name: Name, input: ValueObjectInput<Fields>): ValueObjectBuilder<Name, Fields>
-./contract-ts/contract-builder: interface AuthoredContractDefinition extends ContractDefinition
+./contract-ts/contract-builder: interface AuthoredContractDefinition extends Omit<ContractDefinition, 'models'>
 ./contract-ts/contract-builder: interface AuthoredContractDefinition, readonly required property models: readonly AuthoredModelNode[]
-./contract-ts/contract-builder: interface AuthoredModelNode extends ModelNode
+./contract-ts/contract-builder: interface AuthoredModelNode extends Omit<ModelNode, 'relations'>
 ./contract-ts/contract-builder: interface AuthoredModelNode, readonly optional property relations?: readonly AuthoredRelationNode[]
 ./contract-ts/contract-builder: interface BuildFailure
 ./contract-ts/contract-builder: interface BuildFailure, readonly required property refusals: readonly BuildRefusal[]
@@ -483,16 +480,8 @@
 ./contract-ts/contract-builder: interface FieldReference, readonly required property modelName: ModelName
 ./contract-ts/contract-builder: interface FieldReference<ModelName extends string = string, FieldName extends string = string>
 ./contract-ts/contract-builder: interface IndexNode
-./contract-ts/contract-builder: interface IndexNode, readonly optional property coversCollection?: boolean
 ./contract-ts/contract-builder: interface IndexNode, readonly optional property options?: MongoIndexOptionsInput
 ./contract-ts/contract-builder: interface IndexNode, readonly required property fields: Readonly<Record<string, MongoIndexFieldValue>>
-./contract-ts/contract-builder: interface MergedIndexes
-./contract-ts/contract-builder: interface MergedIndexes, readonly required property definition: ContractDefinition
-./contract-ts/contract-builder: interface MergedIndexes, readonly required property removedIndexes: readonly RemovedIndex[]
-./contract-ts/contract-builder: interface MissingRelationIndex
-./contract-ts/contract-builder: interface MissingRelationIndex, readonly required property fields: readonly string[]
-./contract-ts/contract-builder: interface MissingRelationIndex, readonly required property model: string
-./contract-ts/contract-builder: interface MissingRelationIndex, readonly required property relations: readonly RelationKey[]
 ./contract-ts/contract-builder: interface ModelBuilder, readonly required property __base: Base
 ./contract-ts/contract-builder: interface ModelBuilder, readonly required property __collection: Collection
 ./contract-ts/contract-builder: interface ModelBuilder, readonly required property __collectionOptions: MongoCollectionOptionsAuthoringInput | undefined
@@ -521,7 +510,12 @@
 ./contract-ts/contract-builder: interface ModelNode, readonly optional property storageRelations?: Readonly<Record<string, { readonly field: string; }>>
 ./contract-ts/contract-builder: interface ModelNode, readonly required property fields: readonly FieldNode[]
 ./contract-ts/contract-builder: interface ModelNode, readonly required property modelName: string
+./contract-ts/contract-builder: interface PreparedIndexes
+./contract-ts/contract-builder: interface PreparedIndexes, readonly required property definition: ContractDefinition
+./contract-ts/contract-builder: interface PreparedIndexes, readonly required property relationRefusals: readonly RelationIndexRefusal[]
+./contract-ts/contract-builder: interface PreparedIndexes, readonly required property removedIndexes: readonly RemovedIndex[]
 ./contract-ts/contract-builder: interface ReferenceRelationNode extends RelationNodeBase
+./contract-ts/contract-builder: interface ReferenceRelationNode, readonly optional property index?: never
 ./contract-ts/contract-builder: interface ReferenceRelationNode, readonly required property cardinality: '1:1' | '1:N' | 'N:1'
 ./contract-ts/contract-builder: interface ReferenceRelationNode, readonly required property on: { readonly localFields: readonly string[]; readonly targetFields: readonly string[]; }
 ./contract-ts/contract-builder: interface RelationBuilder, readonly optional property __index?: boolean
@@ -537,11 +531,9 @@
 ./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property key: RelationKey
 ./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property kind: 'relationIndexNameTaken'
 ./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property name: string
-./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property separateIndexName: string | undefined
+./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property onVariant: boolean
 ./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property takenBy: IndexKey | RelationKey
-./contract-ts/contract-builder: interface RelationIndexes
-./contract-ts/contract-builder: interface RelationIndexes, readonly required property definition: ContractDefinition
-./contract-ts/contract-builder: interface RelationIndexes, readonly required property refusals: readonly RelationIndexRefusal[]
+./contract-ts/contract-builder: interface RelationIndexRefusal, readonly required property takenByUnique: boolean
 ./contract-ts/contract-builder: interface RemovedIndex
 ./contract-ts/contract-builder: interface RemovedIndex, readonly required property model: string
 ./contract-ts/contract-builder: interface RemovedIndex, readonly required property position: number
@@ -555,7 +547,7 @@
 ./contract-ts/contract-builder: interface VariantBaseNode
 ./contract-ts/contract-builder: interface VariantBaseNode, readonly required property model: string
 ./contract-ts/contract-builder: interface VariantBaseNode, readonly required property value: WrittenValue | undefined
-./contract-ts/contract-builder: type AuthoredRelationNode = (ReferenceRelationNode & { readonly index?: boolean; }) | EmbedRelationNode
+./contract-ts/contract-builder: type AuthoredRelationNode = (Omit<ReferenceRelationNode, 'index'> & { readonly index?: boolean; }) | EmbedRelationNode
 ./contract-ts/contract-builder: type BuildRefusal = NonExhaustive<{ readonly kind: 'baseUnknown'; readonly key: BaseKey; readonly baseModel: string; } | { readonly kind: 'baseWithoutDiscriminator'; readonly key: BaseKey; readonly baseModel: string; } | { readonly kind: 'collectionSettingTwice'; readonly key: CollectionSettingsKey; readonly setting: Exclude<CollectionSetting, 'indexes'>; readonly collection: string; } | { readonly kind: 'collectionSettingWithoutCollection'; readonly key: CollectionSettingsKey; readonly setting: CollectionSetting; } | { readonly kind: 'discriminatorAndBase'; readonly key: DiscriminatorKey; } | { readonly kind: 'discriminatorField'; readonly key: DiscriminatorKey; readonly fieldName: string; readonly refusal: DiscriminatorFieldRefusal; } | { readonly kind: 'discriminatorFieldUnknown'; readonly key: DiscriminatorKey; readonly fieldName: string; } | { readonly kind: 'discriminatorValue'; readonly key: BaseKey; readonly baseModel: string; readonly fieldName: string; readonly enumName: string | undefined; readonly refusal: DiscriminatorVariantRefusal<string>; } | { readonly kind: 'discriminatorValueDuplicate'; readonly key: BaseKey; readonly baseModel: string; readonly value: string; readonly firstVariant: string; } | { readonly kind: 'discriminatorWithoutVariants'; readonly key: DiscriminatorKey; } | { readonly kind: 'duplicateModel'; readonly key: ModelKey; } | { readonly kind: 'duplicateValueObject'; readonly key: ValueObjectKey; } | { readonly kind: 'enumKeyMismatch'; readonly key: EnumKey; readonly enumName: string; } | { readonly kind: 'enumMemberProblem'; readonly key: EnumKey | Extract<RefusalKey, { readonly kind: 'enumMember'; }>; readonly enumName: string; readonly codecId: string; readonly problem: EnumMemberProblem; } | { readonly kind: 'enumUnknown'; readonly key: FieldKey; readonly enumName: string; } | { readonly kind: 'generatedConflict'; readonly key: FieldKey; readonly otherModel: string; readonly otherField: string; readonly collection: string; } | { readonly kind: 'generatedList'; readonly key: FieldKey; } | { readonly kind: 'generatedOnValueObject'; readonly key: FieldKey; } | { readonly kind: 'generatedOnVariant'; readonly key: FieldKey; readonly baseModel: string; readonly collection: string | undefined; } | { readonly kind: 'generatedWithoutCollection'; readonly key: FieldKey; } | { readonly kind: 'generatorNotApplicable'; readonly key: FieldKey; readonly phase: GeneratorPhase; readonly functionName: string; readonly codecId: string | undefined; readonly message: string | undefined; } | { readonly kind: 'generatorPhaseSetTwice'; readonly key: FieldKey; readonly phase: GeneratorPhase; } | { readonly kind: 'generatorUnknown'; readonly key: FieldKey; readonly phase: GeneratorPhase; readonly functionName: string; readonly codecId: string | undefined; } | { readonly kind: 'indexDuplicate'; readonly key: IndexKey; readonly collection: string; readonly firstModel: string; readonly firstPosition: number; readonly signature: string; } | { readonly kind: 'indexFieldUnknown'; readonly key: IndexKey; readonly fieldName: string; readonly signature: string; } | { readonly kind: 'indexNameDuplicate'; readonly key: IndexKey; readonly collection: string; readonly name: string; readonly firstModel: string; readonly firstPosition: number; } | { readonly kind: 'indexScopeConflict'; readonly key: IndexKey; readonly reason: string; readonly signature: string; } | { readonly kind: 'indexShape'; readonly key: IndexKey; readonly rule: IndexShapeRule; readonly signature: string; } | { readonly kind: 'listedVariantMissing'; readonly key: DiscriminatorKey; readonly variant: string; } | { readonly kind: 'nameUnsupported'; readonly key: CollectionSettingsKey | EnumKey | FieldKey | ModelKey | RelationKey | ValueObjectKey; readonly subject: UnsupportedNameSubject; readonly name: string; } | { readonly kind: 'relationLocalFieldUnknown'; readonly key: RelationKey; readonly fieldName: string; } | { readonly kind: 'relationNullability'; readonly key: RelationKey; readonly ownsForeignKey: boolean; readonly contradiction: 'declared-optional' | 'declared-required'; } | { readonly kind: 'restatedBaseFieldDiffers'; readonly key: FieldKey; readonly baseModel: string; readonly differences: readonly RestatedFieldDifference[]; } | { readonly kind: 'storedNameDuplicate'; readonly key: FieldKey; readonly storedName: string; readonly firstField: string; } | { readonly kind: 'storedNameSharedWithBase'; readonly key: FieldKey; readonly storedName: string; readonly baseModel: string; readonly baseField: string; } | { readonly kind: 'storedNameUnsupported'; readonly key: FieldKey | RelationKey; readonly reason: string; } | { readonly kind: 'typeParamsInvalid'; readonly key: FieldKey; readonly problem: DataTypeParamsProblem; } | { readonly kind: 'validator'; readonly key: RefusalKey | undefined; readonly refusal: MongoContractRefusal; } | { readonly kind: 'valueObjectFieldStoredName'; readonly key: FieldKey; } | { readonly kind: 'variantCollectionDiffers'; readonly key: CollectionSettingsKey; readonly collection: string; readonly baseModel: string; readonly baseCollection: string; } | { readonly kind: 'variantWithoutValue'; readonly key: BaseKey; readonly baseModel: string; }, 'kind'>
 ./contract-ts/contract-builder: type BuildWarning = { readonly kind: 'source'; readonly warning: AuthoringWarning; }
 ./contract-ts/contract-builder: type ContractAuthoringHelpers<Family extends FamilyPackRef<string> = FamilyPackRef<string>, Target extends TargetPackRef<string, string> = TargetPackRef<string, string>, Extensions extends Record<string, ExtensionPackRef<string, string>> | undefined = undefined> = EntityHelpersFromNamespace<ExtractEntitiesNamespaceFromPack<Family> & ExtractEntitiesNamespaceFromPack<Target> & MergeExtensionEntityNamespaces<Extensions>> & { readonly field: typeof field; readonly index: typeof index; readonly model: typeof model; readonly rel: typeof rel; readonly valueObject: typeof valueObject; readonly type: TypeHelpersOfPacks<Family, Target, Extensions>; readonly gen: GeneratorHelpersOf<ExtensionPackValues<Extensions> | Family | Target>; }
@@ -571,7 +563,6 @@
 ./contract-ts/contract-builder: type RestatedFieldDifference = NonExhaustive<'many' | 'nullable' | 'storedName' | 'type'>
 ./contract-ts: const field: { readonly scalar: typeof scalarField; readonly valueObject: <const ValueObject extends ValueObjectNameInput>(valueObjectName: ValueObject) => FieldBuilder<{ readonly kind: "valueObject"; readonly plane: "storage"; readonly namespaceId: typeof UNBOUND_NAMESPACE_ID; readonly entityKind: "valueObject"; readonly entityName: NormalizeValueObjectName<ValueObject>; }, false, false, undefined, undefined, undefined>; readonly namedType: <const Handle extends EnumTypeHandle>(handle: Handle) => FieldBuilder<{ readonly kind: "scalar"; readonly codecId: Handle["codecId"]; }, false, false, Handle, undefined, undefined>; }
 ./contract-ts: const rel: { readonly belongsTo: typeof belongsTo; readonly hasMany: typeof hasMany; readonly hasOne: typeof hasOne; }
-./contract-ts: function addRelationIndexes(definition: AuthoredContractDefinition, codecLookup: CodecLookupWithDescriptors, dataTypes: DataTypeSupport): RelationIndexes
 ./contract-ts: function buildBoundContract<const F extends FamilyPackRef<string>, const T extends TargetPackRef<string, string>, const Definition extends BoundDefinitionInput<Record<string, AnyModelBuilder>, Record<string, AnyValueObjectBuilder>, Record<string, ExtensionPackRef<string, string>> | undefined, Record<string, ModelNameInput> | undefined>, const Built extends { readonly models?: Record<string, AnyModelBuilder>; readonly valueObjects?: Record<string, AnyValueObjectBuilder>; readonly roots?: Record<string, ModelNameInput> | undefined; }>(family: F, target: T, definition: Definition, factory: (helpers: ContractAuthoringHelpers<F, T, NonNullable<Definition['extensions']>>) => Built): MongoContractResult<WithFamilyTarget<Definition & Built, F, T>>
 ./contract-ts: function buildBoundContract<const F extends FamilyPackRef<string>, const T extends TargetPackRef<string, string>, const Definition extends BoundDefinitionInput<Record<string, AnyModelBuilder>, Record<string, AnyValueObjectBuilder>, Record<string, ExtensionPackRef<string, string>> | undefined, Record<string, ModelNameInput> | undefined>>(family: F, target: T, definition: Definition, factory?: undefined): MongoContractResult<WithFamilyTarget<Definition, F, T>>
 ./contract-ts: function buildMongoContractFromDefinition(definition: ContractDefinition, codecLookup: CodecLookupWithDescriptors, dataTypes: DataTypeSupport): Result<BuiltContract, BuildFailure>
@@ -580,16 +571,14 @@
 ./contract-ts: function defineContract<const Definition extends ContractScaffold<FamilyPackRef<string>, TargetPackRef<string, string>, Record<string, ExtensionPackRef<string, string>> | undefined, Record<string, ModelNameInput> | undefined>, const Built extends { readonly models?: Record<string, AnyModelBuilder>; readonly valueObjects?: Record<string, AnyValueObjectBuilder>; readonly roots?: Record<string, ModelNameInput> | undefined; }>(definition: Definition, factory: (helpers: ContractAuthoringHelpers<Definition['family'], Definition['target'], ScaffoldExtensions<Definition>>) => Built): MongoContractResult<Definition & Built>
 ./contract-ts: function index<const Fields extends MongoIndexFields, const Options>(fields: Fields, options: StrictShape<Options, MongoIndexOptionsInput>): { readonly fields: Fields; readonly options: Options & MongoIndexOptionsInput; }
 ./contract-ts: function index<const Fields extends MongoIndexFields>(fields: Fields): { readonly fields: Fields; }
-./contract-ts: function mergeRedundantIndexes(definition: ContractDefinition, codecLookup: CodecLookupWithDescriptors, dataTypes: DataTypeSupport): MergedIndexes
-./contract-ts: function missingRelationIndexesOf(definition: ContractDefinition, codecLookup: CodecLookupWithDescriptors, dataTypes: DataTypeSupport): readonly MissingRelationIndex[]
 ./contract-ts: function model<const Name extends string, const Fields extends Record<string, AnyFieldBuilder>, const Relations extends Record<string, AnyRelationBuilder> | undefined = undefined, const Collection extends string | undefined = undefined, const Indexes extends readonly MongoIndexAuthoringInput[] | undefined = undefined, const CollectionOptions = undefined, const Owner extends ModelNameInput | undefined = undefined, const Base extends ModelNameInput | undefined = undefined, const StorageRelations extends Record<string, StorageRelationSpec> | undefined = undefined, const Discriminator extends ModelDiscriminatorInput<Record<string, VariantSpec>> | undefined = undefined>(name: Name, input: ModelInput<Fields, Relations, Collection, Indexes, CollectionOptions, Owner, Base, StorageRelations, Discriminator>): ModelBuilder<Name, Fields, Relations extends Record<string, AnyRelationBuilder> ? Relations : Record<never, never>, Collection, NormalizeModelNameOrUndefined<Owner>, NormalizeModelNameOrUndefined<Base>, StorageRelations, Discriminator extends { readonly field: infer Field extends string; } ? { readonly field: Field; } : undefined, Discriminator extends { readonly variants: infer Variants extends Record<string, VariantSpec>; } ? Variants : undefined>
-./contract-ts: function nameIndexes(definition: AuthoredContractDefinition): AuthoredContractDefinition
+./contract-ts: function prepareIndexes(authored: AuthoredContractDefinition, codecLookup: CodecLookupWithDescriptors, dataTypes: DataTypeSupport): PreparedIndexes
 ./contract-ts: function typescriptContract(contract: Contract, output?: string, options?: TypeScriptContractSpecifierOptions): ContractConfig
 ./contract-ts: function typescriptContractFromPath(contractPath: string, output?: string, options?: TypeScriptContractSpecifierOptions): ContractConfig
 ./contract-ts: function valueObject<const Name extends string, const Fields extends Record<string, AnyFieldBuilder>>(name: Name, input: ValueObjectInput<Fields>): ValueObjectBuilder<Name, Fields>
-./contract-ts: interface AuthoredContractDefinition extends ContractDefinition
+./contract-ts: interface AuthoredContractDefinition extends Omit<ContractDefinition, 'models'>
 ./contract-ts: interface AuthoredContractDefinition, readonly required property models: readonly AuthoredModelNode[]
-./contract-ts: interface AuthoredModelNode extends ModelNode
+./contract-ts: interface AuthoredModelNode extends Omit<ModelNode, 'relations'>
 ./contract-ts: interface AuthoredModelNode, readonly optional property relations?: readonly AuthoredRelationNode[]
 ./contract-ts: interface BuildFailure
 ./contract-ts: interface BuildFailure, readonly required property refusals: readonly BuildRefusal[]
@@ -643,16 +632,8 @@
 ./contract-ts: interface FieldReference, readonly required property modelName: ModelName
 ./contract-ts: interface FieldReference<ModelName extends string = string, FieldName extends string = string>
 ./contract-ts: interface IndexNode
-./contract-ts: interface IndexNode, readonly optional property coversCollection?: boolean
 ./contract-ts: interface IndexNode, readonly optional property options?: MongoIndexOptionsInput
 ./contract-ts: interface IndexNode, readonly required property fields: Readonly<Record<string, MongoIndexFieldValue>>
-./contract-ts: interface MergedIndexes
-./contract-ts: interface MergedIndexes, readonly required property definition: ContractDefinition
-./contract-ts: interface MergedIndexes, readonly required property removedIndexes: readonly RemovedIndex[]
-./contract-ts: interface MissingRelationIndex
-./contract-ts: interface MissingRelationIndex, readonly required property fields: readonly string[]
-./contract-ts: interface MissingRelationIndex, readonly required property model: string
-./contract-ts: interface MissingRelationIndex, readonly required property relations: readonly RelationKey[]
 ./contract-ts: interface ModelBuilder, readonly required property __base: Base
 ./contract-ts: interface ModelBuilder, readonly required property __collection: Collection
 ./contract-ts: interface ModelBuilder, readonly required property __collectionOptions: MongoCollectionOptionsAuthoringInput | undefined
@@ -681,7 +662,12 @@
 ./contract-ts: interface ModelNode, readonly optional property storageRelations?: Readonly<Record<string, { readonly field: string; }>>
 ./contract-ts: interface ModelNode, readonly required property fields: readonly FieldNode[]
 ./contract-ts: interface ModelNode, readonly required property modelName: string
+./contract-ts: interface PreparedIndexes
+./contract-ts: interface PreparedIndexes, readonly required property definition: ContractDefinition
+./contract-ts: interface PreparedIndexes, readonly required property relationRefusals: readonly RelationIndexRefusal[]
+./contract-ts: interface PreparedIndexes, readonly required property removedIndexes: readonly RemovedIndex[]
 ./contract-ts: interface ReferenceRelationNode extends RelationNodeBase
+./contract-ts: interface ReferenceRelationNode, readonly optional property index?: never
 ./contract-ts: interface ReferenceRelationNode, readonly required property cardinality: '1:1' | '1:N' | 'N:1'
 ./contract-ts: interface ReferenceRelationNode, readonly required property on: { readonly localFields: readonly string[]; readonly targetFields: readonly string[]; }
 ./contract-ts: interface RelationBuilder, readonly optional property __index?: boolean
@@ -697,11 +683,9 @@
 ./contract-ts: interface RelationIndexRefusal, readonly required property key: RelationKey
 ./contract-ts: interface RelationIndexRefusal, readonly required property kind: 'relationIndexNameTaken'
 ./contract-ts: interface RelationIndexRefusal, readonly required property name: string
-./contract-ts: interface RelationIndexRefusal, readonly required property separateIndexName: string | undefined
+./contract-ts: interface RelationIndexRefusal, readonly required property onVariant: boolean
 ./contract-ts: interface RelationIndexRefusal, readonly required property takenBy: IndexKey | RelationKey
-./contract-ts: interface RelationIndexes
-./contract-ts: interface RelationIndexes, readonly required property definition: ContractDefinition
-./contract-ts: interface RelationIndexes, readonly required property refusals: readonly RelationIndexRefusal[]
+./contract-ts: interface RelationIndexRefusal, readonly required property takenByUnique: boolean
 ./contract-ts: interface RemovedIndex
 ./contract-ts: interface RemovedIndex, readonly required property model: string
 ./contract-ts: interface RemovedIndex, readonly required property position: number
@@ -715,7 +699,7 @@
 ./contract-ts: interface VariantBaseNode
 ./contract-ts: interface VariantBaseNode, readonly required property model: string
 ./contract-ts: interface VariantBaseNode, readonly required property value: WrittenValue | undefined
-./contract-ts: type AuthoredRelationNode = (ReferenceRelationNode & { readonly index?: boolean; }) | EmbedRelationNode
+./contract-ts: type AuthoredRelationNode = (Omit<ReferenceRelationNode, 'index'> & { readonly index?: boolean; }) | EmbedRelationNode
 ./contract-ts: type BuildRefusal = NonExhaustive<{ readonly kind: 'baseUnknown'; readonly key: BaseKey; readonly baseModel: string; } | { readonly kind: 'baseWithoutDiscriminator'; readonly key: BaseKey; readonly baseModel: string; } | { readonly kind: 'collectionSettingTwice'; readonly key: CollectionSettingsKey; readonly setting: Exclude<CollectionSetting, 'indexes'>; readonly collection: string; } | { readonly kind: 'collectionSettingWithoutCollection'; readonly key: CollectionSettingsKey; readonly setting: CollectionSetting; } | { readonly kind: 'discriminatorAndBase'; readonly key: DiscriminatorKey; } | { readonly kind: 'discriminatorField'; readonly key: DiscriminatorKey; readonly fieldName: string; readonly refusal: DiscriminatorFieldRefusal; } | { readonly kind: 'discriminatorFieldUnknown'; readonly key: DiscriminatorKey; readonly fieldName: string; } | { readonly kind: 'discriminatorValue'; readonly key: BaseKey; readonly baseModel: string; readonly fieldName: string; readonly enumName: string | undefined; readonly refusal: DiscriminatorVariantRefusal<string>; } | { readonly kind: 'discriminatorValueDuplicate'; readonly key: BaseKey; readonly baseModel: string; readonly value: string; readonly firstVariant: string; } | { readonly kind: 'discriminatorWithoutVariants'; readonly key: DiscriminatorKey; } | { readonly kind: 'duplicateModel'; readonly key: ModelKey; } | { readonly kind: 'duplicateValueObject'; readonly key: ValueObjectKey; } | { readonly kind: 'enumKeyMismatch'; readonly key: EnumKey; readonly enumName: string; } | { readonly kind: 'enumMemberProblem'; readonly key: EnumKey | Extract<RefusalKey, { readonly kind: 'enumMember'; }>; readonly enumName: string; readonly codecId: string; readonly problem: EnumMemberProblem; } | { readonly kind: 'enumUnknown'; readonly key: FieldKey; readonly enumName: string; } | { readonly kind: 'generatedConflict'; readonly key: FieldKey; readonly otherModel: string; readonly otherField: string; readonly collection: string; } | { readonly kind: 'generatedList'; readonly key: FieldKey; } | { readonly kind: 'generatedOnValueObject'; readonly key: FieldKey; } | { readonly kind: 'generatedOnVariant'; readonly key: FieldKey; readonly baseModel: string; readonly collection: string | undefined; } | { readonly kind: 'generatedWithoutCollection'; readonly key: FieldKey; } | { readonly kind: 'generatorNotApplicable'; readonly key: FieldKey; readonly phase: GeneratorPhase; readonly functionName: string; readonly codecId: string | undefined; readonly message: string | undefined; } | { readonly kind: 'generatorPhaseSetTwice'; readonly key: FieldKey; readonly phase: GeneratorPhase; } | { readonly kind: 'generatorUnknown'; readonly key: FieldKey; readonly phase: GeneratorPhase; readonly functionName: string; readonly codecId: string | undefined; } | { readonly kind: 'indexDuplicate'; readonly key: IndexKey; readonly collection: string; readonly firstModel: string; readonly firstPosition: number; readonly signature: string; } | { readonly kind: 'indexFieldUnknown'; readonly key: IndexKey; readonly fieldName: string; readonly signature: string; } | { readonly kind: 'indexNameDuplicate'; readonly key: IndexKey; readonly collection: string; readonly name: string; readonly firstModel: string; readonly firstPosition: number; } | { readonly kind: 'indexScopeConflict'; readonly key: IndexKey; readonly reason: string; readonly signature: string; } | { readonly kind: 'indexShape'; readonly key: IndexKey; readonly rule: IndexShapeRule; readonly signature: string; } | { readonly kind: 'listedVariantMissing'; readonly key: DiscriminatorKey; readonly variant: string; } | { readonly kind: 'nameUnsupported'; readonly key: CollectionSettingsKey | EnumKey | FieldKey | ModelKey | RelationKey | ValueObjectKey; readonly subject: UnsupportedNameSubject; readonly name: string; } | { readonly kind: 'relationLocalFieldUnknown'; readonly key: RelationKey; readonly fieldName: string; } | { readonly kind: 'relationNullability'; readonly key: RelationKey; readonly ownsForeignKey: boolean; readonly contradiction: 'declared-optional' | 'declared-required'; } | { readonly kind: 'restatedBaseFieldDiffers'; readonly key: FieldKey; readonly baseModel: string; readonly differences: readonly RestatedFieldDifference[]; } | { readonly kind: 'storedNameDuplicate'; readonly key: FieldKey; readonly storedName: string; readonly firstField: string; } | { readonly kind: 'storedNameSharedWithBase'; readonly key: FieldKey; readonly storedName: string; readonly baseModel: string; readonly baseField: string; } | { readonly kind: 'storedNameUnsupported'; readonly key: FieldKey | RelationKey; readonly reason: string; } | { readonly kind: 'typeParamsInvalid'; readonly key: FieldKey; readonly problem: DataTypeParamsProblem; } | { readonly kind: 'validator'; readonly key: RefusalKey | undefined; readonly refusal: MongoContractRefusal; } | { readonly kind: 'valueObjectFieldStoredName'; readonly key: FieldKey; } | { readonly kind: 'variantCollectionDiffers'; readonly key: CollectionSettingsKey; readonly collection: string; readonly baseModel: string; readonly baseCollection: string; } | { readonly kind: 'variantWithoutValue'; readonly key: BaseKey; readonly baseModel: string; }, 'kind'>
 ./contract-ts: type BuildWarning = { readonly kind: 'source'; readonly warning: AuthoringWarning; }
 ./contract-ts: type ContractAuthoringHelpers<Family extends FamilyPackRef<string> = FamilyPackRef<string>, Target extends TargetPackRef<string, string> = TargetPackRef<string, string>, Extensions extends Record<string, ExtensionPackRef<string, string>> | undefined = undefined> = EntityHelpersFromNamespace<ExtractEntitiesNamespaceFromPack<Family> & ExtractEntitiesNamespaceFromPack<Target> & MergeExtensionEntityNamespaces<Extensions>> & { readonly field: typeof field; readonly index: typeof index; readonly model: typeof model; readonly rel: typeof rel; readonly valueObject: typeof valueObject; readonly type: TypeHelpersOfPacks<Family, Target, Extensions>; readonly gen: GeneratorHelpersOf<ExtensionPackValues<Extensions> | Family | Target>; }
@@ -886,6 +870,7 @@
 ./contract: function hasOwnFieldStoredAs(model: StoredNamesModel, storedName: string): boolean
 ./contract: function indexLookupKey(index: MongoIndexLookupInput): string
 ./contract: function isEmbedRelation(relation: ContractRelation): relation is ContractEmbedRelation
+./contract: function isSimpleCollation(value: undefined | { readonly locale: string; }): boolean
 ./contract: function modelAndBasesOf<Model extends Pick<ContractModel<MongoModelStorage>, 'base'>>(models: Readonly<Record<string, Model>>, modelName: string): readonly Model[]
 ./contract: function modelFieldStoredAs(domain: ApplicationDomain, collection: string, storedName: string): (MongoModelReference & { readonly field: string; }) | undefined
 ./contract: function modelKey(name: string): string
@@ -914,6 +899,7 @@
 ./contract: function valueObjectKey(reference: EntityCoordinate<'storage', 'valueObject'>): string
 ./contract: function valueObjectStoredNamesOf(valueObject: Pick<ContractValueObject, 'fields'>): Readonly<Record<string, string>>
 ./contract: function variantFilter(variant: SelectedVariant): Document_2
+./contract: function writtenCollationsMatch(first: undefined | { readonly locale: string; }, second: undefined | { readonly locale: string; }): boolean
 ./contract: interface CollectionControlPolicies
 ./contract: interface CollectionControlPolicies, readonly required property collections: Readonly<Record<string, ControlPolicy | undefined>>
 ./contract: interface CollectionControlPolicies, readonly required property defaultControlPolicy: ControlPolicy | undefined
@@ -1210,7 +1196,6 @@
 ./family/runtime: function timestampNowRuntimeGenerator(): RuntimeMutationDefaultGenerator
 ./family/schema-verify: function collationsMatch(expected: CollationOptions | undefined, live: CollationOptions | undefined): boolean
 ./family/schema-verify: function isDisabledChangeStream(value: undefined | { readonly enabled: boolean; }): boolean
-./family/schema-verify: function isSimpleCollation(value: undefined | { readonly locale: string; }): boolean
 ./family/schema-verify: function reportedCappedMax(max: number): number
 ./family/schema-verify: function reportedCappedSize(size: number): number
 ./family/schema-verify: function reportsValidator(validator: Readonly<Record<string, unknown>> | undefined): boolean
@@ -1262,7 +1247,6 @@
 ./family: function fieldRewriteOf(operation: MigrationPlanOperation): FieldRewrite | undefined
 ./family: function formatMongoOperations(operations: readonly MigrationPlanOperation[]): string[]
 ./family: function isDisabledChangeStream(value: undefined | { readonly enabled: boolean; }): boolean
-./family: function isSimpleCollation(value: undefined | { readonly locale: string; }): boolean
 ./family: function mongoOperationsToPreview(operations: readonly MigrationPlanOperation[]): OperationPreview
 ./family: function prismaCollectionsMissingFailure(options: PrismaCollectionsMissing): MigrationRunnerFailure & { readonly code: 'MIGRATION.PRISMA_TABLES_MISSING'; }
 ./family: function reportedCappedMax(max: number): number
