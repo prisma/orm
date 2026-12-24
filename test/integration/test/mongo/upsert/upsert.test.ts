@@ -517,14 +517,14 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
     };
     const document = { anything: [...Object.values(kinds), 'other'] };
     const upsertWith = (update: DocUpdate) => (orm: Orm, id: string) =>
-      orm.docs.where({ id }).upsert({ create: { ...create, id, key: id }, update });
+      orm.Doc.where({ id }).upsert({ create: { ...create, id, key: id }, update });
 
     it.each(Object.entries(kinds))(
       'removes what updateFirst removes, for a %s',
       async (_, value) => {
         const update: DocUpdate = (u) => [u.anything.pull(value as never)];
         const expected = await resultOf('plain', document, (orm, id) =>
-          orm.docs.where({ id }).updateFirst(update),
+          orm.Doc.where({ id }).updateFirst(update),
         );
         expect(expected.stored).not.toEqual(text(document));
         expect(await resultOf('plain', document, upsertWith(update))).toEqual(expected);
