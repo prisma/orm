@@ -96,7 +96,7 @@ function embedRelationError(refusal: EmbedRelationRefusal): StructuredError {
     case 'embedRelationOnVariant':
       return refused(
         'embed-relation-on-variant',
-        `, but "${model}" is a variant of "${refusal.baseModel}", and Prisma reads and writes only the embedded models of the base. Use a value object field on "${model}" instead.`,
+        `, but "${model}" is a variant of "${refusal.baseModel}", and Prisma reads and writes only the embedded models of the base. Use an optional value object field on "${model}" instead.`,
       );
   }
 }
