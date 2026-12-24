@@ -1,5 +1,5 @@
 import type { PlanMeta } from '@internal/contract/types';
-import { readBsonValues } from '@internal/family-mongo/migration';
+import { decodeBsonValues } from '@internal/family-mongo/migration';
 import type { MigrationRunnerPerSpaceOptions } from '@internal/framework-components/control';
 import {
   type AnyMongoDdlCommand,
@@ -49,7 +49,8 @@ import {
   RawUpdateManyCommand,
   RawUpdateOneCommand,
 } from '@internal/mongo-query-ast/execution';
-import { bsonClassTag } from '@internal/mongo-value/extended-json';
+import { bsonClassTag } from '@internal/mongo-value';
+import { fromExtendedJson } from '@internal/mongo-value/extended-json-reader';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { isStructuredError, type StructuredError } from '@internal/utils/structured-error';
@@ -941,7 +942,7 @@ function deserializeDmlOp(json: unknown): MongoDmlOperation {
 }
 
 export function deserializeMongoOp(json: unknown): AnyMongoMigrationOperation {
-  const operation = readBsonValues(json);
+  const operation = decodeBsonValues(json, fromExtendedJson);
   return isDmlOperationJson(operation) ? deserializeDmlOp(operation) : deserializeDdlOp(operation);
 }
 

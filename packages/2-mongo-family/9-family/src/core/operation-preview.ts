@@ -16,7 +16,7 @@ import type {
 import type { RawUpdateManyCommand } from '@internal/mongo-query-ast/execution';
 import { mongoshText } from '@internal/mongo-value/extended-json';
 import { fieldRewriteOf } from './field-rewrite';
-import { readBsonValues } from './stored-operation';
+import { hasStoredValues } from './stored-operation';
 
 function formatKeySpec(keys: ReadonlyArray<MongoIndexKey>): string {
   const entries = keys.map((k) => `${JSON.stringify(k.field)}: ${JSON.stringify(k.direction)}`);
@@ -25,20 +25,14 @@ function formatKeySpec(keys: ReadonlyArray<MongoIndexKey>): string {
 
 const COMMAND_META_KEYS = new Set(['kind', 'collection', 'keys']);
 
-function formatOptionEntries(cmd: object): string | undefined {
+type Print = (value: unknown) => string;
+
+function formatOptionEntries(cmd: object, print: Print): string | undefined {
   const parts = Object.entries(cmd)
     .filter(([key, value]) => !COMMAND_META_KEYS.has(key) && value !== undefined)
-    .map(([key, value]) => `${key}: ${mongoshText(value)}`);
+    .map(([key, value]) => `${key}: ${print(value)}`);
   if (parts.length === 0) return undefined;
   return `{ ${parts.join(', ')} }`;
-}
-
-function formatOptions(cmd: CreateIndexCommand): string | undefined {
-  return formatOptionEntries(cmd);
-}
-
-function formatCreateCollectionOptions(cmd: CreateCollectionCommand): string | undefined {
-  return formatOptionEntries(cmd);
 }
 
 function collectionRef(name: string): string {
@@ -46,9 +40,15 @@ function collectionRef(name: string): string {
 }
 
 class MongoDdlCommandFormatter implements MongoDdlCommandVisitor<string> {
+  readonly #print: Print;
+
+  constructor(print: Print) {
+    this.#print = print;
+  }
+
   createIndex(cmd: CreateIndexCommand): string {
     const keySpec = formatKeySpec(cmd.keys);
-    const opts = formatOptions(cmd);
+    const opts = formatOptionEntries(cmd, this.#print);
     return opts
       ? `${collectionRef(cmd.collection)}.createIndex(${keySpec}, ${opts})`
       : `${collectionRef(cmd.collection)}.createIndex(${keySpec})`;
@@ -59,7 +59,7 @@ class MongoDdlCommandFormatter implements MongoDdlCommandVisitor<string> {
   }
 
   createCollection(cmd: CreateCollectionCommand): string {
-    const opts = formatCreateCollectionOptions(cmd);
+    const opts = formatOptionEntries(cmd, this.#print);
     return opts
       ? `db.createCollection(${JSON.stringify(cmd.collection)}, ${opts})`
       : `db.createCollection(${JSON.stringify(cmd.collection)})`;
@@ -77,16 +77,14 @@ class MongoDdlCommandFormatter implements MongoDdlCommandVisitor<string> {
     const parts: string[] = [`collMod: ${JSON.stringify(cmd.collection)}`];
     for (const [key, value] of Object.entries(cmd)) {
       if (!COMMAND_META_KEYS.has(key) && value !== undefined)
-        parts.push(`${key}: ${mongoshText(value)}`);
+        parts.push(`${key}: ${this.#print(value)}`);
     }
     return `db.runCommand({ ${parts.join(', ')} })`;
   }
 }
 
-const formatter = new MongoDdlCommandFormatter();
-
-function formatUpdateMany(cmd: RawUpdateManyCommand): string {
-  const args = [mongoshText(cmd.filter), mongoshText(cmd.update)];
+function formatUpdateMany(cmd: RawUpdateManyCommand, print: Print): string {
+  const args = [print(cmd.filter), print(cmd.update)];
   if (cmd.bypassDocumentValidation) args.push('{ bypassDocumentValidation: true }');
   return `${collectionRef(cmd.collection)}.updateMany(${args.join(', ')})`;
 }
@@ -108,14 +106,16 @@ function isDdlCommand(value: object | undefined): value is AnyMongoDdlCommand {
 
 export function formatMongoOperations(operations: readonly MigrationPlanOperation[]): string[] {
   const statements: string[] = [];
-  for (const stored of operations) {
-    const operation = readBsonValues(stored);
+  for (const operation of operations) {
+    const stored = hasStoredValues(operation);
+    const print: Print = (value) => mongoshText(value, { stored });
+    const formatter = new MongoDdlCommandFormatter(print);
     for (const step of arrayAt(operation, 'execute')) {
       const command = objectAt(step, 'command');
       if (isDdlCommand(command)) statements.push(command.accept(formatter));
     }
     const rewrite = fieldRewriteOf(operation);
-    if (rewrite !== undefined) statements.push(formatUpdateMany(rewrite.command));
+    if (rewrite !== undefined) statements.push(formatUpdateMany(rewrite.command, print));
   }
   return statements;
 }

@@ -6,11 +6,11 @@ Primitive value types and parameter references for the MongoDB family.
 
 - **Value types**: `MongoValue`, `LiteralValue`, `MongoDocument`, `MongoArray`, `MongoExpr`, `MongoUpdateDocument`, `RawPipeline`, and `Document` — the shared vocabulary for all MongoDB expression and document types
 - **Parameter references**: `MongoParamRef` — an immutable tagged reference carrying a runtime value, optional name, and codec ID for parameter binding during query lowering
-- **Comparing BSON scalars**: `bsonScalarKey` gives text that two scalars share exactly when they are the same value, and `compareNumeric` orders two numbers by value, whichever BSON class holds them. Both recognise the classes of `bson` by their tag and load no BSON library.
+- **Comparing BSON scalars**: `bsonScalarKey` gives text that two scalars share exactly when they are the same value, and `compareBsonScalars` orders two scalars of the same type as MongoDB does. `bsonClassTag` and `bsonTypeTag` recognise the classes of `bson` by their tag, and `documentEntries` gives a `DBRef` as the document it was read from. None of them loads a BSON library.
 
 ## `@internal/mongo-value/extended-json`
 
-How `ops.json` holds BSON values ([ADR 188 § BSON values](../../../../docs/architecture%20docs/adrs/ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#bson-values)). `toExtendedJson` writes a document, `checkExtendedJson` checks that a stored one has exactly the form `toExtendedJson` writes, and both return a refusal with the path of what they do not take. `mongoshText` prints a value as `mongosh` takes it. This entry loads no BSON library.
+How `ops.json` holds BSON values ([ADR 188 § BSON values](../../../../docs/architecture%20docs/adrs/ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#bson-values)). `toExtendedJson` writes a document, `checkExtendedJson` checks that a stored one has exactly the form `toExtendedJson` writes, and both return a refusal with the path of what they do not take. `mongoshText` prints a value, or a document in stored form, as `mongosh` takes it, and `typescriptText` prints one value as TypeScript that builds it. This entry loads no BSON library.
 
 ## `@internal/mongo-value/extended-json-reader`
 

@@ -9,7 +9,7 @@ import type {
   MongoOrExpr,
 } from '@internal/mongo-query-ast/control';
 import { deepEqual } from '@internal/mongo-schema-ir';
-import { compareNumeric, type MongoValue } from '@internal/mongo-value';
+import { bsonClassTag, compareBsonScalars, type MongoValue } from '@internal/mongo-value';
 import { blindCast } from '@internal/utils/casts';
 import { mongoTargetError } from '../mongo-target-errors';
 
@@ -66,16 +66,11 @@ function unsupportedOperator(op: string) {
   );
 }
 
-/** Which of two values comes first, or `undefined` for two that have no order. BSON numbers are ordered by their numeric value, and other values of one JavaScript type as JavaScript orders them. */
-function orderOf(actual: unknown, expected: unknown): -1 | 0 | 1 | undefined {
-  const numeric = compareNumeric(actual, expected);
-  if (numeric !== undefined) return numeric;
-  if (typeof actual !== typeof expected) return undefined;
-  const left = blindCast<number, 'relational operators take any two values'>(actual);
-  const right = blindCast<number, 'relational operators take any two values'>(expected);
-  if (left < right) return -1;
-  if (left > right) return 1;
-  return left >= right ? 0 : undefined;
+function isRegularExpression(value: unknown): boolean {
+  return (
+    value instanceof RegExp ||
+    (typeof value === 'object' && value !== null && bsonClassTag(value) === 'BSONRegExp')
+  );
 }
 
 function evaluateFieldOp(op: string, actual: unknown, expected: MongoValue): boolean {
@@ -85,13 +80,13 @@ function evaluateFieldOp(op: string, actual: unknown, expected: MongoValue): boo
     case '$ne':
       return !deepEqual(actual, expected);
     case '$gt':
-      return orderOf(actual, expected) === 1;
+      return compareBsonScalars(actual, expected) === 1;
     case '$gte':
-      return (orderOf(actual, expected) ?? -1) >= 0;
+      return (compareBsonScalars(actual, expected) ?? -1) >= 0;
     case '$lt':
-      return orderOf(actual, expected) === -1;
+      return compareBsonScalars(actual, expected) === -1;
     case '$lte':
-      return (orderOf(actual, expected) ?? 1) <= 0;
+      return (compareBsonScalars(actual, expected) ?? 1) <= 0;
     case '$in':
       return Array.isArray(expected) && expected.some((v) => deepEqual(actual, v));
     default:
@@ -100,11 +95,12 @@ function evaluateFieldOp(op: string, actual: unknown, expected: MongoValue): boo
 }
 
 /**
- * Evaluates a migration check's filter against one document the check's source returned, such as a collection's listing. It follows MongoDB's query rules for paths with one difference.
+ * Evaluates a migration check's filter against one document the check's source returned, such as a collection's listing. It follows MongoDB's query rules, except where this says otherwise.
  *
  * - A path that meets an array before its end continues into the array's elements, as MongoDB does. A comparison then holds when any value the path reaches satisfies it, and `$ne` when every value does; `$exists` holds when the path reaches any value.
  * - The value at the end of the path is compared whole, even when it is an array: `{ tags: 'a' }` does not match `tags: ['a', 'b']`, where MongoDB would match. Checks compare validator types such as `bsonType: ['string', 'null']`, and matching an element there would take a nullable field for a field that cannot be null.
- * - `$expr` is not supported.
+ * - `$gt`, `$gte`, `$lt` and `$lte` hold only between two values of the same type, as in MongoDB. Two arrays, documents or regular expressions have no order here.
+ * - `$expr`, and `$in` with a regular expression, are not supported.
  */
 export class FilterEvaluator implements MongoFilterVisitor<boolean> {
   private doc: Record<string, unknown> = {};
@@ -116,6 +112,9 @@ export class FilterEvaluator implements MongoFilterVisitor<boolean> {
 
   field(expr: MongoFieldFilter): boolean {
     if (!SUPPORTED_FIELD_OPERATORS.has(expr.op)) throw unsupportedOperator(expr.op);
+    if (expr.op === '$in' && Array.isArray(expr.value) && expr.value.some(isRegularExpression)) {
+      throw unsupportedOperator('$in with a regular expression');
+    }
     const { values, throughArray } = valuesAt(this.doc, expr.field);
     if (!throughArray) return evaluateFieldOp(expr.op, values[0], expr.value);
     return expr.op === '$ne'

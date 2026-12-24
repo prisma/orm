@@ -1,7 +1,7 @@
 export { MongoMigration as Migration } from '../core/mongo-migration';
 export {
-  createDocumentStore,
-  type DocumentStore,
-  readBsonValues,
-  storeBsonValues,
+  createDocumentEncoder,
+  type DocumentEncoder,
+  decodeBsonValues,
+  encodeBsonValues,
 } from '../core/stored-operation';

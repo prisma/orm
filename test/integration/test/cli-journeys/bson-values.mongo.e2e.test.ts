@@ -17,6 +17,8 @@ import {
   latestMigrationDirName,
   latestMigrationToHash,
   runContractEmit,
+  runDbInit,
+  runDbUpdate,
   runMigrate,
   runMigrationPlan,
   selfEmitMigration,
@@ -159,6 +161,8 @@ describe('Journeys (MongoDB): BSON values in a migration', {
   interface Project {
     readonly ctx: JourneyContext;
     readonly db: Db;
+    /** Writes and emits a contract whose model has `fields` too. */
+    emitContract(fields: string): Promise<void>;
     /** Writes a migration that adds a field after `operations`, and runs its `migration.ts`. */
     author(operations: string): Promise<{
       readonly emitted: Awaited<ReturnType<typeof selfEmitMigration>>;
@@ -197,6 +201,7 @@ describe('Journeys (MongoDB): BSON values in a migration', {
     return {
       ctx,
       db: client.db(dbName),
+      emitContract,
       async author(operations) {
         await emitContract('  age Int?');
         const planned = await runMigrationPlan(ctx, ['--name', 'values', '--from', origin]);
@@ -386,8 +391,25 @@ describe('Journeys (MongoDB): BSON values in a migration', {
     ]);
   });
 
+  it('stops db init and db update on a field named like a key of Extended JSON, and points at the contract', async () => {
+    const project = await initializedProject('bson_field_name');
+    await project.emitContract('  at String? @map("$date")');
+    for (const run of [runDbInit, runDbUpdate]) {
+      await project.db.dropDatabase();
+      const stopped = await run(project.ctx);
+      const output = `${stopped.stdout}\n${stopped.stderr}`;
+      expect(stopped.exitCode, output).not.toBe(0);
+      expect(output).toContain('MIGRATION.INVALID_OPERATION_ENTRY');
+      expect(output).toContain('a field with the name "$date", which Prisma cannot store');
+      expect(output).toContain(
+        'In the contract, give the field another stored name (@map in a Prisma schema)',
+      );
+      expect(output).not.toContain('run the file again');
+    }
+  });
+
   it.each([
-    ['undefined', 'undefined', 'holds undefined', 'leave the key out, or write null'],
+    ['undefined', 'undefined', 'holds undefined', 'give the key the value you mean'],
     ['a flag MongoDB has no option for', '/a/g', 'the flag "g"', 'without it'],
     ['Extended JSON', "{ $oid: '64b000000000000000000001' }", 'the key "$oid"', 'new ObjectId('],
   ])('refuses %s and writes no ops.json', async (_name, source, found, fix) => {

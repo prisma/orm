@@ -9,7 +9,7 @@ import { RawDeleteManyCommand } from '@internal/mongo-query-ast/execution';
 import type { Document } from '@internal/mongo-value';
 import { describe, expect, it } from 'vitest';
 import { MongoMigration } from '../src/core/mongo-migration';
-import { storeBsonValues } from '../src/core/stored-operation';
+import { encodeBsonValues } from '../src/core/stored-operation';
 import type { Contract } from './fixtures/migration-contract.d';
 import contractJson from './fixtures/migration-contract.json' with { type: 'json' };
 
@@ -145,8 +145,8 @@ describe('the operations a migration.ts gives', () => {
       await expect(buildMigrationArtifacts(migration, null)).rejects.toMatchObject({
         code: 'MIGRATION.INVALID_OPERATION_ENTRY',
         message:
-          'Operation "delete" (number 2 of the migration) holds a value JSON cannot hold at run[0].command.filter.name, so ops.json would lose it.',
-        fix: expect.stringContaining('storeBsonValues(…)'),
+          'At run[0].command.filter.name, operation "delete" (number 2 of the migration) holds a value JSON cannot hold, so ops.json would lose it.',
+        fix: expect.stringContaining('encodeBsonValues(…)'),
       });
     });
   });
@@ -154,21 +154,21 @@ describe('the operations a migration.ts gives', () => {
   it('refuses undefined and a stored document without the marker', async () => {
     const lost = migrationOf(() => [deleting({ _id: undefined })]);
     await expect(buildMigrationArtifacts(lost.migration, null)).rejects.toMatchObject({
-      message: expect.stringContaining('holds undefined at run[0].command.filter._id'),
+      message: expect.stringMatching(/^At run\[0\]\.command\.filter\._id, .* holds undefined\.$/),
     });
     const copied = migrationOf(() => [deleting({ at: { $date: '2020-01-01T00:00:00Z' } })]);
     await expect(buildMigrationArtifacts(copied.migration, null)).rejects.toMatchObject({
       message: expect.stringContaining('holds a document with the key "$date"'),
-      fix: expect.stringContaining('copy that operation\'s "values" field too'),
+      fix: expect.stringContaining('copy that operation\'s "valueFormat" field too'),
     });
   });
 
-  it('writes an operation storeBsonValues converted', async () => {
-    const { migration, reads } = migrationOf(() => [storeBsonValues(deleting({ name: /^a/ }))]);
+  it('writes an operation encodeBsonValues converted', async () => {
+    const { migration, reads } = migrationOf(() => [encodeBsonValues(deleting({ name: /^a/ }))]);
     const { opsJson } = await buildMigrationArtifacts(migration, null);
     expect(JSON.parse(opsJson)).toMatchObject([
       {
-        values: 'extendedJson',
+        valueFormat: 'extendedJson',
         run: [{ command: { filter: { name: { $regularExpression: { pattern: '^a' } } } } }],
       },
     ]);
@@ -188,7 +188,7 @@ describe('the operations a migration.ts gives', () => {
       expect: 'exists' as const,
     };
     const handMade = { ...made, precheck: [check], run: [shaped], postcheck: [check] };
-    for (const operation of [handMade, Promise.resolve(handMade), storeBsonValues(handMade)]) {
+    for (const operation of [handMade, Promise.resolve(handMade), encodeBsonValues(handMade)]) {
       const { opsJson } = await buildMigrationArtifacts(
         migrationOf(() => [operation]).migration,
         null,

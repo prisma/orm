@@ -7,7 +7,7 @@ import {
 } from '@internal/mongo-query-ast/control';
 import { MongoAggLiteral } from '@internal/mongo-query-ast/execution';
 import { isStructuredError } from '@internal/utils/structured-error';
-import { Decimal128, Long } from 'bson';
+import { Decimal128, Long, Timestamp } from 'bson';
 import { describe, expect, it } from 'vitest';
 import { FilterEvaluator } from '../src/core/migrations/filter-evaluator';
 
@@ -40,7 +40,21 @@ describe('FilterEvaluator', () => {
       expect(evaluate(comparing('n', '$lt', 5), { n: new Decimal128('4.9') })).toBe(true);
       expect(evaluate(comparing('at', '$lte', new Date(1)), { at: new Date(1) })).toBe(true);
       expect(evaluate(comparing('at', '$lte', new Date(1)), { at: new Date(2) })).toBe(false);
+      const later = new Timestamp({ t: 10, i: 0 });
+      expect(evaluate(comparing('t', '$lt', later), { t: new Timestamp({ t: 2, i: 0 }) })).toBe(
+        true,
+      );
     });
+
+    it.each(['$lt', '$lte', '$gt', '$gte'])(
+      'match no value of another type with %s, as in MongoDB',
+      (op) => {
+        const filter = comparing('at', op, new Date(0));
+        for (const doc of [{ at: null }, { at: [] }, {}, { at: 0 }, { at: 'a' }]) {
+          expect(evaluate(filter, doc)).toBe(false);
+        }
+      },
+    );
   });
 
   describe('$eq', () => {
@@ -353,6 +367,13 @@ describe('FilterEvaluator', () => {
     it('throws for unsupported operator', () => {
       const filter = MongoFieldFilter.of('name', '$regex', 'alice');
       expect(() => evaluate(filter, { name: 'alice' })).toThrow(/Unsupported.*\$regex/);
+    });
+
+    it('throws for $in with a regular expression, which MongoDB matches text with', () => {
+      const filter = MongoFieldFilter.of('name', '$in', ['a', /^b/] as never);
+      expect(() => evaluate(filter, { name: 'a' })).toThrow(
+        /Unsupported.*\$in with a regular expression/,
+      );
     });
 
     it('throws for an unsupported operator even when its path reaches no value through an array', () => {

@@ -16,7 +16,7 @@ import {
   UUID,
 } from 'bson';
 import { describe, expect, it } from 'vitest';
-import { bsonScalarText, mongoshText } from '../src/bson-text';
+import { mongoshText, typescriptText } from '../src/bson-text';
 import { toExtendedJson } from '../src/extended-json';
 import { checkExtendedJson } from '../src/extended-json-form';
 import { fromExtendedJson } from '../src/read-extended-json';
@@ -167,7 +167,6 @@ describe('toExtendedJson', () => {
   class Money {}
 
   it.each<readonly [name: string, value: unknown, found: RegExp, path: string, fix: RegExp]>([
-    ['undefined', { a: undefined }, /^undefined$/, 'a', /leave the key out, or write null/],
     ['a function', { a: () => 1 }, /^a function$/, 'a', /write a BSON value/],
     ['a symbol', { a: Symbol('s') }, /^a symbol$/, 'a', /write a BSON value/],
     ['a circular reference', circular, /circular reference/, 'self', /does not contain itself/],
@@ -176,11 +175,18 @@ describe('toExtendedJson', () => {
     ['an invalid date', { a: new Date(Number.NaN) }, /an invalid date/, 'a', /a valid date/],
     ['a bigint outside 64 bits', { a: 2n ** 63n }, /does not fit in 64 bits/, 'a', /Decimal128/],
     ['a class', { a: new Money() }, /the class Money/, 'a', /@prisma\/orm-mongo\/bson/],
+    [
+      'a BigNumber',
+      { a: Object.create({ _isBigNumber: true }) },
+      /^a BigNumber$/,
+      'a',
+      /^write new Decimal128\(value\.toFixed\(\)\) instead$/,
+    ],
     ['a Map', { a: new Map() }, /the class Map/, 'a', /a plain document/],
     ['another array of numbers', { a: new Float32Array(1) }, /Float32Array/, 'a', /plain document/],
     [
       'a malformed look-alike',
-      { a: { _bsontype: 'ObjectId' } },
+      { a: Object.create({ _bsontype: 'ObjectId' }) },
       /tagged ObjectId that lacks/,
       'a',
       /write new ObjectId\("…"\) instead, and import the class/,
@@ -224,7 +230,16 @@ describe('toExtendedJson', () => {
       path,
       found: expect.stringMatching(found),
       fix: expect.stringMatching(fix),
-      extendedJsonKey: false,
+      kind: 'other',
+    });
+  });
+
+  it('refuses undefined as a kind of its own', () => {
+    expect(refusalOf({ a: undefined })).toEqual({
+      path: 'a',
+      found: 'undefined',
+      fix: 'leave the key out, or write null',
+      kind: 'undefined',
     });
   });
 
@@ -246,10 +261,18 @@ describe('toExtendedJson', () => {
   ])('refuses a document with the key %s', (key, instead) => {
     expect(refusalOf({ a: { b: 1, [key]: '1' } })).toEqual({
       path: 'a',
-      found: `a document with the key "${key}", which MongoDB would store as a subdocument`,
+      found: expect.stringContaining(
+        `a document with the key "${key}", which MongoDB does not read`,
+      ),
       fix: `write ${instead} instead`,
-      extendedJsonKey: true,
+      kind: 'extendedJsonKey',
     });
+  });
+
+  it('says to write a number for a $date in milliseconds, since a date does not read them as text', () => {
+    expect(refusalOf({ $date: { $numberLong: '1577836800000' } }).fix).toBe(
+      'write new Date(…), with the milliseconds since 1970 as a number, instead',
+    );
   });
 
   it('leaves what is stored already as it is, when told that it can be', () => {
@@ -306,14 +329,21 @@ describe('fromExtendedJson', () => {
 });
 
 describe('a document the driver takes for a value of its library', () => {
-  it.each(['ObjectId', 'Foo', 5, true])('is refused with the key _bsontype %j', (tag) => {
-    const document = { a: { _bsontype: tag, b: 1 } };
-    expect(toExtendedJson(document).assertNotOk()).toMatchObject({ path: 'a' });
+  it.each<readonly [tag: unknown, fields: object]>([
+    ['ObjectId', {}],
+    ['Long', { low: 5, high: 0 }],
+    ['MinKey', {}],
+    ['Foo', {}],
+    [5, {}],
+    [true, {}],
+  ])('is refused with the key _bsontype %j', (tag, fields) => {
+    const document = { a: { _bsontype: tag, ...fields } };
+    expect(toExtendedJson(document)).toEqual(checkExtendedJson(document));
     expect(checkExtendedJson(document).assertNotOk()).toEqual({
       path: 'a',
       found: `a document with the key "_bsontype", ${JSON.stringify(tag)}`,
       fix: 'write the document without that key, which the MongoDB driver keeps for its own classes',
-      extendedJsonKey: false,
+      kind: 'other',
     });
     expect(fromExtendedJson(document)).toEqual(checkExtendedJson(document));
   });
@@ -336,8 +366,8 @@ describe('a field in a $jsonSchema with a name Extended JSON gives a meaning', (
     expect(refusalOf({ $jsonSchema: schema })).toEqual({
       path,
       found: 'a field with the name "$date", which Prisma cannot store',
-      fix: 'store the field under another name, since Extended JSON gives this one a meaning',
-      extendedJsonKey: false,
+      fix: 'give the field another stored name, since Extended JSON gives this one a meaning',
+      kind: 'fieldName',
     });
   });
 });
@@ -420,13 +450,30 @@ describe('mongoshText', () => {
     expect(mongoshText(value)).toBe(text);
   });
 
+  it.each(written)('prints the stored form of %s like the value read from it', (_name, value) => {
+    const { json } = toExtendedJson({ a: [value], b: new Code('f()', { value }) }).assertOk();
+    expect(mongoshText(json, { stored: true })).toBe(
+      mongoshText(fromExtendedJson(json).assertOk()),
+    );
+  });
+
+  it('prints a document with a key of Extended JSON as it is, unless told that it is stored', () => {
+    expect(mongoshText({ a: { $oid: id } })).toBe(`{"a":{"$oid":"${id}"}}`);
+  });
+
+  it('prints a DBRef as the document the driver read it from', () => {
+    expect(mongoshText({ a: new DBRef('users', new ObjectId(id)) })).toBe(
+      `{"a":{"$ref":"users","$id":ObjectId("${id}")}}`,
+    );
+  });
+
   it('prints plain JSON as JSON.stringify does', () => {
     const document = { a: [1, 'b"', null, true], c: { $in: [1.5] }, d: undefined };
     expect(mongoshText(document)).toBe(JSON.stringify(document));
   });
 });
 
-describe('bsonScalarText for TypeScript', () => {
+describe('typescriptText', () => {
   it.each<readonly [value: unknown, text: string | undefined]>([
     [new ObjectId(id), `new ObjectId("${id}")`],
     [new Date(0), 'new Date("1970-01-01T00:00:00.000Z")'],
@@ -436,6 +483,6 @@ describe('bsonScalarText for TypeScript', () => {
     ['a', undefined],
     [5, undefined],
   ])('prints %s as %s', (value, text) => {
-    expect(bsonScalarText(value, 'typescript')).toBe(text);
+    expect(typescriptText(value)).toBe(text);
   });
 });

@@ -2,20 +2,23 @@
 changes:
   - id: mongo-migration-bson-values
     summary: |
-      A MongoDB migration keeps every BSON value written in `migration.ts`: `ops.json` stores a date, an ObjectId, a regular expression, a `Long` and so on as MongoDB Extended JSON, where 8.0.1 lost them. 8.0.1 refuses a migration written this way, so upgrade everyone who runs migrations, and the deploy, before you write one. Migrations in which 8.0.1 lost a value have to be found and written again, or their effect on the data checked.
+      A MongoDB migration keeps every BSON value written in `migration.ts`: `ops.json` stores a date, an ObjectId, a regular expression, a `Long` and so on as MongoDB Extended JSON, where 8.0.1 and the release candidates before it lost them. 8.0.1 refuses a migration written this way, so upgrade everyone who runs migrations, and the deploy, before you write one. Migrations in which 8.0.1 lost a value have to be found and written again, or their effect on the data checked.
     detection:
-      glob: "**/migrations/**/migration.ts"
+      glob: "**/*.{prisma,ts}"
       matches:
-        - '@prisma/orm-mongo/'
+        - '@prisma/orm-mongo/(?:target/)?migration'
+        - '["''`]\$(?:oid|date|number(?:Int|Long|Double|Decimal)|binary|timestamp|regularExpression|code|symbol|minKey|maxKey|uuid)["''`]'
 ---
 
 ## `mongo-migration-bson-values`
 
-This applies to a project with MongoDB migrations (`migration.ts` imports from `@prisma/orm-mongo/…`).
+This applies to a project with MongoDB migrations (`migration.ts` imports from `@prisma/orm-mongo/…`). Only the last point under *Code that now stops*, about field names, applies to every MongoDB project.
+
+Below, "8.0.1" stands for that release (`8.0.1-ea.0` for the MongoDB packages) and the release candidates before it, which lost the values in the same way.
 
 ### Upgrade everyone first
 
-Upgrade the whole team, and whatever runs `prisma db migrate` in your deploy, before anyone writes a migration that holds a BSON value. 8.0.1 refuses such a migration before it runs any of the application's operations, with `values must be removed` and advice that ends "Otherwise Prisma wrote an operation it cannot read, which is a bug in Prisma: please report it with the operation." It is not a bug: upgrade Prisma where you see it. Running a `migration.ts` with 8.0.1 writes the old form again, which loses the value.
+Upgrade the whole team, and whatever runs `prisma db migrate` in your deploy, before anyone writes a migration that holds a BSON value. 8.0.1 refuses such a migration before it runs any of the application's operations, with `valueFormat must be removed` and advice that ends "Otherwise Prisma wrote an operation it cannot read, which is a bug in Prisma: please report it with the operation." It is not a bug: upgrade Prisma where you see it. Running a `migration.ts` with 8.0.1 writes the old form again, which loses the value.
 
 ### Find the migrations in which 8.0.1 lost a value
 
@@ -23,7 +26,8 @@ Read each `migration.ts` that imports from `@prisma/orm-mongo/…`. Look inside 
 
 **Group 1: 8.0.1 refused the migration.** `db migrate` stopped with `MIGRATION.CONTRACT_SPACE_VIOLATION` and `does not match computed hash`, so no database has applied it.
 
-- `new Date(…)`, `ObjectId`, `Decimal128`, `Int32`, `Double`, `Binary`, `UUID`, `Timestamp`, `BSONSymbol`, `Buffer`, and a `Code` without a scope.
+- `new Date(…)`, `ObjectId`, `Decimal128`, `Int32`, `Double`, `Binary`, `UUID`, `Timestamp`, `BSONSymbol`, `DBRef`, `Buffer`, and a `Code` without a scope.
+- A `BigNumber`, and an instance of any other class with a `toJSON` method, such as `URL`.
 
 (A `bigint` never got this far: 8.0.1 could not write an `ops.json` that holds one.)
 
@@ -38,7 +42,7 @@ Read each `migration.ts` that imports from `@prisma/orm-mongo/…`. Look inside 
 | `NaN`, `Infinity` | `null` | Matches documents where the field is `null` or missing | Stores `null` |
 | `undefined` or a function | Nothing: the key is gone (in an array, `null`) | `{ _id: undefined }` becomes `{}`, which selects every document in the collection | Does not set the field |
 | Extended JSON written by hand, such as `{ $oid: '…' }` | The same object | MongoDB refuses it as an unknown operator, so the migration stopped there | Stores that object |
-| An instance of any other class | An object with its fields | Matches no value you meant | Stores that object |
+| An instance of any other class, without a `toJSON` method | An object with its fields | Matches no value you meant | Stores that object |
 
 In a validator or a partial index, the condition is the wrong one in the same way: it checks or covers other documents than it says. In the `check` of a data transform, a filter that matches nothing makes `db migrate` skip the transform, although the migration counts as applied.
 
@@ -46,7 +50,7 @@ A migration that holds values of both groups belongs to group 1.
 
 ### Repair group 1
 
-Do this first, because `db migrate`, `migration status`, `migration plan` and `migration new` refuse the project while one of these is in it. Run `node <migration folder>/migration.ts` with the new release, and commit the `ops.json` and `migration.json` it writes. 8.0.1 refuses the repaired files too, so everyone has to be upgraded first. If it stops with `MIGRATION.INVALID_OPERATION_ENTRY`, the message names the value and what to write instead.
+Do this first, because `db migrate`, `migration status`, `migration plan` and `migration new` refuse the project while one of these is in it. Run `node <migration folder>/migration.ts` with the new release, and commit the `ops.json` and `migration.json` it writes. 8.0.1 refuses the repaired files too, so everyone has to be upgraded first. If it stops with `MIGRATION.INVALID_OPERATION_ENTRY`, the message names the value and what to write instead: for a `DBRef`, the document `{ $ref: '…', $id: … }`, and for a `BigNumber`, `new Decimal128(value.toFixed())`.
 
 ### Repair group 2
 
@@ -55,21 +59,23 @@ Ask the user which databases the project has. For each, run `prisma migration st
 - **Every database shows the migration as pending.** Repair it as in group 1. First ask the user whether `db migrate` ever stopped part way in this migration: on MongoDB, the operations before the failure then stay applied, with the wrong value. If it did, look at that database's data as in steps 1 and 2 below, and correct it before `db migrate` runs the repaired migration there.
 - **A database has applied it.** Leave its files as they are, and do not run its `migration.ts` again: that would write another hash, and `prisma migration status` would no longer show the migration as applied. Then:
   1. Look at the database for the effects above: documents a filter should have selected and did not, a data transform that was skipped, a validator or an index that differs from `migration.ts`, objects, `{}` or `null` where a value belongs, and, for `undefined` in a filter, documents changed or deleted that should not have been.
-  2. Tell the user what you found, and agree on a correction before you change any data. It goes in a new migration. If the contract has not changed, the Prisma 8 skill says how to write one, in its migrations reference under *Author a migration by hand*.
+  2. Tell the user what you found, and agree on a correction before you change any data. It goes in a new migration. If the contract has not changed, the Prisma 8 skill says how to write one, in its migrations reference under *Author a migration by hand*. If a migration that is still pending there stops on the wrong data, for example with `MIGRATION.PRECHECK_FAILED`, a new migration after it cannot run: put the correction first in that pending migration instead.
   3. The migration has the same effect on a database that has not applied it yet, such as a new environment. For a filter or an update that is nothing while the collection is empty. A validator or an index is wrong there too. On a database that holds data, tell the user before `db migrate` runs there, above all when the migration has `undefined` in a filter.
 
 If the `migration.json` or `ops.json` of an applied group 2 migration is damaged, restore it from version control, also where an error message offers to run `migration.ts`.
 
 ### Queries made with the typed query builder
 
-A data transform whose `check` or `run` is a query built with the typed query builder, such as `query.from('users').match(…).build()`, works as before, and needs no change. But running its unchanged `migration.ts` with the new release writes a different hash once, because `ops.json` no longer stores the query's `resultShape`. So do not run the `migration.ts` of such a migration again when a database has applied it. If its `migration.json` or `ops.json` is damaged, restore it from version control.
+A data transform whose `check` reads with the typed query builder, such as `query.from('users').match(…).build()`, works as before and needs no change, when the query holds only values JSON holds. (With a date or an ObjectId it belongs to group 1.) But running its unchanged `migration.ts` with the new release writes a different hash once, because `ops.json` no longer stores the query's `resultShape`. So do not run the `migration.ts` of such a migration again when a database has applied it. If its `migration.json` or `ops.json` is damaged, restore it from version control.
+
+A write made with that builder, such as `updateMany`, is still refused by `db migrate`. Use `rawUpdateMany` for the `run`.
 
 ### Code that now stops
 
 Running a `migration.ts` now refuses, with `MIGRATION.INVALID_OPERATION_ENTRY`, a value that MongoDB cannot store or that would not mean what it says. Change such a value only in a migration that no database has applied; leave an applied one as it is.
 
-- **`undefined`, also as the `filter` of a factory such as `unsetField`, a function, or an instance of a class that is not a BSON type.** Leave the key out, or write the value the message names.
+- **`undefined`, also as the `filter` of a factory such as `unsetField`, a function, or an instance of a class that is not a BSON type.** Write the value the key should have. In an update you can leave the key out instead; in a filter that would select more documents.
 - **A regular expression with a flag other than `i`, `m` and `s`.** Only these mean the same in MongoDB. Write it without the flag, `/é/` for `/é/u`, and check that the pattern still matches what it should.
 - **Extended JSON written by hand,** such as `{ $oid: '…' }` or `{ $date: '…' }`. In an update, 8.0.1 stored it as a subdocument. Write `new ObjectId('…')` or `new Date('…')`. The classes are exported from `@prisma/orm-mongo/bson`.
-- **A collection validator for a field whose stored name is a key of Extended JSON:** `$oid`, `$date`, `$numberInt`, `$numberLong`, `$numberDouble`, `$numberDecimal`, `$binary`, `$timestamp`, `$regularExpression`, `$code`, `$symbol`, `$minKey`, `$maxKey` or `$uuid`. `migration plan`, `db init` and `db update` stop on such a field too, because they write the validator. Ask the user for another stored name, and rename the field in the documents that have it.
-- **An operation assembled by hand, or changed after a factory such as `createIndex` returned it, that holds a BSON value.** Pass it to `storeBsonValues`, exported with the factories from `@prisma/orm-mongo/migration` and `@prisma/orm-mongo/target/migration`: `storeBsonValues({ ...createIndex(…), postcheck: [myCheck] })`.
+- **An operation assembled by hand, or changed after a factory such as `createIndex` returned it, that holds a BSON value.** Pass it to `encodeBsonValues`, exported with the factories from `@prisma/orm-mongo/migration` and `@prisma/orm-mongo/target/migration`: `encodeBsonValues({ ...createIndex(…), postcheck: [myCheck] })`.
+- **A field whose stored name is a key of Extended JSON:** `$oid`, `$date`, `$numberInt`, `$numberLong`, `$numberDouble`, `$numberDecimal`, `$binary`, `$timestamp`, `$regularExpression`, `$code`, `$symbol`, `$minKey`, `$maxKey` or `$uuid`. `migration plan`, `db init` and `db update` stop on it, also in a project without migrations. Give the field another stored name in the contract (`@map` in a Prisma schema). Prisma does not move the values already stored under the old name, so tell the user before you do this.

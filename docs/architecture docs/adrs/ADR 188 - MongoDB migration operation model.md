@@ -82,7 +82,7 @@ The envelope is a plain interface — no `kind` discriminant, no visitor, no cla
 
 ```ts
 interface MongoMigrationPlanOperation extends MigrationPlanOperation {
-  readonly values?: 'extendedJson'; // see "BSON values"
+  readonly valueFormat?: 'extendedJson'; // see "BSON values"
   readonly precheck: readonly MongoMigrationCheck[];
   readonly execute: readonly MongoMigrationStep[];
   readonly postcheck: readonly MongoMigrationCheck[];
@@ -144,7 +144,7 @@ The envelope described above covers DDL operations — creating indexes, modifyi
 ```ts
 interface MongoDmlOperation extends MigrationPlanOperation {
   readonly operationClass: MigrationOperationClass;
-  readonly values?: 'extendedJson'; // see "BSON values"
+  readonly valueFormat?: 'extendedJson'; // see "BSON values"
   readonly name: string;
   readonly precheck: readonly MongoDmlCheck[];
   readonly run: readonly MongoQueryPlan[];
@@ -289,14 +289,14 @@ dataTransform('close-old-orders', {
 })
 ```
 
-JSON has no date, no ObjectId and no 64-bit integer. `JSON.stringify` alone would turn the date and the ObjectId into strings, which select nothing, and a regular expression into `{}`. So a value JSON holds exactly is stored as JSON, any other BSON value is stored as [MongoDB Extended JSON v2](https://www.mongodb.com/docs/manual/reference/mongodb-extended-json/), and the operation says so in the field `values`:
+JSON has no date, no ObjectId and no 64-bit integer. `JSON.stringify` alone would turn the date and the ObjectId into strings, which select nothing, and a regular expression into `{}`. So a value JSON holds exactly is stored as JSON, any other BSON value is stored as [MongoDB Extended JSON v2](https://www.mongodb.com/docs/manual/reference/mongodb-extended-json/), and the operation says so in the field `valueFormat`:
 
 ```json
 {
   "id": "data_transform.close-old-orders",
   "label": "Data transform: close-old-orders",
   "operationClass": "data",
-  "values": "extendedJson",
+  "valueFormat": "extendedJson",
   "run": [
     {
       "command": {
@@ -311,7 +311,7 @@ JSON has no date, no ObjectId and no 64-bit integer. `JSON.stringify` alone woul
 
 (The example leaves out the operation's `name`, `precheck` and `postcheck`, and the query's `collection` and `meta`.)
 
-Why the operation has to say so: MongoDB accepts `{ $set: { at: { $date: '…' } } }` and stores a subdocument with a `$date` key. A release that does not know Extended JSON would do exactly that. It refuses a field it does not know, so `values` stops it.
+Why the operation has to say so: MongoDB accepts `{ $set: { at: { $date: '…' } } }` and stores a subdocument with a `$date` key. A release that does not know Extended JSON would do exactly that. It refuses a field it does not know, so `valueFormat` stops it.
 
 **How each value is stored.**
 
@@ -326,47 +326,47 @@ Why the operation has to say so: MongoDB accepts `{ $set: { at: { $date: '…' }
 | A `bigint` that fits in 64 bits | `{ "$numberLong": "5" }` |
 | Any other BSON type | Its canonical form, the one form of Extended JSON that keeps every type, such as `{ "$oid": "64b000000000000000000001" }`. The scope of a `Code` is a document, stored by this table |
 
-**An operation without `values` goes to MongoDB as it is.** An operation that needs no Extended JSON is stored without the field, and has the hash it would have if this section did not exist. A file written before the field existed can also hold a document with a `$date` key, and it keeps its meaning: that key is stored as it is. The factories now refuse a document with a `$date` key, as "What is refused" says.
+**An operation without `valueFormat` goes to MongoDB as it is.** An operation that needs no Extended JSON is stored without the field, and has the hash it would have if this section did not exist. A file written before the field existed can also hold a document with a `$date` key, and it keeps its meaning: that key is stored as it is. The factories now refuse a document with a `$date` key, as "What is refused" says.
 
 **One BSON value has one written form.** Two values have the same text exactly when `bson` serializes them to the same bytes, and each value is read back as the same BSON type. `1` and `new Int32(1)` are one value to MongoDB, so they are stored alike, and `new Double(1)` is another. That makes the text safe to hash and compare. The one exception is a JavaScript regular expression with the flag `s`: the driver would drop the flag, and the stored form keeps it.
 
-**Only reading back needs the `bson` library.** The writer knows a value of `bson` by its type tag and reads its fields, so a value from `bson` 5 or later is written, whichever version made it. (`bson` 4 has other tags for two classes, `ObjectID` and `Symbol`, which are refused.) A check tells whether a stored value has the form the writer writes, and builds nothing. The reader runs that check first, and then builds the values with our own version of `bson`, which the driver accepts.
+**Only reading back needs the `bson` library.** The writer knows a value of `bson` by its type tag and reads its fields, so a value from `bson` 5 or later is written, whichever version made it. (`bson` 4 has other tags for two classes, `ObjectID` and `Symbol`, which are refused.) A check tells whether a stored value has the form the writer writes, and builds nothing. The reader runs that check first, and then builds the values with our own version of `bson`, which the driver accepts. The operation factories, the `Migration` class and the statement previews print a stored value from its stored form, so they load no BSON library either: a `migration.ts` runs without a driver. The deserializer in the MongoDB target is the only part that reads values back.
 
 **The reader accepts only the form the writer writes.** So `{ "$numberInt": "5" }` is refused. The reader and the writer walk the documents themselves. The `bson` library would read `{ $regex, $options }` as a regular expression, `{ $ref, $id }` as a `DBRef`, and `{ "$numberInt": "abc" }` as 0. Here `$regex`, `$options`, `$ref` and `$id` are ordinary keys. A stored regular expression is read as a `BSONRegExp` and not as a JavaScript `RegExp`: the driver writes a `RegExp` without its `s` flag.
 
-**Where values are converted.** An operation factory puts the documents it is given in stored form, and the operation's id, label and checks come from that form. For example, the id of a `deleteDocuments` contains its filter as JSON, so two that differ only in a regular expression have different ids. The framework then hashes and writes what the factory returned, and the runner records the same in the ledger. The commands inside the operation are still instances of their classes; only their documents are in stored form. The runner reads every operation through one deserializer, whether it comes from a file or straight from the planner, and that turns the values back and drops the field `values`.
+**Where values are converted.** An operation factory puts the documents it is given in stored form, and the operation's id, label and checks come from that form. For example, the id of a `deleteDocuments` contains its filter as JSON, so two that differ only in a regular expression have different ids. The framework then hashes and writes what the factory returned, and the runner records the same in the ledger. The commands inside the operation are still instances of their classes; only their documents are in stored form. The runner reads every operation through one deserializer, whether it comes from a file or straight from the planner, and that turns the values back and drops the field `valueFormat`.
 
 **What is refused.** These are refused when `migration.ts` runs, with `MIGRATION.INVALID_OPERATION_ENTRY`, and no `ops.json` is written. The error names the factory call or the operation, the path of the value, and what to write instead.
 
 | Value | Why |
 | --- | --- |
-| `undefined`, a function, a symbol, a hole in an array | JSON drops them, or writes `null` in an array. A filter `{ _id: undefined }` would become `{}`, which selects every document. For the same reason a factory refuses an optional `filter` that is given as `undefined` |
+| `undefined`, a function, a symbol, a hole in an array | JSON drops them, or writes `null` in an array. A filter `{ _id: undefined }` would become `{}`, which selects every document, so in a filter the message says to give the key a value and not to leave it out. For the same reason a factory refuses a `filter` that is given as `undefined`, or is not a document |
 | An instance of a class that is not a BSON type | MongoDB cannot store it as what it is |
 | An invalid date, a `bigint` outside 64 bits, a circular reference, a key with a NUL character | No BSON value stands for it |
 | Text with half of a surrogate pair, a `Decimal128` in an unusual encoding | It would have the same stored form, or the same bytes, as another value |
 | A JavaScript regular expression with a flag other than `i`, `m` and `s` | Only these mean the same in MongoDB |
 | A document with the key `_bsontype` | The driver takes it for a value of its own library, and refuses to store it |
 | A `DBRef` | MongoDB stores it as the document `{ $ref, $id }`, so the message says to write that |
-| A plain object with a key of Extended JSON (`$oid`, `$date`, `$numberInt`, `$numberLong`, `$numberDouble`, `$numberDecimal`, `$binary`, `$timestamp`, `$regularExpression`, `$code`, `$symbol`, `$minKey`, `$maxKey`, `$uuid`), such as `{ $oid: '…' }` copied from a MongoDB tool | MongoDB would store it as a subdocument. The message says to write `new ObjectId("…")` |
+| A plain object with a key of Extended JSON (`$oid`, `$date`, `$numberInt`, `$numberLong`, `$numberDouble`, `$numberDecimal`, `$binary`, `$timestamp`, `$regularExpression`, `$code`, `$symbol`, `$minKey`, `$maxKey`, `$uuid`), such as `{ $oid: '…' }` copied from a MongoDB tool | MongoDB does not read it as an ObjectId: in an update it stores a subdocument, and in a filter it refuses the key. The message says to write `new ObjectId("…")` |
 
-A collection cannot have a field with one of these 14 names, because the field would be such a key in the `properties` of the collection's validator. The error says so. Allowing it would need a way to write such a key literally in the stored form.
+A collection cannot have a field with one of these 14 names, because the field would be such a key in the `properties` of the collection's validator. `migration plan`, `db init` and `db update` build that validator, so they stop on such a field too. The error says to give the field another stored name in the contract. Allowing it would need a way to write such a key literally in the stored form.
 
-A stage of the typed query builder holds BSON values in its literals and field filters. A value elsewhere, such as a date in the boundaries of a `$bucket`, is refused, because the reader does not look for one there.
+A stage of the typed query builder holds BSON values in its literals and field filters. A value elsewhere, such as a date in the boundaries of a `$bucket`, is refused, because the reader does not look for one there. So is a value JSON cannot hold anywhere else in an operation, such as a date in the `meta.annotations` of a query plan.
 
-**Operations no factory made.** An operation can be assembled by hand, or changed after a factory returned it: `{ ...createIndex(…), postcheck: [mine] }`. `storeBsonValues(operation)`, exported beside the factories, converts one. In an operation that has the field `values`, it takes `{ $oid: '…' }` for a value that is stored already and leaves it alone; it cannot tell one written by hand apart there. The MongoDB `Migration` base class checks every operation of a `migration.ts`, and refuses two kinds:
+**Operations no factory made.** An operation can be assembled by hand, or changed after a factory returned it: `{ ...createIndex(…), postcheck: [mine] }`. `encodeBsonValues(operation)`, exported beside the factories, converts one. In an operation that has the field `valueFormat`, it takes `{ $oid: '…' }` for a value that is stored already and leaves it alone; it cannot tell one written by hand apart there. The MongoDB `Migration` base class checks every operation of a `migration.ts`, and refuses two kinds:
 
 - one that holds a value that was not converted;
-- one that holds stored documents but lacks the field `values`. That happens when someone copies `run` out of a factory's operation and leaves `values` behind.
+- one that holds stored documents but lacks the field `valueFormat`. That happens when someone copies `run` out of a factory's operation and leaves `valueFormat` behind.
 
 When an extension's own `OpFactoryCall` takes part in a plan, the target converts the operation it returns.
 
-**Comparing.** A check compares BSON values by value, and numbers by their numeric value, because the driver reads a stored `long` as a JavaScript number.
+**Comparing.** A check compares BSON values by value, and numbers by their numeric value, because the driver reads a stored `long` as a JavaScript number. As in MongoDB, `$gt`, `$gte`, `$lt` and `$lte` hold only between two values of the same type, so a check for a date before 2020 does not match a document whose date is `null`.
 
 ## Composability
 
 Because operations are composed from a small set of serializable primitives, anything that can assemble those primitives can produce a valid operation. The planner does this automatically by diffing contracts. But the same primitives are available to other producers:
 
-- **Hand-authored migrations** — a user could assemble an operation from the same building blocks the planner uses. The framework serializes it to `ops.json` and the runner executes it. One that holds a BSON value goes through `storeBsonValues` first (see [BSON values](#bson-values)).
+- **Hand-authored migrations** — a user could assemble an operation from the same building blocks the planner uses. The framework serializes it to `ops.json` and the runner executes it. One that holds a BSON value goes through `encodeBsonValues` first (see [BSON values](#bson-values)).
 - **Extension packs** — a target-specific extension could contribute new command kinds (e.g. `CreateSearchIndexCommand`). As long as the command executor and deserializer handle the new `kind`, existing operations continue to work.
 
 ## Alternatives considered

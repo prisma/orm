@@ -1,4 +1,10 @@
 import { notOk, ok, type Result } from '@internal/utils/result';
+import type { NonExhaustive } from '@internal/utils/types';
+
+/** The refusals a caller can say more about: a missing value, a document with a key of Extended JSON, which stored documents have too, and a field of a `$jsonSchema` with such a name. */
+export type ExtendedJsonRefusalKind = NonExhaustive<
+  'undefined' | 'extendedJsonKey' | 'fieldName' | 'other'
+>;
 
 /** Why a value cannot be written or read, and where it is. */
 export interface ExtendedJsonRefusal {
@@ -8,8 +14,7 @@ export interface ExtendedJsonRefusal {
   readonly found: string;
   /** What to write instead. */
   readonly fix: string;
-  /** Whether a document has a key of Extended JSON, which stored documents have too. */
-  readonly extendedJsonKey: boolean;
+  readonly kind: ExtendedJsonRefusalKind;
 }
 
 class Refused extends Error {
@@ -18,8 +23,13 @@ class Refused extends Error {
   }
 }
 
-export function refuse(path: string, found: string, fix: string, extendedJsonKey = false): never {
-  throw new Refused({ path, found, fix, extendedJsonKey });
+export function refuse(
+  path: string,
+  found: string,
+  fix: string,
+  kind: ExtendedJsonRefusalKind = 'other',
+): never {
+  throw new Refused({ path, found, fix, kind });
 }
 
 export function resultOf<T>(run: () => T): Result<T, ExtendedJsonRefusal> {

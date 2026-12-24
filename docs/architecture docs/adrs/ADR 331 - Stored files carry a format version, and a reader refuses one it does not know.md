@@ -136,7 +136,7 @@ In a SQL operation:
 
 In a MongoDB operation:
 
-- the documents handed to the database, such as a filter, an update and a pipeline: as they are, or, when the operation has the field `values`, read as Extended JSON ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#bson-values)). The field `values` itself is not an open place, so an earlier reader refuses it;
+- the documents handed to the database, such as a filter, an update and a pipeline: as they are, or, when the operation has the field `valueFormat`, read as Extended JSON ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#bson-values)). The field `valueFormat` itself is not an open place, so an earlier reader refuses it;
 - a query plan's `resultShape`, which `8.0.1` wrote and later releases leave out, and the entries of a plan's `meta` that no reader acts on.
 
 A release that makes a reader act on something inside an open place, for example a new entry in a step's `meta`, must raise the format version, because an earlier reader would not notice the entry.
@@ -213,10 +213,10 @@ Generally available (GA) is the highest of the four [maturity levels](ADR%20330%
 
 So the version does not tell everything about such a file: one in format version 1 that holds such a change cannot be read by every release that reads version 1.
 
-**The change that uses it.** `8.0.1` had no way to store a BSON value in a MongoDB migration. It stored a date or an ObjectId as a string, a `Long` as an object with the fields of its class, and a regular expression as `{}`. The release after it stores them as Extended JSON and adds the field `values` to the operation ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#bson-values)). `migration.json` stays at format version 1. `8.0.1` refuses the operation, because it does not know the field:
+**The change that uses it.** `8.0.1` had no way to store a BSON value in a MongoDB migration. It stored a date or an ObjectId as a string, a `Long` as an object with the fields of its class, and a regular expression as `{}`. The release after it stores them as Extended JSON and adds the field `valueFormat` to the operation ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#bson-values)). `migration.json` stays at format version 1. `8.0.1` refuses the operation, because it does not know the field:
 
 ```text
-In migration "20270301T1000_close_orders" of space "app": Operation 0 ("data_transform.close-old-orders") is not in a format this release of Prisma reads: Invalid DML operation: values must be removed.
+In migration "20270301T1000_close_orders" of space "app": Operation 0 ("data_transform.close-old-orders") is not in a format this release of Prisma reads: Invalid DML operation: valueFormat must be removed.
 ```
 
 **What it costs.** That message is worse than the one a higher format version gives: it does not say to upgrade, and its advice ends with reporting a bug in Prisma. The upgrade instructions have to say it. Raising the version would need a way for the framework's migration writer to ask the family which version an operation needs, which is a new framework interface. That is not worth it for a family below GA, whose users pin its packages to one minor release and so seldom mix releases.

@@ -2,22 +2,14 @@ import { isDeepStrictEqual } from 'node:util';
 import type { JsonValue } from '@internal/contract/types';
 import { INT32_RANGE, refuseJsonValue } from '@internal/framework-components/codec';
 import type { BsonInputValue, BsonValue } from '@internal/mongo-value';
-import {
-  bsonClassTag,
-  bsonTypeTag,
-  child,
-  constructorName,
-  dbRefEntries,
-  isPlainArray,
-  isPlainObject,
-  where,
-} from '@internal/mongo-value/extended-json';
+import { bsonClassTag, bsonTypeTag, documentEntries } from '@internal/mongo-value';
 import { isDate } from '@internal/type-implementations/date';
 import { blindCast } from '@internal/utils/casts';
 import { Binary, Code, type Document, Double, EJSON } from 'bson';
 import { BSON_MAJOR, createdByBsonMajor } from './bson-version';
 import { MONGO_BSON_CODEC_ID } from './codec-ids';
 import { mongoTargetError } from './mongo-target-errors';
+import { child, constructorName, isPlainArray, isPlainObject, where } from './value-walk';
 
 const BSON_VALUE_TAGS: ReadonlySet<string> = new Set([
   'ObjectId',
@@ -119,7 +111,7 @@ function decodeEntries(entries: readonly [string, unknown][]): Record<string, un
 
 function decodeValue(value: unknown): unknown {
   if (typeof value !== 'object' || value === null) return value;
-  if (bsonClassTag(value) === 'DBRef') return decodeEntries(dbRefEntries(value));
+  if (bsonClassTag(value) === 'DBRef') return decodeEntries(documentEntries(value));
   if (Array.isArray(value)) {
     const decoded = value.map(decodeValue);
     return decoded.some((entry, index) => entry !== value[index]) ? decoded : value;

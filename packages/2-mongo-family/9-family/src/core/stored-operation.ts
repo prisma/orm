@@ -1,10 +1,17 @@
-import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
-import { type ExtendedJsonRefusal, toExtendedJson } from '@internal/mongo-value/extended-json';
-import { fromExtendedJson } from '@internal/mongo-value/extended-json-reader';
+import type {
+  AnyMongoMigrationOperation,
+  MongoValueFormat,
+} from '@internal/mongo-query-ast/control';
+import {
+  type ExtendedJsonRefusal,
+  type ExtendedJsonWritten,
+  toExtendedJson,
+} from '@internal/mongo-value/extended-json';
 import { blindCast } from '@internal/utils/casts';
+import type { Result } from '@internal/utils/result';
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
 
-const STORED_VALUES = 'extendedJson';
+const EXTENDED_JSON: MongoValueFormat = 'extendedJson';
 
 type Mapped = (value: unknown, path: string) => unknown;
 
@@ -30,6 +37,12 @@ function mapMembers(
   return Object.freeze(Object.assign(copy, node, Object.fromEntries(changes)));
 }
 
+function isPlainRecord(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  const prototype: unknown = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
 function eachOf(map: Mapped): Mapped {
   return (items, path) => {
     if (!Array.isArray(items)) return items;
@@ -38,31 +51,14 @@ function eachOf(map: Mapped): Mapped {
   };
 }
 
-/** Maps the values of a typed aggregate's syntax tree: what its field filters compare with, and its literals. The reader looks for values nowhere else, so a value in another place that JSON does not hold is refused. */
-function typedPipeline(document: Mapped, owner: string): Mapped {
-  const plain: Mapped = (value, path) => {
-    if (value === undefined) return value;
-    const written = toExtendedJson(value);
-    if (!written.ok || written.value.converted !== undefined) {
-      throw refusalError(owner, path, {
-        path: '',
-        found:
-          'a BSON value in a place where a stage of the typed query builder does not store one',
-        fix: 'write the query with rawAggregate(…), which takes a BSON value anywhere',
-        extendedJsonKey: false,
-      });
-    }
-    return value;
-  };
+/** Maps the values of a typed aggregate's syntax tree: what its field filters compare with, and its literals. */
+function typedPipeline(document: Mapped): Mapped {
   const node: Mapped = (value, path) => {
     if (Array.isArray(value)) return eachOf(node)(value, path);
-    if (!isRecord(value)) return plain(value, path);
+    if (!isRecord(value)) return value;
     const { kind } = value;
     if (kind === 'field' || kind === 'literal') return mapMembers(value, path, { value: document });
-    const prototype: unknown = Object.getPrototypeOf(value);
-    if (typeof kind !== 'string' && prototype !== Object.prototype && prototype !== null) {
-      return plain(value, path);
-    }
+    if (typeof kind !== 'string' && !isPlainRecord(value)) return value;
     return mapMembers(
       value,
       path,
@@ -74,7 +70,7 @@ function typedPipeline(document: Mapped, owner: string): Mapped {
 
 /** Maps every document of an operation, given as the factories build it or as `ops.json` holds it: the one list of the places an operation keeps documents in. */
 function mapDocuments<T>(operation: T, document: Mapped): T {
-  const typed = typedPipeline(document, ownerOf(operation));
+  const typed = typedPipeline(document);
   const dmlCommand: Mapped = (command, path) => {
     const kind = isRecord(command) ? command['kind'] : undefined;
     return typeof kind === 'string' && kind.startsWith('raw')
@@ -118,6 +114,59 @@ function withoutResultShapes<T>(operation: T): T {
   );
 }
 
+/** The path of the first value `JSON.stringify` drops or changes, if there is one. A member that is `undefined` is left out, as an optional member of a command is. */
+function lostByJson(value: unknown, path: string): string | undefined {
+  switch (typeof value) {
+    case 'string':
+    case 'boolean':
+    case 'undefined':
+      return undefined;
+    case 'number':
+      return Number.isFinite(value) && !Object.is(value, -0) ? undefined : path;
+    case 'object':
+      break;
+    default:
+      return path;
+  }
+  if (value === null) return undefined;
+  if (Array.isArray(value)) {
+    for (const [index, entry] of value.entries()) {
+      const at = `${path}[${index}]`;
+      const lost = entry === undefined ? at : lostByJson(entry, at);
+      if (lost !== undefined) return lost;
+    }
+    return undefined;
+  }
+  if (!isPlainRecord(value) && typeof Reflect.get(value, 'kind') !== 'string') return path;
+  for (const [key, entry] of Object.entries(value)) {
+    const lost = lostByJson(entry, path === '' ? key : `${path}.${key}`);
+    if (lost !== undefined) return lost;
+  }
+  return undefined;
+}
+
+/** Refuses a BSON value outside the documents of an operation, where the reader looks for none and JSON would lose it. */
+function refuseValuesElsewhere(operation: unknown, owner: string): void {
+  const lost = lostByJson(
+    mapDocuments(operation, () => null),
+    '',
+  );
+  if (lost === undefined) return;
+  throw refusalError(owner, lost, {
+    path: '',
+    kind: 'other',
+    ...(/\.command\.pipeline\b/.test(lost)
+      ? {
+          found: 'a BSON value where a stage of the typed query builder does not store one',
+          fix: 'write the query with rawAggregate(…), which takes a BSON value anywhere',
+        }
+      : {
+          found: 'a value JSON cannot hold, outside the documents of the operation',
+          fix: 'leave it out, or write it as text',
+        }),
+  });
+}
+
 function pathOf(place: string, refusal: Pick<ExtendedJsonRefusal, 'path'>): string {
   return refusal.path === '' ? place : `${place}.${refusal.path}`;
 }
@@ -130,58 +179,98 @@ function invalidEntry(
   return structuredError('MIGRATION.INVALID_OPERATION_ENTRY', message, { fix, meta });
 }
 
+/** Whether what is at `path` of the document at `place` selects documents, so that leaving it out selects more of them. */
+function selectsDocuments(place: string, path: string): boolean {
+  return (
+    /(?:^|\.)(?:filter|partialFilterExpression)(?:\.|$)/.test(place) ||
+    /(?:^|\.)\$match(?:\.|$)/.test(path)
+  );
+}
+
+function fixOf(place: string, refusal: ExtendedJsonRefusal): string {
+  if (refusal.kind === 'fieldName') {
+    return 'In the contract, give the field another stored name (@map in a Prisma schema), emit the contract, and run the command again. If you wrote the validator in migration.ts, change the name there.';
+  }
+  const missing = refusal.kind === 'undefined' && selectsDocuments(place, refusal.path);
+  const instead = !missing
+    ? refusal.fix
+    : refusal.path === ''
+      ? 'pass the filter you mean, since without one the operation would act on every document'
+      : 'give the key the value you mean, since a filter without the key would select more documents';
+  return `In migration.ts, ${instead}. Then run the file again.`;
+}
+
+/** `owner` names the operation or the factory's call inside a sentence. */
 function refusalError(owner: string, place: string, refusal: ExtendedJsonRefusal): StructuredError {
   const path = pathOf(place, refusal);
-  return invalidEntry(
-    `${owner} holds ${refusal.found} at ${path}.`,
-    `In migration.ts, ${refusal.fix}. Then run the file again.`,
-    { context: owner, path },
-  );
+  return invalidEntry(`At ${path}, ${owner} holds ${refusal.found}.`, fixOf(place, refusal), {
+    context: owner,
+    path,
+  });
 }
 
 /** Whether an operation says that its documents are in stored form. */
 function isStored(operation: unknown): boolean {
-  if (!isRecord(operation) || operation['values'] === undefined) return false;
-  if (operation['values'] === STORED_VALUES) return true;
+  if (!isRecord(operation) || operation['valueFormat'] === undefined) return false;
+  if (operation['valueFormat'] === EXTENDED_JSON) return true;
   throw invalidEntry(
-    `${ownerOf(operation)} has the field values with ${JSON.stringify(operation['values'])}, where only "${STORED_VALUES}" has a meaning.`,
-    'In migration.ts, leave the field out and pass the operation to storeBsonValues(…). Then run the file again.',
-    { context: ownerOf(operation), path: 'values' },
+    `The field valueFormat of ${ownerOf(operation)} is ${JSON.stringify(operation['valueFormat'])}, where only "${EXTENDED_JSON}" has a meaning.`,
+    'In migration.ts, leave the field out and pass the operation to encodeBsonValues(…). Then run the file again.',
+    { context: ownerOf(operation), path: 'valueFormat' },
   );
 }
 
 function marked<T extends AnyMongoMigrationOperation>(operation: T): T {
   if (isStored(operation)) return operation;
-  const { id, label, operationClass, ...rest } = operation;
+  const { id, label, operationClass, valueFormat: _unset, ...rest } = operation;
   return blindCast<T, 'the operation with its marker, which both kinds of operation have'>({
     id,
     label,
     operationClass,
-    values: STORED_VALUES,
+    valueFormat: EXTENDED_JSON,
     ...rest,
   });
 }
 
+function encodedAt(
+  owner: string,
+  place: string,
+  document: unknown,
+  refused: (refusal: ExtendedJsonRefusal) => ExtendedJsonRefusal,
+  mayBeStored: boolean,
+): ExtendedJsonWritten {
+  if (/(?:^|\.)filter$/.test(place) && document !== undefined && !isPlainRecord(document)) {
+    throw refusalError(owner, place, {
+      path: '',
+      found: document === null ? 'null, which is not a document' : 'a value that is not a document',
+      fix: 'pass a document as the filter, such as { status: "old" }',
+      kind: 'other',
+    });
+  }
+  const written = toExtendedJson(document, { mayBeStored });
+  if (!written.ok) throw refusalError(owner, place, refused(written.failure));
+  return written.value;
+}
+
 /**
- * Puts the documents a factory is given in the form `ops.json` stores, before the factory builds the operation from them, so that the operation's id, label and checks come from what is stored.
+ * Encodes the documents a factory is given as `ops.json` stores them, before the factory builds the operation from them, so that the operation's id, label and checks come from what is stored.
  */
-export interface DocumentStore {
+export interface DocumentEncoder {
   /** `document` in stored form; `place` is the argument it comes from, for a refusal. */
-  store<T>(place: string, document: T): T;
-  /** The operation built from the stored documents, with the marker when one of them needs it. */
+  encode<T>(place: string, document: T): T;
+  /** The operation built from the encoded documents, with the field `valueFormat` when one of them needs it. */
   finish<T extends AnyMongoMigrationOperation>(operation: T): T;
 }
 
 /** `owner` names the factory's call in a refusal, such as `deleteDocuments of collection users`. */
-export function createDocumentStore(owner: string): DocumentStore {
+export function createDocumentEncoder(owner: string): DocumentEncoder {
   let holdsExtendedJson = false;
   return {
-    store<T>(place: string, document: T): T {
-      const written = toExtendedJson(document);
-      if (!written.ok) throw refusalError(owner, place, written.failure);
-      holdsExtendedJson ||= written.value.holdsExtendedJson;
-      return blindCast<T, 'a stored document has the shape of the document it stores'>(
-        written.value.json,
+    encode<T>(place: string, document: T): T {
+      const written = encodedAt(owner, place, document, (refusal) => refusal, false);
+      holdsExtendedJson ||= written.holdsExtendedJson;
+      return blindCast<T, 'an encoded document has the shape of the document it stores'>(
+        written.json,
       );
     },
     finish: (operation) => (holdsExtendedJson ? marked(operation) : operation),
@@ -190,80 +279,90 @@ export function createDocumentStore(owner: string): DocumentStore {
 
 function ownerOf(operation: unknown, position?: number): string {
   const id = isRecord(operation) ? operation['id'] : undefined;
-  const named = typeof id === 'string' ? `Operation "${id}"` : 'An operation';
+  const named = typeof id === 'string' ? `operation "${id}"` : 'an operation';
   return position === undefined ? named : `${named} (number ${position + 1} of the migration)`;
 }
 
 /** What to do about a document that looks stored in an operation that does not say so. */
 function lostMarkerFix(refusal: ExtendedJsonRefusal): ExtendedJsonRefusal {
-  return refusal.extendedJsonKey
+  return refusal.kind === 'extendedJsonKey'
     ? {
         ...refusal,
-        fix: `${refusal.fix}, or, if you copied the document from another operation, copy that operation's "values" field too`,
+        fix: `${refusal.fix}, or, if you copied the document from another operation, copy that operation's "valueFormat" field too`,
       }
     : refusal;
 }
 
-/**
- * Returns a MongoDB operation with its BSON values in the form `ops.json` stores them, which every operation factory does by itself. Use it for an operation you assemble, or change after a factory made it. What is already in stored form stays as it is.
- */
-export function storeBsonValues<T extends AnyMongoMigrationOperation>(operation: T): T {
+/** Maps the documents of `operation` with what `toExtendedJson` makes of each, or refuses it. */
+function encodeDocuments<T>(
+  operation: T,
+  owner: string,
+  use: (written: ExtendedJsonWritten, document: unknown, place: string) => unknown,
+): T {
   const mayBeStored = isStored(operation);
+  const refused = mayBeStored ? (refusal: ExtendedJsonRefusal) => refusal : lostMarkerFix;
+  const encoded = withoutResultShapes(
+    mapDocuments(operation, (document, place) =>
+      use(encodedAt(owner, place, document, refused, mayBeStored), document, place),
+    ),
+  );
+  refuseValuesElsewhere(encoded, owner);
+  return encoded;
+}
+
+/**
+ * Returns a MongoDB operation with its BSON values in the form `ops.json` stores them, which every operation factory does by itself. Use it for an operation you assemble, or change after a factory made it. What is already in stored form stays as it is. It writes nothing to a database.
+ */
+export function encodeBsonValues<T extends AnyMongoMigrationOperation>(operation: T): T {
   let holdsExtendedJson = false;
-  const stored = mapDocuments(operation, (document, place) => {
-    const written = toExtendedJson(document, { mayBeStored });
-    if (!written.ok) {
-      const refusal = mayBeStored ? written.failure : lostMarkerFix(written.failure);
-      throw refusalError(ownerOf(operation), place, refusal);
-    }
-    holdsExtendedJson ||= written.value.holdsExtendedJson;
-    return written.value.json;
+  const encoded = encodeDocuments(operation, ownerOf(operation), (written) => {
+    holdsExtendedJson ||= written.holdsExtendedJson;
+    return written.json;
   });
-  const written = withoutResultShapes(stored);
-  return holdsExtendedJson ? marked(written) : written;
+  return holdsExtendedJson ? marked(encoded) : encoded;
 }
 
 /** An operation of a `migration.ts` as `ops.json` stores it. Refuses one that would lose a value on its way there. */
 export function checkedStoredOperation<T>(operation: T, position: number): T {
-  const mayBeStored = isStored(operation);
   const owner = ownerOf(operation, position);
-  mapDocuments(operation, (document, place) => {
-    const written = toExtendedJson(document, { mayBeStored });
-    if (!written.ok) {
-      const refusal = mayBeStored ? written.failure : lostMarkerFix(written.failure);
-      throw refusalError(owner, place, refusal);
-    }
-    const { converted } = written.value;
-    if (converted !== undefined) {
-      const path = pathOf(place, { path: converted });
-      throw invalidEntry(
-        `${owner} holds a value JSON cannot hold at ${path}, so ops.json would lose it.`,
-        'In migration.ts, pass the operation to storeBsonValues(…), which is exported beside the operation factories, and run the file again.',
-        { context: owner, path },
-      );
-    }
-    return document;
+  return encodeDocuments(operation, owner, ({ converted }, document, place) => {
+    if (converted === undefined) return document;
+    const path = pathOf(place, { path: converted });
+    throw invalidEntry(
+      `At ${path}, ${owner} holds a value JSON cannot hold, so ops.json would lose it.`,
+      'In migration.ts, pass the operation to encodeBsonValues(…), which is exported beside the operation factories, and run the file again.',
+      { context: owner, path },
+    );
   });
-  return withoutResultShapes(operation);
 }
 
-/** Reads an operation as `ops.json` holds it, or as a factory returns it: its documents with their BSON values, and no marker. */
-export function readBsonValues<T>(operation: T): T {
-  if (!isRecord(operation) || operation['values'] === undefined) return operation;
-  const { values, ...unmarked } = operation;
+/** Whether the documents of an operation, as a factory returns it or as `ops.json` holds it, are in stored form. */
+export function hasStoredValues(operation: object): boolean {
+  return Reflect.get(operation, 'valueFormat') === EXTENDED_JSON;
+}
+
+/**
+ * Turns an operation as `ops.json` holds it, or as a factory returns it, back into one with its BSON values and no field `valueFormat`. `decode` builds the values of one stored document: the caller passes it, so that this package loads no BSON library.
+ */
+export function decodeBsonValues<T>(
+  operation: T,
+  decode: (stored: unknown) => Result<unknown, ExtendedJsonRefusal>,
+): T {
+  if (!isRecord(operation) || operation['valueFormat'] === undefined) return operation;
+  const { valueFormat, ...unmarked } = operation;
   const refused = (at: string, message: string) =>
     structuredError('MIGRATION.INVALID_OPERATION_ENTRY', message, {
       meta: { context: 'migration operation', at: [at] },
     });
-  if (values !== STORED_VALUES) {
+  if (valueFormat !== EXTENDED_JSON) {
     throw refused(
-      'values',
-      `Invalid migration operation: values must be "${STORED_VALUES}" (was ${JSON.stringify(values)})`,
+      'valueFormat',
+      `Invalid migration operation: valueFormat must be "${EXTENDED_JSON}" (was ${JSON.stringify(valueFormat)})`,
     );
   }
   return blindCast<T, 'the operation without its optional marker'>(
     mapDocuments(unmarked, (document, place) => {
-      const read = fromExtendedJson(document);
+      const read = decode(document);
       if (!read.ok) {
         throw refused(
           pathOf(place, read.failure),

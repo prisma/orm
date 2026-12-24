@@ -4,26 +4,42 @@ import { bytesOfBase64 } from './bytes';
 import { isDecimal128Text } from './decimal128-form';
 import { type ExtendedJsonRefusal, refuse, resultOf } from './extended-json-refusal';
 
-/** Each key Extended JSON gives a meaning, with what to write in its place in code. */
-export const WRITTEN_AS: ReadonlyMap<string, string> = new Map([
-  ['$oid', 'new ObjectId("…")'],
-  ['$date', 'new Date("…")'],
-  ['$numberInt', 'new Int32(…)'],
-  ['$numberLong', 'Long.fromString("…")'],
-  ['$numberDouble', 'new Double(…)'],
-  ['$numberDecimal', 'new Decimal128("…")'],
-  ['$binary', 'new Binary(bytes, subType)'],
-  ['$timestamp', 'new Timestamp({ t: …, i: … })'],
-  ['$regularExpression', 'new BSONRegExp("pattern", "options")'],
-  ['$code', 'new Code("…")'],
-  ['$symbol', 'new BSONSymbol("…")'],
-  ['$minKey', 'new MinKey()'],
-  ['$maxKey', 'new MaxKey()'],
-  ['$uuid', 'new UUID("…")'],
+interface KeyMeaning {
+  readonly value: string;
+  /** The code that builds the value. */
+  readonly code: string;
+}
+
+/** Each key Extended JSON gives a meaning, with the value it stands for. */
+export const KEY_MEANINGS: ReadonlyMap<string, KeyMeaning> = new Map([
+  ['$oid', { value: 'an ObjectId', code: 'new ObjectId("…")' }],
+  ['$date', { value: 'a date', code: 'new Date("…")' }],
+  ['$numberInt', { value: 'an Int32', code: 'new Int32(…)' }],
+  ['$numberLong', { value: 'a Long', code: 'Long.fromString("…")' }],
+  ['$numberDouble', { value: 'a Double', code: 'new Double(…)' }],
+  ['$numberDecimal', { value: 'a Decimal128', code: 'new Decimal128("…")' }],
+  ['$binary', { value: 'a Binary', code: 'new Binary(bytes, subType)' }],
+  ['$timestamp', { value: 'a Timestamp', code: 'new Timestamp({ t: …, i: … })' }],
+  [
+    '$regularExpression',
+    { value: 'a regular expression', code: 'new BSONRegExp("pattern", "options")' },
+  ],
+  ['$code', { value: 'a Code', code: 'new Code("…")' }],
+  ['$symbol', { value: 'a BSONSymbol', code: 'new BSONSymbol("…")' }],
+  ['$minKey', { value: 'a MinKey', code: 'new MinKey()' }],
+  ['$maxKey', { value: 'a MaxKey', code: 'new MaxKey()' }],
+  ['$uuid', { value: 'a UUID', code: 'new UUID("…")' }],
 ]);
 
+/** The code to write in place of the Extended JSON `document` with the key `key`. */
+export function codeInsteadOf(document: object, key: string): string | undefined {
+  return key === '$date' && typeof Reflect.get(document, key) !== 'string'
+    ? 'new Date(…), with the milliseconds since 1970 as a number,'
+    : KEY_MEANINGS.get(key)?.code;
+}
+
 export function extendedJsonKeyOf(document: object): string | undefined {
-  return Object.keys(document).find((key) => WRITTEN_AS.has(key));
+  return Object.keys(document).find((key) => KEY_MEANINGS.has(key));
 }
 
 const INT32 = { min: -(2 ** 31), max: 2 ** 31 - 1 };
@@ -222,8 +238,8 @@ export function checkLeaf(json: object, key: string, path: string): void {
     refuse(
       path,
       `${JSON.stringify(json)}, which is not Extended JSON in the form Prisma writes`,
-      `write ${WRITTEN_AS.get(key)} in migration.ts`,
-      true,
+      `write ${codeInsteadOf(json, key)} instead`,
+      'extendedJsonKey',
     );
   }
   if (Object.hasOwn(json, '$scope')) check(Reflect.get(json, '$scope'), child(path, '$scope'));
@@ -241,7 +257,7 @@ function check(json: unknown, path: string): void {
     return;
   }
   if (!isDocument(json)) {
-    refuse(path, `${String(json)}, which is not a JSON value`, 'write it in migration.ts');
+    refuse(path, `${String(json)}, which is not a JSON value`, 'write a JSON value instead');
     return;
   }
   checkBsonTag(json, path);

@@ -7,7 +7,7 @@ import {
 import { ObjectId } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import { mongoFamilyDescriptor } from '../src/core/control-descriptor';
-import { storeBsonValues } from '../src/core/stored-operation';
+import { encodeBsonValues } from '../src/core/stored-operation';
 import { stubMongoTargetDescriptor } from './test-target-descriptor';
 
 function instantiate() {
@@ -48,7 +48,7 @@ describe('MongoControlFamilyInstance OperationPreviewCapable', () => {
   });
 
   it('prints the BSON values of a stored operation as mongosh takes them', () => {
-    const op = storeBsonValues<MongoMigrationPlanOperation>({
+    const op = encodeBsonValues<MongoMigrationPlanOperation>({
       id: 'index.users.create(email:1)',
       label: 'Create index',
       operationClass: 'additive',

@@ -1,5 +1,5 @@
 import type { Result } from '@internal/utils/result';
-import { bsonTypeTag, child, constructorName, isPlainObject } from './bson-walk';
+import { bsonClassTag, child, constructorName, isPlainObject } from './bson-walk';
 import { base64Of, bytesOfBinary } from './bytes';
 import { hasUsualDecimal128Bytes } from './decimal128-form';
 import {
@@ -7,15 +7,16 @@ import {
   checkKey,
   checkLeaf,
   checkText,
+  codeInsteadOf,
   dateForm,
   doubleForm,
   extendedJsonKeyOf,
   isInt32,
   isInt64,
   isLeafForm,
+  KEY_MEANINGS,
   longForm,
   numberForm,
-  WRITTEN_AS,
 } from './extended-json-form';
 import { type ExtendedJsonRefusal, refuse, resultOf } from './extended-json-refusal';
 
@@ -201,15 +202,18 @@ function writeBsonInstance(value: object, tag: string, path: string, writing: Wr
 }
 
 const WRITTEN_BY_TAG: ReadonlyMap<string, string> = new Map(
-  [...WRITTEN_AS.values()].map((code) => [/(?:new )?(\w+)/.exec(code)?.[1] ?? '', code]),
+  [...KEY_MEANINGS.values()].map(({ code }) => [/(?:new )?(\w+)/.exec(code)?.[1] ?? '', code]),
 );
 
 function writeObject(value: object, path: string, writing: Writing): unknown {
-  const tag = bsonTypeTag(value);
+  const tag = bsonClassTag(value);
   if (tag !== undefined) return writeBsonInstance(value, tag, path, writing);
   if (value instanceof Date) return writeDate(value, path);
   if (value instanceof RegExp) return writeRegExp(value, path);
   if (value instanceof Uint8Array) return binaryForm(value, 0);
+  if (Reflect.get(value, '_isBigNumber') === true) {
+    return refuse(path, 'a BigNumber', 'write new Decimal128(value.toFixed()) instead');
+  }
   return refuse(
     path,
     `a value of the class ${constructorName(value)}`,
@@ -269,13 +273,13 @@ function write(value: unknown, path: string, writing: Writing): unknown {
     case 'object':
       break;
     case 'undefined':
-      return refuse(path, 'undefined', 'leave the key out, or write null');
+      return refuse(path, 'undefined', 'leave the key out, or write null', 'undefined');
     default:
       return refuse(path, `a ${typeof value}`, 'write a BSON value instead');
   }
   if (value === null) return value;
   if (Array.isArray(value)) return writeMembers(value, path, writing);
-  if (!isPlainObject(value) || bsonTypeTag(value) !== undefined) {
+  if (!isPlainObject(value)) {
     return converted(() => writeObject(value, path, writing), path, writing);
   }
   checkBsonTag(value, path);
@@ -290,14 +294,15 @@ function write(value: unknown, path: string, writing: Writing): unknown {
     return refuse(
       path,
       `a field with the name "${key}", which Prisma cannot store`,
-      'store the field under another name, since Extended JSON gives this one a meaning',
+      'give the field another stored name, since Extended JSON gives this one a meaning',
+      'fieldName',
     );
   }
   return refuse(
     path,
-    `a document with the key "${key}", which MongoDB would store as a subdocument`,
-    `write ${WRITTEN_AS.get(key)} instead`,
-    true,
+    `a document with the key "${key}", which MongoDB does not read as ${KEY_MEANINGS.get(key)?.value}`,
+    `write ${codeInsteadOf(value, key)} instead`,
+    'extendedJsonKey',
   );
 }
 

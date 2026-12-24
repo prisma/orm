@@ -35,7 +35,7 @@ These come before MongoDB is Generally Available because they change what `ops.j
 A value JSON holds exactly is written as JSON, as today. Any other BSON value is written as MongoDB Extended JSON v2:
 
 ```json
-"values": "extendedJson",
+"valueFormat": "extendedJson",
 "filter": { "_id": { "$oid": "64b000000000000000000001" } },
 "update": { "$set": { "at": { "$date": "2020-01-01T00:00:00Z" }, "n": { "$numberLong": "5" }, "tries": 3 } }
 ```
@@ -46,7 +46,7 @@ A value JSON holds exactly is written as JSON, as today. Any other BSON value is
 - **Every other type** has its canonical form: `$oid`, `$binary` (a `Uint8Array` too), `$timestamp`, `$regularExpression` (a JavaScript `RegExp` too), `$code` with `$scope`, `$symbol`, `$minKey`, `$maxKey`.
 - **This is not the form `mongo/bson@1` has in `contract.json`,** which is canonical for every value, numbers and dates too. Here plain numbers keep existing hashes, and a person reviews the file. Both are valid Extended JSON.
 
-**The marker.** An operation that holds such a value has the field `"values": "extendedJson"`. An operation without it means what it means today: its documents go to MongoDB as they are, also when one has a `$date` key. 8.0.1 refuses an operation with a field it does not know, instead of storing `{ "$date": … }` as a subdocument, which MongoDB accepts in a `$set` (run on 8.3.18).
+**The marker.** An operation that holds such a value has the field `"valueFormat": "extendedJson"`. An operation without it means what it means today: its documents go to MongoDB as they are, also when one has a `$date` key. 8.0.1 refuses an operation with a field it does not know, instead of storing `{ "$date": … }` as a subdocument, which MongoDB accepts in a `$set` (run on 8.3.18).
 
 **What is refused** when `migration.ts` runs, with `MIGRATION.INVALID_OPERATION_ENTRY`, the operation, the path of the value and what to write instead:
 

@@ -1,7 +1,7 @@
 import {
-  createDocumentStore,
-  type DocumentStore,
-  storeBsonValues,
+  createDocumentEncoder,
+  type DocumentEncoder,
+  encodeBsonValues,
 } from '@internal/family-mongo/migration';
 import {
   isDisabledChangeStream,
@@ -50,8 +50,7 @@ import {
 import { createFieldAccessor } from '@internal/mongo-query-builder';
 import { collection } from '@internal/mongo-query-builder/contract-free';
 import type { BsonInputValue, Document, MongoValue } from '@internal/mongo-value';
-import { bsonClassTag, isPlainObject, mongoshText } from '@internal/mongo-value/extended-json';
-import { fromExtendedJson } from '@internal/mongo-value/extended-json-reader';
+import { mongoshText } from '@internal/mongo-value/extended-json';
 import type { CollationOptions } from '@internal/mongo-value/mongodb-types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
@@ -99,13 +98,13 @@ function resolveQuery(value: MongoQueryPlan | Buildable): MongoQueryPlan {
 // "match all". The filter AST has no identity/always-true expression.
 const MATCH_ALL_FILTER: MongoFilterExpr = MongoExistsExpr.exists('_id');
 
-function documentsOf(factory: string, collectionName: string): DocumentStore {
-  return createDocumentStore(`${factory} of collection ${collectionName}`);
+function documentsOf(factory: string, collectionName: string): DocumentEncoder {
+  return createDocumentEncoder(`${factory} of collection ${collectionName}`);
 }
 
 /** `options` with the documents it has at `places`, all optional, in stored form. */
 function storedAt<Options extends object>(
-  documents: DocumentStore,
+  documents: DocumentEncoder,
   options: Options,
   ...places: readonly (keyof Options & string)[]
 ): Options {
@@ -117,13 +116,13 @@ function storedAt<Options extends object>(
     ? options
     : Object.assign(
         { ...options },
-        Object.fromEntries(given.map((place) => [place, documents.store(place, options[place])])),
+        Object.fromEntries(given.map((place) => [place, documents.encode(place, options[place])])),
       );
 }
 
-/** The value a document in stored form stands for, for a label. */
-function storedValue(stored: unknown): unknown {
-  return fromExtendedJson(stored).assertOk();
+/** A document or a value in stored form as `mongosh` takes it. */
+function storedText(stored: unknown): string {
+  return mongoshText(stored, { stored: true });
 }
 
 export function dataTransform(
@@ -161,7 +160,7 @@ export function dataTransform(
 
   const run: MongoQueryPlan[] = [resolveQuery(options.run())];
 
-  return storeBsonValues({
+  return encodeBsonValues({
     id: `data_transform.${name}`,
     label: `Data transform: ${name}`,
     operationClass: 'data',
@@ -313,7 +312,7 @@ function idSuffix(filter: Document | undefined): string {
 }
 
 function valueList(values: readonly unknown[]): string {
-  return values.map(mongoshText).join(', ');
+  return values.map(storedText).join(', ');
 }
 
 /** A field condition in words: `type is "bug"`, `type is not "bug"`, `type is none of "bug", "task"`. */
@@ -327,26 +326,19 @@ function conditionInWords(field: string, condition: unknown): string | undefined
       ? `${field} is not ${valueList(excluded)}`
       : `${field} is none of ${valueList(excluded)}`;
   }
-  const isOneValue =
-    typeof condition !== 'object' ||
-    condition === null ||
-    !(
-      Array.isArray(condition) ||
-      isPlainObject(condition) ||
-      bsonClassTag(condition) === 'BSONRegExp'
-    );
-  return isOneValue ? `${field} is ${mongoshText(condition)}` : undefined;
+  const text = storedText(condition);
+  const isOneValue = !/^(?:[[{]|BSONRegExp\()/.test(text);
+  return isOneValue ? `${field} is ${text}` : undefined;
 }
 
 /** The documents a filter in stored form selects, in words where the planner wrote it. */
 function selectedText(filter: Document): string {
-  const live = storedValue(filter);
-  const words = Object.entries(Object(live)).map(([field, condition]) =>
+  const words = Object.entries(filter).map(([field, condition]) =>
     conditionInWords(field, condition),
   );
   return words.length > 0 && words.every((word) => word !== undefined)
     ? `whose ${words.join(' and ')}`
-    : `matching ${mongoshText(live)}`;
+    : `matching ${storedText(filter)}`;
 }
 
 function labelSuffix(filter: Document | undefined): string {
@@ -558,7 +550,7 @@ export function fillField(options: FillFieldOptions): MongoDmlOperation {
   const documents = documentsOf('fillField', options.collection);
   const stored = {
     ...storedAt(documents, options, 'filter'),
-    value: documents.store('value', options.value),
+    value: documents.encode('value', options.value),
   };
   const { collection: collectionName, field, value, filter } = stored;
   assertRewritableField(collectionName, field);
@@ -818,7 +810,7 @@ export function fillStoredKey(options: FillStoredKeyOptions): MongoDmlOperation 
   const documents = documentsOf('fillStoredKey', options.collection);
   const stored = {
     ...storedAt(documents, options, 'filter'),
-    value: documents.store('value', options.value),
+    value: documents.encode('value', options.value),
   };
   const keyPath = rewritableKeyPath('fillStoredKey', stored);
   const { collection: collectionName, field, path, value, filter } = stored;
@@ -1020,7 +1012,7 @@ function expressionText(value: unknown): string {
       return expressionText(only[1]);
     }
   }
-  return mongoshText(storedValue(value));
+  return storedText(value);
 }
 
 function holdingDescription(options: StoredValueOptions, value: StoredValue): string {
@@ -1036,7 +1028,7 @@ export function replaceStoredValue(options: ReplaceStoredValueOptions): MongoDml
   const documents = documentsOf('replaceStoredValue', options.collection);
   const stored = {
     ...storedAt(documents, options, 'filter'),
-    to: documents.store('to', options.to),
+    to: documents.encode('to', options.to),
   };
   const { collection: collectionName, field, path, from, to, filter } = stored;
   const place = storedValuePlace('replaceStoredValue', stored, from);
@@ -1155,7 +1147,7 @@ export interface DeleteDocumentsOptions {
 export function deleteDocuments(options: DeleteDocumentsOptions): MongoDmlOperation {
   const { collection: collectionName, collation } = options;
   const documents = documentsOf('deleteDocuments', collectionName);
-  const filter = documents.store('filter', options.filter);
+  const filter = documents.encode('filter', options.filter);
   const id = `documents.${collectionName}.delete${idSuffix(filter)}`;
   return documents.finish({
     id,
@@ -1173,7 +1165,7 @@ export function deleteDocuments(options: DeleteDocumentsOptions): MongoDmlOperat
       noDocumentMatches(
         collectionName,
         filter,
-        `no document in ${collectionName} matches ${mongoshText(storedValue(filter))}`,
+        `no document in ${collectionName} matches ${storedText(filter)}`,
         collation,
       ),
     ],

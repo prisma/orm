@@ -1,9 +1,5 @@
 import { blindCast } from '@internal/utils/casts';
 
-export function where(path: string): string {
-  return path === '' ? 'the root' : path;
-}
-
 export function child(path: string, key: string | number): string {
   return path === '' ? String(key) : `${path}.${key}`;
 }
@@ -13,10 +9,7 @@ export function isPlainObject(value: object): boolean {
   return prototype === Object.prototype || prototype === null;
 }
 
-export function isPlainArray(value: object): value is readonly unknown[] {
-  return Array.isArray(value) && Object.getPrototypeOf(value) === Array.prototype;
-}
-
+/** The `_bsontype` tag of any object, also of a plain one that has such a key. */
 export function bsonTypeTag(value: object): string | undefined {
   const tag = Reflect.get(value, '_bsontype');
   return typeof tag === 'string' ? tag : undefined;
@@ -44,7 +37,7 @@ interface DbRefShape {
 /**
  * The `bson` library reads any subdocument with a string `$ref` and an `$id` as a `DBRef`. It was stored as a plain object; these are its entries in stored order, `$ref`, `$id`, `$db` when present, then the other fields.
  */
-export function dbRefEntries(value: object): [string, unknown][] {
+function dbRefEntries(value: object): [string, unknown][] {
   const ref = blindCast<DbRefShape, 'a bson DBRef carries collection, oid, db and fields'>(value);
   const entries: [string, unknown][] = [
     ['$ref', ref.collection],
