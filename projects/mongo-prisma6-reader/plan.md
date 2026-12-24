@@ -13,7 +13,7 @@ Each pull request stays a draft until both review passes are clean, manual QA is
 | 1 | `document-id-on-create` | TML-4389 | none | Every create method requires an id nothing fills, and upsert by id works with a generated id |
 | 2 | `reader-ids` | TML-4386 | 1, so that the reader never accepts an id that `create` lets you omit | The reader accepts ids of any type MongoDB allows, `now()` and `@updatedAt` on optional fields, and `Unsupported` |
 | 3 | `referential-actions` | TML-3339 | 2 | The reader accepts `onDelete` and `onUpdate`, and one warning lists what Prisma 8 does not do |
-| 4 | `id-lists` | TML-4387 | 2 (same reader code) | The reader and MongoDB PSL read a to-many relation from an id list, and `include` loads it |
+| 4 | `id-lists` | TML-4387, TML-4458 | 2 (same reader code) | The reader and MongoDB PSL read a to-many relation from an id list, and `include` loads it. A relation whose two fields can never match is refused, in every source |
 | 5 | `id-generators` | TML-4182 | 1, 2 | MongoDB generates `uuid`, `cuid`, `ulid`, `nanoid` and `ksuid` values, and the reader reads the Prisma 6 defaults |
 | 6 | `nested-indexes` | TML-4397 | 2; its own spec and architect review | PSL, TypeScript and the reader describe an index on a field inside an embedded document |
 | 7 | `literal-defaults` | TML-4182 | 5; the read side, in the project on reads that differ from the contract, merges first | MongoDB fills a literal default on create, and the reader reads Prisma 6's |
@@ -32,13 +32,13 @@ Every slice updates the documents its own change makes untrue: the package READM
 ### 2. `reader-ids`
 
 - **Criteria:** spec 1, 2 and 6 for these constructs, and 6 for every refusal no other slice touches: the pass over their messages.
-- **Tests:** a fixture for each id type (`String`, `Int`, `BigInt`, `DateTime`, `Bytes`, `Float`, `Boolean`, enum), `Json @id`, an `@id` without `@map("_id")`, optional generated fields, and `Unsupported` on a model, in a composite type and as a list; an integration test that emits, signs, strictly verifies, reads and writes a database with documents Prisma 6 wrote.
+- **Tests:** a fixture for each id type (`String`, `Int`, `BigInt`, `DateTime`, `Bytes`, `Float`, `Boolean`, enum), `Json @id`, an `@id` without `@map("_id")`, optional generated fields, `@ignore` on an ObjectId id and on another id, and `Unsupported` on a model, in a composite type and as a list; an integration test that emits, signs, strictly verifies, reads and writes a database with documents Prisma 6 wrote.
 
 ### 3. `referential-actions`
 
 - **Criteria:** spec 1, 2 and 6 for relations.
 - **Tests:** fixtures for each action on a required, an optional and a self-relation, for relations with nothing written, and for a schema with no relations, which gives no warning; an emit through the command line that shows the warning once and exits 0.
-- **Notes:** the project for `relationMode = "prisma"` on PostgreSQL sends the warning's wording. Check what Prisma 6 says to `map` on a MongoDB relation before deciding its refusal. ADR 252 says nothing is dropped silently; add what this warning is.
+- **Notes:** the project for `relationMode = "prisma"` on PostgreSQL sends the warning's wording. ADR 252 says nothing is dropped silently; add what this warning is.
 
 ### 4. `id-lists`
 

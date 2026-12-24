@@ -1,0 +1,84 @@
+=== defnull.prisma
+Error: Prisma schema validation - (validate wasm)
+Error code: P1012
+error: Error parsing attribute "@default": Expected a String value, but found `null`.
+  -->  defnull.prisma:11
+   | 
+10 |   id Int @id @map("_id")
+11 |   k  String? @default(null)
+   | 
+Validation Error Count: 1
+[Context: validate]
+Prisma CLI Version : 6.19.3
+=== ignoreid.prisma
+The schema at ignoreid.prisma is valid 🚀
+=== ignoreintid.prisma
+The schema at ignoreintid.prisma is valid 🚀
+=== main.prisma
+Prisma schema warnings:
+- Warning validating field `level` in model `Game`: Field Game.levelId and Level.id must have the same native type for MongoDB to join those collections correctly. Consider either removing Level.id's native type attribute or adding '@db.ObjectId' to Game.levelId. Beware that this will become an error in the future.
+- Warning validating field `n` in model `O`: Field O.nId and N.id must have the same native type for MongoDB to join those collections correctly. Consider either removing O.nId's native type attribute or adding '@db.Int' to N.id. Beware that this will become an error in the future.
+The schema at main.prisma is valid 🚀
+=== relmap.prisma
+Error: Prisma schema validation - (validate wasm)
+Error code: P1012
+error: Error parsing attribute "@relation": Your provider does not support named foreign keys.
+  -->  relmap.prisma:16
+   | 
+15 |   aId Int
+16 |   a A @relation(fields: [aId], references: [id], map: "fk")
+   | 
+Validation Error Count: 1
+[Context: validate]
+Prisma CLI Version : 6.19.3
+=== samemap.prisma
+Error: Prisma schema validation - (validate wasm)
+Error code: P1012
+error: The model with database name "x" could not be defined because another model or view with this name exists: "A"
+  -->  samemap.prisma:15
+   | 
+14 |   id Int @id @map("_id")
+15 |   @@map("x")
+   | 
+Validation Error Count: 1
+[Context: validate]
+Prisma CLI Version : 6.19.3
+=== types.prisma
+Error: Prisma schema validation - (validate wasm)
+Error code: P1012
+error: Error parsing attribute "@relation": The type of the field `aId` in the model `B` is not matching the type of the referenced field `id` in model `A`.
+  -->  types.prisma:16
+   | 
+15 |   aId Int
+16 |   a A @relation(fields: [aId], references: [id])
+17 | }
+   | 
+Validation Error Count: 1
+[Context: validate]
+Prisma CLI Version : 6.19.3
+=== PUSH
+Prisma schema loaded from main.prisma
+Datasource "db": MongoDB database "r6" at "127.0.0.1:27017"
+Applying the following changes:
+
+[+] Collection `Level`
+[+] Collection `Game`
+[+] Collection `N`
+[+] Collection `O`
+[+] Unique index `O_nId_key` on ({"nId":1})
+
+
+🚀  Your database indexes are now in sync with your Prisma schema. Done in 434ms
+
+Running generate... (Use --skip-generate to skip the generators)
+Running generate... - Prisma Client
+✔ Generated Prisma Client (v6.19.3) to ./node_modules/.pnpm/@prisma+client@6.19
+.3_prisma@6.19.3/node_modules/@prisma/client in 53ms
+
+create via connect {"id":"6b2cef7bc9fdf95a0ec76eee","name":"one"}
+stored "6b2cef7bc9fdf95a0ec76eee" string
+game include level [{"id":1,"levelId":"6b2cef7bc9fdf95a0ec76eee","level":{"id":"6b2cef7bc9fdf95a0ec76eee","name":"one"}}]
+level include games [{"id":"6b2cef7bc9fdf95a0ec76eee","name":"one","games":[{"id":1,"levelId":"6b2cef7bc9fdf95a0ec76eee"}]}]
+n [{"id":1,"o":{"id":1,"nId":1,"mId":1},"a":[{"id":1,"nId":1,"mId":1}]}]
+
+MongoDB 8 $lookup from a key holding Long(1), 1.0, Decimal128("1") and "1" to an _id Int32(1) and "s": matches 1, 1, 1, 0.

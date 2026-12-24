@@ -82,7 +82,7 @@ Neither changes `packages/1-framework`.
 
 ## The Prisma 6 reader
 
-`@default(<literal>)` on a model's field becomes this entry: booleans, numbers, strings, enum members by name, lists, `Json` text, `BigInt`, `Bytes` as base64 and `DateTime` as ISO text, each as Prisma 6 reads it. `@default("null")` on a `Json` field stays refused. The slice first checks whether Prisma 6 accepts two models with one `@@map`; if it does, the rule about a shared collection needs a message in the reader. A literal inside a composite type stays refused, because `ref.field` names a collection's field. `@id @default(5)` stays refused.
+`@default(<literal>)` on a model's field becomes this entry: booleans, numbers, strings, enum members by name, lists, `Json` text, `BigInt`, `Bytes` as base64 and `DateTime` as ISO text, each as Prisma 6 reads it. `@default("null")` on a `Json` field stays refused. Prisma 6 refuses two models with one `@@map`, so the rule about a shared collection needs no message in the reader. Prisma 6 writes a literal default on every kind of create, on optional fields and lists too ([run](../prisma6-probe/create-defaults/output.txt)).
 
 What Prisma 6 does on read with a document that lacks the field is in [the run](../prisma6-probe/missing-fields/output.txt); the project on document reads owns doing the same.
 
