@@ -55,7 +55,7 @@ import {
 describe('MongoMigrationRunner.executeDmlOperation', () => {
   it('runs the DML wire command once when there are no checks to gate it', async () => {
     const harness = makeHarness();
-    const op = dataTransform('backfill-status', { run: () => makeRunPlan() });
+    const op = await dataTransform('backfill-status', { run: () => makeRunPlan() });
 
     const result = await execute(harness, [op]);
 
@@ -73,7 +73,7 @@ describe('MongoMigrationRunner.executeDmlOperation', () => {
 
   it('skips run when the postcheck probe reports the transform is already satisfied', async () => {
     const harness = makeHarness();
-    const op = dataTransform('backfill-status', {
+    const op = await dataTransform('backfill-status', {
       check: { source: () => makeCheckPlan() },
       run: () => makeRunPlan(),
     });
@@ -95,7 +95,7 @@ describe('MongoMigrationRunner.executeDmlOperation', () => {
 
   it('fails with PRECHECK_FAILED and does not run the transform when the precheck is violated', async () => {
     const harness = makeHarness();
-    const op = dataTransform('backfill-status', {
+    const op = await dataTransform('backfill-status', {
       check: { source: () => makeCheckPlan() },
       run: () => makeRunPlan(),
     });
@@ -118,7 +118,7 @@ describe('MongoMigrationRunner.executeDmlOperation', () => {
 
   it('fails with POSTCHECK_FAILED after the run when the postcheck is violated', async () => {
     const harness = makeHarness();
-    const op = dataTransform('backfill-status', {
+    const op = await dataTransform('backfill-status', {
       check: { source: () => makeCheckPlan() },
       run: () => makeRunPlan(),
     });
@@ -151,7 +151,7 @@ describe('MongoMigrationRunner.executeDmlOperation', () => {
     'says whether the database changed when a run that %s fails its postcheck',
     async (_, runResult, databaseUnchanged) => {
       const harness = makeHarness();
-      const op = dataTransform('backfill-status', {
+      const op = await dataTransform('backfill-status', {
         check: { source: () => makeCheckPlan() },
         run: () => makeRunPlan(),
       });
@@ -170,7 +170,7 @@ describe('MongoMigrationRunner.executeDmlOperation', () => {
 
   it('rejects a check whose source is not an aggregate command before invoking driver.execute', async () => {
     const harness = makeHarness();
-    const op = dataTransform('backfill-status', {
+    const op = await dataTransform('backfill-status', {
       check: { source: () => makeWriteCheckPlan() },
       run: () => makeRunPlan(),
     });
@@ -198,7 +198,7 @@ describe('MongoMigrationRunner.executeDmlOperation', () => {
     'rejects a check whose aggregate writes with %s before invoking driver.execute',
     async (stage) => {
       const harness = makeHarness();
-      const op = dataTransform('backfill-status', {
+      const op = await dataTransform('backfill-status', {
         check: {
           source: () => ({
             collection: RUN_COLLECTION,
@@ -221,7 +221,7 @@ describe('MongoMigrationRunner.executeDmlOperation', () => {
   it('dispatches DDL ops through executeDdl seam and data ops through adapter.lower + driver.execute, in plan order', async () => {
     const harness = makeHarness();
     const ddlOp = createCollection('orders');
-    const dataOp = dataTransform('seed-orders', { run: () => makeRunPlan() });
+    const dataOp = await dataTransform('seed-orders', { run: () => makeRunPlan() });
 
     const result = await execute(harness, [ddlOp, dataOp], {
       prechecks: false,
@@ -749,7 +749,7 @@ describe('MongoMigrationRunner, a document rewrite without the privilege to skip
     harness.driver.failUpdateManyWith(unauthorized());
 
     const result = await execute(harness, [
-      dataTransform('User.age', {
+      await dataTransform('User.age', {
         run: () =>
           rawUpdateMany('users', { age: null }, [{ $set: { age: 0 } }], {
             bypassDocumentValidation: true,
@@ -767,7 +767,7 @@ describe('MongoMigrationRunner, a document rewrite without the privilege to skip
     harness.driver.failAggregateWith(unauthorized());
 
     const result = await execute(harness, [
-      dataTransform('move User to members', {
+      await dataTransform('move User to members', {
         run: () =>
           rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'members' } }], {
             bypassDocumentValidation: true,
@@ -788,7 +788,7 @@ describe('MongoMigrationRunner, a document rewrite without the privilege to skip
 
     const result = await executeFromMigrationDirectory(
       harness,
-      [dataTransform('backfill-status', { run: () => makeRunPlan() })],
+      [await dataTransform('backfill-status', { run: () => makeRunPlan() })],
       { dirName: '20261201T0000_backfill' },
     );
 

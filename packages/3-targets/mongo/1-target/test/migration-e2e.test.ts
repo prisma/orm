@@ -478,7 +478,7 @@ describe('migration file E2E', () => {
       expect(JSON.parse(await readFile(join(tmpDir, 'ops.json'), 'utf-8'))).toEqual(
         JSON.parse(
           serializeMongoOps([
-            dataTransform('Bug.severity', {
+            await dataTransform('Bug.severity', {
               check: { source: () => rawAggregate('tasks', [{ $match: filter }, { $limit: 1 }]) },
               run: () => rawUpdateMany('tasks', filter, update, { bypassDocumentValidation: true }),
             }),

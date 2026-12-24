@@ -792,7 +792,7 @@ describe('MongoMigrationRunner - E2E round-trip', () => {
     });
     if (ddlResult.kind !== 'success') throw new Error('Planner failed');
 
-    const dtOp = dataTransform('backfill-status', {
+    const dtOp = await dataTransform('backfill-status', {
       check: {
         source: () => ({
           collection: 'orders',

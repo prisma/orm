@@ -1,5 +1,7 @@
+import { rawCommandOf } from '@internal/mongo-lowering';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
-import { bsonClassTag } from '@internal/mongo-value';
+import type { AnyMongoCommand } from '@internal/mongo-query-ast/execution';
+import { bsonClassTag, isMongoPreparedParamRef, MongoParamRef } from '@internal/mongo-value';
 import {
   type ExtendedJsonRefusal,
   type ExtendedJsonWritten,
@@ -54,8 +56,8 @@ function eachOf(map: Mapped): Mapped {
   };
 }
 
-/** Maps the values of a typed aggregate's syntax tree: what its field filters compare with, and its literals. */
-function typedPipeline(document: Mapped): Mapped {
+/** Maps the values of a syntax tree: what its field filters compare with, and its literals. A check has its filter as one, and an operation that 8.0.1 wrote can have the pipeline of a query as one. */
+function syntaxTree(document: Mapped): Mapped {
   const node: Mapped = (value, path) => {
     if (Array.isArray(value)) return eachOf(node)(value, path);
     if (!isRecord(value)) return value;
@@ -73,7 +75,7 @@ function typedPipeline(document: Mapped): Mapped {
 
 /** Maps every document of an operation, given as the factories build it or as `ops.json` holds it: the one list of the places an operation keeps documents in. */
 function mapDocuments<T>(operation: T, document: Mapped): T {
-  const typed = typedPipeline(document);
+  const tree = syntaxTree(document);
   const dmlCommand: Mapped = (command, path) => {
     const kind = isRecord(command) ? command['kind'] : undefined;
     return typeof kind === 'string' && kind.startsWith('raw')
@@ -84,12 +86,12 @@ function mapDocuments<T>(operation: T, document: Mapped): T {
           documents: document,
           pipeline: document,
         })
-      : mapMembers(command, path, { pipeline: typed });
+      : mapMembers(command, path, { pipeline: tree });
   };
   const ddlCommand: Mapped = (command, path) =>
     mapMembers(command, path, { partialFilterExpression: document, validator: document });
   const plan: Mapped = (value, path) => mapMembers(value, path, { command: dmlCommand });
-  const checks = eachOf((check, path) => mapMembers(check, path, { source: plan, filter: typed }));
+  const checks = eachOf((check, path) => mapMembers(check, path, { source: plan, filter: tree }));
   return blindCast<T, 'mapMembers returns the class it is given, with the same members'>(
     mapMembers(operation, '', {
       precheck: checks,
@@ -104,20 +106,68 @@ function mapDocuments<T>(operation: T, document: Mapped): T {
   );
 }
 
-/** An operation without the `resultShape` of its query plans, which says how a client decodes rows; no migration reads it, so `ops.json` does not hold it. */
-function withoutResultShapes<T>(operation: T): T {
-  const plan: Mapped = (value) => {
-    if (!isRecord(value) || !Object.hasOwn(value, 'resultShape')) return value;
+/** Whether a query's command is an instance of a command class, and not read from JSON. */
+function isCommandInstance(command: unknown): command is AnyMongoCommand {
+  return isRecord(command) && !isPlainRecord(command) && typeof command['kind'] === 'string';
+}
+
+/**
+ * An operation whose queries are as `ops.json` stores them. A query of the query builder becomes the raw command it stands for, so that applying it compiles nothing. Its `resultShape` is left out: it says how a client decodes rows, and no migration reads it.
+ */
+function withStoredQueries<T>(operation: T): T {
+  const command: Mapped = (value) => (isCommandInstance(value) ? rawCommandOf(value) : value);
+  const plan: Mapped = (value, path) => {
+    if (!isRecord(value) || !Object.hasOwn(value, 'resultShape')) {
+      return mapMembers(value, path, { command });
+    }
     const { resultShape: _resultShape, ...stored } = value;
-    return stored;
+    return mapMembers(stored, path, { command });
   };
   const checks = eachOf((check, path) => mapMembers(check, path, { source: plan }));
-  return blindCast<T, 'only an optional member of its query plans is left out'>(
+  return blindCast<T, 'its queries keep their meaning, and lose only an optional member'>(
     mapMembers(operation, '', { precheck: checks, run: eachOf(plan), postcheck: checks }),
   );
 }
 
-/** Whether `JSON.stringify` writes something else for an object than its own members. */
+const CHECK_FILTER_KINDS: ReadonlySet<unknown> = new Set(['and', 'exists', 'field', 'not', 'or']);
+
+/** The path of the first part of a check's filter that the reader of `ops.json` does not know, if it has one. */
+function unreadableFilter(filter: unknown, path: string): string | undefined {
+  if (!isRecord(filter) || !CHECK_FILTER_KINDS.has(filter['kind'])) return path;
+  const { exprs, expr } = filter;
+  const inner = Array.isArray(exprs)
+    ? exprs.map((each: unknown, index) => [each, `${path}.exprs[${index}]`] as const)
+    : filter['kind'] === 'not'
+      ? [[expr, `${path}.expr`] as const]
+      : [];
+  for (const [each, at] of inner) {
+    const unreadable = unreadableFilter(each, at);
+    if (unreadable !== undefined) return unreadable;
+  }
+  return undefined;
+}
+
+/** Refuses a check whose filter `db migrate` could not read. */
+function refuseUnreadableFilters(operation: unknown, owner: string): void {
+  if (!isRecord(operation)) return;
+  for (const phase of ['precheck', 'postcheck']) {
+    const checks = operation[phase];
+    if (!Array.isArray(checks)) continue;
+    for (const [index, check] of checks.entries()) {
+      const filter: unknown = isRecord(check) ? check['filter'] : undefined;
+      const path = unreadableFilter(filter, `${phase}[${index}].filter`);
+      if (path === undefined) continue;
+      throw refusalError(owner, path, {
+        path: '',
+        found: 'a filter that a check cannot evaluate',
+        fix: "put the condition in the $match of the check's query, where MongoDB evaluates it, and leave the check's filter out",
+        kind: 'other',
+      });
+    }
+  }
+}
+
+/** Whether an object is a value, and not a part of the operation: `JSON.stringify` writes something else for it than its own members, or it waits for a codec. */
 function isChangedByJson(value: object): boolean {
   return (
     typeof Reflect.get(value, 'toJSON') === 'function' ||
@@ -125,6 +175,8 @@ function isChangedByJson(value: object): boolean {
     value instanceof RegExp ||
     value instanceof Map ||
     value instanceof Set ||
+    value instanceof MongoParamRef ||
+    isMongoPreparedParamRef(value) ||
     ArrayBuffer.isView(value)
   );
 }
@@ -176,16 +228,8 @@ function refuseValuesElsewhere(operation: unknown, owner: string): void {
   throw refusalError(owner, lost, {
     path: '',
     kind: 'other',
-    ...(/^(?:precheck|run|postcheck)\b.*\.command\./.test(lost)
-      ? {
-          found: 'a BSON value where a query of the typed query builder does not store one',
-          fix: 'write the query with rawUpdateMany(…) or rawAggregate(…), which take a BSON value anywhere',
-        }
-      : {
-          found:
-            'a value JSON cannot hold, or Extended JSON, outside the documents of the operation',
-          fix: 'leave it out, or write it as text',
-        }),
+    found: 'a value JSON cannot hold, or Extended JSON, outside the documents of the operation',
+    fix: 'leave it out, or write it as text',
   });
 }
 
@@ -311,7 +355,7 @@ function lostMarkerFix(refusal: ExtendedJsonRefusal): ExtendedJsonRefusal {
     : refusal;
 }
 
-/** Maps the documents of `operation` with what `toExtendedJson` makes of each, or refuses it. */
+/** Lowers the queries of `operation`, and maps its documents with what `toExtendedJson` makes of each, or refuses it. */
 function encodeDocuments<T>(
   operation: T,
   owner: string,
@@ -319,17 +363,16 @@ function encodeDocuments<T>(
 ): T {
   const mayBeStored = isStored(operation);
   const refused = mayBeStored ? (refusal: ExtendedJsonRefusal) => refusal : lostMarkerFix;
-  const encoded = withoutResultShapes(
-    mapDocuments(operation, (document, place) =>
-      use(encodedAt(owner, place, document, refused, mayBeStored), document, place),
-    ),
+  refuseUnreadableFilters(operation, owner);
+  const encoded = mapDocuments(withStoredQueries(operation), (document, place) =>
+    use(encodedAt(owner, place, document, refused, mayBeStored), document, place),
   );
   refuseValuesElsewhere(encoded, owner);
   return encoded;
 }
 
 /**
- * Returns a MongoDB operation with its BSON values in the form `ops.json` stores them, which every operation factory does by itself. Use it for an operation you assemble, or change after a factory made it. What is already in stored form stays as it is. It writes nothing to a database.
+ * Returns a MongoDB operation as `ops.json` stores it, which every operation factory does by itself: its BSON values in stored form, and a query of the query builder as the raw command it stands for. Use it for an operation you assemble, or change after a factory made it. Give it values as MongoDB stores them, such as `new ObjectId("…")` for an id. What is already in stored form stays as it is. It writes nothing to a database.
  */
 export function encodeBsonValues<T extends AnyMongoMigrationOperation>(operation: T): T {
   let holdsExtendedJson = false;

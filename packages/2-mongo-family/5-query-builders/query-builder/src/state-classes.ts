@@ -40,6 +40,7 @@ import { PipelineChain } from './builder';
 import { contractError } from './contract-errors';
 import { createFieldAccessor, type FieldAccessor } from './field-accessor';
 import { ormError, unknownRootMessage } from './orm-errors';
+import { resolveFilter } from './resolve-filter';
 import type { ModelNestedShape, NestedDocShape } from './resolve-path';
 import { modelDocumentResultShape } from './result-shape';
 import type { ModelToDocShape, ResolveRow } from './types';
@@ -162,15 +163,10 @@ export class CollectionHandle<
           >,
         ) => MongoFilterExpr),
   ): FilteredCollection<TContract, ModelName> {
-    const resolved =
-      typeof filterOrFn === 'function'
-        ? filterOrFn(
-            createFieldAccessor<
-              ModelToDocShape<TContract, ModelName>,
-              ModelNestedShape<TContract, ModelName>
-            >(),
-          )
-        : filterOrFn;
+    const resolved = resolveFilter<
+      ModelToDocShape<TContract, ModelName>,
+      ModelNestedShape<TContract, ModelName>
+    >('match', filterOrFn);
     return new FilteredCollection<TContract, ModelName>(this.#ctx, this.#modelName, [resolved]);
   }
 
@@ -283,11 +279,10 @@ export class CollectionHandle<
       >,
     ) => UpdaterResult,
   ): MongoQueryPlan<UpdateResult, UpdateOneCommand> {
-    const accessor = createFieldAccessor<
+    const filter = resolveFilter<
       ModelToDocShape<TContract, ModelName>,
       ModelNestedShape<TContract, ModelName>
-    >();
-    const filter = filterFn(accessor);
+    >('upsertOne', filterFn);
     const update = resolveUpdaterCallback<
       ModelToDocShape<TContract, ModelName>,
       ModelNestedShape<TContract, ModelName>
@@ -403,15 +398,10 @@ export class FilteredCollection<
           >,
         ) => MongoFilterExpr),
   ): FilteredCollection<TContract, ModelName> {
-    const resolved =
-      typeof filterOrFn === 'function'
-        ? filterOrFn(
-            createFieldAccessor<
-              ModelToDocShape<TContract, ModelName>,
-              ModelNestedShape<TContract, ModelName>
-            >(),
-          )
-        : filterOrFn;
+    const resolved = resolveFilter<
+      ModelToDocShape<TContract, ModelName>,
+      ModelNestedShape<TContract, ModelName>
+    >('match', filterOrFn);
     return new FilteredCollection<TContract, ModelName>(this.#ctx, this.#modelName, [
       ...this.#filters,
       resolved,

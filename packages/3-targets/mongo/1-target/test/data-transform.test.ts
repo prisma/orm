@@ -59,8 +59,8 @@ function makeRunPlan(): MongoQueryPlan {
 }
 
 describe('dataTransform', () => {
-  it('produces correct operation structure with check', () => {
-    const op = dataTransform('backfill-status', {
+  it('produces correct operation structure with check', async () => {
+    const op = await dataTransform('backfill-status', {
       check: {
         source: () => makeCheckPlan(),
       },
@@ -75,8 +75,8 @@ describe('dataTransform', () => {
     expect(op.postcheck).toHaveLength(1);
   });
 
-  it('populates precheck and postcheck from check config', () => {
-    const op = dataTransform('test', {
+  it('populates precheck and postcheck from check config', async () => {
+    const op = await dataTransform('test', {
       check: {
         source: () => makeCheckPlan(),
         expect: 'exists',
@@ -88,15 +88,15 @@ describe('dataTransform', () => {
     expect(op.precheck).toHaveLength(1);
     expect(op.precheck[0]!.description).toBe('custom description');
     expect(op.precheck[0]!.expect).toBe('exists');
-    expect(op.precheck[0]!.source.command.kind).toBe('aggregate');
+    expect(op.precheck[0]!.source.command.kind).toBe('rawAggregate');
 
     expect(op.postcheck).toHaveLength(1);
     expect(op.postcheck[0]!.description).toBe('custom description');
     expect(op.postcheck[0]!.expect).toBe('notExists');
   });
 
-  it('defaults precheck expect to exists and inverts for postcheck', () => {
-    const op = dataTransform('test', {
+  it('defaults precheck expect to exists and inverts for postcheck', async () => {
+    const op = await dataTransform('test', {
       check: { source: () => makeCheckPlan() },
       run: () => makeRunPlan(),
     });
@@ -105,8 +105,8 @@ describe('dataTransform', () => {
     expect(op.postcheck[0]!.expect).toBe('notExists');
   });
 
-  it('defaults filter to match-all (MongoExistsExpr _id)', () => {
-    const op = dataTransform('test', {
+  it('defaults filter to match-all (MongoExistsExpr _id)', async () => {
+    const op = await dataTransform('test', {
       check: { source: () => makeCheckPlan() },
       run: () => makeRunPlan(),
     });
@@ -118,9 +118,9 @@ describe('dataTransform', () => {
     expect(existsFilter.exists).toBe(true);
   });
 
-  it('accepts custom filter', () => {
+  it('accepts custom filter', async () => {
     const customFilter = MongoFieldFilter.eq('status', 'active');
-    const op = dataTransform('test', {
+    const op = await dataTransform('test', {
       check: {
         source: () => makeCheckPlan(),
         filter: customFilter,
@@ -131,8 +131,8 @@ describe('dataTransform', () => {
     expect(op.precheck[0]!.filter.kind).toBe('field');
   });
 
-  it('auto-generates description when omitted', () => {
-    const op = dataTransform('backfill-status', {
+  it('auto-generates description when omitted', async () => {
+    const op = await dataTransform('backfill-status', {
       check: { source: () => makeCheckPlan() },
       run: () => makeRunPlan(),
     });
@@ -140,8 +140,8 @@ describe('dataTransform', () => {
     expect(op.precheck[0]!.description).toBe('Check for data transform: backfill-status');
   });
 
-  it('produces empty precheck/postcheck when check is omitted', () => {
-    const op = dataTransform('seed-defaults', {
+  it('produces empty precheck/postcheck when check is omitted', async () => {
+    const op = await dataTransform('seed-defaults', {
       run: () => makeRunPlan(),
     });
 
@@ -149,8 +149,8 @@ describe('dataTransform', () => {
     expect(op.postcheck).toHaveLength(0);
   });
 
-  it('forwards invariantId onto the op when supplied', () => {
-    const op = dataTransform('backfill-status', {
+  it('forwards invariantId onto the op when supplied', async () => {
+    const op = await dataTransform('backfill-status', {
       invariantId: 'backfill-user-status',
       run: () => makeRunPlan(),
     });
@@ -158,27 +158,27 @@ describe('dataTransform', () => {
     expect(op.invariantId).toBe('backfill-user-status');
   });
 
-  it('omits invariantId when not supplied', () => {
-    const op = dataTransform('seed-defaults', {
+  it('omits invariantId when not supplied', async () => {
+    const op = await dataTransform('seed-defaults', {
       run: () => makeRunPlan(),
     });
 
     expect(op).not.toHaveProperty('invariantId');
   });
 
-  it('resolves check source closure and calls .build() on Buildable', () => {
+  it('resolves check source closure and calls .build() on Buildable', async () => {
     const buildable = { build: () => makeCheckPlan() };
-    const op = dataTransform('test', {
+    const op = await dataTransform('test', {
       check: { source: () => buildable },
       run: () => makeRunPlan(),
     });
 
-    expect(op.precheck[0]!.source.command.kind).toBe('aggregate');
+    expect(op.precheck[0]!.source.command.kind).toBe('rawAggregate');
   });
 
-  it('resolves run closure and calls .build() on Buildable', () => {
+  it('resolves run closure and calls .build() on Buildable', async () => {
     const buildable = { build: () => makeRunPlan() };
-    const op = dataTransform('test', {
+    const op = await dataTransform('test', {
       run: () => buildable,
     });
 
@@ -186,18 +186,13 @@ describe('dataTransform', () => {
     expect(op.run[0]!.command.kind).toBe('rawUpdateMany');
   });
 
-  it('propagates placeholder() errors from check.source as structured CliStructuredError (MIGRATION.UNFILLED_PLACEHOLDER)', () => {
-    let thrown: unknown;
-    try {
-      dataTransform('backfill-product-status', {
-        check: {
-          source: () => placeholder('backfill-product-status:check.source'),
-        },
-        run: () => makeRunPlan(),
-      });
-    } catch (error) {
-      thrown = error;
-    }
+  it('propagates placeholder() errors from check.source as structured CliStructuredError (MIGRATION.UNFILLED_PLACEHOLDER)', async () => {
+    const thrown: unknown = await dataTransform('backfill-product-status', {
+      check: {
+        source: () => placeholder('backfill-product-status:check.source'),
+      },
+      run: () => makeRunPlan(),
+    }).catch((error: unknown) => error);
 
     expect(CliStructuredError.is(thrown)).toBe(true);
     expect(thrown).toMatchObject({
@@ -206,15 +201,10 @@ describe('dataTransform', () => {
     });
   });
 
-  it('propagates placeholder() errors from run as structured CliStructuredError (MIGRATION.UNFILLED_PLACEHOLDER)', () => {
-    let thrown: unknown;
-    try {
-      dataTransform('backfill-product-status', {
-        run: () => placeholder('backfill-product-status:run'),
-      });
-    } catch (error) {
-      thrown = error;
-    }
+  it('propagates placeholder() errors from run as structured CliStructuredError (MIGRATION.UNFILLED_PLACEHOLDER)', async () => {
+    const thrown: unknown = await dataTransform('backfill-product-status', {
+      run: () => placeholder('backfill-product-status:run'),
+    }).catch((error: unknown) => error);
 
     expect(CliStructuredError.is(thrown)).toBe(true);
     expect(thrown).toMatchObject({
@@ -225,8 +215,8 @@ describe('dataTransform', () => {
 });
 
 describe('data transform serialization', () => {
-  it('round-trips a data transform with check', () => {
-    const op = dataTransform('backfill-status', {
+  it('round-trips a data transform with check', async () => {
+    const op = await dataTransform('backfill-status', {
       check: { source: () => makeCheckPlan() },
       run: () => makeRunPlan(),
     });
@@ -243,11 +233,11 @@ describe('data transform serialization', () => {
     expect(restored.postcheck).toHaveLength(1);
     expect(restored.precheck[0]!.expect).toBe('exists');
     expect(restored.postcheck[0]!.expect).toBe('notExists');
-    expect(restored.precheck[0]!.source.command.kind).toBe('aggregate');
+    expect(restored.precheck[0]!.source.command.kind).toBe('rawAggregate');
   });
 
-  it('round-trips empty precheck/postcheck (no check)', () => {
-    const op = dataTransform('always-run', {
+  it('round-trips empty precheck/postcheck (no check)', async () => {
+    const op = await dataTransform('always-run', {
       run: () => makeRunPlan(),
     });
 
@@ -258,8 +248,8 @@ describe('data transform serialization', () => {
     expect(restored.postcheck).toHaveLength(0);
   });
 
-  it('round-trips check filter', () => {
-    const op = dataTransform('test', {
+  it('round-trips check filter', async () => {
+    const op = await dataTransform('test', {
       check: {
         source: () => makeCheckPlan(),
         filter: MongoFieldFilter.eq('migrated', false),
@@ -275,8 +265,8 @@ describe('data transform serialization', () => {
     expect(restored.precheck[0]!.expect).toBe('notExists');
   });
 
-  it('round-trips run as MongoQueryPlan array', () => {
-    const op = dataTransform('test', {
+  it('round-trips run as MongoQueryPlan array', async () => {
+    const op = await dataTransform('test', {
       run: () => makeRunPlan(),
     });
 
@@ -287,7 +277,7 @@ describe('data transform serialization', () => {
     expect(restored.run[0]!.command.kind).toBe('rawUpdateMany');
   });
 
-  it('round-trips mixed DDL and data transform operations', () => {
+  it('round-trips mixed DDL and data transform operations', async () => {
     const ddlOp = {
       id: 'collection.users.create',
       label: 'Create collection users',
@@ -296,7 +286,7 @@ describe('data transform serialization', () => {
       execute: [],
       postcheck: [],
     };
-    const dtOp = dataTransform('backfill', {
+    const dtOp = await dataTransform('backfill', {
       run: () => makeRunPlan(),
     });
 

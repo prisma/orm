@@ -86,12 +86,14 @@ export type MongoLoweredDraft =
       readonly collection: string;
       readonly filter: Record<string, unknown>;
       readonly update: Record<string, unknown> | ReadonlyArray<Record<string, unknown>>;
+      readonly upsert?: boolean;
     }
   | {
       readonly kind: 'rawUpdateMany';
       readonly collection: string;
       readonly filter: Record<string, unknown>;
       readonly update: Record<string, unknown> | ReadonlyArray<Record<string, unknown>>;
+      readonly upsert?: boolean;
       readonly bypassDocumentValidation: boolean;
     }
   | {

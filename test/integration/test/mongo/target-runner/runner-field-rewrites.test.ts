@@ -361,7 +361,7 @@ describe('MongoMigrationRunner - field rewrites', () => {
     'refuses a data transform under the same policy',
     async () => {
       await db.collection('posts').insertOne({ title: 'Crash' });
-      const backfill = dataTransform('backfill-status', {
+      const backfill = await dataTransform('backfill-status', {
         run: () => ({
           collection: 'posts',
           command: new RawUpdateManyCommand('posts', {}, { $set: { status: 'open' } }),

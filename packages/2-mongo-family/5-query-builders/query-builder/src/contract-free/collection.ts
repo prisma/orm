@@ -21,6 +21,7 @@ import {
 import type { MongoValue } from '@internal/mongo-value';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { createFieldAccessor, type FieldAccessor } from '../field-accessor';
+import { resolveFilter } from '../resolve-filter';
 import type { DocShape } from '../types';
 import { resolveUpdaterResult, type UpdaterResult } from '../update-ops';
 
@@ -53,8 +54,7 @@ export class AggregateChain<Shape extends DocShape> {
   }
 
   match(filterFn: (fields: FieldAccessor<Shape>) => MongoFilterExpr): AggregateChain<Shape> {
-    const f = createFieldAccessor<Shape>();
-    const filter = filterFn(f);
+    const filter = resolveFilter<Shape, Record<string, never>>('match', filterFn);
     return new AggregateChain<Shape>(this.#collection, [
       ...this.#stages,
       new MongoMatchStage(filter),
@@ -97,8 +97,7 @@ export class FilteredBuilder<Shape extends DocShape> {
   }
 
   match(filterFn: (fields: FieldAccessor<Shape>) => MongoFilterExpr): FilteredBuilder<Shape> {
-    const f = createFieldAccessor<Shape>();
-    const filter = filterFn(f);
+    const filter = resolveFilter<Shape, Record<string, never>>('match', filterFn);
     return new FilteredBuilder<Shape>(this.#collection, [...this.#filters, filter]);
   }
 
@@ -173,8 +172,7 @@ class CollectionBuilderImpl<Shape extends DocShape> implements CollectionBuilder
   }
 
   match(filterFn: (fields: FieldAccessor<Shape>) => MongoFilterExpr): FilteredBuilder<Shape> {
-    const f = createFieldAccessor<Shape>();
-    const filter = filterFn(f);
+    const filter = resolveFilter<Shape, Record<string, never>>('match', filterFn);
     return new FilteredBuilder<Shape>(this.#name, [filter]);
   }
 

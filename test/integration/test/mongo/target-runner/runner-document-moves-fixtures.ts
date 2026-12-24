@@ -15,7 +15,7 @@ export const GUEST_OR_MEMBER = { bsonType: 'object', anyOf: [GUEST_ONLY, closedS
 
 /** The move of `User`'s documents out of `users`, as the refusal of `--rename User:Member` gives it. */
 export const move = [
-  dataTransform('move User to members', {
+  await dataTransform('move User to members', {
     run: () =>
       rawAggregate('users', [USERS, { $merge: { into: 'members' } }], {
         bypassDocumentValidation: true,
@@ -29,17 +29,17 @@ export const move = [
  * run of its own `dataTransform`, and each `deleteDocuments` call. The filter placeholder of the
  * n-th call becomes `filters[n]`.
  */
-export function pastedOperations(
+export async function pastedOperations(
   route: string,
   filters: readonly Record<string, unknown>[],
-): readonly AnyMongoMigrationOperation[] {
+): Promise<readonly AnyMongoMigrationOperation[]> {
   const calls = [
     ...route.matchAll(/\n {2}(rawAggregate\([\s\S]*?\n {2}\]\)|deleteDocuments\(.*\))/g),
   ].map((match) => match[1] ?? '');
   if (calls.length !== filters.length) {
     throw new Error(`Expected ${filters.length} calls in the route, found ${calls.length}`);
   }
-  return calls.map((call, index) => {
+  const operations = calls.map((call, index) => {
     const pasted: {
       copy?: ReturnType<typeof rawAggregate>;
       delete?: ReturnType<typeof deleteDocuments>;
@@ -63,6 +63,7 @@ export function pastedOperations(
     if (pasted.delete === undefined) throw new Error(`Cannot evaluate ${call}`);
     return pasted.delete;
   });
+  return Promise.all(operations);
 }
 
 /** The database of a document-moves test file, with the helpers that plan from it and run against it. */

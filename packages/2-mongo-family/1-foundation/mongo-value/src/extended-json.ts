@@ -19,6 +19,8 @@ import {
   numberForm,
 } from './extended-json-form';
 import { type ExtendedJsonRefusal, refuse, resultOf } from './extended-json-refusal';
+import { MongoParamRef } from './param-ref';
+import { isMongoPreparedParamRef } from './prepared-param-ref';
 
 export interface ExtendedJsonWritten {
   /** The value in stored form: the one given when it needed no change. */
@@ -204,6 +206,16 @@ function writeObject(value: object, path: string, writing: Writing): unknown {
   if (value instanceof Date) return writeDate(value, path);
   if (value instanceof RegExp) return writeRegExp(value, path);
   if (value instanceof Uint8Array) return binaryForm(value, 0);
+  if (value instanceof MongoParamRef) {
+    return refuse(
+      path,
+      'a value that waits for the codec of its field (a MongoParamRef)',
+      'write the value as MongoDB stores it instead, such as new ObjectId("…") for an id',
+    );
+  }
+  if (isMongoPreparedParamRef(value)) {
+    return refuse(path, 'a placeholder of a prepared statement', 'write the value itself instead');
+  }
   if (Reflect.get(value, '_isBigNumber') === true) {
     return refuse(path, 'a BigNumber', 'write new Decimal128(value.toFixed()) instead');
   }

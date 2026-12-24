@@ -215,6 +215,7 @@ const RawUpdateOneJson = type({
   collection: 'string',
   filter: 'Record<string, unknown>',
   update: 'Record<string, unknown> | Record<string, unknown>[]',
+  'upsert?': 'boolean',
 });
 
 const RawUpdateManyJson = type({
@@ -223,6 +224,7 @@ const RawUpdateManyJson = type({
   collection: 'string',
   filter: 'Record<string, unknown>',
   update: 'Record<string, unknown> | Record<string, unknown>[]',
+  'upsert?': 'boolean',
   'bypassDocumentValidation?': 'boolean',
 });
 
@@ -269,6 +271,7 @@ const RawFindOneAndDeleteJson = type({
   'sort?': 'Record<string, 1 | -1>',
 });
 
+/** An `aggregate` of the typed query builder, which 8.0.1 stored as its syntax tree. This release stores a `rawAggregate`. */
 const TypedAggregateJson = type({
   '+': 'reject',
   kind: '"aggregate"',
@@ -711,16 +714,19 @@ export function deserializeDmlCommand(json: unknown): AnyMongoCommand {
     }
     case 'rawUpdateOne': {
       const data = validate(RawUpdateOneJson, json, 'rawUpdateOne command');
-      return new RawUpdateOneCommand(data.collection, data.filter, data.update);
-    }
-    case 'rawUpdateMany': {
-      const data = validate(RawUpdateManyJson, json, 'rawUpdateMany command');
-      return new RawUpdateManyCommand(
+      return new RawUpdateOneCommand(
         data.collection,
         data.filter,
         data.update,
-        ifDefined('bypassDocumentValidation', data.bypassDocumentValidation),
+        ifDefined('upsert', data.upsert),
       );
+    }
+    case 'rawUpdateMany': {
+      const data = validate(RawUpdateManyJson, json, 'rawUpdateMany command');
+      return new RawUpdateManyCommand(data.collection, data.filter, data.update, {
+        ...ifDefined('upsert', data.upsert),
+        ...ifDefined('bypassDocumentValidation', data.bypassDocumentValidation),
+      });
     }
     case 'rawDeleteOne': {
       const data = validate(RawDeleteOneJson, json, 'rawDeleteOne command');

@@ -185,7 +185,7 @@ describe('a plan that moves documents into a collection whose validator it then 
     });
     await db().collection('members').insertOne({ guest: 'Grace' });
     await initSignature(from);
-    const copy = dataTransform('move User to members', {
+    const copy = await dataTransform('move User to members', {
       run: () =>
         rawAggregate(
           'users',
@@ -253,7 +253,7 @@ describe('a plan that moves documents into a collection whose validator it then 
     });
     await db().collection('members').insertOne({ guest: 'Grace' });
     await initSignature(from);
-    const copy = dataTransform('move User to members', {
+    const copy = await dataTransform('move User to members', {
       run: () =>
         rawAggregate('users', [USERS, { $unset: ['extra'] }, { $merge: { into: 'members' } }], {
           bypassDocumentValidation: true,
@@ -344,7 +344,7 @@ describe('a plan that moves documents into a collection whose validator it then 
     await initSignature(from);
     const [create, ...rest] = await plannedOperations(from, to);
     if (create === undefined) throw new Error('Expected a plan');
-    const copy = dataTransform('move User to members', {
+    const copy = await dataTransform('move User to members', {
       run: () => rawAggregate('users', [USERS, { $merge: { into: 'members' } }]),
     });
     const result = await runOperations([create, copy, ...rest], from, to, { policy });
@@ -374,7 +374,7 @@ describe('a plan that moves documents into a collection whose validator it then 
     await db().collection('members').createIndex({ user: 1 }, { unique: true });
     const target = await db().collection('members').insertOne({ user: 'Linus' });
     await initSignature(from);
-    const copy = dataTransform('merge User into members', {
+    const copy = await dataTransform('merge User into members', {
       run: () =>
         rawAggregate('users', [
           USERS,

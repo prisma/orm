@@ -15,7 +15,7 @@ function isUpdatePipeline(
   return Array.isArray(update);
 }
 
-function lowerUpdate(
+export function structuralLowerUpdate(
   update: MongoUpdateSpec,
 ): Record<string, unknown> | ReadonlyArray<Record<string, unknown>> {
   return isUpdatePipeline(update) ? structuralLowerPipeline(update) : update;
@@ -37,7 +37,7 @@ export function structuralLowerCommand(command: AnyMongoCommand): MongoLoweredDr
         kind: 'updateOne',
         collection: command.collection,
         filter: structuralLowerFilter(command.filter),
-        update: lowerUpdate(command.update),
+        update: structuralLowerUpdate(command.update),
         upsert: command.upsert,
       };
     case 'updateMany':
@@ -45,7 +45,7 @@ export function structuralLowerCommand(command: AnyMongoCommand): MongoLoweredDr
         kind: 'updateMany',
         collection: command.collection,
         filter: structuralLowerFilter(command.filter),
-        update: lowerUpdate(command.update),
+        update: structuralLowerUpdate(command.update),
         upsert: command.upsert,
       };
     case 'deleteOne':
@@ -65,7 +65,7 @@ export function structuralLowerCommand(command: AnyMongoCommand): MongoLoweredDr
         kind: 'findOneAndUpdate',
         collection: command.collection,
         filter: structuralLowerFilter(command.filter),
-        update: lowerUpdate(command.update),
+        update: structuralLowerUpdate(command.update),
         upsert: command.upsert,
         sort: command.sort,
         returnDocument: command.returnDocument,
@@ -109,6 +109,7 @@ export function structuralLowerCommand(command: AnyMongoCommand): MongoLoweredDr
         collection: command.collection,
         filter: command.filter,
         update: command.update,
+        ...ifDefined('upsert', command.upsert),
       };
     case 'rawUpdateMany':
       return {
@@ -116,6 +117,7 @@ export function structuralLowerCommand(command: AnyMongoCommand): MongoLoweredDr
         collection: command.collection,
         filter: command.filter,
         update: command.update,
+        ...ifDefined('upsert', command.upsert),
         bypassDocumentValidation: command.bypassDocumentValidation ?? false,
       };
     case 'rawDeleteOne':

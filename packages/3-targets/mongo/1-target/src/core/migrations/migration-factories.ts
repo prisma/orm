@@ -124,24 +124,39 @@ function storedText(stored: unknown): string {
   return mongoshText(stored, { stored: true });
 }
 
+interface DataTransformOptions {
+  /**
+   * Optional opt-in routing identity. Presence opts the transform into
+   * invariant-aware routing; absence means it is path-dependent and
+   * not referenceable from refs.
+   */
+  invariantId?: string;
+  check?: {
+    source: () => MongoQueryPlan | Buildable;
+    filter?: MongoFilterExpr;
+    expect?: 'exists' | 'notExists';
+    description?: string;
+  };
+  run: () => MongoQueryPlan | Buildable;
+}
+
+/**
+ * An operation that changes documents. `run` returns the query that changes them, and `check` one that finds a document still to change. Each is a query of the query builder, or `rawAggregate(…)` or `rawUpdateMany(…)`. The result is a promise, which `operations` takes as it is. To change the operation, write `dataTransform(…).then((operation) => …)`.
+ */
 export function dataTransform(
   name: string,
-  options: {
-    /**
-     * Optional opt-in routing identity. Presence opts the transform into
-     * invariant-aware routing; absence means it is path-dependent and
-     * not referenceable from refs.
-     */
-    invariantId?: string;
-    check?: {
-      source: () => MongoQueryPlan | Buildable;
-      filter?: MongoFilterExpr;
-      expect?: 'exists' | 'notExists';
-      description?: string;
-    };
-    run: () => MongoQueryPlan | Buildable;
-  },
-): MongoDmlOperation {
+  options: DataTransformOptions,
+): Promise<MongoDmlOperation> {
+  const operation = buildDataTransform(name, options);
+  // Another operation can throw before anything awaits this one, and Node would then report two errors.
+  operation.catch(() => undefined);
+  return operation;
+}
+
+async function buildDataTransform(
+  name: string,
+  options: DataTransformOptions,
+): Promise<MongoDmlOperation> {
   let precheck: readonly MongoDmlCheck[] = [];
   let postcheck: readonly MongoDmlCheck[] = [];
 

@@ -67,6 +67,7 @@ import {
 import type { FindAndModifyEnabled, LeadingMatch, UpdateEnabled } from './markers';
 import { ormError } from './orm-errors';
 import { computePipelineResultShape } from './pipeline-result-shape';
+import { resolveFilter } from './resolve-filter';
 import type { ModelArrayField, NestedDocShape } from './resolve-path';
 import { modelDocumentResultShape } from './result-shape';
 import type {
@@ -184,8 +185,7 @@ export class PipelineChain<
   match(
     filterOrFn: MongoFilterExpr | ((fields: FieldAccessor<Shape, N>) => MongoFilterExpr),
   ): PipelineChain<TContract, Shape, L extends 'leading' ? U : 'update-cleared', F, L, N> {
-    const filter =
-      typeof filterOrFn === 'function' ? filterOrFn(createFieldAccessor<Shape, N>()) : filterOrFn;
+    const filter = resolveFilter<Shape, N>('match', filterOrFn);
     return this.#withStage<Shape, L extends 'leading' ? U : 'update-cleared', F, L, N>(
       new MongoMatchStage(filter),
     );

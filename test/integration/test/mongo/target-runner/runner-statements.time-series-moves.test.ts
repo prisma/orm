@@ -31,7 +31,7 @@ const to = contract(
   },
 );
 const filter = { at: { $exists: true } };
-const copy = dataTransform('move Measurement documents to measurements', {
+const copy = await dataTransform('move Measurement documents to measurements', {
   run: () =>
     rawAggregate('measurements', [
       { $unionWith: { coll: 'events', pipeline: [{ $match: filter }] } },
@@ -54,7 +54,7 @@ const WRITES_STOPPED =
 const STOPPED = `${WRITES_STOPPED} ${UNSURE('events')}`;
 const COPY_ENDED =
   'first check that it is no longer running: MongoDB keeps running an aggregate that ends in $out after the connection that sent it drops. In mongosh, connected to this database, db.getSiblingDB("admin").aggregate([{ $currentOp: { allUsers: true } }, { $match: { "command.$db": db.getName(), $expr: { $let: { vars: { last: { $arrayElemAt: [{ $objectToArray: { $last: "$command.pipeline" } }, 0] } }, in: { $and: [{ $in: ["$$last.k", [{ $literal: "$out" }, { $literal: "$merge" }]] }, { $in: ["measurements", ["$$last.v", "$$last.v.coll", "$$last.v.into", "$$last.v.into.coll"]] }] } } } } }]) lists the copy while it runs. Wait until it lists nothing, or end the copy with db.killOp(<the opid it lists>) and run the query again until it lists nothing: killOp only marks the copy to end, and it can run on for a moment.';
-const failing = dataTransform('an operation that fails', {
+const failing = await dataTransform('an operation that fails', {
   run: () => rawAggregate('events', [{ $nonsenseStage: 1 }]),
 });
 
@@ -311,8 +311,8 @@ describe('MongoMigrationPlanner and runner - a move into a time-series collectio
   );
 });
 
-describe('MongoMigrationPlanner and runner - a move into a time-series collection whose connection drops while the copy still runs', () => {
-  const slowCopy = dataTransform('move Measurement documents to measurements', {
+describe('MongoMigrationPlanner and runner - a move into a time-series collection whose connection drops while the copy still runs', async () => {
+  const slowCopy = await dataTransform('move Measurement documents to measurements', {
     run: () =>
       rawAggregate('measurements', [
         {
@@ -532,7 +532,7 @@ describe('MongoMigrationPlanner and runner - a move into a time-series collectio
   );
 });
 
-describe('MongoMigrationPlanner and runner - a move of two groups of models into one time-series collection', () => {
+describe('MongoMigrationPlanner and runner - a move of two groups of models into one time-series collection', async () => {
   const groupsFrom = contract(
     'from',
     {
@@ -556,7 +556,7 @@ describe('MongoMigrationPlanner and runner - a move of two groups of models into
   );
   const measurementFilter = { value: { $exists: true } };
   const sampleFilter = { probe: { $exists: true } };
-  const groupsCopy = dataTransform('move Measurement and Sample documents to measurements', {
+  const groupsCopy = await dataTransform('move Measurement and Sample documents to measurements', {
     run: () =>
       rawAggregate('measurements', [
         { $unionWith: { coll: 'events', pipeline: [{ $match: measurementFilter }] } },
@@ -632,13 +632,13 @@ describe('MongoMigrationPlanner and runner - a move of two groups of models into
   );
 });
 
-describe('MongoMigrationPlanner and runner - the copy of the time-series rename route', () => {
+describe('MongoMigrationPlanner and runner - the copy of the time-series rename route', async () => {
   const fromReadings = contract(
     'from',
     { Event: event, Measurement: { collection: 'readings', fields: ['_id', 'at'] } },
     { events: new MongoCollection({}), readings: new MongoCollection({}) },
   );
-  const renameCopy = dataTransform('copy readings to measurements', {
+  const renameCopy = await dataTransform('copy readings to measurements', {
     run: () => rawAggregate('measurements', [{ $unionWith: 'readings' }, { $out: 'measurements' }]),
   });
 
@@ -807,7 +807,7 @@ describe('MongoMigrationRunner - a move into a time-series collection with anoth
       const { from: fromContract, to: toContract } = await setUp(source, target);
 
       const result = await live.runOperations(
-        moveBy(moveFilter, target),
+        await moveBy(moveFilter, target),
         fromContract,
         toContract,
         {

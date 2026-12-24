@@ -8,12 +8,17 @@ import {
 } from '@internal/mongo-query-ast/control';
 import {
   AggregateCommand,
-  MongoAddFieldsStage,
+  type AnyMongoCommand,
+  FindOneAndDeleteCommand,
   MongoAggFieldRef,
   MongoAggLiteral,
+  MongoAndExpr,
   MongoBucketStage,
+  MongoExprFilter,
   MongoGeoNearStage,
+  MongoLimitStage,
   MongoMatchStage,
+  MongoNotExpr,
   type MongoPipelineStage,
   MongoProjectStage,
   RawFindOneAndUpdateCommand,
@@ -22,7 +27,7 @@ import {
   RawUpdateManyCommand,
   UpdateManyCommand,
 } from '@internal/mongo-query-ast/execution';
-import type { Document } from '@internal/mongo-value';
+import { type Document, MongoParamRef, MongoPreparedParamRef } from '@internal/mongo-value';
 import { BSONRegExp, Decimal128, Double, Long, ObjectId } from 'bson';
 import { describe, expect, it } from 'vitest';
 import {
@@ -73,8 +78,16 @@ function readBack(operation: AnyMongoMigrationOperation): AnyMongoMigrationOpera
   return deserializeMongoOp(written(operation));
 }
 
+/** What `build` returns, or a rejection for what it throws: `dataTransform` returns a promise, and the other factories throw. */
+async function built<T>(build: () => T | Promise<T>): Promise<T> {
+  return build();
+}
+
 const operations: ReadonlyArray<
-  readonly [factory: string, build: (filter: Document) => AnyMongoMigrationOperation]
+  readonly [
+    factory: string,
+    build: (filter: Document) => AnyMongoMigrationOperation | Promise<AnyMongoMigrationOperation>,
+  ]
 > = [
   ['renameField', (where) => renameField(collection, 'a', 'b', { filter: where })],
   ['unsetField', (where) => unsetField(collection, 'a', { filter: where })],
@@ -132,8 +145,8 @@ const operations: ReadonlyArray<
 ];
 
 describe('the documents an operation factory is given', () => {
-  it.each(operations)('%s stores them as Extended JSON, and says so', (_factory, build) => {
-    const operation = written(build(filter));
+  it.each(operations)('%s stores them as Extended JSON, and says so', async (_factory, build) => {
+    const operation = written(await build(filter));
     expect(operation['valueFormat']).toBe('extendedJson');
     expect(Object.keys(operation).slice(0, 4)).toEqual([
       'id',
@@ -144,39 +157,45 @@ describe('the documents an operation factory is given', () => {
     expect(JSON.stringify(operation)).toContain(JSON.stringify(storedFilter).slice(1, -1));
   });
 
-  it.each(operations)('%s has the hash of what ops.json holds', (_factory, build) => {
-    const operation = build(filter);
+  it.each(operations)('%s has the hash of what ops.json holds', async (_factory, build) => {
+    const operation = await build(filter);
     const meta = { from: null, to: 'to', providedInvariants: [], createdAt: '' };
     expect(computeMigrationHash(meta, [operation])).toBe(
       computeMigrationHash(meta, JSON.parse(serializeMongoOps([operation]))),
     );
   });
 
-  it.each(operations)('%s reads back with their BSON values and no marker', (_factory, build) => {
-    const read = readBack(build(filter));
-    expect(read).not.toHaveProperty('valueFormat');
-    expect(encodeBsonValues(read)).toEqual(build(filter));
-    // An id is text made from the stored form.
-    expect(JSON.stringify({ ...read, id: '', name: '' })).not.toContain('$oid');
+  it.each(operations)(
+    '%s reads back with their BSON values and no marker',
+    async (_factory, build) => {
+      const read = readBack(await build(filter));
+      expect(read).not.toHaveProperty('valueFormat');
+      expect(encodeBsonValues(read)).toEqual(await build(filter));
+      // An id is text made from the stored form.
+      expect(JSON.stringify({ ...read, id: '', name: '' })).not.toContain('$oid');
+    },
+  );
+
+  it.each(operations)('%s without such a value has no marker', async (_factory, build) => {
+    expect(await build({ type: 'bug' })).not.toHaveProperty('valueFormat');
   });
 
-  it.each(operations)('%s without such a value has no marker', (_factory, build) => {
-    expect(build({ type: 'bug' })).not.toHaveProperty('valueFormat');
-  });
-
-  it.each(operations)('%s refuses undefined, naming the call and the path', (factory, build) => {
-    expect(() => build({ a: { _id: undefined } })).toThrow(
-      expect.objectContaining({
-        code: 'MIGRATION.INVALID_OPERATION_ENTRY',
-        message: expect.stringMatching(
-          factory === 'dataTransform'
-            ? /^At precheck\[0\]\.source\.command\.pipeline\.0\.\$match\.a\._id, operation "data_transform\.t" holds undefined\.$/
-            : new RegExp(`^At .*\\ba\\._id, ${factory} of collection events holds undefined\\.$`),
-        ),
-        fix: 'In migration.ts, write the value that is missing, since without it the operation would mean something else. Then run the file again.',
-      }),
-    );
-  });
+  it.each(operations)(
+    '%s refuses undefined, naming the call and the path',
+    async (factory, build) => {
+      await expect(built(() => build({ a: { _id: undefined } }))).rejects.toThrow(
+        expect.objectContaining({
+          code: 'MIGRATION.INVALID_OPERATION_ENTRY',
+          message: expect.stringMatching(
+            factory === 'dataTransform'
+              ? /^At precheck\[0\]\.source\.command\.pipeline\.0\.\$match\.a\._id, operation "data_transform\.t" holds undefined\.$/
+              : new RegExp(`^At .*\\ba\\._id, ${factory} of collection events holds undefined\\.$`),
+          ),
+          fix: 'In migration.ts, write the value that is missing, since without it the operation would mean something else. Then run the file again.',
+        }),
+      );
+    },
+  );
 
   it.each<readonly [name: string, build: () => unknown]>([
     [
@@ -204,8 +223,8 @@ describe('the documents an operation factory is given', () => {
       () => fillField({ collection, field: 'a', value: 0, filter: undefined } as never),
     ],
     ['the value of a fill', () => fillField({ collection, field: 'a', value: undefined as never })],
-  ])('refuses undefined in place of %s', (_name, build) => {
-    expect(build).toThrow(/ holds undefined\.$/);
+  ])('refuses undefined in place of %s', async (_name, build) => {
+    await expect(built(build)).rejects.toThrow(/ holds undefined\.$/);
   });
 
   it.each<readonly [name: string, build: (filter: never) => unknown]>([
@@ -215,11 +234,13 @@ describe('the documents an operation factory is given', () => {
       'a raw command',
       (given) => dataTransform('t', { run: () => rawUpdateMany(collection, given, {}) }),
     ],
-  ])('refuses a filter that is not a document, given to %s', (_name, build) => {
+  ])('refuses a filter that is not a document, given to %s', async (_name, build) => {
     for (const given of [null, [], at]) {
-      expect(() => build(given as never)).toThrow(/filter, .* holds .* is not a document\.$/);
+      await expect(built(() => build(given as never))).rejects.toThrow(
+        /filter, .* holds .* is not a document\.$/,
+      );
     }
-    expect(() => build(undefined as never)).toThrow(
+    await expect(built(() => build(undefined as never))).rejects.toThrow(
       expect.objectContaining({
         fix: expect.stringContaining('If you mean every document, leave the filter'),
       }),
@@ -236,8 +257,8 @@ describe('the documents an operation factory is given', () => {
     );
   });
 
-  it.each(operations)('%s refuses Extended JSON written by hand', (_factory, build) => {
-    expect(() => build({ ref: { $oid: '64b000000000000000000001' } })).toThrow(
+  it.each(operations)('%s refuses Extended JSON written by hand', async (_factory, build) => {
+    await expect(built(() => build({ ref: { $oid: '64b000000000000000000001' } }))).rejects.toThrow(
       expect.objectContaining({
         message: expect.stringContaining('holds a document with the key "$oid"'),
         fix: expect.stringContaining('write new ObjectId("…") instead'),
@@ -304,7 +325,7 @@ describe('encodeBsonValues', () => {
     meta: rawMeta,
   });
 
-  it('stores the documents of every raw command and of a typed aggregate', () => {
+  it('stores the documents of every raw command, and a typed aggregate as a raw one', () => {
     const operation = encodeBsonValues({
       id: 'x',
       label: 'x',
@@ -343,7 +364,9 @@ describe('encodeBsonValues', () => {
         valueFormat: 'extendedJson',
         precheck: [
           {
-            source: { command: { pipeline: [{ filter: { value: date } }] } },
+            source: {
+              command: { kind: 'rawAggregate', pipeline: [{ $match: { at: { $eq: date } } }] },
+            },
             filter: { value: date },
           },
         ],
@@ -392,95 +415,116 @@ describe('encodeBsonValues', () => {
     );
   });
 
-  it.each<readonly [stage: string, stages: readonly MongoPipelineStage[], path: string]>([
-    [
-      'the boundaries of a bucket',
-      [
-        new MongoBucketStage({
-          groupBy: MongoAggFieldRef.of('at'),
-          boundaries: [new Date(0), new Date(1)],
+  it('stores a BSON value anywhere in a typed query', async () => {
+    const stages: readonly MongoPipelineStage[] = [
+      new MongoGeoNearStage({
+        near: { type: 'Point', coordinates: [new Double(1), 2] },
+        distanceField: 'distance',
+      }),
+      new MongoProjectStage(
+        Object.fromEntries([['__proto__', MongoAggLiteral.of(new Long(5) as never)]]),
+      ),
+      new MongoBucketStage({ groupBy: MongoAggFieldRef.of('at'), boundaries: [new Date(0), at] }),
+    ];
+    const operation = await dataTransform('t', {
+      check: {
+        source: () => ({
+          collection,
+          command: new AggregateCommand(collection, stages),
+          meta: rawMeta,
         }),
-      ],
-      'pipeline[0].boundaries[0]',
+      },
+      run: () => ({
+        collection,
+        command: new UpdateManyCommand(collection, MongoFieldFilter.of('at', '$lt', at as never), {
+          $set: { ref: ref as never },
+        }),
+        meta: rawMeta,
+      }),
+    });
+    const [stored] = JSON.parse(serializeMongoOps([operation]));
+    expect(stored.valueFormat).toBe('extendedJson');
+    expect(JSON.stringify(stored.precheck[0].source.command)).toBe(
+      '{"kind":"rawAggregate","collection":"events","pipeline":[' +
+        '{"$geoNear":{"near":{"type":"Point","coordinates":[{"$numberDouble":"1.0"},2]},"distanceField":"distance"}},' +
+        '{"$project":{"__proto__":{"$numberLong":"5"}}},' +
+        '{"$bucket":{"groupBy":"$at","boundaries":[{"$date":"1970-01-01T00:00:00Z"},{"$date":"2020-01-01T00:00:00Z"}]}}]}',
+    );
+    expect(stored.run[0].command).toEqual({
+      kind: 'rawUpdateMany',
+      collection,
+      filter: { at: { $lt: { $date: '2020-01-01T00:00:00Z' } } },
+      update: { $set: { ref: { $oid: '64b000000000000000000001' } } },
+    });
+  });
+
+  it.each<readonly [name: string, command: AnyMongoCommand, at: string, holds: string]>([
+    [
+      'in a filter',
+      new UpdateManyCommand(collection, MongoFieldFilter.eq('ref', new MongoParamRef('x')), {}),
+      'run[0].command.filter.ref.$eq',
+      'a value that waits for the codec of its field (a MongoParamRef)',
     ],
     [
-      'the boundaries of a bucket, written as Extended JSON by hand,',
-      [
-        new MongoBucketStage({
-          groupBy: MongoAggFieldRef.of('at'),
-          boundaries: [{ $date: '2020-01-01T00:00:00Z' }, 1],
-        }),
-      ],
-      'pipeline[0].boundaries[0]',
+      'in a stage',
+      new AggregateCommand(collection, [
+        new MongoLimitStage(new MongoPreparedParamRef('take', 'mongo/int32@1', false)),
+      ]),
+      'run[0].command.pipeline.0.$limit',
+      'a placeholder of a prepared statement',
     ],
     [
-      'the point of a geoNear',
-      [
-        new MongoGeoNearStage({
-          near: { type: 'Point', coordinates: [new Double(1), 2] },
-          distanceField: 'distance',
-        }),
-      ],
-      'pipeline[0].near.coordinates[0]',
+      'outside a document',
+      new FindOneAndDeleteCommand(collection, MongoFieldFilter.eq('a', 1), {
+        a: new MongoParamRef(1) as never,
+      }),
+      'run[0].command.sort.a',
+      'a value JSON cannot hold, or Extended JSON, outside the documents of the operation',
     ],
+  ])('refuses a value %s that has no stored form yet', async (_name, command, place, holds) => {
+    const run = () => ({ collection, command, meta: rawMeta });
+    await expect(dataTransform('t', { run })).rejects.toThrow(
+      expect.objectContaining({
+        code: 'MIGRATION.INVALID_OPERATION_ENTRY',
+        message: `At ${place}, operation "data_transform.t" holds ${holds}.`,
+      }),
+    );
+  });
+
+  it.each<readonly [name: string, filter: unknown, at: string]>([
+    ['an object of fields and values', { state: 'open' }, 'precheck[0].filter'],
     [
-      'a field added without an expression',
-      [new MongoAddFieldsStage({ a: new Date(0) } as never)],
-      'pipeline[0].fields.a',
+      'an aggregation expression',
+      MongoAndExpr.of([
+        MongoFieldFilter.eq('a', 1),
+        new MongoNotExpr(MongoExprFilter.of(MongoAggFieldRef.of('a'))),
+      ]),
+      'precheck[0].filter.exprs[1].expr',
     ],
   ])(
-    'refuses a BSON value in %s of a typed query, where it is not stored',
-    (_name, stages, path) => {
-      const source = () => ({
-        collection,
-        command: new AggregateCommand(collection, stages),
-        meta: rawMeta,
-      });
-      expect(() =>
-        dataTransform('t', { check: { source }, run: () => rawUpdateMany(collection, {}, {}) }),
-      ).toThrow(
+    'refuses %s as the filter of a check, which db migrate could not read',
+    async (_name, given, place) => {
+      const source = () => rawAggregate(collection, []);
+      await expect(
+        dataTransform('t', { check: { source, filter: given as never }, run: source }),
+      ).rejects.toThrow(
         expect.objectContaining({
-          code: 'MIGRATION.INVALID_OPERATION_ENTRY',
-          message: expect.stringContaining(`At precheck[0].source.command.${path}, `),
-          fix: expect.stringContaining('rawAggregate'),
+          message: `At ${place}, operation "data_transform.t" holds a filter that a check cannot evaluate.`,
+          fix: expect.stringContaining("the $match of the check's query"),
         }),
       );
     },
   );
 
-  it('keeps a key named __proto__ of a stage it converts a literal in', () => {
-    const projection = Object.fromEntries([
-      ['__proto__', MongoAggLiteral.of(new Long(5) as never)],
+  it('leaves the syntax tree of a query read from a file of 8.0.1 as it is', () => {
+    const made = deleteDocuments({ collection, filter: { a: 1 } });
+    const command = new AggregateCommand(collection, [
+      new MongoMatchStage(MongoFieldFilter.eq('a', 1)),
     ]);
-    const source = () => ({
-      collection,
-      command: new AggregateCommand(collection, [new MongoProjectStage(projection)]),
-      meta: rawMeta,
-    });
-    const operation = dataTransform('t', {
-      check: { source },
-      run: () => rawUpdateMany(collection, {}, {}),
-    });
-    expect(JSON.stringify(operation.precheck)).toContain(
-      '"projection":{"__proto__":{"kind":"literal","value":{"$numberLong":"5"}}}',
+    const stored = JSON.parse(
+      JSON.stringify({ ...made, run: [{ collection, command, meta: rawMeta }] }),
     );
-  });
-
-  it('refuses a BSON value in a typed update, and names the raw command to use', () => {
-    const command = new UpdateManyCommand(
-      collection,
-      MongoFieldFilter.of('at', '$lt', at as never),
-      {
-        $set: { done: true },
-      } as never,
-    );
-    const run = () => ({ collection, command, meta: rawMeta });
-    expect(() => dataTransform('t', { run })).toThrow(
-      expect.objectContaining({
-        message: expect.stringMatching(/^At run\[0\]\.command\.filter\.value, /),
-        fix: expect.stringContaining('rawUpdateMany(…) or rawAggregate(…)'),
-      }),
-    );
+    expect(encodeBsonValues(stored)).toEqual(stored);
   });
 
   it('takes an operation or a query plan that is an instance of a class, whose members JSON keeps', () => {
@@ -550,12 +594,12 @@ describe('encodeBsonValues', () => {
   });
 });
 
-describe('the result shape of a query', () => {
+describe('the result shape of a query', async () => {
   const shaped = {
     ...rawAggregate(collection, [{ $match: { a: 1 } }]),
     resultShape: { kind: 'unknown' as const },
   };
-  const made = dataTransform('t', { check: { source: () => shaped }, run: () => shaped });
+  const made = await dataTransform('t', { check: { source: () => shaped }, run: () => shaped });
 
   it('is not stored by dataTransform', () => {
     expect(serializeMongoOps([made])).not.toContain('resultShape');

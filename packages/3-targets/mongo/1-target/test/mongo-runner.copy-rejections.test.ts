@@ -1,4 +1,8 @@
-import { MongoFieldFilter } from '@internal/mongo-query-ast/execution';
+import {
+  AggregateCommand,
+  MongoFieldFilter,
+  MongoMergeStage,
+} from '@internal/mongo-query-ast/execution';
 import { ObjectId } from 'bson';
 import { MongoServerError } from 'mongodb';
 import { describe, expect, it } from 'vitest';
@@ -34,7 +38,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
     harness.driver.failAggregateWith(rejected());
 
     const result = await execute(harness, [
-      dataTransform('move User to members', {
+      await dataTransform('move User to members', {
         run: () =>
           rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'members' } }]),
       }),
@@ -59,7 +63,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
     harness.driver.failAggregateWith(rejected());
 
     const result = await execute(harness, [
-      dataTransform('move User to members', {
+      await dataTransform('move User to members', {
         run: () =>
           rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'members' } }]),
       }),
@@ -71,8 +75,29 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
     );
   });
 
-  describe('when a later validator update does not check the documents, says to make it check them and the copy skip validation, or make the copy fit', () => {
-    const copy = dataTransform('move User to members', {
+  it('says to write a copy of the query builder, which has no such option, with rawAggregate', async () => {
+    const harness = makeHarness();
+    harness.driver.failAggregateWith(rejected());
+    const command = new AggregateCommand('users', [new MongoMergeStage({ into: 'members' })]);
+
+    const result = await execute(harness, [
+      await dataTransform('move User to members', {
+        run: () => ({
+          collection: 'users',
+          command,
+          meta: { target: 'mongo', storageHash: 'test', lane: 'mongo-query' },
+        }),
+      }),
+      setValidation('members', { bsonType: 'object' }, { checkDocuments: true }),
+    ]);
+
+    expect(failureFields(result.assertNotOk()).why).toContain(
+      "in the migration's migration.ts, write the copy with rawAggregate(collection, pipeline, { bypassDocumentValidation: true }), so that update checks the moved documents.",
+    );
+  });
+
+  describe('when a later validator update does not check the documents, says to make it check them and the copy skip validation, or make the copy fit', async () => {
+    const copy = await dataTransform('move User to members', {
       run: () =>
         rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'members' } }]),
     });
@@ -141,7 +166,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
       harness.driver.failAggregateWith(rejected());
 
       const result = await execute(harness, [
-        dataTransform('move User to members', {
+        await dataTransform('move User to members', {
           run: () =>
             rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'members' } }]),
         }),
@@ -159,7 +184,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
     harness.driver.failAggregateWith(rejected());
 
     const result = await execute(harness, [
-      dataTransform('move User to members', {
+      await dataTransform('move User to members', {
         run: () =>
           rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'members' } }]),
       }),
@@ -176,7 +201,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
     harness.driver.failAggregateWith(rejected());
 
     const result = await execute(harness, [
-      dataTransform('move User to members', {
+      await dataTransform('move User to members', {
         run: () =>
           rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'members' } }]),
       }),
@@ -203,7 +228,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
     );
 
     const result = await execute(harness, [
-      dataTransform('move User to members', {
+      await dataTransform('move User to members', {
         run: () =>
           rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'members' } }]),
       }),
@@ -238,7 +263,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
       failWithId(harness);
 
       const result = await execute(harness, [
-        dataTransform('move User to members', {
+        await dataTransform('move User to members', {
           run: () =>
             rawAggregate('users', [
               { $match: { kind: 'user' } },
@@ -264,7 +289,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
       failWithId(harness);
 
       const result = await execute(harness, [
-        dataTransform('move User to members', {
+        await dataTransform('move User to members', {
           run: () => rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: merge }]),
         }),
       ]);
@@ -284,7 +309,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
       failWithId(harness);
 
       const result = await execute(harness, [
-        dataTransform('move User to members', {
+        await dataTransform('move User to members', {
           run: () => rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: merge }]),
         }),
       ]);
@@ -299,7 +324,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
       failWithId(harness);
 
       const result = await execute(harness, [
-        dataTransform('move User to members', {
+        await dataTransform('move User to members', {
           run: () =>
             rawAggregate('users', [
               { $match: { kind: 'user' } },
@@ -321,7 +346,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
     harness.driver.failAggregateWith(rejected());
 
     const result = await execute(harness, [
-      dataTransform('move User to members', {
+      await dataTransform('move User to members', {
         run: () =>
           rawAggregate('users', [
             { $match: { kind: 'user' } },
@@ -344,7 +369,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
     harness.driver.failAggregateWith(rejected());
 
     const result = await execute(harness, [
-      dataTransform('rebuild members', {
+      await dataTransform('rebuild members', {
         run: () => rawAggregate('users', [{ $match: { kind: 'user' } }, { $out: 'members' }]),
       }),
     ]);
@@ -370,7 +395,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
     );
 
     const result = await execute(harness, [
-      dataTransform('move User to members', {
+      await dataTransform('move User to members', {
         run: () =>
           rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'members' } }]),
       }),
@@ -400,7 +425,7 @@ describe("MongoMigrationRunner, a copy that fails in the Prisma contract space's
     const result = await executeFromMigrationDirectory(
       harness,
       [
-        dataTransform('move the ledger', {
+        await dataTransform('move the ledger', {
           run: () =>
             rawAggregate('_prisma_migrations', [
               { $match: { type: 'ledger' } },
@@ -415,7 +440,7 @@ describe("MongoMigrationRunner, a copy that fails in the Prisma contract space's
   });
 });
 
-describe("MongoMigrationRunner, a copy that fails in an extension's migration", () => {
+describe("MongoMigrationRunner, a copy that fails in an extension's migration", async () => {
   const fail = (extra: Record<string, unknown>) =>
     new MongoServerError({
       ok: 0,
@@ -424,7 +449,7 @@ describe("MongoMigrationRunner, a copy that fails in an extension's migration", 
       errmsg: 'PlanExecutor error during aggregation :: caused by :: Document failed validation',
       ...extra,
     });
-  const copy = dataTransform('move User to members', {
+  const copy = await dataTransform('move User to members', {
     run: () =>
       rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'members' } }]),
   });

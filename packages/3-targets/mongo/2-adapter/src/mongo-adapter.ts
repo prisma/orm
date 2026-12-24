@@ -166,13 +166,13 @@ class MongoAdapterImpl implements MongoAdapter {
       case 'rawInsertMany':
         return new InsertManyWireCommand(draft.collection, draft.documents);
       case 'rawUpdateOne':
-        return new UpdateOneWireCommand(draft.collection, draft.filter, draft.update);
+        return new UpdateOneWireCommand(draft.collection, draft.filter, draft.update, draft.upsert);
       case 'rawUpdateMany':
         return new UpdateManyWireCommand(
           draft.collection,
           draft.filter,
           draft.update,
-          false,
+          draft.upsert,
           draft.bypassDocumentValidation,
         );
       case 'rawDeleteOne':

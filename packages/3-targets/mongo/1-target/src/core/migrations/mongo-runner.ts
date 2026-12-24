@@ -132,6 +132,9 @@ import {
   storedKeyPath,
 } from './stored-key-path';
 
+/** The `lane` in the `meta` of a query the query builder made. */
+const QUERY_BUILDER_LANE = 'mongo-query';
+
 const READ_ONLY_CHECK_COMMAND_KINDS: ReadonlySet<string> = new Set(['aggregate', 'rawAggregate']);
 
 const WRITING_STAGES: readonly string[] = ['$out', '$merge'];
@@ -1788,6 +1791,7 @@ function copyRejectedWhy(
   },
   later: LaterValidator,
   source: OperationSource,
+  builtWithQueryBuilder: boolean,
 ): string {
   const name =
     target.database === undefined ? target.collection : `${target.database}.${target.collection}`;
@@ -1795,7 +1799,7 @@ function copyRejectedWhy(
     target.stage === '$merge'
       ? `Documents the copy wrote before the error stay in collection ${name}, and the copy runs again on a re-run.`
       : `Collection ${name} is as it was: an $out stage replaces it only when the whole pipeline succeeds.`;
-  const bypass = `in the migration's migration.ts, add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call`;
+  const bypass = `in the migration's migration.ts, ${builtWithQueryBuilder ? 'write the copy with rawAggregate(collection, pipeline, { bypassDocumentValidation: true })' : "add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call"}`;
   const node = 'run that migration.ts with node; then run the command again';
   const pipeline = `change the pipeline in the migration's migration.ts so the documents it writes fit the validator; then ${node}`;
   const renamed = (collection: string) =>
@@ -1888,6 +1892,7 @@ function rewriteFailure(
             },
             laterValidator(target, position.plan.slice(position.operationIndex + 1)),
             position.source,
+            plan.meta.lane === QUERY_BUILDER_LANE,
           ),
           meta: {
             operationId: op.id,

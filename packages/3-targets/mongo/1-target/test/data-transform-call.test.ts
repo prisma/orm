@@ -90,9 +90,9 @@ describe('DataTransformCall', () => {
     expect(settled.map((entry) => entry.status)).toEqual(['rejected', 'fulfilled']);
   });
 
-  it('is what the filled migration.ts writes, once the update is filled in', () => {
+  it('is what the filled migration.ts writes, once the update is filled in', async () => {
     const update = [{ $set: { age: { $toInt: '$age' } } }];
-    const op = dataTransform('User.age', {
+    const op = await dataTransform('User.age', {
       check: { source: () => rawAggregate('users', [{ $match: AGE_NOT_INT }, { $limit: 1 }]) },
       run: () => rawUpdateMany('users', AGE_NOT_INT, update, { bypassDocumentValidation: true }),
     });

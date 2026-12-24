@@ -346,12 +346,12 @@ describe('MongoMigrationRunner, every kind of rewrite on an empty collection', (
         [
           castField({ collection: 'users', field: 'visits', from: ['int'], to: 'long' }),
           castField({ collection: 'users', field: 'code', from: ['string'], to: 'int' }),
-          scaffold(
+          await scaffold(
             'User.score',
             { $expr: { $not: { $in: [{ $type: '$score' }, ['missing', 'null', 'int']] } } },
             { $set: { score: { $toInt: '$score' } } },
           ),
-          scaffold(
+          await scaffold(
             'User.plan',
             { $expr: { $in: [{ $type: '$plan' }, ['missing', 'null']] } },
             { $set: { plan: 'free' } },
@@ -410,7 +410,7 @@ describe('MongoMigrationRunner, a data transform whose update leaves documents i
 
       const result = await run(
         [
-          scaffold('User.age', notInt, {
+          await scaffold('User.age', notInt, {
             $set: { age: { $convert: { input: '$age', to: 'int', onError: '$age' } } },
           }),
         ],

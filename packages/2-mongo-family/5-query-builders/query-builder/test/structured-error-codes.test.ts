@@ -1,7 +1,8 @@
-import { InsertOneCommand } from '@internal/mongo-query-ast/execution';
+import { InsertOneCommand, MongoFieldFilter } from '@internal/mongo-query-ast/execution';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { describe, expect, it } from 'vitest';
 import type { PipelineChain } from '../src/builder';
+import { collection } from '../src/contract-free/collection';
 import { mongoQuery } from '../src/query';
 import type { ModelToDocShape } from '../src/types';
 import { contextOf } from './fixtures/test-context';
@@ -75,5 +76,65 @@ describe('structured error codes', () => {
     expect(codeOf(() => p.rawCommand(new InsertOneCommand('orders', { status: 'new' })))).toBe(
       'CONTRACT.VALIDATION_FAILED',
     );
+  });
+});
+
+/** A migration file runs without a type check, so an object of fields and values reaches `match`. */
+describe('a filter that is not a filter expression', () => {
+  const contractFree = () => collection('orders');
+  const refusal = (method: string, given: string, callback: string) =>
+    expect.objectContaining({
+      code: 'ORM.ARGUMENT_INVALID',
+      message: `${method}() takes a callback that returns a filter, not ${given}. Write ${callback}.`,
+    });
+
+  it.each<readonly [name: string, match: (filter: never) => unknown]>([
+    ['a collection', (filter) => orders().match(filter)],
+    [
+      'a filtered collection',
+      (filter) =>
+        orders()
+          .match((f) => f.status.eq('new'))
+          .match(filter),
+    ],
+    ['a pipeline', (filter) => orders().limit(1).match(filter)],
+    ['a contract-free collection', (filter) => contractFree().match(filter)],
+    [
+      'a contract-free filter',
+      (filter) =>
+        contractFree()
+          .match(() => MongoFieldFilter.eq('a', 1))
+          .match(filter),
+    ],
+    ['a contract-free aggregate', (filter) => contractFree().aggregate().match(filter)],
+  ])('is refused by match() of %s, with the callback to write', (_name, match) => {
+    expect(() => match({ status: 'open' } as never)).toThrow(
+      refusal('match', 'an object of fields and values', '(f) => f.status.eq("open")'),
+    );
+  });
+
+  it.each<readonly [given: unknown, kind: string, callback: string]>([
+    [
+      { status: 'open', tries: 3 },
+      'an object of fields and values',
+      '(f) => f.status.eq("open").and(f.tries.eq(3))',
+    ],
+    [
+      { status: { $in: ['open'] } },
+      'an object of fields and values',
+      '(f) => f.status.eq("active")',
+    ],
+    [{ 'home.city': 'x' }, 'an object of fields and values', '(f) => f.status.eq("active")'],
+    [{}, 'an object of fields and values', '(f) => f.status.eq("active")'],
+    [undefined, 'undefined', '(f) => f.status.eq("active")'],
+    [() => ({ status: 'open' }), 'an object of fields and values', '(f) => f.status.eq("open")'],
+  ])('shows the callback for %j', (given, kind, callback) => {
+    expect(() => orders().match(given as never)).toThrow(refusal('match', kind, callback));
+  });
+
+  it('is refused by upsertOne()', () => {
+    expect(() =>
+      orders().upsertOne((() => ({ status: 'open' })) as never, (f) => [f.amount.set(1)]),
+    ).toThrow(refusal('upsertOne', 'an object of fields and values', '(f) => f.status.eq("open")'));
   });
 });
