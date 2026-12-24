@@ -1,0 +1,168 @@
+{
+  "formatVersion": 1,
+  "target": "mongo",
+  "targetFamily": "mongo",
+  "roots": {
+    "Employee": {
+      "namespace": "unbound",
+      "model": "Employee"
+    },
+    "Page": {
+      "namespace": "unbound",
+      "model": "Page"
+    }
+  },
+  "domain": {
+    "namespaces": {
+      "unbound": {
+        "models": {
+          "Employee": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false
+              },
+              "bossId": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": true
+              }
+            },
+            "relations": {
+              "boss": {
+                "to": {
+                  "namespace": "unbound",
+                  "model": "Employee"
+                },
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": ["bossId"],
+                  "targetFields": ["id"]
+                }
+              },
+              "reports": {
+                "to": {
+                  "namespace": "unbound",
+                  "model": "Employee"
+                },
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": ["id"],
+                  "targetFields": ["bossId"]
+                }
+              }
+            },
+            "storage": {
+              "collection": "Employee",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "bossId": {
+                  "field": "bossId"
+                }
+              }
+            }
+          },
+          "Page": {
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": false
+              },
+              "previousId": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mongo/objectId@1"
+                },
+                "nullable": true
+              }
+            },
+            "relations": {
+              "previous": {
+                "to": {
+                  "namespace": "unbound",
+                  "model": "Page"
+                },
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": ["previousId"],
+                  "targetFields": ["id"]
+                }
+              },
+              "next": {
+                "to": {
+                  "namespace": "unbound",
+                  "model": "Page"
+                },
+                "cardinality": "1:1",
+                "nullable": true,
+                "on": {
+                  "localFields": ["id"],
+                  "targetFields": ["previousId"]
+                }
+              }
+            },
+            "storage": {
+              "collection": "Page",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "previousId": {
+                  "field": "previousId"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "requiredCapabilities": [],
+  "extensions": {},
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
+  "meta": {},
+  "storage": {
+    "storageHash": "67195df111ec2f10492cb50462068c373d3d735425226b76607923884313d0ca",
+    "namespaces": {
+      "unbound": {
+        "id": "unbound",
+        "kind": "mongo-database",
+        "entries": {
+          "collection": {
+            "Employee": {
+              "kind": "mongo-collection"
+            },
+            "Page": {
+              "kind": "mongo-collection",
+              "indexes": [
+                {
+                  "kind": "mongo-index",
+                  "name": "Page_previousId_key",
+                  "keys": [
+                    {
+                      "field": "previousId",
+                      "direction": 1
+                    }
+                  ],
+                  "unique": true
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

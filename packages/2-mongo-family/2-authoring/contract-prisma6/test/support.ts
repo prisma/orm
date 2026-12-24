@@ -2,7 +2,10 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import mongoAdapter from '@internal/adapter-mongo/control';
-import type { ContractSourceContext, ContractSourceDiagnostic } from '@internal/config/config-types';
+import type {
+  ContractSourceContext,
+  ContractSourceDiagnostic,
+} from '@internal/config/config-types';
 import type { Contract } from '@internal/contract/types';
 import mongoDriver from '@internal/driver-mongo/control';
 import { mongoFamilyDescriptor } from '@internal/family-mongo/control';
