@@ -154,7 +154,7 @@ export function buildMongoContractFromDefinition(
       target: definition.target.targetId,
       targetFamily: definition.target.familyId,
       ...ifDefined('defaultControlPolicy', definition.defaultControlPolicy),
-      roots: buildRoots(definition, models, namespaceId),
+      roots: buildRoots(models, namespaceId),
       domain: {
         namespaces: {
           [namespaceId]: {

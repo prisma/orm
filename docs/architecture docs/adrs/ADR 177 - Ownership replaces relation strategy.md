@@ -215,7 +215,7 @@ This solves the open question from ADR 174 about where embedded data physically 
 
 | Declaration | Meaning | Example |
 |---|---|---|
-| Present in `roots` | "I am an ORM entry point" | `"roots": { "users": "User" }` |
+| Present in `roots` | "I am an ORM entry point" | `"roots": { "User": "User" }` |
 | `owner` | "I belong to this model's aggregate" | `"owner": "User"` |
 | `base` | "I specialize this model" | `"base": { "model": "Task", "namespace": "public" }` |
 

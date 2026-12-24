@@ -85,8 +85,6 @@ function unsupportedNameWords(subject: UnsupportedNameRefusal['subject']): strin
       return 'an enum';
     case 'collection':
       return 'a collection';
-    case 'root':
-      return 'a root';
     case 'field':
     case 'valueObjectField':
       return 'a field';

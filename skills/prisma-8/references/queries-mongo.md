@@ -13,7 +13,7 @@ Shared concepts (result consumption, script teardown, cross-target pitfalls, cap
 - **`db.query(plan)`** — runs a plan and returns its documents. **`db.execute(plan)`** is only for an update or delete you want a count from, and it throws `RUNTIME.MONGO_STATISTICS_UNSUPPORTED` on any other command. Both connect the client if needed.
 - **`db.raw.collection('<collection>')`** — commands sent as written, by collection name.
 
-A model `User` with `@@map("users")` is `db.orm.User` in the ORM and `'users'` in `db.mql` and `db.raw`. A contract written in TypeScript can name its own `roots`; `db.orm` then has those names. An older `contract.json` keeps its collection names in `db.orm` until the next `contract emit`; the keys of `roots` in `contract.json` are what `db.orm` has.
+A model `User` with `@@map("users")` is `db.orm.User` in the ORM and `'users'` in `db.mql` and `db.raw`. Without `@@map`, the collection has the model's name, so it is `'User'` there. If unsure, look in `contract.json`: the keys of `roots` are the names in `db.orm`, and the keys of `storage.namespaces.unbound.entries.collection` are the collections. A `contract.json` emitted by 8.0 has other names in `roots`, usually the collections'; `db.orm` keeps those until the next `contract emit`.
 
 Reach for the ORM first; drop to `db.mql` when the ORM can't express the shape. Lane choice is local — one query function picks one lane, not the whole app.
 

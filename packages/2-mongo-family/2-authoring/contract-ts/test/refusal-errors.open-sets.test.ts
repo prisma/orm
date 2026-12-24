@@ -53,21 +53,13 @@ describe('refusalError for a value a later release adds', () => {
 
   it('names each subject whose name cannot be a key', () => {
     expect(
-      [
-        'model',
-        'valueObject',
-        'enum',
-        'root',
-        'collection',
-        'field',
-        'valueObjectField',
-        'relation',
-      ].map((subject) => unusableName(subject).replace(/ is named .*/, '')),
+      ['model', 'valueObject', 'enum', 'collection', 'field', 'valueObjectField', 'relation'].map(
+        (subject) => unusableName(subject).replace(/ is named .*/, ''),
+      ),
     ).toEqual([
       'A model',
       'A value object',
       'An enum',
-      'A root of model "User"',
       'A collection',
       'A field',
       'A field',

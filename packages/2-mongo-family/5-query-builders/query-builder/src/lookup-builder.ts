@@ -1,22 +1,11 @@
-import type {
-  CollectionRootModelName,
-  MongoContract,
-  MongoModelsMap,
-  OneRootModel,
-  RootCollectionName,
-} from '@internal/mongo-contract';
+import type { CollectionName, MongoContract, MongoModelsMap } from '@internal/mongo-contract';
 import { blindCast } from '@internal/utils/casts';
 import { createFieldAccessor, type FieldAccessor, type LeafExpression } from './field-accessor';
 import { ormError } from './orm-errors';
 import type { ModelNestedShape } from './resolve-path';
 import { rootModelStoredIn } from './root-model-stored-in';
+import type { ModelOf, StoresOneRootModel } from './root-model-types';
 import type { DocField, DocShape, ModelToDocShape } from './types';
-
-/** The name of the root model stored in `Collection`. */
-export type ModelOf<
-  TContract extends MongoContract,
-  Collection extends RootCollectionName<TContract>,
-> = CollectionRootModelName<TContract, Collection>;
 
 /**
  * Object returned by the user from the `on(...)` callback. Each side is
@@ -113,8 +102,8 @@ export type LookupFrom<
   TContract extends MongoContract,
   Shape extends DocShape,
   Nested extends Record<string, DocField>,
-> = <Collection extends RootCollectionName<TContract>>(
-  collection: Collection & OneRootModel<TContract, Collection>,
+> = <Collection extends CollectionName<TContract>>(
+  collection: Collection & StoresOneRootModel<TContract, Collection>,
 ) => LookupBuilder<TContract, Shape, Nested, Collection, ModelOf<TContract, Collection>>;
 
 /**

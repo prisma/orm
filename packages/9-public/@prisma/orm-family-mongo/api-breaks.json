@@ -23,7 +23,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "cc22a6edbf357f5d",
+    "fingerprint": "60136d6a946738ac",
     "reason": "`collection` takes the name of a collection of the contract, where it took a name from the contract's `roots`; for a contract that names its own `roots`, pass the collection's name. See upgrade-instructions/pending/mongo-client-names."
   },
   {

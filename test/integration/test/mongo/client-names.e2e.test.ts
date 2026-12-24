@@ -1,5 +1,13 @@
+import type { CrossReference } from '@internal/contract/types';
+import { MongoContractSerializer } from '@internal/family-mongo/ir';
 import { defineContract, field, model, type } from '@internal/mongo/contract-builder';
 import mongo from '@internal/mongo/runtime';
+import mongoStatic, { contractFromJson } from '@internal/mongo/static';
+import type {
+  AnyMongoTypeMaps,
+  MongoContract,
+  MongoContractWithTypeMaps,
+} from '@internal/mongo-contract';
 import { MongoLookupStage } from '@internal/mongo-query-ast/execution';
 import { timeouts } from '@repo/test-utils';
 import { MongoClient } from 'mongodb';
@@ -17,10 +25,27 @@ const Owner = model('Owner', {
 });
 
 const contract = defineContract({ models: { Cat, Dog, Owner } });
-const rootsNamedContract = defineContract({
-  models: { Cat, Dog, Owner },
-  roots: { owners: Cat, people: 'Owner' },
-});
+type AnyContract = MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>;
+
+type ContractWithRoots<Roots extends Record<string, string>> = Omit<typeof contract, 'roots'> & {
+  readonly roots: {
+    readonly [Root in keyof Roots]: CrossReference & { readonly model: Roots[Root] };
+  };
+};
+
+/** The `contract.json` that 8.0 emitted for a TypeScript contract with these `roots`. No source can produce one any more. */
+function emittedWithRoots<const Roots extends Record<string, string>>(
+  source: MongoContract,
+  roots: Roots,
+) {
+  const json = new MongoContractSerializer().serializeContract(source);
+  return contractFromJson<ContractWithRoots<Roots>>({
+    ...JSON.parse(JSON.stringify(json)),
+    roots: Object.fromEntries(
+      Object.entries(roots).map(([root, model]) => [root, { namespace: 'unbound', model }]),
+    ),
+  });
+}
 
 const dbName = 'client_names';
 
@@ -100,30 +125,70 @@ describe('the names on the MongoDB client', { timeout: timeouts.spinUpMongoMemor
     });
   });
 
-  it('a contract with its own roots keeps them in db.orm, and builds by collection name', async () => {
-    const db = mongo({ contract: rootsNamedContract, mongoClient: client, dbName });
+  describe('a contract.json with the roots an author named', () => {
+    const named = emittedWithRoots(contract, { owners: 'Cat', people: 'Owner' });
 
-    await db.orm.owners.create({ purr: 'soft' });
-    await db.orm.people.create({ name: 'Ada', visits: 1 });
+    it('keeps them in db.orm, while db.mql and db.raw go by collection name', async () => {
+      const db = mongo({ contract: named, mongoClient: client, dbName });
 
-    expect(Object.keys(db.orm).sort()).toEqual(['owners', 'people']);
-    expect(await documents('animals')).toEqual([{ purr: 'soft' }]);
-    expect(await documents('owners')).toEqual([{ name: 'Ada', visits: 1 }]);
-    expect(await db.query(db.mql.from('owners').project('name').build())).toMatchObject([
-      { name: 'Ada' },
-    ]);
-    expect(await db.query(db.raw.collection('owners').aggregate([]).build())).toMatchObject([
-      { name: 'Ada', visits: 1 },
-    ]);
-    const selfJoin = db.mql
-      .from('owners')
-      .lookup((from) =>
-        from('owners')
-          .on((local, foreign) => ({ local: local.name, foreign: foreign.name }))
-          .as('same'),
-      )
-      .build();
-    expect(await db.query(selfJoin)).toMatchObject([{ name: 'Ada', same: [{ name: 'Ada' }] }]);
+      await db.orm.owners.create({ purr: 'soft' });
+      await db.orm.people.create({ name: 'Ada', visits: 1 });
+
+      expect(Object.keys(db.orm).sort()).toEqual(['owners', 'people']);
+      expect(await documents('animals')).toEqual([{ purr: 'soft' }]);
+      expect(await documents('owners')).toEqual([{ name: 'Ada', visits: 1 }]);
+      expect(await db.query(db.mql.from('owners').project('name').build())).toMatchObject([
+        { name: 'Ada' },
+      ]);
+      expect(await db.query(db.raw.collection('owners').aggregate([]).build())).toMatchObject([
+        { name: 'Ada', visits: 1 },
+      ]);
+      const selfJoin = db.mql
+        .from('owners')
+        .lookup((from) =>
+          from('owners')
+            .on((local, foreign) => ({ local: local.name, foreign: foreign.name }))
+            .as('same'),
+        )
+        .build();
+      expect(await db.query(selfJoin)).toMatchObject([{ name: 'Ada', same: [{ name: 'Ada' }] }]);
+    });
+
+    it('is refused where a root names a variant, whose collection would be the whole base', () => {
+      const Task = model('Task', {
+        collection: 'tasks',
+        fields: { id: id(), kind: text() },
+        discriminator: { field: 'kind', variants: { Bug: { value: 'bug' } } },
+      });
+      const Bug = model('Bug', { collection: 'tasks', base: Task, fields: { severity: text() } });
+      const tasks = emittedWithRoots(defineContract({ models: { Task, Bug } }), {
+        tasks: 'Task',
+        bugs: 'Bug',
+      });
+      const refusal = expect.objectContaining({
+        code: 'CONTRACT.VALIDATION_FAILED',
+        message: expect.stringContaining(`"bugs" names "Bug", use db.orm.Task.variant('bug')`),
+        meta: { roots: ['bugs'] },
+      });
+
+      expect(() => mongo({ contract: tasks, mongoClient: client, dbName })).toThrow(refusal);
+      expect(() => mongoStatic({ contract: tasks })).toThrow(refusal);
+    });
+
+    it('still reaches a model without a collection in the collection of its name', async () => {
+      const Comment = model('Comment', { fields: { id: id(), text: text() } });
+      const comments = emittedWithRoots(defineContract({ models: { Comment } }), {
+        comments: 'Comment',
+      });
+      const db = mongo<AnyContract>({ contract: comments as never, mongoClient: client, dbName });
+
+      await Reflect.get(db.orm, 'comments').create({ text: 'hello' });
+
+      expect(await documents('Comment')).toEqual([{ text: 'hello' }]);
+      expect(() => db.mql.from('comments')).toThrow(
+        expect.objectContaining({ code: 'ORM.COLLECTION_UNKNOWN' }),
+      );
+    });
   });
 
   describe('the first statement of a client that has not connected', () => {

@@ -47,7 +47,7 @@ The builder is a three-state machine. The available terminals depend on where yo
 
 Returned by `q.from('collection')`, which takes a collection's name in the database and gives the fields of the root model stored in it: the base model, on a polymorphic collection. Represents an unfiltered collection binding.
 
-A name that is no collection of the contract does not compile, and throws `ORM.MODEL_UNKNOWN` when it runs. A collection that stores several root models is refused too, because nothing in its documents tells them apart: the compiler reports `CollectionStoresSeveralModelsUseTheOrmOrARawCommand<"Cat" | "Dog">`, and `from` throws `ORM.OPERATION_UNSUPPORTED`. For a contract typed as plain `MongoContract`, `from` takes any string and checks it when it runs.
+A name that is no collection of the contract does not compile, and throws `ORM.COLLECTION_UNKNOWN` when it runs. A collection that stores several root models is refused too, because nothing in its documents tells them apart: the compiler reports `CollectionStoresSeveralModelsUseTheOrmOrARawCommand<"Cat" | "Dog">`, and `from` throws `ORM.OPERATION_UNSUPPORTED`. For a contract typed as plain `MongoContract`, `from` takes any string and checks it when it runs.
 
 | Terminals | Description |
 |-----------|-------------|

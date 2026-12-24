@@ -22,6 +22,7 @@ import { assembleMongoCodecRegistry, type MongoCodecContributor } from '@interna
 import type { MongoContract } from '@internal/mongo-contract';
 import type { MongoAdapter, MongoDriver } from '@internal/mongo-lowering';
 import type { MongoExecutionContext } from '@internal/mongo-query-ast/execution';
+import { refuseVariantRoots } from './refuse-variant-roots';
 
 /**
  * Mongo-specific static contributions a runtime descriptor declares. Codecs are not among them: a descriptor declares its codecs once, as codec descriptors in `types.codecTypes.codecDescriptors`, which `createMongoExecutionContext` and the adapter both read with `assembleMongoCodecRegistry`.
@@ -126,6 +127,7 @@ export function createMongoExecutionContext<
   readonly stack: MongoExecutionStack<TTargetId>;
 }): MongoExecutionContext<TContract> {
   assertMongoExecutionStackContractRequirements(options.contract, options.stack);
+  refuseVariantRoots(options.contract);
 
   const contributors: ReadonlyArray<MongoStaticContributions & MongoCodecContributor> = [
     options.stack.target,

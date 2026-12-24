@@ -2,7 +2,7 @@ import { contractError } from './contract-errors';
 
 /** An author's object of named entries: what its entries are, and the model or value object that holds them. */
 export type NamedEntriesSite =
-  | { readonly kind: 'model' | 'valueObject' | 'enum' | 'root' | 'extensionPack' }
+  | { readonly kind: 'model' | 'valueObject' | 'enum' | 'extensionPack' }
   | {
       readonly kind: 'field' | 'relation' | 'storageRelation' | 'variant';
       readonly modelName: string;
@@ -18,8 +18,6 @@ function namedEntriesSubject(site: NamedEntriesSite): string {
       return 'The value objects of the contract';
     case 'enum':
       return 'The enums of the contract';
-    case 'root':
-      return 'The roots of the contract';
     case 'extensionPack':
       return 'The extensions of the contract';
     case 'field':

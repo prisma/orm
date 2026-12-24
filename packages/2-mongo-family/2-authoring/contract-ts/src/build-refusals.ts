@@ -41,14 +41,7 @@ export type RestatedFieldDifference = NonExhaustive<'storedName' | 'type' | 'nul
 
 /** What a definition names with a name that cannot be an object's own key. */
 export type UnsupportedNameSubject = NonExhaustive<
-  | 'model'
-  | 'valueObject'
-  | 'enum'
-  | 'collection'
-  | 'root'
-  | 'field'
-  | 'valueObjectField'
-  | 'relation'
+  'model' | 'valueObject' | 'enum' | 'collection' | 'field' | 'valueObjectField' | 'relation'
 >;
 
 export type CollectionSetting = NonExhaustive<'indexes' | 'collectionOptions' | 'controlPolicy'>;

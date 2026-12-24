@@ -45,6 +45,22 @@ describe('from()', () => {
     query.from('tasks' as 'tasks' | 'owners');
   });
 
+  it('takes a name of a type parameter, where the contract shares no collection', () => {
+    function starts<K extends 'orders' | 'users'>(name: K) {
+      return testQuery.from(name);
+    }
+    starts('orders');
+    function joins<K extends 'orders' | 'users'>(name: K) {
+      return testQuery.from('orders').lookup((from) => {
+        from(name);
+        return from('users')
+          .on((local, foreign) => ({ local: local.customerId, foreign: foreign._id }))
+          .as('customer');
+      });
+    }
+    joins('users');
+  });
+
   it('leaves the union of all collections to the check at run time', () => {
     query.from('animals' as 'animals' | 'owners' | 'tasks');
   });

@@ -1,7 +1,6 @@
 import type { PlanMeta } from '@internal/contract/types';
 import type {
   AnyMongoTypeMaps,
-  CollectionRootModelName,
   ExtractMongoCodecTypes,
   MongoContract,
   MongoContractWithTypeMaps,
@@ -39,6 +38,7 @@ import { ormError } from './orm-errors';
 import type { ModelNestedShape, NestedDocShape } from './resolve-path';
 import { modelDocumentResultShape } from './result-shape';
 import { rootModelStoredIn } from './root-model-stored-in';
+import type { ModelOf } from './root-model-types';
 import type { ModelToDocShape, ResolveRow } from './types';
 import { resolveUpdaterResult, type UpdaterResult } from './update-ops';
 
@@ -639,7 +639,7 @@ export function createCollectionHandle<
 >(
   contract: TContract,
   collection: Collection,
-): CollectionHandle<TContract, CollectionRootModelName<TContract, Collection>> {
+): CollectionHandle<TContract, ModelOf<TContract, Collection>> {
   const c = asMongoContract(contract);
   const modelName = rootModelStoredIn(c, collection, 'from()');
   if (!c.storage?.storageHash) {
@@ -651,7 +651,7 @@ export function createCollectionHandle<
   return new CollectionHandle(
     { contract, collection, storageHash: String(c.storage.storageHash) },
     blindCast<
-      CollectionRootModelName<TContract, Collection>,
+      ModelOf<TContract, Collection>,
       'rootModelStoredIn finds the one root model stored in the collection, which this type names'
     >(modelName),
   );

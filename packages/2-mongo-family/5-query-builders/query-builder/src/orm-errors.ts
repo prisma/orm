@@ -5,7 +5,7 @@ export type OrmCode = `ORM.${OrmSubcode}`;
 
 type OrmSubcode =
   | 'ARGUMENT_INVALID'
-  | 'MODEL_UNKNOWN'
+  | 'COLLECTION_UNKNOWN'
   | 'MUTATION_DATA_MISSING'
   | 'OPERATION_UNSUPPORTED';
 

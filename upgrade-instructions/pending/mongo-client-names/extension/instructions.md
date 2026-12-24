@@ -21,7 +21,9 @@ changes:
         - '\bmongoRaw\s*[<(]'
         - '\bmongoOrm\s*[<(]'
         - '\braw\s*\.\s*collection\s*\('
-        - '\.roots\b'
+        - '\broots\b'
+        - '\bLookup(?:Result|Builder|BuilderWithKey)\b'
+        - '\bModelOf\b'
 ---
 
 This applies to an extension, middleware or driver that supports MongoDB.
@@ -38,9 +40,11 @@ This applies to an extension, middleware or driver that supports MongoDB.
 
 For a contract that is only known as `MongoContract`, and in tests:
 
-- **`contract.roots` no longer holds collection names.** Its keys are the names of the models, unless the author of the contract named the roots. A contract emitted by an earlier release still has collection names there. To list the collections, read `contract.storage.namespaces.unbound.entries.collection`. To find a model's collection, read `storage.collection` of the model.
-- **`mongoQuery(...).from(name)`, `from(name)` inside `lookup`, and `mongoRaw(...).collection(name)`** take a collection's name, not a key of `roots`. If the contract names its own `roots`, a root's name can also be another model's collection, and the call then compiles and uses that collection, also to update and delete. `from` refuses a collection that stores several root models, with `ORM.OPERATION_UNSUPPORTED`; use `rawCommand(...)` for it. An unknown name still throws `ORM.MODEL_UNKNOWN`, whose payload now has `collection` in place of `root`.
+- **`contract.roots` no longer holds collection names.** Its keys are the names of the models. A contract emitted by an earlier release still has collection names there, or names its author chose. To list the collections, read `contract.storage.namespaces.unbound.entries.collection`. To find a model's collection, read `storage.collection` of the model.
+- **`mongoQuery(...).from(name)`, `from(name)` inside `lookup`, and `mongoRaw(...).collection(name)`** take a collection's name, not a key of `roots`. A name from `roots` can also be another model's collection, and the call then compiles and uses that collection, also to update and delete. `from` refuses a collection that stores several root models, with `ORM.OPERATION_UNSUPPORTED`; use `rawCommand(...)` for it. An unknown name throws `ORM.COLLECTION_UNKNOWN` with `collection`, where it threw `ORM.MODEL_UNKNOWN` with `root`.
 - **`mongoOrm(...)`** has the keys of `contract.roots`: `orm.User`, where it was `orm.users`.
+- **The types of a lookup name the collection.** Where `LookupResult`, `LookupBuilder` and `LookupBuilderWithKey` took a root's name as a type parameter, and `ModelOf` as its second, they take a collection's name. `LookupResult._root` is now `_collection`.
+- **`defineContract` takes no `roots`.** A TypeScript contract that sets it is refused, and the message gives the name to use for each. The types `ContractInput`, `ContractScaffold` and `ContractFactory` have lost their type parameter `Roots`: it was the last one of the first two, and the third of `ContractFactory`. `mongo()` and `createMongoExecutionContext(...)` refuse an older `contract.json` whose root names a variant.
 - **`query` of `mongoStatic(...)` and of a client is now `mql`.** `db.query(plan)` and `db.execute(plan)` run a plan.
 
 An extension's own contract gets the new names in `roots` when it is next emitted. No hash changes, so its migrations stay as they are.

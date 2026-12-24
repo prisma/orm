@@ -1,11 +1,9 @@
 import type { PlanMeta } from '@internal/contract/types';
 import type {
   AnyMongoTypeMaps,
-  CollectionRootModelName,
+  CollectionName,
   MongoContract,
   MongoContractWithTypeMaps,
-  OneRootModel,
-  RootCollectionName,
 } from '@internal/mongo-contract';
 import type {
   AnyMongoCommand,
@@ -14,6 +12,7 @@ import type {
 } from '@internal/mongo-query-ast/execution';
 import { blindCast } from '@internal/utils/casts';
 import { contractError } from './contract-errors';
+import type { ModelOf, StoresOneRootModel } from './root-model-types';
 import { asMongoContract, type CollectionHandle, createCollectionHandle } from './state-classes';
 
 /**
@@ -35,9 +34,9 @@ export interface QueryRoot<
    *
    * A collection that stores several root models is refused, because nothing in its documents tells them apart: query each model through the ORM, or build the command with `db.raw` or `rawCommand`.
    */
-  from<K extends RootCollectionName<TContract>>(
-    collection: K & OneRootModel<TContract, K>,
-  ): CollectionHandle<TContract, CollectionRootModelName<TContract, K>>;
+  from<K extends CollectionName<TContract>>(
+    collection: K & StoresOneRootModel<TContract, K>,
+  ): CollectionHandle<TContract, ModelOf<TContract, K>>;
   rawCommand<C extends AnyMongoCommand>(command: C): MongoQueryPlan<unknown, C>;
 }
 

@@ -51,7 +51,7 @@ type FieldTypes = {
   };
 };
 
-/** Typed like an emitted contract. `Cat` and `Dog` share a collection, `Bug` is a variant of `Task`, and `Address` is embedded. Its author named the roots, and `owners`, which is also a collection, is not the model stored there. */
+/** Typed like an emitted contract. `Cat` and `Dog` share a collection, `Bug` is a variant of `Task`, and `Address` is embedded. Its roots have names an author could give until 8.0, and `owners`, which is also a collection, is not the model stored there. */
 export type SharedCollectionContract = ContractOf<Models>;
 
 /** The same contract with `animals` as its only collection. */

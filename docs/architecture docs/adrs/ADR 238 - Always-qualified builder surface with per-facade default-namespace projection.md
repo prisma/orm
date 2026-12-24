@@ -32,7 +32,7 @@ Each facade is written for one target, so it fixes this shape in its own code: t
 
 ### 3. Mongo needs no projection
 
-The Mongo ORM is keyed by model name, or by the names an author gives in `roots`, not by namespace, and is already flat — there is no flat-vs-qualified distinction to project.
+The Mongo ORM is keyed by model name ([ADR 361](ADR%20361%20-%20The%20MongoDB%20client%20goes%20by%20model%20name%20and%20its%20builder%20by%20collection%20name.md)), not by namespace, and is already flat — there is no flat-vs-qualified distinction to project.
 
 ### 4. Unknown access returns `undefined`, not a throw
 

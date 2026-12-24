@@ -24,7 +24,7 @@ describe('from()', () => {
     // @ts-expect-error -- a model's name is not a collection's
     expect(() => query.from('Owner')).toThrow(
       expect.objectContaining({
-        code: 'ORM.MODEL_UNKNOWN',
+        code: 'ORM.COLLECTION_UNKNOWN',
         message:
           'from(): the contract stores no model in a collection "Owner". It takes a collection\'s name in the database, not a model\'s. The model "Owner" is stored in the collection "owners". Collections: animals, owners, tasks',
         meta: { collection: 'Owner' },
@@ -35,7 +35,7 @@ describe('from()', () => {
   it('refuses a root name that is no collection', () => {
     // @ts-expect-error -- 'bugs' is a root, not a collection
     expect(() => query.from('bugs')).toThrow(
-      expect.objectContaining({ code: 'ORM.MODEL_UNKNOWN', meta: { collection: 'bugs' } }),
+      expect.objectContaining({ code: 'ORM.COLLECTION_UNKNOWN', meta: { collection: 'bugs' } }),
     );
   });
 
@@ -83,7 +83,7 @@ describe('from() inside lookup()', () => {
       ),
     ).toThrow(
       expect.objectContaining({
-        code: 'ORM.MODEL_UNKNOWN',
+        code: 'ORM.COLLECTION_UNKNOWN',
         message:
           'lookup() from(): the contract stores no model in a collection "bugs". It takes a collection\'s name in the database, not a model\'s. Collections: animals, owners, tasks',
       }),

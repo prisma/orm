@@ -45,7 +45,7 @@ describe('mongoRaw', () => {
       // @ts-expect-error -- a model's name is not a collection's
       expect(() => raw.collection('User')).toThrow(
         expect.objectContaining({
-          code: 'ORM.MODEL_UNKNOWN',
+          code: 'ORM.COLLECTION_UNKNOWN',
           message:
             'raw.collection(): the contract has no collection "User". It takes a collection\'s name in the database, not a model\'s. Collections: tasks, users',
           meta: { collection: 'User' },

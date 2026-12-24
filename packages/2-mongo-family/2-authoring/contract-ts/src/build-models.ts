@@ -347,19 +347,11 @@ export function buildModels(input: {
   return builtModels;
 }
 
+/** One root for each root model, under the model's name. */
 export function buildRoots(
-  definition: ContractDefinition,
   models: readonly ModelNode[],
   namespaceId: string,
 ): Record<string, CrossReference> {
-  if (definition.roots !== undefined) {
-    return Object.fromEntries(
-      Object.entries(definition.roots).map(([rootName, modelName]) => [
-        rootName,
-        crossRef(modelName, namespaceId),
-      ]),
-    );
-  }
   const roots: Record<string, CrossReference> = {};
   for (const model of models) {
     if (!model.collection || model.owner || model.base) continue;
@@ -441,16 +433,6 @@ export function refuseUnsupportedNames(
           name,
         });
       }
-    }
-  }
-  for (const [rootName, modelName] of Object.entries(definition.roots ?? {})) {
-    if (isUnusableAsKey(rootName)) {
-      refusals.push({
-        kind: 'nameUnsupported',
-        key: { kind: 'model', model: modelName },
-        subject: 'root',
-        name: rootName,
-      });
     }
   }
 }

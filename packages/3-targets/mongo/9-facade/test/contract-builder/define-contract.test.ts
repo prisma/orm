@@ -1,7 +1,6 @@
-import { crossRef, domainModelsAtDefaultNamespace } from '@internal/contract/types';
+import { domainModelsAtDefaultNamespace } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
 import { defineContract, field, model, type } from '../../src/exports/contract-builder';
-import mongoStatic from '../../src/exports/static';
 
 describe('mongo defineContract wrap', () => {
   it('pre-binds family and target (definition form, no models)', () => {
@@ -35,29 +34,12 @@ describe('mongo defineContract wrap', () => {
     expect(domainModelsAtDefaultNamespace(result.domain)['Bar']).toBeDefined();
   });
 
-  const models = {
-    Cat: model('Cat', { collection: 'cats', fields: { _id: field.scalar(type.ObjectId()) } }),
-  };
-
-  it.each([
-    ['definition form, a name', () => defineContract({ models, roots: { pets: 'Cat' } })],
-    ['definition form, a model', () => defineContract({ models, roots: { pets: models.Cat } })],
-    ['factory form, a name', () => defineContract({}, () => ({ models, roots: { pets: 'Cat' } }))],
-    [
-      'factory form, a model',
-      () => defineContract({}, () => ({ models, roots: { pets: models.Cat } })),
-    ],
-  ])('takes roots (%s)', (_, build) => {
-    expect(build().roots).toEqual({ pets: crossRef('Cat') });
-  });
-
-  it.each([
-    ['definition form', () => defineContract({ models, roots: { pets: 'Dog' } })],
-    ['factory form', () => defineContract({}, () => ({ models, roots: { pets: 'Dog' } }))],
-  ])('a client refuses a root that names no model of the contract (%s)', (_, build) => {
-    const contract = build();
-    expect(() => mongoStatic({ contract })).toThrow(
-      'Root "pets" references model "unbound:Dog" which does not exist',
-    );
+  it('refuses roots in both forms, naming what db.orm has instead', () => {
+    const models = {
+      Cat: model('Cat', { collection: 'cats', fields: { _id: field.scalar(type.ObjectId()) } }),
+    };
+    const input = { models, roots: { pets: 'Cat' } };
+    expect(() => defineContract(input as never)).toThrow('- db.orm.pets: db.orm.Cat');
+    expect(() => defineContract({}, (() => input) as never)).toThrow('- db.orm.pets: db.orm.Cat');
   });
 });

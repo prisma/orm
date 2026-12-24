@@ -261,13 +261,12 @@ describe('Mongo contract names every object has as a property', () => {
     expect(collectionsOf(contract)['constructor']).not.toHaveProperty('validator');
   });
 
-  it('refuses __proto__ as the name of a model, collection, value object, enum or root', () => {
+  it('refuses __proto__ as the name of a model, collection, value object or enum', () => {
     const Proto = enumType('__proto__', { codecId: 'mongo/string@1' }, member('A', 'a'));
     const built = build({
       models: [stored('__proto__', 'users'), stored('User', '__proto__')],
       valueObjects: [{ name: '__proto__', fields: [street] }],
       enums: Object.fromEntries([['__proto__', Proto]]),
-      roots: Object.fromEntries([['__proto__', 'User']]),
     });
     const reason =
       'is named "__proto__", which JavaScript reads as the prototype of an object rather than as a key. Choose another name.';
@@ -286,7 +285,6 @@ describe('Mongo contract names every object has as a property', () => {
       refused('The collection of model "User"', { kind: 'collection', modelName: 'User' }),
       refused('A value object', { kind: 'valueObject' }),
       refused('An enum', { kind: 'enum' }),
-      refused('A root of model "User"', { kind: 'root', modelName: 'User' }),
     ]);
   });
 

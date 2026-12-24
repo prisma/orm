@@ -12,23 +12,19 @@ import type {
   RelationNode,
   ValueObjectNode,
 } from './contract-definition';
-import {
-  type AnyFieldBuilder,
-  type AnyModelBuilder,
-  type AnyValueObjectBuilder,
-  type ModelNameInput,
-  resolveModelName,
-} from './contract-dsl';
+import type { AnyFieldBuilder, AnyModelBuilder, AnyValueObjectBuilder } from './contract-dsl';
 import { contractError } from './contract-errors';
 import type { EnumTypeHandle } from './enum-type';
 import { assertPlainNamedEntries } from './named-entries';
+import { refuseAuthoredRoots } from './refuse-authored-roots';
 
 /** What `defineContract` receives once a factory has run: the stack and the builder objects. */
 export interface DslContractInput {
   readonly family: FamilyPackRef<string>;
   readonly target: TargetPackRef<string, string>;
   readonly extensions?: Record<string, ExtensionPackRef<string, string>> | undefined;
-  readonly roots?: Record<string, ModelNameInput> | undefined;
+  /** Refused: the types forbid it, and JavaScript and contracts written for 8.0 can still pass it. */
+  readonly roots?: unknown;
   readonly defaultControlPolicy?: ControlPolicy | undefined;
   readonly models?: Record<string, AnyModelBuilder> | undefined;
   readonly valueObjects?: Record<string, AnyValueObjectBuilder> | undefined;
@@ -186,7 +182,6 @@ function assertPlainContractEntries(input: DslContractInput): void {
     assertPlainNamedEntries(input.valueObjects, { kind: 'valueObject' });
   }
   if (input.enums !== undefined) assertPlainNamedEntries(input.enums, { kind: 'enum' });
-  if (input.roots !== undefined) assertPlainNamedEntries(input.roots, { kind: 'root' });
   if (input.extensions !== undefined) {
     assertPlainNamedEntries(input.extensions, { kind: 'extensionPack' });
   }
@@ -210,6 +205,7 @@ export function buildContractDefinition(input: DslContractInput): ContractDefini
   for (const builder of builders) {
     if (!buildersByName.has(builder.__name)) buildersByName.set(builder.__name, builder);
   }
+  if (input.roots !== undefined) refuseAuthoredRoots(input.roots, buildersByName);
   return {
     target,
     ...ifDefined('extensions', input.extensions),
@@ -217,17 +213,6 @@ export function buildContractDefinition(input: DslContractInput): ContractDefini
     models: builders.map((builder) => modelNode(builder, buildersByName)),
     valueObjects: Object.values(input.valueObjects ?? {}).map(valueObjectNode),
     ...ifDefined('enums', input.enums),
-    ...ifDefined(
-      'roots',
-      input.roots === undefined
-        ? undefined
-        : Object.fromEntries(
-            Object.entries(input.roots).map(([rootName, model]) => [
-              rootName,
-              resolveModelName(model),
-            ]),
-          ),
-    ),
     writesCollectionValidators: true,
     warnings: undefined,
   };

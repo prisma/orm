@@ -1,6 +1,6 @@
 # ADR 174 — Aggregate roots and relation strategies
 
-> **Amended:** the names in `roots` and who reads them. MongoDB's ORM client reads `roots`. When a MongoDB contract is built without `roots`, each root model is entered under its own name, so `db.orm.User` reaches the model `User` whatever its collection is called, and two models stored in one collection are both reachable. An author who names `roots`, which only a TypeScript contract can, keeps those names in `db.orm`. A `contract.json` emitted before this change has collection names as keys, and `db.orm` serves them until the contract is emitted again. SQL contracts have `roots` too, keyed by table name, but no SQL client reads them: the SQL ORM client finds models by namespace and name. The MongoDB query builder and `db.raw` take collection names and do not read `roots`.
+> **Amended by [ADR 361](ADR%20361%20-%20The%20MongoDB%20client%20goes%20by%20model%20name%20and%20its%20builder%20by%20collection%20name.md):** what `roots` is for. It lists the entries of `db.orm` on MongoDB: one for each root model, under the model's name. It is worked out from the models, and an author cannot set it. A `contract.json` emitted by 8.0 can have other names, and `db.orm` serves them. SQL contracts have `roots` too, keyed by table name, but no SQL client reads them: the SQL ORM client finds models by namespace and name. The MongoDB query builder and `db.raw` take collection names and do not read `roots`.
 
 > **Partial supersession:** The **relation strategy** design (`"strategy": "reference" | "embed"`) in this ADR has been superseded by [ADR 177 — Ownership replaces relation strategy](ADR%20177%20-%20Ownership%20replaces%20relation%20strategy.md). Embedding is now expressed via `"owner": "ParentModel"` on the owned model, with `storage.relations` on the parent mapping the relation to its physical location. The **aggregate roots** design (`roots` section) remains unchanged.
 
@@ -138,8 +138,8 @@ The contract has a top-level `roots` section that maps ORM accessor names to mod
 }
 ```
 
-- **Presence in `roots` means the model is an aggregate root.** No inference required.
-- **The root name controls the ORM accessor name on MongoDB.** It is the model's name, unless the author of a TypeScript contract names the roots: with `roots: { tasks: 'Task' }`, the model is `db.orm.tasks`.
+- **`roots` lists the entries of the ORM client.** On MongoDB each is a root model: a model that has a collection and is neither a variant (`base`) nor embedded (`owner`). The contract builder works this out and writes it down, so that a reader of the contract does not have to. The query builder uses the same rule on the models, and not `roots`, because it asks another question: which root model a collection stores. That is not the inference rejected above, which looked at the collection alone and took a variant for a root.
+- **The root name is the ORM accessor name on MongoDB,** and is the model's name. An author could choose another until 8.0; [ADR 361](ADR%20361%20-%20The%20MongoDB%20client%20goes%20by%20model%20name%20and%20its%20builder%20by%20collection%20name.md) says why not any more.
 - **Models not in `roots`** are accessed through relations (embedded) or through the base model (polymorphic variants). The SQL ORM client also offers each variant as a collection, which is the base's collection narrowed to the variant ([ADR 353](ADR%20353%20-%20A%20variant%20model's%20collection%20is%20its%20base%20narrowed%20to%20the%20variant.md)).
 - **Orphaned models** (not in `roots` and not referenced by any relation) are structurally valid but should produce an emitter warning.
 

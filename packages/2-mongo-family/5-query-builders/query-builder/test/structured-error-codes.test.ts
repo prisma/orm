@@ -51,9 +51,9 @@ describe('structured error codes', () => {
     );
   });
 
-  it('raises ORM.MODEL_UNKNOWN for an unknown collection', () => {
+  it('raises ORM.COLLECTION_UNKNOWN for an unknown collection', () => {
     const p = mongoQuery({ context: contextOf(testContract) });
-    expect(codeOf(() => p.from('nonexistent' as 'orders'))).toBe('ORM.MODEL_UNKNOWN');
+    expect(codeOf(() => p.from('nonexistent' as 'orders'))).toBe('ORM.COLLECTION_UNKNOWN');
   });
 
   it('raises CONTRACT.VALIDATION_FAILED when the contract has no storageHash', () => {

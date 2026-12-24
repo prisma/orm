@@ -9,18 +9,29 @@ const waysAroundASharedCollection = {
     'Add the $lookup stage with .pipe(stage), or query each model through the ORM.',
 } as const;
 
+const rootModelsByContract = new WeakMap<object, Record<string, readonly string[]>>();
+
+/** Worked out once for each contract, because applications build plans per request. */
+function rootModelsOf(contract: MongoContract): Record<string, readonly string[]> {
+  const known = rootModelsByContract.get(contract);
+  if (known !== undefined) return known;
+  const rootModels = collectionRootModelsOf(domainModelsAtDefaultNamespace(contract.domain));
+  rootModelsByContract.set(contract, rootModels);
+  return rootModels;
+}
+
 /** The name of the one root model stored in `collection`. Throws for a collection the contract does not have, and for one that stores several root models. */
 export function rootModelStoredIn(
   contract: MongoContract,
   collection: string,
   call: keyof typeof waysAroundASharedCollection,
 ): string {
-  const models = domainModelsAtDefaultNamespace(contract.domain);
-  const rootModels = collectionRootModelsOf(models);
+  const rootModels = rootModelsOf(contract);
   const [name, ...others] = Object.hasOwn(rootModels, collection)
     ? (rootModels[collection] ?? [])
     : [];
   if (name === undefined) {
+    const models = domainModelsAtDefaultNamespace(contract.domain);
     const ownCollection = Object.hasOwn(models, collection)
       ? models[collection]?.storage['collection']
       : undefined;
@@ -29,7 +40,7 @@ export function rootModelStoredIn(
         ? ` The model "${collection}" is stored in the collection "${ownCollection}".`
         : '';
     throw ormError(
-      'ORM.MODEL_UNKNOWN',
+      'ORM.COLLECTION_UNKNOWN',
       `${call}: the contract stores no model in a collection "${collection}". It takes a collection's name in the database, not a model's.${hint} Collections: ${Object.keys(rootModels).join(', ')}`,
       { meta: { collection } },
     );

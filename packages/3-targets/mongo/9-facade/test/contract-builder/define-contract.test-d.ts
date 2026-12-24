@@ -43,22 +43,13 @@ expectTypeOf(type).toHaveProperty('Int');
 expectTypeOf(type).toHaveProperty('Float');
 expectTypeOf(type).toHaveProperty('Boolean');
 
-// Both forms take roots, each as a model's name or the model itself, and db.orm has their names
+// db.orm has the models' names, and neither form takes roots
 const Cat = model('Cat', { collection: 'animals', fields: { _id: field.scalar(type.ObjectId()) } });
 const Dog = model('Dog', { collection: 'animals', fields: { _id: field.scalar(type.ObjectId()) } });
-const inputRoots = defineContract({ models: { Cat, Dog }, roots: { cats: 'Cat', dogs: Dog } });
-const factoryRoots = defineContract({}, () => ({
-  models: { Cat, Dog },
-  roots: { cats: 'Cat', dogs: Dog },
-}));
-expectTypeOf<keyof MongoClient<typeof inputRoots>['orm']>().toEqualTypeOf<'cats' | 'dogs'>();
-expectTypeOf<keyof MongoClient<typeof factoryRoots>['orm']>().toEqualTypeOf<'cats' | 'dogs'>();
-expectTypeOf(inputRoots.roots.dogs.model).toEqualTypeOf<'Dog'>();
-expectTypeOf(factoryRoots.roots.dogs.model).toEqualTypeOf<'Dog'>();
+const sharedCollection = defineContract({ models: { Cat, Dog } });
+expectTypeOf<keyof MongoClient<typeof sharedCollection>['orm']>().toEqualTypeOf<'Cat' | 'Dog'>();
 
-// Without roots, db.orm still has the models' names
-const noRoots = defineContract({ models: { Cat, Dog } });
-expectTypeOf<keyof MongoClient<typeof noRoots>['orm']>().toEqualTypeOf<'Cat' | 'Dog'>();
-
-// @ts-expect-error a root is a model or its name
-defineContract({ models: { Cat }, roots: { cats: 1 } });
+// @ts-expect-error a contract does not name its roots
+defineContract({ models: { Cat }, roots: { cats: 'Cat' } });
+// @ts-expect-error a contract does not name its roots
+defineContract({}, () => ({ models: { Cat }, roots: { cats: 'Cat' } }));
