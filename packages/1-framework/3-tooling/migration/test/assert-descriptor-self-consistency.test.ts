@@ -32,16 +32,19 @@ const REAL_HASH = computeStorageHash({
 const STORAGE = { ...STORAGE_BODY, storageHash: REAL_HASH };
 
 describe('assertDescriptorSelfConsistency', () => {
-  it('returns silently when headRef.hash matches recomputed hash', () => {
-    expect(() =>
-      assertDescriptorSelfConsistency({
-        extensionId: 'test-extension',
-        contractJson: { formatVersion: 1, target: TARGET, targetFamily: FAMILY, storage: STORAGE },
-        headRefHash: REAL_HASH,
-        ...SQL_HOOKS,
-      }),
-    ).not.toThrow();
-  });
+  it.each([1, 2])(
+    'returns silently for a version %i contract when headRef.hash matches recomputed hash',
+    (formatVersion) => {
+      expect(() =>
+        assertDescriptorSelfConsistency({
+          extensionId: 'test-extension',
+          contractJson: { formatVersion, target: TARGET, targetFamily: FAMILY, storage: STORAGE },
+          headRefHash: REAL_HASH,
+          ...SQL_HOOKS,
+        }),
+      ).not.toThrow();
+    },
+  );
 
   it('error names the extension and includes both hashes in meta', () => {
     let captured: MigrationToolsError | undefined;
