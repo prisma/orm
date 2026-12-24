@@ -7,5 +7,59 @@
     "lastRelease": "8.0.1",
     "fingerprint": "1b1e0229a2464c61",
     "reason": "Each include in the state it takes has a new required property `alias`, the key the related documents have in a document the pipeline returns, so that `include()` no longer replaces a field stored under the relation's name; code that builds an include by hand must set it. See upgrade-instructions/pending/mongo-include-alias."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "BuildFailure",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e364e76fe526ec19",
+    "reason": "It holds `BuildRefusal`, an open set, which gains four kinds for the refusals of a relation that embeds a model; code that switches over it already needs a default branch."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "BuildRefusal",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "3d532f22324a055f",
+    "reason": "`BuildRefusal` is an open set, and gains `embeddedModelNotOwned`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a relation that embeds a model; code that switches over it already needs a default branch."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "buildMongoContractFromDefinition",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "b08ef5214f3d2924",
+    "reason": "It returns `BuildRefusal`, an open set, which gains four kinds for the refusals of a relation that embeds a model; code that switches over it already needs a default branch."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "BuildFailure",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e364e76fe526ec19",
+    "reason": "It holds `BuildRefusal`, an open set, which gains four kinds for the refusals of a relation that embeds a model; code that switches over it already needs a default branch."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "BuildRefusal",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "3d532f22324a055f",
+    "reason": "`BuildRefusal` is an open set, and gains `embeddedModelNotOwned`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a relation that embeds a model; code that switches over it already needs a default branch."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "buildMongoContractFromDefinition",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "b08ef5214f3d2924",
+    "reason": "It returns `BuildRefusal`, an open set, which gains four kinds for the refusals of a relation that embeds a model; code that switches over it already needs a default branch."
   }
 ]
