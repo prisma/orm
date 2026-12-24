@@ -20,6 +20,7 @@ Merge policy: the MongoDB GA coordinator checks each pull request after its revi
 - Files: `1-target/src/core/migrations/{mongo-ops-serializer,migration-factories,filter-evaluator,op-factory-call}.ts`, `1-target/src/core/bson-codec-helpers.ts`, `mongo-runner.ts`, `control-target.ts` and `render-ops.ts` there; `9-family/src/core/{operation-preview,field-rewrite,mongo-migration}.ts`; `query-ast/src/migration-operation-types.ts`; `deepEqual` in `mongo-schema-ir/src/index-equivalence.ts`; `mongo-contract/src/canonicalize.ts`, which also treats all dates as equal and must keep its output for plain JSON; the exports of `9-facade/src/exports/bson.ts`; a new module with its own entry point in `1-foundation/mongo-value`, with `bson` as a dependency there and in the published family package.
 - By far the largest slice. Order inside it: module, factories, reader, check of hand-made operations, printing.
 - New tests `await` the result of `dataTransform` already, which also works on a plain value.
+- The writer stops storing `resultShape` here and not in slice 2, because the document reads project adds information to that shape, which would otherwise change the hash of an unchanged `migration.ts`. The reader keeps accepting it in existing files. No release may contain that project's additions without this change.
 
 ## 2. Transforms from the typed builder
 
@@ -29,6 +30,7 @@ Merge policy: the MongoDB GA coordinator checks each pull request after its revi
 - Covers criterion 6 and the `upsert` part of 11, with ADR 188 and 192, the skill, the upgrade instructions and the stored samples for `upsert`.
 - `examples/retail-store` has a typed check, and `pnpm fixtures:emit` runs its chain again, so its files change here. Write its transform with the typed builder, as it was before TML-2506.
 - Also `raw-commands.ts`, `mongo-lowering/src/adapter-types.ts` and `mongo-adapter.ts`, which passes a fixed `false` for `upsert`.
+- Until project 1.3 makes the builder encode values by field, a typed transform given an id as text matches no document, and its check then reports success. The skill's migration page shows `new ObjectId(id)` and says why.
 - Stacked on slice 1, because both change what `dataTransform` returns.
 
 ## 3. Indexes on a collection with a default collation
@@ -42,6 +44,7 @@ Merge policy: the MongoDB GA coordinator checks each pull request after its revi
 **Outcome:** no condition in a validator goes unseen.
 
 - Covers criterion 9, with ADR 188, the MongoDB Family doc and the upgrade instructions. Files: `introspect-schema.ts`, `mongo-schema-ir/src/schema-validator.ts`, `schema-diff.ts`, `schema-to-view.ts`, `validatorBodyFilter` in `migration-factories.ts`, and the planner's readers of `validator.jsonSchema`. `mongo-field-fills.ts:117` takes any validator as proof of which fields were stored, which a validator without a `$jsonSchema` is not.
+- `db update` prints the whole condition it removes, with the mongosh printer from slice 1. Check first where its output can carry that without a change to the framework.
 - Two `mongo-demo` migrations and one of `retail-store` call `collMod`, and `pnpm fixtures:emit` runs them again, so their hashes change here on purpose.
 - Uses the comparison slice 1 corrects, so it starts from slice 1's branch while that is unmerged, as slice 3 does.
 
