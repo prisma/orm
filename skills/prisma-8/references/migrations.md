@@ -442,6 +442,8 @@ rawSql({
 }),
 ```
 
+On MySQL, quote names with backticks, written `` \` `` inside the template: ``FROM \`User\` ``.
+
 ### Which tool to write a step with
 
 Use the first of these that does the job, and go down the list yourself when it doesn't. Don't stop to ask the user which one: that is a question about SQL, and most can't judge it.
