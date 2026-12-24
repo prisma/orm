@@ -185,3 +185,11 @@ partial filter {$gte:{$numberDouble}}   accepted
 partial filter {$in:[{$oid}]}           REFUSED Error in specification { name: "x", partialFilterExpression: { a: { $in: [ { $oid: "64b000
 collection default collation: insert a,A,null,null ok refused ok ok | where uses u
 index collation             : insert a,A,null,null ok refused ok ok | where uses none | with collation u
+## fill-under-unique-index.js
+SERVER 7.0.50
+default, code null in both         | old index during the fill  | build ok | fill REFUSED by old
+default, code null in both         | new index first            | build ok | fill ok
+list, code null in both            | old index during the fill  | build ok | fill REFUSED by old
+list, code null in both            | new index first            | build ok | fill ok
+default, same code in both         | old index during the fill  | build ok | fill REFUSED by old
+default, same code in both         | new index first            | build ok | fill REFUSED by new
