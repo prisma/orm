@@ -283,18 +283,17 @@ export function relationIndexDiagnostic(
   refusal: RelationIndexRefusal,
   sites: SchemaSites,
 ): PslDiagnostic {
-  const { key, collection, name, takenBy } = refusal;
+  const { key, collection, name, takenBy, fields } = refusal;
   const label = `${key.model}.${key.relation}`;
-  const [holder, rename] =
+  const holder =
     takenBy.kind === 'index'
-      ? [
-          indexSiteOf(sites, takenBy.model, takenBy.position).label,
-          'Give that index another name with `map`',
-        ]
-      : [
-          `the index of relation "${takenBy.model}.${takenBy.relation}"`,
-          'Write an @@index with `map` for one of the two relations',
-        ];
+      ? indexSiteOf(sites, takenBy.model, takenBy.position).label
+      : `the index of relation "${takenBy.model}.${takenBy.relation}"`;
+  const wayOut = refusal.takenByUnique
+    ? `Write @@index([${fields.join(', ')}], map: "${fields.join('_')}_lookup") on model "${key.model}" for the relation, which leaves the unique index as it is`
+    : takenBy.kind === 'index'
+      ? 'Give that index another name with `map`'
+      : 'Write an @@index with `map` for one of the two relations';
   return atField(
     fieldSiteOf(sites, {
       kind: 'field',
@@ -302,7 +301,7 @@ export function relationIndexDiagnostic(
       field: key.relation,
     }),
     'PSL_INVALID_INDEX',
-    `Relation field "${label}" implies the index "${name}" in collection "${collection}", but ${holder} has that name and does not serve the relation. ${rename}, or add \`index: false\` to @relation to do without its index.`,
+    `Relation field "${label}" implies the index "${name}" in collection "${collection}", but ${holder} has that name and does not serve the relation. ${wayOut}, or add \`index: false\` to @relation to do without its index.`,
   );
 }
 

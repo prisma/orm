@@ -684,18 +684,19 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
 
 /** The error `defineContract` throws for a relation whose index has a name another index already has. */
 export function relationIndexError(refusal: RelationIndexRefusal): StructuredError {
-  const { key, collection, name, takenBy } = refusal;
+  const { key, collection, name, takenBy, fields } = refusal;
   const holder =
     takenBy.kind === 'index'
       ? `index ${takenBy.position} of model "${takenBy.model}"`
       : `the index of relation "${takenBy.model}.${takenBy.relation}"`;
-  const rename =
-    takenBy.kind === 'index'
+  const wayOut = refusal.takenByUnique
+    ? `Write index({ ${fields.map((field) => `${field}: 1`).join(', ')} }, { name: '${fields.join('_')}_lookup' }) on model "${key.model}" for the relation, which leaves the unique index as it is`
+    : takenBy.kind === 'index'
       ? 'Give that index another name with the index option name'
       : 'Write an index for one of the two relations with the index option name';
   return contractError(
     'CONTRACT.NAME_DUPLICATE',
-    `Relation "${key.model}.${key.relation}" implies the index "${name}" in collection "${collection}", but ${holder} has that name and does not serve the relation. ${rename}, or pass index: false to the relation to do without its index.`,
+    `Relation "${key.model}.${key.relation}" implies the index "${name}" in collection "${collection}", but ${holder} has that name and does not serve the relation. ${wayOut}, or pass index: false to the relation to do without its index.`,
     {
       meta: {
         kind: 'index',

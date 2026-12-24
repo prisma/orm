@@ -104,6 +104,33 @@ model Post {
   });
 });
 
+describe('a refusal of a relation whose index name a unique index has', () => {
+  const profile = (indexes: string) => `model User {
+  id ObjectId @id @map("_id")
+  @@map("users")
+}
+
+model Profile {
+  id     ObjectId  @id @map("_id")
+  userId ObjectId?
+  user   User?     @relation(fields: [userId], references: [id])
+  @@unique([userId], sparse: true)
+  ${indexes}
+  @@map("profiles")
+}
+`;
+
+  it('offers a named plain index, which is accepted, so that uniqueness is not given up', () => {
+    expect(refusalsOf(profile(''))).toMatchObject([
+      {
+        message:
+          'Relation field "Profile.user" implies the index "userId_1" in collection "profiles", but @@unique([userId], sparse: true) on model "Profile" has that name and does not serve the relation. Write @@index([userId], map: "userId_lookup") on model "Profile" for the relation, which leaves the unique index as it is, or add `index: false` to @relation to do without its index.',
+      },
+    ]);
+    expect(refusalsOf(profile('@@index([userId], map: "userId_lookup")'))).toEqual([]);
+  });
+});
+
 describe('a refusal of an index the user wrote beside a relation index', () => {
   it('points at the written index', () => {
     expect(

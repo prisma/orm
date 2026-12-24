@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineContract, field, index, model, rel } from '../src/contract-builder';
 import { mongoFamilyPack, mongoTargetPack, type } from './mongo-test-packs';
 
@@ -41,6 +41,73 @@ describe('defineContract with an index that has the name a relation implies', ()
         },
       }),
     );
+  });
+});
+
+describe('defineContract with a unique index that has the name a relation implies', () => {
+  it('offers a named plain index', () => {
+    expect(() =>
+      defineContract({
+        family: mongoFamilyPack,
+        target: mongoTargetPack,
+        models: {
+          User,
+          Profile: model('Profile', {
+            collection: 'profiles',
+            fields: {
+              id: field.scalar(type.ObjectId()).mongo({ field: '_id' }),
+              userId: field.scalar(type.ObjectId()).optional(),
+            },
+            relations: { user: rel.belongsTo(User, { from: 'userId', to: User.ref('id') }) },
+            indexes: [index({ userId: 1 }, { unique: true, sparse: true })],
+          }),
+        },
+      }),
+    ).toThrow(
+      'Write index({ userId: 1 }, { name: \'userId_lookup\' }) on model "Profile" for the relation, which leaves the unique index as it is, or pass index: false',
+    );
+  });
+});
+
+describe('defineContract with a relation on a tolerated collection', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const warningsWith = (choice: { readonly index?: boolean }) => {
+    const emitWarning = vi.spyOn(process, 'emitWarning').mockImplementation(() => {});
+    defineContract({
+      family: mongoFamilyPack,
+      target: mongoTargetPack,
+      models: {
+        User,
+        Post: model('Post', {
+          collection: 'posts',
+          controlPolicy: 'tolerated',
+          fields: {
+            id: field.scalar(type.ObjectId()).mongo({ field: '_id' }),
+            authorId: field.scalar(type.ObjectId()),
+          },
+          relations: {
+            author: rel.belongsTo(User, { from: 'authorId', to: User.ref('id'), ...choice }),
+          },
+        }),
+      },
+    });
+    return emitWarning.mock.calls;
+  };
+
+  it('warns that db verify can fail, and not when the relation says index', () => {
+    expect(warningsWith({})).toEqual([
+      [
+        'Relation "Post.author" adds the index "authorId_1" to collection "posts", whose control policy is "tolerated". Prisma creates the index only together with the collection, so db verify fails if the collection already exists without it. Set index: false on the relation to leave the index out, or index: true to keep it without this warning.',
+        { code: 'PN_RELATION_INDEX_ON_TOLERATED_COLLECTION' },
+      ],
+    ]);
+    vi.restoreAllMocks();
+    expect(warningsWith({ index: true })).toEqual([]);
+    vi.restoreAllMocks();
+    expect(warningsWith({ index: false })).toEqual([]);
   });
 });
 
