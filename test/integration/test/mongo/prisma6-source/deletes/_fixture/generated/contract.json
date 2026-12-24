@@ -149,7 +149,7 @@
                 }
               },
               "teamSlug": {
-                "nullable": false,
+                "nullable": true,
                 "type": {
                   "codecId": "mongo/string@1",
                   "kind": "scalar"
@@ -159,7 +159,7 @@
             "relations": {
               "team": {
                 "cardinality": "N:1",
-                "nullable": false,
+                "nullable": true,
                 "on": {
                   "localFields": [
                     "teamSlug"
@@ -243,7 +243,7 @@
                 }
               },
               "teamSlug": {
-                "nullable": false,
+                "nullable": true,
                 "type": {
                   "codecId": "mongo/string@1",
                   "kind": "scalar"
@@ -253,7 +253,7 @@
             "relations": {
               "team": {
                 "cardinality": "N:1",
-                "nullable": false,
+                "nullable": true,
                 "on": {
                   "localFields": [
                     "teamSlug"
@@ -414,7 +414,7 @@
                 }
               },
               "slug": {
-                "nullable": false,
+                "nullable": true,
                 "type": {
                   "codecId": "mongo/string@1",
                   "kind": "scalar"

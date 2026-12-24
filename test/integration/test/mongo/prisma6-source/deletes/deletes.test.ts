@@ -1,6 +1,10 @@
 import { ObjectId } from '@internal/mongo/bson';
 import mongo, { type MongoClient } from '@internal/mongo/runtime';
-import { MongoFieldFilter, RawDeleteManyCommand } from '@internal/mongo-query-ast/execution';
+import {
+  MongoFieldFilter,
+  RawAggregateCommand,
+  RawDeleteManyCommand,
+} from '@internal/mongo-query-ast/execution';
 import type { MongoMiddleware } from '@internal/mongo-runtime';
 import { timeouts } from '@repo/test-utils';
 import type { Db, MongoClient as DriverClient } from 'mongodb';
@@ -24,11 +28,19 @@ async function deleteUser(db: MongoClient<Contract>, id: string): Promise<void> 
   if (await db.orm.Report.where(MongoFieldFilter.in('postId', postIds)).first()) {
     throw new Error(`A post of user ${id} has reports`);
   }
+  const runtime = await db.runtime();
+  const holds = new RawAggregateCommand('Hold', [
+    { $match: { userId: new ObjectId(id) } },
+    { $limit: 1 },
+  ]);
+  if (await runtime.query(db.query.rawCommand(holds)).first()) {
+    throw new Error(`User ${id} is on hold`);
+  }
 
   await db.orm.Attachment.where(MongoFieldFilter.in('postId', postIds)).deleteAndCount();
   await db.orm.Post.where(MongoFieldFilter.in('id', postIds)).deleteAndCount();
   const audits = new RawDeleteManyCommand('Audit', { userId: new ObjectId(id) });
-  await (await db.runtime()).execute(db.query.rawCommand(audits));
+  await runtime.execute(db.query.rawCommand(audits));
   await db.orm.Comment.where({ authorId: id }).updateAndCount({ authorId: null });
   await db.orm.User.where({ id }).deleteAndCount();
 }
@@ -38,14 +50,17 @@ async function renameTeam(db: MongoClient<Contract>, id: string, slug: string): 
   if (!team) {
     throw new Error(`There is no team ${id}`);
   }
-  if (await db.orm.Domain.where({ teamSlug: team.slug }).first()) {
+  const oldSlug = team.slug ?? null;
+  if (oldSlug !== null && (await db.orm.Domain.where({ teamSlug: oldSlug }).first())) {
     throw new Error(`Team ${id} has a domain`);
   }
 
-  if (!(await db.orm.Team.where({ id, slug: team.slug }).updateFirst({ slug }))) {
+  if (!(await db.orm.Team.where({ id, slug: oldSlug }).updateFirst({ slug }))) {
     throw new Error(`Team ${id} was changed or deleted at the same time`);
   }
-  await db.orm.Member.where({ teamSlug: team.slug }).updateAndCount({ teamSlug: slug });
+  if (oldSlug !== null) {
+    await db.orm.Member.where({ teamSlug: oldSlug }).updateAndCount({ teamSlug: slug });
+  }
 }
 
 const COLLECTIONS = [
@@ -56,6 +71,7 @@ const COLLECTIONS = [
   'Comment',
   'Invoice',
   'Audit',
+  'Hold',
   'Team',
   'Member',
   'Domain',
@@ -114,6 +130,7 @@ describe('a delete that carries out the referential actions of a Prisma 6 schema
           ],
           Invoice: [],
           Audit: [{ _id: expect.any(ObjectId), userId: other.userId }],
+          Hold: [],
           Team: [],
           Member: [],
           Domain: [],
@@ -125,13 +142,12 @@ describe('a delete that carries out the referential actions of a Prisma 6 schema
   it.each([
     { blocker: 'Invoice', message: 'has invoices' },
     { blocker: 'Report', message: 'has reports' },
+    { blocker: 'Hold', message: 'is on hold' },
   ])(
     'changes nothing when a document of $blocker refuses it',
     ({ blocker, message }) =>
       withUser(async ({ db, mongoDb, userId, postId }) => {
-        await mongoDb
-          .collection(blocker)
-          .insertOne(blocker === 'Invoice' ? { userId } : { postId });
+        await mongoDb.collection(blocker).insertOne(blocker === 'Report' ? { postId } : { userId });
         const before = await everyDocument(mongoDb);
 
         await expect(deleteUser(db, userId.toHexString())).rejects.toThrow(message);
@@ -258,6 +274,30 @@ describe('a change of a value that other documents refer to', () => {
             { _id: expect.any(ObjectId), teamSlug: 'green' },
             { _id: expect.any(ObjectId), teamSlug: 'blue' },
           ],
+        });
+      }),
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it.each([
+    { state: 'holds null', stored: { slug: null } },
+    { state: 'is missing', stored: {} },
+  ])(
+    'leaves the documents without a key alone when the old value $state',
+    ({ stored }) =>
+      withUser(async ({ db, mongoDb }) => {
+        const { insertedId } = await mongoDb.collection('Team').insertOne(stored);
+        await mongoDb.collection('Member').insertMany([{ teamSlug: null }, {}]);
+        await mongoDb.collection('Domain').insertOne({ teamSlug: null });
+        const { Member, Domain } = await everyDocument(mongoDb);
+
+        await renameTeam(db, insertedId.toHexString(), 'red');
+
+        const after = await everyDocument(mongoDb);
+        expect({ Team: after['Team'], Member: after['Member'], Domain: after['Domain'] }).toEqual({
+          Team: [{ _id: insertedId, slug: 'red' }],
+          Member,
+          Domain,
         });
       }),
     timeouts.spinUpMongoMemoryServer,

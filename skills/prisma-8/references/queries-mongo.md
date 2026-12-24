@@ -228,13 +228,18 @@ It does not choose a document for `updateFirst`, `deleteFirst` or `upsert`: the 
 
 1. In that list, find every `onDelete` entry that names the model you delete from, such as `Post.author (User)`: posts refer to a user through `Post.author`. Do the same for each model whose documents a `Cascade` deletes. When a `SetNull` clears a key that an `onUpdate` entry names, such as `Reply.comment (Comment.authorId)`, take that action too: clearing the key changes the value it refers to.
 2. Check every `Restrict` and `NoAction` you found before you change anything, at every level. Prisma 6 refuses the delete for both, even when the document that refers would be deleted as well: a task with a subtask blocks the delete of their project. No transaction undoes what you changed before a check failed.
-3. Then change the related documents, those furthest from the deleted one first: delete them for `Cascade`, set their key to `null` for `SetNull`. Delete the document itself last, so that after a failure you can run the delete again.
+3. When a relation refers to an optional field and the document has no value there, skip the relation: nothing refers to the document. Never pass that `null` to `where` or `MongoFieldFilter.in`, because it matches every document without a key, and a delete would remove them all. For a key of several fields, skip it when any of them is `null`. `renameTeam` below shows the check.
+4. Then change the related documents, those furthest from the deleted one first: delete them for `Cascade`, set their key to `null` for `SetNull`. Delete the document itself last, so that after a failure you can run the delete again.
 
-For example, `Post.author`, `Attachment.post` and `Audit.user` are `Cascade`, `Comment.author` is `SetNull`, `Invoice.user` is `Restrict` and `Report.post` is `NoAction`. `Audit` is marked `@@ignore`, so it is not in `db.orm`: change its documents with a raw command, which takes the names and values as MongoDB stores them.
+For example, `Post.author`, `Attachment.post` and `Audit.user` are `Cascade`, `Comment.author` is `SetNull`, `Invoice.user` and `Hold.user` are `Restrict` and `Report.post` is `NoAction`. `Audit` and `Hold` are marked `@@ignore`, so they are not in `db.orm`: read and change their documents with raw commands, which take the names and values as MongoDB stores them.
 
 ```typescript
 import { ObjectId } from '@prisma/orm-mongo/bson';
-import { MongoFieldFilter, RawDeleteManyCommand } from '@prisma/orm-mongo/query-ast/execution';
+import {
+  MongoFieldFilter,
+  RawAggregateCommand,
+  RawDeleteManyCommand,
+} from '@prisma/orm-mongo/query-ast/execution';
 
 async function deleteUser(id: string): Promise<void> {
   // Prisma 6 throws for a missing document; Prisma 8 deletes nothing and reports no error.
@@ -251,18 +256,26 @@ async function deleteUser(id: string): Promise<void> {
   if (await db.orm.Report.where(MongoFieldFilter.in('postId', postIds)).first()) {
     throw new Error(`A post of user ${id} has reports`);
   }
+  const runtime = await db.runtime();
+  const holds = new RawAggregateCommand('Hold', [
+    { $match: { userId: new ObjectId(id) } },
+    { $limit: 1 },
+  ]);
+  if (await runtime.query(db.query.rawCommand(holds)).first()) {
+    throw new Error(`User ${id} is on hold`);
+  }
 
   await db.orm.Attachment.where(MongoFieldFilter.in('postId', postIds)).deleteAndCount();
   // Only the posts that were checked: a post added since may have reports.
   await db.orm.Post.where(MongoFieldFilter.in('id', postIds)).deleteAndCount();
   const audits = new RawDeleteManyCommand('Audit', { userId: new ObjectId(id) });
-  await (await db.runtime()).execute(db.query.rawCommand(audits));
+  await runtime.execute(db.query.rawCommand(audits));
   await db.orm.Comment.where({ authorId: id }).updateAndCount({ authorId: null });
   await db.orm.User.where({ id }).deleteAndCount();
 }
 ```
 
-**Changing a value that others refer to.** Look for the `onUpdate` entries that name the field, such as `Member.team (Team.slug)`. Here the document itself comes first, not last: the field is unique, so a value that is taken is refused before anything else changed. Read the old value before that, because the related documents hold it, and let the update match it. Use `updateFirst` for that, which returns `null` when nothing matched; `updateAndCount` also gives 0 when the new value equals the old one. In this example, `Member.team` is `Cascade` and `Domain.team` is `Restrict`:
+**Changing a value that others refer to.** Look for the `onUpdate` entries that name the field, such as `Member.team (Team.slug)`. Here the document itself comes first, not last: the field is unique, so a value that is taken is refused before anything else changed. Read the old value before that, because the related documents hold it, and let the update match it. Use `updateFirst` for that, which returns `null` when nothing matched; `updateAndCount` also gives 0 when the new value equals the old one. In this example, `Member.team` is `Cascade`, `Domain.team` is `Restrict`, and `slug` is optional:
 
 ```typescript
 async function renameTeam(id: string, slug: string): Promise<void> {
@@ -270,19 +283,23 @@ async function renameTeam(id: string, slug: string): Promise<void> {
   if (!team) {
     throw new Error(`There is no team ${id}`);
   }
-  if (await db.orm.Domain.where({ teamSlug: team.slug }).first()) {
+  // Nothing refers to a team without a slug, and `where({ teamSlug: null })` matches every member without a team.
+  const oldSlug = team.slug ?? null;
+  if (oldSlug !== null && (await db.orm.Domain.where({ teamSlug: oldSlug }).first())) {
     throw new Error(`Team ${id} has a domain`);
   }
 
   // Only while the old slug is still there: after another rename, no member has it any more.
-  if (!(await db.orm.Team.where({ id, slug: team.slug }).updateFirst({ slug }))) {
+  if (!(await db.orm.Team.where({ id, slug: oldSlug }).updateFirst({ slug }))) {
     throw new Error(`Team ${id} was changed or deleted at the same time`);
   }
-  await db.orm.Member.where({ teamSlug: team.slug }).updateAndCount({ teamSlug: slug });
+  if (oldSlug !== null) {
+    await db.orm.Member.where({ teamSlug: oldSlug }).updateAndCount({ teamSlug: slug });
+  }
 }
 ```
 
-For `SetNull`, write `null` in the last step. When a `Cascade` writes a key that another `onUpdate` entry names, follow that entry too, and check its `Restrict` first.
+For `SetNull`, write `null` in the last step. When a `Cascade` writes a key that another `onUpdate` entry names, follow that entry too, and check its `Restrict` first. An update of related documents through Prisma 8 also sets their `@updatedAt` field, which Prisma 6 leaves alone when a key change cascades.
 
 **What this can't prevent.** Each step is a write of its own, so a failure between two of them leaves the work half done. A delete can be run again. A change of value can't, because the document no longer holds the old value: repair the related documents by hand, from the old value. A MongoDB transaction would keep the steps together, but this client cannot start one yet (pitfall 6 below). With or without one, a post that another client adds at the same moment can be left pointing at a user that is gone, and a member added with the old slug keeps it.
 
