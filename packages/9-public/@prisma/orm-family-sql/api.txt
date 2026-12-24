@@ -5315,6 +5315,7 @@
 ./schema-ir/types: class SqlForeignKeyIR, static required method is(node: SqlSchemaIRNode): node is SqlForeignKeyIR
 ./schema-ir/types: class SqlIndexIR extends SqlSchemaIRNode implements DiffableNode
 ./schema-ir/types: class SqlIndexIR, constructor(input: SqlIndexIRInput)
+./schema-ir/types: class SqlIndexIR, optional method explainMismatch?(actual: DiffableNode | undefined): NodeMismatchExplanation | undefined
 ./schema-ir/types: class SqlIndexIR, readonly optional property annotations?: SqlAnnotations
 ./schema-ir/types: class SqlIndexIR, readonly optional property columns?: readonly IndexColumn[]
 ./schema-ir/types: class SqlIndexIR, readonly optional property dependsOn?: readonly SchemaNodeRef[]
@@ -5332,7 +5333,6 @@
 ./schema-ir/types: class SqlIndexIR, readonly required property unique: boolean
 ./schema-ir/types: class SqlIndexIR, required method children(): readonly DiffableNode[]
 ./schema-ir/types: class SqlIndexIR, required method contentEquals(other: SqlIndexIR, strictness: { readonly columnPresence: 'matching' | 'when-both-defined'; readonly bodies: 'ignored' | 'verbatim'; readonly opclasses?: 'matching' | 'when-stated'; }): boolean
-./schema-ir/types: class SqlIndexIR, required method explainMismatch(actual: DiffableNode | undefined): NodeMismatchExplanation | undefined
 ./schema-ir/types: class SqlIndexIR, required method isEqualTo(other: DiffableNode): boolean
 ./schema-ir/types: class SqlIndexIR, static required method from(value: SqlIndexIR | SqlIndexIRInput): SqlIndexIR
 ./schema-ir/types: class SqlIndexIR, static required method is(node: SqlSchemaIRNode): node is SqlIndexIR

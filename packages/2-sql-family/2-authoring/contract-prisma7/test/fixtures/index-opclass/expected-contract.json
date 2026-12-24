@@ -1,5 +1,5 @@
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "target": "postgres",
   "targetFamily": "sql",
   "domain": {

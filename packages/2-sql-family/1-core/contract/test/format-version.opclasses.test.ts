@@ -14,7 +14,7 @@ function contractFile(formatVersion: number, index: object) {
           entries: {
             table: {
               doc: {
-                columns: { tags: { nativeType: 'jsonb', codecId: 'pg/jsonb@1', nullable: false } },
+                columns: { tags: { dataType: 'pg/jsonb', codecId: 'pg/jsonb@1', nullable: false } },
                 uniques: [],
                 indexes: [{ name: 'doc_tags', unique: false, columns: ['tags'], ...index }],
                 foreignKeys: [],
