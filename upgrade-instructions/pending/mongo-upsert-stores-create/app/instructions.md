@@ -29,7 +29,7 @@ When a document matches, the result is the same as before, apart from the change
 
 Such a field is filled without appearing in the call, so comparing `create` with `update` does not show it. Before, `upsert` gave it a value in a new document too. Now it does so only when a document matches, and a new document has no such field unless `create` gives it.
 
-Search the contract for `@onUpdate(` in PSL and `.onUpdate(` in TypeScript, and look for fields without `@onCreate` or `.onCreate`. If you find it on a type alias in a `types` block, check every field of that type. `temporal.UpdatedAt` has both, so it is not affected. For each field you find, check every `upsert` of its model whose `create` leaves it out. To keep the old result, give the field in `create`, with `new Date()` for `@onUpdate(now())`. A match still gets its generated value from `@onUpdate`, also when `create` gives the field. Adding `@onCreate(now())` to the field works too, but then every other create fills it as well.
+Search the contract for `@onUpdate(` in PSL and `.onUpdate(` in TypeScript, and look for fields without `@onCreate` or `.onCreate`. If you find it on a type alias in a `types` block, check every field of that type. `temporal.UpdatedAt` has both, so it is not affected. For each field you find, check every `upsert` of its model whose `create` leaves it out. To keep the old result, give the field in `create`, with `new Date()` for `@onUpdate(now())`. A match still gets its generated value from `@onUpdate`, also when `create` gives the field, unless `update` is empty or sets the field itself. Adding `@onCreate(now())` to the field works too, but then every other create fills it as well.
 
 ### Check every call
 
