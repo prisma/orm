@@ -2,12 +2,14 @@
 changes:
   - id: mongo-embedded-model-ownership
     summary: |
-      A MongoDB TypeScript contract is refused when it stores a model in more than one place, or inside itself. A relation written without `{ from, to }`, such as `comments: rel.hasMany('Comment')` on `Post`, embeds its target. `Comment` must now have `owner: 'Post'` and no `collection`, may not be a variant, and may not contain itself. A variant may not embed a model or have an `owner`. A model may not have both an `owner` and a `collection`, and a relation with `{ from, to }` may not point at a model with an `owner`. `contract emit` fails with `CONTRACT.RELATION_INVALID` or `CONTRACT.COLLECTION_INVALID`. Contracts already emitted, and databases, keep working.
+      A MongoDB TypeScript contract is refused when it stores a model in more than one place, or inside itself. A relation written without `{ from, to }`, such as `comments: rel.hasMany('Comment')` on `Post`, embeds its target. `Comment` must now have `owner: 'Post'` and no `collection`, may not be a variant, and may not contain itself. A variant may not embed a model or have an `owner`. A model may not have both an `owner` and a `collection`, and a root or a relation with `{ from, to }` may not name a model without a collection, such as one with an `owner`. `contract emit` fails with `CONTRACT.RELATION_INVALID` or `CONTRACT.COLLECTION_INVALID`. Contracts already emitted, and databases, keep working.
     detection:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
       matches:
         - '\bhas(?:Many|One)\s*\(\s*[^\s,(){}]+\s*,?\s*\)'
         - '\bowner\s*:'
+        - '\broots\s*:'
+        - '\bfrom\s*:.*\bto\s*:'
 ---
 
 ## `mongo-embedded-model-ownership`
@@ -46,7 +48,7 @@ Each error names the relation or the model. Before you change the contract, find
 
 ### The relation was meant to refer to other documents
 
-The documents then hold nothing under its name, or only an id. Give the relation the fields it joins on, one of which holds the other document's id: `posts: rel.hasMany('Post', { from: '_id', to: 'authorId' })`. The model it refers to needs a collection and may not have an `owner`, so remove the `owner` if it has one. To refer to a variant, relate to its base.
+The documents then hold nothing under its name, or only an id. Give the relation the fields it joins on, one of which holds the other document's id: `posts: rel.hasMany('Post', { from: '_id', to: 'authorId' })`. The model it refers to needs a collection and may not have an `owner`, so give it a `collection` and remove the `owner` if it has one. If nothing stores the model, remove the relation instead: an include found no documents, without an error. The same holds for a model named in `roots`. To refer to a variant, relate to its base.
 
 ### A model has both an owner and a collection
 
@@ -81,4 +83,4 @@ Unless you only added a missing `owner`, plan and apply a migration: `prisma mig
 
 ### A contract source of your own
 
-A source that calls `buildMongoContractFromDefinition` from `@prisma/orm-family-mongo/contract-ts/contract-builder` gets these as refusals of the kinds `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant`, `embedRelationOnVariant` and `referenceToOwnedModel`, each with the key of the relation, and `ownedModelWithCollection` and `ownerOnVariant`, each with the key of the model. Add wording for them if the source produces relations without `on`, or models with an `owner`.
+A source that calls `buildMongoContractFromDefinition` from `@prisma/orm-family-mongo/contract-ts/contract-builder` gets these as refusals of the kinds `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant`, `embedRelationOnVariant` and `referenceToModelWithoutCollection`, each with the key of the relation, and `ownedModelHasCollection`, `ownerOnVariant` and `rootWithoutCollection`, each with the key of the model. Add wording for them if the source produces relations without `on`, models with an `owner`, or roots.

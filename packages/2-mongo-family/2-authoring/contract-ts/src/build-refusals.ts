@@ -116,7 +116,7 @@ export type BuildRefusal = NonExhaustive<
       readonly contradiction: 'declared-optional' | 'declared-required';
     }
   | {
-      readonly kind: 'ownedModelWithCollection';
+      readonly kind: 'ownedModelHasCollection';
       readonly key: ModelKey;
       readonly owner: string;
       readonly collection: string;
@@ -127,12 +127,13 @@ export type BuildRefusal = NonExhaustive<
       readonly owner: string;
       readonly baseModel: string;
     }
-  /** A relation with join fields to a model that is stored inside its owner. */
+  | { readonly kind: 'rootWithoutCollection'; readonly key: ModelKey; readonly root: string }
+  /** A relation with join fields to a model no collection holds. */
   | {
-      readonly kind: 'referenceToOwnedModel';
+      readonly kind: 'referenceToModelWithoutCollection';
       readonly key: RelationKey;
       readonly targetModel: string;
-      readonly owner: string;
+      readonly owner: string | undefined;
     }
   /** An embed relation to a model whose owner is another model, or that names none. */
   | {
@@ -147,7 +148,7 @@ export type BuildRefusal = NonExhaustive<
       readonly embeddedModel: string;
       readonly collection: string;
     }
-  /** An embed relation to the model that declares it, or to one whose documents already hold that model. */
+  /** An embed relation to the model that declares it, or to one whose documents already hold that model, when no collection holds the target. */
   | {
       readonly kind: 'embeddedModelContainsItself';
       readonly key: RelationKey;

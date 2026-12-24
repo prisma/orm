@@ -75,7 +75,7 @@ export function buildMongoContractFromDefinition(
     dataTypes,
     refusals,
   });
-  checkModelOwnership(models, refusals);
+  checkModelOwnership({ ...definition, models }, refusals);
   const builtModels = buildModels({ models, variantValues, namespaceId, refusals });
   const builtValueObjects = buildValueObjects(definition.valueObjects, namespaceId, refusals);
   checkFields({
