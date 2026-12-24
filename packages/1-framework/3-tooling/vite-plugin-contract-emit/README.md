@@ -81,9 +81,17 @@ interface PrismaVitePluginOptions {
 8. **Initial emit**: The contract is emitted immediately on server start
 9. **Queued hot updates**: When any watched file changes, a debounced re-emit is requested; if another emit is already running, the plugin runs one follow-up emit after the current one settles
 
-### What a re-emit of a TypeScript contract reads again
+### What a re-emit of a TypeScript contract runs again
 
-A re-emit reads the contract file and the project files it imports from disk again: TypeScript, ES modules in JavaScript, and JSON. Packages are loaded once, so restart the dev server after changing one. Restart it also after changing a CommonJS file (`.cts`, `.cjs`) that the contract imports. When Vite itself runs on Bun, only the contract file is read again, so restart after changing a file it imports.
+A re-emit reads and runs the contract file and the project files it imports again: TypeScript, ES modules in JavaScript, and JSON. Their top-level code therefore repeats on every save, so keep connections and timers out of them.
+
+These edits still need a restart of the dev server, although the plugin logs "Emitted contract" after them:
+
+- An edit to a package, including the built JavaScript of a workspace package.
+- An edit to a CommonJS file (`.cts`, `.cjs`), or to a file that the contract reaches only through one.
+- When Vite itself runs on Bun, an edit to any file that the contract imports.
+
+Each re-emit keeps the previous copy of these files in memory: about 140 KB for a contract of 40 models, and 660 KB for 200. Restart the dev server if a very long session with a large contract uses too much memory.
 
 ## Architecture
 

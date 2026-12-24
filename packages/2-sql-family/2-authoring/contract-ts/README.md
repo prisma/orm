@@ -403,13 +403,15 @@ How it loads:
 
 - On Node, it uses `module.registerHooks`, which Node 24 marks as experimental.
 - While the contract loads, every `.ts` file the contract reaches, directly or through other files, loads as an ES module. That includes a file reached through a module an earlier contract load cached.
-- Every load reads the contract module and the project's files it imports from disk again: TypeScript, ES modules in JavaScript, and JSON. So a process that lives long, such as a Vite dev server, sees edits to them. The files are those imported by a path or a `#` import, and the TypeScript files of workspace packages.
-- Packages are loaded once per process. So are CommonJS files, which Node caches by their path.
-- Node keeps the modules of earlier loads, because it has no way to drop an ES module. A contract of 40 models costs about 140 KB per load.
-- `import.meta.url` in these files ends in a query, which `fileURLToPath` ignores. Errors thrown while the contract loads name the real file.
+- The first load in a process is a plain import, so a command that loads one contract shares every module with the rest of the process.
+- Every later load reads and runs the contract module and the project's files it imports again: TypeScript, ES modules in JavaScript, and JSON. So a process that lives long, such as a Vite dev server, sees edits to them, and their top-level code repeats. The files are those imported by a path or a `#` import, and the TypeScript files of workspace packages.
+- ES modules in packages are loaded once per process. CommonJS files keep their first exports, because Node caches those by path. One that throws runs again on the next load.
+- On a later load, a project file that the contract imports, and that a CommonJS file or a package also imports, exists twice: the contract has the new copy, the other the old one.
+- Node keeps the modules of earlier loads, because it has no way to drop an ES module. A contract of 40 models costs about 140 KB per load, one of 200 about 660 KB.
+- After the first load, `import.meta.url` in these files ends in a query, which `fileURLToPath` ignores. Errors thrown while the contract loads name the real file.
 - `.cts` files and everything else load as Node decides.
 - The hook is removed when the load ends.
-- Where `node:module` has no `registerHooks`, as on Bun, the module is imported as it is: Bun loads TypeScript as an ES module whatever the package's type. Only the contract module itself is read again on every load there, not the files it imports.
+- Where `node:module` has no `registerHooks`, as on Bun, the module is imported as it is: Bun loads TypeScript as an ES module whatever the package's type. Only the contract module itself is read and run again on every load there, not the files it imports.
 
 ## Editor JSON schema
 
