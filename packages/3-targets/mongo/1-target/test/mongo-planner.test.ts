@@ -1714,6 +1714,7 @@ describe('MongoMigrationPlanner', () => {
     it.each([
       ['plans nothing for', { locale: 'en', strength: 2 }, 'success'],
       ['refuses to change', { locale: 'en', strength: 1 }, 'failure'],
+      ['refuses to remove the collation of', undefined, 'failure'],
     ] as const)('%s a collection whose collation MongoDB reports in full', (_, collation, kind) => {
       const reported = {
         locale: 'en',
@@ -1732,7 +1733,7 @@ describe('MongoMigrationPlanner', () => {
       );
       const result = planner.plan({
         spaceId: 'app',
-        contract: makeContract({ users: { options: { collation } } }),
+        contract: makeContract({ users: collation ? { options: { collation } } : {} }),
         schema: origin,
         policy: ALL_CLASSES_POLICY,
         fromContract: null,

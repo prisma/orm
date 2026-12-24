@@ -107,6 +107,18 @@ describe('an index of a collection with a default collation', () => {
   });
 });
 
+describe('an index of a collection whose default collation the contract does not have', () => {
+  it.each([
+    ['accepts an index with the live default', undefined, enReported, []],
+    ['reports a simple index', undefined, undefined, ['index:email_1']],
+    ['accepts a simple index the contract calls simple', simple, undefined, []],
+  ])('%s', (_, written, reported, indexIssues) => {
+    expect(
+      reportedIndexes([undefined, { email_1: written }], [enReported, { email_1: reported }]),
+    ).toEqual([...indexIssues, 'options']);
+  });
+});
+
 describe('an index of a collection without a default collation', () => {
   it('verifies a simple index, which MongoDB reports without a collation', () => {
     expect(

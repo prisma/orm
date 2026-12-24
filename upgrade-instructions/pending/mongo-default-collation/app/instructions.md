@@ -9,11 +9,11 @@ changes:
         - '\bcollation(Locale)?\b'
   - id: mongo-default-collation-indexes
     summary: |
-      On MongoDB, an index of a collection with a default collation (`collectionOptions: { collation }`) now means that collation unless it names one, as in MongoDB itself. `db verify` reports an index that has the `simple` collation in the database but no collation in the contract.
+      On MongoDB, an index without a collation in the contract now means the default collation its collection has in the database, as in MongoDB itself. `db verify` reports an index there that has the `simple` collation in the database but no collation in the contract.
     detection:
-      glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
+      glob: "**/*.{ts,mts,cts,js,mjs,cjs,prisma}"
       matches:
-        - '\bcollectionOptions\b[\s\S]*?\bcollation\b'
+        - '(?<![\s\S])(?=[\s\S]*\b_id\b)[\s\S]*(?:@@?(?:index|unique)\b|\bindex(?:es)?\b)'
 ---
 
 ## `mongo-text-and-2d-index-collation`
@@ -44,6 +44,11 @@ Then run `contract emit`. If the database already has the index, because somebod
 
 ## `mongo-default-collation-indexes`
 
-This applies only to a TypeScript contract that gives a MongoDB collection a default collation other than `simple`. Look for an index of such a collection that names no collation in the contract, and that somebody created by hand with `collation: { locale: 'simple' }`. Until now `db verify` accepted only such an index there. It now reports it, and `db update` replaces it with an index that has the collection's collation. To keep the index as it is, add `collation: { locale: 'simple' }` to it in the contract.
+This applies only when a collection in the database has a default collation and holds an index that somebody created by hand with `collation: { locale: 'simple' }`, while the contract names no collation for that index. The collection has a default collation when a TypeScript contract sets `collectionOptions: { collation }`, or when somebody created it by hand with one, which is possible with a Prisma schema too.
+
+Until now `db verify` accepted only a `simple` index there. It now reports it, and accepts an index that has the collection's collation.
+
+- To keep the index as it is, name the collation in the contract: `collation: { locale: 'simple' }` in the index options in TypeScript, `collationLocale: "simple"` on the index in a Prisma schema.
+- To give the index the collection's collation, run `db update`, which replaces it. This works only when the contract sets the collection's default collation. Otherwise `db update` refuses, as before, because MongoDB cannot change the collation of an existing collection.
 
 A migration that stopped with `MIGRATION.POSTCHECK_FAILED` after it created an index in such a collection needs no change: run the same command again.
