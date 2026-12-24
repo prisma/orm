@@ -294,7 +294,7 @@ describe('the document id of a MongoDB create', {
       await expect(
         orm()
           .dated.where({ id: y2k, label: 'a', updatedAt: y2k })
-          .upsert({ create: { label: 'new', updatedAt: y3k }, update: {} }),
+          .upsert({ create: { label: 'new', updatedAt: y3k }, update: { label: 'b' } }),
       ).rejects.toMatchObject({
         code: 'ORM.OPERATION_UNSUPPORTED',
         meta: {
