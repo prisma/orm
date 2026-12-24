@@ -6,7 +6,7 @@ Merge policy: the MongoDB GA coordinator checks each pull request after its revi
 
 | # | Slice | Ticket | Depends on | State |
 | --- | --- | --- | --- | --- |
-| 1 | BSON values in `ops.json` | TML-4140 | – | Not started |
+| 1 | BSON values in `ops.json` | TML-4140 | – | In progress |
 | 2 | Transforms from the typed builder | TML-2506 | 1 | Not started |
 | 3 | Indexes on a collection with a default collation | TML-3612 | 1 (comparison) | Not started |
 | 4 | The whole validator | TML-4138 | 1 (comparison) | Not started |
@@ -17,13 +17,15 @@ Merge policy: the MongoDB GA coordinator checks each pull request after its revi
 
 - Start with the riskiest assumption: make the factories return their documents in stored form, and find every reader of an operation that runs before the deserializer.
 - Covers criteria 1 to 5, 10, 11, 12 and 13, ADR 188, 192 and 331, the previews, the skill, the upgrade instructions and the stored samples' `mongo` project. Criterion 11 runs the published packages in a scratch project.
-- Files: `1-target/src/core/migrations/{mongo-ops-serializer,migration-factories,filter-evaluator,op-factory-call}.ts`, `1-target/src/core/bson-codec-helpers.ts`, `mongo-runner.ts`, `control-target.ts` and `render-ops.ts` there; `9-family/src/core/{operation-preview,field-rewrite,mongo-migration}.ts`; `query-ast/src/migration-operation-types.ts`; `deepEqual` in `mongo-schema-ir/src/index-equivalence.ts`; a new module in `1-foundation/mongo-value`.
+- Files: `1-target/src/core/migrations/{mongo-ops-serializer,migration-factories,filter-evaluator,op-factory-call}.ts`, `1-target/src/core/bson-codec-helpers.ts`, `mongo-runner.ts`, `control-target.ts` and `render-ops.ts` there; `9-family/src/core/{operation-preview,field-rewrite,mongo-migration}.ts`; `query-ast/src/migration-operation-types.ts`; `deepEqual` in `mongo-schema-ir/src/index-equivalence.ts`; `mongo-contract/src/canonicalize.ts`, which also treats all dates as equal and must keep its output for plain JSON; the exports of `9-facade/src/exports/bson.ts`; a new module with its own entry point in `1-foundation/mongo-value`, with `bson` as a dependency there and in the published family package.
+- By far the largest slice. Order inside it: module, factories, reader, check of hand-made operations, printing.
+- New tests `await` the result of `dataTransform` already, which also works on a plain value.
 
 ## 2. Transforms from the typed builder
 
 **Outcome:** every query the builder makes can be the check or the run of a transform.
 
-- Move the lowering that needs no codec from `2-adapter/src/lowering.ts` to `mongo-lowering`, then lower in `dataTransform`, which returns a promise from here on. `DataTransformCall` and the upgrade instructions follow.
+- Move the lowering that needs no codec from `2-adapter/src/lowering.ts` to `mongo-lowering`, then lower in `dataTransform`, which returns a promise from here on. The tests that call it follow, and `examples/retail-store/test/manual-migration.test.ts`, which reads `operations` itself.
 - Covers criterion 6 and the `upsert` part of 11, with ADR 188 and 192, the skill, the upgrade instructions and the stored samples for `upsert`.
 - `examples/retail-store` has a typed check, and `pnpm fixtures:emit` runs its chain again, so its files change here. Write its transform with the typed builder, as it was before TML-2506.
 - Also `raw-commands.ts`, `mongo-lowering/src/adapter-types.ts` and `mongo-adapter.ts`, which passes a fixed `false` for `upsert`.
@@ -33,13 +35,14 @@ Merge policy: the MongoDB GA coordinator checks each pull request after its revi
 
 **Outcome:** such a collection migrates and verifies, also from a migration 8.0.1 wrote.
 
-- Covers criteria 7 and 8, with ADR 188 and 317 and the MongoDB Family doc. The runner's part is in how it evaluates a check whose source is `listIndexes`; the verifier's and the planner's part is one shared step in `canonicalize-introspection.ts`. Also `mongo-collection-plan.ts` (drops) and `contract-ts/src/build-refusals.ts` (text and `2d`).
+- Covers criteria 7 and 8, with ADR 188 and 317 and the MongoDB Family doc. The runner's part is in how it evaluates a check whose source is `listIndexes`; the verifier's and the planner's part is one shared step in `canonicalize-introspection.ts`. Also `mongo-collection-plan.ts` (drops) and `contract-ts/src/build-refusals.ts` (text and `2d`), whose text for PSL (`collationLocale: "simple"`) and for TypeScript differ.
 
 ## 4. The whole validator
 
 **Outcome:** no condition in a validator goes unseen.
 
 - Covers criterion 9, with ADR 188, the MongoDB Family doc and the upgrade instructions. Files: `introspect-schema.ts`, `mongo-schema-ir/src/schema-validator.ts`, `schema-diff.ts`, `schema-to-view.ts`, `validatorBodyFilter` in `migration-factories.ts`, and the planner's readers of `validator.jsonSchema`. `mongo-field-fills.ts:117` takes any validator as proof of which fields were stored, which a validator without a `$jsonSchema` is not.
+- Two `mongo-demo` migrations and one of `retail-store` call `collMod`, and `pnpm fixtures:emit` runs them again, so their hashes change here on purpose.
 - Uses the comparison slice 1 corrects, so it starts from slice 1's branch while that is unmerged, as slice 3 does.
 
 Slices 3 and 4 need nothing else from 1 and 2. At most one implementer runs at a time on this machine, so the order is 1, 2, 3, 4, and a slice waiting for approval does not hold up the next.
