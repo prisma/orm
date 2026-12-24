@@ -41,8 +41,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "665cc385c46314c6",
-    "reason": "It holds `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch."
+    "fingerprint": "eb9539c7c60a5e7d",
+    "reason": "It holds `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id and one for a relation whose join cannot load the right documents; code that switches over it already needs a default branch."
   },
   {
     "path": "./contract-ts",
@@ -50,8 +50,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "e5570269b370d3aa",
-    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; code that switches over it already needs a default branch."
+    "fingerprint": "c2adde86a216b882",
+    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update, and `relationJoin`, the refusal of a relation whose join cannot load the right documents; code that switches over it already needs a default branch."
   },
   {
     "path": "./contract-ts",
@@ -59,8 +59,8 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "935b35e26ae0ccce",
-    "reason": "It returns `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch."
+    "fingerprint": "4b0f88ba12e69777",
+    "reason": "It returns `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id and one for a relation whose join cannot load the right documents; code that switches over it already needs a default branch."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -68,8 +68,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "665cc385c46314c6",
-    "reason": "It holds `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch."
+    "fingerprint": "eb9539c7c60a5e7d",
+    "reason": "It holds `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id and one for a relation whose join cannot load the right documents; code that switches over it already needs a default branch."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -77,8 +77,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "e5570269b370d3aa",
-    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; code that switches over it already needs a default branch."
+    "fingerprint": "c2adde86a216b882",
+    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update, and `relationJoin`, the refusal of a relation whose join cannot load the right documents; code that switches over it already needs a default branch."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -86,7 +86,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "935b35e26ae0ccce",
-    "reason": "It returns `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch."
+    "fingerprint": "4b0f88ba12e69777",
+    "reason": "It returns `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id and one for a relation whose join cannot load the right documents; code that switches over it already needs a default branch."
   }
 ]
