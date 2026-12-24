@@ -1,0 +1,59 @@
++ prisma 6.19.3 (8.0.1 is available)
+
+Done in 8.6s using pnpm v10.27.0
+@@index([address.city])
+    [{"v":2,"key":{"addr.city":1},"name":"Shop_addr_city_idx"}]
+@@index([address.city(sort: Desc), name])
+    [{"v":2,"key":{"addr.city":-1,"name":1},"name":"Shop_addr_city_name_idx"}]
+@@index([address.street])
+    [{"v":2,"key":{"addr.street_name":1},"name":"Shop_addr_street_name_idx"}]
+@@index([address.geo.lng])
+    [{"v":2,"key":{"addr.geo.longitude":1},"name":"Shop_addr_geo_longitude_idx"}]
+@@index([address.geo])
+    [{"v":2,"key":{"addr.geo":1},"name":"Shop_addr_geo_idx"}]
+@@index([address])
+    [{"v":2,"key":{"addr":1},"name":"Shop_addr_idx"}]
+@@index([second.city])
+    [{"v":2,"key":{"second.city":1},"name":"Shop_second_city_idx"}]
+@@index([items.sku])
+    [{"v":2,"key":{"items.sku":1},"name":"Shop_items_sku_idx"}]
+@@index([items.sku, items.note])
+    [{"v":2,"key":{"items.sku":1,"items.note":1},"name":"Shop_items_sku_items_note_idx"}]
+@@index([address.city], map: "mine")
+    [{"v":2,"key":{"addr.city":1},"name":"mine"}]
+@@index([address.city], name: "mine")
+    [{"v":2,"key":{"addr.city":1},"name":"mine"}]
+@@unique([address.city])
+    [{"v":2,"key":{"addr.city":1},"name":"Shop_addr_city_key","unique":true}]
+@@unique([address.city], map: "mine")
+    [{"v":2,"key":{"addr.city":1},"name":"mine","unique":true}]
+@@unique([address.city], name: "byCity", map: "mine")
+    [{"v":2,"key":{"addr.city":1},"name":"mine","unique":true}]
+@@unique([address.city, name])
+    [{"v":2,"key":{"addr.city":1,"name":1},"name":"Shop_addr_city_name_key","unique":true}]
+@@unique([second.city])
+    [{"v":2,"key":{"second.city":1},"name":"Shop_second_city_key","unique":true}]
+@@unique([items.sku])
+    [{"v":2,"key":{"items.sku":1},"name":"Shop_items_sku_key","unique":true}]
+@@fulltext([address.city])
+    [{"v":2,"key":{"_fts":"text","_ftsx":1},"name":"Shop_addr_city_idx","weights":{"addr.city":1},"default_language":"english","language_override":"language","textIndexVersion":3}]
+@@fulltext([items.note, name])
+    [{"v":2,"key":{"_fts":"text","_ftsx":1},"name":"Shop_items_note_name_idx","weights":{"items.note":1,"name":1},"default_language":"english","language_override":"language","textIndexVersion":3}]
+@@index([address.missing])
+    validate: error: Error validating model "Shop": The index definition refers to the unknown fields: missing in type Address.
+@@index([name.city])
+    validate: error: Error validating model "Shop": The index definition refers to the unknown fields: name.city.
+@@index([address.city, address.city])
+    validate: error: Error validating model "Shop": The unique index definition refers to the field city in type Address multiple times.
+@@index([address.city]) @@index([address.city])
+    validate: error: Error parsing attribute "@@index": Index already exists in the model. | error: Error parsing attribute "@@index": Index already exists in the model.
+@@index([id])
+    push: Error: MongoDB error []
+@@index([id(sort: Desc)])
+    push: Error: MongoDB error []
+@@unique([id])
+    validate: error: Error parsing attribute "@@unique": The same field cannot be an id and unique on MongoDB.
+@@index([id, name])
+    [{"v":2,"key":{"_id":1,"name":1},"name":"Shop__id_name_idx"}]
+@unique on the id
+    validate: error: Error parsing attribute "@unique": The same field cannot be an id and unique on MongoDB.
