@@ -180,7 +180,7 @@ describe('executeMigrate with no path to the target', () => {
           command:
             'git log --all --source --oneline -- migrations/app/20261013T0910_request_description',
         },
-        { kind: 'user-choice', label: expect.stringContaining('keep both sides') },
+        { kind: 'user-choice', label: expect.stringContaining('Keep both sides') },
         {
           kind: 'run-command',
           label: expect.stringContaining('copy your data changes into its migration.ts'),
@@ -228,7 +228,7 @@ describe('executeMigrate with no path to the target', () => {
           label: expect.any(String),
           command: 'git log --all --source --oneline -- migrations/app/20260101T0000_initial',
         },
-        { kind: 'user-choice', label: expect.stringContaining('keep both sides') },
+        { kind: 'user-choice', label: expect.stringContaining('Keep both sides') },
         {
           kind: 'run-command',
           label: expect.stringContaining('copy your data changes into its migration.ts'),

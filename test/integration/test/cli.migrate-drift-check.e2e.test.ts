@@ -238,7 +238,7 @@ withTempDir(({ createTempDir }) => {
                     'Find the branch that has it (if git finds nothing, ask whoever deployed it)',
                   command: `git log --all --source --oneline -- migrations/app/${deleted}`,
                 },
-                { kind: 'user-choice', label: expect.stringContaining("keep both sides' changes") },
+                { kind: 'user-choice', label: expect.stringContaining("Keep both sides' changes") },
                 {
                   kind: 'run-command',
                   label: expect.stringContaining('copy your data changes into its migration.ts'),

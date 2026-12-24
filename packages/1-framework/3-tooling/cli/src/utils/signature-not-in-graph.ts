@@ -227,7 +227,7 @@ function mergeThenPlanAgain(
   { names, newest, endsAtNewest }: MissingMigrations,
 ): readonly NextAction[] {
   const { invocation, targetRefName } = found;
-  const merge = `Merge that branch, or \`main\` once it is merged there. If the branch has commits after the one that added ${newest}, ask its owner which were deployed, because your deploy would release the rest too. In the merge, keep both sides' changes in the contract source, so nothing ${names.length === 1 ? newest : 'the missing migrations'} added is lost. Then run \`${cliCommand(invocation, 'contract emit')}\``;
+  const merge = `Merge that branch up to the last commit that was deployed, or \`main\` once it is merged there. Later commits may be unfinished, and your deploy would release them: ask the branch's owner. The commit that added ${newest} has all that the database needs. Keep both sides' changes in the contract source, so nothing ${names.length === 1 ? newest : 'the missing migrations'} added is lost. Then run \`${cliCommand(invocation, 'contract emit')}\``;
   const onlyDbUpdate = found.change?.includes('migrate') === false;
   if (found.signatureHash === found.targetHash) {
     if (onlyDbUpdate) {

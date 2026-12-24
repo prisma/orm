@@ -87,7 +87,7 @@ withTempDir(({ createTempDir }) => {
                   'Find the branch that has it (if git finds nothing, ask whoever deployed it)',
                 command: `git log --all --source --oneline -- migrations/app/${deleted}`,
               },
-              { kind: 'user-choice', label: expect.stringContaining("keep both sides' changes") },
+              { kind: 'user-choice', label: expect.stringContaining("Keep both sides' changes") },
               {
                 kind: 'run-command',
                 label: expect.stringContaining('copy your data changes into its migration.ts'),
@@ -161,7 +161,7 @@ withTempDir(({ createTempDir }) => {
           expect(errorOf(throughCli)['nextActions']).toMatchObject([
             { command: 'git fetch --all' },
             { command: expect.stringMatching(/^git log /) },
-            { label: expect.stringContaining("keep both sides' changes") },
+            { label: expect.stringContaining("Keep both sides' changes") },
             {
               label: expect.stringContaining('migration ref set production <new migration>'),
               command: expect.stringMatching(/ migration plan --from /),

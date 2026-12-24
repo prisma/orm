@@ -340,7 +340,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     command: `git log --all --source --oneline -- migrations/app/${MISSING}`,
   };
   const mergeKeeping = (added: string) =>
-    `Merge that branch, or \`main\` once it is merged there. If the branch has commits after the one that added ${MISSING}, ask its owner which were deployed, because your deploy would release the rest too. In the merge, keep both sides' changes in the contract source, so nothing ${added} added is lost.`;
+    `Merge that branch up to the last commit that was deployed, or \`main\` once it is merged there. Later commits may be unfinished, and your deploy would release them: ask the branch's owner. The commit that added ${MISSING} has all that the database needs. Keep both sides' changes in the contract source, so nothing ${added} added is lost.`;
   const MERGE = mergeKeeping(MISSING);
   const EMIT = 'Then run `{bin} contract emit`';
   const COPY = 'copy your data changes into its migration.ts';
