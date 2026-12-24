@@ -1,6 +1,6 @@
 # ADR 342 — A name we add never hides or breaks a name a user or an extension chose
 
-**Amended 2026-12-24:** a kind of storage entry is a third case outside the two rules ([below](#a-kind-of-storage-entry)), and [a section](#every-other-name-an-extension-adds) says what the rules mean for the names this record left out. [ADR 360](ADR%20360%20-%20A%20database%20view%20is%20an%20entity%20of%20the%20SQL%20family%20that%20Prisma%20verifies%20and%20never%20changes.md) added the first one after 8.0, `view`.
+**Amended 2026-12-24:** a kind of storage entry is a third case outside the two rules ([below](#a-kind-of-storage-entry)), and [a section](#every-other-name-an-extension-adds) says what the rules mean for the names this record left out. [ADR 360](ADR%20360%20-%20A%20database%20view%20is%20an%20entity%20of%20the%20SQL%20family%20that%20Prisma%20verifies%20and%20never%20changes.md) added the first built-in kind after 8.0, `view`.
 
 ## At a glance
 
@@ -107,7 +107,7 @@ A contract groups its storage entries by kind: tables are under `entries.table`,
 
 Say an extension stores entries of a kind named `view`, and a later release adds a built-in kind of that name. If the extension's kind won wherever the extension is installed, `entries.view` would mean two things in a stored file. The file doesn't say which one. The check of the format version reads it without knowing the extensions, and takes every `entries.view` for a database view, which needs version 2 ([ADR 331](ADR%20331%20-%20Stored%20files%20carry%20a%20format%20version%2C%20and%20a%20reader%20refuses%20one%20it%20does%20not%20know.md)). So our kind wins, and a contract with the extension's entries is refused, because they don't have the shape of ours.
 
-This is an exception to the compatibility policy, so the notes of a release that adds a built-in kind say so. An extension avoids the clash with a prefix, as in `acme-sequence`. Only contracts with such entries are refused. An application that merely has the extension installed keeps working, so we don't add a built-in kind to the registry of entity types while that registry refuses a duplicate.
+This is an exception to the compatibility policy, so the notes of a release that adds a built-in kind say so. An extension avoids the clash with a prefix, as in `acme-sequence`. Only contracts with such entries are refused. An application that merely has the extension installed keeps working, so we don't add a built-in kind to the registry of entity types, or an attribute of its name to the registry of model attributes, while that registry refuses a duplicate.
 
 A block has two names: the keyword in the schema, for which the rules above hold, and the kind it stores under. A model attribute that stores an entry has one name for both, so it falls under this exception. One that adds an index doesn't.
 
