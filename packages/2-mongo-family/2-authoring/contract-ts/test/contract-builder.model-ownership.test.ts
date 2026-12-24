@@ -162,7 +162,7 @@ describe('a model without a collection', () => {
     expect(errorOf(Referring, Comment)).toEqual({
       code: 'CONTRACT.RELATION_INVALID',
       message:
-        'Relation "Post.comments" refers to documents of model "Comment", but "Comment" has no collection. Remove the relation, or store "Comment" in a collection.',
+        'Relation "Post.comments" refers to documents of model "Comment", but "Comment" has no collection. Remove the relation, or store "Comment" in a collection. Earlier releases used collection "Comment" for it, so keep that name if the collection holds documents.',
       meta: {
         modelName: 'Post',
         relationName: 'comments',
@@ -184,11 +184,37 @@ describe('a model without a collection', () => {
       fields: { _id },
       relations: { bugs: rel.hasMany('Bug', { from: '_id', to: 'userId' }) },
     });
-    expect(errorOf(OwnedTask, OwnedBug, Reporter)?.meta).toMatchObject({
-      relationName: 'bugs',
-      targetModel: 'Bug',
-      reason: 'reference-to-model-without-collection',
+    expect(errorOf(OwnedTask, OwnedBug, Reporter)).toEqual({
+      code: 'CONTRACT.RELATION_INVALID',
+      message:
+        'Relation "User.bugs" refers to documents of model "Bug", but "Bug" is a variant of "Task", which is stored inside "User" and has no collection. Remove the relation, or store "Task" in a collection instead of inside "User".',
+      meta: {
+        modelName: 'User',
+        relationName: 'bugs',
+        targetModel: 'Bug',
+        baseModel: 'Task',
+        owner: 'User',
+        reason: 'reference-to-model-without-collection',
+      },
     });
+  });
+
+  it('is refused as a root when it has an owner', () => {
+    const Owned = model('Comment', { owner: 'User', fields: { text } });
+    expect(() =>
+      defineContract({ ...scaffold, models: { User, Comment: Owned }, roots: { comments: Owned } }),
+    ).toThrow(
+      expect.objectContaining({
+        message:
+          'Root "comments" names model "Comment", but "Comment" is stored inside "User" and has no collection. Remove the root, or store "Comment" in a collection instead of inside "User".',
+        meta: {
+          modelName: 'Comment',
+          rootName: 'comments',
+          owner: 'User',
+          reason: 'root-without-collection',
+        },
+      }),
+    );
   });
 
   it('is refused as a root', () => {
@@ -198,7 +224,7 @@ describe('a model without a collection', () => {
       expect.objectContaining({
         code: 'CONTRACT.COLLECTION_INVALID',
         message:
-          'Root "comments" names model "Comment", but "Comment" has no collection. Remove the root, or store "Comment" in a collection.',
+          'Root "comments" names model "Comment", but "Comment" has no collection. Remove the root, or store "Comment" in a collection. Earlier releases used collection "Comment" for it, so keep that name if the collection holds documents.',
         meta: {
           modelName: 'Comment',
           rootName: 'comments',
@@ -350,12 +376,27 @@ it.each([
   });
 });
 
-it('refuses every model and relation at fault, for a source that writes no validators too', () => {
+function refusalsOf(models: readonly ModelNode[], roots: Record<string, string> = {}) {
   const codecLookup = extractCodecLookup([mongoFamilyPack, mongoTargetPack]);
   const { support } = assembleDataTypeSupport(
     [mongoFamilyPack, mongoTargetPack],
     (codecId) => codecLookup.descriptorFor(codecId)?.dataType,
   );
+  const built = buildMongoContractFromDefinition(
+    {
+      target: mongoTargetPack,
+      models,
+      roots,
+      writesCollectionValidators: false,
+      warnings: undefined,
+    },
+    codecLookup,
+    support,
+  );
+  return built.ok ? [] : built.failure.refusals;
+}
+
+it('refuses every model and relation at fault, for a source that writes no validators too', () => {
   const embed = (relationName: string, toModel: string) =>
     ({ relationName, toModel, cardinality: '1:N', nullable: undefined }) as const;
   const models: readonly ModelNode[] = [
@@ -363,12 +404,7 @@ it('refuses every model and relation at fault, for a source that writes no valid
     { modelName: 'Tag', fields: [], relations: [embed('tags', 'Tag'), embed('posts', 'Post')] },
     { modelName: 'Comment', owner: 'Post', collection: 'comments', fields: [] },
   ];
-  const built = buildMongoContractFromDefinition(
-    { target: mongoTargetPack, models, writesCollectionValidators: false, warnings: undefined },
-    codecLookup,
-    support,
-  );
-  expect(built.ok ? [] : built.failure.refusals).toEqual([
+  expect(refusalsOf(models)).toEqual([
     {
       kind: 'embeddedModelNotOwned',
       key: { kind: 'relation', model: 'Post', relation: 'tags' },
@@ -393,4 +429,38 @@ it('refuses every model and relation at fault, for a source that writes no valid
       collection: 'comments',
     },
   ]);
+});
+
+it.each([
+  ['a variant', 'Bug'],
+  ['itself', 'Crash'],
+  ['a model that does not exist', 'Missing'],
+])('refuses only the base, not a reference or a root, of a variant of %s', (_label, base) => {
+  const value = (written: string) => ({ kind: 'string', text: written }) as const;
+  const models: readonly ModelNode[] = [
+    {
+      modelName: 'Task',
+      collection: 'tasks',
+      fields: [],
+      discriminator: { field: 'kind' },
+    },
+    { modelName: 'Bug', base: { model: 'Task', value: value('bug') }, fields: [] },
+    { modelName: 'Crash', base: { model: base, value: value('crash') }, fields: [] },
+    {
+      modelName: 'Report',
+      collection: 'reports',
+      fields: [],
+      relations: [
+        {
+          relationName: 'crash',
+          toModel: 'Crash',
+          cardinality: 'N:1',
+          nullable: undefined,
+          on: { localFields: ['crashId'], targetFields: ['_id'] },
+        },
+      ],
+    },
+  ];
+  const kinds = refusalsOf(models, { crashes: 'Crash' }).map(({ kind }) => kind);
+  expect(kinds).toEqual([base === 'Missing' ? 'baseUnknown' : 'baseWithoutDiscriminator']);
 });

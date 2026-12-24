@@ -61,6 +61,10 @@ const CommentBoth = model('Comment', {
   collection: 'comments',
   fields: { _id, postId: _id, text },
 });
+const CommentUnderItsName = model('Comment', {
+  collection: 'Comment',
+  fields: { _id, postId: _id, text },
+});
 const CommentUnowned = model('Comment', { fields: { postId: _id, text } });
 
 const Child = valueObject('Child', {
@@ -132,7 +136,12 @@ const OwnedTask = model('Task', {
   fields: { kind: text },
   discriminator: { field: 'kind', variants: { Bug: { value: 'bug' } } },
 });
-const BugOfOwnedTask = model('Bug', { base: 'Task', fields: { severity: text } });
+const BugOfOwnedTask = model('Bug', { base: 'Task', fields: { severity: text, releaseId: _id } });
+const ReleaseReferring = model('Release', {
+  collection: 'releases',
+  fields: { _id },
+  relations: { bugs: rel.hasMany('Bug', { from: '_id', to: 'releaseId' }) },
+});
 
 const cases: readonly {
   readonly reason: string;
@@ -202,8 +211,8 @@ const cases: readonly {
     waysOut: {
       'remove the relation': () =>
         defineContract({ models: { Post: PostAlone, Comment: CommentUnowned } }),
-      'store the model in a collection': () =>
-        defineContract({ models: { Post: PostReferring, Comment: CommentStored } }),
+      'store the model in the collection of its name': () =>
+        defineContract({ models: { Post: PostReferring, Comment: CommentUnderItsName } }),
     },
   },
   {
@@ -215,11 +224,24 @@ const cases: readonly {
       })),
     waysOut: {
       'remove the root': () => defineContract({ models: { Comment: CommentUnowned } }),
-      'store the model in a collection': () =>
+      'store the model in the collection of its name': () =>
         defineContract({}, () => ({
-          models: { Comment: CommentStored },
+          models: { Comment: CommentUnderItsName },
           roots: { comments: 'Comment' },
         })),
+    },
+  },
+  {
+    reason: 'reference-to-model-without-collection',
+    refused: () =>
+      defineContract({
+        models: { Task: OwnedTask, Bug: BugOfOwnedTask, Release: ReleaseReferring },
+      }),
+    waysOut: {
+      'remove the relation to the variant': () =>
+        defineContract({ models: { Task: OwnedTask, Bug: BugOfOwnedTask, Release } }),
+      'store the base in a collection': () =>
+        defineContract({ models: { Task, Note, Bug: BugOfOwnedTask, Release: ReleaseReferring } }),
     },
   },
   {

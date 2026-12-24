@@ -19,6 +19,24 @@ type ModelOwnershipRefusal = Extract<
   }
 >;
 
+function withoutCollectionWording(
+  what: 'root' | 'relation',
+  model: string,
+  {
+    baseModel,
+    owner,
+  }: { readonly baseModel: string | undefined; readonly owner: string | undefined },
+): string {
+  const variant = baseModel === undefined ? '' : `is a variant of "${baseModel}", which `;
+  const inside = owner === undefined ? '' : `is stored inside "${owner}" and `;
+  const instead = owner === undefined ? '' : ` instead of inside "${owner}"`;
+  const stored =
+    baseModel === undefined && owner === undefined
+      ? ` Earlier releases used collection "${model}" for it, so keep that name if the collection holds documents.`
+      : '';
+  return `but "${model}" ${variant}${inside}has no collection. Remove the ${what}, or store "${baseModel ?? model}" in a collection${instead}.${stored}`;
+}
+
 /** The error `defineContract` throws for a model, or a relation to one, that is not stored in one place. */
 export function modelOwnershipError(refusal: ModelOwnershipRefusal): StructuredError {
   const { model } = refusal.key;
@@ -39,22 +57,34 @@ export function modelOwnershipError(refusal: ModelOwnershipRefusal): StructuredE
         { meta: { modelName: model, owner, baseModel, reason: 'owner-on-variant' } },
       );
     }
-    case 'rootWithoutCollection':
+    case 'rootWithoutCollection': {
+      const { root, baseModel, owner } = refusal;
       return contractError(
         'CONTRACT.COLLECTION_INVALID',
-        `Root "${refusal.root}" names model "${model}", but "${model}" has no collection. Remove the root, or store "${model}" in a collection.`,
-        { meta: { modelName: model, rootName: refusal.root, reason: 'root-without-collection' } },
-      );
-    case 'referenceToModelWithoutCollection': {
-      const { targetModel, owner } = refusal;
-      return contractError(
-        'CONTRACT.RELATION_INVALID',
-        `Relation "${model}.${refusal.key.relation}" refers to documents of model "${targetModel}", but "${targetModel}" ${owner === undefined ? '' : `is stored inside "${owner}" and `}has no collection. Remove the relation, or store "${targetModel}" in a collection${owner === undefined ? '' : ` instead of inside "${owner}"`}.`,
+        `Root "${root}" names model "${model}", ${withoutCollectionWording('root', model, refusal)}`,
         {
           meta: {
             modelName: model,
-            relationName: refusal.key.relation,
+            rootName: root,
+            ...ifDefined('baseModel', baseModel),
+            ...ifDefined('owner', owner),
+            reason: 'root-without-collection',
+          },
+        },
+      );
+    }
+    case 'referenceToModelWithoutCollection': {
+      const { targetModel, baseModel, owner } = refusal;
+      const { relation } = refusal.key;
+      return contractError(
+        'CONTRACT.RELATION_INVALID',
+        `Relation "${model}.${relation}" refers to documents of model "${targetModel}", ${withoutCollectionWording('relation', targetModel, refusal)}`,
+        {
+          meta: {
+            modelName: model,
+            relationName: relation,
             targetModel,
+            ...ifDefined('baseModel', baseModel),
             ...ifDefined('owner', owner),
             reason: 'reference-to-model-without-collection',
           },
