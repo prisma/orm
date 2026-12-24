@@ -27,6 +27,36 @@ function notOwnedWording(
   return `does not say which model it belongs to. Add owner: '${model}' to model "${embeddedModel}". If several models hold this data, use a value object instead.`;
 }
 
+function variantWaysOut(
+  refusal: Extract<BuildRefusal, { kind: 'embedRelationOnVariant' }>,
+): string {
+  const { embeddedModel, baseModel, canMoveToBase, referTo, storedName } = refusal;
+  const { model } = refusal.key;
+  const sentences: string[] = [];
+  if (referTo !== undefined) {
+    sentences.push(
+      `To refer to documents of "${referTo}", relate "${model}" to "${referTo}" with { from, to }.`,
+    );
+  }
+  if (canMoveToBase) {
+    sentences.push(
+      `If every document of "${baseModel}" may hold the data, move the relation to "${baseModel}" and set owner: '${baseModel}' on model "${embeddedModel}". Otherwise replace it with a value object field on "${model}".`,
+      `Either way, use a name that "${baseModel}" does not use.`,
+    );
+  } else {
+    sentences.push(
+      `To store the data inside "${model}", replace the relation with a value object field, under a name that "${baseModel}" does not use.`,
+    );
+  }
+  if (storedName !== undefined) {
+    const field = `.mongo({ field: '${storedName}' })`;
+    sentences.push(
+      `If documents already hold the data, keep its stored name "${storedName}": ${canMoveToBase ? `a relation takes it in storageRelations, a field with ${field}` : `give the field ${field}`}.`,
+    );
+  }
+  return sentences.join(' ');
+}
+
 /** The error `defineContract` throws for an embed relation the builder refuses. */
 export function embedRelationError(refusal: EmbedRelationRefusal): StructuredError {
   const { model, relation } = refusal.key;
@@ -52,13 +82,11 @@ export function embedRelationError(refusal: EmbedRelationRefusal): StructuredErr
         `${embeds}, but "${embeddedModel}" is a variant of "${refusal.baseModel}" and is stored with it. To refer to its documents, relate "${model}" to "${refusal.baseModel}" with { from, to }. To store its data inside "${model}", use a value object, or a separate model with owner: '${model}'.`,
         { meta: { ...meta, embeddedModel, reason: 'embedded-model-is-variant' } },
       );
-    case 'embedRelationOnVariant': {
-      const { baseModel, storedName } = refusal;
+    case 'embedRelationOnVariant':
       return contractError(
         'CONTRACT.RELATION_INVALID',
-        `${embeds}, but "${model}" is a variant of "${baseModel}", and Prisma reads and writes only the embedded models of the base. If every document of "${baseModel}" may hold the data, declare the relation on "${baseModel}" and set owner: '${baseModel}' on model "${embeddedModel}". Otherwise replace the relation with a value object field on "${model}". If documents already hold the data, keep its stored name with .mongo({ field: '${storedName}' }).`,
+        `${embeds}, but "${model}" is a variant of "${refusal.baseModel}", and Prisma reads and writes only the embedded models of the base. ${variantWaysOut(refusal)}`,
         { meta: { ...meta, embeddedModel, reason: 'embed-relation-on-variant' } },
       );
-    }
   }
 }

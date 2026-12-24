@@ -240,15 +240,22 @@ describe('an embed relation of a variant', () => {
     });
   }
 
+  const refused =
+    'but "Bug" is a variant of "Task", and Prisma reads and writes only the embedded models of the base.';
+  const moveOrReplace =
+    'If every document of "Task" may hold the data, move the relation to "Task" and set owner: \'Task\' on model "Report". Otherwise replace it with a value object field on "Bug". Either way, use a name that "Task" does not use.';
+  const keepStoredName = (storedName: string) =>
+    ` If documents already hold the data, keep its stored name "${storedName}": a relation takes it in storageRelations, a field with .mongo({ field: '${storedName}' }).`;
+
   it.each([
-    ['nothing else uses', 'reports', undefined],
-    ['nothing else uses, stored under another name', 'reports', 'bug_reports'],
-    ['a relation of its base has', 'notes', 'bug_notes'],
-    ['a field of its base has', 'title', undefined],
-  ])('is refused under a name %s', (_label, relation, storedName) => {
+    ['nothing else uses', 'reports', undefined, keepStoredName('reports')],
+    ['stored under another', 'reports', 'bug_reports', keepStoredName('bug_reports')],
+    ['a field of its base has', 'title', undefined, keepStoredName('title')],
+    ['a relation of its base has, so documents hold none of it', 'notes', 'bug_notes', ''],
+  ])('is refused under a name %s', (_label, relation, storedName, storedNameAdvice) => {
     expect(errorOf(Task, Note, bugEmbedding(relation, storedName), Report)).toEqual({
       code: 'CONTRACT.RELATION_INVALID',
-      message: `Relation "Bug.${relation}" embeds model "Report", but "Bug" is a variant of "Task", and Prisma reads and writes only the embedded models of the base. If every document of "Task" may hold the data, declare the relation on "Task" and set owner: 'Task' on model "Report". Otherwise replace the relation with a value object field on "Bug". If documents already hold the data, keep its stored name with .mongo({ field: '${storedName ?? relation}' }).`,
+      message: `Relation "Bug.${relation}" embeds model "Report", ${refused} ${moveOrReplace}${storedNameAdvice}`,
       meta: {
         modelName: 'Bug',
         relationName: relation,
@@ -256,6 +263,29 @@ describe('an embed relation of a variant', () => {
         reason: 'embed-relation-on-variant',
       },
     });
+  });
+
+  const User = model('User', { collection: 'users', fields: { _id } });
+  const Address = model('Address', { owner: User, fields: { text } });
+  const inside =
+    'To store the data inside "Bug", replace the relation with a value object field, under a name that "Task" does not use. If documents already hold the data, keep its stored name "held": give the field .mongo({ field: \'held\' }).';
+  const referTo = (name: string) =>
+    `To refer to documents of "${name}", relate "Bug" to "${name}" with { from, to }. `;
+
+  it.each([
+    ['the variant itself', 'Bug', referTo('Task')],
+    ['its base', 'Task', referTo('Task')],
+    ['a model with a collection', 'User', referTo('User')],
+    ['a model that belongs to another', 'Address', ''],
+  ])('is not said to move to the base when it embeds %s', (_label, target, reference) => {
+    const BugHolding = model('Bug', {
+      base: Task,
+      fields: { severity: text },
+      relations: { held: rel.hasMany(target) },
+    });
+    expect(errorOf(Task, Note, BugHolding, User, Address)?.message).toBe(
+      `Relation "Bug.held" embeds model "${target}", ${refused} ${reference}${inside}`,
+    );
   });
 
   it('is replaced by a relation of the base, or by a value object field of the variant', () => {
