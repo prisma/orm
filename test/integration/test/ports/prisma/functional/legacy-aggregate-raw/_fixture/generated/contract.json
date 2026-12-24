@@ -22,7 +22,7 @@
               "authorId": {
                 "nullable": true,
                 "type": {
-                  "codecId": "mongo/string@1",
+                  "codecId": "mongo/objectId@1",
                   "kind": "scalar"
                 }
               },
@@ -202,7 +202,7 @@
                     "authorId": {
                       "bsonType": [
                         "null",
-                        "string"
+                        "objectId"
                       ]
                     },
                     "content": {
@@ -290,7 +290,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "472727964f8d7f8e0954aa4c96ad25f0cc04d37c52a626caf0f23ce5be852478"
+    "storageHash": "079a29e6535b552dd2d1c590fc7b734e8380a5ce79baf106f6f9069e0de1923a"
   },
   "requiredCapabilities": [],
   "extensions": {},
