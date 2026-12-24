@@ -1,4 +1,5 @@
 import type { Contract } from '@internal/contract/types';
+import { modelSourceNamed } from '@internal/sql-contract/family-wiring';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { resolveRowIdentityColumns } from '../collection-contract';
@@ -6,7 +7,6 @@ import { type HiddenColumns, readsNoRows, relatedReadsOf } from '../collection-d
 import { projectTableColumn } from '../mutation-statements';
 import { ormError } from '../orm-errors';
 import { relatedRowsSelect } from '../query-plan-select';
-import { sourceForContract } from '../storage-resolution';
 import type { CollectionState, IncludeExpr } from '../types';
 import type { ColumnMapping, NodeId } from './edge';
 import { FindRelated, RELATED_KEY_LIMITS } from './find-related';
@@ -79,7 +79,8 @@ export function identityMissing(
   include: string,
 ) {
   const { namespaceId, tableName } = tables.root.storage;
-  const { entityKind } = sourceForContract(contract, namespaceId, tableName);
+  const entityKind =
+    modelSourceNamed(contract.storage, namespaceId, tableName)?.entityKind ?? 'table';
   const missing =
     entityKind === 'table'
       ? `table "${tableName}" has no primary key, and no unique constraint whose columns are all NOT NULL`

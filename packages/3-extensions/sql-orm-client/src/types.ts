@@ -2259,18 +2259,30 @@ type FieldStorageJsType<
       : never
     : never;
 
-// A model's entry in a type map keyed by namespace and model. It distributes over the namespaces a model name is in.
-type ModelEntryOf<TypeMap, Ns, ModelName extends string> = Ns extends keyof TypeMap
-  ? ModelName extends keyof TypeMap[Ns]
-    ? TypeMap[Ns][ModelName]
-    : never
-  : never;
-
+// Distributes over the namespaces a model name is in, whose models can have different fields.
 type FieldOf<Fields, FieldName extends string> = Fields extends unknown
   ? FieldName extends keyof Fields
     ? Fields[FieldName]
     : never
   : never;
+
+// Each step is an `infer`, so that it waits while a callback is still being inferred. Indexing directly there looks every model of the contract up.
+type NamespaceOutputModel<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string,
+> =
+  ResolvedNsId<TContract, ModelName, NsId> extends infer Ns extends string
+    ? ExtractFieldOutputTypes<TContract> extends infer Types
+      ? Ns extends keyof Types
+        ? Types[Ns] extends infer Models
+          ? ModelName extends keyof Models
+            ? Models[ModelName]
+            : never
+          : never
+        : never
+      : never
+    : never;
 
 // The refined output type of a field, read directly from the emitter's
 // namespace-nested `FieldOutputTypes[ns][model][field]` map. This carries every
@@ -2282,14 +2294,10 @@ type NamespaceFieldOutputType<
   ModelName extends string,
   FieldName extends string,
   NsId extends string = never,
-> = FieldOf<
-  ModelEntryOf<
-    ExtractFieldOutputTypes<TContract>,
-    ResolvedNsId<TContract, ModelName, NsId>,
-    ModelName
-  >,
-  FieldName
->;
+> =
+  NamespaceOutputModel<TContract, ModelName, NsId> extends infer Fields
+    ? FieldOf<Fields, FieldName>
+    : never;
 
 // The emitter's per-namespace `FieldOutputTypes` is the source of truth (refined
 // codecs + value objects + nullability); for a column-mapped field absent from
@@ -2306,19 +2314,32 @@ type FieldJsType<
     : FieldStorageJsType<TContract, ModelName, FieldName, NsId>
   : NamespaceFieldOutputType<TContract, ModelName, FieldName, NsId>;
 
+type NamespaceInputModel<
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string,
+> =
+  ResolvedNsId<TContract, ModelName, NsId> extends infer Ns extends string
+    ? ExtractFieldInputTypes<TContract> extends infer Types
+      ? Ns extends keyof Types
+        ? Types[Ns] extends infer Models
+          ? ModelName extends keyof Models
+            ? Models[ModelName]
+            : never
+          : never
+        : never
+      : never
+    : never;
+
 type NamespaceFieldInputType<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
   FieldName extends string,
   NsId extends string = never,
-> = FieldOf<
-  ModelEntryOf<
-    ExtractFieldInputTypes<TContract>,
-    ResolvedNsId<TContract, ModelName, NsId>,
-    ModelName
-  >,
-  FieldName
->;
+> =
+  NamespaceInputModel<TContract, ModelName, NsId> extends infer Fields
+    ? FieldOf<Fields, FieldName>
+    : never;
 
 // The type a filter or a write accepts for a field: the contract's `FieldInputTypes` entry, or the read type for a contract that has no such entry.
 type FieldInputJsType<
