@@ -1,26 +1,17 @@
 import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
-import { createContract } from '@repo/test-utils';
+import { createSqlContract } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
-import type { SqlStorage } from '../src/types';
 import { validateSqlContractFully } from '../src/validators';
 
 function contractFile(formatVersion: number, index: object) {
-  const contract = createContract<SqlStorage>({
-    storage: {
-      namespaces: {
-        [UNBOUND_NAMESPACE_ID]: {
-          id: UNBOUND_NAMESPACE_ID,
-          kind: 'test-sql-namespace',
-          entries: {
-            table: {
-              doc: {
-                columns: { tags: { dataType: 'pg/jsonb', codecId: 'pg/jsonb@1', nullable: false } },
-                uniques: [],
-                indexes: [{ name: 'doc_tags', unique: false, columns: ['tags'], ...index }],
-                foreignKeys: [],
-              },
-            },
-          },
+  const contract = createSqlContract({
+    tables: {
+      [UNBOUND_NAMESPACE_ID]: {
+        doc: {
+          columns: { tags: { dataType: 'pg/jsonb', codecId: 'pg/jsonb@1', nullable: false } },
+          uniques: [],
+          indexes: [{ name: 'doc_tags', unique: false, columns: ['tags'], ...index }],
+          foreignKeys: [],
         },
       },
     },

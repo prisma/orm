@@ -9,22 +9,13 @@ function written(index: object) {
   const contract = serializer.deserializeContract({
     formatVersion: 2,
     ...createSqlContract({
-      storage: {
-        namespaces: {
-          [UNBOUND_NAMESPACE_ID]: {
-            id: UNBOUND_NAMESPACE_ID,
-            entries: {
-              table: {
-                doc: {
-                  columns: {
-                    tags: { dataType: 'pg/jsonb', codecId: 'pg/jsonb@1', nullable: false },
-                  },
-                  uniques: [],
-                  indexes: [{ name: 'doc_tags', unique: false, columns: ['tags'], ...index }],
-                  foreignKeys: [],
-                },
-              },
-            },
+      tables: {
+        [UNBOUND_NAMESPACE_ID]: {
+          doc: {
+            columns: { tags: { dataType: 'pg/jsonb', codecId: 'pg/jsonb@1', nullable: false } },
+            uniques: [],
+            indexes: [{ name: 'doc_tags', unique: false, columns: ['tags'], ...index }],
+            foreignKeys: [],
           },
         },
       },
