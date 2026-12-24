@@ -1165,7 +1165,9 @@ export class MongoCollectionImpl<
     const opsByStoredPath = new Map<string, FieldOperation[]>();
     for (const op of ops) {
       const storedPath = this.#storedPath(op.field);
-      opsByStoredPath.set(storedPath, [...(opsByStoredPath.get(storedPath) ?? []), op]);
+      const sameField = opsByStoredPath.get(storedPath);
+      if (sameField === undefined) opsByStoredPath.set(storedPath, [op]);
+      else sameField.push(op);
     }
     for (const [first, ...others] of opsByStoredPath.values()) {
       if (first === undefined || others.length === 0) continue;

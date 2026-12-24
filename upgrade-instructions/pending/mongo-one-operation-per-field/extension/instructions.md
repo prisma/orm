@@ -79,7 +79,7 @@ The query builder differs from the ORM:
 - **It takes stored names**: `f._id` for a field declared `id ObjectId @id @map("_id")`.
 - **It fills no generated fields.** Set a field such as `updatedAt` yourself, in the same callback: `f.updatedAt.set(new Date())`.
 - **It knows no variants.** After `.variant('bug')`, the ORM changes bugs only. Add the discriminator to `match`, such as `.match((f) => f.kind.eq('bug'))`. Name a field that only the variant declares with `f.rawPath('labels')`: `f.labels` does not compile there.
-- **`updateOne` and `updateMany` return no document**, only `affectedRows`. Where you use the document that `updateFirst` returns, run `.findOneAndUpdate((f) => [...], { returnDocument: 'after' })` with `runtime.query(...)`; it has stored names. In place of `updateAndCount` or `updateAll`, run `updateMany`, and read the documents afterwards if you need them.
+- **`updateOne` and `updateMany` return no document.** `runtime.execute(...)` gives `{ affectedRows }`; `runtime.query(...)` gives the driver's counts, such as `matchedCount`, instead. Where you use the document that `updateFirst` returns, run `.findOneAndUpdate((f) => [...], { returnDocument: 'after' })` with `runtime.query(...)`; it has stored names. In place of `updateAndCount` or `updateAll`, run `updateMany`, and read the documents afterwards if you need them.
 
 An extension that uses `@prisma/orm-family-mongo` instead of `@prisma/orm-mongo` imports `MongoParamRef` from `@prisma/orm-family-mongo/value` and `ObjectId` from the `mongodb` package.
 
