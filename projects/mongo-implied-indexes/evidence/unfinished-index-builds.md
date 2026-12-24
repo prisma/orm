@@ -20,6 +20,22 @@ A sharded collection on two shards, the build held on the second only, through `
 | `$collStats` | one document for each shard; the second names the index in `indexBuilds` |
 | `listIndexes` with `includeBuildUUIDs` | every index as finished |
 
+`listIndexes` with `includeBuildUUIDs`, on one server: a replica set reports the unfinished index of an ordinary collection as `{ buildUUID, spec }` (7.0.50, 8.0.40, 8.3.18, 9.0.9), for a user with only `readWrite` too. A standalone server lists it like a finished one (8.0.40, 8.3.18, 9.0.9).
+
+## A unique build that fails on one of two shards
+
+Two equal values on the second shard, a unique index created through `mongos` (8.0.40, 9.0.9; the primary shard is `s1`):
+
+| Read | Answer |
+| --- | --- |
+| `createIndexes` | error 11000, also when it is sent again |
+| `listIndexes` | lists the index, which `s1` has kept |
+| `$collStats` | `s1` has the index in `indexSizes`, `s2` does not; nobody has it in `indexBuilds` |
+
+With the equal values on `s1`, `s2` keeps the index and `listIndexes` does not list it.
+
+Which shards answer `$collStats`: with all chunks on `s1`, only `s1`, also when `s2` held a chunk before; with all chunks on `s2` and none on the primary shard, only `s2`. `createIndexes` goes to the same shards. A collection that does not exist gives error 26.
+
 ## The same `createIndexes` again, through `mongos`
 
 With the build held on one of two shards, it waits (`MaxTimeMSExpired` after 3 seconds with that limit), and returns `ok` when that build has ended (8.0.40, 9.0.9).
@@ -49,7 +65,7 @@ waiting caller: Index build failed: afcffec6…
 ## Rights
 
 - `read`, `readWrite` and `dbAdmin` include `collStats` (8.0.40, 9.0.9). A user whose custom role lacks it gets error 13 for `$collStats`.
-- `readWrite`, `dbAdmin` and `dbOwner` include `createIndex` (8.0.40). A user whose custom role lacks it gets error 13, `not authorized`, for `createIndexes` on an index that already exists. After `grantPrivilegesToRole` the same command returns `all indexes already exist` (7.0.50, 8.0.40, 8.3.18, 9.0.9).
+- A user whose custom role lacks `createIndex` gets error 13, `not authorized`, for `createIndexes` on an index that already exists (7.0.50, 8.0.40, 8.3.18, 9.0.9).
 
 ## Cost
 
