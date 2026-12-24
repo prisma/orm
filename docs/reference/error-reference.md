@@ -2288,34 +2288,41 @@ db.getSiblingDB("admin").aggregate([{ $currentOp: { allUsers: true } }, { $match
 1. Stop the application's writes, and keep them stopped until the command has succeeded or, for a copy you started by hand, until you have finished.
 2. In `mongosh`, connected to the primary, run the query with the name of your database in place of `"shop"`, here and in the commands below. If the copy writes into another database, name both, as in `["shop", "archive"]`. If the server refuses it, read on below before step 4.
 3. When it lists nothing, run it again after a few seconds. If it still lists nothing, the copy has most likely ended, but it may have failed.
-4. Compare the documents of `orders_copy` with those of `orders`, as described next. **Never empty or drop `orders` because the query lists nothing.** Do that only when the comparison shows that `orders_copy` holds every document it should. If documents are missing, running the command again copies them, once the error lets you.
+4. Do what the error, or the step that sent you here, says next. **Never empty or drop `orders` because the query lists nothing.** Do that only when you know that `orders_copy` holds every document it should.
 
-**Comparing.** This lists the documents of `orders` whose `_id` `orders_copy` does not hold:
+**A move that `migration plan` prints needs no comparison.** For one into a regular collection, the error says to run the command again. For one into a time-series collection, it gives counts that show whether the copy finished, or says to settle it by hand.
+
+**Comparing another copy.** This lists the documents of `orders` whose `_id` `orders_copy` does not hold:
 
 ```js
-db.getSiblingDB("shop").getCollection("orders").aggregate([{ $replaceWith: { document: "$$ROOT" } }, { $lookup: { from: "orders_copy", localField: "document._id", foreignField: "_id", as: "copied" } }, { $match: { copied: [] } }, { $project: { "document._id": 1 } }], { readPreference: "primary" })
+db.getSiblingDB("shop").getCollection("orders").aggregate([{ $lookup: { from: "orders_copy", localField: "_id", foreignField: "_id", as: "copied" } }, { $match: { copied: [] } }, { $project: { _id: 1 } }], { readPreference: "primary" })
 ```
 
-- Equal counts do not show that the copy is complete when `orders_copy` held other documents before.
-- If the copy selects or changes documents, put its other stages before the `$replaceWith`. A move into a time-series collection has them in the `pipeline` of each `$unionWith`: compare once for each.
-- A time-series collection can hold several documents under one `_id`. For one with the time field `at`, use `{ $match: { $expr: { $not: [{ $in: ["$document.at", "$copied.at"] }] } } }` in place of the `$match`, and compare documents that share both by hand. If the collations of the two collections differ, add that of `orders_copy` to the options, or `collation: { locale: "simple" }` if it has none: the move selected its documents with it.
-- If its `$merge` matches `on` another field, use that field in place of `_id` in the `$lookup`.
-- If `orders_copy` already held a document, its `_id` does not show that the copy updated it. Compare the fields the copy sets.
-- `$lookup` cannot read another database. For a copy into `archive`, use `db.getMongo().setReadPref("primary"); db.getSiblingDB("shop").getCollection("orders").find({}, { _id: 1 }).forEach(({ _id }) => { if (!db.getSiblingDB("archive").getCollection("orders_copy").findOne({ _id }, { _id: 1 })) print(_id); })`.
+Use it only if all of this holds:
 
-**What the query lists.** MongoDB can show a copy as the write it is making, such as an update of `orders_copy`, or for a moment as an operation without a namespace. So the query lists every operation on the database that it does not know to be a read, the application's writes too, and any operation with a session that has no namespace yet. Do not use `db.currentOp()` instead: it cuts long commands short.
+- The copy keeps the `_id` of every document, and matches on `_id` alone.
+- It copies every document of `orders`, or those that a `$match` at its start selects. Put that `$match` before the `$lookup`.
+- Neither collection is a time-series collection or has a collation, which `db.getSiblingDB("shop").getCollectionInfos()` shows, and the copy was given no collation.
+- Both collections are in one database.
+- `orders_copy` held none of these `_id`s before the copy.
 
-**To end the copy instead of waiting**, run the query until it shows the aggregate that ends in `$out` or `$merge` into `orders_copy`, and run `db.killOp(<its opid>)`. Take the `opid` from the aggregate, because an update can belong to the application. Connect as the database user that ran the copy, or as one with the `killop` privilege; on Atlas, only the user that ran the copy can end it. Then continue with step 3: `killOp` only marks the operation to end, and a `$merge` keeps what it has written.
+An empty list means that every document was copied only if the same command without `{ $match: { copied: [] } }` lists the documents you expect. **For any other copy, settle by hand** which documents `orders_copy` should hold, and keep `orders` until you know that it holds them.
+
+**What the query lists.** Every operation on the database that it does not know to be a read, the application's writes too, because MongoDB can show a copy as the single write it is making or, for a moment, without a namespace. Do not use `db.currentOp()` instead: it cuts long commands short.
+
+**To end the copy instead of waiting**, run the query until it shows the aggregate that ends in `$out` or `$merge` into `orders_copy`, not only an update, which can be the application's. Then run `db.killOp(<its opid>)` as the database user that ran the copy, or as one with the `killop` privilege; on Atlas, only the user that ran it can end it. Continue with step 3, since `killOp` only marks the operation to end. A `$merge` keeps what it has written.
 
 **If the server refuses the query** because you lack the `inprog` privilege, connect as the database user that ran the copy, and put `allUsers: false` in place of `allUsers: true`. As any other user, it then lists nothing even while the copy runs. A sharded cluster always needs `inprog`.
 
-**If you cannot see whether the copy has ended**, it may still change `orders_copy` later, also after you ran the command again. That is so on [Atlas Free](https://www.mongodb.com/docs/atlas/reference/free-shared-limitations/) and [Atlas Flex](https://www.mongodb.com/docs/atlas/reference/flex-limitations/) clusters, which do not support `$currentOp`. The query was not measured on sharded clusters, so do the same there. A late `$out` replaces the whole collection, with what other moves copied into it:
+**If you cannot see whether the copy has ended**, it may still change `orders_copy` after you ran the command again, and a late `$out` replaces the whole collection. That is so on [Atlas Free](https://www.mongodb.com/docs/atlas/reference/free-shared-limitations/) and [Atlas Flex](https://www.mongodb.com/docs/atlas/reference/flex-limitations/) clusters, which do not support `$currentOp`. The query was not measured on sharded clusters, so do the same there.
 
-1. Copy every collection the migration moves documents out of into a new one, such as `orders` with `db.getSiblingDB("shop").getCollection("orders").aggregate([{ $out: "orders_kept" }], { readPreference: "primary" })`. `$out` replaces a collection that exists, so if you have an `orders_kept`, take another name and keep both. For a time-series collection, create the new one with the same options first, as in step 2 of [Moving a MongoDB collection aside](#moving-a-mongodb-collection-aside). Check that each holds as many documents as its source, with `db.getSiblingDB("shop").getCollection("orders_kept").countDocuments({}, { readPreference: "primary" })` and the same for `orders`.
-2. Wait at least as long as the copy can take. Then compare, and run the command again when the error says you can.
-3. Before you allow the application's writes again, wait as long once more, since the first copy can end after the command has succeeded, and compare each target with the copies you kept. To add missing documents, run the copy's own pipeline on the kept copy with `whenMatched: "keepExisting"` in its `$merge`, or with such a `$merge` in place of its `$out`, which would replace the target. For a copy of a whole collection, that is `db.getSiblingDB("shop").getCollection("orders_kept").aggregate([{ $merge: { into: "orders_copy", whenMatched: "keepExisting" } }], { readPreference: "primary" })`. `$merge` cannot write into a time-series collection: there, run the comparison on `orders_kept`, with the copy's other stages before its `$replaceWith` and without its `$project`, and add `.toArray().forEach(({ document }) => db.getSiblingDB("shop").getCollection("orders_copy").insertOne(document))`. Add by hand what you find missing among documents that share `_id` and time. Keep the copies for some days: you cannot know that the wait was long enough.
 
-**If the connection string of the copy set a `readPreference`** other than `primary`, the copy can run on a secondary. Connect to each member with `directConnection=true` and run the query there. Prisma's own commands use the primary, unless the connection string itself has `directConnection=true` and names a secondary.
+1. Keep a copy of every collection the migration moves documents out of, such as `orders` with `db.getSiblingDB("shop").getCollection("orders").aggregate([{ $out: "orders_kept" }], { readPreference: "primary" })`. `$out` replaces a collection that exists, so if you have an `orders_kept`, take another name and keep both. For a time-series collection, create the new one with the same options first, as in step 2 of [Moving a MongoDB collection aside](#moving-a-mongodb-collection-aside). Check that each holds as many documents as its source, with `db.getSiblingDB("shop").getCollection("orders_kept").countDocuments({}, { readPreference: "primary" })` and the same for `orders`.
+2. Wait at least as long as the copy can take. Then do what the error says next.
+3. When the command has succeeded, wait as long once more, since the first copy can still end. Then check that every document that moved is there, with the changes that later operations of the migration made. What is missing is in the copies you kept: add it in the form the migration has given the others.
+4. Only then allow the application's writes again. Keep the copies for some days: you cannot know that the waits were long enough.
+
+**A copy can run on a secondary** if its connection string names one with `directConnection=true` or, for a copy you started by hand, sets a `readPreference` other than `primary`. Then connect to each member with `directConnection=true` and run the query there.
 
 ### MIGRATION.EXTENSION_LOCATION_UNKNOWN
 
@@ -2730,7 +2737,7 @@ Payload: `failedCheck` (`operationId`, `phase`, `description`, and `expectation`
 
 #### Moving a MongoDB collection aside
 
-When a create in a migration emitted before creates had an after-check stops because its collection already exists, and that collection holds documents you need, these steps keep the documents while the migration runs. They use collection `items` and migration directory `20261127T0000_items` as examples. Run the `db.` commands in `mongosh`, connected to the database the migration runs on.
+When a create in a migration emitted before creates had an after-check stops because its collection already exists, and that collection holds documents you need, these steps keep the documents while the migration runs. They use collection `items` and migration directory `20261127T0000_items` as examples. Run the `db.` commands in `mongosh`, connected to the database the migration runs on. First run `db.getMongo().setReadPref("primary")` there.
 
 Follow these steps for the collection the error names, if it holds documents you need, whoever created it. A collection an earlier run of this command created can hold documents that run moved in from a collection it then deleted them from: they are only there, and no later run writes them again. The run in step 3 can also write some documents again under the `_id` they have in `items_kept`; step 5 says how to find and compare them.
 
