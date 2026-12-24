@@ -25,7 +25,7 @@ A Prisma 6 schema on MongoDB can say `onDelete: Cascade`. The Prisma 6 client ca
 
 ## What it costs
 
-When a team moves a delete to Prisma 8, related documents stay behind unless its code removes them. The warning and the upgrade guide are the only protection.
+When a team moves a delete to Prisma 8, related documents stay behind unless its code removes them. The warning and the upgrade guide are the only protection. A transaction keeps the two writes together, but doesn't replace the action: a post that another client adds at the same moment is still left behind (run on 7.0 to 9.0). It is prevented only if adding a post also changes its author.
 
 ## Who decided
 
