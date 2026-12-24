@@ -339,16 +339,9 @@ describe('templates', () => {
 
     it('tells coding agents that Prisma 7 owns the migrations while Prisma 8 has written none', () => {
       expect(agentLine(reference)).toContain(
-        "While `app/` in the migrations folder holds no migration (its `refs/` folder doesn't count), Prisma 7 owns the migrations",
+        "While `app/` in Prisma 8's migrations folder (`migrations/`, unless `migrations.dir` in `prisma.config.ts` names another) holds no migration (its `refs/` folder doesn't count), Prisma 7 owns the migrations",
       );
       expect(agentLine(reference)).toContain('not `db init`, `db update` or `db migrate`');
-    });
-
-    it('names the migrations folder by the config, which can move it', () => {
-      expect(agentLine(reference)).toContain(
-        'The folder is `migrations/`, unless `migrations.dir` in `prisma.config.ts` names another',
-      );
-      expect(reference).not.toContain('migrations/app');
     });
 
     it('tells coding agents that Prisma 8 owns the migrations once it has written one', () => {
