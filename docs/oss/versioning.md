@@ -216,9 +216,9 @@ For release 8.0, write `^8.0.1` and `~8.0.1-ea.0`, never `8.0.0`. No package is 
 When a later release adds a name your extension already uses, yours keeps working. There are two exceptions, where both names can't stand:
 
 - **A kind of storage entry.** This is the name under which `contract.json` groups what an extension stores there, as Prisma's own `table` and `policy` do. A stored file can give such a name only one meaning, so Prisma's wins. A contract with your extension's entries is then refused with an error, when it is emitted and when it is read. So is a contract serializer that your extension creates with that kind. Prisma's own commands and clients don't read any extension's kinds yet, so today this touches only an extension that reads contracts with code of its own. A model attribute that stores entries has the same name as their kind, so this holds for it too.
-- **An operation, or a method under `using`,** that a later release of the database's own package or of one of our extensions adds too, where the two meet, such as on the same codec or the same model. `prisma contract emit` or the client then stops with an error when it starts ([ADR 342](../architecture%20docs/adrs/ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md) says exactly where they meet).
+- **An operation, or a method under `using`,** that a later release of the database's own package or of one of our extensions adds too, where the two meet, such as on the same codec or the same model. For an operation, both `prisma contract emit` and the client then stop with an error when they start. For a method under `using`, only the client does ([ADR 342](../architecture%20docs/adrs/ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md) says exactly where they meet).
 
-An application can stay on the release it has until you publish a version of your extension that renames yours. Renaming a kind of storage entry doesn't repair the contracts saved with migrations that were already written, so an application that has some stays on its release.
+An application can stay on the release it has until you publish a version of your extension that renames yours. It then has to use the new name in its own code. If you renamed a kind of storage entry, it also writes its contract again and signs its databases again. Renaming a kind of storage entry doesn't repair the contracts saved with migrations that were already written, so an application that has some stays on its release.
 
 You avoid both by giving every new name a prefix of your own. It matters for query and aggregate operations, methods under `using`, kinds of storage entry and the model attributes that store them. Every other name keeps working without one, and there the prefix is only advice. The id of a data type is the exception: it always has the form in the table.
 
@@ -227,6 +227,7 @@ You avoid both by giving every new name a prefix of your own. It matters for que
 | A kind of storage entry, a block or an attribute | `acme-sequence` |
 | A data type, a codec, the tag of a written value | `acme/money`, `acme/money@1`, `acme.money` |
 | A function, an operation or a method | `acmeDistance` |
+| A method under `using` that is named after a field, here `embedding` | `embedding_acmeNearest`, with the prefix on the part you choose |
 | A type or a helper | a namespace of your own, as in `acme.Money` |
 
 An index type is named after the database's access method, such as `hnsw`, so it can't have a prefix. The promise covers it without one. Leave the names you have already published as they are: they work, and renaming a kind of storage entry changes every contract that uses it. Rename one only when a release takes it, in one of the two cases above.
