@@ -23,14 +23,12 @@ export default class M extends Migration<never, End> {
       //   SELECT ...;
       // Dropping a view also drops its grants, and the indexes of a materialized view. Add the SQL that creates them again.
       // If this migration drops or changes a column that the view reads, PostgreSQL refuses while the view exists. Then drop the view in a \`rawSql\` step of its own before that change, and only create it here.
+      // Then run this file with \`node\`.
       rawSql({
         id: "view.\\"public\\".\\"totals\\"",
         label: "Replace view \\"totals\\"",
         operationClass: "widening",
-        target: {
-        id: "postgres",
-        details: { schema: "public", objectType: "view", name: "totals" },
-      },
+        target: { id: 'postgres' },
         precheck: [],
         execute: [{ description: "Replace view \\"totals\\"", sql: placeholder("the SQL of view \\"public\\".\\"totals\\"") }],
         postcheck: [],
@@ -55,21 +53,19 @@ export default class M extends Migration<never, End> {
   override get operations() {
     return [
       // View "public"."totals" is new to the contract. Prisma doesn't create views, so replace placeholder(...) with a string that holds your SQL.
-      // This works whether or not a database already has the view:
+      // This also works on a database that has the view already:
       //   CREATE OR REPLACE VIEW "public"."totals" AS
       //   SELECT ...;
       // or, for a materialized view:
       //   CREATE MATERIALIZED VIEW IF NOT EXISTS "public"."totals" AS
       //   SELECT ...;
       // Delete this step only if every database already has the view before this migration runs, a new and empty one included.
+      // Then run this file with \`node\`.
       rawSql({
         id: "view.\\"public\\".\\"totals\\"",
         label: "Create view \\"totals\\"",
         operationClass: "additive",
-        target: {
-        id: "postgres",
-        details: { schema: "public", objectType: "view", name: "totals" },
-      },
+        target: { id: 'postgres' },
         precheck: [],
         execute: [{ description: "Create view \\"totals\\"", sql: placeholder("the SQL of view \\"public\\".\\"totals\\"") }],
         postcheck: [],

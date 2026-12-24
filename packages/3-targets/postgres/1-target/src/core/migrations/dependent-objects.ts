@@ -1,12 +1,21 @@
+import type { Contract } from '@internal/contract/types';
 import type { SqlMigrationPlanOperationStep } from '@internal/family-sql/control';
 import type { BlockingObject } from '@internal/framework-components/control';
+import type { SqlStorage } from '@internal/sql-contract/types';
 import { type } from 'arktype';
+import { type DeclaredView, declaredViewAt } from './declared-view';
 import type { PostgresPlanTargetDetails } from './planner-target-details';
+import { resolveDdlSchemaForNamespaceStorage } from './resolve-ddl-schema';
+import { listed } from './schema-contents';
 
 /** Postgres's error code for a statement that would remove an object others depend on. */
 export const DEPENDENT_OBJECTS_STILL_EXIST = '2BP01';
 
-const DEPENDENCY_LINE = /^(.+) (\S+) depends on /;
+/** Postgres's error code for changing the type of a column that a view, a rule or a policy reads. */
+export const FEATURE_NOT_SUPPORTED = '0A000';
+
+const DEPENDENCY_LINE =
+  /^(?:rule .+ on (?=(?:materialized )?view ))?(.+?) ((?:"(?:[^"]|"")*"|[^\s".]+)(?:\.(?:"(?:[^"]|"")*"|[^\s".]+))*) depends on /;
 
 /** The objects Postgres's error detail says depend on what the statement removes. */
 export function dependentsOf(detail: string | undefined): readonly BlockingObject[] {
@@ -17,9 +26,41 @@ export function dependentsOf(detail: string | undefined): readonly BlockingObjec
   });
 }
 
-function listed(items: readonly string[]): string {
-  if (items.length === 1) return items[0] ?? '';
-  return `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
+/** The parts of a name as Postgres prints it, without their quotes: `billing."My view"` is `billing` and `My view`. */
+function nameParts(printed: string): readonly string[] {
+  return (printed.match(/"(?:[^"]|"")*"|[^".]+/g) ?? []).map((part) =>
+    part.startsWith('"') ? part.slice(1, -1).replaceAll('""', '"') : part,
+  );
+}
+
+const VIEW_KINDS: ReadonlySet<string> = new Set(['view', 'materialized view']);
+
+export function viewsAmong(objects: readonly BlockingObject[]): readonly BlockingObject[] {
+  return objects.filter(({ kind }) => VIEW_KINDS.has(kind));
+}
+
+/** Which of the objects are views a contract declares. Postgres prints a name without its schema when the search path finds it. */
+export function declaredViewsAmong(
+  objects: readonly BlockingObject[],
+  contract: Contract<SqlStorage>,
+): { readonly views: readonly DeclaredView[]; readonly others: readonly BlockingObject[] } {
+  const schemas = Object.keys(contract.storage.namespaces).map((namespaceId) =>
+    resolveDdlSchemaForNamespaceStorage(contract.storage, namespaceId),
+  );
+  const found = objects.map((object) => {
+    const parts = nameParts(object.name);
+    const name = parts.at(-1);
+    const candidates = parts.length > 1 ? parts.slice(0, 1) : schemas;
+    const view =
+      name === undefined || !VIEW_KINDS.has(object.kind)
+        ? undefined
+        : candidates.map((schema) => declaredViewAt(contract, schema, name)).find(Boolean);
+    return { object, view };
+  });
+  return {
+    views: found.flatMap(({ view }) => (view === undefined ? [] : [view])),
+    others: found.flatMap(({ object, view }) => (view === undefined ? [object] : [])),
+  };
 }
 
 /** What a runner failure says when objects the contract does not know depend on what an operation removes. */

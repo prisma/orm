@@ -197,13 +197,7 @@ function refusalAdvice(input: ViewPlanningInput, views: readonly DeclaredView[])
   const empty =
     input.fromContract === null &&
     Object.values(input.schema.namespaces).every(({ tables }) => Object.keys(tables).length === 0);
-  return empty
-    ? EMPTY_DATABASE_ADVICE
-    : pendingChangesAdvice({
-        views,
-        databaseContractKnown: input.fromContract !== null,
-        dropFirst: false,
-      });
+  return empty ? EMPTY_DATABASE_ADVICE : pendingChangesAdvice(views, input.fromContract !== null);
 }
 
 interface RemovedView extends DeclaredView {

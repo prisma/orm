@@ -28,6 +28,7 @@ import {
   fieldColumn,
   type ModelTable,
   modelTable,
+  modelView,
   sameTable,
   sqlModelStorage,
   tableControlPolicy,
@@ -635,12 +636,13 @@ class StatementPlanner<TCall extends CallWithCompanions> {
     const worked = modelRenameStorageEffect(statement, this.#fromContract, this.#contract);
     if (!worked.ok) {
       return notOk(
-        renameRefused(
-          statement,
-          `Model "${modelDisplayName(worked.failure.model)}" has no table in its contract`,
-          `A model rename renames the model's table, and model "${modelDisplayName(worked.failure.model)}" has none in its contract. Leave out this statement.`,
-          undefined,
-        ),
+        this.#readFromViewRefusal(statement, worked.failure.model) ??
+          renameRefused(
+            statement,
+            `Model "${modelDisplayName(worked.failure.model)}" has no table in its contract`,
+            `A model rename renames the model's table, and model "${modelDisplayName(worked.failure.model)}" has none in its contract. Leave out this statement.`,
+            undefined,
+          ),
       );
     }
     const effect = worked.value;
@@ -701,6 +703,21 @@ class StatementPlanner<TCall extends CallWithCompanions> {
       this.#originTables.set(tableKey(origin), origin);
     }
     return planned;
+  }
+
+  /** The refusal of a rename that names a model read from a view, in either contract. */
+  #readFromViewRefusal(
+    statement: ResolvedMigrationStatement,
+    model: ModelCoordinate,
+  ): SqlPlannerConflict | undefined {
+    const view = modelView(this.#fromContract, model) ?? modelView(this.#contract, model);
+    if (view === undefined) return undefined;
+    return renameRefused(
+      statement,
+      `Model "${modelDisplayName(model)}" is read from view "${view}", and no plan changes a view`,
+      'A rename keeps the data of a table, and a view holds none of its own. Leave out this statement. If the view or one of its columns gets another name in the database, `migration plan` writes a step for its SQL.',
+      undefined,
+    );
   }
 
   #sharedTableRefusal(statement: ResolvedModelRenameStatement): SqlPlannerConflict | undefined {
@@ -828,22 +845,24 @@ class StatementPlanner<TCall extends CallWithCompanions> {
     const worked = fieldRenameStorageEffect(statement, this.#fromContract, this.#contract);
     if (!worked.ok && worked.failure.kind === 'noTable') {
       return notOk(
-        renameRefused(
-          statement,
-          `Model "${modelDisplayName(worked.failure.model)}" has no table in its contract`,
-          `A field rename renames the field's column, and model "${modelDisplayName(worked.failure.model)}" has no table in its contract. Leave out this statement.`,
-          undefined,
-        ),
+        this.#readFromViewRefusal(statement, worked.failure.model) ??
+          renameRefused(
+            statement,
+            `Model "${modelDisplayName(worked.failure.model)}" has no table in its contract`,
+            `A field rename renames the field's column, and model "${modelDisplayName(worked.failure.model)}" has no table in its contract. Leave out this statement.`,
+            undefined,
+          ),
       );
     }
     if (!worked.ok) {
       return notOk(
-        renameRefused(
-          statement,
-          `Field "${modelDisplayName(statement.from)}.${statement.from.field}" has a column on one side only of ${describeMigrationStatement(statement, this.#fromContract, this.#contract)}`,
-          'A field rename renames a column or changes nothing in storage, and this field gains or loses its column. Leave out this statement and plan the change without it.',
-          undefined,
-        ),
+        this.#readFromViewRefusal(statement, statement.to) ??
+          renameRefused(
+            statement,
+            `Field "${modelDisplayName(statement.from)}.${statement.from.field}" has a column on one side only of ${describeMigrationStatement(statement, this.#fromContract, this.#contract)}`,
+            'A field rename renames a column or changes nothing in storage, and this field gains or loses its column. Leave out this statement and plan the change without it.',
+            undefined,
+          ),
       );
     }
     const effect = worked.value;

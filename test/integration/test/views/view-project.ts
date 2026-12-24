@@ -1,0 +1,163 @@
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ifDefined } from '@internal/utils/defined';
+import { withClient } from '@repo/test-utils';
+import stripAnsi from 'strip-ansi';
+import { expect } from 'vitest';
+import {
+  type EngineRunResult,
+  runMigrationFile,
+  runOnEngine,
+  setupTestDirectoryFromFixtures,
+} from '../utils/cli-test-helpers';
+import type { ContractSpec } from './contract-with';
+
+const CONTRACT_WITH = fileURLToPath(new URL('./contract-with', import.meta.url));
+
+/** The text of a run without colours and line breaks. */
+export function textOf(run: EngineRunResult): string {
+  return stripAnsi(`${run.stderr} ${run.stdout}`).replace(/\s+/g, ' ');
+}
+
+/** The text of a failed run without colours and line breaks. */
+export function failureText(run: EngineRunResult): string {
+  expect(run.exitCode, run.stdout).not.toBe(0);
+  return textOf(run);
+}
+
+export function viewProject(createTempDir: () => string, connectionString: string) {
+  const project = setupTestDirectoryFromFixtures(
+    createTempDir,
+    'db-sign',
+    'prisma.config.with-db.ts',
+    {
+      '{{DB_URL}}': connectionString,
+      '    db: {':
+        "    migrations: { dir: 'migrations', module: '@internal/postgres/migration' },\n    db: {",
+    },
+  );
+
+  const run = (...argv: readonly string[]) => runOnEngine(project, argv);
+  const succeed = async (...argv: readonly string[]): Promise<EngineRunResult> => {
+    const result = await run(...argv);
+    expect(result.exitCode, `${argv.join(' ')}\n${result.stderr}\n${result.stdout}`).toBe(0);
+    return result;
+  };
+
+  const migrations = join(project.testDir, 'migrations/app');
+  const directories = (): readonly string[] =>
+    existsSync(migrations)
+      ? readdirSync(migrations).filter((name) => existsSync(join(migrations, name, 'migration.ts')))
+      : [];
+
+  return {
+    testDir: project.testDir,
+    run,
+    succeed,
+    /** Changes the contract source and emits it. */
+    async emit(spec: ContractSpec): Promise<void> {
+      writeFileSync(
+        project.contractPath,
+        `import { contractWith } from ${JSON.stringify(CONTRACT_WITH)};\nexport const contract = contractWith(${JSON.stringify(spec)});\n`,
+      );
+      await succeed('contract', 'emit');
+    },
+    /** Plans a migration and returns the path of its migration.ts, with the run, and that of a baseline the plan wrote before it. */
+    async plan(name: string, ...argv: readonly string[]) {
+      const before = directories();
+      const planned = await succeed('migration', 'plan', '--name', name, ...argv);
+      const written = directories().filter((directory) => !before.includes(directory));
+      const planOf = written.find((directory) => directory.endsWith(`_${name}`));
+      if (planOf === undefined) throw new Error(`No migration ${name} was written.`);
+      const baseline = written.find((directory) => directory !== planOf);
+      return {
+        planned,
+        directory: planOf,
+        migrationTs: join(migrations, planOf, 'migration.ts'),
+        ...ifDefined(
+          'baselineTs',
+          baseline === undefined ? undefined : join(migrations, baseline, 'migration.ts'),
+        ),
+      };
+    },
+    /** Edits a migration.ts and runs it with node, which writes its operations. */
+    async editMigration(migrationTs: string, edit: (source: string) => string): Promise<void> {
+      writeFileSync(migrationTs, edit(readFileSync(migrationTs, 'utf-8')));
+      const written = await runMigrationFile(migrationTs, [], project.testDir);
+      expect(written.exitCode, written.stderr).toBe(0);
+    },
+  };
+}
+
+/** Fills the step of a view with SQL. */
+export function fillView(name: string, sql: string) {
+  return (source: string): string => {
+    const slot = `placeholder('the SQL of view "public"."${name}"')`;
+    expect(source).toContain(slot);
+    return source.replace(slot, JSON.stringify(sql));
+  };
+}
+
+function sqlStep(id: string, sql: string): string {
+  return `rawSql(${JSON.stringify({
+    id,
+    label: id,
+    operationClass: 'widening',
+    target: { id: 'postgres' },
+    precheck: [],
+    execute: [{ description: id, sql }],
+    postcheck: [],
+  })}),\n`;
+}
+
+/** Adds `rawSql` steps before and after the planned ones, as a user does by hand. */
+export function withSteps(steps: { readonly before: string; readonly after?: string }) {
+  return (source: string): string =>
+    source
+      .replace('import type', "import { rawSql } from '@internal/postgres/migration';\nimport type")
+      .replace('return [\n', `return [\n${sqlStep('first', steps.before)}`)
+      .replace(
+        '\n    ];',
+        `\n${steps.after === undefined ? '' : sqlStep('last', steps.after)}    ];`,
+      );
+}
+
+/** The SQL a step's comment gives, for a plain or a materialized view, with its SELECT filled in. */
+export function sqlOfComment(source: string, kind: 'view' | 'materialized view', select: string) {
+  const lines = source
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('//'))
+    .map((line) => line.slice(2));
+  const split = lines.findIndex((line) => line.includes('for a materialized view'));
+  const block = kind === 'view' ? lines.slice(0, split) : lines.slice(split);
+  return block
+    .filter((line) => line.startsWith('   '))
+    .join('\n')
+    .replace('SELECT ...', select);
+}
+
+export function execute(connectionString: string, ...statements: readonly string[]) {
+  return withClient(connectionString, async (client) => {
+    for (const statement of statements) await client.query(statement);
+  });
+}
+
+/** The relations of `public` with their kind, and whether the application's contract is signed. */
+export function stateOf(connectionString: string) {
+  return withClient(connectionString, async (client) => {
+    const { rows } = await client.query<{ name: string; kind: string }>(
+      `select relname as name, relkind::text as kind from pg_class
+       where relnamespace = 'public'::regnamespace and relkind in ('r', 'v', 'm') order by relname`,
+    );
+    const control = await client.query(
+      `select to_regclass('prisma.signatures') is not null as there`,
+    );
+    const signed = control.rows[0].there
+      ? (await client.query("select 1 from prisma.signatures where space = 'app'")).rows.length ===
+        1
+      : false;
+    return { relations: Object.fromEntries(rows.map(({ name, kind }) => [name, kind])), signed };
+  });
+}

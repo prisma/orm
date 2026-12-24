@@ -69,10 +69,13 @@ import { readPostgresServerVersionNumber } from '../server-version-number';
 import { CONTROL_PLANE_LC_MONETARY, quoteIdentifier } from '../sql-utils';
 import {
   DEPENDENT_OBJECTS_STILL_EXIST,
+  declaredViewsAmong,
   dependentsOf,
   dependentsSummary,
+  FEATURE_NOT_SUPPORTED,
   TABLE_DEPENDENTS_SQL,
   tableDependentsOf,
+  viewsAmong,
 } from './dependent-objects';
 import { holdingStoredValue } from './operations/stored-values';
 import { qualifyTableName, variantRowsCondition } from './planner-sql-checks';
@@ -100,6 +103,7 @@ import {
   unexpectedColumnsParams,
   unexpectedColumnsSummary,
 } from './table-columns';
+import { declaredViewsBlockAdvice } from './view-advice';
 
 interface ApplyPlanSuccessValue {
   readonly operationsExecuted: number;
@@ -138,7 +142,19 @@ interface PlanPosition {
   readonly contract: Contract<SqlStorage>;
   readonly operationIndex: number;
   readonly operations: readonly SqlMigrationPlanOperation<PostgresPlanTargetDetails>[];
-  readonly edges: readonly { readonly operationCount: number }[];
+  readonly edges: readonly { readonly operationCount: number; readonly dirName: string }[];
+  /** Whether the database had a contract signature for the space before the run. */
+  readonly signed: boolean;
+}
+
+/** The directory of the migration that the failing operation is in; `undefined` for an operation `db init` or `db update` planned. */
+function directoryOf({ edges, operationIndex }: PlanPosition): string | undefined {
+  let end = 0;
+  for (const { operationCount, dirName } of edges) {
+    end += operationCount;
+    if (operationIndex < end) return dirName === '' ? undefined : dirName;
+  }
+  return undefined;
 }
 
 /**
@@ -253,7 +269,12 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     if (skipOperations) {
       applyValue = { operationsExecuted: 0, executedOperations: [] };
     } else {
-      const applyResult = await this.applyPlan(driver, options, planOps);
+      const applyResult = await this.applyPlan(
+        driver,
+        options,
+        planOps,
+        existingSignature !== null,
+      );
       if (!applyResult.ok) return applyResult;
       applyValue = applyResult.value;
     }
@@ -405,6 +426,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     driver: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>['driver'],
     options: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>,
     ops: readonly SqlMigrationPlanOperation<PostgresPlanTargetDetails>[],
+    signed: boolean,
   ): Promise<Result<ApplyPlanSuccessValue, SqlMigrationRunnerFailure>> {
     const checks = options.executionChecks;
     const runPrechecks = checks?.prechecks !== false; // Default true
@@ -433,6 +455,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
           operationIndex: ops.indexOf(operation),
           operations: ops,
           edges: options.migrationEdges,
+          signed,
         };
 
         // Prechecks: only run if enabled
@@ -772,8 +795,35 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
             });
           }
           const dependents =
-            error.sqlState === DEPENDENT_OBJECTS_STILL_EXIST ? dependentsOf(error.detail) : [];
+            error.sqlState === DEPENDENT_OBJECTS_STILL_EXIST
+              ? dependentsOf(error.detail)
+              : error.sqlState === FEATURE_NOT_SUPPORTED
+                ? viewsAmong(dependentsOf(error.detail))
+                : [];
           const details = operation.target.details;
+          const { views, others } = declaredViewsAmong(dependents, plan.contract);
+          if (views.length > 0 && details !== undefined) {
+            return runnerFailure(
+              'MIGRATION.EXECUTION_FAILED',
+              dependentsSummary(details, operation.label, dependents),
+              {
+                why: declaredViewsBlockAdvice({
+                  views,
+                  others: others.map(({ kind, name }) => `${kind} ${name}`),
+                  migration: directoryOf(plan),
+                  databaseContractKnown: plan.signed,
+                }),
+                meta: {
+                  dependentViews: views.map(({ sqlName }) => sqlName),
+                  operationId: operation.id,
+                  stepDescription: step.description,
+                  sql: step.sql,
+                  sqlState: error.sqlState,
+                  detail: error.detail,
+                },
+              },
+            );
+          }
           return runnerFailure(
             'MIGRATION.EXECUTION_FAILED',
             dependents.length > 0 && details !== undefined

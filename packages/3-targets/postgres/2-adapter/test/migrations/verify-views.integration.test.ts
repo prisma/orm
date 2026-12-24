@@ -168,7 +168,7 @@ describe('db verify of the views a contract declares', {
             outcome: 'not-found',
             path: 'database/public/totals',
             explanation:
-              'The database has no view "totals". Prisma never creates a view: create it with SQL, or remove it from the contract.',
+              'The database has no view "totals". Create it with your own SQL, or remove it from the contract. `db update` doesn\'t create views.',
           },
         ],
         warnings: [],
@@ -183,7 +183,7 @@ describe('db verify of the views a contract declares', {
             outcome: 'not-found',
             path: 'database/public/totals/column:orders',
             explanation:
-              'The view has no column "orders". Add the column to the view\'s SQL, or remove it from the contract.',
+              'The view has no column "orders". Add the column to the view\'s SQL, or remove it from the contract. `db update` doesn\'t change views.',
           },
         ],
         warnings: [],
@@ -332,7 +332,7 @@ describe('db verify of the views a contract declares', {
         {
           outcome: 'not-equal',
           path: 'database/public/totals',
-          explanation: `The contract declares a view, but the database has this under the name "totals": ${occupiedBy}.`,
+          explanation: `The contract declares a view, but the database has this under the name "totals": ${occupiedBy}. Drop or rename that, and create the view with your own SQL. \`db update\` doesn't create views.`,
         },
       ],
       warnings: [],

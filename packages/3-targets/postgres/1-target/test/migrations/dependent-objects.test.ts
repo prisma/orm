@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { dependentsOf, dependentsSummary } from '../../src/core/migrations/dependent-objects';
+import {
+  declaredViewsAmong,
+  dependentsOf,
+  dependentsSummary,
+} from '../../src/core/migrations/dependent-objects';
+import { contractOf, viewOf } from './view-planner-fixtures';
 
 describe('objects that depend on what an operation removes', () => {
   it('reads each dependent object from the error detail, and skips other lines', () => {
@@ -27,5 +32,49 @@ describe('objects that depend on what an operation removes', () => {
     ).toBe(
       'Drop column "total" from "invoice" cannot run while view billing.a and view billing.b depend on what it changes.',
     );
+  });
+});
+
+describe('a declared view that depends on what an operation changes', () => {
+  const contract = contractOf({
+    public: { view: { totals: viewOf(), 'My "view"': viewOf() } },
+    billing: { view: { totals: viewOf() } },
+  });
+
+  it('is read from the detail of a drop and of a type change, whatever its name', () => {
+    expect(
+      dependentsOf(
+        [
+          'view "My ""view""" depends on column price of table "order"',
+          'rule _RETURN on materialized view billing.totals depends on column "price"',
+          'policy p on table audit depends on column "price"',
+        ].join('\n'),
+      ),
+    ).toEqual([
+      { kind: 'view', name: '"My ""view"""' },
+      { kind: 'materialized view', name: 'billing.totals' },
+      { kind: 'policy p on table', name: 'audit' },
+    ]);
+  });
+
+  it('is told from an object the contract does not declare', () => {
+    const { views, others } = declaredViewsAmong(
+      [
+        { kind: 'view', name: '"My ""view"""' },
+        { kind: 'view', name: 'billing.totals' },
+        { kind: 'view', name: 'billing.other' },
+        { kind: 'function', name: 'totals()' },
+      ],
+      contract,
+    );
+
+    expect(views.map(({ sqlName }) => sqlName)).toEqual([
+      '"public"."My ""view"""',
+      '"billing"."totals"',
+    ]);
+    expect(others).toEqual([
+      { kind: 'view', name: 'billing.other' },
+      { kind: 'function', name: 'totals()' },
+    ]);
   });
 });

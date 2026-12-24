@@ -44,6 +44,15 @@ export function modelTable(
     : { namespaceId: storage.namespaceId, table: storage.table };
 }
 
+/** The view a model is read from, or `undefined` for a model stored in a table. */
+export function modelView(
+  contract: ContractWithDomain,
+  { namespaceId, model }: ModelCoordinate,
+): string | undefined {
+  const view = contract.domain.namespaces[namespaceId]?.models[model]?.storage['view'];
+  return typeof view === 'string' ? view : undefined;
+}
+
 export function fieldColumn(
   contract: ContractWithDomain,
   coordinate: FieldCoordinate,

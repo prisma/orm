@@ -1943,7 +1943,7 @@ export class ViewSqlCall extends PostgresOpFactoryCallNode {
       `  id: ${jsonToTsSource(this.#id)},`,
       `  label: ${jsonToTsSource(this.label)},`,
       `  operationClass: ${jsonToTsSource(this.operationClass)},`,
-      `  target: ${jsonToTsSource(targetDetails('view', this.viewName, this.schemaName))},`,
+      "  target: { id: 'postgres' },",
       '  precheck: [],',
       `  execute: [{ description: ${jsonToTsSource(this.label)}, sql: placeholder(${jsonToTsSource(this.#slot)}) }],`,
       '  postcheck: [],',

@@ -92,7 +92,7 @@ function typeAdvice(
     list === (expected.many === true)
       ? `return the declared type, for example with a cast: (<expression>)::${declared}`
       : `return the declared type, ${declared}`;
-  return `Either give the field the type the view returns, ${fieldType}, which can change the values your code gets, or change the view's SQL to ${otherSql}.`;
+  return `Either give the field the type the view returns, ${fieldType}, which can change the values your code gets, or change the view's SQL to ${otherSql}. \`db update\` doesn't change views.`;
 }
 
 function prisma8FieldType(

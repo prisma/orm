@@ -62,6 +62,7 @@ import {
   SetExtensionSchemaCall,
   SetNotNullCall,
   SetTableSchemaCall,
+  ViewSqlCall,
 } from '../../src/core/migrations/op-factory-call';
 import { renderCallsToTypeScript } from '../../src/core/migrations/render-typescript';
 import { PostgresRlsPolicy } from '../../src/core/postgres-rls-policy';
@@ -306,6 +307,7 @@ describe('renderCallsToTypeScript (postgres) — facade import surface', () => {
     new DropPostgresRlsPolicyCall('public', 'note', 'p_stale'),
     new DisableRowLevelSecurityCall('public', 'note'),
     new DataTransformCall('backfill titles', 'check slot', 'run slot'),
+    new ViewSqlCall({ schemaName: 'public', viewName: 'v', change: 'create', comment: 'Fill in.' }),
   ];
 
   it('the fixture list covers every op-factory-call class (a new class must be added here)', () => {

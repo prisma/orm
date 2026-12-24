@@ -60,7 +60,7 @@ describe('a contract with a view on PostgreSQL', () => {
     'is not signed on a database without the view, and Prisma does not create it',
     async () => {
       await expect(withPushedContractRuntime(built, async () => {})).rejects.toThrow(
-        'The database has no view \\"customer_totals\\". Prisma never creates a view',
+        'The database has no view \\"customer_totals\\". Create it with your own SQL',
       );
     },
     timeouts.spinUpPpgDev,
