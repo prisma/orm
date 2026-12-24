@@ -30,7 +30,7 @@ const user = await db.orm.User
 - **The `.json` file** — this tells your application what models exist, just like `package-lock.json` tells your package manager what dependencies your project has
 - **The `.d.ts` file** — this powers autocomplete and type checking in your editor
 
-Commit both files to git, and run the command again when you change your contract. If you use Vite, `prismaVitePlugin` from `{{pkg}}/vite-plugin-contract-emit` can run it for you while the dev server is running.
+Commit both files to git, and run the command again when you change your contract. If you use Vite and your contract is a Prisma schema, `prismaVitePlugin` from `{{pkg}}/vite-plugin-contract-emit` can run it for you while the dev server is running.
 
 ## Configuration
 

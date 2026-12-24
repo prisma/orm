@@ -250,6 +250,12 @@ describe('templates', () => {
         expect(reference).toContain(`// { id: ${idType}; email: string;`);
       });
 
+      it('offers the Vite plugin only for a Prisma schema, because it emits a TypeScript contract once', () => {
+        expect(reference).toContain(
+          'If you use Vite and your contract is a Prisma schema, `prismaVitePlugin`',
+        );
+      });
+
       it('names the emitted files by the contract file, whose name the project chooses', () => {
         expect(reference).toContain('take its name');
         expect(reference).not.toMatch(/contract\.(json|d\.ts)/);
