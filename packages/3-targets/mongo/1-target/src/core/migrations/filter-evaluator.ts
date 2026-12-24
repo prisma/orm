@@ -64,11 +64,14 @@ const SUPPORTED_FIELD_OPERATORS: ReadonlySet<string> = new Set([
   '$in',
 ]);
 
+const LET_MONGODB_COMPARE =
+  "In migration.ts, put the condition in the $match of the check's query, where MongoDB evaluates it, and run the file again. If another database has applied this migration, that changes its hash, and `migration status` no longer shows it as applied there.";
+
 function unsupportedOperator(op: string) {
   return mongoTargetError(
     'MIGRATION.OPERATION_UNSUPPORTED',
     `Unsupported filter operator in migration check: ${op}`,
-    { meta: { operator: op } },
+    { fix: LET_MONGODB_COMPARE, meta: { operator: op } },
   );
 }
 
@@ -163,7 +166,7 @@ export class FilterEvaluator implements MongoFilterVisitor<boolean> {
     throw mongoTargetError(
       'MIGRATION.OPERATION_UNSUPPORTED',
       'Aggregation expression filters are not supported in migration checks',
-      { meta: { operator: '$expr' } },
+      { fix: LET_MONGODB_COMPARE, meta: { operator: '$expr' } },
     );
   }
 }

@@ -2462,7 +2462,7 @@ A `migration.ts` passes an operation an option in the form an earlier version wr
 
 ### MIGRATION.OPERATION_UNSUPPORTED
 
-A Mongo migration check uses a filter feature the check evaluator does not support: an unsupported filter operator, or an aggregation-expression filter. Payload: `operator`.
+A Mongo migration check uses a filter feature the check evaluator does not support: an unsupported filter operator, an aggregation-expression filter, `$in` with a regular expression, or `$gt`, `$gte`, `$lt` or `$lte` with a value that has no order there (a document, an array, a regular expression, `MinKey`, `MaxKey`, `NaN`). `db migrate` raises it when it evaluates the check, and names the operation. Operations before it may already have run. Put the condition in the `$match` of the check's query, where MongoDB evaluates it. Payload: `operator`, and `operationId` when an operation's check raised it.
 
 ### MIGRATION.ORIGIN_SNAPSHOT_UNREADABLE
 

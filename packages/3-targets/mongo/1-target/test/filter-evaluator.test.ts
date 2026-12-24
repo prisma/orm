@@ -454,6 +454,7 @@ describe('FilterEvaluator', () => {
       expect(isStructuredError(caught)).toBe(true);
       expect(caught).toMatchObject({
         code: 'MIGRATION.OPERATION_UNSUPPORTED',
+        fix: expect.stringContaining("put the condition in the $match of the check's query"),
         meta: { operator: '$regex' },
       });
     });

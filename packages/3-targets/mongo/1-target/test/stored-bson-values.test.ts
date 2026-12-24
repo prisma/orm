@@ -500,6 +500,7 @@ describe('encodeBsonValues', () => {
     ['a function', () => 1],
     ['NaN', Number.NaN],
     ['undefined in an array', [undefined]],
+    ['Extended JSON written by hand', { $date: '2020-01-01T00:00:00Z' }],
   ])(
     'refuses %s outside the documents of an operation, where ops.json would lose it',
     (_name, note) => {
@@ -513,7 +514,7 @@ describe('encodeBsonValues', () => {
         expect.objectContaining({
           code: 'MIGRATION.INVALID_OPERATION_ENTRY',
           message: expect.stringMatching(
-            /^At run\[0\]\.meta\.annotations\.user\.note(?:\[0\])?, operation ".*" holds a value JSON cannot hold, outside the documents of the operation\.$/,
+            /^At run\[0\]\.meta\.annotations\.user\.note(?:\[0\])?, operation ".*" holds a value JSON cannot hold, or Extended JSON, outside the documents of the operation\.$/,
           ),
         }),
       );

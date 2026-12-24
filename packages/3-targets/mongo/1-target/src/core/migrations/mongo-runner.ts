@@ -265,20 +265,34 @@ function withSentence(why: string | undefined, sentence: string): string {
   return `${/[.!?]$/.test(why) ? why : `${why}.`} ${sentence}`;
 }
 
-/** The same thrown error, with `advice` at the end of its why. */
-function withStructuredAdvice(error: StructuredError, advice: string): StructuredError {
-  const advised = structuredError(error.code, error.message, {
-    why: withSentence(error.why, advice),
+/** The same thrown error, with another message, why or meta. */
+function rewritten(
+  error: StructuredError,
+  changes: Partial<Pick<StructuredError, 'message' | 'why' | 'meta'>>,
+): StructuredError {
+  const { message, why, meta } = { ...error, message: error.message, ...changes };
+  const advised = structuredError(error.code, message, {
+    ...ifDefined('why', why),
     ...ifDefined('fix', error.fix),
     ...ifDefined('nextActions', error.nextActions),
     ...ifDefined('where', error.where),
     ...ifDefined('severity', error.severity),
-    ...ifDefined('meta', error.meta),
+    ...ifDefined('meta', meta),
     ...ifDefined('docsUrl', error.docsUrl),
     ...ifDefined('cause', error.cause),
   });
   if (error.stack !== undefined) advised.stack = error.stack;
   return advised;
+}
+
+/** An error the filter evaluator threw, naming the operation whose check it evaluated; any other error as it is. */
+function namingOperation(error: unknown, { id }: AnyMongoMigrationOperation): unknown {
+  return isStructuredError(error) && error.code === 'MIGRATION.OPERATION_UNSUPPORTED'
+    ? rewritten(error, {
+        message: `A check of operation "${id}" cannot be evaluated. ${error.message}`,
+        meta: { ...error.meta, operationId: id },
+      })
+    : error;
 }
 
 /**
@@ -2011,8 +2025,8 @@ export class MongoMigrationRunner {
     let result: SpaceApplyResult;
     try {
       result = await this.apply(options, progress);
-    } catch (error) {
-      if (isInvariantError(error)) throw error;
+    } catch (thrown) {
+      if (isInvariantError(thrown)) throw thrown;
       const copyText = outCopyRerunText(progress);
       const text =
         copyText === undefined &&
@@ -2023,7 +2037,8 @@ export class MongoMigrationRunner {
           : joinedSentences([copyText, recordedMigrationsText(progress, space, undefined)]);
       const { operations, finished, inFlight } = progress;
       const stopped = operations[inFlight ? finished : finished - 1];
-      if (stopped === undefined) throw error;
+      if (stopped === undefined) throw thrown;
+      const error = namingOperation(thrown, stopped);
       const copy =
         copyText === undefined && inFlight && !isStructuredError(error)
           ? copyTargetOfTransform(stopped)
@@ -2038,7 +2053,7 @@ export class MongoMigrationRunner {
       } else if (text === undefined) {
         throw error;
       } else if (isStructuredError(error)) {
-        throw withStructuredAdvice(error, text);
+        throw rewritten(error, { why: withSentence(error.why, text) });
       } else {
         result = notOk(
           thrownFailure(stopped, error, !inFlight, {
