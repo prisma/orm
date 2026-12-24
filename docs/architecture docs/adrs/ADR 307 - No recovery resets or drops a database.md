@@ -27,7 +27,7 @@ The error for a database whose signature names a contract outside the migration 
 
 The two ways to move the database come last because both take it to a contract without the other branch's work: `db update` drops that work, and so would a migration authored to the target. They are for a migration that no branch has any more, because it was planned again under another name or deleted on purpose.
 
-The last action here is to author migrations, because nobody declared a change policy for this database and a migration changed it last. It is a preview of `db update` instead when the declared policy permits `db update`, or when nothing was declared and `db update` changed it last. This is advice, not a refusal: such a database still permits `db update`, and somebody who knows that its history does not need to be kept can use it ([ADR 320](ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)).
+The last action here is to author migrations, because nobody declared a change policy for this database and a migration changed it last. It is a preview of `db update` instead when the declared policy permits `db update`, or when nothing was declared and `db update` changed it last. This is advice, not a refusal: such a database still permits `db update`, and somebody who knows that its history does not need to be kept can use it ([ADR 354](ADR%20354%20-%20When%20no%20change%20policy%20is%20declared,%20recovery%20advice%20follows%20how%20the%20database%20was%20last%20changed.md)).
 
 ## Why
 
