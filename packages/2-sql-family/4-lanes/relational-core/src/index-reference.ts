@@ -76,8 +76,7 @@ export type UniqueIndexNamesOfType<I, Type extends string> = {
 }[AuthoredIndexName<Extract<I, { readonly type: Type }>>];
 
 /**
- * A storage table's indexes, keyed by the name the contract source gave each: the `name:` prefix, or the `map:` name. An unnamed index, such as a derived foreign-key backing index, appears under its default prefix. A name that more than one index shares is left out, as reading it is refused at runtime.
- A view has no indexes.
+ * A storage table's indexes, keyed by the name the contract source gave each: the `name:` prefix, or the `map:` name. An unnamed index, such as a derived foreign-key backing index, appears under its default prefix. A name that more than one index shares is left out, as reading it is refused at runtime. A view has no indexes.
  */
 export type TableIndexReferences<Table> = Table extends {
   readonly indexes: readonly (infer I)[];

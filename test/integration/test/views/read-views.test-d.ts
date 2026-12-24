@@ -100,7 +100,7 @@ test('no write comes back after select, include, a fragment or in a collection c
       // @ts-expect-error -- a view is not written
       this.where({ place: 'north' }).deleteAll();
       // @ts-expect-error -- a view is not written
-      this.createAndCount([]);
+      this.createAndCount([{ stockId: 'a', place: 'north', quantity: 1n }]);
       return this.where({ place: 'north' });
     }
   }
@@ -108,13 +108,14 @@ test('no write comes back after select, include, a fragment or in a collection c
 });
 
 test('a relation to a view takes no nested write', () => {
-  Stock.create({ id: 'a', name: 'Apples', movements: (movements) => movements.create([]) });
+  Stock.create({ id: 'a', name: 'Apples', movements: () => [] });
+  Stock.where({ id: 'a' }).updateFirst({ movements: () => [] });
   // @ts-expect-error -- a view is not written
-  Stock.create({ id: 'a', name: 'Apples', metadata: () => ({ kind: 'connect' }) });
+  Stock.create({ id: 'a', name: 'Apples', metadata: () => [] });
   // @ts-expect-error -- a view is not written
   Stock.where({ id: 'a' }).updateFirst({ totals: () => [] });
   // @ts-expect-error -- a view is not written
-  Movement.where({ id: 1 }).updateFirst({ metadata: () => ({ kind: 'connect' }) });
+  Movement.where({ id: 1 }).updateFirst({ metadata: () => [] });
 });
 
 test('a view and a table of two namespaces that share a name keep their fields and writes', () => {
@@ -139,6 +140,8 @@ test('code generic over the model or the contract still writes', () => {
   function clear<C extends AnyContract<SqlStorage>, Model extends string>(
     collection: Collection<C, Model>,
   ): Promise<number> {
+    collection.createAll([{} as never]);
+    collection.upsert({ create: {} as never, update: {} as never });
     return collection.where(all()).deleteAndCount();
   }
   expectTypeOf(clear).toBeFunction();
@@ -151,7 +154,18 @@ test('a write picked from a collection can still be called', () => {
   writer.createAndCount([{ id: 'a', name: 'Apples' }]);
 });
 
-test('the SQL query builder reads a view, and offers no write or index', () => {
+test('a write passed on as a function can still be called', () => {
+  const row = { id: 'a', name: 'Apples' };
+  const seed = (
+    create: typeof Stock.create,
+    createAll: typeof Stock.createAll,
+    createAndCount: typeof Stock.createAndCount,
+    upsert: typeof Stock.upsert,
+  ) => [create(row), createAll([row]), createAndCount([row]), upsert({ create: row, update: {} })];
+  expectTypeOf(seed).toBeFunction();
+});
+
+test('the SQL query builder reads a view, and writes to none', () => {
   const plan = stock_total
     .as('total')
     .innerJoin(stock, (f, fns) => fns.eq(f.total.stock_id, f.stock.id))
@@ -161,10 +175,16 @@ test('the SQL query builder reads a view, and offers no write or index', () => {
   expectTypeOf<Awaited<typeof rows>[number]>().toEqualTypeOf<{ name: string; quantity: bigint }>();
   stock.innerJoin(stock_metadata, (f, fns) => fns.eq(f.stock_metadata.stock_id, f.stock.id));
   expectTypeOf(stock_metadata.columns.delivered.codecId).toEqualTypeOf<'pg/bool@1'>();
-  expectTypeOf(stock_metadata).not.toHaveProperty('insert');
-  expectTypeOf(stock_metadata).not.toHaveProperty('update');
-  expectTypeOf(stock_metadata).not.toHaveProperty('delete');
-  expectTypeOf(stock_metadata.as('m')).not.toHaveProperty('delete');
-  expectTypeOf(stock_metadata).not.toHaveProperty('indexes');
+  // @ts-expect-error -- a view is not written
+  stock_metadata.insert([{ stock_id: 'a', delivered: true }]);
+  // @ts-expect-error -- a view is not written
+  stock_metadata.update({ delivered: true });
+  // @ts-expect-error -- a view is not written
+  stock_metadata.update((f) => ({ delivered: f.delivered }));
+  // @ts-expect-error -- a view is not written
+  stock_metadata.delete();
+  // @ts-expect-error -- a view is not written
+  stock_metadata.as('m').delete();
+  expectTypeOf<keyof typeof stock_metadata.indexes>().toEqualTypeOf<never>();
   db.sql.archive.place.insert([{ id: 1, note: 'closed' }]);
 });

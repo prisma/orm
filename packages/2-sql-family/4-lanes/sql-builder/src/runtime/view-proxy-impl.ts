@@ -7,10 +7,12 @@ import { columnRefsOf } from './column-refs';
 import { JoinedTablesImpl } from './joined-tables-impl';
 import { tableSourceForProxy } from './table-source-for-proxy';
 
+const NO_INDEXES: Readonly<Record<string, never>> = Object.freeze({});
+
 /**
- * The run-time value behind `ViewProxy`: what a table offers for reading. The methods that write exist only to say why they refuse, because the types offer none.
+ * The run-time value of a view's `TableProxy`: what a table offers for reading, and methods that refuse to write.
  *
- * It takes no contract type, because `sql()` hands it out through a proxy that types it as `ViewProxy`, and checking a generic class against that interface is costly.
+ * It takes no contract type, because `sql()` hands it out through a proxy that types it as `TableProxy`, and checking a generic class against that interface is costly.
  */
 export class ViewProxyImpl extends JoinedTablesImpl<QueryContext, Scope> {
   readonly #viewName: string;
@@ -42,6 +44,10 @@ export class ViewProxyImpl extends JoinedTablesImpl<QueryContext, Scope> {
 
   get columns(): Readonly<Record<string, unknown>> {
     return columnRefsOf(this.#view.columns, this.#scope);
+  }
+
+  get indexes(): Readonly<Record<string, never>> {
+    return NO_INDEXES;
   }
 
   getJoinOuterScope(): Scope {

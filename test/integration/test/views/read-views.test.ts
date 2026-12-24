@@ -181,6 +181,7 @@ describe('including relations of a view that states no unique key', () => {
         code: 'ORM.ROW_IDENTITY_MISSING',
         message:
           'Cannot load include "stock" of model "StockTotal": view "stock_total" states no unique key whose fields are all required, to match the included rows to their parent rows by.',
+        fix: "State a unique key on the view's model whose fields are all required, or query the related model separately.",
         meta: { model: 'StockTotal', view: 'stock_total', include: 'stock' },
       });
     });
@@ -353,27 +354,76 @@ describe('a write that gets past the types', () => {
     });
   });
 
-  it.each(['create', 'update'])(
-    'is refused in a nested write of %s, before it sends anything',
-    async (kind) => {
+  describe('nested in a write to a table', () => {
+    interface Tables {
+      readonly Stock: {
+        create(data: unknown): Promise<unknown>;
+        where(filter: unknown): { updateFirst(data: unknown): Promise<unknown> };
+      };
+      readonly Movement: { create(data: unknown): Promise<unknown> };
+    }
+    const tablesOf = (orm: Db['orm']) => orm.public as unknown as Tables;
+    const nothing = () => [];
+
+    const refused = (model: string, fix: string) => ({
+      code: 'ORM.OPERATION_UNSUPPORTED',
+      message: `Relation "metadata" on model "${model}" takes no nested write: model "StockMetadata" is read from the view "stock_metadata"`,
+      fix,
+      meta: { model, relation: 'metadata', relatedModel: 'StockMetadata', ...view },
+    });
+    const fromStock = refused(
+      'Stock',
+      'Leave "metadata" out of the data, and write to the models whose tables the view reads.',
+    );
+    const fromMovement = refused(
+      'Movement',
+      'Leave "metadata" out of the data, and set "stockId" instead.',
+    );
+    const stock = { id: 'z', name: 'Zucchini' };
+    const movement = { id: 9, stockId: 'z', place: 'north', quantity: 1 };
+
+    it.each([
+      ['create()', fromStock, ({ Stock }: Tables) => Stock.create({ ...stock, metadata: nothing })],
+      [
+        'updateFirst()',
+        fromStock,
+        ({ Stock }: Tables) => Stock.where({ id: 'a' }).updateFirst({ metadata: nothing }),
+      ],
+      [
+        'create() of a row that holds the fields of the relation',
+        fromMovement,
+        ({ Movement }: Tables) => Movement.create({ ...movement, metadata: nothing }),
+      ],
+      [
+        'a create one level down',
+        fromMovement,
+        ({ Stock }: Tables) =>
+          Stock.create({
+            ...stock,
+            movements: (movements: { create(rows: unknown[]): unknown }) =>
+              movements.create([{ ...movement, metadata: nothing }]),
+          }),
+      ],
+    ])('is refused in %s before anything is sent', async (_name, error, write) => {
+      await expect(write(tablesOf(unreachable().orm))).rejects.toMatchObject(error);
+    });
+
+    it('is refused inside a transaction, which goes on', async () => {
       await using(contract, async (db) => {
-        const stocks = db.orm.public.Stock as unknown as {
-          create(data: unknown): Promise<unknown>;
-          where(filter: unknown): { updateFirst(data: unknown): Promise<unknown> };
-        };
-        const data = { id: 'z', name: 'Zucchini', metadata: () => ({ kind: 'connect' }) };
-        await expect(
-          kind === 'create' ? stocks.create(data) : stocks.where({ id: 'a' }).updateFirst(data),
-        ).rejects.toMatchObject({
-          code: 'ORM.OPERATION_UNSUPPORTED',
-          message:
-            'Relation "metadata" on model "Stock" takes no nested write: model "StockMetadata" is read from the view "stock_metadata"',
-          meta: { model: 'Stock', relation: 'metadata', relatedModel: 'StockMetadata', ...view },
+        const names = await db.transaction(async (tx) => {
+          const { Stock } = tablesOf(tx.orm as unknown as Db['orm']);
+          await expect(Stock.create({ ...stock, metadata: nothing })).rejects.toMatchObject(
+            fromStock,
+          );
+          await expect(async () =>
+            writesOf(tx.orm.public.StockMetadata).deleteAll(),
+          ).rejects.toMatchObject({ code: 'ORM.OPERATION_UNSUPPORTED' });
+          return tx.orm.public.Stock.select('name').where({ id: 'a' }).all();
         });
-        expect(await db.orm.public.Stock.where({ id: 'z' }).all()).toEqual([]);
+        expect(names).toEqual([{ name: 'Apples' }]);
       });
-    },
-  );
+    });
+  });
 });
 
 describe('starting a client', () => {

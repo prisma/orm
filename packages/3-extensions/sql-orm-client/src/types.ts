@@ -2189,6 +2189,16 @@ export type SourceKindOf<
       : never
   : never;
 
+/** A value a write is given: `Value` for a model stored in a table, and a type no value has for a model read from a view. It is on the values and not on the whole argument, so that generic code can still pass values it casts. */
+export type GivenToATable<
+  Value,
+  TContract extends Contract<SqlStorage>,
+  ModelName extends string,
+  NsId extends string,
+> = [SourceKindOf<TContract, ModelName, NsId>] extends ['table']
+  ? Value
+  : SourceKindOf<TContract, ModelName, NsId>;
+
 /** What the compile error of a write to a model read from a view prints. */
 type ReadFromView<ModelName extends string> =
   `${ModelName} is read from a database view, and nothing writes to a view`;

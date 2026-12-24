@@ -185,6 +185,7 @@ import {
   type ExactKeys,
   emptyGroupPagingState,
   emptyState,
+  type GivenToATable,
   type IncludeCombine,
   type IncludeCombineBranch,
   type IncludeExpr,
@@ -2351,8 +2352,7 @@ export class CollectionBase<
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self>>;
   async create(
-    this: object & ModelNotReadFromAView,
-    data:
+    data: GivenToATable<
       | ResolvedCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>
       | ResolvedCreateInputWithRelations<
           TContract,
@@ -2360,19 +2360,13 @@ export class CollectionBase<
           State['variantValue'],
           State['nsId']
         >,
+      TContract,
+      ModelName,
+      State['nsId']
+    >,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<this>>;
-  async create(
-    data:
-      | ResolvedCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>
-      | ResolvedCreateInputWithRelations<
-          TContract,
-          ModelName,
-          State['variantValue'],
-          State['nsId']
-        >,
-    configure?: (meta: MetaBuilder<'write'>) => void,
-  ): Promise<unknown> {
+  async create(data: unknown, configure?: (meta: MetaBuilder<'write'>) => void): Promise<unknown> {
     assertModelIsWritten(this.contract, this, 'create');
     assertLockCompatible(this.state, 'mutation');
     this.#assertCreatesThroughVariant('create');
@@ -2385,17 +2379,7 @@ export class CollectionBase<
     );
   }
 
-  async #create(
-    queryable: CollectionQueryable,
-    data:
-      | ResolvedCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>
-      | ResolvedCreateInputWithRelations<
-          TContract,
-          ModelName,
-          State['variantValue'],
-          State['nsId']
-        >,
-  ): Promise<Row> {
+  async #create(queryable: CollectionQueryable, data: unknown): Promise<Row> {
     const parsed = parseMutationInput(
       this.contract,
       this.namespaceId,
@@ -2472,11 +2456,10 @@ export class CollectionBase<
     configure?: WriteConfigure,
   ): AsyncIterableResult<CollectionRowOf<Self>>;
   createAll(
-    this: object & ModelNotReadFromAView,
-    data: readonly ResolvedScalarCreateInput<
+    data: readonly GivenToATable<
+      ResolvedScalarCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>,
       TContract,
       ModelName,
-      State['variantValue'],
       State['nsId']
     >[],
     optionsOrConfigure?:
@@ -2485,12 +2468,7 @@ export class CollectionBase<
     configure?: WriteConfigure,
   ): AsyncIterableResult<CollectionRowOf<this>>;
   createAll(
-    data: readonly ResolvedScalarCreateInput<
-      TContract,
-      ModelName,
-      State['variantValue'],
-      State['nsId']
-    >[],
+    data: readonly unknown[],
     optionsOrConfigure?:
       | CreateConflictOptions<TContract, ModelName, State['nsId']>
       | WriteConfigure,
@@ -2511,12 +2489,7 @@ export class CollectionBase<
   }
 
   #createAllRows(
-    data: readonly ResolvedScalarCreateInput<
-      TContract,
-      ModelName,
-      State['variantValue'],
-      State['nsId']
-    >[],
+    data: readonly unknown[],
     conflictSkip?: InsertConflictSkip,
   ): (queryable: CollectionQueryable) => AsyncIterableResult<Row> {
     if (data.length === 0) {
@@ -2637,23 +2610,10 @@ export class CollectionBase<
    * Not supported on MTI variants — use `createAll(...)` instead.
    */
   async createAndCount(
-    this: object & ModelNotReadFromAView,
-    data: readonly ResolvedScalarCreateInput<
+    data: readonly GivenToATable<
+      ResolvedScalarCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>,
       TContract,
       ModelName,
-      State['variantValue'],
-      State['nsId']
-    >[],
-    optionsOrConfigure?:
-      | CreateConflictOptions<TContract, ModelName, State['nsId']>
-      | WriteConfigure,
-    configure?: WriteConfigure,
-  ): Promise<number>;
-  async createAndCount(
-    data: readonly ResolvedScalarCreateInput<
-      TContract,
-      ModelName,
-      State['variantValue'],
       State['nsId']
     >[],
     optionsOrConfigure?:
@@ -2740,9 +2700,13 @@ export class CollectionBase<
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self>>;
   async upsert(
-    this: object & ModelNotReadFromAView,
     input: {
-      create: ResolvedScalarCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>;
+      create: GivenToATable<
+        ResolvedScalarCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>,
+        TContract,
+        ModelName,
+        State['nsId']
+      >;
       update: ScalarUpdateInput<TContract, ModelName, State['nsId'], State['variantValue']>;
       conflictOn?: UniqueKeyFieldList<TContract, ModelName, State['nsId']>;
     },
@@ -2750,7 +2714,7 @@ export class CollectionBase<
   ): Promise<CollectionRowOf<this>>;
   async upsert(
     input: {
-      create: ResolvedScalarCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>;
+      create: unknown;
       update: ScalarUpdateInput<TContract, ModelName, State['nsId'], State['variantValue']>;
       conflictOn?: UniqueKeyFieldList<TContract, ModelName, State['nsId']>;
     },

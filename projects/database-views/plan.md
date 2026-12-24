@@ -11,7 +11,7 @@ Spec: [spec.md](spec.md). Coordinator: isabella-33.
 | 0 | Type-checking trial, thrown away | – | Done, within the limit |
 | 1 | Contract format version 2 | – | Merged, #31638 |
 | 2a | The stored view | 0, 1 | Merged, #31654 |
-| 2b | The client reads a view | 2a | In progress |
+| 2b | The client reads a view | 2a | Merged, #31661 |
 | 3a | PostgreSQL verifies a view | 2a | In progress |
 | 3b | PostgreSQL plans around a view | 3a | Not started |
 | 3c | TypeScript declares a view | 2b, 3b | Not started |
@@ -91,6 +91,10 @@ Remove the sentence in "1. Data Contract.md" that these commands refuse a view o
 
 **Watch.** A view just removed from the contract is still introspected, because the origin contract declares it, so the diff must drop every unexpected view itself. A table that has the name of an `observed` view would be planned for dropping today. A schema that leaves the contract while a view stays in it can't be dropped, so no `DROP SCHEMA` is planned for it.
 
+A native enum declared in a schema that has only views is compared by nothing, because a schema without tables is pruned. A database whose enum has other members is signed today. Verification and planning both have to compare it, and nothing else in that schema may count as Prisma's.
+
+After a difference in a view, `db verify` suggests `db update`, which can't fix a view, and the dry runs of `db init` and `db update` don't mention a missing one. The first text is in the framework: find a way without changing it, or ask the coordinator.
+
 **Criteria.** 6 and 7.
 
 ## 3c. TypeScript declares a view
@@ -103,6 +107,8 @@ The TypeScript project in the stored samples, which 2a adds for optional relatio
 
 A many-to-many relation to a view states the view's columns it joins on (`targetColumns` beside `through`'s other columns in the definition), and the builder never takes them from the order of a unique key. 2a refuses such a relation unless the view has exactly one unique key, on one column.
 
+The contract check of `@prisma/orm-better-auth` (`src/contract/compare.ts`) says when one of its models is read from a view, because it writes to them all.
+
 **Criteria.** 10 in TypeScript, and 14 again on a large contract that isn't emitted.
 
 ## 4. `@@view` in a Prisma 8 schema, and `contract print`
@@ -112,6 +118,8 @@ A many-to-many relation to a view states the view's columns it joins on (`target
 **Work.** `@@view` as a family attribute beside `@@control`; the allow-list; relations without a foreign key and with the author's nullability; printing; the language server's completion and documentation of the attribute; the skill's contract reference, tried by a fresh agent.
 
 The stored form sorts a view's unique keys and the columns within each, so a many-to-many relation to a view states its columns, and `contract print` writes them. A test prints and emits again such a relation to a view with a compound key.
+
+**An extension's own `@@view` keeps working.** ADR 342 promises that a name we add gives way to one an extension already has. An extension's `@@view` that stores an entry falls under the exception for kinds of storage entry and is refused since 2a. One that adds an index has to win over ours. Today two attributes with one name stop every command (`assembleAttributeSpecs` in the framework). The SQL family can meet this without a change to the framework: `defineConfig` knows the extensions, and passes a family descriptor without our `view` when one of them claims it, and the interpreter looks for a contributed attribute before its own. The control client of each database package composes the same components and makes the same choice. Tests cover both. This misses a configuration composed by hand from the family package, which would still stop, and ADR 342 allows no such case. So before slice 4 starts, the coordinator decides between an optional member on the framework's `AuthoringAttributeSpecContributions`, which marks an attribute that gives way, and a sentence in ADR 342 that allows the gap.
 
 **Criteria.** 10 in PSL.
 
@@ -130,6 +138,8 @@ The stored form sorts a view's unique keys and the columns within each, so a man
 **The error codes.** Two refusals go away in this project: `PSL.PRISMA7_RELATION_MODE_UNSUPPORTED` in slice 5, and `PSL.PRISMA7_VIEW_UNSUPPORTED` in the last of 5, 6a and 6b to merge. For each, that slice checks whether every input that raised the code in 8.0.1 is now accepted. If some are still refused, the code stays for them. If none are, the slice proves it, removes the code and records it in `packages/9-public/removed-error-codes.json`, starts its entry in the error reference with "Retired.", and adds a line for the release notes to TML-4382. The first slice to do so also adds this case to "Public API Compatibility" and ADR 239: a code may go when every input that raised it in the last release is now accepted, and no other code is raised for it.
 
 From the review of 2a: the `SqliteDatabase` and `MysqlDatabase` classes turn only tables into class instances, and MySQL's filling of type parameters turns a `StorageView` into a plain object. Both must construct views once the refusal goes.
+
+From the review of 2b: these databases load includes with one query per relation and match the rows by the parent's identity, which for a view is its stated unique key. A stated key that isn't unique attaches children to the wrong parent without an error, and one that is null fails with an error that doesn't mention the view. Weigh matching by the relation's own columns instead, which needs no key.
 
 **Criteria.** 13, 6 and 7 on each database.
 

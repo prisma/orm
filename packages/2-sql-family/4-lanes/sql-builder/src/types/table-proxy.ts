@@ -128,7 +128,7 @@ export type ColumnRefs<
   >;
 };
 
-export type ColumnInputTypes<
+type ColumnInputTypes<
   C extends TableProxyContract,
   NsId extends string,
   Name extends string,
@@ -166,6 +166,39 @@ export type WhereFilter<
   Name extends TableNamesInNamespace<C, NsId>,
 > = ExpressionBuilder<TableScope<C, NsId, Name>, ContractToQC<C, NsId, Name>>;
 
+/** It distributes over the contract, so that a table stands for a table in code generic over the contract, which can write to it. */
+type SourceKindOf<
+  C extends TableProxyContract,
+  NsId extends string,
+  Name extends string,
+> = C extends unknown
+  ? C['storage']['namespaces'][NsId]['entries'] extends { readonly view: infer Views }
+    ? Name extends keyof Views
+      ? `${Name} is a database view, and nothing writes to a view`
+      : 'table'
+    : 'table'
+  : never;
+
+/** Put on what a write is given: nothing for a table, and a type no value has for a view. On the values and not on the whole argument, so that generic code can still pass values it casts. */
+type OnlyOnATable<C extends TableProxyContract, NsId extends string, Name extends string> = [
+  SourceKindOf<C, NsId, Name>,
+] extends ['table']
+  ? unknown
+  : SourceKindOf<C, NsId, Name>;
+
+/** `delete()` takes no value to refuse, so on a view its `this` is a type no table proxy has. */
+type DeleteOf<
+  C extends TableProxyContract,
+  NsId extends string,
+  Name extends string,
+  Query,
+> = C extends unknown
+  ? [SourceKindOf<C, NsId, Name>] extends ['table']
+    ? () => Query
+    : (this: SourceKindOf<C, NsId, Name>) => Query
+  : never;
+
+/** A table of the contract, or a database view, which offers the same for reading and refuses to be written to. */
 export interface TableProxy<
   C extends TableProxyContract,
   NsId extends string,
@@ -179,7 +212,7 @@ export interface TableProxy<
   /** The table's columns, for naming in a raw statement's row spec. */
   readonly columns: ColumnRefs<C, NsId, Name>;
 
-  /** The table's indexes, keyed by the name the contract source gave each, with their columns bound to this table's alias. */
+  /** The table's indexes, keyed by the name the contract source gave each, with their columns bound to this table's alias. A view has none. */
   readonly indexes: IndexReferences<C, NsId, Name>;
 
   as<NewAlias extends string>(
@@ -188,20 +221,22 @@ export interface TableProxy<
 
   insert(
     rows: ReadonlyArray<
-      ResolvedInsertValues<C, NsId, NamespaceTable<C, NsId, Name>, Name, QC['codecTypes']>
+      ResolvedInsertValues<C, NsId, NamespaceTable<C, NsId, Name>, Name, QC['codecTypes']> &
+        OnlyOnATable<C, NsId, Name>
     >,
   ): InsertQuery<QC, AvailableScope, EmptyRow>;
 
   update(
-    set: ResolvedUpdateValues<C, NsId, NamespaceTable<C, NsId, Name>, Name, QC['codecTypes']>,
+    set: ResolvedUpdateValues<C, NsId, NamespaceTable<C, NsId, Name>, Name, QC['codecTypes']> &
+      OnlyOnATable<C, NsId, Name>,
   ): UpdateQuery<QC, AvailableScope, EmptyRow>;
 
   update(
     callback: (
       fields: FieldProxy<AvailableScope>,
       fns: Functions<QC>,
-    ) => ResolvedUpdateExpressions<NamespaceTable<C, NsId, Name>>,
+    ) => ResolvedUpdateExpressions<NamespaceTable<C, NsId, Name>> & OnlyOnATable<C, NsId, Name>,
   ): UpdateQuery<QC, AvailableScope, EmptyRow>;
 
-  delete(): DeleteQuery<QC, AvailableScope, EmptyRow>;
+  delete: DeleteOf<C, NsId, Name, DeleteQuery<QC, AvailableScope, EmptyRow>>;
 }

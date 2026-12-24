@@ -19,4 +19,3 @@ export type { DeleteQuery, InsertQuery, UpdateQuery } from '../types/mutation-qu
 export type { ContractRawTag, RawLane, RawTagFor } from '../types/raw-query';
 export type { SelectQuery } from '../types/select-query';
 export type { TableProxy, WhereFilter } from '../types/table-proxy';
-export type { ViewProxy } from '../types/view-proxy';

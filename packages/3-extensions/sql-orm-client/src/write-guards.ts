@@ -4,6 +4,7 @@ import type { AnyExpression, ColumnRef } from '@internal/sql-relational-core/ast
 import {
   getOwnRequiredFields,
   type PolymorphismVariantInfo,
+  type ResolvedRelation,
   resolvePolymorphismInfo,
 } from './collection-contract';
 import { ormError } from './orm-errors';
@@ -303,16 +304,20 @@ export function assertRelationIsWritten(
   contract: Contract<SqlStorage>,
   model: string,
   relation: string,
-  target: { readonly toNamespace: string; readonly to: string },
+  target: Pick<ResolvedRelation, 'toNamespace' | 'to' | 'cardinality' | 'on'>,
 ): void {
   const view = domainModelViewInNamespace(contract, target.toNamespace, target.to);
   if (view === undefined) return;
+  const fields = target.on.localFields.map((field) => `"${field}"`);
   throw ormError(
     'ORM.OPERATION_UNSUPPORTED',
     `Relation "${relation}" on model "${model}" takes no nested write: model "${target.to}" is read from the view "${view}"`,
     {
       why: 'Prisma reads a view and never writes to it.',
-      fix: `Leave "${relation}" out of the data, and write to the models whose tables the view reads.`,
+      fix:
+        target.cardinality === 'N:1'
+          ? `Leave "${relation}" out of the data, and set ${listed(fields, 'and')} instead.`
+          : `Leave "${relation}" out of the data, and write to the models whose tables the view reads.`,
       meta: { model, relation, relatedModel: target.to, view, reason: 'view' },
     },
   );

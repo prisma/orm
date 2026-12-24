@@ -64,7 +64,7 @@ Enum, native enum, list and `Unsupported` fields are allowed and mean what they 
 
 ### Reading
 
-A view has the read methods of a model on every query surface: the ORM client, includes and relation filters from both sides, and `select` in the SQL query builder. It has no write methods, in types and at run time. A relation from a model to a view offers no nested writes. A run-time write attempt, possible only past the types, fails before reaching the database with an error that names the view.
+A view has the read methods of a model on every query surface: the ORM client, includes and relation filters from both sides, and `select` in the SQL query builder. It can't be written. In the ORM client, calling a write method on it doesn't compile, by the same means that refuse `updateFirst` on a collection without a filter: the names stay visible in completion, but the rule then holds after `select()` and `variant()`, in a fragment and in a custom collection class, costs less type checking than leaving the methods out, and keeps a view's collection usable by helper functions that take a `Collection`. The SQL query builder has no `insert`, `update` or `delete` on a view. A relation from a model to a view offers no nested writes. A run-time write attempt, possible only past the types, fails before reaching the database with an error that names the view.
 
 Methods that extensions add for reading, such as pgvector's nearest-neighbour search, work on a view. One that names an index, such as full-text search, has none to name.
 
@@ -185,7 +185,7 @@ fionn-56's work on `relationMode = "prisma"` (TML-4404) comes first and lets the
 
 1. The schema in prisma/orm#31367, with a plain and a materialized view, emits through `prisma7Schema`, and `db verify` and `db sign` report nothing on the database Prisma 7 built.
 2. On that contract, includes from both sides and filters through the relation return the right rows for both views.
-3. No write method exists on a view in the types (negative type tests) or at run time, including nested writes.
+3. No write to a view compiles (negative type tests), including nested writes, and one made past the types is refused at run time before it reaches the database.
 4. `db verify` reports each of: a missing view, a table in its place, a missing column, a column of another type. It reports nothing for nullability, unique keys, parameters the author didn't state, or an undeclared view.
 5. A Prisma 7 view with `count`, `sum`, a truncated date and a passed-through `varchar(255)`: each mismatch names an edit that Prisma 7 accepts, and the schema with those edits verifies clean.
 6. No command writes DDL for a view, declared or not. Both moves between a table and a view work with the user's SQL. The migration for a new view runs on an empty database and on one that already has the view. A changed materialized view gets its new SQL. A removed view stays, and the plan says so. A plan with several views has one named step for each. Signing a database whose migrations Prisma 7 owns asks for no step.

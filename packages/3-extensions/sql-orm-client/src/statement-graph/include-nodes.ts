@@ -88,7 +88,14 @@ export function identityMissing(
   return ormError(
     'ORM.ROW_IDENTITY_MISSING',
     `Cannot load include "${include}" of model "${modelName}": ${missing}, to match the included rows to their parent rows by.`,
-    { meta: { model: modelName, [entityKind]: tableName, include } },
+    {
+      ...(entityKind === 'view'
+        ? {
+            fix: "State a unique key on the view's model whose fields are all required, or query the related model separately.",
+          }
+        : {}),
+      meta: { model: modelName, [entityKind]: tableName, include },
+    },
   );
 }
 
