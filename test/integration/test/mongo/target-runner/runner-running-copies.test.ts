@@ -15,6 +15,8 @@ const POLLS_WHILE_HELD = 25;
 
 const live = useStatementsDatabase(DATABASE);
 
+const policy: MigrationOperationPolicy = { allowedOperationClasses: ['data'] };
+
 const migrationOf = (...collections: readonly string[]) => {
   const models = Object.fromEntries(
     collections.map((collection) => [collection, { collection, fields: ['_id', 'name'] }]),
