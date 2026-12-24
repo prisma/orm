@@ -5,8 +5,35 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "1b1e0229a2464c61",
+    "fingerprint": "65e3e3fa41fc910b",
     "reason": "Each include in the state it takes has a new required property `alias`, the key the related documents have in a document the pipeline returns, so that `include()` no longer replaces a field stored under the relation's name; code that builds an include by hand must set it. See upgrade-instructions/pending/mongo-include-alias."
+  },
+  {
+    "path": "./value/mongodb-types",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The path only forwarded four types of the `mongodb` driver, which change with the driver version an application installs. Use `MongoCollation` from `./value` for a collation, and import the others from `mongodb`. See upgrade-instructions/pending/mongo-driver-types."
+  },
+  {
+    "path": "./lowering",
+    "export": "MongoControlDriverInstance",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "ae596ce43479397c",
+    "reason": "`db` had a type of the `mongodb` driver, which the family package no longer names. Read the database with `extractDb` from `@prisma/orm-target-mongo/adapter/control`. See upgrade-instructions/pending/mongo-driver-types."
+  },
+  {
+    "path": "./runtime",
+    "export": "MongoRuntime",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "30545c8132047131",
+    "reason": "It has a new required method, `transaction(fn)`; code that implements the interface itself must add it. See upgrade-instructions/pending/mongo-transactions. Its `prepare` also changed, which is safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
   },
   {
     "path": "./runtime",
@@ -14,7 +41,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "42bab16d5e3a1ab5",
+    "fingerprint": "3417c23fb59794b0",
     "reason": "The driver of the stack it takes has a new required method, `beginTransaction()`, so that the runtime can run transactions; code that implements `MongoDriver` itself must add it. See upgrade-instructions/pending/mongo-transactions."
   },
   {
@@ -23,7 +50,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "783420ea2fe363b8",
-    "reason": "The driver it takes has a new required method, `beginTransaction()`, so that the runtime can run transactions; code that implements `MongoDriver` itself must add it. See upgrade-instructions/pending/mongo-transactions."
+    "fingerprint": "f7e938a4f0f9ad11",
+    "reason": "The driver it takes has a new required method, `beginTransaction()`, so that the runtime can run transactions; code that implements `MongoDriver` itself must add it. See upgrade-instructions/pending/mongo-transactions. The runtime it returns also has a changed `prepare`, which is safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
   }
 ]
