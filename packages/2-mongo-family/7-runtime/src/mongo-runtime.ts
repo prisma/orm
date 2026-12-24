@@ -45,6 +45,7 @@ import {
   assertTransactionOpen,
   commitFailedError,
   createTransactionContext,
+  isReadCommand,
   type MongoRuntimeTransactionContext,
   pullWhileOpen,
   type TransactionGuard,
@@ -84,7 +85,7 @@ interface StatementRoute {
   readonly parent: ActivityParent | undefined;
   /** Checks once that the route accepts statements, then sends the command. */
   send(exec: MongoExecutionPlan): AsyncIterable<unknown>;
-  /** Sends the command for its rows. In a transaction it also checks before each further batch. */
+  /** Sends the command for its rows. In a transaction it also checks before each further batch of a read. */
   stream(exec: MongoExecutionPlan): AsyncIterable<Record<string, unknown>>;
 }
 
@@ -617,14 +618,16 @@ class MongoRuntimeImpl
     activity: ActivityParent,
     guard: TransactionGuard,
   ): TransactionStatements {
+    const send: StatementRoute['stream'] = (exec) => {
+      assertTransactionOpen(guard);
+      return driverTransaction.execute(exec.command);
+    };
     const route: StatementRoute = {
       scope: 'transaction',
       parent: activity,
-      send: (exec) => {
-        assertTransactionOpen(guard);
-        return driverTransaction.execute(exec.command);
-      },
-      stream: (exec) => pullWhileOpen(guard, () => driverTransaction.execute(exec.command)),
+      send,
+      stream: (exec) =>
+        isReadCommand(exec.command.kind) ? pullWhileOpen(guard, () => send(exec)) : send(exec),
     };
     return {
       query: (plan, options) => this.#queryOn(route, plan, options),

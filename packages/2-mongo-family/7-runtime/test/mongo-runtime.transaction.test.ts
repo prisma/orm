@@ -1,4 +1,5 @@
 import type { MongoDriver, MongoTransaction } from '@internal/mongo-lowering';
+import type { MongoQueryPlan } from '@internal/mongo-query-ast/execution';
 import { DeleteOneWireCommand } from '@internal/mongo-wire';
 import { structuredError } from '@internal/utils/structured-error';
 import { describe, expect, it, vi } from 'vitest';
@@ -12,12 +13,17 @@ import {
 } from './mongo-middleware-fixtures';
 
 function setUp(
-  options: { readonly middleware?: MongoMiddleware; readonly commit?: () => Promise<void> } = {},
+  options: {
+    readonly middleware?: MongoMiddleware;
+    readonly commit?: () => Promise<void>;
+    readonly answer?: Promise<void>;
+  } = {},
 ) {
   const calls: string[] = [];
   const driverTransaction: MongoTransaction = {
     execute: async function* <Row>() {
       calls.push('execute');
+      await options.answer;
       yield { deletedCount: 1 } as Row;
     },
     commit: async () => {
@@ -141,6 +147,34 @@ describe('MongoRuntime.transaction', () => {
     });
     await expect(runtime.transaction((tx) => tx.execute(createPlan()))).rejects.toBe(hookError);
     expect(calls).toEqual(['begin', 'execute', 'commit']);
+  });
+
+  it.each([
+    [
+      'gives the result of a write',
+      'deleteOne',
+      { status: 'fulfilled', value: [{ deletedCount: 1 }] },
+    ],
+    [
+      'refuses the rows of a read',
+      'aggregate',
+      { status: 'rejected', reason: { code: 'RUNTIME.TRANSACTION_CLOSED' } },
+    ],
+  ])('%s that was sent before the end and answered after it', async (_name, kind, expected) => {
+    let answerNow = () => {};
+    const answer = new Promise<void>((resolve) => {
+      answerNow = resolve;
+    });
+    const { runtime, calls } = setUp({ answer });
+    const plan = createPlan({ command: { kind } as MongoQueryPlan['command'] });
+    const { rows } = await runtime.transaction(async (tx) => {
+      const rows = Promise.allSettled([tx.query(plan).toArray()]);
+      await vi.waitFor(() => expect(calls).toContain('execute'));
+      return { rows };
+    });
+    answerNow();
+
+    expect(await rows).toMatchObject([expected]);
   });
 
   it('refuses a statement whose middleware is still running when the callback returns', async () => {

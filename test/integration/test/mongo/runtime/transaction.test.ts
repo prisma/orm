@@ -3,7 +3,7 @@ import type { MongoRuntimeTransactionContext } from '@internal/mongo-runtime';
 import { timeouts } from '@repo/test-utils';
 import { MongoClient, MongoError } from 'mongodb';
 import { type MongoMemoryReplSet, MongoMemoryServer } from 'mongodb-memory-server';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   connectObserved,
   contract,
@@ -248,6 +248,18 @@ describe('a result that cannot be read', { timeout: timeouts.spinUpMongoMemorySe
   });
 });
 
+/** Starts a statement, and resolves when the client has sent it but the server has not answered. */
+async function sentWithoutAnswer<T>(start: () => Promise<T>) {
+  const before = observed.sent.length;
+  const answer = start();
+  answer.catch(() => undefined);
+  for (let round = 0; observed.sent.length === before; round++) {
+    if (round === 1000) throw new Error('the statement was not sent');
+    await Promise.resolve();
+  }
+  return { answer };
+}
+
 describe('concurrent work', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
   it('commits ten first statements sent at once', async () => {
     await observed.runtime.transaction((tx) =>
@@ -257,24 +269,27 @@ describe('concurrent work', { timeout: timeouts.spinUpMongoMemoryServer }, () =>
   });
 
   it('does not commit when a statement that reached the driver and was not awaited fails', async () => {
-    let failing: Promise<unknown> | undefined;
+    let failing: { readonly answer: Promise<unknown> } | undefined;
     const outcome = observed.runtime.transaction(async (tx) => {
       await tx.execute(addStock(1));
-      const before = observed.sent.length;
-      failing = tx.query(insertProduct(1)).toArray();
-      failing.catch(() => undefined);
-      for (let round = 0; observed.sent.length === before; round++) {
-        if (round === 1000) throw new Error('the statement was not sent');
-        await Promise.resolve();
-      }
+      failing = await sentWithoutAnswer(() => tx.query(insertProduct(1)).toArray());
     });
 
     await expect(outcome).rejects.toMatchObject({
       ...nothingStored,
       cause: { cause: { code: 11000 } },
     });
-    await expect(failing).rejects.toMatchObject({ code: 11000 });
+    await expect(failing?.answer).rejects.toMatchObject({ code: 11000 });
     expect(await stock(1)).toBe(0);
+  });
+
+  it('gives the result of a write that reached the driver and was not awaited', async () => {
+    const { insert } = await observed.runtime.transaction(async (tx) => ({
+      insert: await sentWithoutAnswer(() => tx.query(insertProduct(3)).toArray()),
+    }));
+
+    await expect(insert.answer).resolves.toMatchObject([{ insertedId: expect.anything() }]);
+    expect(await stock(3)).toBe(0);
   });
 
   it('completes a write inside a loop over a stream of several batches', async () => {
@@ -496,13 +511,23 @@ describe('closing', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
   it('lets an open transaction finish on a client built from a URL', async () => {
     const db = mongo({ contract, url: replSet.getUri(), dbName });
     const runtime = await db.runtime();
-    let closing: Promise<void> | undefined;
-    await runtime.transaction(async (tx) => {
-      closing = db.close();
-      await tx.execute(addStock(1));
-    });
-    await closing;
+    const startSession = vi.spyOn(MongoClient.prototype, 'startSession');
+    const events: string[] = [];
+    let closing: Promise<unknown> | undefined;
+    try {
+      await runtime.transaction(async (tx) => {
+        closing = db.close().then(() => events.push('closed'));
+        await tx.execute(addStock(1));
+        events.push('callback done');
+      });
+      await closing;
 
+      expect(events).toEqual(['callback done', 'closed']);
+      expect(startSession).toHaveBeenCalled();
+      expect(startSession.mock.results.map(({ value }) => value.hasEnded)).not.toContain(false);
+    } finally {
+      startSession.mockRestore();
+    }
     expect(await stock(1)).toBe(1);
   });
 });

@@ -8,6 +8,7 @@ let replSet: MongoMemoryReplSet;
 let observed: Observed;
 let events: string[];
 let refuseStart: Error | undefined;
+let failEnd: Error | undefined;
 
 const recorder: MongoMiddleware = {
   name: 'recorder',
@@ -17,6 +18,7 @@ const recorder: MongoMiddleware = {
   },
   async activityEnded(activity, result) {
     events.push(`${activity.kind} ${result.outcome}`);
+    if (failEnd !== undefined && activity.kind === 'transaction') throw failEnd;
   },
   async activityFinalized(activity, result) {
     events.push(`${activity.kind} finalized ${result.outcome}`);
@@ -43,6 +45,7 @@ afterAll(async () => {
 beforeEach(async () => {
   events = [];
   refuseStart = undefined;
+  failEnd = undefined;
   observed = await connectObserved(replSet.getUri(), [recorder]);
   await observed.mongoClient.db(dbName).collection('movements').deleteMany({});
 });
@@ -68,6 +71,23 @@ describe('middleware', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
       'statement finalized committed',
       'transaction finalized committed',
     ]);
+  });
+
+  it('can reject the call from activityEnded after the commit, and the write stays stored', async () => {
+    failEnd = new Error('hook');
+
+    await expect(observed.runtime.transaction((tx) => tx.query(insert(1)).toArray())).rejects.toBe(
+      failEnd,
+    );
+
+    expect(events).toEqual([
+      transactionStarted,
+      ...statement('succeeded'),
+      'transaction succeeded',
+      'statement finalized committed',
+      'transaction finalized committed',
+    ]);
+    expect(await observed.mongoClient.db(dbName).collection('movements').countDocuments()).toBe(1);
   });
 
   it('sees a rollback', async () => {

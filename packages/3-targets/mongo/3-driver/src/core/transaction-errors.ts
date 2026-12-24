@@ -1,9 +1,12 @@
+import { ifDefined } from '@internal/utils/defined';
 import {
   docsUrlFor,
+  isStructuredError,
   type StructuredError,
   structuredError,
 } from '@internal/utils/structured-error';
 
+const UNSUPPORTED = 'DRIVER.TRANSACTION_UNSUPPORTED';
 const STANDALONE_REFUSAL_CODE = 20;
 const STANDALONE_REFUSAL_MESSAGE = 'Transaction numbers are only allowed on a replica set';
 
@@ -41,24 +44,31 @@ export function isTransactionGone(error: unknown): boolean {
 }
 
 export function transactionUnsupportedError(cause: unknown): StructuredError {
-  const code = 'DRIVER.TRANSACTION_UNSUPPORTED';
-  const docsUrl = docsUrlFor(code);
-  const fix = `Run MongoDB as a replica set. One member is enough for development, and the data in the server stays. For a server without a password, start mongod with --replSet rs0, then run this once in mongosh: rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] }). The steps for Docker, for mongod and for a server with a password are at ${docsUrl}`;
+  const docsUrl = docsUrlFor(UNSUPPORTED);
+  const fix = `Run MongoDB as a replica set. One member is enough for development, and the data in the server stays. For a server without a password, start mongod with --replSet rs0, then run this once in mongosh: rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] }). If the application reaches the server under another host or port, add directConnection=true to the connection string. The steps for Docker, for mongod and for a server with a password are at ${docsUrl}`;
   return structuredError(
-    code,
+    UNSUPPORTED,
     `MongoDB transactions need a replica set or a sharded cluster, and this server is standalone. Nothing was stored. ${fix}`,
     { fix, docsUrl, cause },
   );
 }
 
 export function statementFailedError(cause: unknown): StructuredError {
+  const rolledBack =
+    'The MongoDB transaction was rolled back because a statement in it failed. Nothing the transaction wrote was stored.';
+  const reason = `The statement's error: ${cause instanceof Error ? cause.message : String(cause)}`;
+  if (isStructuredError(cause) && cause.code === UNSUPPORTED) {
+    return structuredError('DRIVER.TRANSACTION_ROLLED_BACK', `${rolledBack} ${reason}`, {
+      ...ifDefined('fix', cause.fix),
+      cause,
+    });
+  }
   const fix =
     'Let the error of the failed statement reject the transaction. If the statement fails because a document already exists, use an upsert, or read first.';
-  return structuredError(
-    'DRIVER.TRANSACTION_ROLLED_BACK',
-    `The MongoDB transaction was rolled back because a statement in it failed. Nothing the transaction wrote was stored. ${fix}`,
-    { fix, cause },
-  );
+  return structuredError('DRIVER.TRANSACTION_ROLLED_BACK', `${rolledBack} ${fix} ${reason}`, {
+    fix,
+    cause,
+  });
 }
 
 export function transactionClosedError(): StructuredError {

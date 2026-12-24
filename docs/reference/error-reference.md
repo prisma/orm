@@ -1897,6 +1897,8 @@ Transaction work or a lazy result was used after callback completion or deadline
 
 A savepoint refuses work with this code once it has been committed or rolled back, or once the transaction or a savepoint below it has settled, timed out or been invalidated. A failed `ROLLBACK TO SAVEPOINT` closes the transaction and every savepoint: their statements, `transaction()` and `commit()` are refused with this code, and the outer `rollback()` rejects with it without sending `ROLLBACK`, so the connection is destroyed. `rollback()` on a transaction or savepoint whose `commit()` the database applied rejects with this code and sends nothing. `commit()` on a transaction that was already committed or rolled back rejects with this code and sends nothing, whether or not the transaction has a timeout.
 
+On MongoDB the code means one of two things. A statement had not been sent when the transaction ended, and is never sent. Or the rows of a read were still being read, and no more are given. A write that had been sent when the callback returned does not get this code, also when its result arrives after the end: it resolves with its result, and is stored if the transaction committed. Await every statement, and read every row stream to its end, before the callback returns.
+
 ### RUNTIME.TRANSACTION_COMMIT_FAILED
 
 Committing a transaction, or releasing the savepoint of a nested one, failed; the runtime attempts a cleanup rollback and destroys the connection if that also fails. The message is `Transaction commit failed: ` followed by the commit error's own message. The driver's commit error is attached as `cause`. Payload: `commitError`.
@@ -1966,6 +1968,8 @@ On MongoDB, nothing the transaction wrote was stored either, and the driver rais
 - **`commit()`** after a statement failed. The `cause` is the first failure.
 - **`commit()`** when MongoDB had already ended the transaction, for example at its time limit of 60 seconds. The `cause` is MongoDB's error, which has the label `TransientTransactionError`. Before you run the transaction again, check that every statement in the callback is sent on `tx`. One that is sent outside the transaction, to a document the transaction changed, waits until the limit and is then stored on its own, once more on each run. Shorten a transaction that needs more time than the server allows.
 
+**When a second run can help.** Look through the error and its chain of `cause`s for an error with MongoDB's label `TransientTransactionError` (`error.hasErrorLabel('TransientTransactionError')`). Run the transaction again only when there is one, and it does not also have the label `UnknownTransactionCommitResult`. The code `DRIVER.TRANSACTION_ROLLED_BACK` alone does not say so: after a duplicate key that the callback caught, a second run fails the same way. The most common error that allows a second run is a write conflict, MongoDB's error 112. When the callback does not catch it, the transaction rejects with that error itself, and not with this code. [ADR 357](../architecture%20docs/adrs/ADR%20357%20-%20A%20MongoDB%20transaction%20has%20one%20level%2C%20runs%20once%20and%20ends%20at%20its%20first%20failed%20statement.md#3-the-callback-runs-once) has a loop to copy.
+
 An error raised before anything was sent, such as a value that a codec refuses, does not end the transaction. Neither does an error raised after the statement succeeded, such as a returned document that does not fit the contract. MongoDB has no savepoints, so let the error of the failed statement reject the transaction. If a statement fails because a document already exists, use an upsert, or read first.
 
 ### DRIVER.TRANSACTION_UNSUPPORTED
@@ -2007,7 +2011,7 @@ For development, turn the server into a replica set of one member. The data in i
 
 For a `mongod` you run yourself, follow [MongoDB's steps for converting a standalone server](https://www.mongodb.com/docs/manual/tutorial/convert-standalone-to-replica-set/), and choose "Keyfile Authentication" there. Sign in as the administrator before you run `rs.initiate()`.
 
-The server accepts writes a few seconds later. The connection string needs no change, with or without `directConnection=true`. Keep `directConnection=true` when your application reaches the server under another host or port than `localhost:27017`, because the replica set gives out that address.
+The server accepts writes a few seconds later. When your application reaches the server as `localhost:27017`, the connection string needs no change. Under any other host or port, such as the service name in Docker Compose (`mongodb://mongodb:27017`) or a mapped port, add `directConnection=true` to it. The replica set gives out `localhost:27017` as its address, and without the option the application connects to that instead.
 
 ## MIGRATION
 

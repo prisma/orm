@@ -16,7 +16,7 @@ import {
 
 /** What the callback of {@link MongoRuntime.transaction} receives. Everything run through it, and every prepared handle given it as target, belongs to the transaction. */
 export interface MongoRuntimeTransactionContext extends MongoQueryExecutor {
-  /** Whether the transaction has ended. It then refuses every statement, and every read of a result, with `RUNTIME.TRANSACTION_CLOSED`. */
+  /** Whether the transaction has ended. It then refuses every statement, and every further row of a read, with `RUNTIME.TRANSACTION_CLOSED`. */
   readonly invalidated: boolean;
   query<Row>(plan: MongoQueryPlan<Row>, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>;
   execute(plan: MongoQueryPlan, options?: RuntimeExecuteOptions): Promise<RuntimeStatementStats>;
@@ -53,10 +53,22 @@ export async function* pullWhileOpen<Row>(
   }
 }
 
+/** Whether the command only reads. An aggregate that writes, with `$out` or `$merge`, is refused by the server in a transaction. */
+export function isReadCommand(kind: string): boolean {
+  return kind === 'aggregate' || kind === 'rawAggregate';
+}
+
+/** The rows of a read end with the transaction. The result of a write that was sent is handed out also after the end, because a refusal would say that the write was not sent. */
 async function* readWhileOpen<Row>(
   guard: TransactionGuard,
+  commandKind: string,
   rows: () => AsyncIterable<Row>,
 ): AsyncGenerator<Row, void, unknown> {
+  if (!isReadCommand(commandKind)) {
+    assertTransactionOpen(guard);
+    yield* rows();
+    return;
+  }
   for await (const row of pullWhileOpen(guard, rows)) {
     assertTransactionOpen(guard);
     yield row;
@@ -74,7 +86,7 @@ export function createTransactionContext(
     inTransaction: () => true,
     query<Row>(plan: MongoQueryPlan<Row>, options?: RuntimeExecuteOptions) {
       return new AsyncIterableResult(
-        readWhileOpen(guard, () => statements.query<Row>(plan, options)),
+        readWhileOpen(guard, plan.command.kind, () => statements.query<Row>(plan, options)),
       );
     },
     async execute(plan: MongoQueryPlan, options?: RuntimeExecuteOptions) {
@@ -87,7 +99,9 @@ export function createTransactionContext(
       options?: RuntimeExecuteOptions,
     ) {
       return new AsyncIterableResult(
-        readWhileOpen(guard, () => statements[mongoPreparedQuery]<Row>(statement, params, options)),
+        readWhileOpen(guard, statement.draft.kind, () =>
+          statements[mongoPreparedQuery]<Row>(statement, params, options),
+        ),
       );
     },
     async [mongoPreparedExecute](
