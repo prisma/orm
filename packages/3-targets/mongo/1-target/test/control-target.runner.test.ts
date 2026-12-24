@@ -109,12 +109,10 @@ describe('the Mongo target runner and the version of the server', () => {
   );
 
   it("gives the reason as the why for Prisma's own collections, whose failure the CLI sums up itself", async () => {
-    const result = await mongoTargetDescriptor.migrations
-      .createRunner(familyOn('6.0.27'))
-      .execute({
-        driver: {} as never,
-        perSpaceOptions: [{ ...perSpace, space: PRISMA_CONTRACT_SPACE_ID }],
-      });
+    const result = await mongoTargetDescriptor.migrations.createRunner(familyOn('6.0.27')).execute({
+      driver: {} as never,
+      perSpaceOptions: [{ ...perSpace, space: PRISMA_CONTRACT_SPACE_ID }],
+    });
 
     expect(result.assertNotOk().why).toBe(
       'This release of Prisma requires MongoDB 7.0 or later. This database runs MongoDB 6.0.27. Upgrade the database to MongoDB 7.0 or later. The failed apply changed nothing.',

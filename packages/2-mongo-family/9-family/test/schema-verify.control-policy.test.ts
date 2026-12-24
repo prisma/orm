@@ -247,9 +247,7 @@ describe('verifyMongoSchema control policy', () => {
 describe('verifyMongoSchema on a database the target refuses', () => {
   const REFUSED: DatabaseCapabilitiesNotProvided = {
     database: 'MongoDB',
-    findings: [
-      { kind: 'older-than-supported', databaseVersion: '6.0.27', oldestSupported: '7.0' },
-    ],
+    findings: [{ kind: 'older-than-supported', databaseVersion: '6.0.27', oldestSupported: '7.0' }],
   };
   const text = databaseCapabilitiesNotProvidedText(REFUSED);
 

@@ -20,7 +20,7 @@ import type {
   MongoSchemaIndex,
   MongoSchemaValidator,
 } from '@internal/mongo-schema-ir';
-import { deepEqual, MongoSchemaCollection, MongoSchemaIR } from '@internal/mongo-schema-ir';
+import { deepEqual, MongoSchemaCollection, type MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { ifDefined } from '@internal/utils/defined';
 import { collectionHasOptions, writesCollectionCreate } from './mongo-collection-creates';
 import { type CollectionControl, collectionControlOf } from './mongo-control-policy';

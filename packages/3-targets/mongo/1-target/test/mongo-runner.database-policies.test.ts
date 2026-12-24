@@ -773,7 +773,10 @@ describe("MongoMigrationRunner and Prisma's own collections", () => {
     const dependencies = {
       ...makeDependencies(store),
       introspectSchema: async () =>
-        new MongoSchemaIR([new MongoSchemaCollection({ name: 'stray' })], { fromDatabase: true, databaseVersionText: '8.0.4' }),
+        new MongoSchemaIR([new MongoSchemaCollection({ name: 'stray' })], {
+          fromDatabase: true,
+          databaseVersionText: '8.0.4',
+        }),
     };
     const options = (spaceId: string) => ({
       plan: { ...makePlan([], null), spaceId },

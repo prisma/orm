@@ -30,6 +30,7 @@ import {
   type MongoSchemaCollectionOptionsInput,
   MongoSchemaIndex,
   MongoSchemaIR,
+  type MongoSchemaSource,
   MongoSchemaValidator,
 } from '@internal/mongo-schema-ir';
 import { workspaceMigrationModule } from '@repo/test-utils';
@@ -85,6 +86,10 @@ function makeContract(
       },
     },
   } as unknown as MongoContract;
+}
+
+function schemaSource(fromDatabase: boolean): MongoSchemaSource {
+  return fromDatabase ? { fromDatabase, databaseVersionText: '8.0.4' } : { fromDatabase };
 }
 
 function emptyIR(): MongoSchemaIR {
@@ -609,7 +614,7 @@ describe('MongoMigrationPlanner', () => {
             ],
           }),
         ],
-        { fromDatabase },
+        schemaSource(fromDatabase),
       );
 
     it('pairs indexes as the verifier does, so server defaults plan nothing', () => {
@@ -2062,7 +2067,7 @@ describe('MongoMigrationPlanner', () => {
                 options: new MongoSchemaCollectionOptions(origin),
               }),
             ],
-            { fromDatabase },
+            schemaSource(fromDatabase),
           ),
           policy: ALL_CLASSES_POLICY,
           fromContract: null,

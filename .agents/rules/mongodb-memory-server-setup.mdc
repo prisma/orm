@@ -15,7 +15,7 @@ Never use a `^` range or inline version — version drift between packages can c
 
 ## MongoDB version: one setting in the root `package.json`
 
-`config.mongodbMemoryServer.version` in the root `package.json` is the MongoDB version that tests start, locally and in CI, whatever MMS would choose by default. Don't pass a version to `MongoMemoryReplSet.create`: the CI job "MongoDB 9.0 Tests" runs the same tests on another version by setting `MONGOMS_VERSION`, and a version in the code would win over it. The one exception is `test/integration/test/cli.unsupported-mongo-server.e2e.test.ts`, which checks what Prisma does on a server it does not support. `.github/actions/integration-tests/action.yml` downloads that version, so keep the two the same.
+`config.mongodbMemoryServer.version` in the root `package.json` is the MongoDB version that tests start, locally and in CI, whatever MMS would choose by default. Don't pass a version to `MongoMemoryReplSet.create`: the CI job "MongoDB 9.0 Tests" runs the same tests on another version by setting `MONGOMS_VERSION`, and a version in the code would win over it. Only `cli.unsupported-mongo-server.e2e.test.ts` passes one; `.github/actions/integration-tests/action.yml` names the same version.
 
 A test runs on every server version CI runs, unless `leftOut` in `scripts/test-mongodb.mjs` names it with a reason. So assert what the versions share, and when the result differs between them, state what you expect on each.
 
