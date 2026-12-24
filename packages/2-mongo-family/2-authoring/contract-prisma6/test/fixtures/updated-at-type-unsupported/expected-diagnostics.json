@@ -4,5 +4,11 @@
     "file": "schema.prisma",
     "line": 8,
     "message": "Field \"Post.version\": @updatedAt is only supported on a DateTime field that is not a list. Prisma 6 refuses this too. Remove @updatedAt or correct the type."
+  },
+  {
+    "code": "PSL.PRISMA6_MONGO_UPDATED_AT_TYPE_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 12,
+    "message": "Field \"Tag.id\": @updatedAt is only supported on a DateTime field that is not a list. Prisma 6 refuses this too. Remove @updatedAt or correct the type."
   }
 ]

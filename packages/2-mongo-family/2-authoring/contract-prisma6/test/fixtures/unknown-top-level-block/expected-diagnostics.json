@@ -3,6 +3,6 @@
     "code": "PSL_UNSUPPORTED_TOP_LEVEL_BLOCK",
     "file": "schema.prisma",
     "line": 10,
-    "message": "Unsupported top-level block \"policy\""
+    "message": "Unsupported top-level block \"policy\". Prisma 6 refuses it too. Remove it."
   }
 ]

@@ -21,36 +21,18 @@
     "code": "PSL.PRISMA6_MONGO_INDEX_ARGUMENT_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 13,
-    "message": "Model \"Post\": @@index argument \"type\" is not supported. Remove it; it has no effect on MongoDB, so Prisma 6 builds the same index without it."
-  },
-  {
-    "code": "PSL.PRISMA6_MONGO_INDEX_ARGUMENT_UNSUPPORTED",
-    "file": "schema.prisma",
-    "line": 14,
-    "message": "Model \"Post\": @@index argument \"ops\" is not supported. Remove it; it has no effect on MongoDB, so Prisma 6 builds the same index without it."
-  },
-  {
-    "code": "PSL.PRISMA6_MONGO_INDEX_ARGUMENT_UNSUPPORTED",
-    "file": "schema.prisma",
-    "line": 15,
-    "message": "Model \"Post\": @@index argument \"ops\" is not supported. Remove it; it has no effect on MongoDB, so Prisma 6 builds the same index without it."
-  },
-  {
-    "code": "PSL.PRISMA6_MONGO_INDEX_ARGUMENT_UNSUPPORTED",
-    "file": "schema.prisma",
-    "line": 16,
     "message": "Model \"Post\": @@unique argument \"ops\" is not supported, and Prisma 6 refuses it on MongoDB too. Remove it."
   },
   {
     "code": "PSL.PRISMA6_MONGO_INDEX_ARGUMENT_UNSUPPORTED",
     "file": "schema.prisma",
-    "line": 17,
+    "line": 14,
     "message": "Model \"Post\": @@index argument \"ops\" is not supported, and Prisma 6 refuses it on MongoDB too. Remove it."
   },
   {
     "code": "PSL.PRISMA6_MONGO_INDEX_ARGUMENT_UNSUPPORTED",
     "file": "schema.prisma",
-    "line": 18,
+    "line": 15,
     "message": "Model \"Post\": @@unique argument \"type\" is not supported, and Prisma 6 refuses it on MongoDB too. Remove it."
   }
 ]

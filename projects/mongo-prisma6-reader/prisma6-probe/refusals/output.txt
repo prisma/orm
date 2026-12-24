@@ -45,6 +45,36 @@ id: @@id of one
   valid
 id: @@id of one with sort
   error: Error parsing attribute "@@id": The sort argument is not supported in the primary key with the current connector
+id: @@id of one, ObjectId with auto()
+  valid
+id: @@id of one, not mapped
+  error: Error validating field `id` in model `A`: MongoDB model IDs must have an @map("_id") annotation.
+id: @@id of one, optional
+  error: Error validating model "A": The id definition refers to the optional field `id`. ID definitions must reference only required fields.
+id: @@id of one, ignored
+  valid
+id: @@id of one with name
+  valid
+id: @@id of one with map
+  error: Error validating model "A": You defined a database name for the primary key on the model. This is not supported by the provider.
+id: @@id of a path
+  error: Error validating model "A": The multi field id declaration refers to the unknown field `id.a`.
+id: @@id of a composite type
+  valid
+id: @id and @@id on one field
+  error: Error validating model "A": Each model must have at most one id criteria. You can't have `@id` and `@@id` at the same time.
+id: Json, ignored
+  valid
+id: DateTime @updatedAt, ignored
+  valid
+id: composite type, ignored
+  valid
+id: Json with a default
+  valid
+id: ObjectId @updatedAt
+  error: Error parsing attribute "@updatedAt": Fields that are marked with @updatedAt must be of type DateTime.
+id: DateTime @db.Timestamp
+  valid
 id: none
   error: Error validating model "A": Each model must have at least one unique criteria that has only required fields. Either mark a single field with `@id`, `@unique` or add a multi field criterion with `@@id([])` or `@@unique([])` to the model.
   error: Invalid model: MongoDB models require exactly one identity field annotated with @id
@@ -62,6 +92,40 @@ default: now() on Int
   error: Error parsing attribute "@default": The function `now()` cannot be used on fields of type `Int`.
 default: now() on a list
   valid
+default: auto() off the id
+  error: Error validating field `v` in model `A`: MongoDB `@default(auto())` fields must have the `@id` attribute.
+default: auto() in a composite type
+  error: Error parsing attribute "@default": The function `auto()` is not supported on composite fields.
+default: null
+  error: Error parsing attribute "@default": Expected a String value, but found `null`.
+default: autoincrement()
+  error: Error parsing attribute "@default": The `autoincrement()` default value is used with a datasource that does not support it.
+default: sequence()
+  error: Unknown function in @default(): `sequence` is not known. You can read about the available functions here: https://pris.ly/d/attribute-functions
+default: uuid() on Int
+  error: Error parsing attribute "@default": The function `uuid()` cannot be used on fields of type `Int`.
+default: uuid() on a list
+  valid
+default: cuid() on Int
+  error: Error parsing attribute "@default": The function `cuid()` cannot be used on fields of type `Int`.
+default: ulid()
+  valid
+default: ulid() on Int
+  error: Error parsing attribute "@default": The function `ulid()` cannot be used on fields of type `Int`.
+default: nanoid(5)
+  valid
+default: nanoid() on Int
+  error: Error parsing attribute "@default": The function `nanoid()` cannot be used on fields of type `Int`.
+default: uuid() on Bytes
+  error: Error parsing attribute "@default": The function `uuid()` cannot be used on fields of type `Bytes`.
+default: literal list
+  valid
+default: named value argument
+  valid
+default: on a composite-type field
+  error: Error validating field `c` in composite type `C`: Defaults on fields of type composite are not supported. Please remove the `@default` attribute.
+default: dbgenerated() on Unsupported
+  error: Error validating field `v` in model `A`: The `dbgenerated()` function is not allowed with MongoDB. Please use `auto()` instead.
 default: dbgenerated
   error: Error validating field `v` in model `A`: The `dbgenerated()` function is not allowed with MongoDB. Please use `auto()` instead.
 default: on composite now()
@@ -170,6 +234,14 @@ index: @@unique with type BTree
   error: No such argument.
 index: @unique with type BTree
   error: No such argument.
+index: type BTree beside the same index
+  error: Error parsing attribute "@@index": Index already exists in the model.
+  error: Error parsing attribute "@@index": Index already exists in the model.
+index: ops beside the same index
+  error: Error parsing attribute "@@index": Index already exists in the model.
+  error: Error parsing attribute "@@index": Index already exists in the model.
+index: type BTree inside the list
+  valid
 index: type Hash
   error: Error parsing attribute "@@index": The given index type is not supported with the current connector
 index: type BTree
@@ -201,6 +273,19 @@ view with @unique
   valid
 relation: @db.String
   error: Attribute not known: "@db.String".
+relation: relationMode
+  error: No such argument.
+relation: unknown argument
+  error: No such argument.
+block: policy
+  error: Error validating: This line is invalid. It does not start with any known Prisma schema keyword.
+  error: Error validating: This line is invalid. It does not start with any known Prisma schema keyword.
+  error: Error validating: This line is invalid. It does not start with any known Prisma schema keyword.
+block: namespace
+  error: Error validating: This line is invalid. It does not start with any known Prisma schema keyword.
+  error: Error validating: This line is invalid. It does not start with any known Prisma schema keyword.
+block: types
+  error: Error validating: This line is not a valid field or attribute definition.
 relation: @unique
   error: Error parsing attribute "@unique": The field `b` is a relation field and cannot be marked with `unique`. Only scalar fields can be made unique. Did you mean to put it on `bId`?
 enum: two members with one stored value
@@ -251,6 +336,7 @@ Applying the following changes:
 [+] Collection `CompositeId`
 [+] Collection `UpdatedId`
 [+] Collection `BlockId`
+[+] Collection `BlockObjectId`
 [+] Collection `Indexed`
 [+] Collection `Event`
 [+] Collection `Stamp`
@@ -263,19 +349,19 @@ Applying the following changes:
 [+] Index `Indexed_b_idx` on ({"b":1})
 [+] Unique index `Session_token_key` on ({"token":1})
 [+] Unique index `IgnoredInt_token_key` on ({"token":1})
-🚀  Your database indexes are now in sync with your Prisma schema. Done in 188ms
+🚀  Your database indexes are now in sync with your Prisma schema. Done in 297ms
 Running generate... (Use --skip-generate to skip the generators)
 warn Preview feature "fullTextIndex" is deprecated. The functionality can be used without specifying it as a preview feature.
 Running generate... - Prisma Client
 ✔ Generated Prisma Client (v6.19.3) to ./node_modules/.pnpm/@prisma+client@6.19
-.3_prisma@6.19.3/node_modules/@prisma/client in 67ms
+.3_prisma@6.19.3/node_modules/@prisma/client in 114ms
 === run
 StringId [{"_id":"a","label":"x"}]
 IntId [{"_id":{"$numberLong":"1"},"label":"x"}]
 SmallId [{"_id":{"$numberInt":"1"},"label":"x"}]
 BigIntId [{"_id":{"$numberLong":"9007199254740993"},"label":"x"}]
 DateId [{"_id":{"$date":{"$numberLong":"1577934245678"}},"label":"x"}]
-NowId [{"_id":{"$date":{"$numberLong":"1798115055554"}},"label":"x"}]
+NowId [{"_id":{"$date":{"$numberLong":"1798117312832"}},"label":"x"}]
 BytesId [{"_id":{"$binary":{"base64":"YWI=","subType":"00"}},"label":"x"}]
 FloatId [{"_id":{"$numberDouble":"1.5"},"label":"x"},{"_id":{"$numberDouble":"2.0"},"label":"whole"}]
 BooleanId [{"_id":true,"label":"x"}]
@@ -290,43 +376,45 @@ CompositeId []
 thread 'tokio-runtime-worker' panicked at query-engine/query-structure/src/field/scalar.rs:96:17:
 internal error: entered unreachable code: This shouldn't be reached; composite types are not supported in compound unique indices.
 read a composite id FAILS  
+update by a composite id FAILS  
 
 thread 'tokio-runtime-worker' panicked at query-engine/query-structure/src/field/scalar.rs:96:17:
 internal error: entered unreachable code: This shouldn't be reached; composite types are not supported in compound unique indices.
-update by a composite id FAILS  
-create with an @updatedAt id { id: 2026-12-24T12:24:15.625Z, label: 'x' }
-UpdatedId [{"_id":{"$date":{"$numberLong":"1798115055625"}},"label":"x"}]
-update with an @updatedAt id FAILS P2010 Raw query failed. Code: `66`. Message: `Plan executor error during update :: caused by :: After applying the update, the (immutable) field '_id' was found to have been altered to _id: new Date(1798115055633)`
-UpdatedId [{"_id":{"$date":{"$numberLong":"1798115055625"}},"label":"x"}]
+create with an @updatedAt id { id: 2026-12-24T13:01:52.934Z, label: 'x' }
+UpdatedId [{"_id":{"$date":{"$numberLong":"1798117312934"}},"label":"x"}]
+update with an @updatedAt id FAILS P2010 Raw query failed. Code: `66`. Message: `Plan executor error during update :: caused by :: After applying the update, the (immutable) field '_id' was found to have been altered to _id: new Date(1798117312941)`
+UpdatedId [{"_id":{"$date":{"$numberLong":"1798117312934"}},"label":"x"}]
 create with a one-field @@id { code: 'a', label: 'x' }
 find by a one-field @@id { code: 'a', label: 'x' }
 BlockId [{"_id":"a","label":"x"}]
+create with a one-field @@id that is auto() { id: '6b2d17c028fe17858f81145d', label: 'x' }
+BlockObjectId [{"_id":{"$oid":"6b2d17c028fe17858f81145d"},"label":"x"}]
+create with an ignored id FAILS  
 
 thread 'tokio-runtime-worker' panicked at query-engine/core/src/response_ir/internal.rs:560:18:
 Field must be a known scalar or virtual
-create with an ignored id FAILS  
-Session [{"_id":{"$oid":"6b2d0eef2f86d49a6125b42d"},"token":"s"}]
+Session [{"_id":{"$oid":"6b2d17c0a7c67b25cda61e08"},"token":"s"}]
 
 thread 'tokio-runtime-worker' panicked at query-engine/core/src/response_ir/internal.rs:560:18:
 Field must be a known scalar or virtual
 read a model with an ignored id FAILS  
 update a model with an ignored id { count: 1 }
-create with an ignored Int id FAILS P2023 Inconsistent column data: Failed to convert 'ObjectId("6b2d0eef56944e9e96024e73")' to 'Int'.
-Place [{"_id":{"$oid":"6b2d0eef56944e9e96024e74"},"key":{"number":1,"tenant":"t"}}]
+create with an ignored Int id FAILS P2023 Inconsistent column data: Failed to convert 'ObjectId("6b2d17c028fe17858f81145f")' to 'Int'.
+Place [{"_id":{"$oid":"6b2d17c128fe17858f811460"},"key":{"number":1,"tenant":"t"}}]
 filter by a composite value, keys in schema order []
-filter by a composite value, keys reversed [ { key: { tenant: 't', number: 1 }, id: '6b2d0eef56944e9e96024e74' } ]
+filter by a composite value, keys reversed [ { key: { tenant: 't', number: 1 }, id: '6b2d17c128fe17858f811460' } ]
 Session indexes [{"v":2,"key":{"_id":1},"name":"_id_"},{"v":2,"key":{"token":1},"name":"Session_token_key","unique":true}]
 Indexed [{"v":2,"key":{"_id":1},"name":"_id_"},{"v":2,"key":{"a":1},"name":"Indexed_a_idx"},{"v":2,"key":{"c":1},"name":"Indexed_c_idx"},{"v":2,"key":{"b":1},"name":"Indexed_b_idx"}]
-Event [{"_id":{"$oid":"6b2d0eef56944e9e96024e75"},"name":"written","seenAt":{"$date":{"$numberLong":"1798115055669"}},"changedAt":{"$date":{"$numberLong":"1798115055669"}},"reading":{"label":"r","raw":{"$numberDecimal":"3.5"}},"legacy":{"$numberDecimal":"1.5"},"parts":[{"$numberDecimal":"2.5"},"text"]},{"_id":{"$oid":"6b2d0eef56944e9e96024e76"},"name":"null","seenAt":null,"changedAt":{"$date":{"$numberLong":"1798115055673"}}}]
+Event [{"_id":{"$oid":"6b2d17c128fe17858f811461"},"name":"written","seenAt":{"$date":{"$numberLong":"1798117313038"}},"changedAt":{"$date":{"$numberLong":"1798117313038"}},"reading":{"label":"r","raw":{"$numberDecimal":"3.5"}},"legacy":{"$numberDecimal":"1.5"},"parts":[{"$numberDecimal":"2.5"},"text"]},{"_id":{"$oid":"6b2d17c128fe17858f811462"},"name":"null","seenAt":null,"changedAt":{"$date":{"$numberLong":"1798117313045"}}}]
 update a composite with an Unsupported key FAILS  Unknown argument `update`. Available options are marked with ?.
-Event [{"_id":{"$oid":"6b2d0eef56944e9e96024e75"},"name":"written","seenAt":{"$date":{"$numberLong":"1798115055669"}},"changedAt":{"$date":{"$numberLong":"1798115055669"}},"reading":{"label":"r","raw":{"$numberDecimal":"3.5"}},"legacy":{"$numberDecimal":"1.5"},"parts":[{"$numberDecimal":"2.5"},"text"]},{"_id":{"$oid":"6b2d0eef56944e9e96024e76"},"name":"null","seenAt":null,"changedAt":{"$date":{"$numberLong":"1798115055673"}}}]
+Event [{"_id":{"$oid":"6b2d17c128fe17858f811461"},"name":"written","seenAt":{"$date":{"$numberLong":"1798117313038"}},"changedAt":{"$date":{"$numberLong":"1798117313038"}},"reading":{"label":"r","raw":{"$numberDecimal":"3.5"}},"legacy":{"$numberDecimal":"1.5"},"parts":[{"$numberDecimal":"2.5"},"text"]},{"_id":{"$oid":"6b2d17c128fe17858f811462"},"name":"null","seenAt":null,"changedAt":{"$date":{"$numberLong":"1798117313045"}}}]
 set a composite with an Unsupported key {
   reading: { label: 't' },
-  id: '6b2d0eef56944e9e96024e75',
+  id: '6b2d17c128fe17858f811461',
   name: 'written',
-  seenAt: 2026-12-24T12:24:15.669Z,
-  changedAt: 2026-12-24T12:24:15.691Z
+  seenAt: 2026-12-24T13:01:53.038Z,
+  changedAt: 2026-12-24T13:01:53.067Z
 }
-Event [{"_id":{"$oid":"6b2d0eef56944e9e96024e75"},"name":"written","seenAt":{"$date":{"$numberLong":"1798115055669"}},"changedAt":{"$date":{"$numberLong":"1798115055691"}},"reading":{"label":"t"},"legacy":{"$numberDecimal":"1.5"},"parts":[{"$numberDecimal":"2.5"},"text"]},{"_id":{"$oid":"6b2d0eef56944e9e96024e76"},"name":"null","seenAt":null,"changedAt":{"$date":{"$numberLong":"1798115055673"}}}]
-Stamp [{"_id":{"$oid":"6b2d0eef56944e9e96024e77"},"at":{"$timestamp":{"t":1577934245,"i":0}}}]
-a stored timestamp read as a plain DateTime [ { id: '6b2d0eef56944e9e96024e77', at: 2020-01-02T03:04:05.000Z } ]
+Event [{"_id":{"$oid":"6b2d17c128fe17858f811461"},"name":"written","seenAt":{"$date":{"$numberLong":"1798117313038"}},"changedAt":{"$date":{"$numberLong":"1798117313067"}},"reading":{"label":"t"},"legacy":{"$numberDecimal":"1.5"},"parts":[{"$numberDecimal":"2.5"},"text"]},{"_id":{"$oid":"6b2d17c128fe17858f811462"},"name":"null","seenAt":null,"changedAt":{"$date":{"$numberLong":"1798117313045"}}}]
+Stamp [{"_id":{"$oid":"6b2d17c128fe17858f811463"},"at":{"$timestamp":{"t":1577934245,"i":0}}}]
+a stored timestamp read as a plain DateTime [ { id: '6b2d17c128fe17858f811463', at: 2020-01-02T03:04:05.000Z } ]

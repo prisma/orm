@@ -156,6 +156,18 @@ const cases = {
     '@@index([v(ops: raw("x"))], map: "n")',
   ),
   'index: type BTree inside the list': withField('v String', '@@index([v(type: BTree)])'),
+  'index: type Hash inside the list': withField('v String', '@@index([v(type: Hash)])'),
+  'index: unknown argument inside the list': withField('v String', '@@index([v(nope: true)])'),
+  'index: unknown argument inside the list of @@unique': withField(
+    'v String',
+    '@@unique([v(nope: true)])',
+  ),
+  'index: unknown argument inside the list of @@fulltext': withField(
+    'v String',
+    '@@fulltext([v(nope: true)])',
+  ),
+  'index: positional argument inside the list': withField('v String', '@@index([v(1)])'),
+  'index: sort inside the list of @@fulltext': withField('v String', '@@fulltext([v(sort: Desc)])'),
   'index: type Hash': withField('v String', '@@index([v], type: Hash)'),
   'index: type BTree': withField('v String', '@@index([v], type: BTree)'),
   'index: clustered': withField('v String', '@@index([v], clustered: true)'),

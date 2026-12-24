@@ -113,7 +113,7 @@ function sortDirection(expression: ExpressionAst | undefined): IndexDirection | 
 }
 
 /**
- * Reads `sort:` from one element of an index's list. `ops:` on `@@index` is dropped, because it changes nothing on MongoDB. Every other argument is refused.
+ * Reads `sort:` from one element of an index's list. Prisma 6.19.3 refuses `length:` there, and `ops:` outside `@@index`. It ignores every other argument on MongoDB, so the reader does too.
  */
 function readSort(
   attribute: ResolvedAttribute,
@@ -124,10 +124,10 @@ function readSort(
   for (const arg of args) {
     const key = arg.name()?.name();
     const span = nodePslSpan(arg.syntax, ctx.sources);
-    if (key === 'ops' && attribute.name === 'index') continue;
-    if (key !== 'sort') {
+    if (key === 'length' || (key === 'ops' && attribute.name !== 'index')) {
       return unsupported(attribute, unsupportedArgument(key), span, ctx);
     }
+    if (key !== 'sort') continue;
     direction = sortDirection(arg.value());
     if (direction === undefined) {
       return unsupported(attribute, 'sort must be Asc or Desc.', span, ctx);

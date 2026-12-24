@@ -951,6 +951,7 @@ function readCompositeFields(
             attribute,
             { kind: 'type', name: symbol.name },
             field,
+            false,
             sourceId,
           ),
         );
@@ -995,7 +996,7 @@ function defaultRemovalConsequence(owner: FieldOwner, field: FieldSymbol): strin
   if (field.optional || field.list) {
     return owner.kind === 'model'
       ? `a Prisma 6 create call that leaves "${field.name}" out no longer gets the default value`
-      : `a "${owner.name}" value written without "${field.name}" no longer gets the default value`;
+      : `a value of type "${owner.name}" written without "${field.name}" no longer gets the default value`;
   }
   return owner.kind === 'model'
     ? `every Prisma 6 create call must then pass "${field.name}"`
@@ -1028,6 +1029,7 @@ function defaultProblem(
   attribute: ResolvedAttribute,
   owner: FieldOwner,
   field: FieldSymbol,
+  isId: boolean,
 ): string {
   if (isDefaultRefusedByPrisma6(attribute, field)) {
     return ', and Prisma 6 refuses it on this field on MongoDB too. Remove it.';
@@ -1040,7 +1042,7 @@ function defaultProblem(
         ? 'Prisma 8 generates no value for a list'
         : 'MongoDB has no stored defaults, and Prisma 8 fills only `now()` on DateTime fields';
   const consequence = defaultRemovalConsequence(owner, field);
-  if (isGenerated || field.optional || field.list) {
+  if (isGenerated || field.optional || field.list || isId) {
     return `. ${reason}. The Prisma 6 client fills this default today, so removing it also changes the Prisma 6 app: ${consequence}. Set the value in the application code that creates documents, then remove the default.`;
   }
   const holder = owner.kind === 'model' ? 'document' : `stored "${owner.name}" value`;
@@ -1052,11 +1054,12 @@ function defaultUnsupported(
   attribute: ResolvedAttribute,
   owner: FieldOwner,
   field: FieldSymbol,
+  isId: boolean,
   sourceId: string,
 ): ContractSourceDiagnostic {
   return prisma6Diagnostic(
     'PSL.PRISMA6_MONGO_DEFAULT_UNSUPPORTED',
-    `${label}: ${attributeText(attribute)} is not supported${defaultProblem(attribute, owner, field)}`,
+    `${label}: ${attributeText(attribute)} is not supported${defaultProblem(attribute, owner, field, isId)}`,
     sourceId,
     attribute.span,
   );
@@ -1293,7 +1296,9 @@ function readModelField(
   }
   const defaultIsNow = generatedDefault !== undefined && defaultKind(generatedDefault) === 'now';
   if (generatedDefault !== undefined && (!defaultIsNow || !isDateTime)) {
-    diagnostics.push(defaultUnsupported(label, generatedDefault, owner, field, sourceId));
+    diagnostics.push(
+      defaultUnsupported(label, generatedDefault, owner, field, idSpan !== undefined, sourceId),
+    );
     return;
   }
   const generator =
