@@ -75,66 +75,72 @@
     "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 22,
-    "message": "\"Post\": @index argument \"ops\" on field \"title\" names the operator class with its schema, \"pg_catalog.text_pattern_ops\", which Prisma 8 cannot describe. Write ops: raw(\"text_pattern_ops\"). Prisma 7 plans no change for that edit when the class is the one the database uses. On a new database, the class's schema must then be on the search path when the index is created."
+    "message": "\"Post\": @index argument \"ops\" on field \"title\" names the operator class with its schema, \"pg_catalog.text_pattern_ops\", which Prisma 8 cannot describe. Write ops: raw(\"text_pattern_ops\"). The edit changes nothing in Prisma 7. On a new database, the class's schema must be on the search path when the index is created."
   },
   {
     "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 23,
-    "message": "\"Post\": @index argument \"ops\" on field \"title\" gives the operator class parameters, \"gist_trgm_ops(siglen=32)\". Prisma 8 describes an operator class by its name alone, so it cannot describe this index, and no edit of \"ops\" keeps the index the same: without the parameters it is a different index, although Prisma 7 plans no change for it."
+    "message": "\"Post\": @index argument \"ops\" on field \"title\" gives the operator class parameters, \"gist_trgm_ops(siglen=32)\", which Prisma 8 cannot describe. Write ops: raw(\"gist_trgm_ops\"). The edit changes nothing in Prisma 7, and the index in an existing database stays as it is, but a new database gets the default parameters, and no command reports that difference."
   },
   {
     "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 24,
-    "message": "\"Post\": @index argument \"ops\" on field \"title\" must name an operator class, as in ops: JsonbPathOps or ops: raw(\"text_pattern_ops\")."
+    "message": "\"Post\": @index argument \"ops\" on field \"title\" must name an operator class, as in ops: JsonbPathOps or ops: raw(\"text_pattern_ops\"). Write a sort order as sort: Asc or sort: Desc."
   },
   {
     "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
     "file": "schema.prisma",
     "line": 25,
-    "message": "\"Post\": @index argument \"ops\" on field \"title\" must name an operator class, as in ops: JsonbPathOps or ops: raw(\"text_pattern_ops\")."
+    "message": "\"Post\": @index argument \"ops\" on field \"title\" must name an operator class, as in ops: JsonbPathOps or ops: raw(\"text_pattern_ops\"). Write a sort order as sort: Asc or sort: Desc."
   },
   {
     "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
     "file": "schema.prisma",
-    "line": 43,
+    "line": 26,
+    "message": "\"Post\": @index argument \"ops\" on field \"title\" must name an operator class, as in ops: JsonbPathOps or ops: raw(\"text_pattern_ops\"). Write a sort order as sort: Asc or sort: Desc."
+  },
+  {
+    "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 44,
     "message": "\"KeyedByModel\": @id argument \"sort\" on field \"a\" is not supported: a primary key takes column names only. Remove \"sort\" from the primary key; to sort the same columns, add an @@index with sort."
   },
   {
     "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
     "file": "schema.prisma",
-    "line": 49,
+    "line": 50,
     "message": "\"KeyedWithLength\": @id argument \"length\" on field \"a\" is not supported: a Prisma 8 index column has no prefix length. Remove \"length\"."
   },
   {
     "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
     "file": "schema.prisma",
-    "line": 55,
+    "line": 56,
     "message": "\"KeyedByAttributeSort\": @id argument \"sort\" is not supported: a primary key takes column names only. Remove \"sort\" from the primary key; to sort the same columns, add an @@index with sort."
   },
   {
     "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
     "file": "schema.prisma",
-    "line": 30,
+    "line": 31,
     "message": "\"Field \"Hashed.token\"\": @unique sorts its field with \"sort\", but type \"Hash\" is an index type whose columns have no order, so no database Prisma 7 migrated holds this index. Remove \"sort\", or drop type \"Hash\" to get a B-tree index."
   },
   {
     "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
     "file": "schema.prisma",
-    "line": 31,
+    "line": 32,
     "message": "\"Field \"Hashed.code\"\": @unique argument \"sort\" must be Asc or Desc. Write sort: Asc or sort: Desc."
   },
   {
     "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
     "file": "schema.prisma",
-    "line": 32,
+    "line": 33,
     "message": "\"Field \"Hashed.size\"\": @unique argument \"length\" is not supported: a Prisma 8 index column has no prefix length. Remove \"length\"."
   },
   {
     "code": "PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED",
     "file": "schema.prisma",
-    "line": 36,
+    "line": 37,
     "message": "\"Field \"KeyedByField.id\"\": @id argument \"sort\" is not supported: a primary key takes column names only. Remove \"sort\" from the primary key; to sort the same columns, add an @@index with sort."
   }
 ]

@@ -1272,7 +1272,7 @@
 ./contract-prisma7/provider: interface Prisma7TypeMapping, readonly required property constructorPath: readonly string[]
 ./contract-prisma7/provider: type Prisma7IndexValue = { readonly kind: 'boolean'; readonly value: boolean; } | { readonly kind: 'null'; } | { readonly kind: 'number'; readonly value: string; } | { readonly kind: 'string'; readonly value: string; }
 ./contract-prisma7/provider: type Prisma7LiteralDefaultForm = /** A string holding JSON text, parsed. */ { readonly kind: 'json'; } | { readonly kind: 'tag'; readonly tag: string; readonly body: (text: string) => string | undefined; readonly finerThanColumn?: (text: string) => Prisma7FinerThanColumn | undefined; }
-./contract-prisma7/provider: type Prisma7RawOperatorClass = { readonly kind: 'class'; readonly name: string; } | { readonly kind: 'notAClass'; } | { readonly kind: 'parameterized'; } | { readonly kind: 'schemaQualified'; readonly unqualified: string; }
+./contract-prisma7/provider: type Prisma7RawOperatorClass = { readonly kind: 'class'; readonly name: string; } | { readonly kind: 'notAClass'; } | { readonly kind: 'parameterized'; readonly unqualified: string; } | { readonly kind: 'schemaQualified'; readonly unqualified: string; }
 ./contract-psl/map-names: function pslFieldMapName(fieldName: string, columnName: string): string | undefined
 ./contract-psl/map-names: function pslModelMapName(modelName: string, tableName: string): string | undefined
 ./contract-psl/provider: function prismaContract(schemaPath: string, options: PrismaContractOptions): ContractConfig

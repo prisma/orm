@@ -1,0 +1,1007 @@
+{
+  "formatVersion": 2,
+  "target": "postgres",
+  "targetFamily": "sql",
+  "domain": {
+    "namespaces": {
+      "public": {
+        "models": {
+          "T": {
+            "storage": {
+              "table": "T",
+              "namespaceId": "public",
+              "fields": {
+                "id": {
+                  "column": "id"
+                },
+                "j": {
+                  "column": "j"
+                },
+                "l": {
+                  "column": "l"
+                },
+                "f_Bit": {
+                  "column": "f_Bit"
+                },
+                "f_VarBit": {
+                  "column": "f_VarBit"
+                },
+                "f_Bpchar": {
+                  "column": "f_Bpchar"
+                },
+                "f_Bytea": {
+                  "column": "f_Bytea"
+                },
+                "f_Date": {
+                  "column": "f_Date"
+                },
+                "f_Float4": {
+                  "column": "f_Float4"
+                },
+                "f_Float8": {
+                  "column": "f_Float8"
+                },
+                "f_Inet": {
+                  "column": "f_Inet"
+                },
+                "f_Int2": {
+                  "column": "f_Int2"
+                },
+                "f_Int4": {
+                  "column": "f_Int4"
+                },
+                "f_Int8": {
+                  "column": "f_Int8"
+                },
+                "f_Numeric": {
+                  "column": "f_Numeric"
+                },
+                "f_Oid": {
+                  "column": "f_Oid"
+                },
+                "f_Text": {
+                  "column": "f_Text"
+                },
+                "f_Timestamp": {
+                  "column": "f_Timestamp"
+                },
+                "f_TimestampTz": {
+                  "column": "f_TimestampTz"
+                },
+                "f_Time": {
+                  "column": "f_Time"
+                },
+                "f_TimeTz": {
+                  "column": "f_TimeTz"
+                },
+                "f_Uuid": {
+                  "column": "f_Uuid"
+                }
+              }
+            },
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/int4@1"
+                },
+                "nullable": false
+              },
+              "j": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/jsonb@1"
+                },
+                "nullable": false
+              },
+              "l": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/text@1"
+                },
+                "nullable": true,
+                "many": {
+                  "elementNullable": true
+                }
+              },
+              "f_Bit": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/bit@1",
+                  "typeParams": {
+                    "length": 3
+                  }
+                },
+                "nullable": false
+              },
+              "f_VarBit": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/varbit@1",
+                  "typeParams": {
+                    "length": 3
+                  }
+                },
+                "nullable": false
+              },
+              "f_Bpchar": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "sql/char@1",
+                  "typeParams": {
+                    "length": 3
+                  }
+                },
+                "nullable": false
+              },
+              "f_Bytea": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/bytea@1"
+                },
+                "nullable": false
+              },
+              "f_Date": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/date-string@1"
+                },
+                "nullable": false
+              },
+              "f_Float4": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/float4@1"
+                },
+                "nullable": false
+              },
+              "f_Float8": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/float8@1"
+                },
+                "nullable": false
+              },
+              "f_Inet": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/inet@1"
+                },
+                "nullable": false
+              },
+              "f_Int2": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/int2@1"
+                },
+                "nullable": false
+              },
+              "f_Int4": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/int4@1"
+                },
+                "nullable": false
+              },
+              "f_Int8": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/int8@1"
+                },
+                "nullable": false
+              },
+              "f_Numeric": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/numeric-bignumber@1",
+                  "typeParams": {
+                    "precision": 65,
+                    "scale": 30
+                  }
+                },
+                "nullable": false
+              },
+              "f_Oid": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/oid@1"
+                },
+                "nullable": false
+              },
+              "f_Text": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/text@1"
+                },
+                "nullable": false
+              },
+              "f_Timestamp": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/timestamp-date@1",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "nullable": false
+              },
+              "f_TimestampTz": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/timestamptz-date@1"
+                },
+                "nullable": false
+              },
+              "f_Time": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/time-string@1"
+                },
+                "nullable": false
+              },
+              "f_TimeTz": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/timetz@1"
+                },
+                "nullable": false
+              },
+              "f_Uuid": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/uuid@1"
+                },
+                "nullable": false
+              }
+            },
+            "relations": {}
+          }
+        }
+      }
+    }
+  },
+  "roots": {
+    "T": {
+      "namespace": "public",
+      "model": "T"
+    }
+  },
+  "extensions": {},
+  "requiredCapabilities": ["conn.interactiveTransactions", "db.returning"],
+  "profileHash": "12c248ca5c3528412859837597a57a47e3af2150f3ec993b2ba5d88803347f79",
+  "meta": {},
+  "storage": {
+    "storageHash": "065d14814f4cbb34bf8bb182e3fd9beaeac969cda9087f5b8fa8e9eb5bf7d695",
+    "namespaces": {
+      "public": {
+        "id": "public",
+        "kind": "postgres-schema",
+        "entries": {
+          "table": {
+            "T": {
+              "columns": {
+                "id": {
+                  "dataType": "pg/int4",
+                  "codecId": "pg/int4@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "j": {
+                  "dataType": "pg/jsonb",
+                  "codecId": "pg/jsonb@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "l": {
+                  "dataType": "pg/text",
+                  "codecId": "pg/text@1",
+                  "nullable": true,
+                  "many": {
+                    "elementNullable": true
+                  }
+                },
+                "f_Bit": {
+                  "dataType": "pg/bit",
+                  "codecId": "pg/bit@1",
+                  "nullable": false,
+                  "many": false,
+                  "typeParams": {
+                    "length": 3
+                  }
+                },
+                "f_VarBit": {
+                  "dataType": "pg/varbit",
+                  "codecId": "pg/varbit@1",
+                  "nullable": false,
+                  "many": false,
+                  "typeParams": {
+                    "length": 3
+                  }
+                },
+                "f_Bpchar": {
+                  "dataType": "pg/char",
+                  "codecId": "sql/char@1",
+                  "nullable": false,
+                  "many": false,
+                  "typeParams": {
+                    "length": 3
+                  }
+                },
+                "f_Bytea": {
+                  "dataType": "pg/bytea",
+                  "codecId": "pg/bytea@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "f_Date": {
+                  "dataType": "pg/date",
+                  "codecId": "pg/date-string@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "f_Float4": {
+                  "dataType": "pg/float4",
+                  "codecId": "pg/float4@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "f_Float8": {
+                  "dataType": "pg/float8",
+                  "codecId": "pg/float8@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "f_Inet": {
+                  "dataType": "pg/inet",
+                  "codecId": "pg/inet@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "f_Int2": {
+                  "dataType": "pg/int2",
+                  "codecId": "pg/int2@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "f_Int4": {
+                  "dataType": "pg/int4",
+                  "codecId": "pg/int4@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "f_Int8": {
+                  "dataType": "pg/int8",
+                  "codecId": "pg/int8@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "f_Numeric": {
+                  "dataType": "pg/numeric",
+                  "codecId": "pg/numeric-bignumber@1",
+                  "nullable": false,
+                  "many": false,
+                  "typeParams": {
+                    "precision": 65,
+                    "scale": 30
+                  }
+                },
+                "f_Oid": {
+                  "dataType": "pg/oid",
+                  "codecId": "pg/oid@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "f_Text": {
+                  "dataType": "pg/text",
+                  "codecId": "pg/text@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "f_Timestamp": {
+                  "dataType": "pg/timestamp",
+                  "codecId": "pg/timestamp-date@1",
+                  "nullable": false,
+                  "many": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "f_TimestampTz": {
+                  "dataType": "pg/timestamptz",
+                  "codecId": "pg/timestamptz-date@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "f_Time": {
+                  "dataType": "pg/time",
+                  "codecId": "pg/time-string@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "f_TimeTz": {
+                  "dataType": "pg/timetz",
+                  "codecId": "pg/timetz@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "f_Uuid": {
+                  "dataType": "pg/uuid",
+                  "codecId": "pg/uuid@1",
+                  "nullable": false,
+                  "many": false
+                }
+              },
+              "uniques": [],
+              "indexes": [
+                {
+                  "name": "JsonbOps",
+                  "unique": false,
+                  "columns": ["j"],
+                  "opclasses": {
+                    "j": "jsonb_ops"
+                  },
+                  "type": "gin",
+                  "options": {}
+                },
+                {
+                  "name": "JsonbPathOps",
+                  "unique": false,
+                  "columns": ["j"],
+                  "opclasses": {
+                    "j": "jsonb_path_ops"
+                  },
+                  "type": "gin",
+                  "options": {}
+                },
+                {
+                  "name": "ArrayOps",
+                  "unique": false,
+                  "columns": ["l"],
+                  "opclasses": {
+                    "l": "array_ops"
+                  },
+                  "type": "gin",
+                  "options": {}
+                },
+                {
+                  "name": "InetOps",
+                  "unique": false,
+                  "columns": ["f_Inet"],
+                  "opclasses": {
+                    "f_Inet": "inet_ops"
+                  },
+                  "type": "gist",
+                  "options": {}
+                },
+                {
+                  "name": "TextOps",
+                  "unique": false,
+                  "columns": ["f_Text"],
+                  "opclasses": {
+                    "f_Text": "text_ops"
+                  },
+                  "type": "spgist",
+                  "options": {}
+                },
+                {
+                  "name": "InetInclusionOps",
+                  "unique": false,
+                  "columns": ["f_Inet"],
+                  "opclasses": {
+                    "f_Inet": "inet_inclusion_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "BitMinMaxOps",
+                  "unique": false,
+                  "columns": ["f_Bit"],
+                  "opclasses": {
+                    "f_Bit": "bit_minmax_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "VarBitMinMaxOps",
+                  "unique": false,
+                  "columns": ["f_VarBit"],
+                  "opclasses": {
+                    "f_VarBit": "varbit_minmax_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "BpcharMinMaxOps",
+                  "unique": false,
+                  "columns": ["f_Bpchar"],
+                  "opclasses": {
+                    "f_Bpchar": "bpchar_minmax_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "BpcharBloomOps",
+                  "unique": false,
+                  "columns": ["f_Bpchar"],
+                  "opclasses": {
+                    "f_Bpchar": "bpchar_bloom_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "ByteaMinMaxOps",
+                  "unique": false,
+                  "columns": ["f_Bytea"],
+                  "opclasses": {
+                    "f_Bytea": "bytea_minmax_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "ByteaBloomOps",
+                  "unique": false,
+                  "columns": ["f_Bytea"],
+                  "opclasses": {
+                    "f_Bytea": "bytea_bloom_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "DateMinMaxOps",
+                  "unique": false,
+                  "columns": ["f_Date"],
+                  "opclasses": {
+                    "f_Date": "date_minmax_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "DateBloomOps",
+                  "unique": false,
+                  "columns": ["f_Date"],
+                  "opclasses": {
+                    "f_Date": "date_bloom_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "DateMinMaxMultiOps",
+                  "unique": false,
+                  "columns": ["f_Date"],
+                  "opclasses": {
+                    "f_Date": "date_minmax_multi_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "Float4MinMaxOps",
+                  "unique": false,
+                  "columns": ["f_Float4"],
+                  "opclasses": {
+                    "f_Float4": "float4_minmax_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "Float4BloomOps",
+                  "unique": false,
+                  "columns": ["f_Float4"],
+                  "opclasses": {
+                    "f_Float4": "float4_bloom_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "Float4MinMaxMultiOps",
+                  "unique": false,
+                  "columns": ["f_Float4"],
+                  "opclasses": {
+                    "f_Float4": "float4_minmax_multi_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "Float8MinMaxOps",
+                  "unique": false,
+                  "columns": ["f_Float8"],
+                  "opclasses": {
+                    "f_Float8": "float8_minmax_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "Float8BloomOps",
+                  "unique": false,
+                  "columns": ["f_Float8"],
+                  "opclasses": {
+                    "f_Float8": "float8_bloom_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "Float8MinMaxMultiOps",
+                  "unique": false,
+                  "columns": ["f_Float8"],
+                  "opclasses": {
+                    "f_Float8": "float8_minmax_multi_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "InetMinMaxOps",
+                  "unique": false,
+                  "columns": ["f_Inet"],
+                  "opclasses": {
+                    "f_Inet": "inet_minmax_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "InetBloomOps",
+                  "unique": false,
+                  "columns": ["f_Inet"],
+                  "opclasses": {
+                    "f_Inet": "inet_bloom_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "InetMinMaxMultiOps",
+                  "unique": false,
+                  "columns": ["f_Inet"],
+                  "opclasses": {
+                    "f_Inet": "inet_minmax_multi_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "Int2MinMaxOps",
+                  "unique": false,
+                  "columns": ["f_Int2"],
+                  "opclasses": {
+                    "f_Int2": "int2_minmax_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "Int2BloomOps",
+                  "unique": false,
+                  "columns": ["f_Int2"],
+                  "opclasses": {
+                    "f_Int2": "int2_bloom_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "Int2MinMaxMultiOps",
+                  "unique": false,
+                  "columns": ["f_Int2"],
+                  "opclasses": {
+                    "f_Int2": "int2_minmax_multi_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "Int4MinMaxOps",
+                  "unique": false,
+                  "columns": ["f_Int4"],
+                  "opclasses": {
+                    "f_Int4": "int4_minmax_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "Int4BloomOps",
+                  "unique": false,
+                  "columns": ["f_Int4"],
+                  "opclasses": {
+                    "f_Int4": "int4_bloom_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "Int4MinMaxMultiOps",
+                  "unique": false,
+                  "columns": ["f_Int4"],
+                  "opclasses": {
+                    "f_Int4": "int4_minmax_multi_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "Int8MinMaxOps",
+                  "unique": false,
+                  "columns": ["f_Int8"],
+                  "opclasses": {
+                    "f_Int8": "int8_minmax_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "Int8BloomOps",
+                  "unique": false,
+                  "columns": ["f_Int8"],
+                  "opclasses": {
+                    "f_Int8": "int8_bloom_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "Int8MinMaxMultiOps",
+                  "unique": false,
+                  "columns": ["f_Int8"],
+                  "opclasses": {
+                    "f_Int8": "int8_minmax_multi_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "NumericMinMaxOps",
+                  "unique": false,
+                  "columns": ["f_Numeric"],
+                  "opclasses": {
+                    "f_Numeric": "numeric_minmax_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "NumericBloomOps",
+                  "unique": false,
+                  "columns": ["f_Numeric"],
+                  "opclasses": {
+                    "f_Numeric": "numeric_bloom_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "NumericMinMaxMultiOps",
+                  "unique": false,
+                  "columns": ["f_Numeric"],
+                  "opclasses": {
+                    "f_Numeric": "numeric_minmax_multi_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "OidMinMaxOps",
+                  "unique": false,
+                  "columns": ["f_Oid"],
+                  "opclasses": {
+                    "f_Oid": "oid_minmax_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "OidBloomOps",
+                  "unique": false,
+                  "columns": ["f_Oid"],
+                  "opclasses": {
+                    "f_Oid": "oid_bloom_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "OidMinMaxMultiOps",
+                  "unique": false,
+                  "columns": ["f_Oid"],
+                  "opclasses": {
+                    "f_Oid": "oid_minmax_multi_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "TextMinMaxOps",
+                  "unique": false,
+                  "columns": ["f_Text"],
+                  "opclasses": {
+                    "f_Text": "text_minmax_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "TextBloomOps",
+                  "unique": false,
+                  "columns": ["f_Text"],
+                  "opclasses": {
+                    "f_Text": "text_bloom_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "TimestampMinMaxOps",
+                  "unique": false,
+                  "columns": ["f_Timestamp"],
+                  "opclasses": {
+                    "f_Timestamp": "timestamp_minmax_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "TimestampBloomOps",
+                  "unique": false,
+                  "columns": ["f_Timestamp"],
+                  "opclasses": {
+                    "f_Timestamp": "timestamp_bloom_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "TimestampMinMaxMultiOps",
+                  "unique": false,
+                  "columns": ["f_Timestamp"],
+                  "opclasses": {
+                    "f_Timestamp": "timestamp_minmax_multi_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "TimestampTzMinMaxOps",
+                  "unique": false,
+                  "columns": ["f_TimestampTz"],
+                  "opclasses": {
+                    "f_TimestampTz": "timestamptz_minmax_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "TimestampTzBloomOps",
+                  "unique": false,
+                  "columns": ["f_TimestampTz"],
+                  "opclasses": {
+                    "f_TimestampTz": "timestamptz_bloom_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "TimestampTzMinMaxMultiOps",
+                  "unique": false,
+                  "columns": ["f_TimestampTz"],
+                  "opclasses": {
+                    "f_TimestampTz": "timestamptz_minmax_multi_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "TimeMinMaxOps",
+                  "unique": false,
+                  "columns": ["f_Time"],
+                  "opclasses": {
+                    "f_Time": "time_minmax_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "TimeBloomOps",
+                  "unique": false,
+                  "columns": ["f_Time"],
+                  "opclasses": {
+                    "f_Time": "time_bloom_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "TimeMinMaxMultiOps",
+                  "unique": false,
+                  "columns": ["f_Time"],
+                  "opclasses": {
+                    "f_Time": "time_minmax_multi_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "TimeTzMinMaxOps",
+                  "unique": false,
+                  "columns": ["f_TimeTz"],
+                  "opclasses": {
+                    "f_TimeTz": "timetz_minmax_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "TimeTzBloomOps",
+                  "unique": false,
+                  "columns": ["f_TimeTz"],
+                  "opclasses": {
+                    "f_TimeTz": "timetz_bloom_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "TimeTzMinMaxMultiOps",
+                  "unique": false,
+                  "columns": ["f_TimeTz"],
+                  "opclasses": {
+                    "f_TimeTz": "timetz_minmax_multi_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "UuidMinMaxOps",
+                  "unique": false,
+                  "columns": ["f_Uuid"],
+                  "opclasses": {
+                    "f_Uuid": "uuid_minmax_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "UuidBloomOps",
+                  "unique": false,
+                  "columns": ["f_Uuid"],
+                  "opclasses": {
+                    "f_Uuid": "uuid_bloom_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                },
+                {
+                  "name": "UuidMinMaxMultiOps",
+                  "unique": false,
+                  "columns": ["f_Uuid"],
+                  "opclasses": {
+                    "f_Uuid": "uuid_minmax_multi_ops"
+                  },
+                  "type": "brin",
+                  "options": {}
+                }
+              ],
+              "foreignKeys": [],
+              "primaryKey": {
+                "columns": ["id"]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
