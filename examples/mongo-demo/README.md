@@ -35,12 +35,12 @@ pnpm test
 
 ## Migrations
 
-The indexes on `posts` come from `src/contract.prisma`. The relation `author` gets the index `authorId_1` without an `@@index`; `Post` and `Article` declare the others. `migrations/app/20260626T1916_add_posts_indexes` creates `authorId_1` and `createdAt_-1_authorId_1`.
+The indexes on `posts` come from `src/contract.prisma`. The relation `author` gets the index `authorId_1` without an `@@index`; `Post` and `Article` declare the others. `migrations/app/20260626T1916_add_posts_indexes` creates `authorId_1` and `createdAt_-1_authorId_1`. No migration creates `summary_1`, the unique index of `Article`, yet, and the first migration creates a unique index on `users.email` that the schema does not declare.
 
 ### Preview migration plan
 
 ```bash
-pnpm migration:plan --name add-email-index
+pnpm migration:plan --name my-change
 ```
 
 ### Apply migrations
