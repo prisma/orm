@@ -1,19 +1,56 @@
+import type { TypeLookups } from '@internal/framework-components/codec';
 import { assertDefined } from '@internal/utils/assertions';
-import { type CollectionControlPolicies, isManaged } from './collection-control-policies';
-import { collectionRootModelsOf, type StoredModel } from './collection-root-models';
+import { blindCast } from '@internal/utils/casts';
 import {
-  deriveModelJsonSchema,
-  type ModelValidatorSources,
-  type ValidatorModel,
-  validatorOf,
+  type CollectionControlPolicies,
+  collectionControlPoliciesOf,
+  isManaged,
+} from './collection-control-policies';
+import {
+  type DocumentModel,
+  declaredDocumentOf,
+  holdsModelInsideItself,
+} from './collection-documents';
+import { collectionRootModelsOf, type StoredModel } from './collection-root-models';
+import type { MongoContract } from './contract-types';
+import {
+  documentJsonSchema,
+  type FieldValueSets,
+  type JsonSchemaSources,
 } from './derive-json-schema';
-import type { MongoValidator } from './ir/mongo-validator';
+import { MongoValidator } from './ir/mongo-validator';
+import { allMongoModelsOf } from './mongo-models';
 
-export type CollectionModel = ValidatorModel & StoredModel;
+export type CollectionModel = DocumentModel & StoredModel;
 
-export interface CollectionValidatorsInput extends ModelValidatorSources {
+export interface CollectionValidatorsInput extends JsonSchemaSources {
   readonly models: Record<string, CollectionModel>;
   readonly controlPolicies: CollectionControlPolicies;
+}
+
+function managedRootModelsOf({
+  models,
+  controlPolicies,
+}: CollectionValidatorsInput): readonly (readonly [string, readonly string[]])[] {
+  return Object.entries(collectionRootModelsOf(models)).filter(([collection]) =>
+    isManaged(collection, controlPolicies),
+  );
+}
+
+function validatorOf(
+  rootModels: readonly string[],
+  { models, ...sources }: CollectionValidatorsInput,
+): MongoValidator {
+  const schemas = rootModels.map((name) =>
+    documentJsonSchema(declaredDocumentOf(models, name), sources),
+  );
+  const [only, ...others] = schemas;
+  assertDefined(only, 'A collection with a validator has a root model');
+  return new MongoValidator({
+    jsonSchema: others.length === 0 ? only : { bsonType: 'object', anyOf: schemas },
+    validationLevel: 'strict',
+    validationAction: 'error',
+  });
 }
 
 /**
@@ -22,25 +59,53 @@ export interface CollectionValidatorsInput extends ModelValidatorSources {
 export function deriveCollectionValidators(
   input: CollectionValidatorsInput,
 ): Record<string, MongoValidator> {
-  const validators = new Map<string, MongoValidator>();
+  return Object.fromEntries(
+    managedRootModelsOf(input).map(([collection, rootModels]) => [
+      collection,
+      validatorOf(rootModels, input),
+    ]),
+  );
+}
 
-  for (const [collectionName, modelNames] of Object.entries(collectionRootModelsOf(input.models))) {
-    if (!isManaged(collectionName, input.controlPolicies)) continue;
-    const schemas = modelNames.map((modelName) => {
-      const model = Object.hasOwn(input.models, modelName) ? input.models[modelName] : undefined;
-      assertDefined(
-        model,
-        `Root model "${modelName}" of collection "${collectionName}" is missing`,
-      );
-      return deriveModelJsonSchema(modelName, model, input);
-    });
-    const [only, ...others] = schemas;
-    assertDefined(only, `Collection "${collectionName}" has no root model`);
-    validators.set(
-      collectionName,
-      validatorOf(others.length === 0 ? only : { bsonType: 'object', anyOf: schemas }),
-    );
-  }
+function valueSetsOf(storage: MongoContract['storage']): FieldValueSets {
+  return Object.assign(
+    {},
+    ...Object.values(storage.namespaces).map((namespace) =>
+      blindCast<
+        FieldValueSets,
+        'the valueSet entries of a validated MongoDB contract are value sets'
+      >(namespace.entries['valueSet'] ?? {}),
+    ),
+  );
+}
 
-  return Object.fromEntries(validators);
+/**
+ * The validator each managed collection of `contract` gets when it has one, keyed by collection name, also for a contract that holds none, such as one read from a Prisma 6 schema.
+ *
+ * A contract stored by 8.0.1 may embed a model inside itself. The contract builder now refuses that, so there is no newer validator for such a collection, and it keeps the one the contract holds.
+ */
+export function collectionValidatorsOf(
+  contract: MongoContract,
+  lookups: TypeLookups,
+): Readonly<Record<string, MongoValidator>> {
+  const input: CollectionValidatorsInput = {
+    models: allMongoModelsOf(contract.domain),
+    lookups,
+    storage: contract.storage,
+    valueSets: valueSetsOf(contract.storage),
+    controlPolicies: collectionControlPoliciesOf(contract),
+  };
+  const collections = new Map(
+    Object.values(contract.storage.namespaces).flatMap((namespace) =>
+      Object.entries(namespace.entries.collection ?? {}),
+    ),
+  );
+  return Object.fromEntries(
+    managedRootModelsOf(input).flatMap(([name, rootModels]) => {
+      const validator = rootModels.some((model) => holdsModelInsideItself(input.models, model))
+        ? collections.get(name)?.validator
+        : validatorOf(rootModels, input);
+      return validator === undefined ? [] : [[name, validator] as const];
+    }),
+  );
 }

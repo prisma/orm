@@ -75,6 +75,40 @@ function normalValueObjectField(field: JsonRecord): JsonRecord {
   return isPlainRecord(kept['type']) ? { ...kept, type: normalFieldType(kept['type']) } : kept;
 }
 
+function normalDocumentField(field: JsonRecord): JsonRecord {
+  const kept = normalValueObjectField(field);
+  return isPlainRecord(kept['type']) && kept['type']['kind'] === 'document'
+    ? { ...kept, type: normalDocument(kept['type']) }
+    : kept;
+}
+
+function normalDocument(document: JsonRecord): JsonRecord {
+  return {
+    ...document,
+    ...(document['fields'] !== undefined
+      ? { fields: mapValues(document['fields'], normalDocumentField) }
+      : {}),
+    ...(document['variants'] !== undefined
+      ? { variants: mapValues(document['variants'], normalDocument) }
+      : {}),
+  };
+}
+
+/** Whether two fields of a stored document have the same normal form. */
+export function isSameStoredField(a: JsonRecord, b: JsonRecord): boolean {
+  return contentOf(normalDocumentField(a)) === contentOf(normalDocumentField(b));
+}
+
+/**
+ * The normal form of the documents a collection holds, which are a set: `many: false` and an empty `typeParams` are left out at every depth, equal entries are written once, and the entries are ordered by content.
+ */
+export function normalMongoDocuments(documents: readonly JsonRecord[]): readonly JsonRecord[] {
+  const byContent = new Map(
+    documents.map(normalDocument).map((document) => [contentOf(document), document]),
+  );
+  return [...byContent].sort(([a], [b]) => compareCodeUnits(a, b)).map(([, document]) => document);
+}
+
 const normalCollation = (collation: JsonRecord): JsonRecord =>
   without(collation, (key, value) => FALSE_BY_DEFAULT_COLLATION_FLAGS.has(key) && value === false);
 

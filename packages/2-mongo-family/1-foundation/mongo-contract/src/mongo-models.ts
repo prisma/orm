@@ -13,6 +13,16 @@ export function mongoModelsOf(
   >(domain.namespaces[namespaceId]?.models ?? {});
 }
 
+/** The models of every namespace of a validated MongoDB contract, keyed by name. */
+export function allMongoModelsOf(
+  domain: ApplicationDomain,
+): Record<string, ContractModel<MongoModelStorage>> {
+  return Object.assign(
+    {},
+    ...Object.keys(domain.namespaces).map((namespaceId) => mongoModelsOf(domain, namespaceId)),
+  );
+}
+
 /** Model `modelName` followed by its base models, nearest first; empty when the model is not in `models`. */
 export function modelAndBasesOf<Model extends Pick<ContractModel<MongoModelStorage>, 'base'>>(
   models: Readonly<Record<string, Model>>,
