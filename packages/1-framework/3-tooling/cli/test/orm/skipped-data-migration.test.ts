@@ -105,6 +105,20 @@ describe('migration ref set with a migration that changes only data', () => {
     ]);
   });
 
+  it('names another ref that requires the migration, and does not say to delete it', async () => {
+    const project = await projectWithDataMigration();
+    await ref(project, 'staging', ['values-filled']);
+
+    const [warning] = await run(project, ['migration', 'ref', 'set', 'production', FILL]);
+
+    expect(warning).toMatchObject({
+      severity: 'warn',
+      why: `${RULE} Ref \`staging\` requires "values-filled"; ref \`production\` does not.`,
+      meta: { requiredBy: ['staging'] },
+    });
+    expect(JSON.stringify(warning?.nextActions)).not.toContain('delete');
+  });
+
   it('prints a command that silences the warning when it is run', async () => {
     const project = await projectWithDataMigration();
     const setRef = ['migration', 'ref', 'set', 'production', FILL];
@@ -278,13 +292,13 @@ describe.each([
 
   describe('when the deploy leaves the contract of the migration', () => {
     /** base → middle → head, with a data-only migration at each of the first two. */
-    async function projectMovingOn() {
+    async function projectMovingOn(atMiddle = '20260104T0000_at_middle') {
       const project = await createOfflineProject({ storageHash: HASH_HEAD });
       const steps = [
         ['20260101T0000_base', null, HASH_BASE],
         ['20260102T0000_at_base', HASH_BASE, HASH_BASE],
         ['20260103T0000_middle', HASH_BASE, HASH_MIDDLE],
-        ['20260104T0000_at_middle', HASH_MIDDLE, HASH_MIDDLE],
+        [atMiddle, HASH_MIDDLE, HASH_MIDDLE],
         ['20260105T0000_head', HASH_MIDDLE, HASH_HEAD],
       ] as const;
       for (const [dirName, from, to] of steps) {
@@ -315,14 +329,37 @@ describe.each([
       }
     });
 
-    it('says nothing once the printed command makes the ref require each', async () => {
+    it('prints the deploy only after every command that makes the ref require one', async () => {
       const project = await projectMovingOn();
-      const toProduction = [...argv, '--to', 'production'];
-      for (const warning of await run(project, toProduction, [], HASH_BASE)) {
-        await run(project, (commandsOf(warning)?.[0] ?? '').split(' ').slice(1));
-      }
 
-      expect(await run(project, toProduction, [], HASH_BASE)).toEqual([]);
+      const warnings = await run(project, [...argv, '--to', 'production'], [], HASH_BASE);
+
+      expect(warnings.flatMap((warning) => commandsOf(warning) ?? [])).toEqual([
+        'prisma-test migration ref invariant add production at_base',
+        'prisma-test migration ref invariant add production at_middle',
+        'prisma-test db migrate --to production',
+      ]);
+    });
+
+    it('goes through the contracts in the order of the route when no ref is named, whatever the directories are called', async () => {
+      const project = await projectMovingOn('20250101T0000_at_middle');
+
+      const warnings = await run(project, argv, [], HASH_BASE);
+
+      expect(warnings.map(({ meta }) => meta?.['invariants'])).toEqual([
+        ['at_base'],
+        ['at_middle'],
+      ]);
+    });
+
+    it('warns even when another ref requires it, because this deploy is the last chance', async () => {
+      const project = await projectMovingOn();
+      await ref(project, 'staging', ['at_base', 'at_middle']);
+
+      const findings = await run(project, [...argv, '--to', 'production'], [], HASH_BASE);
+
+      expect(findings.map(({ severity }) => severity)).toEqual(['warn', 'warn']);
+      expect(findings[0]?.meta?.['requiredBy']).toEqual(['staging']);
     });
 
     it('says nothing for a database with no signature, which holds no earlier rows', async () => {

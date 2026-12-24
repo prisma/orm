@@ -99,7 +99,7 @@ import {
   REF_ADVANCEMENT_HELP,
 } from './flags';
 import { displayPath, migrationsDirFor } from './migration/paths';
-import { skippedDataMigrationDiagnostic } from './migration/skipped-data-migration';
+import { skippedDataMigrationDiagnostics } from './migration/skipped-data-migration';
 import { normalizeError } from './normalize-error';
 import { type DbMigrateOutput, dbMigrateApplyOutputOf, dbMigrateOutputOf } from './output/db';
 import { outputSchemaSpecifier } from './output/schema-files';
@@ -587,20 +587,21 @@ export function createMigrateCommand(
             plannedRef.kind === 'advance' ? { name: plannedRef.name, hash: plan.targetHash } : null,
           signaturesToRemove: plan.signaturesToRemove,
         });
-        const diagnostics = skippedDataMigrations(plan.aggregate.app, {
-          databaseHash: plan.databaseContract,
-          targetHash: plan.targetHash,
-          refName: plan.targetRefName,
-          recorded: plan.databaseInvariants,
-          migrations: plan.migrations.filter(
-            ({ spaceId }) => spaceId === plan.aggregate.app.spaceId,
-          ),
-        }).map((migration) =>
-          skippedDataMigrationDiagnostic(migration, {
+        const diagnostics = skippedDataMigrationDiagnostics(
+          skippedDataMigrations(plan.aggregate.app, {
+            databaseHash: plan.databaseContract,
+            targetHash: plan.targetHash,
+            refName: plan.targetRefName,
+            recorded: plan.databaseInvariants,
+            migrations: plan.migrations.filter(
+              ({ spaceId }) => spaceId === plan.aggregate.app.spaceId,
+            ),
+          }),
+          {
             refName: plan.targetRefName,
             invocation: cliInvocation(ctx, args.flags.db),
             deploy: { kind: 'planned' },
-          }),
+          },
         );
         return ok(
           ctx.present(
@@ -864,14 +865,15 @@ export function createMigrateCommand(
         }
 
         diagnostics.push(
-          ...skippedDataMigrations(aggregate.app, {
-            databaseHash: appSignature?.storageHash,
-            targetHash,
-            refName: target.refName,
-            recorded: appSignature?.invariants ?? [],
-            migrations: value.applied.filter(({ spaceId }) => spaceId === aggregate.app.spaceId),
-          }).map((migration) =>
-            skippedDataMigrationDiagnostic(migration, {
+          ...skippedDataMigrationDiagnostics(
+            skippedDataMigrations(aggregate.app, {
+              databaseHash: appSignature?.storageHash,
+              targetHash,
+              refName: target.refName,
+              recorded: appSignature?.invariants ?? [],
+              migrations: value.applied.filter(({ spaceId }) => spaceId === aggregate.app.spaceId),
+            }),
+            {
               refName: target.refName,
               invocation,
               deploy: {
@@ -880,7 +882,7 @@ export function createMigrateCommand(
                 targetHash,
                 emittedHash: appContract.storage.storageHash,
               },
-            }),
+            },
           ),
         );
 

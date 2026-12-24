@@ -1,3 +1,4 @@
+import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { MigrationGraph } from '@internal/migration-tools/graph';
 import { ifDefined } from '@internal/utils/defined';
 import type { Diagnostic, NextAction } from '@prisma/cli-engine/protocol';
@@ -71,6 +72,10 @@ function addInvariantsCommand(
   ]);
 }
 
+function setRefCommand(invocation: CliInvocation, contract: string): string {
+  return cliCommand(invocation, 'migration ref set', [REF_PLACEHOLDER, contract]);
+}
+
 function migrateCommand(invocation: CliInvocation, refName: string | undefined): string {
   return cliCommand(invocation, 'db migrate', [
     '--to',
@@ -88,7 +93,29 @@ function provideInvariantActions(migration: SkippedDataMigration, cwd: string): 
   ];
 }
 
-function runItActions(migration: SkippedDataMigration, context: SkippedContext): NextAction[] {
+/**
+ * How far a deploy to a named ref goes past the migrations reported together: it runs to the ref's contract, so it must wait until the ref requires each of them, and only the `last` report prints it.
+ */
+type Position = 'only' | 'earlier' | 'last';
+
+function migrateLabel(
+  migration: SkippedDataMigration,
+  refName: string | undefined,
+  position: Position,
+): string {
+  if (refName === undefined && migration.leftBehind) {
+    return 'Run it on this database, before the deploy that leaves its contract';
+  }
+  return position === 'last'
+    ? 'Once the ref requires every data change reported here that these databases need, run them on this database'
+    : 'Then run it on this database';
+}
+
+function runItActions(
+  migration: SkippedDataMigration,
+  context: SkippedContext,
+  position: Position,
+): NextAction[] {
   const { refName, invocation } = context;
   const { missing, dirName } = migration;
   return [
@@ -97,23 +124,21 @@ function runItActions(migration: SkippedDataMigration, context: SkippedContext):
       ? [
           runCommandAction(
             'To run it, use a ref that names its contract. If none does, create one',
-            cliCommand(invocation, 'migration ref set', [REF_PLACEHOLDER, dirName]),
+            setRefCommand(invocation, dirName),
           ),
         ]
       : []),
     runCommandAction(
       refName === undefined
         ? 'Make that ref require the data change'
-        : `If the databases \`${refName}\` deploys to need this data change, make the ref require it`,
+        : `If the databases \`${refName}\` deploys to need this data change, make the ref require it${position === 'earlier' ? '. Do the same for the other migrations reported here before you run `db migrate`, because it may take the database past them' : ''}`,
       addInvariantsCommand(invocation, refName, missing),
     ),
-    ...(context.deploy.kind === 'ref-set'
+    ...(context.deploy.kind === 'ref-set' || position === 'earlier'
       ? []
       : [
           runCommandAction(
-            migration.leftBehind && refName === undefined
-              ? 'Run it on this database, before the deploy that leaves its contract'
-              : 'Then run it on this database',
+            migrateLabel(migration, refName, position),
             migrateCommand(invocation, refName),
           ),
         ]),
@@ -140,7 +165,10 @@ function writeAgainAction(
       { graph: applied.graph, emittedHash: applied.emittedHash },
       applied.targetHash,
     ),
-    apply: `${addInvariantsCommand(invocation, refName, invariants)}\` and \`${migrateCommand(invocation, refName)}`,
+    apply: [
+      ...(refName === undefined ? [setRefCommand(invocation, applied.targetHash)] : []),
+      `${addInvariantsCommand(invocation, refName, invariants)}\` and \`${migrateCommand(invocation, refName)}`,
+    ].join('`, `'),
   });
   return chooseAction(
     `If the data change is still needed and the data it reads is still there, write it again. ${steps}`,
@@ -161,30 +189,65 @@ function intendedAction(migration: SkippedDataMigration): NextAction {
   );
 }
 
-/**
- * Says that a deploy does not run `migration`, then how to make it run, then what to do if that is intended. An `info` when another ref requires it, since its deploys run it.
- */
-export function skippedDataMigrationDiagnostic(
+/** `info` only for a deploy that stays at the migration's contract while another ref requires it: nothing is lost by waiting. */
+function severityOf(
+  migration: SkippedDataMigration,
+  deploy: SkippedContext['deploy'],
+): Diagnostic['severity'] {
+  return deploy.kind !== 'ref-set' && migration.requiredBy.length > 0 && !migration.leftBehind
+    ? 'info'
+    : 'warn';
+}
+
+function actionsFor(
   migration: SkippedDataMigration,
   context: SkippedContext,
+  position: Position,
+): NextAction[] {
+  const { deploy } = context;
+  if (deploy.kind !== 'applied' || !migration.leftBehind) {
+    return runItActions(migration, context, position);
+  }
+  return deploy.targetHash === EMPTY_CONTRACT_HASH
+    ? []
+    : [writeAgainAction(migration, context, deploy)];
+}
+
+/**
+ * Says of each migration that a deploy does not run it, then how to make it run, then what to do if that is intended. `migrations` come in the order the route reaches them, and the commands printed for all of them can be run in the order printed.
+ */
+export function skippedDataMigrationDiagnostics(
+  migrations: readonly SkippedDataMigration[],
+  context: SkippedContext,
+): readonly Diagnostic[] {
+  const together =
+    context.deploy.kind === 'planned' && context.refName !== undefined && migrations.length > 1;
+  return migrations.map((migration, index) =>
+    skippedDataMigrationDiagnostic(
+      migration,
+      context,
+      together ? (index === migrations.length - 1 ? 'last' : 'earlier') : 'only',
+    ),
+  );
+}
+
+function skippedDataMigrationDiagnostic(
+  migration: SkippedDataMigration,
+  context: SkippedContext,
+  position: Position,
 ): Diagnostic {
   const { refName, deploy } = context;
   const { dirName, missing, requiredBy } = migration;
   const command = refName === undefined ? 'db migrate' : `db migrate --to ${refName}`;
   return {
     code: 'MIGRATION.DATA_CHANGE_NOT_RUN',
-    severity: requiredBy.length > 0 ? 'info' : 'warn',
+    severity: severityOf(migration, deploy),
     summary:
       deploy.kind === 'applied'
         ? `This deploy did not run migration ${dirName}`
         : `\`${command}\` does not run migration ${dirName}`,
     why: `${RULE} ${reasonText(migration, refName)}${leftBehindText(migration, context)}`,
-    nextActions: [
-      ...(deploy.kind === 'applied' && migration.leftBehind
-        ? [writeAgainAction(migration, context, deploy)]
-        : runItActions(migration, context)),
-      intendedAction(migration),
-    ],
+    nextActions: [...actionsFor(migration, context, position), intendedAction(migration)],
     meta: {
       dirName,
       invariants: [...missing],

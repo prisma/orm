@@ -8,7 +8,7 @@ import { executeRefSetCommand } from '../../control-api/operations/ref';
 import { RECORDED_CONTRACT_REF_FORMS } from '../../utils/contract-ref-forms';
 import { cliInvocation } from '../../utils/printed-command';
 import { defineOrmCommand } from '../define-command';
-import { skippedDataMigrationDiagnostic } from '../migration/skipped-data-migration';
+import { skippedDataMigrationDiagnostics } from '../migration/skipped-data-migration';
 import { normalizeError } from '../normalize-error';
 import type { MigrationRefSetOutput } from '../output/ref';
 import { outputSchemaSpecifier } from '../output/schema-files';
@@ -91,19 +91,17 @@ export function createRefSetCommand(execute: typeof executeRefSetCommand = execu
         ref: refOf({ name: ref, hash, invariants, ...ifDefined('policies', policies) }),
         addedInvariants: [...addedInvariants],
       };
-      const diagnostics =
-        skippedDataMigration === undefined
-          ? undefined
-          : [
-              skippedDataMigrationDiagnostic(skippedDataMigration, {
-                refName: ref,
-                invocation: cliInvocation(ctx, undefined),
-                deploy: { kind: 'ref-set' },
-              }),
-            ];
+      const diagnostics = skippedDataMigrationDiagnostics(
+        skippedDataMigration === undefined ? [] : [skippedDataMigration],
+        {
+          refName: ref,
+          invocation: cliInvocation(ctx, undefined),
+          deploy: { kind: 'ref-set' },
+        },
+      );
       return ok(
         ctx.present(
-          { data: output, ...ifDefined('diagnostics', diagnostics) },
+          { data: output, ...(diagnostics.length === 0 ? {} : { diagnostics }) },
           setPresentations(result.value, output),
         ),
       );

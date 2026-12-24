@@ -181,7 +181,10 @@ export async function executeRefSetCommand(
     const skippedDataMigration =
       namedMigration === undefined || name === HEAD_REF_NAME
         ? undefined
-        : skippedByRef(loaded.value.aggregate.app, namedMigration, written.invariants);
+        : skippedByRef(loaded.value.aggregate.app, namedMigration, {
+            name,
+            invariants: written.invariants,
+          });
     return ok({
       ok: true as const,
       ref: name,

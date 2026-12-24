@@ -106,7 +106,7 @@ import {
 import { outputSchemaSpecifier } from '../output/schema-files';
 import { databasePoliciesOutputOf } from '../output/shapes';
 import { contractPathFor, displayPath, migrationsDirFor } from './paths';
-import { skippedDataMigrationDiagnostic } from './skipped-data-migration';
+import { skippedDataMigrationDiagnostics } from './skipped-data-migration';
 import {
   contractUnreadableFinding,
   missingInvariantsFinding,
@@ -779,7 +779,7 @@ export const migrationStatusCommand = defineOrmCommand({
             ? activeRefEntry.invariants
             : (space.headRef?.invariants ?? []);
         const required = lackedInvariants(targetInvariants, signature);
-        const { annotations, unsatisfied } = deriveStatusOverlay({
+        const { annotations, route, unsatisfied } = deriveStatusOverlay({
           graph,
           targetHash,
           originHash,
@@ -829,9 +829,7 @@ export const migrationStatusCommand = defineOrmCommand({
               targetHash,
               refName: activeRefName,
               recorded: signature?.invariants ?? [],
-              migrations: [...graph.migrationByHash.values()].filter(
-                ({ migrationHash }) => annotations.get(migrationHash)?.status === 'pending',
-              ),
+              migrations: route,
             });
           }
         }
@@ -901,13 +899,11 @@ export const migrationStatusCommand = defineOrmCommand({
       }
 
       findings.push(
-        ...skipped.map((migration) =>
-          skippedDataMigrationDiagnostic(migration, {
-            refName: activeRefName,
-            invocation,
-            deploy: { kind: 'planned' },
-          }),
-        ),
+        ...skippedDataMigrationDiagnostics(skipped, {
+          refName: activeRefName,
+          invocation,
+          deploy: { kind: 'planned' },
+        }),
       );
 
       const declaredPolicies = activeRefEntry?.policies;

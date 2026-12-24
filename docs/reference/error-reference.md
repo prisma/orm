@@ -2190,14 +2190,16 @@ A deploy does not run a data-only migration: one that starts and ends at the sam
 - The contract the deploy goes to.
 - For a database with a contract signature, the contract it is at and each contract on the deploy's path. The deploy leaves these contracts, so it is the last one that can run the migration, and a migration it does run may remove the data. `db migrate` can only say so afterwards, so read the dry run or `migration status` first. A database with no signature gets no report about these, because a new database holds no earlier rows.
 
-With `--to <ref>`, the ref is what decides. The severity is `warn` when no ref requires the invariant, and `info` when another ref does, because that ref's deploys run the migration. Without `--to <ref>`, a migration any ref requires is not reported. If that ref is deleted later, the report comes back.
+With `--to <ref>`, the ref is what decides. The severity is `info` when another ref requires the invariant and the deploy stays at the migration's contract, because that ref's deploys run the migration and nothing is lost by waiting. In every other case it is `warn`: when no ref requires it, when the deploy leaves the migration's contract, and always from `migration ref set`, where you named the migration. Without `--to <ref>`, a migration any ref requires is not reported. If that ref is deleted later, the report comes back.
 
 `migration status` reports nothing when the signature is not in the migration graph or no path leads to the target, since that has to be solved first. The control API's `migrate`, which a Composer deploy uses, does not report skipped migrations.
 
 The next actions are, in order:
 
-1. How to run the migration: `migration ref invariant add <ref> <invariantId>...`, then `db migrate --to <ref>`. Without `--to <ref>`, `migration ref set <ref> <migration>` comes first, for a project with no ref at that contract. For a migration with no `invariantId`, giving it one comes first, as `MIGRATION.DATA_CHANGE_WITHOUT_INVARIANT` describes. After a `db migrate` that left the migration's contract, the action says instead how to write the data change again in a new migration at the contract the database is at.
-2. What to do if it is intended: delete the migration when no database has applied it, or nothing when another ref requires it or the database has had some of its data changes.
+1. How to run the migration: `migration ref invariant add <ref> <invariantId>...`, then `db migrate --to <ref>`. Without `--to <ref>`, `migration ref set <ref> <migration>` comes first, for a project with no ref at that contract. For a migration with no `invariantId`, giving it one comes first, as `MIGRATION.DATA_CHANGE_WITHOUT_INVARIANT` describes. When a deploy to a ref passes by several migrations, only the last report prints the `db migrate`: run it once the ref requires each data change you need, because it may take the database past the others. After a `db migrate` that left the migration's contract, the action says instead how to write the data change again in a new migration at the contract the database is at.
+2. What to do if that is intended: delete the migration when no database has applied it, or nothing when another ref requires it or the database has had some of its data changes.
+
+If a ref deploys to several databases and one of them has already left the migration's contract, requiring the id makes the next deploy to that database refuse with `MIGRATION.NO_INVARIANT_PATH`, which says how to provide the data change there.
 
 Payload: `dirName`, `invariants` (the ids the database lacks; from `migration ref set`, every id the migration provides; empty when it provides none), `ref` (`{ name }`, when the command names one), `requiredBy` (the names of the other refs that require one of the ids, when there are any).
 

@@ -11,6 +11,7 @@ import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { describe, expect, it } from 'vitest';
 import { withTempDir } from '../utils/cli-test-helpers';
 import {
+  type ContractVariant,
   engineDiagnostics,
   latestMigrationDirName,
   parseJsonOutput,
@@ -145,63 +146,81 @@ withTempDir(({ createTempDir }) => {
     );
   });
 
-  describe('a data change the next deploy would leave behind', () => {
+  describe.each([
+    { to: ['--to', 'production'], name: 'to a ref' },
+    { to: [], name: 'to the emitted contract' },
+  ])('two data changes a deploy $name would leave behind', ({ to }) => {
     const db = useDevDatabase();
 
     it(
-      'is named by the dry run of the deploy that leaves its contract, and the printed commands run it first',
+      'are named by its dry run, and every printed command, run in order, runs both',
       async () => {
         const ctx = setupJourney({ connectionString: db.connectionString, createTempDir });
+        const production = async (hash: string) =>
+          expect((await runRef(ctx, ['set', 'production', hash])).exitCode, 'move the ref').toBe(0);
+
         expect((await runContractEmit(ctx)).exitCode, 'emit').toBe(0);
         const init = await planMigrationAndSelfEmit(ctx, ['--name', 'init', '--json']);
-        const hash = parseJsonOutput<{ to: string }>(init).to;
-        expect((await runRef(ctx, ['set', 'production', hash])).exitCode, 'create the ref').toBe(0);
+        const firstHash = parseJsonOutput<{ to: string }>(init).to;
+        await production(firstHash);
         expect((await runMigrate(ctx, ['--to', 'production'])).exitCode, 'first deploy').toBe(0);
         await sql(
           db.connectionString,
           `INSERT INTO "public"."user" (id, email) VALUES (1, 'old@example.com')`,
         );
-        const created = await runMigrationNew(ctx, ['--from', hash, '--name', 'fill_values']);
-        expect(created.exitCode, `migration new: ${created.stderr}`).toBe(0);
-        const fill = latestMigrationDirName(ctx);
-        const dir = join(ctx.testDir, 'migrations', 'app', fill);
-        writeFileSync(
-          join(dir, 'migration.ts'),
-          dataMigration(hash, "invariantId: 'values-filled',"),
-        );
-        expect((await selfEmitMigration(ctx, ['--dir', dir])).exitCode, 'fill').toBe(0);
 
-        swapContract(ctx, 'contract-additive');
-        expect((await runContractEmit(ctx)).exitCode, 'emit the next contract').toBe(0);
-        const next = await planMigrationAndSelfEmit(ctx, [
-          '--name',
-          'next',
-          '--from',
-          hash,
-          '--json',
-        ]);
-        expect(next.exitCode, `plan: ${next.stderr}`).toBe(0);
-        const nextHash = parseJsonOutput<{ to: string }>(next).to;
-        expect((await runRef(ctx, ['set', 'production', nextHash])).exitCode, 'move').toBe(0);
-
-        const dryRun = await runMigrate(ctx, ['--dry-run', '--to', 'production']);
-        const [warning, ...others] = engineDiagnostics(dryRun);
-        expect(others).toEqual([]);
-        expect(warning?.summary).toContain(fill);
-        expect(warning?.why).toContain('the last one that can run the migration');
-
-        for (const command of printedCommands(warning)) {
-          const run = await runOnEngine(ctx, command.split(' ').slice(1));
-          expect(run.exitCode, `${command}: ${run.stderr}`).toBe(0);
-          expect(engineDiagnostics(run), command).toEqual([]);
+        async function fill(hash: string, id: string): Promise<void> {
+          const created = await runMigrationNew(ctx, ['--from', hash, '--name', id]);
+          expect(created.exitCode, `migration new: ${created.stderr}`).toBe(0);
+          const dir = join(ctx.testDir, 'migrations', 'app', latestMigrationDirName(ctx));
+          writeFileSync(
+            join(dir, 'migration.ts'),
+            dataMigration(hash, `invariantId: '${id}',`).replaceAll(FILLED, `${id}@example.com`),
+          );
+          const emitted = await selfEmitMigration(ctx, ['--dir', dir]);
+          expect(emitted.exitCode, `node migration.ts: ${emitted.stderr}`).toBe(0);
         }
+
+        async function next(variant: ContractVariant, from: string): Promise<string> {
+          swapContract(ctx, variant);
+          expect((await runContractEmit(ctx)).exitCode, `emit ${variant}`).toBe(0);
+          const args = ['--name', `to_${variant}`, '--from', from, '--json'];
+          const plan = await planMigrationAndSelfEmit(ctx, args);
+          expect(plan.exitCode, `plan: ${plan.stderr}`).toBe(0);
+          return parseJsonOutput<{ to: string }>(plan).to;
+        }
+
+        await fill(firstHash, 'fill-one');
+        const secondHash = await next('contract-additive', firstHash);
+        await fill(secondHash, 'fill-two');
+        const lastHash = await next('contract-v3', secondHash);
+        await production(lastHash);
+
+        const dryRun = await runMigrate(ctx, ['--dry-run', ...to]);
+        const warnings = engineDiagnostics(dryRun);
+        expect(warnings.map(({ severity, meta }) => [severity, meta?.['invariants']])).toEqual([
+          ['warn', ['fill-one']],
+          ['warn', ['fill-two']],
+        ]);
+
+        for (const command of warnings.flatMap(printedCommands)) {
+          const argv = command.replace('<ref>', 'fills').split(' ').slice(1);
+          const run = await runOnEngine(ctx, argv);
+          expect(run.exitCode, `${command}: ${run.stderr}`).toBe(0);
+        }
+        const deploy = await runMigrate(ctx, to);
+        expect(deploy.exitCode, `the deploy: ${deploy.stderr}`).toBe(0);
+        expect(engineDiagnostics(deploy)).toEqual([]);
+
         const rows = await sql(db.connectionString, 'SELECT email FROM "public"."user"');
-        expect(rows.rows).toEqual([{ email: FILLED }]);
+        expect(rows.rows).toEqual([{ email: 'fill-two@example.com' }]);
         const signature = await sql(
           db.connectionString,
-          `SELECT core_hash FROM "prisma"."signatures" WHERE space = 'app'`,
+          `SELECT core_hash, invariants FROM "prisma"."signatures" WHERE space = 'app'`,
         );
-        expect(signature.rows).toEqual([{ core_hash: nextHash }]);
+        expect(signature.rows).toEqual([
+          { core_hash: lastHash, invariants: ['fill-one', 'fill-two'] },
+        ]);
       },
       timeouts.spinUpPpgDev,
     );

@@ -364,6 +364,20 @@ describe('migrate', () => {
         /Then run `[\w-]+ migration ref invariant add production values-filled` and `[\w-]+ db migrate --to production`$/,
       );
     });
+
+    it('says to point a ref at the contract first when the deploy named none', async () => {
+      const cwd = await projectWithFill(C1);
+      databaseAt(C1);
+      applies({ from: C1, to: C2, migrationHash: 'second' });
+
+      const [warning] = await skippedIn(cwd);
+
+      expect(warning?.nextActions[0]?.label).toMatch(
+        new RegExp(
+          `Then run \`[\\w-]+ migration ref set <ref> ${C2}\`, \`[\\w-]+ migration ref invariant add <ref> values-filled\` and \`[\\w-]+ db migrate --to <ref>\`$`,
+        ),
+      );
+    });
   });
 
   it('warns, in the result, about a migration it applied whose contract snapshot it could not read', async () => {
