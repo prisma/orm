@@ -106,6 +106,8 @@ Read its evidence critically; the verdict is yours. Write each verdict beside wh
 
 If you notice that you pass things on without judging them, start a separate review coordinator.
 
+**Before you ask Will,** run the `write-pr-description` skill's `scripts/cold-read.sh <number> prisma/orm` on the final page. A reader without context says what it learned from the title and the opening. If it missed what changes, for whom, why, or what approving means accepting, the session rewrites the opening first. On 2026-12-24 the first three pages that were waiting for him all failed this.
+
 ## What Will hears, and when
 
 Something is ready for approval, a question needs Will, or Will asks. No progress reports. When nothing needs Will, keep working and don't wait to be told: on the first day the plan was in Linear and nobody had started the first sessions, although nothing stood in the way.
