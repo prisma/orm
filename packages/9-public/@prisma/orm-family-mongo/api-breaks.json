@@ -14,7 +14,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "194711f9c962b5d8",
+    "fingerprint": "726b8f2519f09675",
     "reason": "It holds `BuildRefusal`, an open set, which gains sixteen kinds, four for the refusals of a document id, ten for the refusals of a model that is not stored in one place and two for members stored under one name; code that switches over it already needs a default branch. The set also gains `indexFilter`, for a filter of an index that a contract cannot hold; see upgrade-instructions/pending/mongo-index-filter-values."
   },
   {
@@ -23,7 +23,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "477ec60ad161167b",
+    "fingerprint": "709a522532966ad2",
     "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; and `ownedModelHasCollection`, `ownerOnVariant`, `rootWithoutCollection`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place; and `valueObjectAsDocumentId`, `embeddedListAsDocumentId`, `variantCollectionWithoutBaseCollection`, `storedNameSharedWithEmbed` and `storedNameSharedWithUnmapped`, the refusals of a document id that can't be stored, of a variant in a collection its base does not have, of a field and an embed relation stored under one name, and of a variant's member stored under the name of a field its base keeps unmapped. Code that switches over it already needs a default branch. The set also gains `indexFilter`, for a filter of an index that a contract cannot hold; see upgrade-instructions/pending/mongo-index-filter-values."
   },
   {
@@ -32,7 +32,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "1dde3b74ab26f03a",
+    "fingerprint": "e693dd588e25ec32",
     "reason": "It returns `BuildRefusal`, an open set, which gains sixteen kinds, four for the refusals of a document id, ten for the refusals of a model that is not stored in one place and two for members stored under one name; code that switches over it already needs a default branch. A model it takes may also set the new optional property `unmappedFields`. The set also gains `indexFilter`, for a filter of an index that a contract cannot hold; see upgrade-instructions/pending/mongo-index-filter-values."
   },
   {
@@ -41,7 +41,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "194711f9c962b5d8",
+    "fingerprint": "726b8f2519f09675",
     "reason": "It holds `BuildRefusal`, an open set, which gains sixteen kinds, four for the refusals of a document id, ten for the refusals of a model that is not stored in one place and two for members stored under one name; code that switches over it already needs a default branch. The set also gains `indexFilter`, for a filter of an index that a contract cannot hold; see upgrade-instructions/pending/mongo-index-filter-values."
   },
   {
@@ -50,7 +50,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "477ec60ad161167b",
+    "fingerprint": "709a522532966ad2",
     "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; and `ownedModelHasCollection`, `ownerOnVariant`, `rootWithoutCollection`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place; and `valueObjectAsDocumentId`, `embeddedListAsDocumentId`, `variantCollectionWithoutBaseCollection`, `storedNameSharedWithEmbed` and `storedNameSharedWithUnmapped`, the refusals of a document id that can't be stored, of a variant in a collection its base does not have, of a field and an embed relation stored under one name, and of a variant's member stored under the name of a field its base keeps unmapped. Code that switches over it already needs a default branch. The set also gains `indexFilter`, for a filter of an index that a contract cannot hold; see upgrade-instructions/pending/mongo-index-filter-values."
   },
   {
@@ -59,7 +59,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "1dde3b74ab26f03a",
+    "fingerprint": "e693dd588e25ec32",
     "reason": "It returns `BuildRefusal`, an open set, which gains sixteen kinds, four for the refusals of a document id, ten for the refusals of a model that is not stored in one place and two for members stored under one name; code that switches over it already needs a default branch. A model it takes may also set the new optional property `unmappedFields`. The set also gains `indexFilter`, for a filter of an index that a contract cannot hold; see upgrade-instructions/pending/mongo-index-filter-values."
   },
   {
@@ -95,7 +95,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "c4afdbfeaa1d8207",
+    "fingerprint": "023cfd024666f73f",
     "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
   },
   {
@@ -140,7 +140,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "d9ba0a25cd8234ac",
+    "fingerprint": "b7e8a899afcd281b",
     "reason": "The `partialFilterExpression` of an index can now hold a date, an ObjectId and other BSON values, so its type is wider; code that reads it from a definition or an authoring input handles those values too. See upgrade-instructions/pending/mongo-index-filter-values."
   },
   {
@@ -158,7 +158,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "86202ff073aa48b2",
+    "fingerprint": "6d2d936676d7e595",
     "reason": "The `partialFilterExpression` of an index can now hold a date, an ObjectId and other BSON values, so its type is wider; code that reads it from a definition or an authoring input handles those values too. See upgrade-instructions/pending/mongo-index-filter-values."
   },
   {
@@ -176,7 +176,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "8cd28a9a17ca7ea3",
+    "fingerprint": "196c8a77f2992658",
     "reason": "The `partialFilterExpression` of an index can now hold a date, an ObjectId and other BSON values, so its type is wider; code that reads it from a definition or an authoring input handles those values too. See upgrade-instructions/pending/mongo-index-filter-values."
   },
   {
@@ -185,7 +185,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "b26c2ba764ff52f4",
+    "fingerprint": "d04916e6f375bff7",
     "reason": "The `partialFilterExpression` of an index can now hold a date, an ObjectId and other BSON values, so its type is wider; code that reads it from a definition or an authoring input handles those values too. See upgrade-instructions/pending/mongo-index-filter-values."
   },
   {
@@ -194,7 +194,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "5fc0b3453315662b",
+    "fingerprint": "e2cfdc8348554ef1",
     "reason": "The `partialFilterExpression` of an index can now hold a date, an ObjectId and other BSON values, so its type is wider; code that reads it from a definition or an authoring input handles those values too. See upgrade-instructions/pending/mongo-index-filter-values."
   },
   {
@@ -203,7 +203,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "d9ba0a25cd8234ac",
+    "fingerprint": "b7e8a899afcd281b",
     "reason": "The `partialFilterExpression` of an index can now hold a date, an ObjectId and other BSON values, so its type is wider; code that reads it from a definition or an authoring input handles those values too. See upgrade-instructions/pending/mongo-index-filter-values."
   },
   {
@@ -221,7 +221,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "86202ff073aa48b2",
+    "fingerprint": "6d2d936676d7e595",
     "reason": "The `partialFilterExpression` of an index can now hold a date, an ObjectId and other BSON values, so its type is wider; code that reads it from a definition or an authoring input handles those values too. See upgrade-instructions/pending/mongo-index-filter-values."
   },
   {
@@ -239,7 +239,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "8cd28a9a17ca7ea3",
+    "fingerprint": "196c8a77f2992658",
     "reason": "The `partialFilterExpression` of an index can now hold a date, an ObjectId and other BSON values, so its type is wider; code that reads it from a definition or an authoring input handles those values too. See upgrade-instructions/pending/mongo-index-filter-values."
   },
   {
@@ -248,7 +248,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "b26c2ba764ff52f4",
+    "fingerprint": "d04916e6f375bff7",
     "reason": "The `partialFilterExpression` of an index can now hold a date, an ObjectId and other BSON values, so its type is wider; code that reads it from a definition or an authoring input handles those values too. See upgrade-instructions/pending/mongo-index-filter-values."
   },
   {
@@ -257,7 +257,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "5fc0b3453315662b",
+    "fingerprint": "e2cfdc8348554ef1",
     "reason": "The `partialFilterExpression` of an index can now hold a date, an ObjectId and other BSON values, so its type is wider; code that reads it from a definition or an authoring input handles those values too. See upgrade-instructions/pending/mongo-index-filter-values."
   }
 ]
