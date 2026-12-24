@@ -2259,6 +2259,14 @@ Runner-level failure during apply (`db init`, `db update`, `db migrate`): the pl
 
 A `warn` diagnostic of `db init`, `db update` and `migration plan`: something the planner flagged without refusing to plan it. Its `summary` and `why` say what; a failed `db init` or `db update` carries the warnings it collected beside its error. The run still plans. On MongoDB, a change to a collection's validator needs the documents already stored rewritten to fit, and no statement (`--rename`, `--delete`, `--convert`, `--backfill`) covers it, so the plan does not rewrite them. Write a `dataTransform` in `migration.ts`, before the validator change, that rewrites them; with `db update`, plan the change with `migration plan` instead. Payload: none.
 
+### MIGRATION.DROP_AFTER_DATA_STEP
+
+A `warn` diagnostic of `migration plan` on PostgreSQL: the plan has a step you fill in (`--backfill`) and also drops a column or table. The `summary` names what is dropped. The drop comes after the step, so the step can read the old values, but only through raw SQL: the query builder is built over the end contract, which no longer has them. If the new values do not come from what is dropped, there is nothing to do. If they do, prefer two migrations: add and fill the new field in this one, and drop the old column or table in a later one, once no running version of the app uses it. Payload: none.
+
+### MIGRATION.DROP_BEFORE_DATA_STEP
+
+A `warn` diagnostic of `migration plan` on PostgreSQL: the plan has a step you fill in (`--backfill`) and drops a table or column before it, so the step cannot read it. The `summary` names what is dropped. The drop goes first because a table the plan creates takes a name it frees: the name of the dropped table, of one of its indexes, or of an enum type that goes too. If the new values come from what is dropped, use two migrations: keep it in the contract and add and fill the new field in this one, then drop it and create the new table in a later one. Otherwise there is nothing to do. Payload: none.
+
 ### MIGRATION.DUPLICATE_INVARIANT_IN_EDGE
 
 Two `dataTransform` operations on the same migration declare the same `invariantId`. Invariants are stored per-migration as a set, so two operations cannot share a routing identity; rename one, or drop the `invariantId` on the operation that need not be routing-visible. Payload: `invariantId`.
