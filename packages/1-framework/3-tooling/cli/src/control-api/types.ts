@@ -220,7 +220,7 @@ export interface UnrecordedSnapshot {
 
 /** Receives the migrations a run is about to apply without recording their contract. */
 export interface UnrecordedSnapshotListener {
-  /** Called before a run that stores contracts applies any of the project's migrations, though it may already have brought the Prisma contract space up to date, once for each migration it applies whose contract snapshot is present but malformed (not JSON, the JSON `null`, or content that does not match its hash): the database records no contract for that migration. Not called when the run stores no contracts, under `ledgerContracts: false` or where the family keeps no contract store; under `ledgerContracts: true` such a migration stops the run instead. After a successful `migrate`, the result's `diagnostics` report the same migrations, so a caller that prints both prints one of them. */
+  /** Called before a run that stores contracts applies any of the project's migrations, though it may already have brought the Prisma contract space up to date, once for each migration it applies whose contract snapshot is present but malformed (not JSON, the JSON `null`, or content that does not match its hash): the database records no contract for that migration. Not called when the run stores no contracts, under `ledgerContracts: false` or where the family keeps no contract store; under `ledgerContracts: true` such a migration stops the run instead. After a successful `migrate`, the result's `diagnostics` hold them too, so print one of the two. */
   readonly onUnrecordedSnapshot?: (unrecorded: UnrecordedSnapshot) => void;
 }
 
@@ -906,7 +906,11 @@ export interface MigrateSuccess {
   /** Such signatures the run was to remove and did not; the next command that writes signatures removes them. Present only when there are some. */
   readonly signaturesNotRemoved?: readonly SignatureNotRemovedReport[];
   /**
-   * What the run found that does not make it fail, as `db migrate --json` reports it: a data-only migration it did not run (`MIGRATION.DATA_CHANGE_NOT_RUN`), or one it applied whose contract snapshot it could not read (`MIGRATION.SNAPSHOT_UNRECORDED`). `severity` tells a warning (`warn`) from information (`info`). Commands name the binary as `{bin}`, as those of a failure do. Later releases may report other codes. After a successful run, `onUnrecordedSnapshot` has received the unread snapshots too, so a caller that prints both prints one of them. Present only when there is something to report.
+   * What `db migrate` warns about after a success: a data-only migration the run did not run (`MIGRATION.DATA_CHANGE_NOT_RUN`), or one it applied whose contract snapshot it could not read (`MIGRATION.SNAPSHOT_UNRECORDED`). Later releases may report other codes. Present only when there is something to report.
+   *
+   * `severity` is `warn` or `info`, never `error`: a run that must stop returns a failure. Any text in an entry, not only `command`, may name the binary as `{bin}`; replace it before showing the entry.
+   *
+   * `onUnrecordedSnapshot` receives the unread snapshots too, so print one of the two. After a failure only that listener has them: the error's own `diagnostics` do not.
    */
   readonly diagnostics?: readonly Diagnostic[];
 }

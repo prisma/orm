@@ -31,6 +31,7 @@ const CONTRACT: Contract = createSqlContract();
 const HEAD = CONTRACT.storage.storageHash;
 const MIDDLE = 'ab'.repeat(32);
 const FILL = '20260103T0000_fill_values';
+const ERROR_REFERENCE = 'https://www.prisma.io/docs/orm/reference/error-reference';
 
 const CREATE_TABLE: MigrationPlanOperation = {
   id: 'table.post',
@@ -226,6 +227,7 @@ describe('the diagnostics of a successful migrate', () => {
             code: 'MIGRATION.DATA_CHANGE_NOT_RUN',
             severity: 'warn',
             summary: `This deploy did not run migration ${FILL}`,
+            docsUrl: `${ERROR_REFERENCE}#MIGRATION.DATA_CHANGE_NOT_RUN`,
             meta: { dirName: FILL, invariants: ['values-filled'], ref: { name: 'production' } },
           },
         ],
@@ -245,6 +247,24 @@ describe('the diagnostics of a successful migrate', () => {
       invariants: ['values-filled'],
     });
     expect(await severity()).toEqual(['info']);
+  });
+
+  it('go by the ref the caller passed, not by the file of the same name', async () => {
+    const app = await project(HEAD);
+    await writeRef(join(app.dir, 'app', 'refs'), 'production', {
+      hash: HEAD,
+      invariants: ['values-filled'],
+    });
+
+    const { diagnostics } = await deploy(app, { databaseAt: HEAD, ref: {} });
+
+    expect(diagnostics).toMatchObject([
+      {
+        severity: 'warn',
+        why: expect.stringContaining('Ref `production` does not require "values-filled".'),
+      },
+    ]);
+    expect(diagnostics?.[0]?.meta).not.toHaveProperty('requiredBy');
   });
 
   it('say that a migration can no longer run once the deploy has left its contract', async () => {
@@ -314,6 +334,7 @@ describe('the diagnostics of a successful migrate', () => {
           '. When db migrate applies that migration, the database records no contract for it, unless it already holds one for the same contract, for example from an earlier migration that reached it; without one, Prisma Studio and the Console cannot show the schema it leads to, nor what the next migration changes. Restoring the snapshot repairs only the file: it does not record the contract for a migration already applied.',
         ),
         where: { path: `migrations/snapshots/${MIDDLE}/contract.json` },
+        docsUrl: `${ERROR_REFERENCE}#MIGRATION.SNAPSHOT_UNRECORDED`,
       },
       { code: 'MIGRATION.DATA_CHANGE_NOT_RUN' },
     ]);

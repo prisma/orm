@@ -50,6 +50,7 @@ import type { NamedRef } from '@internal/migration-tools/refs';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
+import { docsUrlFor } from '@internal/utils/structured-error';
 import type { FutureCase } from '@internal/utils/types';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { join } from 'pathe';
@@ -378,10 +379,15 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
   );
   const withDiagnostics = (success: MigrateSuccess): MigrateSuccess => {
     const appSignature = signatureRows.get(aggregate.app.spaceId);
+    const { packages, refs } = aggregate.app;
+    const appWithTargetRef = {
+      packages,
+      refs: ref === undefined ? refs : { ...refs, [ref.name]: ref },
+    };
     const diagnostics = [
       ...unrecordedSnapshots,
       ...skippedDataMigrationDiagnostics(
-        skippedDataMigrations(aggregate.app, {
+        skippedDataMigrations(appWithTargetRef, {
           databaseHash: appSignature?.storageHash,
           targetHash: appTargetHash,
           refName: ref?.name,
@@ -390,7 +396,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
         }),
         { refName: ref?.name, invocation: options.invocation, deploy: 'applied' },
       ),
-    ];
+    ].map((diagnostic) => ({ ...diagnostic, docsUrl: docsUrlFor(diagnostic.code) }));
     return diagnostics.length === 0 ? success : { ...success, diagnostics };
   };
 
