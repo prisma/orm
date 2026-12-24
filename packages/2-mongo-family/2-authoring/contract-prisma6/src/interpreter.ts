@@ -1063,11 +1063,13 @@ function blockIdProblem(attribute: ResolvedAttribute): string {
   if (first === undefined) {
     return '@@id is not supported. Mark the field stored as "_id" with @id, and remove @@id.';
   }
-  const name =
-    IdentifierAst.cast(first.syntax)?.name() ?? FunctionCallAst.cast(first.syntax)?.path()?.[0];
-  return elements.length === 1
-    ? `@@id is not supported. Write @id on the field "${name ?? ''}" and remove @@id; Prisma 6 reads both the same way, so nothing changes there.`
-    : '@@id on several fields is not supported, and Prisma 6 refuses it on MongoDB too: a document is identified by its "_id" field. Mark the field stored as "_id" with @id, and give the other fields an @@unique if they are unique together.';
+  if (elements.length === 1) {
+    const name = IdentifierAst.cast(first.syntax)?.name();
+    return name === undefined
+      ? '@@id is not supported, and Prisma 6 refuses an argument on its field on MongoDB too. Write @id on the field, and remove @@id.'
+      : `@@id is not supported. Write @id on the field "${name}" and remove @@id; Prisma 6 reads both the same way, so nothing changes there.`;
+  }
+  return '@@id on several fields is not supported, and Prisma 6 refuses it on MongoDB too: a document is identified by its "_id" field. Mark the field stored as "_id" with @id, and give the other fields an @@unique if they are unique together.';
 }
 
 function readModelField(

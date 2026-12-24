@@ -7,5 +7,32 @@
     "lastRelease": "8.0.1",
     "fingerprint": "1b1e0229a2464c61",
     "reason": "Each include in the state it takes has a new required property `alias`, the key the related documents have in a document the pipeline returns, so that `include()` no longer replaces a field stored under the relation's name; code that builds an include by hand must set it. See upgrade-instructions/pending/mongo-include-alias."
+  },
+  {
+    "path": "./contract-prisma6/provider",
+    "export": "Prisma6ContractOptions",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "96be09268d9dee2d",
+    "reason": "A target's Prisma 6 binding gives the codec for Unsupported(\"...\") fields, and no longer an ObjectId codec, because the reader accepts an id of any type MongoDB allows as _id; MongoDB is at Early Access."
+  },
+  {
+    "path": "./contract-prisma6/provider",
+    "export": "Prisma6TargetBinding",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "bd36da5ff137a3c7",
+    "reason": "A target's Prisma 6 binding gives the codec for Unsupported(\"...\") fields, and no longer an ObjectId codec, because the reader accepts an id of any type MongoDB allows as _id; MongoDB is at Early Access."
+  },
+  {
+    "path": "./contract-prisma6/provider",
+    "export": "prisma6Contract",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "8a596c779a72dddf",
+    "reason": "A target's Prisma 6 binding gives the codec for Unsupported(\"...\") fields, and no longer an ObjectId codec, because the reader accepts an id of any type MongoDB allows as _id; MongoDB is at Early Access."
   }
 ]

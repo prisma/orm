@@ -94,8 +94,10 @@ model Indexed {
   id String @id @default(auto()) @map("_id") @db.ObjectId
   a  String
   b  String
+  c  String
 
   @@index([a], type: BTree)
+  @@index([c(ops: JsonbOps)])
   @@index([b(ops: raw("x"))])
 }
 
@@ -122,4 +124,14 @@ model PlainStamp {
 model Session {
   id    String @id @default(auto()) @map("_id") @ignore @db.ObjectId
   token String @unique
+}
+
+model IgnoredInt {
+  id    Int    @id @map("_id") @ignore
+  token String @unique
+}
+
+model Place {
+  id  String @id @default(auto()) @map("_id") @db.ObjectId
+  key Key
 }

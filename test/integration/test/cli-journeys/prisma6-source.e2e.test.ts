@@ -12,8 +12,7 @@
  * and an issue in strict mode.
  *
  * A second schema has an id of each type, optional generated fields and
- * `Unsupported` fields. Its documents are the ones the Prisma 6.19.3 client
- * stored. `test/mongo/prisma6-source/ids/ids.test.ts` reads and writes them
+ * `Unsupported` fields. Its documents come from a run of Prisma 6.19.3. `test/mongo/prisma6-source/ids/ids.test.ts` reads and writes them
  * through the Prisma 8 client.
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';

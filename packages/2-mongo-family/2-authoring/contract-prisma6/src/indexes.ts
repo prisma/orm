@@ -98,7 +98,7 @@ function unsupported(
   return undefined;
 }
 
-/** Prisma 6.19.3 accepts two arguments the reader does not read, both on `@@index` alone, and builds the same index as without them: `type: BTree`, and `ops: raw(...)` on a field in the list. */
+/** Prisma 6.19.3 accepts two arguments the reader does not read, both on `@@index` alone, and builds the same index as without them: `type: BTree`, and `ops` on a field in the list. */
 function unsupportedArgument(
   attribute: ResolvedAttribute,
   on: 'attribute' | 'field',
@@ -110,7 +110,7 @@ function unsupportedArgument(
     value !== undefined &&
     (on === 'attribute'
       ? name === 'type' && IdentifierAst.cast(value.syntax)?.name() === 'BTree'
-      : name === 'ops' && FunctionCallAst.cast(value.syntax)?.path()?.[0] === 'raw');
+      : name === 'ops');
   return isAccepted
     ? `argument "${name}" is not supported. Remove it; it has no effect on MongoDB, so Prisma 6 builds the same index without it.`
     : `argument "${name ?? ''}" is not supported, and Prisma 6 refuses it on MongoDB too. Remove it.`;

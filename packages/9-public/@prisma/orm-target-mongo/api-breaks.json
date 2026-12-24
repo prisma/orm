@@ -1,1 +1,20 @@
-[]
+[
+  {
+    "path": "./target",
+    "export": "prisma6MongoBinding",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "74b3825b1aeae8e8",
+    "reason": "A target's Prisma 6 binding gives the codec for Unsupported(\"...\") fields, and no longer an ObjectId codec, because the reader accepts an id of any type MongoDB allows as _id; MongoDB is at Early Access."
+  },
+  {
+    "path": "./target/prisma6-binding",
+    "export": "prisma6MongoBinding",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "74b3825b1aeae8e8",
+    "reason": "A target's Prisma 6 binding gives the codec for Unsupported(\"...\") fields, and no longer an ObjectId codec, because the reader accepts an id of any type MongoDB allows as _id; MongoDB is at Early Access."
+  }
+]

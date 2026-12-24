@@ -49,26 +49,7 @@ const { Decimal128, EJSON, MongoClient } = require('mongodb').BSON
     p.compositeId.create({ data: { id: { tenant: 't', number: 1 }, label: 'x' } }),
   );
   await show('CompositeId');
-  await attempt('create with a composite id, keys reversed', () =>
-    p.compositeId.create({ data: { id: { number: 2, tenant: 't' }, label: 'reversed' } }),
-  );
-  console.log(
-    'CompositeId, both',
-    EJSON.stringify(await db.collection('CompositeId').find().toArray()),
-  );
   await attempt('read a composite id', () => p.compositeId.findMany());
-  await attempt('find by a composite id, keys as stored', () =>
-    p.compositeId.findUnique({ where: { id: { tenant: 't', number: 1 } } }),
-  );
-  await attempt('find by a composite id, keys reversed', () =>
-    p.compositeId.findUnique({ where: { id: { number: 1, tenant: 't' } } }),
-  );
-  await attempt('findFirst by equals, keys as stored', () =>
-    p.compositeId.findFirst({ where: { id: { equals: { tenant: 't', number: 1 } } } }),
-  );
-  await attempt('findFirst by equals, keys reversed', () =>
-    p.compositeId.findFirst({ where: { id: { equals: { number: 1, tenant: 't' } } } }),
-  );
   await attempt('update by a composite id', () =>
     p.compositeId.updateMany({ where: { id: { is: { number: 1 } } }, data: { label: 'y' } }),
   );
@@ -84,7 +65,23 @@ const { Decimal128, EJSON, MongoClient } = require('mongodb').BSON
   await attempt('find by a one-field @@id', () => p.blockId.findUnique({ where: { code: 'a' } }));
   await show('BlockId');
   await attempt('create with an ignored id', () => p.session.create({ data: { token: 's' } }));
+  await db.collection('Session').insertOne({ token: 's' });
   await show('Session');
+  await attempt('read a model with an ignored id', () => p.session.findMany());
+  await attempt('update a model with an ignored id', () =>
+    p.session.updateMany({ where: { token: 's' }, data: { token: 's' } }),
+  );
+  await attempt('create with an ignored Int id', () =>
+    p.ignoredInt.create({ data: { token: 's' } }),
+  );
+  await p.place.create({ data: { key: { number: 1, tenant: 't' } } });
+  console.log('Place', EJSON.stringify(await db.collection('Place').find().toArray()));
+  await attempt('filter by a composite value, keys in schema order', () =>
+    p.place.findMany({ where: { key: { equals: { tenant: 't', number: 1 } } } }),
+  );
+  await attempt('filter by a composite value, keys reversed', () =>
+    p.place.findMany({ where: { key: { equals: { number: 1, tenant: 't' } } } }),
+  );
   console.log('Session indexes', JSON.stringify(await db.collection('Session').indexes()));
   console.log('Indexed', JSON.stringify(await db.collection('Indexed').indexes()));
 
