@@ -2,7 +2,7 @@
 changes:
   - id: mongo-index-filter-values
     summary: |
-      The filter of a MongoDB index can hold a date, an ObjectId, a 64-bit integer and other BSON values. 8.0.1 accepted `{ "$oid": "…" }` or `{ "$date": "…" }` in a filter and sent it to MongoDB as an ordinary object, so the index held the wrong documents: none for most filters, so that a unique one refused nothing. It also accepted the schema's name of a field that is stored under another, and an object that the contract stores with its keys in another order; both gave an index over the wrong documents; and in a Prisma schema a number that was then rounded, such as `9007199254740993`, which `contract emit` now refuses. Emit the contract again and migrate to replace such an index. For a unique index, look for repeated values first.
+      The filter of a MongoDB index can hold a date, an ObjectId, a 64-bit integer and other BSON values. 8.0.1 accepted `{ "$oid": "…" }` or `{ "$date": "…" }` in a filter and sent it to MongoDB as an ordinary object, so the index held the wrong documents: none for most filters, so that a unique one refused nothing. It also accepted the schema's name of a field that is stored under another, and an object that the contract stores with its keys in another order; both gave an index over the wrong documents; and in a Prisma schema a number that was then rounded, such as `9007199254740993`, which `contract emit` now refuses. Look for such filters in the schema, because `db verify` does not show them. Emit the contract again and migrate to replace the indexes. Before that, look for repeated values under every unique one: if one create fails, the other replaced indexes are missing too.
     detection:
       glob: "**/*.{prisma,ts}"
       matches:
@@ -13,6 +13,8 @@ changes:
 ## `mongo-index-filter-values`
 
 The steps below apply when an index in a MongoDB contract has a filter (`filter:` in a Prisma schema, `partialFilterExpression` in TypeScript) that holds an object with one of these keys: `$oid`, `$date`, `$numberInt`, `$numberLong`, `$numberDouble`, `$numberDecimal`, `$binary`, `$timestamp`, `$regularExpression`, `$code`, `$symbol`, `$minKey`, `$maxKey`, `$uuid`, or, in a Prisma schema, a number that a JavaScript number can round: a whole number beyond 9007199254740992, or any with more than 15 digits. A match in a `migration.ts` or in a query does not count. If no index has such a filter, only the next two sections can apply.
+
+Read the filters in the schema to find out whether the project is affected. `prisma db verify` does not tell you: before you emit the contract again it passes, also on a database with a wrong index, and after that it only says that the database is signed with a different contract.
 
 `8.0.1` (`8.0.1-ea.0` for the MongoDB packages) created that index to compare with an ordinary object that has the key `$oid` or `$date`. That condition matched no document, so for most filters the index held none: it made no query faster, and a unique one refused no repeated value. A rounded number moved the limit of the index a little. This release sends the value the filter names.
 
@@ -30,9 +32,11 @@ MongoDB compares an embedded document with its fields in order, and `contract.js
 
 Run `prisma contract emit`. If it stops with `PSL_INVALID_INDEX` or `CONTRACT.INDEX_INVALID`, the filter spells a value in another way than Prisma writes it, such as `{ "$date": 1577836800000 }`, or, in a Prisma schema, holds a number that would be rounded, such as `9007199254740993`. The error gives the right spelling. Copy it into the filter and emit again.
 
-### 2. Look for repeated values, if the index is unique
+### 2. Look for repeated values under every unique index
 
-The new index refuses values that the old one let through. The migration drops the old index before it creates the new one, and if a value is repeated the create fails. So look first, on every database that holds data. For `@@unique([email, orgId], filter: …)` on the collection `users`, run in `mongosh`:
+The new index refuses values that the old one let through, and a repeated value makes its create fail. The command first drops all the indexes it replaces, in every collection, and then creates them one after the other. So when one create fails, the indexes after it are missing too, also one that worked before, and nothing refuses a repeated value there until the command has succeeded.
+
+So check every unique index whose filter changes before you replace any of them, on every database that holds data. For `@@unique([email, orgId], filter: …)` on the collection `users`, run in `mongosh`:
 
 ```js
 db.users.aggregate([
@@ -52,11 +56,15 @@ db.users.aggregate([
 
 If the query returns documents, show them to the user and agree on which to keep before you change any data. `ids` has the documents that share a value.
 
-### 3. Replace the index
+### 3. Replace the indexes
 
-- **With migrations:** run `prisma migration plan`. The plan drops the index and creates it again, and `migration.ts` shows the value as `new ObjectId('…')` or `new Date('…')`. Apply it with `prisma db migrate`.
+Between the drop and the create, a unique index refuses nothing. If the application relies on one, ask the user to stop the writes to its collection until the command has succeeded.
+
+- **With migrations:** run `prisma migration plan`. The plan drops each such index and creates it again, and `migration.ts` shows the value as `new ObjectId('…')` or `new Date('…')`. Apply it with `prisma db migrate`.
 - **With `prisma db update` only:** run it. It does the same.
 
-Then run `prisma db verify`. It reported the old index as different and now passes.
+If a create fails, the error names the index and the repeated value. Correct the documents as in step 2, and run the same command again until it succeeds: it creates the indexes that are still missing.
 
-A migration that `8.0.1` wrote still creates the old index on a new database, and the new migration replaces it there too. Leave the old migration as it is.
+Then run `prisma db verify`, which now passes. To see which indexes differ before you replace them, run `prisma db verify --schema-only` after step 1: it lists each one as missing and as extra, under the same name.
+
+A migration that `8.0.1` wrote still creates the old index on a new database, and the new migration replaces it there too. Leave the old migration as it is, and do not run its `migration.ts` again. This release refuses that file with advice such as "write new Date(…) instead", which is meant for a new migration. Following it gives the migration another hash, and `prisma migration status` then no longer shows it as applied on the databases that have run it.
