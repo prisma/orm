@@ -95,7 +95,6 @@ import {
 } from './model-stored-names';
 import { ormError } from './orm-errors';
 import { ormParam } from './orm-param';
-import { defineOwn } from './own-keys';
 import type { MongoPreparedCollection } from './prepared-collection';
 import {
   findPlaceholder,
@@ -397,6 +396,16 @@ function isUnknownRecord(value: unknown): value is Record<string, unknown> {
 }
 
 const LIST_INDEX = /^\d+$/;
+
+/** Stores `value` as an own key of `target`, so a key named `__proto__` is a key rather than the prototype. */
+function defineOwn<Value>(target: Record<string, Value>, key: string, value: Value): void {
+  Object.defineProperty(target, key, {
+    value,
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  });
+}
 
 function rejectLiteralPlaceholder(literal: MongoAggLiteral): MongoAggLiteral {
   rejectExprPlaceholder(literal.value);
@@ -1006,7 +1015,7 @@ export class MongoCollectionImpl<
     const insertOnlyFields: Record<string, MongoValue> = {};
     for (const [key, value] of Object.entries(allCreateFields)) {
       if (!updatedFields.has(key)) {
-        defineOwn(insertOnlyFields, key, value);
+        insertOnlyFields[key] = value;
       }
     }
     const command = new FindOneAndUpdateCommand(
@@ -1617,22 +1626,19 @@ export class MongoCollectionImpl<
         : undefined;
       if (embedStoredName !== undefined) {
         const embedded = storage.embedded(key);
-        defineOwn(
-          doc,
-          embedStoredName,
-          ormParam(
-            embedded === undefined
-              ? value
-              : mapEach(value, (row) => storedDocumentOfRow(row, embedded)),
-            key,
-          ),
+        doc[embedStoredName] = ormParam(
+          embedded === undefined
+            ? value
+            : mapEach(value, (row) => storedDocumentOfRow(row, embedded)),
+          key,
         );
         continue;
       }
-      defineOwn(
-        doc,
-        storedNameOfCallerField(storage, key),
-        this.#wrapFieldValue(value, fields[key], key, 'write'),
+      doc[storedNameOfCallerField(storage, key)] = this.#wrapFieldValue(
+        value,
+        fields[key],
+        key,
+        'write',
       );
     }
     return doc;
@@ -1652,7 +1658,7 @@ export class MongoCollectionImpl<
       }
       const isEmbed = Object.hasOwn(storage.embedStoredNames, key);
       const embedded = isEmbed ? storage.embedded(key) : undefined;
-      const stored = !isEmbed
+      result[storedName] = !isEmbed
         ? this.#wrapFieldValue(value, fields[key], key, 'write')
         : ormParam(
             embedded === undefined
@@ -1660,7 +1666,6 @@ export class MongoCollectionImpl<
               : mapEach(value, (row) => storedDocumentOfRow(row, embedded)),
             key,
           );
-      defineOwn(result, storedName, stored);
     }
     return result;
   }

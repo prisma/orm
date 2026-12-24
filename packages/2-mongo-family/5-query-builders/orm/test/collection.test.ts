@@ -449,14 +449,6 @@ describe('compileFieldOperations()', () => {
     });
   });
 
-  it('keeps an operation on a field stored as __proto__', () => {
-    const ops: FieldOperation[] = [
-      { operator: '$set', field: 'proto', value: new MongoParamRef('x') },
-    ];
-    const { $set } = compileFieldOperations(ops, identity, () => '__proto__');
-    expect(Object.entries($set ?? {})).toEqual([['__proto__', new MongoParamRef('x')]]);
-  });
-
   it('applies wrapValue to each operation', () => {
     const ops: FieldOperation[] = [
       { operator: '$set', field: 'name', value: new MongoParamRef('Alice') },

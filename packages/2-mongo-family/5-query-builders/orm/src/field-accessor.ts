@@ -13,7 +13,6 @@ import type {
 } from '@internal/mongo-contract';
 import type { MongoValue } from '@internal/mongo-value';
 import { ormParam } from './orm-param';
-import { defineOwn } from './own-keys';
 import type { VariantModelName } from './types';
 
 // ── Runtime types ────────────────────────────────────────────────────────────
@@ -325,7 +324,7 @@ export function compileFieldOperations(
       group = {};
       grouped[op.operator] = group;
     }
-    defineOwn(group, storedPathOf(op.field), wrapValue(op.field, op.value, op.operator));
+    group[storedPathOf(op.field)] = wrapValue(op.field, op.value, op.operator);
   }
   return grouped;
 }
