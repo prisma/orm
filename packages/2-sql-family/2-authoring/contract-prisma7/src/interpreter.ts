@@ -68,6 +68,7 @@ import { storedSqlText } from '@internal/sql-contract/sql-expression';
 import type { SqlNamespaceBase, SqlNamespaceInput } from '@internal/sql-contract/types';
 import {
   buildEntityTypesByDiscriminator,
+  duplicateRelationAttributes,
   instantiateFieldTypeConstructor,
   type ResolveFieldTypeResult,
 } from '@internal/sql-contract-psl/resolution';
@@ -457,6 +458,13 @@ export function interpretPrisma7Documents(
     diagnostics,
   );
   reportTableCollisions(models, diagnostics);
+
+  const duplicates = models.flatMap(({ symbol, sources }) =>
+    duplicateRelationAttributes(symbol, sources),
+  );
+  if (duplicates.length > 0) {
+    return notOk({ summary: SUMMARY, diagnostics: [...diagnostics, ...duplicates] });
+  }
 
   const enums = new Map<string, EnumDeclaration>();
   for (const source of enumBlocks) {

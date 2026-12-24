@@ -225,6 +225,15 @@ describe('the Prisma 6 reader on the contract builder', () => {
     ]);
   });
 
+  it('rejects a second @relation once per field in either order', async () => {
+    const result = await loadPrisma6Schema(join(casesDir, 'duplicate-relation', 'schema.prisma'));
+    expect(result.ok ? [] : result.failure.diagnostics).toMatchObject([
+      { code: 'PSL_DUPLICATE_ATTRIBUTE', span: { start: { line: 15, column: 27 } } },
+      { code: 'PSL_DUPLICATE_ATTRIBUTE', span: { start: { line: 21, column: 60 } } },
+      { code: 'PSL_DUPLICATE_ATTRIBUTE', span: { start: { line: 27, column: 60 } } },
+    ]);
+  });
+
   it('reports a relation on a refused field once, at the field', async () => {
     const result = await loadPrisma6Schema(
       join(casesDir, 'relation-on-rejected-field', 'schema.prisma'),

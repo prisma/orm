@@ -2436,6 +2436,25 @@ function stiRefusalDiagnostic(
   };
 }
 
+export function duplicateRelationAttributes(
+  model: ModelSymbol,
+  sources: PslSources,
+): ContractSourceDiagnostic[] {
+  const duplicates: ContractSourceDiagnostic[] = [];
+  for (const field of Object.values(model.fields)) {
+    if (field.attributes.length < 2) continue;
+    const [, duplicate] = field.attributes.filter(({ name }) => name === 'relation');
+    if (duplicate === undefined) continue;
+    duplicates.push({
+      code: 'PSL_DUPLICATE_ATTRIBUTE',
+      message: `\`@relation\` declared more than once on field "${model.name}.${field.name}".`,
+      sourceId: sources.sourceFileFor(duplicate.node.syntax).filename,
+      span: duplicate.span,
+    });
+  }
+  return duplicates;
+}
+
 export function interpretPslDocumentToSqlContract(
   input: InterpretPslDocumentToSqlContractInput,
 ): Result<Contract, ContractSourceDiagnostics> {
@@ -2525,6 +2544,14 @@ export function interpretPslDocumentToSqlContract(
       compositeTypes.push(compositeType);
     }
   }
+  const duplicates = models.flatMap((model) => duplicateRelationAttributes(model, input.sources));
+  if (duplicates.length > 0) {
+    return notOk({
+      summary: 'PSL to SQL contract interpretation failed',
+      diagnostics: [...(input.seedDiagnostics ?? []), ...diagnostics.toExternal(), ...duplicates],
+    });
+  }
+
   const physicalNames = new Map<ModelSymbol | FieldSymbol, string>();
   for (const model of models) {
     const mapNode = getAttribute(model.attributes, 'map')?.node;

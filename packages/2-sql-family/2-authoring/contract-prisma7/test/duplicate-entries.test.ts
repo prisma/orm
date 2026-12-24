@@ -23,6 +23,34 @@ async function loadSchema(schema: string) {
   }).source.load(postgresSourceContext([schemaPath]));
 }
 
+const fk = '@relation(fields: [pid], references: [id])';
+it.each([
+  ['@relation', fk],
+  [fk, '@relation'],
+  [fk, `${fk} ${fk}`],
+])('rejects a second @relation in %s %s', async (first, rest) => {
+  const prefix = `  parent Parent ${first} `;
+  const result = await loadSchema(`datasource db {
+  provider = "postgresql"
+}
+model Parent {
+  id Int @id
+  children Child[]
+}
+model Child {
+  id Int @id
+  pid Int
+${prefix}${rest}
+}`);
+  expect(result.ok ? [] : result.failure.diagnostics).toMatchObject([
+    {
+      code: 'PSL_DUPLICATE_ATTRIBUTE',
+      message: '`@relation` declared more than once on field "Child.parent".',
+      span: { start: { column: prefix.length + 1 } },
+    },
+  ]);
+});
+
 describe('prisma7-owned duplicate block entries', () => {
   it('reports a duplicate enum member name once, first occurrence wins', async () => {
     const result = await loadSchema(

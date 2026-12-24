@@ -1,5 +1,6 @@
 export { describeUnresolvedMongoType } from '../describe-unresolved-type';
 export {
+  duplicateRelationAttributes,
   type InterpretPslDocumentToMongoContractInput,
   interpretPslDocumentToMongoContract,
 } from '../interpreter';
