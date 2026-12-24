@@ -4,7 +4,17 @@ The one list that the guide in prisma/web, the skill and the trial upgrade follo
 
 **The idea.** Prisma 8 reads the Prisma 6 schema until Prisma 6 has stopped writing. Until step 7 the database gets no validator, so up to there you can go back by deploying the old code. The values that steps 2 and 6 write stay, which is harmless, because Prisma 6 reads those documents the same. Two things in step 6 are final: deleting the values of an `@ignore` field, and removing fields the schema does not name. Rehearse steps 6 to 8 on a copy of the database.
 
-**Projects:** 1.1 contract fields, 1.2 migration values, 1.4 client API, 1.6 document reads, 1.10 ORM wrong data, 1.11 implied indexes, 2.1 this one, 2.2 `contract print`.
+**Projects:** server versions (`projects/mongo-server-versions`), 1.1 contract fields, 1.2 migration values, 1.4 client API, 1.6 document reads, 1.10 ORM wrong data, 1.11 implied indexes, 2.1 this one, 2.2 `contract print`.
+
+## 0. Check the server and the driver
+
+*(Server versions. Neither refusal is built yet, so this text ships with the release that holds them.)* The guide opens with:
+
+> **Check your server first.** Prisma 8 needs MongoDB 7.0 or later; Prisma 6 also ran on older versions. Run `db.version()` in `mongosh`. If it reports a version below 7.0, upgrade the server before you start: `prisma db sign` and every migration command refuse it. MongoDB itself supports 7.0 until 31 August 2027, and a Prisma 8 release after that date may stop supporting it.
+>
+> We don't test Azure Cosmos DB or Amazon DocumentDB, and don't claim that Prisma 8 works on them. If one reports a version below 7.0, it is refused.
+
+The application needs the driver `mongodb` 7.6 or later, or 8. One that shares a connection with Mongoose 9 needs a version Mongoose accepts too, today `~7.9`.
 
 ## 1. Set up, and see what stops you
 
