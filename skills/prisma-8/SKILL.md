@@ -58,7 +58,7 @@ Three steps the user does:
 
 1. **Edit your data contract.** ([`references/contract.md`](references/contract.md))
 2. **The system plans the migrations for you.** ([`references/migrations.md`](references/migrations.md))
-3. **If you need a data migration, you write a `dataTransform` in `migration.ts` and execute it.** Inserts, updates and deletes go there, not in a `rawSql` step. A migration that changes only rows also needs an `invariantId` that the deploy's ref requires, or the deploy skips it. ([`references/migrations.md`](references/migrations.md))
+3. **If you need a data migration, you write a `dataTransform` in `migration.ts` and execute it.** Inserts, updates and deletes go there, not in a `rawSql` step, except on MySQL, and on SQLite when only rows change. A migration that changes only rows also needs an `invariantId` that the deploy's ref requires, or the deploy skips it. ([`references/migrations.md`](references/migrations.md))
 
 Everything else — queries, runtime wiring, build integration, debugging, feedback — sits on top of those three.
 

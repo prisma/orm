@@ -402,7 +402,7 @@ Adding `@@map` to a variant that shares its base model's table, or removing it f
 
 To keep the rows, write the move in the planned `migration.ts` (with `db update`, plan it with `migration plan` first):
 
-1. Copy the variant's values into their new storage by the base table's key. The copy is a data change, so it goes in a data transform, as *Data changes go in a data transform* below says. On SQLite that is `dataTransform` with the copy as its SQL string. MySQL has no data transform yet, so there it is a `rawSql` step (*Rows in a `rawSql` step (SQLite and MySQL)*). On Postgres it is a `raw.sql` query in a `this.dataTransform`, as *Which tool to write a step with* shows, because the builder can't express it yet. Its `check` finds the variant's rows not yet copied. When the variant moves to a table of its own and another variant still stores one of its columns in the base table (`Chore.note` in `note`), the bug rows' values stay in that column after the copy. On SQLite and MySQL, the copy also sets that column to NULL in the variant's rows after copying them. On Postgres the plan does it itself, with a `clearVariantColumn` step after the structural steps, which it asks nothing about.
+1. Copy the variant's values into their new storage by the base table's key. The copy is a data change, so it goes in a data transform, as *Data changes go in a data transform* below says. On SQLite that is `dataTransform` with the copy as its SQL string. MySQL has no data transform yet, so there it is a `rawSql` step (*Rows in a `rawSql` step (SQLite and MySQL)*). On Postgres it is a `raw.sql` query in a `this.dataTransform`, as *Which tool to write a step with* shows, because the builder can't express it yet. Its `check` finds the variant's rows not yet copied. When the variant moves to a table of its own and another variant still stores one of its columns in the base table (`Chore.note` in `note`), the bug rows' values stay in that column after the copy. On SQLite and MySQL, also set that column to NULL in the variant's rows after copying them; on MySQL, in a `rawSql` step of its own, with its own checks. On Postgres the plan does it itself, with a `clearVariantColumn` step after the structural steps, which it asks nothing about.
 2. Put it after the steps that create the new storage (the variant's table, or its columns on the base table), and move after it the steps that drop the old columns or table, and any check added over the new columns, such as the check a required field of a shared-table variant gets. On Postgres, keep it before the `clearVariantColumn` step too, if the plan has one: that step clears the values the copy reads.
 3. Delete the operation that holds the planner's check (`requireNoVariantRows.<table>.<value>`, for example `requireNoVariantRows.task.bug`), which would otherwise still stop the migration, run `node` on `migration.ts` to write `ops.json` again, and apply it with `db migrate`.
 
@@ -458,7 +458,7 @@ Use the first of these that does the job, and go down the list yourself when it 
 
 ```typescript
 this.dataTransform(this.endContract, 'fill-product-width', {
-  check: () => db.public.Product.select('id').where((f, fns) => fns.and(fns.ne(f.size, ''), fns.eq(f.width, null))).limit(1),
+  check: () => db.public.Product.select('id').where((f, fns) => fns.and(fns.ne(f.size, null), fns.eq(f.width, null))).limit(1),
   run: () => db.public.Product.update((f, fns) => ({
     width: fns.raw`substring(${f.size} from '^([0-9]+)$')::int4`.returns({ codecId: 'pg/int4@1', nullable: true }),
   })).where((f, fns) => fns.eq(f.width, null)),
@@ -563,20 +563,20 @@ import { rawSql } from '@prisma/orm-postgres/migration';
 
 export function addExclusionConstraint(options: { schema: string; table: string; constraint: string; definition: string }) {
   const { schema, table, constraint, definition } = options;
-  const exists = `EXISTS (SELECT 1 FROM pg_constraint WHERE conname = '${constraint}' AND conrelid = to_regclass('"${schema}"."${table}"'))`;
+  const named = `SELECT 1 FROM pg_constraint WHERE conname = '${constraint}' AND conrelid = to_regclass('"${schema}"."${table}"')`;
   return rawSql({
     id: `exclusionConstraint.${table}.${constraint}`,
     label: `Add exclusion constraint "${constraint}" to "${table}"`,
     operationClass: 'additive',
     target: { id: 'postgres' },
-    precheck: [{ description: `"${constraint}" does not exist`, sql: `SELECT NOT ${exists}` }],
-    execute: [{ description: `Add "${constraint}"`, sql: `ALTER TABLE "${schema}"."${table}" ADD CONSTRAINT "${constraint}" EXCLUDE ${definition}` }],
-    postcheck: [{ description: `"${constraint}" exists`, sql: `SELECT ${exists}` }],
+    precheck: [{ description: `"${constraint}" does not exist`, sql: `SELECT NOT EXISTS (${named})` }],
+    execute: [{ description: `Add "${constraint}"`, sql: `ALTER TABLE "${schema}"."${table}" ADD CONSTRAINT "${constraint}" ${definition}` }],
+    postcheck: [{ description: `"${constraint}" is as defined`, sql: `SELECT EXISTS (${named} AND pg_get_constraintdef(oid) = '${definition.replaceAll("'", "''")}')` }],
   });
 }
 ```
 
-In `migration.ts`, import it from `'../../operations.ts'` and add `addExclusionConstraint({ … })` to the operations. For a change to rows, write a function that takes the migration's `db` and returns the `check` and `run` for `this.dataTransform`, built with the query builder like any other.
+In `migration.ts`, import it from `'../../operations.ts'` and add `addExclusionConstraint({ … })` to the operations. The postcheck compares the definition, so write it as `pg_get_constraintdef` prints it: `EXCLUDE USING gist (…)`. For a change to rows, write a function that takes the migration's `db` and returns the `check` and `run` for `this.dataTransform`, built with the query builder like any other.
 
 ## Workflow — Inspect the live schema
 

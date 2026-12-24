@@ -117,7 +117,7 @@ This is a one-safe-path case: another order breaks the running app or loses valu
 
 A deploy runs its migrations while the previous version of the app still serves people, before it starts the new one, so each migration has to work for both. Tell the user how many deploys the change needs.
 
-- **Safe in one deploy:** a new table, a new optional field, a new field with `@default`. A required field with only `@onCreate` is not: the client fills it, and the running version's client doesn't know it.
+- **Safe in one deploy:** a new table, a new optional field, a new field with `@default`, unless it is unique, because the rows already there would all get the same value. A required field with only `@onCreate` is not: the client fills it, and the running version's client doesn't know it.
 - **A new name for a model or field:** change it in the contract and the code, and keep the stored name with `@@map` or `@map`. No migration.
 - **Several deploys:** removing a field, since the running version's SQL names every field of its contract; making one required; changing its type; or changing what its values mean, such as an amount from whole units to cents, or a renamed enum value.
 
