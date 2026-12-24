@@ -4,12 +4,32 @@
 
 `references/migrations-live-app.md` has the route these cases change: four deploys, the conversion, and what to ask before a drop. Read it first.
 
+- *People can already edit the new field*
 - *Remove a field*
 - *A stricter field: required, unique, or a fixed list (enum)*
 - *Remove a whole model*
 - *SQLite and MySQL*
 - *A deploy without a ref*
 - *Use the old field's name again*
+
+## People can already edit the new field
+
+Deploy 2 must not overwrite what they entered, so it fills only what is empty. With several new fields, that takes one update for each, because one update sets every field of the rows it finds. For `Box.size` (`30x40`) that becomes `width` and `height`:
+
+```typescript
+const newWidth = (...[f, fns]: Args) => fns.raw`substring(${f.size} from '^(\\d+)x\\d+$')::int4`.returns({ codecId: 'pg/int4@1', nullable: true });
+const newHeight = (...[f, fns]: Args) => fns.raw`substring(${f.size} from '^\\d+x(\\d+)$')::int4`.returns({ codecId: 'pg/int4@1', nullable: true });
+const noWidth = (...[f, fns]: Args) => fns.raw`${f.width} IS NULL AND ${newWidth(f, fns)} IS NOT NULL`.returns({ codecId: 'pg/bool@1', nullable: false });
+const noHeight = (...[f, fns]: Args) => fns.raw`${f.height} IS NULL AND ${newHeight(f, fns)} IS NOT NULL`.returns({ codecId: 'pg/bool@1', nullable: false });
+
+        check: () => db.public.Box.select('id').where((f, fns) => fns.or(noWidth(f, fns), noHeight(f, fns))).limit(1),
+        run: [
+          () => db.public.Box.update((f, fns) => ({ width: newWidth(f, fns) })).where(noWidth),
+          () => db.public.Box.update((f, fns) => ({ height: newHeight(f, fns) })).where(noHeight),
+        ],
+```
+
+Then give the owner the rows this can leave outdated: those where the old and the new value differ, and those where only the old one is empty. The old version may have changed or cleared them. Say too that a new field somebody cleared on purpose is filled again.
 
 ## Remove a field
 
@@ -64,7 +84,14 @@ rawSql({
 
 Run the file with `node`, as in `references/migrations-live-app.md`.
 
-On MySQL, use the condition above, quote names with backticks, written `` \` `` inside the template, and write `newValue` anew, for example ``CASE WHEN \`duration\` REGEXP '^[0-9]+ min$' THEN CAST(REPLACE(\`duration\`, ' min', '') AS SIGNED) END``. On MySQL and MariaDB, write four backslashes for one inside a quoted string (`'\\\\d+'`), because the database drops one too. `migration plan` can't make a column optional on MySQL, so write deploy 2 with `migration new`.
+Add `rawSql` to the import in the file that `migration new` wrote. On MySQL, write the two definitions anew, and the names in the `UPDATE` the same way:
+
+```typescript
+const newValue = `CASE WHEN \`duration\` REGEXP '^[0-9]+ min$' THEN CAST(REPLACE(\`duration\`, ' min', '') AS SIGNED) END`;
+const left = `EXISTS (SELECT 1 FROM \`Event\` WHERE NOT (\`durationMinutes\` <=> ${newValue}))`;
+```
+
+Every name needs its backticks. MySQL reads a name in double quotes as a text, so one that is left over can make `left` find no row: the conversion is skipped and recorded as done, with no error. On MySQL and MariaDB, write four backslashes for one inside a quoted string (`'\\\\d+'`), because the database drops one too. `migration plan` can't make a column optional on MySQL, so write deploy 2 with `migration new`.
 
 ## A deploy without a ref
 

@@ -115,7 +115,7 @@ export async function dataChangeRunsThroughARef(
   }).toEqual({ emails: [FILLED_EMAIL], invariants: ['values-filled'] });
 }
 
-/** Leaves the contract of a skipped data change behind, then writes the change again with the steps the error reference gives. */
+/** Leaves the contract of a skipped data change behind on `production`, then writes the change again with the steps the error reference gives. `staging` requires the first migration's id, so a promotion refuses unless the change was written again with the same id. */
 export async function dataChangeIsWrittenAgain(
   ctx: JourneyContext,
   target: DataChangeTarget,
@@ -133,6 +133,8 @@ export async function dataChangeIsWrittenAgain(
   };
   await deployAndSeed(ctx, target);
   await writeDataChange('fill_values');
+  await run('migration', 'ref', 'set', 'staging', latestMigrationDirName(ctx));
+  await run('migration', 'ref', 'invariant', 'add', 'staging', 'values-filled');
 
   writeFileSync(
     join(ctx.testDir, 'contract.prisma'),
@@ -144,10 +146,19 @@ export async function dataChangeIsWrittenAgain(
   await run('migration', 'ref', 'set', 'production', latestMigrationDirName(ctx));
   const deploy = await run('db', 'migrate', '--to', 'production');
   expect(await target.emails(), 'the deploy left the change behind').toEqual(['old@example.com']);
-  expect(engineDiagnostics(deploy)[0]?.nextActions[0]?.label).toContain('write it again');
+  expect(engineDiagnostics(deploy)[0]?.nextActions[0]?.label).toContain(
+    'write it again, with the same `invariantId`,',
+  );
 
   await writeDataChange('values_filled');
-  await run('migration', 'ref', 'invariant', 'add', 'production', 'values-filled');
+  const again = latestMigrationDirName(ctx);
+  const { providedInvariants } = JSON.parse(
+    readFileSync(join(appMigrationsDir(ctx), again, 'migration.json'), 'utf-8'),
+  );
+  await run('migration', 'ref', 'invariant', 'add', 'production', ...providedInvariants);
+  await run('db', 'migrate', '--to', 'production');
+  await run('migration', 'ref', 'set', 'staging', again);
+  await run('migration', 'ref', 'set', 'production', 'staging');
   await run('db', 'migrate', '--to', 'production');
 
   expect({

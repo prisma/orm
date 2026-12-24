@@ -482,7 +482,7 @@ function dataOnlyMigrationNotice(
     'migration ref invariant add',
     ['<ref>', ...invariants.map(shellQuoted)],
   );
-  return `This migration changes only data, so a deploy runs it only where its ref requires ${quotedInvariants(invariants)}. Make each ref whose databases need it require it: ${add.replace('{bin}', 'prisma')}\n`;
+  return `This migration changes only data, so a deploy runs it only where its ref requires ${quotedInvariants(invariants)}. Make each ref whose databases need it require it: ${add.replace('{bin}', 'prisma')}\nIn an extension, add the id to the \`invariants\` of the head ref it ships instead.\n`;
 }
 
 /**

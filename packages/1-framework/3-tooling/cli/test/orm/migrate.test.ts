@@ -359,7 +359,7 @@ describe('migrate', () => {
       expect(warning?.why).toContain('The database has now left that contract');
       expect(warning?.nextActions.map(({ kind }) => kind)).toEqual(['user-choice', 'user-choice']);
       expect(warning?.nextActions[0]?.label).toBe(
-        'If the data change is still needed and the data it reads is still there, write it again in a new migration at the contract the database is at now',
+        'If the data change is still needed and the data it reads is still there, write it again, with the same `invariantId`, in a new migration at the contract the database is at now',
       );
     });
   });

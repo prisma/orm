@@ -316,6 +316,7 @@ describe('MigrationCLI.run', () => {
     expect(exitCode).toBe(0);
     expect(stdout.text.split('\n').slice(1)).toEqual([
       'This migration changes only data, so a deploy runs it only where its ref requires "values-filled". Make each ref whose databases need it require it: prisma migration ref invariant add <ref> values-filled --config ./custom.config.ts',
+      'In an extension, add the id to the `invariants` of the head ref it ships instead.',
       '',
     ]);
   });

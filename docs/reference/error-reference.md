@@ -2205,7 +2205,7 @@ If a ref deploys to several databases and one of them has already left the migra
 
 1. Check that the data the change reads is still there.
 2. While the emitted contract is the ref's contract, run `prisma migration new --from <ref> --name <name>`. With no ref at that contract, first write one that declares no policies, with `prisma migration ref set <ref> <contract>`.
-3. In the `migration.ts` it writes, add the operation with an `invariantId`. `MIGRATION.DATA_CHANGE_WITHOUT_INVARIANT` shows the form for each database.
+3. In the `migration.ts` it writes, add the operation with an `invariantId`. `MIGRATION.DATA_CHANGE_WITHOUT_INVARIANT` shows the form for each database. When you write a change again, use the `invariantId` of the migration that was skipped, if it had one: it is the same data change, and another ref may require it.
 4. Run that `migration.ts` with `node`.
 5. Run `prisma migration ref invariant add <ref> <invariantId>`.
 6. Run `prisma db migrate --to <ref>`.

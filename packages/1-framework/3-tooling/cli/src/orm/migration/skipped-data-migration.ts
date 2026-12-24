@@ -131,9 +131,13 @@ function idFromDirName(dirName: string): string {
   return dirName.replace(/^\d{8}T\d{4,6}_/, '').replaceAll('_', '-');
 }
 
-const WRITE_AGAIN = chooseAction(
-  'If the data change is still needed and the data it reads is still there, write it again in a new migration at the contract the database is at now',
-);
+/** The same id, because it is the same data change: another ref may require it, and a promotion carries that requirement on. */
+function writeAgainAction({ missing }: SkippedDataMigration): NextAction {
+  const sameId = missing.length === 0 ? '' : ', with the same `invariantId`,';
+  return chooseAction(
+    `If the data change is still needed and the data it reads is still there, write it again${sameId} in a new migration at the contract the database is at now`,
+  );
+}
 
 function intendedAction(
   migration: SkippedDataMigration,
@@ -172,7 +176,7 @@ function actionsFor(
   if (deploy !== 'applied' || !migration.leftBehind) {
     return runItActions(migration, context, position);
   }
-  return [WRITE_AGAIN];
+  return [writeAgainAction(migration)];
 }
 
 /**
