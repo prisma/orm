@@ -129,7 +129,7 @@ On every push to `main` that touches this folder, [`deploy-telemetry-backend.yml
 
 ### Reading the events
 
-Events from before 4 June 2026 are in the project's old database, `telemetry-events`. Later ones are in the database Composer created, `database`. Leave out rows whose `installationId` is `telemetry-check`.
+Events from before 4 June 2026 are in the project's old database, `telemetry-events`. Later ones are in the database Composer created, whose name in the Prisma Console starts with `cli-telemetry-`. Leave out rows whose `installationId` is `telemetry-check`.
 
 ### Checking that events are stored
 
