@@ -17,4 +17,19 @@ export interface FormatVersionContent {
  *
  * The first release that reads a version fixes its content. Content a later release adds needs the next version (ADR 331).
  */
-export const formatVersionContent: readonly FormatVersionContent[] = [];
+export const formatVersionContent: readonly FormatVersionContent[] = [
+  { version: 2, nameIn: operatorClassesIn },
+];
+
+function operatorClassesIn({ storage }: Contract<SqlStorage>): string | undefined {
+  const named = Object.values(storage.namespaces).flatMap(({ entries }) =>
+    Object.entries(entries.table ?? {}).flatMap(([table, { indexes }]) =>
+      indexes.flatMap(({ name, opclasses }) =>
+        opclasses === undefined
+          ? []
+          : [`the operator classes of index "${name}" on table "${table}"`],
+      ),
+    ),
+  );
+  return named.length === 0 ? undefined : named.join(', ');
+}
