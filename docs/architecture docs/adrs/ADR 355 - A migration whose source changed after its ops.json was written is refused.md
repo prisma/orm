@@ -38,6 +38,8 @@ Without the check, the earlier `ops.json` runs and every command reports success
 
 It is a refusal, not a warning, because the two mistakes do not cost the same. After a false alarm somebody runs one command and commits. A conversion that did not run cannot be repaired once the old column is dropped, and nobody reads a warning in the log of a deploy that succeeded.
 
+**Why it refuses at once.** The [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#what-may-still-change) says that, where we can, one release warns before a later one refuses something that was accepted by mistake. Here a release that only warned would go on losing data for good. And no migration can be refused that only earlier releases have written: it has no `ops.source.json`. Only a migration that was planned or run with a release that has this check, and then edited, can be.
+
 ADR 192 already asked for this check, by importing `migration.ts`, reading its operations and comparing them with `ops.json`. That runs project code when a database is migrated, which gives up the four properties the same record exists to protect: the same result everywhere, operations a reviewer can read, no project code against a production database, and no TypeScript toolchain at deploy time. It would also raise false alarms, for a migration whose operations hold a generated id or a timestamp, and whenever a newer release writes a step differently. So the check stays and its method is replaced.
 
 ## What counts as a change
