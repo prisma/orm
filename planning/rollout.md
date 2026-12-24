@@ -52,6 +52,7 @@ First version 2026-12-24, from the PostgreSQL checklist (`planning/rollout-8.0.m
 | 37 | No package of ours depends on `bson`; its classes come from the driver the application installed. The converter of 1.2 merges with a `bson` dependency, and 1.8 replaces it afterwards. A release with only the first breaks migrations for applications on driver 8 | 1.8, after 1.2 | Both are released, and a migration with an `ObjectId` runs on drivers 7 and 8 |
 | 38 | When the second of two migrations stops part-way, running `db migrate` again finishes both. On 8.0.1 it stops at the first one for ever | 1.2 (TML-4477) | A test that stops the second migration and runs again to the end |
 | 39 | The Prisma 6 reader accepts a `Bytes` id only once the `Uuid` type is on `main`. Otherwise UUIDs stored by another program read as plain bytes and no filter finds them, with no error. This holds for every release, not only for GA | 2.1 (prisma/orm#31629), after 1.10 (prisma/orm#31632) | The merge order, or `Bytes @id` refused until then |
+| 40 | The advice after an interrupted copy never says that the copy has ended while it still runs. On MongoDB 8.0 our query mostly lists nothing during a `$merge`, so somebody could empty the source too early | 1.8 (TML-4481) | Run on 7.0, 8.0, 8.2 and 9.0 |
 
 ## 2. The release
 
