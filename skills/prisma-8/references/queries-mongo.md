@@ -197,6 +197,20 @@ It does not choose a document for `updateFirst`, `deleteFirst` or `upsert`: the 
 
 **Upsert + dot-path.** The upsert `update` callback cannot use dot-path field operations — use top-level field replacement in the upsert branch or a separate `.updateFirst((u) => [...])` call.
 
+**Upsert + update defaults.** When `create` sets an update-default field that `update` does not also set, `upsert()` runs as one pipeline command that tells an insert from an update by checking whether the document holds only fields named by the filter (otherwise it uses a standard `$set` / `$setOnInsert` update command). On that pipeline path, an existing document written outside the ORM whose only fields are named by the filter (regardless of operator) is treated as an insert: `create` values overwrite stored values for every field `create` sets, while update defaults for other fields still apply:
+
+```typescript
+// Suppose `users` has update defaults `loginCount` (default 9) and `updatedAt` (default now).
+// Existing document in MongoDB (written outside the ORM) holds only the filter's field:
+//   { _id: userId }
+const result = await db.orm.users.where({ id: userId }).upsert({
+  create: { id: userId, name: 'Alice', email: 'alice@example.com', loginCount: 1 },
+  update: { name: 'Alice' }, // does not set `loginCount`, so the pipeline path runs
+});
+// Because `{ _id: userId }` has only fields named by the filter, `upsert()` treats it as an insert:
+// `result.loginCount` is `1` (the `create` value, not `9`), while `updatedAt` still gets its update default.
+```
+
 ## Workflow — Aggregates
 
 The Mongo ORM does not expose `.aggregate(...)` / `.groupBy(...)`. Express aggregations through **`db.query`** — the pipeline builder — with `.group(...)` and accumulator helpers:
