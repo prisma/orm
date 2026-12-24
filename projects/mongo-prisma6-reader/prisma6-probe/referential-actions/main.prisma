@@ -1,0 +1,93 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+model U {
+  id    String @id @default(auto()) @map("_id") @db.ObjectId
+  email String @unique
+  slug  String @unique
+  nick  String @unique
+  code  String @unique
+  a ReqDefault[]
+  b OptDefault[]
+  c ReqCascade[]
+  d OptSetNull[]
+  e ReqNoAction[]
+  f OptOverReq[]
+  g ByEmail[]
+  h BySlugRestrict[]
+  i ByNickSetNull[]
+  j ByCodeNoAction[]
+  k IgnoredField[]
+  l IgnoredModel[] @ignore
+  m OptRestrict[]
+}
+model ReqDefault {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  uId String @db.ObjectId
+  u U @relation(fields: [uId], references: [id])
+}
+model OptDefault {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  uId String? @db.ObjectId
+  u U? @relation(fields: [uId], references: [id])
+}
+model ReqCascade {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  uId String @db.ObjectId
+  u U @relation(fields: [uId], references: [id], onDelete: Cascade)
+}
+model OptSetNull {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  uId String? @db.ObjectId
+  u U? @relation(fields: [uId], references: [id], onDelete: SetNull)
+}
+model ReqNoAction {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  uId String @db.ObjectId
+  u U @relation(fields: [uId], references: [id], onDelete: NoAction)
+}
+model OptOverReq {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  uId String @db.ObjectId
+  u U? @relation(fields: [uId], references: [id])
+}
+model OptRestrict {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  uId String? @db.ObjectId
+  u U? @relation(fields: [uId], references: [id], onDelete: Restrict)
+}
+model ByEmail {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  uEmail String
+  u U @relation(fields: [uEmail], references: [email])
+}
+model BySlugRestrict {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  uSlug String
+  u U @relation(fields: [uSlug], references: [slug], onUpdate: Restrict)
+}
+model ByNickSetNull {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  uNick String?
+  u U? @relation(fields: [uNick], references: [nick], onUpdate: SetNull)
+}
+model ByCodeNoAction {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  uCode String
+  u U @relation(fields: [uCode], references: [code], onUpdate: NoAction, onDelete: NoAction)
+}
+model IgnoredField {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  uId String @db.ObjectId
+  u U @relation(fields: [uId], references: [id]) @ignore
+}
+model IgnoredModel {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  uId String @db.ObjectId
+  u U @relation(fields: [uId], references: [id])
+  @@ignore
+}
