@@ -85,8 +85,8 @@ import {
   RawDeleteManyCommand,
   RawUpdateManyCommand,
 } from '@internal/mongo-query-ast/execution';
+import type { MongoCollation } from '@internal/mongo-value';
 import { mongoshText } from '@internal/mongo-value/extended-json';
-import type { CollationOptions } from '@internal/mongo-value/mongodb-types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
@@ -2035,7 +2035,7 @@ function exactCount(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isSafeInteger(value) ? value : undefined;
 }
 
-function isCollation(value: unknown): value is CollationOptions {
+function isCollation(value: unknown): value is MongoCollation {
   return (
     typeof value === 'object' && value !== null && typeof Reflect.get(value, 'locale') === 'string'
   );
