@@ -6,6 +6,7 @@ changes:
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:
+        - '\bnew\s+(?:\w+\.)?MongoSchemaIR\b'
         - '^(?=[\s\S]*\bMongoSchemaIR\b)[\s\S]*\bfromDatabase\b'
   - id: mongo-runner-dependencies-read-database-version
     summary: |
