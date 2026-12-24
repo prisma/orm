@@ -356,13 +356,11 @@ function thrownCopyFailure(
 }
 
 /**
- * What to do before a re-run when `error` was thrown while `operation` ran and it copies with
- * `$out` or `$merge`. The move the planner prints into a collection that is not time-series can run
- * again once the first copy has ended, which it has when the server answered with the error.
+ * What to do before a re-run when an error the server did not answer with was thrown while
+ * `operation` ran, if it copies with `$out` or `$merge`.
  */
 function thrownCopyText(
   operation: AnyMongoMigrationOperation,
-  error: unknown,
   skips: boolean,
   databaseName: string,
 ): string | undefined {
@@ -370,9 +368,7 @@ function thrownCopyText(
   if (copy === undefined) return undefined;
   const { stage, collection, database, plannerMove } = copy;
   if (plannerMove) {
-    return refusedByServer(error)
-      ? undefined
-      : interruptedMergeMoveText(operation.id, collection, databaseName);
+    return interruptedMergeMoveText(operation.id, collection, databaseName);
   }
   return unrecognisedCopyText(
     operation.id,
@@ -2261,12 +2257,7 @@ export class MongoMigrationRunner {
       } else if (text === undefined) {
         const why =
           inFlight && !isStructuredError(error)
-            ? thrownCopyText(
-                stopped,
-                error,
-                runSkips(options.executionChecks),
-                this.deps.databaseName,
-              )
+            ? thrownCopyText(stopped, runSkips(options.executionChecks), this.deps.databaseName)
             : undefined;
         if (why === undefined) throw error;
         result = notOk(thrownCopyFailure(stopped, error, why));

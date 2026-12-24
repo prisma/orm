@@ -770,17 +770,6 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
     },
   );
 
-  it('passes on the error with which the server refuses such a move, since that copy has ended', async () => {
-    const copy = dataTransform('move Member to members', {
-      run: () => rawAggregate('events', [{ $match: FILTER }, { $merge: { into: 'members' } }]),
-    });
-    const harness = makeHarness();
-    const refused = new MongoServerError({ message: 'operation was interrupted', code: 11601 });
-    harness.driver.failAggregateWith(refused);
-
-    await expect(execute(harness, [copy, deletion])).rejects.toBe(refused);
-  });
-
   it('treats a write-concern error on the copy as a copy that may have finished', async () => {
     const harness = makeHarness();
     harness.driver.queueResponse([{ documents: 3 }]);
