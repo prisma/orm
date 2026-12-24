@@ -376,7 +376,7 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
       ['$pull', 'labels', (u) => [u.labels.pull('a')]],
       ['$pop', 'labels', (u) => [u.labels.pop(1)]],
     ])(
-      '%s fails on a match, as in updateFirst, and does not affect an insert',
+      '%s fails on a match, as in updateFirst, and does not affect an insert, also of a filter on null',
       async (operator, field, update) => {
         const document = { ...stored, ...nulls };
         const unchanged = { failed: true, stored: text(document) };
@@ -415,6 +415,20 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
         expect([await read(byId), await read(byKey)]).toEqual([
           text({ ...inserted, ...nulls }),
           text({ ...inserted, ...nulls }),
+        ]);
+
+        const [withValue, withoutField] = [uniqueId(), uniqueId()];
+        const values = { rating: 4, labels: ['given'] };
+        const upsertWhereNull = (id: string, given: Partial<typeof values>) =>
+          orm.docs
+            .where({ key: id })
+            .where(MongoFieldFilter.eq(field, null))
+            .upsert({ create: { ...create, ...given, id, key: id }, update });
+        await upsertWhereNull(withValue, values);
+        await upsertWhereNull(withoutField, {});
+        expect([await read(withValue), await read(withoutField)]).toEqual([
+          text({ ...inserted, rating: new Int32(4), labels: ['given'] }),
+          text({ ...inserted, [field]: null }),
         ]);
       },
     );
