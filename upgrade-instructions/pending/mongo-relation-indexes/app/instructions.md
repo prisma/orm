@@ -92,7 +92,7 @@ You can keep an `@@index([authorId])` you wrote for a relation of the same model
 
    Then apply the migration as you apply any other.
 
-   **If `prisma db migrate` is interrupted while an index is being built,** MongoDB goes on building it. Wait until the build has ended before you run `prisma db migrate` again. A second run takes the unfinished index for a finished one and signs the database, although the build can still fail. In `mongosh`, this lists the builds that are running, and an empty list means that there are none:
+   **If `prisma db migrate` is interrupted while an index is being built,** MongoDB goes on building it. Wait until the build has ended before you run `prisma db migrate` again. A second run takes the unfinished index for a finished one and signs the database, although the build can still fail. In `mongosh`, this lists the builds that are running, and an empty list means that there are none. It needs a database user with the `inprog` privilege, which the role `clusterMonitor` has and `readWrite` and `dbAdmin` do not. If it fails with "not authorized", ask the user to run it with such a user:
 
    ```js
    db.getSiblingDB('admin').aggregate([
