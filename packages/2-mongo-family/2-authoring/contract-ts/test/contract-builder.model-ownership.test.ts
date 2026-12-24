@@ -126,7 +126,7 @@ describe('a model with an owner', () => {
     const others = from === 'Post' ? [] : [model('Post', { collection: 'posts', fields: { _id } })];
     expect(errorOf(Referring, Comment, ...others)).toEqual({
       code: 'CONTRACT.RELATION_INVALID',
-      message: `Relation "${from}.comments" refers to documents of model "Comment", but "Comment" is stored inside "Post" and has no collection. Remove the relation, or store "Comment" in a collection instead of inside "Post".`,
+      message: `Relation "${from}.comments" refers to documents of model "Comment", but "Comment" is stored inside "Post" and has no collection. Remove the relation, or store "Comment" in a collection instead of inside "Post". Earlier releases used collection "Comment" for its documents, so look there before you choose a name.`,
       meta: {
         modelName: from,
         relationName: 'comments',
@@ -187,7 +187,7 @@ describe('a model without a collection', () => {
     expect(errorOf(OwnedTask, OwnedBug, Reporter)).toEqual({
       code: 'CONTRACT.RELATION_INVALID',
       message:
-        'Relation "User.bugs" refers to documents of model "Bug", but "Bug" is a variant of "Task", which is stored inside "User" and has no collection. Remove the relation, or store "Task" in a collection instead of inside "User".',
+        'Relation "User.bugs" refers to documents of model "Bug", but "Bug" is a variant of "Task", which is stored inside "User" and has no collection. Remove the relation, or store "Task" in a collection instead of inside "User". Earlier releases used collection "Task" or "Bug" for its documents, so look there before you choose a name.',
       meta: {
         modelName: 'User',
         relationName: 'bugs',
@@ -257,7 +257,7 @@ describe('a model without a collection', () => {
     ).toThrow(
       expect.objectContaining({
         message:
-          'Root "comments" names model "Comment", but "Comment" is stored inside "User" and has no collection. Remove the root, or store "Comment" in a collection instead of inside "User".',
+          'Root "comments" names model "Comment", but "Comment" is stored inside "User" and has no collection. Remove the root, or store "Comment" in a collection instead of inside "User". Earlier releases used collection "Comment" for its documents, so look there before you choose a name.',
         meta: {
           modelName: 'Comment',
           rootName: 'comments',

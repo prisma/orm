@@ -31,11 +31,7 @@ function withoutCollectionWording(
   const inside = owner === undefined ? '' : `is stored inside "${owner}" and `;
   const instead = owner === undefined ? '' : ` instead of inside "${owner}"`;
   const usedNames = baseModel === undefined ? `"${model}"` : `"${baseModel}" or "${model}"`;
-  const stored =
-    owner === undefined
-      ? ` Earlier releases used collection ${usedNames} for its documents, so look there before you choose a name.`
-      : '';
-  return `but "${model}" ${variant}${inside}has no collection. Remove the ${what}, or store "${baseModel ?? model}" in a collection${instead}.${stored}`;
+  return `but "${model}" ${variant}${inside}has no collection. Remove the ${what}, or store "${baseModel ?? model}" in a collection${instead}. Earlier releases used collection ${usedNames} for its documents, so look there before you choose a name.`;
 }
 
 /** The error `defineContract` throws for a model, or a relation to one, that is not stored in one place. */

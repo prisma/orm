@@ -175,7 +175,7 @@ A model can be simultaneously:
 
 These are independent properties. This composability is why we rejected labeled strategies — they create a false choice between roles that are actually orthogonal.
 
-> **Note:** the contract can express all three, but the MongoDB contract builder refuses a variant with an owner, because a variant is stored with its base. It also refuses a relation that embeds a base or a variant, and a variant that embeds a model, because the MongoDB ORM does not read and write them. See [Embedded documents](../subsystems/10.%20MongoDB%20Family.md#embedded-documents).
+> **Note:** the contract can express all three, but MongoDB narrows this. Its contract builder refuses a variant with an owner, because a variant is stored in its base's collection and a model is stored in one place only. It also refuses a relation that embeds a base or a variant, and a variant that embeds a model, because the MongoDB ORM does not read and write them. See [Embedded documents](../subsystems/10.%20MongoDB%20Family.md#embedded-documents).
 
 ### Value objects use the same mechanism
 
