@@ -508,9 +508,22 @@ model Bug {
 
 Verify the polymorphism syntax against the interpreter tests if in doubt: `packages/2-sql-family/2-authoring/contract-psl/test/interpreter.polymorphism.test.ts`.
 
-Mongo PSL takes the same `@@discriminator(field)` / `@@base(Base, "value")` attributes (the Mongo interpreter implements both; `examples/mongo-demo/src/contract.prisma` declares `Post` with `@@discriminator(kind)` and `Article` / `Tutorial` variants via `@@base(Post, "article")`). Variants share the base's collection — there is no `@@map` on a Mongo variant, since there is no second table to join. The Mongo TS builder's `discriminator` option on the model is the programmatic equivalent. An index on a Mongo variant is limited to the variant's documents without a condition from you.
+Mongo PSL takes the same `@@discriminator(field)` / `@@base(Base, "value")` attributes (the Mongo interpreter implements both; `examples/mongo-demo/src/contract.prisma` declares `Post` with `@@discriminator(kind)` and `Article` / `Tutorial` variants via `@@base(Post, "article")`). Variants share the base's collection — there is no `@@map` on a Mongo variant, since there is no second table to join. The Mongo TS builder's `discriminator` option on the model is the programmatic equivalent. Prisma limits an index you write on a Mongo variant to that variant's documents; you write no condition. The index of a relation is in the next section.
 
 To read and write variants, see *Workflow — Polymorphic models* in `references/queries-postgres.md`, or *Polymorphic roots* in `references/queries-mongo.md`.
+
+## MongoDB — the index of a relation
+
+On MongoDB, a relation written with `fields:` (`rel.belongsTo` in TypeScript) gets an index on those fields, named like `authorId_1`, so that `include` from the other side does not read the whole collection. The contract and the migration show it. Don't write `@@index([authorId])` for the relation yourself.
+
+- **An index of yours serves the relation** when it begins with the relation's fields in the same order and all its keys are ascending or descending, for example `@@index([authorId, sort(createdAt, Desc)])` or `@@unique([authorId])`. So does `@@index([authorId], type: "hashed")`. The relation then gets no index of its own. An index that is sparse, or that you give a filter or a collation, does not serve it.
+- **To leave the index out**, write `index: false`: `@relation(fields: [authorId], references: [id], index: false)`, or `rel.belongsTo(User, { from: 'authorId', to: User.ref('id'), index: false })`. Do this only when nothing reads the relation from the other side, or when a collection must keep the indexes it has. Unlike on SQL, `index:` takes no index name.
+- **"implies the index `authorId_1` … has that name and does not serve the relation"** means that an index of yours has the default name, such as `@@index([authorId], sparse: true)`. Name yours, with `map: "author_sparse"` (the index option `name` in TypeScript), and keep both. A migration then drops your index and creates it under the new name. To leave the database as it is, write `index: false` on the relation instead.
+- **On a variant**, an `@@index` you write serves only that variant's relation. The index a relation gets covers the whole collection, and variants with a relation on the same field share it. So when two variants have a relation on `ownerId` and one of them writes `@@index([ownerId])`, the schema is refused with the message above: remove that index, or name it.
+- **A collection with another control policy** (`controlPolicy` in a TypeScript contract; see *Workflow — `@@control`* below for what the policies mean):
+  - `external`, `observed`: a relation gets no index unless it says `index: true`.
+  - `tolerated`: it gets one, and `contract emit` warns, because Prisma creates it only together with the collection. If the collection exists without the index, write `index: false`. If it has the index, or does not exist yet, write `index: true`.
+- **A Prisma 6 schema** read with `prisma6Schema` gets no index. `contract emit` lists each relation without one in a warning, with the `@@index` line to add to the Prisma 6 schema. Add it, run Prisma 6's `db push`, then `prisma contract emit` and `prisma db sign`.
 
 ## Workflow — Value objects (composite types)
 
