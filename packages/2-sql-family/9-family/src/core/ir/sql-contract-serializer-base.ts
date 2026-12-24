@@ -19,11 +19,11 @@ import {
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import {
   isMaterializedSqlNamespace,
-  type SqlTableOrViewModelStorage,
   type SqlNamespaceInput,
   SqlStorage,
   type SqlStorageInput,
   type SqlStorageTypeEntry,
+  type SqlTableOrViewModelStorage,
 } from '@internal/sql-contract/types';
 import {
   createSqlContractSchema,

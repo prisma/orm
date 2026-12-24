@@ -57,7 +57,10 @@ function tablesAndViewsOf(
       columns: view.columns,
     })),
   );
-  return [...tablesOf(storage).map(({ path, table }) => ({ path, columns: table.columns })), ...views];
+  return [
+    ...tablesOf(storage).map(({ path, table }) => ({ path, columns: table.columns })),
+    ...views,
+  ];
 }
 
 function dataTypeProblems(

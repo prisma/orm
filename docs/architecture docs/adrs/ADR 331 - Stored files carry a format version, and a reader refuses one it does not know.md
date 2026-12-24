@@ -341,7 +341,7 @@ A feature that adds content:
 2. adds the content to the table under rule 4;
 3. tests that a contract with the content is written in the new version, and that the nearest content the earlier version already allowed is still written and read in the earlier version.
 
-An entry gets the namespaces of the contract's `storage` as plain JSON, never as class instances: on writing in the normal form the file will have, and on reading as the file has them. A feature whose content is only somewhere else, such as in `storage.types` or `domain`, adds that part to `SqlContractJson`, in the same file, and to what `serializeContract` passes.
+An entry gets the namespaces of the contract's `storage` and the models of its `domain` as plain JSON, never as class instances: on writing in the normal form the file will have, and on reading as the file has them. A feature whose content is only somewhere else, such as in `storage.types`, adds that part to `SqlContractJson`, in the same file, and to what `serializeContract` passes.
 
 **When the version's content is already fixed,** the entry gets the number of the next version. The type of that number accepts only the versions the SQL family writes. So if no feature has added the next version yet, this one also:
 

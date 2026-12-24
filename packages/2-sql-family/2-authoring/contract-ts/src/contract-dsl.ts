@@ -2596,7 +2596,9 @@ function belongsTo<
 >(
   toModel: ToModel,
   options: { readonly from: FromField; readonly to: ToField; readonly optional?: Optional },
-): RelationBuilder<BelongsToRelation<ToModel, FromField, ToField, undefined, '<self>', NoInfer<Optional>>>;
+): RelationBuilder<
+  BelongsToRelation<ToModel, FromField, ToField, undefined, '<self>', NoInfer<Optional>>
+>;
 function belongsTo(
   toModel: string | AnyNamedModelToken | LazyNamedModelToken,
   options: {
