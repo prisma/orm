@@ -3,3 +3,21 @@
 Evidence for [the spec](../spec.md), run on 2026-12-24 against MongoDB 8. `main.prisma` is pushed and used by `run.js`; `output.txt` is the result. The schemas in `validate-only/` were run through `prisma validate`; the results are in `validate-output.txt`, and those of the two `unsup*` schemas in `output.txt`.
 
 To run it, start a one-member replica set in a container and run `go.sh` in a Node 24 container that shares its network, with this folder mounted at `/in`.
+
+## How common each construct is
+
+`count-refusals.py` scans a folder of schemas as text. It ran on 180 schemas with `provider = "mongodb"`, from the first 200 results of a GitHub code search for that text in `schema.prisma`, duplicates removed. They are mostly small applications (median 4 models, 6 schemas with 10 or more), so read the shares as a rough guide.
+
+| Construct | Schemas |
+| --- | --- |
+| Literal default | 81 (45%) |
+| `onDelete` or `onUpdate` on a relation to another model | 66 (36%) |
+| Id that is not an ObjectId | 28 (15%) |
+| `uuid()`, `cuid()` or similar default | 19 (10%) |
+| Many-to-many by id lists | 11 (6%) |
+| Optional `now()` or `@updatedAt` | 10 (5%) |
+| Default in a composite type | 3 (1%) |
+| One-to-many self-relation | 1 |
+| Index inside a composite type, `Unsupported`, `@map` in a composite type, `@db.Timestamp` | 0 |
+
+Refused today: 128. Refused with the translations in the spec: 116. If literal defaults were read too: 69.
