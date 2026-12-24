@@ -71,25 +71,19 @@ type Models = {
   readonly UnfilledVariant: VariantModel<'unfilled_bases', 'UnfilledBase'>;
   readonly GeneratedBase: BaseModel<'mongo/date@1', 'generated_bases', 'GeneratedVariant'>;
   readonly GeneratedVariant: VariantModel<'generated_bases', 'GeneratedBase'>;
-  readonly OwnIdBase: {
-    readonly fields: { readonly kind: Field<'mongo/string@1'> };
-    readonly relations: Record<string, never>;
-    readonly storage: {
-      readonly collection: 'own_ids';
-      readonly fields: { readonly kind: StoredAs<'kind'> };
-    };
-    readonly discriminator: { readonly field: 'kind' };
+  readonly RestatedBase: Omit<
+    BaseModel<'mongo/date@1', 'restated_bases', 'RestatedVariant'>,
+    'variants'
+  > & {
     readonly variants: {
-      readonly filled: ModelRef<'OwnFilledId'>;
-      readonly unfilled: ModelRef<'OwnUnfilledId'>;
+      readonly restated: ModelRef<'RestatedVariant'>;
+      readonly plain: ModelRef<'PlainVariant'>;
     };
   };
-  readonly OwnFilledId: IdModel<'mongo/objectId@1', 'own_ids'> & {
-    readonly base: ModelRef<'OwnIdBase'>;
+  readonly RestatedVariant: IdModel<'mongo/date@1', 'restated_bases'> & {
+    readonly base: ModelRef<'RestatedBase'>;
   };
-  readonly OwnUnfilledId: IdModel<'mongo/int32@1', 'own_ids'> & {
-    readonly base: ModelRef<'OwnIdBase'>;
-  };
+  readonly PlainVariant: VariantModel<'restated_bases', 'RestatedBase'>;
 };
 
 type FieldTypes<Side extends 'input' | 'output'> = {
@@ -173,13 +167,15 @@ test('the same holds for a variant, whose id has the input type of its codec', (
   }>();
 });
 
-test('the same holds for an id the variant declares', () => {
-  expectTypeOf<Flat<VariantCreateInput<Contract, 'OwnIdBase', 'filled'>>>().toEqualTypeOf<{
+test('a variant that restates the id of its base takes the id of the base', () => {
+  expectTypeOf<Flat<VariantCreateInput<Contract, 'RestatedBase', 'restated'>>>().toEqualTypeOf<{
     label: string;
-    id?: string;
+    id: Date | string;
   }>();
-  expectTypeOf<Flat<VariantCreateInput<Contract, 'OwnIdBase', 'unfilled'>>>().toEqualTypeOf<{
-    label: string;
-    id: number;
-  }>();
+});
+
+test('a union of variants requires the id of their base', () => {
+  type Input = VariantCreateInput<Contract, 'RestatedBase', 'restated' | 'plain'>;
+  expectTypeOf<Input['id']>().toEqualTypeOf<Date | string>();
+  expectTypeOf<Record<never, never>>().not.toExtend<Pick<Input, 'id'>>();
 });

@@ -129,6 +129,8 @@ describe('the document id of a MongoDB create', {
       // @ts-expect-error id is required
       await expect(circles.create({ radius: 2 })).rejects.toMatchObject({
         code: 'ORM.FIELD_REQUIRED',
+        message:
+          'create() on variant "Circle" of model "Shape" has no value for the document id "id"',
         meta: { method: 'create', model: 'Shape', field: 'id', variant: 'circle' },
       });
       expect(await circles.create({ id: 1, radius: 2 })).toEqual({
@@ -186,6 +188,15 @@ describe('the document id of a MongoDB create', {
           MongoAndExpr.of([MongoFieldFilter.eq('id', y2k)]),
         ]),
       ],
+      ['a list of one id', MongoFieldFilter.in('id', [y2k])],
+      ['an or with one branch', MongoOrExpr.of([MongoFieldFilter.eq('id', y2k)])],
+      [
+        'one id nested in an and and an or',
+        MongoAndExpr.of([
+          MongoFieldFilter.eq('label', 'a'),
+          MongoOrExpr.of([MongoFieldFilter.in('id', [y2k])]),
+        ]),
+      ],
     ])('is the one %s in the filter of an upsert names', async (_form, filter) => {
       const upsert = () =>
         orm()
@@ -197,21 +208,28 @@ describe('the document id of a MongoDB create', {
       expect(await stored('dated')).toEqual([{ _id: y2k, label: 'a', updatedAt: y3k }]);
     });
 
-    it('is the one the filter names when create sets a field that has an update default', async () => {
-      const upsert = () =>
-        orm()
-          .dated.where({ id: y2k })
-          .upsert({ create: { label: 'a', updatedAt: y3k }, update: { label: 'b' } });
+    it.each([
+      ['an equality', MongoFieldFilter.eq('id', y2k)],
+      ['a list of one id', MongoFieldFilter.in('id', [y2k])],
+      ['an or with one branch', MongoOrExpr.of([MongoFieldFilter.eq('id', y2k)])],
+    ])(
+      'is the one %s names when create sets a field that has an update default',
+      async (_form, filter) => {
+        const upsert = () =>
+          orm()
+            .dated.where(filter)
+            .upsert({ create: { label: 'a', updatedAt: y3k }, update: { label: 'b' } });
 
-      expect(await upsert()).toEqual({ id: y2k, label: 'b', updatedAt: y3k });
-      const updated = await upsert();
-      expect(updated.id).toEqual(y2k);
-      expect(updated.updatedAt.getTime()).toBeLessThan(y3k.getTime());
-    });
+        expect(await upsert()).toEqual({ id: y2k, label: 'b', updatedAt: y3k });
+        const updated = await upsert();
+        expect(updated.id).toEqual(y2k);
+        expect(updated.updatedAt.getTime()).toBeLessThan(y3k.getTime());
+      },
+    );
 
     it.each([
       ['a range', MongoFieldFilter.gt('id', y3k)],
-      ['a list of ids', MongoFieldFilter.in('id', [y2k, y3k])],
+      ['a list of several ids', MongoFieldFilter.in('id', [y2k, y3k])],
       [
         'a branch of an or',
         MongoOrExpr.of([MongoFieldFilter.eq('id', y2k), MongoFieldFilter.eq('label', 'none')]),

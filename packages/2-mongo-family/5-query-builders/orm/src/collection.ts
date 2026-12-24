@@ -1207,7 +1207,9 @@ export class MongoCollectionImpl<
   }
 
   #documentIdField(): { readonly name: string; readonly field: ContractField } | undefined {
-    const model = this.#modelWithVariantFields();
+    const model = mongoModelsOf(this.#contract.domain, defaultMongoDomainNamespaceId)[
+      this.#modelName
+    ];
     return model === undefined ? undefined : ownDocumentIdFieldOf(model);
   }
 
@@ -1219,9 +1221,14 @@ export class MongoCollectionImpl<
     if (Object.hasOwn(document, DOCUMENT_ID)) return document;
     const id = this.#documentIdField();
     if (id === undefined || mongoFillsDocumentId(id.field)) return document;
+    const variantModel = this.#variantModelName();
+    const subject =
+      variantModel === undefined
+        ? `model "${this.#modelName}"`
+        : `variant "${variantModel}" of model "${this.#modelName}"`;
     throw ormError(
       'ORM.FIELD_REQUIRED',
-      `${method}() on model "${this.#modelName}" has no value for "${id.name}", the document id`,
+      `${method}() on ${subject} has no value for the document id "${id.name}"`,
       {
         why: `"${id.name}" is stored as _id. MongoDB fills a missing _id with an ObjectId, and "${id.name}" is not an ObjectId.`,
         fix:

@@ -3,12 +3,12 @@ import type {
   AnyMongoTypeMaps,
   ExtractMongoCodecTypes,
   InferModelRow,
+  MONGO_OBJECTID_CODEC_ID,
   MongoContract,
   MongoContractWithTypeMaps,
   MongoModelsMap,
   MongoUnboundFieldInputTypes,
   MongoUnboundFieldOutputTypes,
-  OBJECT_ID_CODEC_ID,
   OwnFieldStoredAs,
 } from '@internal/mongo-contract';
 import type { MongoPreparedParamRef } from '@internal/mongo-value';
@@ -384,7 +384,7 @@ type DocumentIdFieldMongoFills<
     TContract,
     ModelName
   >]: MongoModelsMap<TContract>[ModelName]['fields'][K] extends {
-    readonly type: { readonly kind: 'scalar'; readonly codecId: typeof OBJECT_ID_CODEC_ID };
+    readonly type: { readonly kind: 'scalar'; readonly codecId: typeof MONGO_OBJECTID_CODEC_ID };
   }
     ? K
     : never;
@@ -442,28 +442,6 @@ type DocumentIdInput<
   DocumentIdField<TContract, ModelName> & keyof CreateInput<TContract, ModelName>
 >;
 
-type VariantDocumentIdField<
-  TContract extends MongoContract,
-  ModelName extends string & keyof MongoModelsMap<TContract>,
-  VariantValue extends string,
-> = VariantValue extends string
-  ? VariantModelName<TContract, ModelName, VariantValue> extends infer VK extends string &
-      keyof MongoModelsMap<TContract>
-    ? DocumentIdField<TContract, VK>
-    : never
-  : never;
-
-type VariantDocumentIdInput<
-  TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>,
-  ModelName extends string & keyof MongoModelsMap<TContract>,
-  VariantValue extends string,
-> = [VariantDocumentIdField<TContract, ModelName, VariantValue>] extends [never]
-  ? unknown
-  : VariantModelName<TContract, ModelName, VariantValue> extends infer VK extends string &
-        keyof MongoModelsMap<TContract>
-    ? DocumentIdInput<TContract, VK>
-    : unknown;
-
 type DiscriminatorField<
   TContract extends MongoContract,
   ModelName extends string & keyof MongoModelsMap<TContract>,
@@ -484,13 +462,11 @@ export type VariantCreateInput<
 > = Omit<
   VariantModelRow<TContract, ModelName, VariantValue>,
   | DocumentIdField<TContract, ModelName>
-  | VariantDocumentIdField<TContract, ModelName, VariantValue>
   | OptionalOnCreate<TContract, ModelName>
   | VariantNullableFields<TContract, ModelName, VariantValue>
   | DiscriminatorField<TContract, ModelName>
 > &
   DocumentIdInput<TContract, ModelName> &
-  VariantDocumentIdInput<TContract, ModelName, VariantValue> &
   Partial<
     Pick<
       VariantModelRow<TContract, ModelName, VariantValue>,
@@ -498,8 +474,7 @@ export type VariantCreateInput<
         | GeneratedOnCreateFields<TContract, ModelName>
         | NullableFields<TContract, ModelName>
         | VariantNullableFields<TContract, ModelName, VariantValue>,
-        | DocumentIdField<TContract, ModelName>
-        | VariantDocumentIdField<TContract, ModelName, VariantValue>
+        DocumentIdField<TContract, ModelName>
       > &
         keyof VariantModelRow<TContract, ModelName, VariantValue>
     >
