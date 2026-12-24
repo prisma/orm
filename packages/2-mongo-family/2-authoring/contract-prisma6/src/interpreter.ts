@@ -216,6 +216,7 @@ export function interpretPrisma6Documents(
   const compositeTypes: Located<CompositeTypeSymbol>[] = [];
   const models: Located<ModelSymbol>[] = [];
   const ignoredModels = new Set<string>();
+  const allModels: Located<ModelSymbol>[] = [];
   const declaredNames = new Map<string, string>();
   const claimName = (kind: string, name: string, sourceId: string, span: PslSpan): boolean => {
     const previous = declaredNames.get(name);
@@ -328,6 +329,7 @@ export function interpretPrisma6Documents(
     }
     for (const symbol of Object.values(symbolTable.defaultNamespace.models)) {
       if (!claimName('model', symbol.name, sourceId, symbol.span)) continue;
+      allModels.push({ symbol, sourceId, sources });
       if (symbol.attributes.some((attribute) => attribute.name === 'ignore')) {
         ignoredModels.add(symbol.name);
       } else {
@@ -385,12 +387,11 @@ export function interpretPrisma6Documents(
   const foreignKeys: MongoForeignKeyRelation[] = [];
   const invalidFkPairings: InvalidFkPairing[] = [];
   const backRelations: MongoBackRelationCandidate[] = [];
-  const relationActions: RelationActions[] = [];
   for (const build of builds.values()) {
     readRelationFields(
       build,
       builds,
-      { foreignKeys, invalidFkPairings, backRelations, relationActions },
+      { foreignKeys, invalidFkPairings, backRelations },
       diagnostics,
       input.defaultNamespaceId,
     );
@@ -475,7 +476,7 @@ export function interpretPrisma6Documents(
   if (!built.ok || diagnostics.length > 0) {
     return notOk({ summary: SUMMARY, diagnostics: inSourceOrder(diagnostics, input.documents) });
   }
-  const notApplied = referentialActionsNotApplied(relationActions);
+  const notApplied = referentialActionsNotApplied(readRelationActions(allModels, builds));
   if (notApplied !== undefined) input.reportWarning?.(notApplied);
   return ok(built.value.contract);
 }
@@ -1438,7 +1439,6 @@ function readRelationFields(
     readonly foreignKeys: MongoForeignKeyRelation[];
     readonly invalidFkPairings: InvalidFkPairing[];
     readonly backRelations: MongoBackRelationCandidate[];
-    readonly relationActions: RelationActions[];
   },
   diagnostics: Diagnostics,
   namespaceId: string,
@@ -1580,18 +1580,39 @@ function readRelationFields(
       localFields: localNames,
       targetFields: targetNames,
     });
-    out.relationActions.push({
-      relationField: `${symbol.name}.${field.name}`,
-      actions: actionsInEffect({
-        onDelete: args?.onDelete,
-        onUpdate: args?.onUpdate,
-        keyIsOptional: nullability.nullable,
-        refersToDocumentId: targetFields.every((name) => name === '_id'),
-      }),
-      sourceId,
-      span: field.span,
-    });
   }
+}
+
+/** What the Prisma 6 client does for each relation to a model of the contract. It also acts for a relation field or model marked `@ignore`, which the contract leaves out. */
+function readRelationActions(
+  models: readonly Located<ModelSymbol>[],
+  builds: ReadonlyMap<string, ModelBuild>,
+): RelationActions[] {
+  const relations: RelationActions[] = [];
+  for (const { symbol, sourceId } of models) {
+    for (const field of Object.values(symbol.fields)) {
+      const target = builds.get(field.typeName);
+      const relation = field.attributes.find((attribute) => attribute.name === 'relation');
+      if (target === undefined || relation === undefined) continue;
+      const relationField = `${symbol.name}.${field.name}`;
+      const args = readRelationArguments(relation, relationField, sourceId, []);
+      if (args?.fields === undefined || args.references === undefined) continue;
+      relations.push({
+        relationField,
+        actions: actionsInEffect({
+          onDelete: args.onDelete,
+          onUpdate: args.onUpdate,
+          keyIsOptional: args.fields.some((name) => symbol.fields[name]?.optional === true),
+          refersToDocumentId: args.references.every(
+            (name) => (target.storedNames.get(name) ?? '_id') === '_id',
+          ),
+        }),
+        sourceId,
+        span: field.span,
+      });
+    }
+  }
+  return relations;
 }
 
 /**

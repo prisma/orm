@@ -218,7 +218,7 @@ await db.orm.users.where({ id }).deleteFirst();
 await db.orm.comments.where({ authorId: id }).updateAndCount({ authorId: null });
 await db.orm.users.where({ id }).deleteFirst();
 
-// onDelete: Restrict — stop when a related document exists.
+// onDelete: Restrict or NoAction (Prisma 6 treats them alike on MongoDB) — stop when a related document exists.
 if ((await db.orm.invoices.where({ userId: id }).first()) !== null) {
   throw new Error('This user still has invoices');
 }

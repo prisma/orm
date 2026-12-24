@@ -26,7 +26,7 @@ export interface RelationActions {
 }
 
 /**
- * What the Prisma 6 client does for a relation. It applies `onDelete: Restrict` when nothing is written and every key field is required, `SetNull` when one is optional, and `onUpdate: Cascade`. MongoDB never changes an `_id`, so a relation that refers to one has no `onUpdate`.
+ * What the Prisma 6 client does for a relation. It applies `onDelete: Restrict` when nothing is written and every key field is required, `SetNull` when one is optional, and `onUpdate: Cascade`. On MongoDB it refuses under `NoAction` as it does under `Restrict`. MongoDB never changes an `_id`, so a relation that refers to one has no `onUpdate`.
  */
 export function actionsInEffect(relation: {
   readonly onDelete: ReferentialAction | undefined;
@@ -56,7 +56,6 @@ export function referentialActionsNotApplied(
   for (const written of [true, false]) {
     for (const event of ['onDelete', 'onUpdate'] as const) {
       for (const action of REFERENTIAL_ACTIONS) {
-        if (action === 'NoAction') continue;
         const listed = relations.filter(({ actions }) =>
           actions.some(
             (inEffect) =>
@@ -78,7 +77,7 @@ export function referentialActionsNotApplied(
     ...prisma6Diagnostic(
       'PSL.PRISMA6_MONGO_REFERENTIAL_ACTIONS_NOT_APPLIED',
       [
-        'MongoDB has no foreign keys, so the Prisma 6 client carries out onDelete and onUpdate itself. Prisma 8 does not. A delete or key change that Prisma 6 would refuse (Restrict) succeeds, and Cascade and SetNull change no related documents, so documents can be left pointing at a document that is gone. Before you delete a document or change its key through Prisma 8, check or change the related documents in your own code. That still misses a document another client adds at the same time. Relations:',
+        'MongoDB has no foreign keys, so the Prisma 6 client carries out onDelete and onUpdate itself. Prisma 8 does not. A delete or key change that Prisma 6 would refuse (Restrict, and on MongoDB also NoAction) succeeds, and Cascade and SetNull change no related documents, so documents can be left pointing at a document that is gone. Before you delete a document or change its key through Prisma 8, check or change the related documents in your own code. That still misses a document another client adds at the same time. Relations:',
         ...lines,
       ].join('\n'),
       first.sourceId,

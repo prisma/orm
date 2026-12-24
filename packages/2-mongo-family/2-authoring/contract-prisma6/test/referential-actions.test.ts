@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { fixturesDir, loadPrisma6Schema, loadPrisma6SchemaText } from './support';
 
 const intro =
-  'MongoDB has no foreign keys, so the Prisma 6 client carries out onDelete and onUpdate itself. Prisma 8 does not. A delete or key change that Prisma 6 would refuse (Restrict) succeeds, and Cascade and SetNull change no related documents, so documents can be left pointing at a document that is gone. Before you delete a document or change its key through Prisma 8, check or change the related documents in your own code. That still misses a document another client adds at the same time. Relations:';
+  'MongoDB has no foreign keys, so the Prisma 6 client carries out onDelete and onUpdate itself. Prisma 8 does not. A delete or key change that Prisma 6 would refuse (Restrict, and on MongoDB also NoAction) succeeds, and Cascade and SetNull change no related documents, so documents can be left pointing at a document that is gone. Before you delete a document or change its key through Prisma 8, check or change the related documents in your own code. That still misses a document another client adds at the same time. Relations:';
 
 function relationsListed(warnings: readonly ContractSourceDiagnostic[]): string[] {
   return warnings.flatMap(({ message }) => message.split('\n').slice(1));
@@ -59,6 +59,7 @@ describe('referential actions of a Prisma 6 schema', () => {
           '  onDelete: Cascade: Post.author, Mention.user',
           '  onDelete: SetNull: Comment.author',
           '  onDelete: Restrict: Profile.user',
+          '  onDelete: NoAction: Draft.user',
           '  onUpdate: Restrict: Login.user',
           '  onDelete: SetNull (the Prisma 6 default): Reaction.user',
           '  onDelete: Restrict (the Prisma 6 default): Like.user, Login.user',
@@ -70,9 +71,17 @@ describe('referential actions of a Prisma 6 schema', () => {
     ]);
   });
 
-  it('leave out a relation for which Prisma 6 does nothing', async () => {
+  it('include NoAction, for which Prisma 6 refuses the delete on MongoDB', async () => {
     expect(relationsListed(await warningsOfFixture('self-relations'))).toEqual([
       '  onDelete: Restrict: Page.previous',
+      '  onDelete: NoAction: Employee.boss',
+    ]);
+  });
+
+  it('include a relation field and a model that are ignored', async () => {
+    expect(relationsListed(await warningsOfFixture('ignored-relations'))).toEqual([
+      '  onDelete: Cascade: Audit.post',
+      '  onDelete: SetNull (the Prisma 6 default): Note.post',
     ]);
   });
 

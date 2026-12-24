@@ -307,6 +307,7 @@ withTempDir(({ createTempDir }) => {
       const relations = [
         'Relations:',
         '  onDelete: Cascade: Post.author',
+        '  onDelete: NoAction: User.boss',
         '  onDelete: SetNull (the Prisma 6 default): Comment.author',
         '  onDelete: Restrict (the Prisma 6 default): Comment.post',
       ].join('\n');

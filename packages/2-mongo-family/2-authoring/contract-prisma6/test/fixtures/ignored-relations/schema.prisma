@@ -1,0 +1,24 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model Post {
+  id     String  @id @default(auto()) @map("_id") @db.ObjectId
+  audits Audit[] @ignore
+  notes  Note[]
+}
+
+model Note {
+  id     String  @id @default(auto()) @map("_id") @db.ObjectId
+  postId String? @db.ObjectId
+  post   Post?   @relation(fields: [postId], references: [id]) @ignore
+}
+
+model Audit {
+  id     String @id @default(auto()) @map("_id") @db.ObjectId
+  postId String @db.ObjectId
+  post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@ignore
+}

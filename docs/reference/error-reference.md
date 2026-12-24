@@ -1113,11 +1113,11 @@ The message lists the relation fields by action. The actions the schema writes c
 | `onUpdate: Cascade` | Writes the new value into the keys that hold the old one | Update those keys together with the document |
 | `onUpdate: SetNull` | Sets the keys that hold the old value to `null` | Set them to `null` together with the update |
 | `onUpdate: Restrict` | Refuses to change the value while a document refers to it | Look for such a document first, and don't change the value if there is one |
-| `NoAction` | Nothing | Nothing. It is not listed |
+| `onDelete: NoAction`, `onUpdate: NoAction` | On MongoDB, the same as `Restrict`: refuses while a document refers to it | The same as for `Restrict` |
 
 Each step is a write of its own, so a failure between two of them leaves the work half done. A MongoDB transaction keeps them together, but the Prisma 8 client for MongoDB cannot start one yet. With or without a transaction, a document that another client adds at the same moment can still be left pointing at a document that is gone.
 
-A relation that refers to the field stored as `_id` is never listed with an `onUpdate`, because MongoDB never changes an `_id`. A many-to-many relation is not listed, because Prisma 6 allows no action on one. A schema with nothing to list gives no warning.
+If you wrote an `onUpdate` on a relation that refers to the field stored as `_id`, it is not listed, because it never does anything: MongoDB cannot change an `_id`, and the Prisma 6 client has no way to ask for it. A many-to-many relation is not listed, because Prisma 6 allows no action on one. A relation field or model marked `@ignore` is listed, because Prisma 6 acts for it too; the contract leaves it out, so change its documents with a raw command. A schema without relations gives no warning.
 
 Reported once, at the first relation field it lists, by the Prisma 6 MongoDB contract source (`prisma6Schema`), and only when the schema is read without errors. In a successful result's `diagnostics` it has severity `warn`. `summary` is `<file>:<line>:<column> <message>`, with one line of the message for each action, `where` carries `path` and `line`, and `meta` carries the source's `span`.
 

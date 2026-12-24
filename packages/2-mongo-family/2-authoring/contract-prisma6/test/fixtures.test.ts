@@ -19,6 +19,7 @@ const CASES: readonly string[] = [
   'ignore',
   'ignored-field-referenced',
   'ignored-id',
+  'ignored-relations',
   'index-already-exists',
   'index-argument-unsupported',
   'index-name-duplicate',

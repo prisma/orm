@@ -6,6 +6,8 @@ To run it, start a one-member replica set in a container and run `go.sh` in a No
 
 `refusals/` holds the evidence for the reader's messages, run the same way with its own `go.sh`. `validate.js` runs `prisma validate` on one small schema per claim, and `run.js` stores and reads documents with an id of each type, an ignored id, optional generated fields and `Unsupported` fields. `refusals/output.txt` is the result, and the documents of the integration test (`test/integration/test/mongo/prisma6-source/ids`) come from it.
 
+`referential-actions/` holds the evidence for the warning about `onDelete` and `onUpdate`, run the same way. The Prisma 6 client refuses a delete or key change under `NoAction` as it does under `Restrict` (P2014), on required and optional keys and on self-relations. It also performs the actions of relation fields and models marked `@ignore`.
+
 ## How common each construct is
 
 `count-refusals.py` scans a folder of schemas as text. It ran on 180 schemas with `provider = "mongodb"`, from the first 200 results of a GitHub code search for that text in `schema.prisma`, duplicates removed. They are mostly small applications (median 4 models, 6 schemas with 10 or more), so read the shares as a rough guide.
