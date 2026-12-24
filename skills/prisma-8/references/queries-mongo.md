@@ -391,7 +391,7 @@ const rows = await db.query(withAuthor);
 
 **Two models in one collection.** `from(...)` refuses a collection that stores several root models, in `db.mql.from(...)` and inside `lookup(...)`, because nothing in its documents tells the models apart. The compiler error names them: `CollectionStoresSeveralModels<"Cat" | "Dog">`. Query each model through `db.orm`, build the command with `db.raw`, or add the `$lookup` as a stage with `.pipe(stage)`. Variants of one base model are not several root models: `from(...)` takes their collection and gives the base model's fields.
 
-**Ids are `ObjectId`s here.** In `db.mql` and `db.raw`, an id given as text, also one a row returned, matches nothing and gives no error. Filter by id through the ORM, which converts it; otherwise use a prepared statement with the codec `mongo/objectId@1` for `db.mql`, or `new ObjectId(id)` from `@prisma/orm-mongo/bson` in `db.raw`.
+**Fields of type `ObjectId`.** In `db.mql` and `db.raw`, a value for one given as text, also an id a row returned, matches nothing and gives no error. Filter by it through the ORM, which converts it; otherwise use a prepared statement with the codec `mongo/objectId@1` for `db.mql`, or `new ObjectId(id)` from `@prisma/orm-mongo/bson` in `db.raw`.
 
 **Filters — `.match(...)`.** Callback form: `.match((f) => f.status.eq('active'))`. Filters AND-compose across chained `.match(...)` calls. Field accessors support property access (`f.email`), callable dot paths (`f('address.city').eq('NYC')`), and `f.rawPath('path')` for migration/backfill paths outside the current contract.
 
