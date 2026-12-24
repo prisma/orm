@@ -10,10 +10,12 @@ import {
   AggregateCommand,
   MongoAddFieldsStage,
   MongoAggFieldRef,
+  MongoAggLiteral,
   MongoBucketStage,
   MongoGeoNearStage,
   MongoMatchStage,
   type MongoPipelineStage,
+  MongoProjectStage,
   RawFindOneAndUpdateCommand,
   RawInsertManyCommand,
   RawInsertOneCommand,
@@ -445,6 +447,24 @@ describe('encodeBsonValues', () => {
       );
     },
   );
+
+  it('keeps a key named __proto__ of a stage it converts a literal in', () => {
+    const projection = Object.fromEntries([
+      ['__proto__', MongoAggLiteral.of(new Long(5) as never)],
+    ]);
+    const source = () => ({
+      collection,
+      command: new AggregateCommand(collection, [new MongoProjectStage(projection)]),
+      meta: rawMeta,
+    });
+    const operation = dataTransform('t', {
+      check: { source },
+      run: () => rawUpdateMany(collection, {}, {}),
+    });
+    expect(JSON.stringify(operation.precheck)).toContain(
+      '"projection":{"__proto__":{"kind":"literal","value":{"$numberLong":"5"}}}',
+    );
+  });
 
   it('refuses a BSON value in a typed update, and names the raw command to use', () => {
     const command = new UpdateManyCommand(

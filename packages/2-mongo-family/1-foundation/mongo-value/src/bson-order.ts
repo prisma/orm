@@ -31,7 +31,10 @@ function sortKeyOf(
   if (typeof value === 'boolean') return { type: 'boolean', key: [Number(value)] };
   if (typeof value === 'string') return { type: 'string', key: new TextEncoder().encode(value) };
   if (typeof value !== 'object') return undefined;
-  if (value instanceof Date) return { type: 'date', key: [value.getTime()] };
+  if (value instanceof Date) {
+    const time = value.getTime();
+    return Number.isNaN(time) ? undefined : { type: 'date', key: [time] };
+  }
   const binary = binaryParts(value);
   if (binary !== undefined) {
     const [subType, bytes] = binary;

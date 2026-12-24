@@ -63,6 +63,10 @@ describe('bsonScalarKey', () => {
     expect(bsonScalarKey(left)).not.toBe(bsonScalarKey(right));
   });
 
+  it('is the same for an unsigned Long and the signed number it is stored as', () => {
+    expect(bsonScalarKey(Long.MAX_UNSIGNED_VALUE)).toBe(bsonScalarKey(-1));
+  });
+
   it('is the JSON of a plain JSON scalar', () => {
     for (const value of [1, 1.5, -2, 1e21, 'a', true, null]) {
       expect(bsonScalarKey(value)).toBe(JSON.stringify(value));

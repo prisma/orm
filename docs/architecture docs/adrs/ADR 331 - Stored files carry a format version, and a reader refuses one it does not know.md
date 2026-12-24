@@ -226,8 +226,9 @@ In migration "20270301T1000_close_orders" of space "app": Operation 0 ("data_tra
 | `8.0.1` wrote a migration with | `db migrate` of any release, on that file | Running the unchanged `migration.ts` with a later release |
 | --- | --- | --- |
 | For example a date or an ObjectId | Refuses it. `8.0.1` took the hash from the value in memory and then stored a string, so the file does not match its hash | Repairs it. No database has applied it |
-| For example a regular expression, a `Long`, or `undefined` in a filter | Applies it, with the wrong value; a filter that loses its only key selects every document | Writes another hash, so do not do it for a migration a database has applied |
-| A query made with the typed query builder | Applies it correctly | Writes another hash once, because the query's `resultShape` is no longer stored. Do not do it for a migration a database has applied |
+| For example a regular expression or a `Long` | Applies it, with the wrong value | Writes another hash, so do not do it for a migration a database has applied |
+| `undefined`, such as `{ _id: undefined }` | Applies it without the key; a filter that loses its only key selects every document | Is refused, and writes nothing until the author writes the missing value. That gives another hash, so do not do it for a migration a database has applied |
+| A check that reads with the typed query builder, and holds only values JSON holds | Applies it correctly | Writes another hash once, because the query's `resultShape` is no longer stored. Do not do it for a migration a database has applied |
 | `{ $date: '…' }` written by hand in an update | Applies it, and stores a subdocument | Is refused, and writes nothing |
 
 ### Rule 5: a file a pre-release wrote was version 0 until shortly before `8.0.0`

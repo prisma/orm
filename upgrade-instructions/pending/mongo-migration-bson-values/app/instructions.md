@@ -22,12 +22,12 @@ Upgrade the whole team, and whatever runs `prisma db migrate` in your deploy, be
 
 ### Find the migrations in which 8.0.1 lost a value
 
-Read each `migration.ts` that imports from `@prisma/orm-mongo/…`. Look inside the filters, updates, pipelines, checks, validators and partial indexes, and follow variables to their value. A plain string, whole or decimal number, boolean or `null`, and an operator such as `{ $toDate: '…' }` or `{ $regex: '^a' }`, was stored correctly.
+Read each `migration.ts` that imports from `@prisma/orm-mongo/…`. Look inside the filters, updates, pipelines, checks, validators and partial indexes, and follow variables to their value. A plain string, whole or decimal number other than `-0`, boolean or `null`, and an operator such as `{ $toDate: '…' }` or `{ $regex: '^a' }`, was stored correctly.
 
 **Group 1: 8.0.1 refused the migration.** `db migrate` stopped with `MIGRATION.CONTRACT_SPACE_VIOLATION` and `does not match computed hash`, so no database has applied it.
 
 - `new Date(…)`, `ObjectId`, `Decimal128`, `Int32`, `Double`, `Binary`, `UUID`, `Timestamp`, `BSONSymbol`, `DBRef`, `Buffer`, and a `Code` without a scope.
-- A `BigNumber`, and an instance of any other class with a `toJSON` method, such as `URL`.
+- A `BigNumber`, and an instance of any other class whose `toJSON` method gives something else than the object's own fields, such as `URL`. (If a database has applied the migration, it belongs to group 2.)
 
 (A `bigint` never got this far: 8.0.1 could not write an `ops.json` that holds one.)
 
@@ -39,10 +39,11 @@ Read each `migration.ts` that imports from `@prisma/orm-mongo/…`. Look inside 
 | `new BSONRegExp(…)`, `new Long(…)`, `Long.fromString(…)`, a `Code` with a scope | An object with the fields of the class, such as `{ "low": 5, "high": 0, "unsigned": false }` | Matches no number or text | Stores that object |
 | `new Uint8Array(…)` | `{ "0": 1, "1": 2 }` | Matches no binary value | Stores that object |
 | `new MinKey()`, `new MaxKey()` | `{}` | Compares with an empty object | Stores an empty object |
+| `-0` | `0` | The same: MongoDB takes the two for equal | Stores `0` |
 | `NaN`, `Infinity` | `null` | Matches documents where the field is `null` or missing | Stores `null` |
 | `undefined` or a function | Nothing: the key is gone (in an array, `null`) | `{ _id: undefined }` becomes `{}`, which selects every document in the collection | Does not set the field |
 | Extended JSON written by hand, such as `{ $oid: '…' }` | The same object | MongoDB refuses it as an unknown operator, so the migration stopped there | Stores that object |
-| An instance of any other class, without a `toJSON` method | An object with its fields | Matches no value you meant | Stores that object |
+| An instance of any other class | An object with its fields | Matches no value you meant | Stores that object |
 
 In a validator or a partial index, the condition is the wrong one in the same way: it checks or covers other documents than it says. In the `check` of a data transform, a filter that matches nothing makes `db migrate` skip the transform, although the migration counts as applied.
 
