@@ -7,7 +7,7 @@ Merge policy: nothing merges before the product manager and the MongoDB GA coord
 | Order | Slice | Outcome | Spec | Documents it updates | State |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Upsert | `upsert` inserts what `create` says | 1 | MongoDB Family, skill, upgrade instructions | In progress |
-| 2 | Names | `db.orm` by model name, `db.mql` builds, `db.query` and `db.execute` run; a count is the documents that matched; TML-4377 | 7, 8 | ADRs 174, 175, 201, 238, 318, 330 and 351, Data Contract, MongoDB Family, Runtime & Middleware Framework, `Mongo Pipeline Builder.md`, glossary, error reference, user promise, skill, READMEs, the scaffold's `init-quick-reference.md`, every example | Next |
+| 2 | Names | `db.orm` by model name, `db.mql` builds, `db.query` and `db.execute` run; a count is the documents that matched; TML-4377 | 7, 8 | ADRs 174, 175, 201, 238, 318, 330 and 351, Data Contract, MongoDB Family, Runtime & Middleware Framework, `Mongo Pipeline Builder.md`, glossary, error reference, user promise, skill, READMEs, the scaffold's `init-quick-reference.md`, every example | Merged, [#31633](https://github.com/prisma/orm/pull/31633) |
 | 3 | Type trial | We know what the class types of ADR 265 cost on MongoDB. Thrown away | 5 | This plan | Not started |
 | 4 | Client | `runtime()` is direct and cannot be closed by its caller; one URL option; the client type's new name | 2, 3, 4 | MongoDB Family, Runtime & Middleware Framework, ADR 219, ADR 318, user promise, README | Not started |
 | 5 | Collection type | The class, its type state and row, writes that need a filter, and `/orm` becomes `/orm-client` | 5 | ADR 175, ADR 265, MongoDB Family, glossary | Not started |
