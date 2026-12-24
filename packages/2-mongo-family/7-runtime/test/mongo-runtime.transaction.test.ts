@@ -87,7 +87,7 @@ describe('MongoRuntime.transaction', () => {
     [
       'the driver threw something that is not an error',
       'gone',
-      'Transaction commit failed: gone The transaction may have been stored. Read the data before you run it again.',
+      'Transaction commit failed: gone. The transaction may have been stored. Read the data before you run it again.',
     ],
   ])('says when a commit failed and %s', async (_name, cause, message) => {
     const { runtime, calls } = setUp({ commit: () => Promise.reject(cause) });

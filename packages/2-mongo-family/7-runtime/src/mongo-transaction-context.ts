@@ -148,16 +148,14 @@ export function createTransactionContext(
 export function commitFailedError(commitError: unknown): RuntimeErrorEnvelope {
   const nothingStored =
     isStructuredError(commitError) && commitError.code === 'DRIVER.TRANSACTION_ROLLED_BACK';
-  const advice = nothingStored
-    ? ''
-    : ' The transaction may have been stored. Read the data before you run it again.';
-  const message = commitError instanceof Error ? commitError.message : String(commitError);
+  const reason = commitError instanceof Error ? commitError.message : String(commitError);
+  const message = nothingStored
+    ? reason
+    : `${reason.replace(/\.?$/, '.')} The transaction may have been stored. Read the data before you run it again.`;
   return Object.assign(
-    runtimeError(
-      'RUNTIME.TRANSACTION_COMMIT_FAILED',
-      `Transaction commit failed: ${message}${advice}`,
-      { commitError },
-    ),
+    runtimeError('RUNTIME.TRANSACTION_COMMIT_FAILED', `Transaction commit failed: ${message}`, {
+      commitError,
+    }),
     { cause: commitError },
   );
 }
