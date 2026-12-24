@@ -11,6 +11,8 @@ A TypeScript developer who knows Prisma 8 on PostgreSQL, or an agent that has re
 | `upsert` with `create: { count: 0 }` and an update that adds 1, no document yet | stores 0 | stores 1 |
 | `db.orm…updateFirst({ … })` with no filter | does not compile | compiles, throws `ORM.WHERE_MISSING` when run |
 | `class UserCollection extends Collection<…>` | works, and keeps its methods through a chain | not possible |
+| `db.orm.User`, for a model stored in `users` | the model | `undefined`; it is `db.orm.users` |
+| `db.query(plan)` | runs the plan | not a function; `db.query` builds plans |
 | `db.runtime()` | the runtime | a promise of one, which any caller can close |
 | `where({ homeAddress: 5 })`, where the field is an embedded document | does not compile | compiles |
 
@@ -24,7 +26,7 @@ For everything this project covers, what a developer learned about the client on
 
 ## Design
 
-Sections 1, 3 and 4 rest on this spec's reasons, because no decision record covers them. The others apply a record, named in each.
+PostgreSQL's client is the reference. Where MongoDB differs, the reason comes from how MongoDB works, and is given here. Sections 1, 3 and 4 rest on this spec's reasons, because no decision record covers them. The others apply a record, named in each.
 
 ### 1. `upsert` inserts what `create` says
 
@@ -114,9 +116,27 @@ The user promise calls querying type-safe, and narrowing any of these after GA w
 - **Counts.** `updateAndCount` returns the documents changed; PostgreSQL returns the rows matched. The MongoDB Family document records this as engine semantics, and TML-3169 says to document such differences. The method's documentation and the skill say it, with the consequence: writing the same values again returns 0.
 - **Update callbacks** return operations such as `inc` and `push` (ADR 180).
 
-### 8. Names (open)
+### 8. Names mean what they mean on PostgreSQL
 
-Whether `db.orm` uses model names, and whether `db.query` runs a plan while the builder gets another name. The two decision records disagree about the first and none covers the second. Will has the question. Nothing above depends on the answer. TML-4377, two models in one collection of which only one is reachable, is fixed with it. Releases may fall between the slices, but no line of a user's code should change twice for the same reason.
+A model `User` stored in the collection `users`:
+
+```ts
+await db.orm.User.where({ email }).first();              // the ORM, by model name
+const plan = db.mql.from('users').match((f) => f.age.gte(18)).build(); // the builder, by collection name
+await db.query(plan);                                    // runs a plan
+```
+
+We looked for a reason in how MongoDB works to differ, and found none. Mongoose also queries through the model and derives the collection's name from it. Collection names belong to the driver, and the builder keeps them.
+
+- **`db.orm` holds one entry per root model, under the model's name.** A contract that names no `roots` gets them from its models, where it used to get them from its collections. Changing `@@map` no longer changes application code, and two models in one collection are both reachable (TML-4377). A contract that names its `roots` keeps those names in `db.orm`. ADR 174 and ADR 238 disagree today, and are amended to say this.
+- **`db.mql` builds a plan,** also on `mongoStatic(...)`, and takes the place of `db.query` there. It stands beside `db.sql`: both name the database's language. The function `mongoQuery` keeps its name, because migration files, which nobody rewrites, call it.
+- **`from()` takes a collection name,** in `db.mql.from(...)` and inside `lookup(...)`, where it is what `$lookup` itself takes. `db.raw.collection(...)` does too, and accepts every collection of the contract. None of them reads `roots` any more. For a contract without its own `roots`, no such call changes. It also fits TML-2961, which wants the builder to read a collection's fields from storage.
+- **`from()` on a collection that stores several root models is refused,** by the compiler and when it runs. Today it silently takes the last model's fields. The message names the models, and points to the ORM and `db.raw`. Once the builder reads storage, it can accept the collection and offer every shape in it, which breaks nobody. A variant is not a root model, so a polymorphic collection works as before.
+- **`db.query(plan)` and `db.execute(plan)` run a plan,** with the types and results of the runtime's methods, and connect as section 2 says. A prepared handle therefore takes `db` as its target, as on PostgreSQL.
+
+`roots` is in no hash, and a file with the old names still loads. An application notices the change when it emits its contract again: `db.orm.users` then stops compiling. The exception is a contract where a model has the name of another model's collection, such as a model `users` beside a model `Person` stored in `users`: there `db.orm.users` compiles and means the other model. The upgrade instructions name that case first.
+
+Rejected: collection names in the ORM with a separate fix for TML-4377, because application code would still depend on `@@map`; and keeping `db.query` as the builder, because one name would then mean "build" on one database and "run" on the others.
 
 ## Non-goals
 
@@ -125,6 +145,7 @@ Whether `db.orm` uses model names, and whether `db.query` runs a plan while the 
 | Callback filters, operator names (`neq` and `ne`, `nin` and `notIn`), refined includes | The GA project on typed filters and refinable includes |
 | Transactions | "SQLite & MongoDB transactions" (TML-2875), planned for GA |
 | Encoding values in the pipeline builder | "The pipeline builder encodes what it sends and decodes what it reads" |
+| An entry in `db.orm` for each variant, as SQL has (ADR 353) | Polymorphism. Adding one breaks nobody |
 | Writes on polymorphic models through the base | Polymorphism, listed in the inventory's section 4 |
 | Removing other published names | The project that reduces the public API |
 | `whereUnique`, aggregates, `optionalFilters`, callback `orderBy`, dot paths in `upsert` | Can be added later without breaking anyone |
@@ -141,11 +162,14 @@ Whether `db.orm` uses model names, and whether `db.query` runs a plan while the 
 8. `where({ homeAddress: 5 })` and a partial address do not compile. On a real server the value given to `create` finds the document it stored.
 9. The upgrade instructions put first the changes that still compile: `upsert` stores different data, and `await db.runtime()` no longer checks the connection. They say how to find the calls, and that documents stored earlier are not corrected.
 10. Every break has an upgrade instruction and an API record. Middleware authors are told that most upserts are now a pipeline. The skill, the user promise, the package README and the examples use the new forms.
+11. Two models in one collection are both reachable from `db.orm`, and each writes and reads its own fields. `db.mql.from` on that collection does not compile, and throws with both names. A contract with its own `roots` keeps them in `db.orm`, and uses collection names in `db.mql`.
+12. `db.query(plan)` returns rows and `db.execute(plan)` statistics, as the first statement of a client that has not connected. A prepared handle runs on `db`.
+13. A project emitted by 8.0.1-ea.0 loads and runs unchanged on its old `contract.json`. After it emits again, its storage hash is the same, `migration plan` finds nothing to do and `db verify` passes. Its old migrations still run.
 
 ## Constraints
 
 - No change in `packages/1-framework`.
-- Each slice updates the documents it makes out of date: the MongoDB Family document, the Runtime & Middleware Framework document, the glossary, and ADRs 175, 219, 265 and 318.
+- Each slice updates the documents it makes out of date: the MongoDB Family document, the Runtime & Middleware Framework document, the glossary, and ADRs 174, 175, 219, 238, 265 and 318.
 
 ## Assumptions
 
