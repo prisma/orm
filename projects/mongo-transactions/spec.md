@@ -46,10 +46,12 @@ The skill gets this table, and an agent that has only the skill must be able to 
 
 **What replaces `onDelete`.** Prisma 8 never carries it out, and the Prisma 6 reader's warning sends users here:
 
-- *Cascade:* delete the posts, then the user. *SetNull:* set `authorId` to `null` on the posts, then delete the user.
-- *Restrict:* count the posts, throw if there are any, then delete the user.
+- *Cascade:* delete the user, then the posts. *SetNull:* delete the user, then set `authorId` to `null` on the posts.
+- *Restrict:* delete the user, then look for a post and throw if there is one, which undoes the deletion.
 
-A transaction alone does not protect any of the three. Another client can add a post after the first step, and both transactions commit, because they write different documents. That leaves a post without its user, as measured below. They conflict only if adding a post also changes the user:
+The user goes first, because the transaction then holds that document before it looks at the posts. In the other order, a transaction on a sharded cluster can miss a post: by MongoDB's manual it is not guaranteed one snapshot across shards unless its read concern is `snapshot`. Sharded clusters are untried.
+
+A transaction alone does not protect any of the three. Another client can add a post at the same time, and both transactions commit, because they write different documents. That leaves a post without its user, as measured below. They conflict only if adding a post also changes the user:
 
 ```ts
 await db.transaction(async (tx) => {

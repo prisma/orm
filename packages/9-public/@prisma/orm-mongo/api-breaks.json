@@ -5,7 +5,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "22dd6fe78eb7c6ea",
+    "fingerprint": "4db336ddfedc4133",
     "reason": "`query(plan)` runs a plan, as on the SQL clients; the query builder it held is now `mql`, so `db.query.from(...)` becomes `db.mql.from(...)`. See upgrade-instructions/pending/mongo-client-names."
   },
   {
@@ -14,7 +14,7 @@
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "b9bf749445d749cb",
+    "fingerprint": "f391299b5cef0e70",
     "reason": "The query builder `query` is now `mql`, as on the client. See upgrade-instructions/pending/mongo-client-names."
   }
 ]

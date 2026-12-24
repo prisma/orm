@@ -278,71 +278,86 @@ describe('db.transaction on MongoDB', { timeout: timeouts.spinUpMongoMemoryServe
       authorId = (await db.orm.User.create({ name: 'Ada', postCount: 0 })).id;
     });
 
-    const addPost = (title: string) =>
+    const addPost = (title: string, beforeCommit = async () => {}) =>
       db.transaction(async (tx) => {
         const author = await tx.orm.User.where({ id: authorId }).updateFirst((u) => [
           u.postCount.inc(1),
         ]);
         if (author === null) throw new Error('No such user');
         await tx.orm.Post.create({ title, authorId });
+        await beforeCommit();
       });
 
-    /** Deletes the user after `handlePosts`. Another client adds a post between the two steps of the first attempt. */
-    async function deleteUser(handlePosts: (tx: Tx) => Promise<unknown>): Promise<number> {
-      let attempts = 0;
-      await withRetries(() =>
-        db.transaction(async (tx) => {
-          attempts++;
-          await handlePosts(tx);
-          if (attempts === 1) await addPost('late');
-          await tx.orm.User.where({ id: authorId }).deleteFirst();
-        }),
-      );
-      return attempts;
-    }
-
-    it('cascade also deletes the new post', async () => {
-      await addPost('early');
-
-      const attempts = await deleteUser((tx) => tx.orm.Post.where({ authorId }).deleteAndCount());
-
-      expect(attempts).toBe(2);
-      expect([await documents('users'), await documents('posts')]).toEqual([[], []]);
-    });
-
-    it('set null also clears the new post', async () => {
-      await addPost('early');
-
-      const attempts = await deleteUser((tx) =>
-        tx.orm.Post.where({ authorId }).updateAndCount({ authorId: null }),
-      );
-
-      expect(attempts).toBe(2);
-      expect([await documents('users'), await documents('posts')]).toEqual([
-        [],
-        [
-          { title: 'early', authorId: null },
-          { title: 'late', authorId: null },
-        ],
-      ]);
-    });
-
-    it('restrict sees the new post and keeps the user', async () => {
-      const deletion = deleteUser(async (tx) => {
-        const post = await tx.orm.Post.where({ authorId }).first();
-        if (post !== null) throw new Error('The user has posts');
+    const deleteUser = (handlePosts: (tx: Tx) => Promise<unknown>, beforePosts = async () => {}) =>
+      db.transaction(async (tx) => {
+        const deleted = await tx.orm.User.where({ id: authorId }).deleteFirst();
+        if (deleted === null) throw new Error('No such user');
+        await beforePosts();
+        await handlePosts(tx);
       });
 
-      await expect(deletion).rejects.toThrow('The user has posts');
-      expect(await documents('users')).toEqual([{ name: 'Ada', postCount: 1 }]);
-      expect(await documents('posts')).toMatchObject([{ title: 'late' }]);
+    const writeConflict = { code: 112, codeName: 'WriteConflict' };
+    const stored = async () => ({
+      users: await documents('users'),
+      posts: (await documents('posts')).map(({ title, authorId: author }) => ({
+        title,
+        hasAuthor: author !== null,
+      })),
     });
 
-    it('a post is refused once the user is gone', async () => {
-      await db.orm.User.where({ id: authorId }).deleteFirst();
+    const cascade = (tx: Tx) => tx.orm.Post.where({ authorId }).deleteAndCount();
+    const setNull = (tx: Tx) => tx.orm.Post.where({ authorId }).updateAndCount({ authorId: null });
+    const restrict = async (tx: Tx) => {
+      const post = await tx.orm.Post.where({ authorId }).first();
+      if (post !== null) throw new Error('The user has posts');
+    };
+
+    it.each([
+      ['cascade', cascade, ['early'], []],
+      ['set null', setNull, ['early'], [{ title: 'early', hasAuthor: false }]],
+      ['restrict', restrict, [], []],
+    ])('%s refuses the post when the deletion comes first', async (_, form, before, posts) => {
+      for (const title of before) await addPost(title);
+
+      await deleteUser(form, async () => {
+        await expect(addPost('late')).rejects.toMatchObject(writeConflict);
+      });
 
       await expect(addPost('late')).rejects.toThrow('No such user');
-      expect(await documents('posts')).toEqual([]);
+      expect(await stored()).toEqual({ users: [], posts });
+    });
+
+    it.each([
+      ['cascade', cascade, []],
+      ['set null', setNull, [{ title: 'late', hasAuthor: false }]],
+    ])('%s sees the post when that comes first', async (_, form, posts) => {
+      await addPost('late', async () => {
+        await expect(deleteUser(form)).rejects.toMatchObject(writeConflict);
+      });
+      await deleteUser(form);
+
+      expect(await stored()).toEqual({ users: [], posts });
+    });
+
+    it('restrict keeps the user when the post comes first', async () => {
+      await addPost('late', async () => {
+        await expect(deleteUser(restrict)).rejects.toMatchObject(writeConflict);
+      });
+
+      await expect(deleteUser(restrict)).rejects.toThrow('The user has posts');
+      expect(await stored()).toEqual({
+        users: [{ name: 'Ada', postCount: 1 }],
+        posts: [{ title: 'late', hasAuthor: true }],
+      });
+    });
+
+    it('the documented loop completes both when they start together', async () => {
+      const post = withRetries(() => addPost('late'), 10).catch((error: unknown) => error);
+      await withRetries(() => deleteUser(cascade), 10);
+      const refused = await post;
+
+      if (refused !== undefined) expect(refused).toMatchObject({ message: 'No such user' });
+      expect(await stored()).toEqual({ users: [], posts: [] });
     });
   });
 });

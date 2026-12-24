@@ -176,8 +176,9 @@ Writes other than `create` and `createAll` require a `where`. Updating an embedd
 
 ```typescript
 await db.transaction(async (tx) => {
-  await tx.orm.Post.where({ authorId: userId }).deleteAndCount();
-  await tx.orm.User.where({ id: userId }).deleteFirst();
+  const taken = await tx.orm.Product.where({ id: from }).updateFirst((p) => [p.stock.inc(-1)]);
+  const given = await tx.orm.Product.where({ id: to }).updateFirst((p) => [p.stock.inc(1)]);
+  if (taken === null || given === null) throw new Error('No such product');
 });
 ```
 

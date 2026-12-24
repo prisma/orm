@@ -205,7 +205,7 @@ It does not choose a document for `updateFirst`, `deleteFirst` or `upsert`: the 
 - **No document matches:** it inserts `create`, and nothing from `update`. With `create: { count: 0 }` and `update: (u) => [u.count.inc(1)]`, the first call stores 0; write `count: 1` in `create` to count the first call. MongoDB also stores the equality values of the `.where(...)`. Give a field that the `.where(...)` names the same value in `create`, or leave it out: with another value, the filter does not find the stored document, and the next call stores a second one or fails with a duplicate-key error. An `id` other than the filter's is refused by MongoDB. After a `.where(...)` on `address.city`, give the whole `address` in `create`, or the new one has only a city.
 - **A document matches:** it applies `update` as `updateFirst` does, and nothing from `create`. To find or create, pass `update: {}`, which changes nothing. As in `updateFirst`, `inc`, `mul`, `push`, `addToSet`, `pull` and `pop` fail on a stored `null`, so put 0 or `[]` in `create`, not `null`, for a field that `update` operates on. A `push`, `addToSet` or `pull` value with a `$` key, such as `{ $each: [...] }`, throws `ORM.OPERATION_UNSUPPORTED`; so does `pull` with a regular expression.
 
-With a unique index, an upsert that loses a race is sent once more and updates the document, so do not add your own retry (in a transaction it is not sent again; see [*Transactions*](#workflow--transactions)); a duplicate-key error (code 11000) that reaches you usually means that another document holds the value of another unique field.
+With a unique index, an upsert that loses a race is sent once more and updates the document, so do not add your own retry (in a transaction it is not sent again: a lost race is a `WriteConflict`, which the retry loop in [*Transactions*](#workflow--transactions) handles); a duplicate-key error (code 11000) that reaches you usually means that another document holds the value of another unique field.
 
 **One operation per field.** An upsert `update` callback that returns two operations on one field, such as `[u.tags.push('a'), u.tags.push('b')]`, throws `ORM.ARGUMENT_INVALID`. Combine them into one.
 
@@ -225,7 +225,7 @@ await db.transaction(async (tx) => {
 
 **Check that each document was there, and throw if not.** `updateFirst` and `deleteFirst` return `null` when nothing matches, where Prisma 6's `update` and `delete` threw. Without the check, the example takes stock from one product and gives it to none.
 
-**One document needs no transaction.** One `create`, `updateFirst`, `deleteFirst` or `upsert` is atomic, with its embedded documents and all its field operations. `updateAll` and `deleteAll` are atomic for each document only: use a transaction when all of them must change or none.
+**One document needs no transaction.** One `create`, `updateFirst`, `deleteFirst` or `upsert` is atomic, with its embedded documents and all its field operations. Writes to several documents (`createAll`, `updateAll`, `deleteAll` and their `AndCount` forms) are atomic for each document only: use a transaction when all must be stored or none.
 
 **The server must be a replica set or a sharded cluster.** Atlas clusters are. A standalone server refuses the first statement with `DRIVER.TRANSACTION_UNSUPPORTED`; a replica set of one member is enough for development, and the [error reference](https://github.com/prisma/orm/blob/main/docs/reference/error-reference.md#drivertransaction_unsupported) has the steps.
 
@@ -281,6 +281,7 @@ When the call rejects with `RUNTIME.TRANSACTION_COMMIT_FAILED`, `error.cause.cod
 | --- | --- |
 | `prisma.$transaction(async (tx) => …)` | `db.transaction(async (tx) => …)` |
 | `tx.x.update(…)` or `tx.x.delete(…)`, which throws `P2025` when nothing matches | `updateFirst(…)` or `deleteFirst()`, and throw if it returns `null` |
+| `prisma.x.delete(…)` of a document that others refer to, also when their relation names no `onDelete` | The steps in [*What replaces `onDelete`*](#what-replaces-ondelete) |
 | `prisma.$transaction([a, b])` | The callback form, with each call awaited on `tx` |
 | `timeout`, `maxWait` | None. Prisma 6 stopped a callback after 5 seconds by default; now only the server's limit applies, 60 seconds by default |
 | `isolationLevel` | None, and Prisma 6 had none on MongoDB either |
@@ -290,22 +291,24 @@ When the call rejects with `RUNTIME.TRANSACTION_COMMIT_FAILED`, `error.cause.cod
 
 ### What replaces `onDelete`
 
-Prisma 8 never carries out `onDelete` on MongoDB. Write its steps in a transaction, in the retry loop above:
+Prisma 8 never carries out `onDelete` on MongoDB. A relation without `onDelete` had a default in Prisma 6: Restrict when required, SetNull when optional. Port that too. Write the steps in a transaction, in the retry loop above, and delete the user first, so that no other transaction can change it in the meantime:
 
 ```typescript
 await withRetries(() =>
   db.transaction(async (tx) => {
-    // Cascade: delete the posts.
+    const deleted = await tx.orm.User.where({ id }).deleteFirst();
+    if (deleted === null) throw new Error('No such user');
+    // Cascade:
     await tx.orm.Post.where({ authorId: id }).deleteAndCount();
     // SetNull instead: await tx.orm.Post.where({ authorId: id }).updateAndCount({ authorId: null });
     // Restrict instead: if ((await tx.orm.Post.where({ authorId: id }).first()) !== null) throw new Error('The user has posts');
-    const deleted = await tx.orm.User.where({ id }).deleteFirst();
-    if (deleted === null) throw new Error('No such user');
   }),
 );
 ```
 
-This alone does not stop another client from adding a post after the first step: both transactions commit, and the post has no user. They conflict only if adding a post also changes the user. So add a counter to the user, and change it wherever the code gives a user a post, whether it creates the post or moves it from another user. Declare it required, `postCount Int`: MongoDB contracts have no `@default`, so pass `postCount: 0` when you create a user. Set it to 0 in existing users in the migration that adds it. `inc` counts from 0 when the field is absent, but fails on a stored `null`, and the validator refuses other updates of a user without the field:
+If other models refer to the posts, handle those first, in the same way.
+
+This alone does not stop another client from adding a post at the same time: both transactions commit, and the post has no user. They conflict only if adding a post also changes the user. So add a counter to the user, and change it wherever the code gives a user a post, whether it creates the post or moves it from another user. Declare it required, `postCount Int`: MongoDB contracts have no `@default`, so pass `postCount: 0` when you create a user. Set it to 0 in existing users in the migration that adds it. `inc` counts from 0 when the field is absent, but fails on a stored `null`, and the validator refuses other updates of a user without the field:
 
 ```typescript
 await withRetries(() =>
@@ -317,7 +320,7 @@ await withRetries(() =>
 );
 ```
 
-One of the two then gets a write conflict, runs again and sees what the other stored. Setting a field to the value it already has does not conflict.
+One of the two then gets a write conflict, runs again and sees what the other stored (tried on a replica set, not on a sharded cluster). Setting a field to the value it already has does not conflict.
 
 ## Workflow — Aggregates
 

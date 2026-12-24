@@ -1369,8 +1369,8 @@
 ./orm: interface MongoOrmOptions, readonly required property context: MongoExecutionContext<TContract>
 ./orm: interface MongoOrmOptions, readonly required property runtime: MongoOrmRuntime
 ./orm: interface MongoOrmOptions<TContract extends MongoContract>
-./orm: interface MongoOrmRuntime, required method inTransaction(): boolean
 ./orm: interface MongoOrmRuntime extends MongoQueryExecutor
+./orm: interface MongoOrmRuntime, required method inTransaction(): boolean
 ./orm: interface MongoPreparable, readonly required property plan: MongoQueryPlan<Row>
 ./orm: interface MongoPreparable, required method consume(rows: AsyncIterableResult<Row>): Result
 ./orm: interface MongoPreparable<Row, Result>
