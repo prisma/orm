@@ -102,22 +102,19 @@ async function readIndexes(
   if (listed.every(isDefaultIdIndex)) return listed.map((spec) => ({ spec, state: {} }));
   const shards = await readIndexStatistics(db, collection);
   return listed.flatMap((spec) => {
-    const name = String(spec['name']);
-    if (shards.some(({ indexBuilds }) => indexBuilds.includes(name))) {
-      return [{ spec, state: { building: true } }];
-    }
-    const lacking = shards.filter(({ indexSizes }) => !Object.hasOwn(indexSizes, name));
-    if (lacking.length === shards.length) return [];
-    return [
-      {
-        spec,
-        state:
-          lacking.length === 0
-            ? {}
-            : { missingOnShards: lacking.map(({ shard }) => String(shard)).sort() },
-      },
-    ];
+    const state = indexStateOf(String(spec['name']), shards);
+    return state === undefined ? [] : [{ spec, state }];
   });
+}
+
+/** What the shards' statistics say of an index, or `undefined` when no shard has it. */
+function indexStateOf(name: string, shards: readonly IndexStatistics[]): IndexState | undefined {
+  if (shards.some(({ indexBuilds }) => indexBuilds.includes(name))) return { building: true };
+  const lacking = shards.filter(({ indexSizes }) => !Object.hasOwn(indexSizes, name));
+  if (lacking.length === shards.length) return undefined;
+  return lacking.length === 0
+    ? {}
+    : { missingOnShards: lacking.map(({ shard }) => String(shard)).sort() };
 }
 
 function parseIndex(doc: Document, state: IndexState): MongoSchemaIndex {
