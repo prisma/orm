@@ -64,6 +64,10 @@ const { Decimal128, EJSON, MongoClient } = require('mongodb').BSON
   );
   await attempt('find by a one-field @@id', () => p.blockId.findUnique({ where: { code: 'a' } }));
   await show('BlockId');
+  await attempt('create with a one-field @@id that is auto()', () =>
+    p.blockObjectId.create({ data: { label: 'x' } }),
+  );
+  await show('BlockObjectId');
   await attempt('create with an ignored id', () => p.session.create({ data: { token: 's' } }));
   await db.collection('Session').insertOne({ token: 's' });
   await show('Session');

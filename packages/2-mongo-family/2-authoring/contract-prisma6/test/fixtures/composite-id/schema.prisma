@@ -10,14 +10,18 @@ model Post {
   @@id([title, slug])
 }
 
-model Country {
-  code String @map("_id")
-
-  @@id([code])
-}
-
 model Region {
   code String @map("_id")
 
   @@id([code(sort: Desc)])
+}
+
+model Office {
+  place Place
+
+  @@id([place.code])
+}
+
+type Place {
+  code String
 }

@@ -1142,6 +1142,24 @@ model Item {
       },
     );
 
+    it('rejects an _id that is json beside another refusal of the builder', () => {
+      const result = interpret(
+        `
+        model Item {
+          id    Json   @id @map("_id")
+          name  String
+          title String @map("name")
+        }
+      `,
+        { scalarTypes: new Map([...mongoScalarTypeDescriptors, ['Json', 'mongo/json@1']]) },
+      );
+
+      expect(result.ok ? [] : result.failure.diagnostics.map(({ code }) => code).sort()).toEqual([
+        'PSL_DUPLICATE_STORED_NAME',
+        'PSL_MONGO_ID_INVALID',
+      ]);
+    });
+
     it('names the _id codec, at the field, when no pack provides it', () => {
       const result = interpret(
         `

@@ -1,0 +1,15 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model Post {
+  id    String @id @default(auto()) @map("_id") @db.ObjectId
+  title String
+  body  String
+  tags  String
+
+  @@index([title], type: BTree)
+  @@index([body(ops: raw("x"), sort: Desc)])
+  @@index([tags(ops: JsonbOps)])
+}
