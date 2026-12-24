@@ -112,6 +112,11 @@
     "typescript": "catalog:",
     "vitest": "catalog:"
   },
+  "config": {
+    "mongodbMemoryServer": {
+      "version": "8.2.6"
+    }
+  },
   "engines": {
     "node": ">=24"
   },

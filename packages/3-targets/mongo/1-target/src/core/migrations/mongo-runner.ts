@@ -1756,16 +1756,37 @@ function keepsId(stage: Readonly<Record<string, unknown>>): boolean {
   return false;
 }
 
+function hasUpdatePipeline(merge: unknown): boolean {
+  return (
+    typeof merge === 'object' && merge !== null && Array.isArray(Reflect.get(merge, 'whenMatched'))
+  );
+}
+
 /** Whether a `$merge` stage writes each document under the `_id` of the source document: it matches on `_id` alone, and no `whenMatched` pipeline updates a matched document. */
 function mergesById(merge: unknown): boolean {
   if (typeof merge !== 'object' || merge === null) return true;
   const on: unknown = Reflect.get(merge, 'on');
   const fields = Array.isArray(on) ? on : [on];
   const byId = on === undefined || (fields.length === 1 && fields[0] === '_id');
-  return byId && !Array.isArray(Reflect.get(merge, 'whenMatched'));
+  return byId && !hasUpdatePipeline(merge);
 }
 
-/** The document the validator rejected, as MongoDB's error names it, and where it is in the copy's source when the stages before the copy keep each document's `_id`. */
+/** Whether a pipeline stage removes the `_id` of each document, so that MongoDB makes up a new one when it writes the document. */
+function dropsId(stage: Readonly<Record<string, unknown>>): boolean {
+  const unset = stage['$unset'];
+  if ((Array.isArray(unset) ? unset : [unset]).includes('_id')) return true;
+  const project = stage['$project'];
+  if (typeof project !== 'object' || project === null) return false;
+  const id: unknown = Reflect.get(project, '_id');
+  return id === 0 || id === false;
+}
+
+/**
+ * The document the validator rejected, as MongoDB's error names it, and where it is in the copy's
+ * source when the stages before the copy keep each document's `_id`. Left out when the `_id` may
+ * belong to no document: MongoDB made it up for a copy that drops `_id`, and for a `$merge` that
+ * matches on another field, 8.0 names the document in the target and 9.0 the one the copy sent.
+ */
 function rejectedDocumentOf(
   error: object,
   command: RawAggregateCommand,
@@ -1774,10 +1795,16 @@ function rejectedDocumentOf(
   const info: unknown = Reflect.get(error, 'errInfo');
   const id: unknown =
     typeof info === 'object' && info !== null ? Reflect.get(info, 'failingDocumentId') : undefined;
-  if (id === undefined) return { text: '', findable: false };
+  const unnamed = { text: '', findable: false };
+  if (id === undefined) return unnamed;
   const value = mongoshValue(id);
-  const merge = command.pipeline.find((stage) => Object.hasOwn(stage, '$merge'));
-  if (merge !== undefined && !mergesById(merge['$merge'])) {
+  const merge = command.pipeline.find((stage) => Object.hasOwn(stage, '$merge'))?.['$merge'];
+  const copying = command.pipeline.filter((stage) =>
+    WRITING_STAGES.every((writing) => !Object.hasOwn(stage, writing)),
+  );
+  if (copying.some(dropsId)) return unnamed;
+  if (merge !== undefined && !mergesById(merge)) {
+    if (!hasUpdatePipeline(merge)) return unnamed;
     const name =
       target.database === undefined ? target.collection : `${target.database}.${target.collection}`;
     return {
@@ -1785,9 +1812,6 @@ function rejectedDocumentOf(
       findable: false,
     };
   }
-  const copying = command.pipeline.filter((stage) =>
-    WRITING_STAGES.every((writing) => !Object.hasOwn(stage, writing)),
-  );
   return copying.every(keepsId)
     ? {
         text: ` The rejected document has _id ${value}: find it with db.getCollection(${JSON.stringify(command.collection)}).find({ _id: ${value} }) in mongosh.`,

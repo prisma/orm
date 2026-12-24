@@ -1078,6 +1078,10 @@ MongoDB tests use `mongodb-memory-server` to run a real MongoDB instance in-proc
 - `mongodb` (via pnpm catalog) — MongoDB driver
 - Listed in `pnpm-workspace.yaml` under `allowBuilds`, so `pnpm install` downloads the `mongod` binary once
 
+### The MongoDB version
+
+`config.mongodbMemoryServer.version` in the root `package.json` is the MongoDB version that tests run, locally and in CI. The CI job "MongoDB 9.0 Tests" overrides it with the environment variable `MONGOMS_VERSION`. To run a test file on another version locally, set the same variable: `MONGOMS_VERSION=9.0.9 pnpm test <file>` in the package's folder.
+
 ### The `mongod` binary in CI
 
 Each CI job that runs MongoDB tests uses `.github/actions/mongod-binary` after installing. It restores the binary from the Actions cache, or downloads it with `scripts/download-mongod-binary.mjs`, before any test starts. Tests then never download it. Without this, test packages that start in parallel each download the binary into one folder and fail on its lock file (`Cannot unlock file …/mongodb-binaries/<version>.lock`).

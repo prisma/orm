@@ -131,39 +131,39 @@ function validatorUpdateLabel(
 }
 
 /**
- * The keys of an option MongoDB fills in when a collection is created without them, each with a
- * test for the value it fills in. `listCollections` reports a time-series collection's granularity
- * as "seconds" and its bucketMaxSpanSeconds when they were not given, and bucketRoundingSeconds only
- * for custom bucketing, which a contract cannot state; and a clustered index's v, key and unique, and
- * its name as "_id_".
+ * The keys of an option that a contract states and the planner receives, each with the value
+ * MongoDB reports when it was left out, if any. MongoDB reports more keys than these, and newer
+ * versions add to them; none of those is a change the user made.
  */
-const SERVER_FILLED: Readonly<
-  Record<'timeseries' | 'clusteredIndex', Readonly<Record<string, (value: unknown) => boolean>>>
-> = {
-  timeseries: {
-    granularity: (value) => value === 'seconds',
-    bucketMaxSpanSeconds: () => true,
-    bucketRoundingSeconds: () => true,
+const COMPARED_KEYS = {
+  timeseries: { timeField: undefined, metaField: undefined, granularity: 'seconds' },
+  clusteredIndex: { name: '_id_' },
+  collation: {
+    locale: undefined,
+    caseLevel: false,
+    caseFirst: 'off',
+    strength: 3,
+    numericOrdering: false,
+    alternate: 'non-ignorable',
+    maxVariable: 'punct',
+    backwards: false,
+    normalization: false,
   },
-  clusteredIndex: {
-    v: () => true,
-    key: () => true,
-    unique: () => true,
-    name: (value) => value === '_id_',
-  },
-};
+} as const;
 
-/** The origin's value of an option without the keys the server filled in and the destination leaves out. */
-function withoutServerFilled(
-  option: keyof typeof SERVER_FILLED,
-  origin: unknown,
+/** The compared keys of an option's value, without the defaults that the destination leaves out. */
+function comparableOption(
+  option: keyof typeof COMPARED_KEYS,
+  value: unknown,
   dest: unknown,
 ): unknown {
-  if (!isPlainObject(origin)) return origin;
-  const filled = SERVER_FILLED[option];
+  if (!isPlainObject(value)) return value;
+  const defaults: Readonly<Record<string, unknown>> = COMPARED_KEYS[option];
   return Object.fromEntries(
-    Object.entries(origin).filter(
-      ([key, value]) => (isPlainObject(dest) && Object.hasOwn(dest, key)) || !filled[key]?.(value),
+    Object.entries(value).filter(
+      ([key, given]) =>
+        Object.hasOwn(defaults, key) &&
+        ((isPlainObject(dest) && Object.hasOwn(dest, key)) || given !== defaults[key]),
     ),
   );
 }
@@ -172,19 +172,13 @@ function hasImmutableOptionChange(
   origin: MongoSchemaCollectionOptions | undefined,
   dest: MongoSchemaCollectionOptions | undefined,
 ): string | undefined {
+  const changed = (option: keyof typeof COMPARED_KEYS) =>
+    canonicalize(comparableOption(option, origin?.[option], dest?.[option])) !==
+    canonicalize(comparableOption(option, dest?.[option], dest?.[option]));
   if (canonicalize(origin?.capped) !== canonicalize(dest?.capped)) return 'capped';
-  if (
-    canonicalize(withoutServerFilled('timeseries', origin?.timeseries, dest?.timeseries)) !==
-    canonicalize(dest?.timeseries)
-  )
-    return 'timeseries';
-  if (canonicalize(origin?.collation) !== canonicalize(dest?.collation)) return 'collation';
-  if (
-    canonicalize(
-      withoutServerFilled('clusteredIndex', origin?.clusteredIndex, dest?.clusteredIndex),
-    ) !== canonicalize(dest?.clusteredIndex)
-  )
-    return 'clusteredIndex';
+  if (changed('timeseries')) return 'timeseries';
+  if (changed('collation')) return 'collation';
+  if (changed('clusteredIndex')) return 'clusteredIndex';
   return undefined;
 }
 

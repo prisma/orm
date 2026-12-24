@@ -231,8 +231,6 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
     it.each([
       ['sets _id', { $set: { _id: '$legacyId' } }],
       ['groups the documents', { $group: { _id: '$kind' } }],
-      ['drops _id', { $project: { _id: 0, email: 1 } }],
-      ['unsets _id', { $unset: '_id' }],
     ])('a pipeline that %s', async (_name, stage) => {
       const harness = makeHarness();
       failWithId(harness);
@@ -254,25 +252,59 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
     });
 
     it.each([
-      ['matches on another field', { into: 'members', on: 'email' }],
+      ['matches on _id', {}],
+      ['matches on another field', { on: 'email' }],
+    ])(
+      "a $merge that %s and updates the matched document with a pipeline, since the _id is then the target document's",
+      async (_name, match) => {
+        const harness = makeHarness();
+        failWithId(harness);
+
+        const result = await execute(harness, [
+          dataTransform('move User to members', {
+            run: () =>
+              rawAggregate('users', [
+                { $match: { kind: 'user' } },
+                { $merge: { into: 'members', ...match, whenMatched: [{ $set: { seen: true } }] } },
+              ]),
+          }),
+        ]);
+
+        expect(failureFields(result.assertNotOk()).why).toContain(
+          'Document failed validation. MongoDB names the rejected document by the _id ObjectId("6650a1b2c3d4e5f6a7b8c9d0") of the document in collection members that the $merge matched or would insert, which need not be the _id of a document in collection users. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. No later operation of this migration updates the validator of collection members, so change the pipeline',
+        );
+      },
+    );
+
+    it.each([
+      ['drops _id with $project', [{ $project: { _id: 0, email: 1 } }, { $merge: 'members' }]],
+      ['drops _id with $unset', [{ $unset: '_id' }, { $merge: 'members' }]],
+      ['drops _id among other fields', [{ $unset: ['kind', '_id'] }, { $out: 'members' }]],
       [
-        'updates the matched document with a pipeline',
-        { into: 'members', whenMatched: [{ $set: { seen: true } }] },
+        'drops _id and updates the matched document with a pipeline',
+        [
+          { $unset: '_id' },
+          { $merge: { into: 'members', on: 'email', whenMatched: [{ $set: { seen: true } }] } },
+        ],
       ],
-    ])("a $merge that %s, since the _id is then the target document's", async (_name, merge) => {
-      const harness = makeHarness();
-      failWithId(harness);
+      ['merges on another field', [{ $merge: { into: 'members', on: 'email' } }]],
+    ])(
+      'leaves out an _id that may belong to no document, for a pipeline that %s',
+      async (_name, stages) => {
+        const harness = makeHarness();
+        failWithId(harness);
 
-      const result = await execute(harness, [
-        dataTransform('move User to members', {
-          run: () => rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: merge }]),
-        }),
-      ]);
+        const result = await execute(harness, [
+          dataTransform('move User to members', {
+            run: () => rawAggregate('users', [{ $match: { kind: 'user' } }, ...stages]),
+          }),
+        ]);
 
-      expect(failureFields(result.assertNotOk()).why).toContain(
-        'Document failed validation. MongoDB names the rejected document by the _id ObjectId("6650a1b2c3d4e5f6a7b8c9d0") of the document in collection members that the $merge matched or would insert, which need not be the _id of a document in collection users. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. No later operation of this migration updates the validator of collection members, so change the pipeline',
-      );
-    });
+        expect(failureFields(result.assertNotOk()).why).toMatch(
+          /Document failed validation\. (Documents the copy wrote before the error stay in collection members|Collection members is as it was)/,
+        );
+      },
+    );
 
     it.each([
       ['leaves out on', { into: 'members' }],

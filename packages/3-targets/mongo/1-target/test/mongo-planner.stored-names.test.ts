@@ -391,7 +391,7 @@ describe('MongoMigrationPlanner, a name both contracts keep whose storage MongoD
           kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
           summary:
             'Cannot rename collection "readings" to "measurements": collection "readings" is a time-series collection',
-          why: 'The collection of model "Reading" changes from "readings" to "measurements", and MongoDB cannot rename a time-series collection. Store the models in "readings" again (with @@map("readings") in PSL); then run `prisma contract emit`; then run the command again. To start the collection under its new name without its documents, remove the model in one change and add it back in a second.',
+          why: 'The collection of model "Reading" changes from "readings" to "measurements", and MongoDB can rename a time-series collection only from version 9.0 on, so Prisma plans no such rename. Store the models in "readings" again (with @@map("readings") in PSL); then run `prisma contract emit`; then run the command again. To start the collection under its new name without its documents, remove the model in one change and add it back in a second.',
         },
       ],
     });

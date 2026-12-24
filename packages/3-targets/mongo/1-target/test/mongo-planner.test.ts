@@ -3,6 +3,7 @@ import type { MigrationOperationPolicy } from '@internal/framework-components/co
 import { planOriginOf } from '@internal/framework-components/control';
 import {
   buildMongoNamespace,
+  type MongoCollationOptionsInput,
   MongoCollection,
   type MongoCollectionOptions,
   type MongoCollectionOptionsInput,
@@ -1799,7 +1800,13 @@ describe('MongoMigrationPlanner', () => {
     });
 
     function liveClusteredIndex(name: string) {
-      const clusteredIndex = { v: 2, key: { _id: 1 }, unique: true, name };
+      const clusteredIndex = {
+        v: 2,
+        key: { _id: 1 },
+        unique: true,
+        name,
+        keyOfALaterVersion: 'on',
+      };
       return clusteredIndex;
     }
 
@@ -1941,6 +1948,61 @@ describe('MongoMigrationPlanner', () => {
       );
       const plan = planSuccess(planner, contract, origin);
       expect(plan.operations).toHaveLength(0);
+    });
+
+    describe('a collation, of which the server reports every field', () => {
+      const planFrom = (strength: number) => {
+        const collation = {
+          locale: 'en',
+          caseLevel: false,
+          caseFirst: 'off',
+          strength,
+          numericOrdering: false,
+          alternate: 'non-ignorable',
+          maxVariable: 'punct',
+          normalization: false,
+          backwards: false,
+          version: '57.1',
+        };
+        return (written: MongoCollationOptionsInput) =>
+          planner.plan({
+            spaceId: 'app',
+            contract: makeContract({ users: { options: { collation: written } } }),
+            schema: new MongoSchemaIR(
+              [
+                new MongoSchemaCollection({
+                  name: 'users',
+                  options: new MongoSchemaCollectionOptions({ collation }),
+                }),
+              ],
+              { fromDatabase: true },
+            ),
+            policy: ALL_CLASSES_POLICY,
+            fromContract: null,
+            origin: null,
+            statements: [],
+            frameworkComponents: [],
+            snapshotsImportPath: '../../snapshots',
+          });
+      };
+
+      it.each([
+        ['states the strength', 2, { locale: 'en', strength: 2 }],
+        ['leaves out the default strength', 3, { locale: 'en' }],
+      ])('plans nothing when the contract %s', (_name, strength, written) => {
+        const result = planFrom(strength)(written);
+        expect(result.kind === 'success' ? result.plan.operations : result.conflicts).toEqual([]);
+      });
+
+      it.each([
+        ['changes the strength', { locale: 'en', strength: 1 }],
+        ['removes a strength other than the default', { locale: 'en' }],
+      ])('reports a conflict when the contract %s', (_name, written) => {
+        const result = planFrom(2)(written);
+        expect(
+          result.kind === 'failure' ? result.conflicts.map(({ summary }) => summary) : [],
+        ).toEqual([expect.stringContaining('collation')]);
+      });
     });
 
     it('classifies enabling changeStreamPreAndPostImages as widening', () => {

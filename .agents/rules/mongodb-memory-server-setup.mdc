@@ -1,5 +1,5 @@
 ---
-description: mongodb-memory-server (MMS) version pinning via the pnpm catalog, mandatory vitest timeouts, and the new-package checklist.
+description: mongodb-memory-server (MMS) version pinning via the pnpm catalog, the MongoDB version tests run, mandatory vitest timeouts, and the new-package checklist.
 alwaysApply: false
 ---
 
@@ -12,6 +12,12 @@ When adding `mongodb-memory-server` (MMS) to a package or writing tests that use
 MMS is pinned to an exact version in `pnpm-workspace.yaml`'s `catalog:` section. All consumers must reference it via `"mongodb-memory-server": "catalog:"` in `package.json`.
 
 Never use a `^` range or inline version — version drift between packages can cause one package's download to corrupt the shared binary cache used by another.
+
+## MongoDB version: one setting in the root `package.json`
+
+`config.mongodbMemoryServer.version` in the root `package.json` is the MongoDB version that tests start, locally and in CI, whatever MMS would choose by default. Don't pass a version to `MongoMemoryReplSet.create`: the CI job "MongoDB 9.0 Tests" runs the same tests on 9.0 by setting `MONGOMS_VERSION`, and a version in the code would win over it.
+
+That job runs the packages, `test/integration` paths and examples listed in `.github/workflows/ci.yml` (`test-mongodb-9`). When you add MongoDB tests elsewhere, add them there. An assertion that holds on one server version only is a bug in the test: assert what 8.0 and 9.0 share.
 
 ## Vitest config: mandatory timeouts
 

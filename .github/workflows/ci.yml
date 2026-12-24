@@ -431,6 +431,49 @@ jobs:
       - name: Check working tree is clean
         run: pnpm check:clean-tree
 
+  test-mongodb-9:
+    name: MongoDB 9.0 Tests
+    needs: [build, changes]
+    if: needs.changes.outputs.inert != 'true'
+    runs-on: ubuntu-latest
+    env:
+      TEST_TIMEOUT_MULTIPLIER: 2
+      # Overrides the version in the root package.json, which every other job runs.
+      MONGOMS_VERSION: 9.0.9
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          vitest-cache: 'true'
+          vitest-cache-scope: mongodb-9
+      - name: Install dependencies (skip bin linking)
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Build packages (restored from Turbo cache; needed for bin linking)
+        run: pnpm build
+      - name: Link bins
+        run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/mongod-binary
+        timeout-minutes: 10
+      - name: Show the MongoDB server and driver versions
+        run: |
+          echo "MongoDB server $(node scripts/download-mongod-binary.mjs --print-version)"
+          pnpm --filter integration-tests list mongodb --depth 0
+      - name: Run package tests
+        run: pnpm --no-bail --filter @internal/adapter-mongo --filter @internal/driver-mongo --filter @internal/mongo --filter @internal/mongo-orm test
+      # An argument selects every test file whose path contains it.
+      - name: Run integration tests and command-line journeys
+        if: ${{ !cancelled() }}
+        env:
+          PRISMA_SKIP_PRETEST_BUILD: '1'
+        run: pnpm --filter integration-tests test test/mongo mongo.e2e cli.mongo cli-journeys/mongo prisma6-source.e2e
+      - name: Run example tests
+        if: ${{ !cancelled() }}
+        run: pnpm --no-bail --filter mongo-demo --filter retail-store --filter mongo-blog-leaderboard --filter bundle-size test
+      - name: Check working tree is clean
+        run: pnpm check:clean-tree
+
   coverage:
     name: Coverage
     needs: [build, changes, test-packages]
@@ -468,12 +511,12 @@ jobs:
 
   test:
     name: Test
-    needs: [build, changes, test-packages, test-examples, test-telemetry-backend, coverage, test-integration]
+    needs: [build, changes, test-packages, test-examples, test-mongodb-9, test-telemetry-backend, coverage, test-integration]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - name: Propagate test failures
-        if: ${{ needs.build.result != 'success' || needs.changes.result != 'success' || (needs.changes.outputs.inert != 'true' && (needs.test-packages.result != 'success' || needs.test-examples.result != 'success' || needs.test-telemetry-backend.result != 'success' || needs.coverage.result != 'success')) }}
+        if: ${{ needs.build.result != 'success' || needs.changes.result != 'success' || (needs.changes.outputs.inert != 'true' && (needs.test-packages.result != 'success' || needs.test-examples.result != 'success' || needs.test-mongodb-9.result != 'success' || needs.test-telemetry-backend.result != 'success' || needs.coverage.result != 'success')) }}
         run: exit 1
       - name: Require integration tests in the merge queue
         if: ${{ github.event_name == 'merge_group' && needs.changes.outputs.inert != 'true' && needs.test-integration.result != 'success' }}

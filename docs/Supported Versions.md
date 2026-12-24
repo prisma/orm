@@ -24,6 +24,8 @@ Deno is not supported. Nothing tests Prisma 8 on Deno, some commands such as `pr
 | PostgreSQL | 15 |
 | MongoDB | 8.0 |
 
+Newer versions of MongoDB are supported too. Our CI runs the MongoDB tests on 8.2 and on 9.0.
+
 The minimum version for each database is a constant the target package exports (`POSTGRES_MIN_SERVER_VERSION` from PostgreSQL's `server-version-range` entry point, `MONGO_MIN_SERVER_VERSION` from MongoDB's `server-version` entry point) ([ADR 222](architecture%20docs/adrs/ADR%20222%20-%20Version%20support%20policy.md)). The `prisma orm init` scaffold takes it from the target package and generates a `.env.example` with a `# Requires <db> >= <version>` comment so fresh users see the requirement before they connect.
 
 ## TypeScript
