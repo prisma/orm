@@ -788,7 +788,7 @@ function nativeTypeRefusal(
   const declared = PRISMA6_NATIVE_TYPE_BSON[nativeType];
   const plain = PRISMA6_SCALAR_BSON[typeName];
   const rewrite = isId
-    ? `Before Prisma 8 reads them, replace each document, because MongoDB never changes an "_id": in one transaction, delete the document, insert a copy with the ${plain} as its "_id", and update every field that refers to it.`
+    ? `But without the attribute it no longer finds such a document by its id, a list relation from it is empty, and a required relation to it fails. So stop the app for this change. Replace each document, because MongoDB never changes an "_id": in one transaction, delete the document, insert a copy with the ${plain} as its "_id", and update every field that refers to it. Deploy the change to every instance before you start the app again.`
     : `Deploy this to every instance of the app, then rewrite the stored values as ${plain}s, and only then let Prisma 8 read them.`;
   return `${refused}: Prisma 6 stores it as a BSON ${declared}, and Prisma 8 has no type that reads a BSON ${declared} as a ${typeName}. Remove it; this also changes the Prisma 6 app: its client then stores new ${typeName} values as BSON ${plain} instead of ${declared}. Documents already stored keep their ${declared} values, which the Prisma 6 client still reads. ${rewrite}`;
 }
