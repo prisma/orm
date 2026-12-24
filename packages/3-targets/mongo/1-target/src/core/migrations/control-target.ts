@@ -173,11 +173,12 @@ function refusedDatabase(
 ): MigrationRunnerFailure | undefined {
   const notProvided = mongoDatabaseCapabilitiesNotProvided(versionText);
   if (notProvided === undefined) return undefined;
-  const failure = migrationRunnerFailure(
-    'MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED',
-    databaseCapabilitiesNotProvidedText(notProvided),
-    { meta: { databaseCapabilitiesNotProvided: notProvided } },
-  );
+  const text = databaseCapabilitiesNotProvidedText(notProvided);
+  const failure = migrationRunnerFailure('MIGRATION.DATABASE_CAPABILITIES_NOT_PROVIDED', text, {
+    // For this space the CLI prints a summary of its own, and only the why says what was refused.
+    why: isPrismaContractSpace(space) ? text : undefined,
+    meta: { databaseCapabilitiesNotProvided: notProvided },
+  });
   return withDatabaseUnchanged(withFailingSpace(failure, space), true);
 }
 

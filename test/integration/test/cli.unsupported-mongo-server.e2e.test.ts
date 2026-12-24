@@ -14,7 +14,6 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { fixtureAppDir } from './utils/cli-test-helpers';
 import {
   type EngineCommandResult,
-  engineDiagnostics,
   engineError,
   type JourneyContext,
   latestMigrationDirName,
@@ -79,7 +78,8 @@ function expectRunRefused(run: EngineCommandResult): void {
 
 function expectVerificationRefused(run: EngineCommandResult): void {
   expect(run.exitCode, run.stderr).not.toBe(0);
-  expect(engineDiagnostics(run).map(({ code, summary }) => ({ code, summary }))).toEqual([
+  const diagnostics = run.presented?.diagnostics ?? run.envelope?.diagnostics ?? [];
+  expect(diagnostics.map(({ code, summary }) => ({ code, summary }))).toEqual([
     { code: 'CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED', summary: REFUSAL },
   ]);
 }
@@ -99,6 +99,7 @@ async function contentOf(db: Db) {
 }
 
 async function copyDatabase(from: Db, to: Db): Promise<void> {
+  await to.dropDatabase();
   for (const { name, options, indexes, documents } of await contentOf(from)) {
     const collection = await to.createCollection<Document>(name, options);
     for (const { key, v: _version, ...index } of indexes) {
@@ -151,6 +152,7 @@ describe(`commands on MongoDB ${UNSUPPORTED_VERSION}`, {
 
   async function migratedDatabase(dbName: string) {
     const ctx = setupProject();
+    await supportedClient.db(dbName).dropDatabase();
     connectTo(ctx, supported, dbName);
     await emitContract(ctx, 'contract-base.ts');
     expectSuccess(await runMigrationPlan(ctx, ['--name', 'initial']));
