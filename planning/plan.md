@@ -91,7 +91,7 @@ This stream decides the date.
 
 | # | Project | What a user meets today | Note |
 | --- | --- | --- | --- |
-| 2.1 | [The Prisma 6 reader translates all that Prisma 8 can describe](https://linear.app/prisma-company/project/mongodb-ga-the-prisma-6-reader-translates-all-that-prisma-8-can-d1611246c654) | The reader refuses ids that are not an ObjectId, `now()` on optional fields, and many-to-many by id lists, which the contract can already hold. It also covers constant values on create and indexes inside embedded documents, for every contract source | It translates or refuses. It never adds a concept to the framework |
+| 2.1 | [The Prisma 6 reader translates all that Prisma 8 can describe](https://linear.app/prisma-company/project/mongodb-ga-the-prisma-6-reader-translates-all-that-prisma-8-can-d1611246c654) | The reader refuses ids that are not an ObjectId, `now()` on optional fields, and many-to-many by id lists, which the contract can already hold. It also covers literal defaults and indexes inside embedded documents, for every contract source | It translates or refuses. It never adds a concept to the framework |
 | 2.2 | [`contract print` for MongoDB](https://linear.app/prisma-company/project/mongodb-ga-contract-print-writes-a-prisma-8-schema-from-a-prisma-6-one-f5fd285b9f88) | The schema is ported by hand, every index name included | Chosen. Includes writing control policies and collection options in a Prisma schema |
 | 2.3 | [A real Prisma 6 application upgrades by following the guide](https://linear.app/prisma-company/project/mongodb-ga-a-real-prisma-6-application-upgrades-by-following-the-guide-1a5af268f213) | Signing works on test schemas; no real application has been tried | The application is not chosen yet |
 
