@@ -66,4 +66,4 @@ Requirements 3, 4 and 6, dropping drivers 7.0 to 7.5, and refusing an enum of th
 
 - The target can take its BSON classes from whoever loads the driver, also in a bundled application. Our packages declare no side effects, so a bundler may drop a module that is imported only to hand them over.
 - A client tells its driver major through something public. The version inside a session's id does so on 7.5.0, 7.10.1 and 8.0.0 without connecting; whether reading it sends anything on a connected client is not known.
-- Every feature we document works on 7.0.
+- Every feature we document works on 7.0, or a note is enough. Confirmed by [the audit](audit-7.0.md).

@@ -10,7 +10,7 @@ The spec is [spec.md](spec.md). Each slice is one pull request. Each is a draft 
 | 4 | 7.0 is the oldest server, and older ones are refused (TML-4180, TML-4018) | Requirements 6 and 7, and the servers in 9 and 10 | 1 | Not started |
 
 - Slice 2 carries the riskiest assumption, so it starts beside slice 1 once the machine allows. Only one implementer runs at a time, so it follows as soon as slice 1 is in review.
-- The feature audit of requirement 7 runs now, beside slice 1, because it needs no code. If a documented feature lacks a fair answer on 7.0, the choice of 7.0 is reopened.
+- The feature audit of requirement 7 is done: [audit-7.0.md](audit-7.0.md). It confirms 7.0, which compound wildcard indexes need. Slice 4 writes the notes it asks for into the documentation: three uses need a newer server, six corner cases differ, and `$out` into a time-series collection needs 7.0.3. The minimum stays `7.0`, because one documented step is no reason to refuse a server.
 - Slice 2 begins with a trial of the hand-over of BSON classes. It lands before the release that makes MongoDB GA.
 - Slices 2 and 3 change what the three packages publish, so the project that reduces the published names has to know about them.
 
