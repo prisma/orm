@@ -380,7 +380,7 @@ Self-emit regenerates `ops.json` and recomputes `migrationHash` in `migration.js
 
 ### Mongo
 
-Mongo `dataTransform` is a free factory that takes `{ check, run }`. Write both queries with `rawAggregate(collection, pipeline)` and `rawUpdateMany(collection, filter, update)`, which take the stored collection and field names. `check.source` finds a document that still has to change, so a run that stopped part way is finished by the next `db migrate`. The planner may leave `placeholder(...)` in place of a query until you write it. A rendered package binds its bookends through `startContractJson` / `endContractJson` exactly as on Postgres; a hand-authored `migration new` package may instead override `describe()` with the `from` / `to` hashes from its `migration.json`, as below.
+Mongo `dataTransform` is a free factory that takes `{ check, run }`. Write both queries with `rawAggregate(collection, pipeline)` and `rawUpdateMany(collection, filter, update)`, which take the stored collection and field names. `db migrate` cannot yet apply a write made with the typed query builder, such as `query.from('users').match(…).updateMany(…)`: it stops with `Unknown DML command kind`. `check.source` finds a document that still has to change, so a run that stopped part way is finished by the next `db migrate`. The planner may leave `placeholder(...)` in place of a query until you write it. A rendered package binds its bookends through `startContractJson` / `endContractJson` exactly as on Postgres; a hand-authored `migration new` package may instead override `describe()` with the `from` / `to` hashes from its `migration.json`, as below.
 
 ```typescript
 import { ObjectId } from '@prisma/orm-mongo/bson';

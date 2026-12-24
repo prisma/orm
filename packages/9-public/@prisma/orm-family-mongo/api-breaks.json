@@ -9,6 +9,60 @@
     "reason": "Each include in the state it takes has a new required property `alias`, the key the related documents have in a document the pipeline returns, so that `include()` no longer replaces a field stored under the relation's name; code that builds an include by hand must set it. See upgrade-instructions/pending/mongo-include-alias."
   },
   {
+    "path": "./contract-ts",
+    "export": "BuildFailure",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "194711f9c962b5d8",
+    "reason": "It holds `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch. `BuildRefusal` has the new kind `indexFilter`, for a filter that names a field as the schema does where it is stored under another name, or that holds a value a contract cannot hold; an exhaustive `switch` over the refusals needs a case for it. See upgrade-instructions/pending/mongo-index-filter-values."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "BuildRefusal",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "477ec60ad161167b",
+    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; code that switches over it already needs a default branch. `BuildRefusal` has the new kind `indexFilter`, for a filter that names a field as the schema does where it is stored under another name, or that holds a value a contract cannot hold; an exhaustive `switch` over the refusals needs a case for it. See upgrade-instructions/pending/mongo-index-filter-values."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "buildMongoContractFromDefinition",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "1dde3b74ab26f03a",
+    "reason": "It returns `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch. `BuildRefusal` has the new kind `indexFilter`, for a filter that names a field as the schema does where it is stored under another name, or that holds a value a contract cannot hold; an exhaustive `switch` over the refusals needs a case for it. See upgrade-instructions/pending/mongo-index-filter-values."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "BuildFailure",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "194711f9c962b5d8",
+    "reason": "It holds `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch. `BuildRefusal` has the new kind `indexFilter`, for a filter that names a field as the schema does where it is stored under another name, or that holds a value a contract cannot hold; an exhaustive `switch` over the refusals needs a case for it. See upgrade-instructions/pending/mongo-index-filter-values."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "BuildRefusal",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "477ec60ad161167b",
+    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; code that switches over it already needs a default branch. `BuildRefusal` has the new kind `indexFilter`, for a filter that names a field as the schema does where it is stored under another name, or that holds a value a contract cannot hold; an exhaustive `switch` over the refusals needs a case for it. See upgrade-instructions/pending/mongo-index-filter-values."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "buildMongoContractFromDefinition",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "1dde3b74ab26f03a",
+    "reason": "It returns `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch. `BuildRefusal` has the new kind `indexFilter`, for a filter that names a field as the schema does where it is stored under another name, or that holds a value a contract cannot hold; an exhaustive `switch` over the refusals needs a case for it. See upgrade-instructions/pending/mongo-index-filter-values."
+  },
+  {
     "path": "./value/mongodb-types",
     "export": "*",
     "test": "path",
@@ -41,7 +95,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "b25ef092d73a1d41",
+    "fingerprint": "c4afdbfeaa1d8207",
     "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
   },
   {
@@ -82,24 +136,6 @@
   },
   {
     "path": "./contract-ts",
-    "export": "BuildFailure",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.1",
-    "fingerprint": "8e2b96e1b8c8078c",
-    "reason": "`BuildRefusal` has the new kind `indexFilter`, for a filter that names a field as the schema does where it is stored under another name, or that holds a value a contract cannot hold; an exhaustive `switch` over the refusals needs a case for it. See upgrade-instructions/pending/mongo-index-filter-values."
-  },
-  {
-    "path": "./contract-ts",
-    "export": "BuildRefusal",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.1",
-    "fingerprint": "7284229a7f16f22c",
-    "reason": "`BuildRefusal` has the new kind `indexFilter`, for a filter that names a field as the schema does where it is stored under another name, or that holds a value a contract cannot hold; an exhaustive `switch` over the refusals needs a case for it. See upgrade-instructions/pending/mongo-index-filter-values."
-  },
-  {
-    "path": "./contract-ts",
     "export": "ContractDefinition",
     "test": "type",
     "kind": "break",
@@ -142,15 +178,6 @@
     "lastRelease": "8.0.1",
     "fingerprint": "8cd28a9a17ca7ea3",
     "reason": "The `partialFilterExpression` of an index can now hold a date, an ObjectId and other BSON values, so its type is wider; code that reads it from a definition or an authoring input handles those values too. See upgrade-instructions/pending/mongo-index-filter-values."
-  },
-  {
-    "path": "./contract-ts",
-    "export": "buildMongoContractFromDefinition",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.1",
-    "fingerprint": "471cacbe3114b569",
-    "reason": "`BuildRefusal` has the new kind `indexFilter`, for a filter that names a field as the schema does where it is stored under another name, or that holds a value a contract cannot hold; an exhaustive `switch` over the refusals needs a case for it. See upgrade-instructions/pending/mongo-index-filter-values."
   },
   {
     "path": "./contract-ts",
@@ -172,24 +199,6 @@
   },
   {
     "path": "./contract-ts/contract-builder",
-    "export": "BuildFailure",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.1",
-    "fingerprint": "8e2b96e1b8c8078c",
-    "reason": "`BuildRefusal` has the new kind `indexFilter`, for a filter that names a field as the schema does where it is stored under another name, or that holds a value a contract cannot hold; an exhaustive `switch` over the refusals needs a case for it. See upgrade-instructions/pending/mongo-index-filter-values."
-  },
-  {
-    "path": "./contract-ts/contract-builder",
-    "export": "BuildRefusal",
-    "test": "type",
-    "kind": "break",
-    "lastRelease": "8.0.1",
-    "fingerprint": "7284229a7f16f22c",
-    "reason": "`BuildRefusal` has the new kind `indexFilter`, for a filter that names a field as the schema does where it is stored under another name, or that holds a value a contract cannot hold; an exhaustive `switch` over the refusals needs a case for it. See upgrade-instructions/pending/mongo-index-filter-values."
-  },
-  {
-    "path": "./contract-ts/contract-builder",
     "export": "ContractDefinition",
     "test": "type",
     "kind": "break",
@@ -232,15 +241,6 @@
     "lastRelease": "8.0.1",
     "fingerprint": "8cd28a9a17ca7ea3",
     "reason": "The `partialFilterExpression` of an index can now hold a date, an ObjectId and other BSON values, so its type is wider; code that reads it from a definition or an authoring input handles those values too. See upgrade-instructions/pending/mongo-index-filter-values."
-  },
-  {
-    "path": "./contract-ts/contract-builder",
-    "export": "buildMongoContractFromDefinition",
-    "test": "value",
-    "kind": "break",
-    "lastRelease": "8.0.1",
-    "fingerprint": "471cacbe3114b569",
-    "reason": "`BuildRefusal` has the new kind `indexFilter`, for a filter that names a field as the schema does where it is stored under another name, or that holds a value a contract cannot hold; an exhaustive `switch` over the refusals needs a case for it. See upgrade-instructions/pending/mongo-index-filter-values."
   },
   {
     "path": "./contract-ts/contract-builder",

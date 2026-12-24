@@ -107,6 +107,8 @@ export type BuildRefusal = NonExhaustive<
       readonly baseModel: string;
       readonly differences: readonly RestatedFieldDifference[];
     }
+  /** A variant's own field stored as `_id`, which its base does not declare. */
+  | { readonly kind: 'documentIdOnVariant'; readonly key: FieldKey; readonly baseModel: string }
   | { readonly kind: 'valueObjectFieldStoredName'; readonly key: FieldKey }
   | {
       readonly kind: 'relationLocalFieldUnknown';
@@ -209,6 +211,8 @@ export type BuildRefusal = NonExhaustive<
       readonly collection: string | undefined;
     }
   | { readonly kind: 'generatedWithoutCollection'; readonly key: FieldKey }
+  /** A field stored as `_id` that generates a value on update. */
+  | { readonly kind: 'documentIdGeneratedOnUpdate'; readonly key: FieldKey }
   | {
       readonly kind: 'generatedConflict';
       readonly key: FieldKey;
