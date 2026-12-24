@@ -27,6 +27,7 @@ This package defines the core types for the SQL Schema IR, a target-agnostic rep
 - **`SqlSchemaIR`** - Complete database schema representation with tables, extensions, and annotations
 - **`SqlTableIR`** - Table representation with columns, constraints, indexes, and annotations
 - **`SqlColumnIR`** - Column representation with the data type it is stored as and that type's parameters in normal form (`storedType`, `storedTypeParams`), `typeText`, nullability, and annotations
+- **`SqlViewIR`** and **`SqlViewColumnIR`** - A view the contract declares, and one column of it with its type
 - **`SqlForeignKeyIR`** - Foreign key constraint representation
 - **`SqlUniqueIR`** - Unique constraint representation
 - **`SqlIndexIR`** - Index representation
@@ -43,6 +44,8 @@ This package defines the core types for the SQL Schema IR, a target-agnostic rep
 4. **Name-identified indexes**: `SqlIndexIR` is identified by its full physical name (its diff-tree `id` is the name, so same-column-tuple siblings and expression indexes are representable). Wire-named indexes carry a `prefix` plus a content-hash wire name; the shared naming helpers (`formatWireName`, `parseWireName`, `normalizeSqlBody`, `computeIndexContentHash`) live in `@internal/sql-schema-ir/naming`.
 
 5. **Defaults as values**: a literal default is held as a value of the column's data type, `SqlDefaultValue` ([ADR 254](../../../../docs/architecture%20docs/adrs/ADR%20254%20-%20Data%20types%20and%20casts.md)). The contract side reads it with the column's type, introspection reads it with the column's codec, and `SqlColumnDefaultIR` compares the two with `sqlDefaultValuesEqual`. A default the codec could not read carries the codec's message, which the mismatch reports.
+
+6. **Views hold only what a database can confirm**: a `SqlViewIR` has columns, and a `SqlViewColumnIR` has a type but no nullability or default. The contract side leaves `storedTypeParams` out where the author states no parameter, and those are then not compared ([ADR 360](../../../../docs/architecture%20docs/adrs/ADR%20360%20-%20A%20database%20view%20is%20an%20entity%20of%20the%20SQL%20family%20that%20Prisma%20verifies%20and%20never%20changes.md)). Introspection reads only the views the contract declares, so a tree never holds one nobody declared.
 
 ## Usage
 

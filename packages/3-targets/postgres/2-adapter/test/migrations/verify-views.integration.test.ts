@@ -1,0 +1,487 @@
+/**
+ * `db verify` compares the views a contract declares with the database's: that each exists, is a view, and has the declared columns with the declared types. The catalogue decides here, so every test reads a real one.
+ */
+import { type Contract, coreHash, profileHash } from '@internal/contract/types';
+import type { VerifyDatabaseSchemaResult } from '@internal/framework-components/control';
+import { APP_SPACE_ID, issueOutcome } from '@internal/framework-components/control';
+import {
+  SqlStorage,
+  type StorageViewColumnInput,
+  type StorageViewInput,
+} from '@internal/sql-contract/types';
+import type { SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
+import {
+  PostgresDatabaseSchemaNode,
+  postgresCreateNamespace,
+} from '@internal/target-postgres/types';
+import { applicationDomainOf } from '@repo/test-utils';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  controlAdapter,
+  createDriver,
+  createTestDatabase,
+  familyInstance,
+  frameworkComponents,
+  type PostgresControlDriver,
+  postgresTargetDescriptor,
+  resetDatabase,
+  testTimeout,
+} from './fixtures/runner-fixtures';
+
+const int4 = { dataType: 'pg/int4', codecId: 'pg/int4@1', nullable: false } as const;
+const int8 = { dataType: 'pg/int8', codecId: 'pg/int8@1', nullable: false } as const;
+const text = { dataType: 'pg/text', codecId: 'pg/text@1', nullable: false } as const;
+const numeric = { dataType: 'pg/numeric', codecId: 'pg/numeric@1', nullable: false } as const;
+const timestamptz = {
+  dataType: 'pg/timestamptz',
+  codecId: 'pg/timestamptz-string@1',
+  nullable: false,
+} as const;
+const raw = (sql: string) =>
+  ({
+    dataType: 'sql/raw',
+    codecId: 'sql/raw@1',
+    nullable: false,
+    typeParams: { sql },
+  }) as const;
+
+const orderTable = {
+  columns: { id: int4, customer: int4, price: numeric },
+  primaryKey: { columns: ['id'] },
+  uniques: [],
+  indexes: [],
+  foreignKeys: [],
+};
+
+type Views = Readonly<Record<string, StorageViewInput>>;
+
+function contractOf(
+  namespaces: Readonly<Record<string, { readonly tables?: object; readonly views: Views }>>,
+): Contract<SqlStorage> {
+  return {
+    target: 'postgres',
+    targetFamily: 'sql',
+    profileHash: profileHash('verify-views'),
+    storage: new SqlStorage({
+      storageHash: coreHash('verify-views'),
+      namespaces: Object.fromEntries(
+        Object.entries(namespaces).map(([id, { tables, views }]) => [
+          id,
+          postgresCreateNamespace({ id, entries: { table: { ...tables }, view: views } }),
+        ]),
+      ),
+    }),
+    roots: {},
+    domain: applicationDomainOf({ models: {} }),
+    requiredCapabilities: [],
+    extensions: {},
+    meta: {},
+  };
+}
+
+const totalsOf = (
+  columns: Readonly<Record<string, StorageViewColumnInput>>,
+  control: StorageViewInput['control'] = 'external',
+): Contract<SqlStorage> =>
+  contractOf({
+    public: { tables: { order: orderTable }, views: { totals: { columns, control } } },
+  });
+
+const TOTALS_SQL =
+  'select customer, count(*) as orders, sum(price) as spent from "order" group by customer';
+
+const findings = (issues: VerifyDatabaseSchemaResult['schema']['issues']) =>
+  issues.map((issue) => ({
+    outcome: issueOutcome(issue),
+    path: issue.path.join('/'),
+    explanation: issue.explanation?.text,
+  }));
+
+describe('db verify of the views a contract declares', { concurrent: false }, () => {
+  let database: Awaited<ReturnType<typeof createTestDatabase>>;
+  let driver: PostgresControlDriver;
+
+  beforeAll(async () => {
+    database = await createTestDatabase();
+  }, testTimeout);
+
+  afterAll(async () => {
+    await database?.close();
+  }, testTimeout);
+
+  beforeEach(async () => {
+    driver = await createDriver(database.connectionString);
+    await resetDatabase(driver);
+    await driver.query('drop schema if exists reports cascade');
+    await driver.query(
+      'create table "order" (id int4 primary key, customer int4 not null, price numeric not null)',
+    );
+  }, testTimeout);
+
+  afterEach(async () => {
+    await driver?.close();
+  }, testTimeout);
+
+  async function verify(
+    contract: Contract<SqlStorage>,
+    options: { readonly strict?: boolean } = {},
+  ) {
+    const schema = await familyInstance.introspect({ driver, contract });
+    const result = familyInstance.verifySchema({
+      contract,
+      schema,
+      strict: options.strict ?? false,
+      frameworkComponents,
+    });
+    return {
+      issues: findings(result.schema.issues),
+      warnings: findings(result.schema.warnings?.issues ?? []),
+    };
+  }
+
+  const clean = { issues: [], warnings: [] };
+
+  describe.each(['view', 'materialized view'])('a %s', (kind) => {
+    const createTotals = (sql = TOTALS_SQL) => driver.query(`create ${kind} totals as ${sql}`);
+
+    it('with the declared columns verifies clean, whatever its nullability, extra columns and parameters', async () => {
+      await createTotals(
+        'select customer, count(*) as orders, sum(price)::numeric(12,4) as spent, max(id) as last from "order" group by customer',
+      );
+      const contract = totalsOf({ customer: int4, orders: int8, spent: numeric });
+      expect(await verify(contract)).toEqual(clean);
+      expect(await verify(contract, { strict: true })).toEqual(clean);
+    });
+
+    it('that is missing is one finding', async () => {
+      expect(await verify(totalsOf({ customer: int4, orders: int8 }))).toEqual({
+        issues: [
+          {
+            outcome: 'not-found',
+            path: 'database/public/totals',
+            explanation:
+              'The database has no view "totals". Prisma never creates a view: create it with SQL, or remove it from the contract.',
+          },
+        ],
+        warnings: [],
+      });
+    });
+
+    it('without a declared column names the column', async () => {
+      await createTotals('select customer from "order"');
+      expect(await verify(totalsOf({ customer: int4, orders: int8 }))).toEqual({
+        issues: [
+          {
+            outcome: 'not-found',
+            path: 'database/public/totals/column:orders',
+            explanation:
+              'The view has no column "orders". Add the column to the view\'s SQL, or remove it from the contract.',
+          },
+        ],
+        warnings: [],
+      });
+    });
+
+    it('with a column of another type names the type it has and both ways to settle it', async () => {
+      await createTotals();
+      expect(await verify(totalsOf({ orders: int4 }))).toEqual({
+        issues: [
+          {
+            outcome: 'not-equal',
+            path: 'database/public/totals/column:orders',
+            explanation:
+              'The contract column is "int4" and the database column is "bigint". Either give the field the type the view returns, BigInt, which can change the values your code gets, or cast the column in the view\'s SQL: <expression>::int4.',
+          },
+        ],
+        warnings: [],
+      });
+    });
+
+    it('verifies clean after either edit the finding names', async () => {
+      await createTotals();
+      expect(await verify(totalsOf({ orders: int8 }))).toEqual(clean);
+      await driver.query(`drop ${kind} totals`);
+      await createTotals('select count(*)::integer as orders from "order"');
+      expect(await verify(totalsOf({ orders: int4 }))).toEqual(clean);
+    });
+
+    it('compares the parameters the author states', async () => {
+      await createTotals('select price::numeric(12,4) as spent from "order"');
+      const spent = { ...numeric, typeParams: { precision: 10, scale: 2 } };
+      expect(await verify(totalsOf({ spent }))).toEqual({
+        issues: [
+          {
+            outcome: 'not-equal',
+            path: 'database/public/totals/column:spent',
+            explanation: expect.stringContaining(
+              'The contract column is "numeric(10,2)" and the database column is "numeric(12,4)".',
+            ),
+          },
+        ],
+        warnings: [],
+      });
+      expect(
+        await verify(totalsOf({ spent: { ...numeric, typeParams: { precision: 12, scale: 4 } } })),
+      ).toEqual(clean);
+    });
+
+    it('under observed gives warnings for the same findings', async () => {
+      expect(await verify(totalsOf({ orders: int4 }, 'observed'))).toMatchObject({
+        issues: [],
+        warnings: [{ outcome: 'not-found', path: 'database/public/totals' }],
+      });
+      await createTotals();
+      expect(await verify(totalsOf({ orders: int4, gone: text }, 'observed'))).toMatchObject({
+        issues: [],
+        warnings: [
+          { outcome: 'not-equal', path: 'database/public/totals/column:orders' },
+          { outcome: 'not-found', path: 'database/public/totals/column:gone' },
+        ],
+      });
+    });
+
+    it("keeps its own policy under the contract's default", async () => {
+      await createTotals();
+      const observed = totalsOf({ orders: int4, gone: text }, 'observed');
+      expect(await verify({ ...observed, defaultControlPolicy: 'external' })).toMatchObject({
+        issues: [],
+        warnings: [{ outcome: 'not-equal' }, { outcome: 'not-found' }],
+      });
+      const external = totalsOf({ orders: int4 }, 'external');
+      expect(await verify({ ...external, defaultControlPolicy: 'observed' })).toMatchObject({
+        issues: [{ outcome: 'not-equal' }],
+        warnings: [],
+      });
+    });
+
+    it('that the contract does not declare is not mentioned, even under strict', async () => {
+      await createTotals();
+      const contract = contractOf({ public: { tables: { order: orderTable }, views: {} } });
+      expect(await verify(contract, { strict: true })).toEqual(clean);
+    });
+
+    it('that another contract space declares is not mentioned', async () => {
+      await createTotals();
+      const schema = await familyInstance.introspect({
+        driver,
+        contract: totalsOf({ orders: int8 }),
+      });
+      const result = familyInstance.verifySchema({
+        contract: contractOf({ public: { tables: { order: orderTable }, views: {} } }),
+        schema,
+        strict: true,
+        frameworkComponents,
+      });
+      expect(result.schema.issues).toEqual([]);
+    });
+
+    it('in a schema of its own is compared, and nothing else there is', async () => {
+      const contract = contractOf({
+        public: { tables: { order: orderTable }, views: {} },
+        reports: { views: { totals: { columns: { orders: int4 }, control: 'external' } } },
+      });
+      expect(await verify(contract, { strict: true })).toMatchObject({
+        issues: [{ outcome: 'not-found', path: 'database/reports/totals' }],
+      });
+      await driver.query('create schema reports');
+      await driver.query('create table reports.other (id int4)');
+      await driver.query("create type reports.mood as enum ('happy')");
+      await driver.query(`create ${kind} reports.totals as ${TOTALS_SQL}`);
+      expect(await verify(contract, { strict: true })).toMatchObject({
+        issues: [{ outcome: 'not-equal', path: 'database/reports/totals/column:orders' }],
+      });
+    });
+  });
+
+  it('gives a warning, and no failure, for an observed view whose schema is missing', async () => {
+    const contract = contractOf({
+      public: { tables: { order: orderTable }, views: {} },
+      reports: { views: { totals: { columns: { orders: int4 }, control: 'observed' } } },
+    });
+    expect(await verify(contract)).toMatchObject({
+      issues: [],
+      warnings: [{ outcome: 'not-found', path: 'database/reports/totals' }],
+    });
+  });
+
+  it.each([
+    ['table', 'create table totals (customer int4)'],
+    ['partitioned table', 'create table totals (customer int4) partition by list (customer)'],
+    ['sequence', 'create sequence totals'],
+    ['composite type', 'create type totals as (customer int4)'],
+  ])('says that a %s stands in the place of the view', async (occupiedBy, sql) => {
+    await driver.query(sql);
+    expect(await verify(totalsOf({ customer: int4, orders: int8 }))).toEqual({
+      issues: [
+        {
+          outcome: 'not-equal',
+          path: 'database/public/totals',
+          explanation: `The contract declares a view, but "totals" is a ${occupiedBy} in the database.`,
+        },
+      ],
+      warnings: [],
+    });
+  });
+
+  describe('the edits a type mismatch names', () => {
+    it.each([
+      [
+        "date_trunc('month', now())",
+        int4,
+        'DateTime(precision: 6)',
+        'DateTime @db.Timestamptz(6)',
+        'int4',
+      ],
+      [
+        "'a'::varchar(255)",
+        text,
+        'String(storage: varchar, length: 255)',
+        'String @db.VarChar(255)',
+        'text',
+      ],
+      [
+        "'a'::varchar(255)",
+        { ...text, many: { elementNullable: true } },
+        'String(storage: varchar, length: 255)',
+        'String @db.VarChar(255)',
+        'text[]',
+      ],
+      [
+        '1::numeric(12,4)',
+        int4,
+        'Decimal(precision: 12, scale: 4)',
+        'Decimal @db.Decimal(12, 4)',
+        'int4',
+      ],
+      ['array[1]', int4, 'Int[]', undefined, 'int4'],
+      ["'(1,2)'::point", int4, 'Raw(sql`point`)', 'Unsupported("point")', 'int4'],
+    ] as const)('%s', async (sql, column, prisma8, prisma7, cast) => {
+      await driver.query(`create view totals as select ${sql} as value`);
+      const { issues } = await verify(totalsOf({ value: column }));
+      const types =
+        prisma7 === undefined
+          ? prisma8
+          : `${prisma8} in a Prisma 8 schema or ${prisma7} in a Prisma 7 schema`;
+      expect(issues).toEqual([
+        expect.objectContaining({
+          explanation: expect.stringContaining(
+            `Either give the field the type the view returns, ${types}, which can change the values your code gets, or cast the column in the view's SQL: <expression>::${cast}.`,
+          ),
+        }),
+      ]);
+    });
+
+    it('names the enum of an enum column, and casts to a declared one', async () => {
+      await driver.query("create type mood as enum ('happy', 'sad')");
+      await driver.query(
+        `create view totals as select 'happy'::mood as value, 'sad'::text as other`,
+      );
+      const enumColumn = {
+        dataType: 'pg/enum',
+        codecId: 'pg/enum@1',
+        nullable: false,
+        typeParams: { typeName: 'mood' },
+      } as const;
+      expect(await verify(totalsOf({ value: enumColumn }))).toEqual(clean);
+      const { issues } = await verify(totalsOf({ value: text, other: enumColumn }));
+      expect(issues.map((issue) => issue.explanation)).toEqual([
+        expect.stringContaining(
+          'pg.enum(...) of the native_enum that maps to mood in a Prisma 8 schema or the enum that maps to mood in a Prisma 7 schema',
+        ),
+        expect.stringContaining('<expression>::"mood".'),
+      ]);
+    });
+  });
+
+  it('compares a raw type by its text, and its parameters only when the author states them', async () => {
+    await driver.query('create view totals as select 1::numeric(12,4) as value');
+    expect(await verify(totalsOf({ value: raw('numeric') }))).toEqual(clean);
+    expect(await verify(totalsOf({ value: raw('numeric(12,4)') }))).toEqual(clean);
+    expect(await verify(totalsOf({ value: raw('numeric(10,2)') }))).toMatchObject({
+      issues: [{ outcome: 'not-equal', path: 'database/public/totals/column:value' }],
+    });
+  });
+
+  it('states a precision for a timestamp only where the author does', async () => {
+    await driver.query('create view totals as select now()::timestamptz(3) as value');
+    expect(await verify(totalsOf({ value: timestamptz }))).toEqual(clean);
+    expect(
+      await verify(totalsOf({ value: { ...timestamptz, typeParams: { precision: 6 } } })),
+    ).toMatchObject({ issues: [{ outcome: 'not-equal' }] });
+  });
+
+  it('sees a view the connection has no privilege on', async () => {
+    await driver.query(`create view totals as ${TOTALS_SQL}`);
+    await driver.query('drop role if exists verifier');
+    await driver.query('create role verifier');
+    await driver.query('grant usage on schema public to verifier');
+    await driver.query('grant select on "order" to verifier');
+    await driver.query('set role verifier');
+    try {
+      expect(await verify(totalsOf({ orders: int8 }))).toEqual(clean);
+    } finally {
+      await driver.query('reset role');
+      await driver.query('drop owned by verifier');
+      await driver.query('drop role verifier');
+    }
+  });
+
+  describe('what other commands read and plan', () => {
+    const withoutView = contractOf({ public: { tables: { order: orderTable }, views: {} } });
+    const withView = totalsOf({ customer: int4, orders: int8 });
+
+    async function plan(input: {
+      readonly from: Contract<SqlStorage> | null;
+      readonly to: Contract<SqlStorage>;
+      readonly schema: SqlSchemaIRNode;
+    }) {
+      const result = postgresTargetDescriptor.createPlanner(controlAdapter).plan({
+        contract: input.to,
+        schema: input.schema,
+        policy: { allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'] },
+        fromContract: input.from,
+        origin: null,
+        statements: [],
+        frameworkComponents,
+        spaceId: APP_SPACE_ID,
+        snapshotsImportPath: '../../snapshots',
+      });
+      if (result.kind !== 'success') throw new Error(JSON.stringify(result));
+      const operations = await Promise.all(result.plan.operations);
+      return operations.map((operation) => operation.id);
+    }
+
+    it('reads no view without a contract, as contract infer and db schema do', async () => {
+      await driver.query(`create view totals as ${TOTALS_SQL}`);
+      await driver.query(`create materialized view totals_now as ${TOTALS_SQL}`);
+      const schema = await familyInstance.introspect({ driver });
+      PostgresDatabaseSchemaNode.assert(schema);
+      expect(schema.namespaces['public']?.views).toBeUndefined();
+      expect(Object.keys(schema.namespaces['public']?.tables ?? {})).toEqual(['order']);
+    });
+
+    it.each([
+      ['stays declared and matches', withView, withView],
+      ['is added to the contract', withoutView, withView],
+      ['leaves the contract', withView, withoutView],
+      ['changes a column type', withView, totalsOf({ customer: int4, orders: int4 })],
+      ['was never declared', withoutView, withoutView],
+    ])('plans nothing for a view that %s', async (_, from, to) => {
+      const offline = postgresTargetDescriptor.migrations.contractToSchema(
+        from,
+        frameworkComponents,
+      );
+      if (!(offline instanceof PostgresDatabaseSchemaNode)) throw new Error('not a schema tree');
+      expect(await plan({ from, to, schema: offline })).toEqual([]);
+      await driver.query(`create view totals as ${TOTALS_SQL}`);
+      const merged = totalsOf({ customer: int4, orders: int8 });
+      const live = await familyInstance.introspect({ driver, contract: merged });
+      expect(await plan({ from, to, schema: live })).toEqual([]);
+    });
+
+    it('plans nothing for a declared view that is missing', async () => {
+      const live = await familyInstance.introspect({ driver, contract: withView });
+      expect(await plan({ from: null, to: withView, schema: live })).toEqual([]);
+    });
+  });
+});

@@ -17,12 +17,26 @@ export function isUndeclaredOtherMigrationToolTable(
 export function contractTableNamesByNamespace(
   contract: unknown,
 ): ReadonlyMap<string, readonly string[]> {
+  return entityNamesByNamespace(contract, 'table');
+}
+
+/** The names of the views `contract` declares, keyed by the id of the namespace that declares them. Empty without a contract. */
+export function contractViewNamesByNamespace(
+  contract: unknown,
+): ReadonlyMap<string, readonly string[]> {
+  return entityNamesByNamespace(contract, 'view');
+}
+
+function entityNamesByNamespace(
+  contract: unknown,
+  entityKind: 'table' | 'view',
+): ReadonlyMap<string, readonly string[]> {
   const namespaces = child(child(contract, 'storage'), 'namespaces');
   if (namespaces === undefined) return new Map();
   return new Map(
     Object.entries(namespaces).map(([id, namespace]) => {
-      const tables = child(child(namespace, 'entries'), 'table');
-      return [id, isLoose(tables) ? Object.keys(tables) : []];
+      const entities = child(child(namespace, 'entries'), entityKind);
+      return [id, isLoose(entities) ? Object.keys(entities) : []];
     }),
   );
 }

@@ -49,3 +49,9 @@ export { SqlSchemaIR, type SqlSchemaIRInput } from './ir/sql-schema-ir';
 export { assertNode, defineNonEnumerable, SqlSchemaIRNode } from './ir/sql-schema-ir-node';
 export { SqlTableIR, type SqlTableIRInput } from './ir/sql-table-ir';
 export { SqlUniqueIR, type SqlUniqueIRInput } from './ir/sql-unique-ir';
+export {
+  SqlViewColumnIR,
+  type SqlViewColumnIRInput,
+  SqlViewIR,
+  type SqlViewIRInput,
+} from './ir/sql-view-ir';

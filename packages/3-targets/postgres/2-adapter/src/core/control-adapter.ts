@@ -17,6 +17,7 @@ import {
   checkSqlDefaultText,
   contractColumns,
   contractTableNamesByNamespace,
+  contractViewNamesByNamespace,
   errorPrismaTablesAtEarlierContract,
   errorPrismaTablesMissing,
   isUndeclaredOtherMigrationToolTable,
@@ -74,14 +75,16 @@ import type { ColumnDescriptor, ExcludedProxy } from '@internal/sql-relational-c
 import { type IndexColumn, namingOfLiveName } from '@internal/sql-schema-ir/naming';
 import type {
   PrimaryKeyInput,
+  ReportedSqlType,
   SqlCheckConstraintIRInput,
   SqlColumnIRInput,
   SqlForeignKeyIRInput,
   SqlIndexIRInput,
   SqlReferentialAction,
   SqlUniqueIRInput,
+  SqlViewColumnIRInput,
 } from '@internal/sql-schema-ir/types';
-import { RelationalSchemaNodeKind } from '@internal/sql-schema-ir/types';
+import { RelationalSchemaNodeKind, SqlViewIR } from '@internal/sql-schema-ir/types';
 import type { PostgresCodecRegistry } from '@internal/target-postgres/codecs';
 import {
   PRISMA_TABLE_NAMES,
@@ -275,6 +278,69 @@ type PostgresLedgerRow = {
   readonly operations: unknown;
   readonly created_at: Date | string;
 };
+
+/** The catalog facts of the type of a column `a`, joined by {@link REPORTED_TYPE_JOINS}. */
+const REPORTED_TYPE_COLUMNS = `format_type(COALESCE(et.oid, t.oid), a.atttypmod) AS reported_text,
+           COALESCE(et.typtype, t.typtype) AS reported_typtype,
+           tns.nspname AS reported_type_schema,
+           COALESCE(et.typname, t.typname) AS reported_type_name,
+           quote_ident(tns.nspname) AS reported_type_quoted_schema,
+           EXISTS (
+             SELECT 1
+             FROM pg_catalog.pg_type other
+             LEFT JOIN pg_catalog.pg_class other_class ON other_class.oid = other.typrelid
+             WHERE other.typname = COALESCE(et.typname, t.typname)
+               AND other.oid <> COALESCE(et.oid, t.oid)
+               AND (
+                 other.typtype = 'b'
+                 OR (
+                   pg_type_is_visible(other.oid)
+                   AND (other.typtype <> 'c' OR other_class.relkind = 'c')
+                 )
+               )
+           ) AS reported_type_name_is_shared`;
+
+const REPORTED_TYPE_JOINS = `JOIN pg_catalog.pg_type t
+           ON t.oid = a.atttypid
+         LEFT JOIN pg_catalog.pg_type et
+           ON et.typarray = t.oid
+         JOIN pg_catalog.pg_namespace tns
+           ON tns.oid = COALESCE(et.typnamespace, t.typnamespace)`;
+
+interface ReportedTypeRow {
+  readonly reported_text: string | null;
+  readonly reported_typtype: string;
+  readonly reported_type_schema: string;
+  readonly reported_type_name: string;
+  readonly reported_type_quoted_schema: string;
+  readonly reported_type_name_is_shared: boolean;
+}
+
+function reportedTypeOfRow(row: ReportedTypeRow): ReportedSqlType | undefined {
+  return row.reported_text
+    ? reportedSqlType({
+        text: row.reported_text,
+        typtype: row.reported_typtype,
+        schema: row.reported_type_schema,
+        name: row.reported_type_name,
+        quotedSchema: row.reported_type_quoted_schema,
+        nameIsShared: row.reported_type_name_is_shared,
+      })
+    : undefined;
+}
+
+/** What `pg_class.relkind` says a relation is, for the kinds that can have the name of a view. */
+const RELATION_KIND_NAMES: Readonly<Record<string, string>> = {
+  r: 'table',
+  p: 'partitioned table',
+  f: 'foreign table',
+  S: 'sequence',
+  i: 'index',
+  I: 'partitioned index',
+  c: 'composite type',
+};
+
+const VIEW_RELATION_KINDS: ReadonlySet<string> = new Set(['v', 'm']);
 
 /**
  * Postgres control plane adapter for control-plane operations like introspection.
@@ -739,7 +805,15 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
         declaredTables.size > 0
           ? await this.resolveNamespaceSchemas(driver, declaredTables, contract)
           : new Map([
-              [schema, { tables: new Set<string>(), enums: new Set<string>(), namespaceIds: [] }],
+              [
+                schema,
+                {
+                  tables: new Set<string>(),
+                  views: new Set<string>(),
+                  enums: new Set<string>(),
+                  namespaceIds: [],
+                },
+              ],
             ]);
       const contractColumnsOf = contractColumns(contract);
 
@@ -883,10 +957,15 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       declared.namespaceIds.push(id);
       bySchema.set(resolved, declared);
     }
+    const declaredViews = contractViewNamesByNamespace(contract);
     return new Map(
       [...bySchema].map(([resolved, declared]) => [
         resolved,
-        { ...declared, enums: contractNativeEnumTypeNames(contract, declared.namespaceIds) },
+        {
+          ...declared,
+          views: new Set(declared.namespaceIds.flatMap((id) => declaredViews.get(id) ?? [])),
+          enums: contractNativeEnumTypeNames(contract, declared.namespaceIds),
+        },
       ]),
     );
   }
@@ -935,25 +1014,21 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       [schema],
     );
     // Query all columns for all tables in schema
-    const columnsResult = await driver.query<{
-      table_name: string;
-      column_name: string;
-      data_type: string;
-      udt_name: string;
-      is_nullable: string;
-      character_maximum_length: number | null;
-      numeric_precision: number | null;
-      numeric_scale: number | null;
-      column_default: string | null;
-      formatted_type: string | null;
-      attidentity: string;
-      reported_text: string | null;
-      reported_typtype: string;
-      reported_type_schema: string;
-      reported_type_name: string;
-      reported_type_quoted_schema: string;
-      reported_type_name_is_shared: boolean;
-    }>(
+    const columnsResult = await driver.query<
+      {
+        table_name: string;
+        column_name: string;
+        data_type: string;
+        udt_name: string;
+        is_nullable: string;
+        character_maximum_length: number | null;
+        numeric_precision: number | null;
+        numeric_scale: number | null;
+        column_default: string | null;
+        formatted_type: string | null;
+        attidentity: string;
+      } & ReportedTypeRow
+    >(
       `SELECT
            c.table_name,
            column_name,
@@ -966,25 +1041,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
            column_default,
            format_type(a.atttypid, a.atttypmod) AS formatted_type,
            a.attidentity,
-           format_type(COALESCE(et.oid, t.oid), a.atttypmod) AS reported_text,
-           COALESCE(et.typtype, t.typtype) AS reported_typtype,
-           tns.nspname AS reported_type_schema,
-           COALESCE(et.typname, t.typname) AS reported_type_name,
-           quote_ident(tns.nspname) AS reported_type_quoted_schema,
-           EXISTS (
-             SELECT 1
-             FROM pg_catalog.pg_type other
-             LEFT JOIN pg_catalog.pg_class other_class ON other_class.oid = other.typrelid
-             WHERE other.typname = COALESCE(et.typname, t.typname)
-               AND other.oid <> COALESCE(et.oid, t.oid)
-               AND (
-                 other.typtype = 'b'
-                 OR (
-                   pg_type_is_visible(other.oid)
-                   AND (other.typtype <> 'c' OR other_class.relkind = 'c')
-                 )
-               )
-           ) AS reported_type_name_is_shared
+           ${REPORTED_TYPE_COLUMNS}
          FROM information_schema.columns c
          JOIN pg_catalog.pg_class cl
            ON cl.relname = c.table_name
@@ -996,12 +1053,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
            AND a.attname = c.column_name
            AND a.attnum > 0
            AND NOT a.attisdropped
-         JOIN pg_catalog.pg_type t
-           ON t.oid = a.atttypid
-         LEFT JOIN pg_catalog.pg_type et
-           ON et.typarray = t.oid
-         JOIN pg_catalog.pg_namespace tns
-           ON tns.oid = COALESCE(et.typnamespace, t.typnamespace)
+         ${REPORTED_TYPE_JOINS}
          WHERE c.table_schema = $1
          ORDER BY c.table_name, c.ordinal_position`,
       [schema],
@@ -1260,16 +1312,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       // Process columns for this table
       const columns: Record<string, SqlColumnIRInput> = {};
       for (const colRow of columnsByTable.get(tableName) ?? []) {
-        const reportedType = colRow.reported_text
-          ? reportedSqlType({
-              text: colRow.reported_text,
-              typtype: colRow.reported_typtype,
-              schema: colRow.reported_type_schema,
-              name: colRow.reported_type_name,
-              quotedSchema: colRow.reported_type_quoted_schema,
-              nameIsShared: colRow.reported_type_name_is_shared,
-            })
-          : undefined;
+        const reportedType = reportedTypeOfRow(colRow);
         const { typeText, many } = introspectedTypeText({
           formattedType: colRow.formatted_type,
           informationSchemaType: colRow.data_type,
@@ -1659,7 +1702,86 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       schemaName: schema,
       tables,
       nativeEnums: enums,
+      views: await this.introspectDeclaredViews(driver, schema, declared.views),
     });
+  }
+
+  /**
+   * Reads the views of `schema` that the contract declares, and no others: Prisma never mentions a view nobody declared. Where another relation has the name of a declared view, the node says what it is. It reads `pg_catalog`, because `information_schema.columns` leaves out materialized views and everything the connection has no privilege on.
+   */
+  private async introspectDeclaredViews(
+    driver: SqlControlDriverInstance<'postgres'>,
+    schema: string,
+    declaredViews: ReadonlySet<string>,
+  ): Promise<Readonly<Record<string, SqlViewIR>>> {
+    if (declaredViews.size === 0) return {};
+    const { rows } = await driver.query<
+      {
+        view_name: string;
+        relkind: string;
+        column_name: string | null;
+        formatted_type: string | null;
+        udt_name: string | null;
+      } & ReportedTypeRow
+    >(
+      `SELECT
+           cl.relname AS view_name,
+           cl.relkind,
+           a.attname AS column_name,
+           format_type(a.atttypid, a.atttypmod) AS formatted_type,
+           t.typname AS udt_name,
+           ${REPORTED_TYPE_COLUMNS}
+         FROM pg_catalog.pg_class cl
+         JOIN pg_catalog.pg_namespace ns
+           ON ns.oid = cl.relnamespace
+         LEFT JOIN (
+           pg_catalog.pg_attribute a
+           ${REPORTED_TYPE_JOINS}
+         )
+           ON a.attrelid = cl.oid
+           AND a.attnum > 0
+           AND NOT a.attisdropped
+         WHERE ns.nspname = $1
+           AND cl.relname = ANY(ARRAY(SELECT jsonb_array_elements_text($2::jsonb)))
+         ORDER BY cl.relname, a.attnum`,
+      [schema, JSON.stringify([...declaredViews])],
+    );
+    const views: Record<string, SqlViewIR> = {};
+    for (const [name, viewRows] of groupBy(rows, 'view_name')) {
+      const relkind = viewRows[0]?.relkind ?? '';
+      if (!VIEW_RELATION_KINDS.has(relkind)) {
+        const occupiedBy = RELATION_KIND_NAMES[relkind] ?? `relation of kind "${relkind}"`;
+        defineOwn(views, name, new SqlViewIR({ name, columns: {}, occupiedBy }));
+        continue;
+      }
+      const columns: Record<string, SqlViewColumnIRInput> = {};
+      for (const row of viewRows) {
+        if (row.column_name === null || row.formatted_type === null) continue;
+        const reportedType = reportedTypeOfRow(row);
+        const { typeText, many } = introspectedTypeText({
+          formattedType: row.formatted_type,
+          informationSchemaType: row.formatted_type,
+          udtName: row.udt_name ?? '',
+          characterMaximumLength: null,
+          numericPrecision: null,
+          numericScale: null,
+          ...(reportedType?.kind === 'enum'
+            ? { enumType: { schema: row.reported_type_schema, name: row.reported_type_name } }
+            : {}),
+        });
+        defineOwn(columns, row.column_name, {
+          name: row.column_name,
+          typeText,
+          ...ifDefined('many', many),
+          ...ifDefined('reportedType', reportedType),
+          ...(reportedType === undefined
+            ? {}
+            : resolveIntrospectedColumnType(reportedType, this.declaredDataTypes)),
+        });
+      }
+      defineOwn(views, name, new SqlViewIR({ name, columns }));
+    }
+    return views;
   }
 }
 
@@ -1736,9 +1858,10 @@ function recordAt(value: unknown, key: string): Readonly<Record<string, unknown>
   return isRecord(found) ? found : undefined;
 }
 
-/** The tables and native enum types a contract declares in one database schema, and the ids of the contract namespaces that resolve to it. Introspection keeps an object an extension owns only when the contract declares it. */
+/** The tables, views and native enum types a contract declares in one database schema, and the ids of the contract namespaces that resolve to it. Introspection keeps an object an extension owns only when the contract declares it. */
 interface DeclaredInSchema {
   readonly tables: ReadonlySet<string>;
+  readonly views: ReadonlySet<string>;
   readonly enums: ReadonlySet<string>;
   readonly namespaceIds: readonly string[];
 }

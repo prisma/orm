@@ -1,12 +1,14 @@
 import { type Contract, type ControlPolicy, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
-import type { SqlSchemaDiffResult } from '@internal/family-sql/control';
+import type { SqlSchemaDiffInput, SqlSchemaDiffResult } from '@internal/family-sql/control';
 import { sqlTypeLookupsOf } from '@internal/family-sql/control';
+import { isViewIssue, reportedViewIssues } from '@internal/family-sql/diff';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type { DiffableNode, SchemaDiffIssue } from '@internal/framework-components/control';
 import { diffSchemas, issueOutcome } from '@internal/framework-components/control';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
+import { ifDefined } from '@internal/utils/defined';
 import { postgresResolveDefault } from '../default-normalizer';
 import { ownEntry } from '../own-entry';
 import type { PostgresContract } from '../postgres-schema';
@@ -17,6 +19,7 @@ import { PostgresPolicySchemaNode } from '../schema-ir/postgres-policy-schema-no
 import type { SqlSchemaDiffNode } from '../schema-ir/schema-node-kinds';
 import { contractToPostgresDatabaseSchemaNode } from './contract-to-postgres-database-schema-node';
 import { resolvePostgresNodeIssueControlPolicySubject } from './control-policy';
+import { withViewColumnTypeAdvice } from './view-column-type-advice';
 
 /**
  * Whether a diff issue's subject node is cluster-scoped — it carries its own
@@ -104,6 +107,41 @@ function pruneTableLessNamespaces(
 }
 
 /**
+ * The contract namespaces verification compares: those with tables, whole, and of one that has only views, the views. Such a schema stays out of `existingSchemas`, so nothing else in it counts as the contract's.
+ */
+function namespacesToVerify(expected: PostgresDatabaseSchemaNode): PostgresDatabaseSchemaNode {
+  const withTables = pruneTableLessNamespaces(expected);
+  const viewsOnly = Object.entries(expected.namespaces).filter(
+    ([schemaName, ns]) =>
+      ownEntry(withTables.namespaces, schemaName) === undefined && ns.views !== undefined,
+  );
+  return new PostgresDatabaseSchemaNode({
+    namespaces: {
+      ...withTables.namespaces,
+      ...Object.fromEntries(
+        viewsOnly.map(([schemaName, { views }]) => [
+          schemaName,
+          new PostgresNamespaceSchemaNode({ schemaName, tables: {}, ...ifDefined('views', views) }),
+        ]),
+      ),
+    },
+    roles: withTables.roles,
+    extensions: withTables.extensions,
+    existingSchemas: withTables.existingSchemas,
+    serverVersionNumber: withTables.serverVersionNumber,
+  });
+}
+
+/** Whether an issue reports the absence of a schema that the contract only has views in. Each of those views is reported as missing, with its own control policy. */
+function isMissingViewsOnlySchema(issue: SchemaDiffIssue): boolean {
+  if (issueOutcome(issue) !== 'not-found' || issue.expected === undefined) return false;
+  const node = blindCast<SqlSchemaIRNode, 'every Postgres diff-tree node is a SqlSchemaIRNode'>(
+    issue.expected,
+  );
+  return PostgresNamespaceSchemaNode.is(node) && Object.keys(node.tables).length === 0;
+}
+
+/**
  * Resolves a verdict-diff issue's subject's declared control policy directly
  * from the contract, by delegating to the same node-typed resolver
  * ({@link resolvePostgresNodeIssueControlPolicySubject}) the planner uses to
@@ -131,7 +169,7 @@ function resolveControlPolicy(
 /**
  * The Postgres full-tree node diff for the family verify verdict: derive
  * the expected tree (resolved leaf values, FK schemas
- * resolved, table-less namespaces pruned), run the generic
+ * resolved, namespaces with neither tables nor views pruned), run the generic
  * differ over the trees as derived, and scope out `not-expected` findings under namespaces the
  * contract does not own, and policies on tables it does not declare. Ownership scoping bypasses
  * cluster-scoped subjects (roles today). The codec `verifyType`
@@ -139,11 +177,7 @@ function resolveControlPolicy(
  * namespace's paired actual node (the hooks read namespace-scoped state
  * such as `nativeEnums`).
  */
-export function diffPostgresSchema(input: {
-  readonly contract: Contract<SqlStorage>;
-  readonly schema: SqlSchemaIRNode;
-  readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'sql', string>>;
-}): SqlSchemaDiffResult {
+export function diffPostgresSchema(input: SqlSchemaDiffInput): SqlSchemaDiffResult {
   const postgresContract = blindCast<
     PostgresContract,
     'diffPostgresSchema is only called with a postgres contract'
@@ -151,7 +185,7 @@ export function diffPostgresSchema(input: {
   PostgresDatabaseSchemaNode.assert(input.schema);
   const actual = input.schema;
   const types = sqlTypeLookupsOf(input.frameworkComponents);
-  const expected = pruneTableLessNamespaces(
+  const expected = namespacesToVerify(
     contractToPostgresDatabaseSchemaNode(postgresContract, {
       annotationNamespace: 'pg',
       dataTypeLookup: types.dataTypeLookup,
@@ -160,7 +194,8 @@ export function diffPostgresSchema(input: {
     }),
   );
   const owned = ownedSchemaNames(expected);
-  const issues = diffSchemas(expected, actual).filter((issue) => {
+  const found = diffSchemas(expected, actual).filter((issue) => {
+    if (isMissingViewsOnlySchema(issue)) return false;
     if (undeclaredExtensionName(issue) !== undefined) return false;
     if (isPolicyOnUndeclaredTable(issue, expected)) return false;
     if (issueOutcome(issue) !== 'not-expected') return true;
@@ -168,9 +203,10 @@ export function diffPostgresSchema(input: {
     const namespaceSegment = issue.path[1];
     return namespaceSegment === undefined || owned.has(namespaceSegment);
   });
-  const namespacePairs = Object.values(expected.namespaces).map((ns) => ({
-    actual: ownEntry(actual.namespaces, ns.schemaName),
-  }));
+  const issues = withViewColumnTypeAdvice(reportedViewIssues(found), input.pslContext);
+  const namespacePairs = Object.values(expected.namespaces)
+    .filter((ns) => Object.keys(ns.tables).length > 0)
+    .map((ns) => ({ actual: ownEntry(actual.namespaces, ns.schemaName) }));
   return {
     issues,
     resolveControlPolicy: (issue) => resolveControlPolicy(issue, postgresContract),
@@ -233,7 +269,8 @@ export interface PostgresPlanDiff {
  * schema's tables surface as `not-found` instead of a swallowed namespace
  * `not-found`). One differ drives both verify and plan; this is the
  * plan-side derivation. The single issue list covers tables / columns /
- * constraints / indexes / defaults AND policies — the caller splits it
+ * constraints / indexes / defaults AND policies, and nothing about views,
+ * which no plan creates, changes or drops — the caller splits it
  * (relational → `mapNodeIssueToCall`; policy → RLS ops) and stitches in
  * `CREATE SCHEMA` separately.
  */
@@ -273,6 +310,7 @@ export function buildPostgresPlanDiff(input: {
     readonly SchemaDiffIssue<SqlSchemaDiffNode>[],
     'both trees are PostgresDatabaseSchemaNodes, so every diff-issue node is a SqlSchemaDiffNode'
   >(diffSchemas(expected, paddedActual)).filter((issue) => {
+    if (isViewIssue(issue)) return false;
     const extensionName = undeclaredExtensionName(issue);
     if (extensionName !== undefined) return originExtensions.has(extensionName);
     if (isPolicyOnUndeclaredTable(issue, expected)) return false;

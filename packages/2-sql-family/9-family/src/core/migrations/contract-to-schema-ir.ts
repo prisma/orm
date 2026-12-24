@@ -39,6 +39,8 @@ import {
   SqlSchemaIR,
   SqlTableIR,
   type SqlUniqueIRInput,
+  type SqlViewColumnIRInput,
+  SqlViewIR,
 } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
@@ -60,16 +62,38 @@ export interface DefaultResolverColumn {
 
 type DefaultHooks = Pick<ContractToSchemaIROptions, 'resolveDefault'>;
 
+/** The type of a column as the contract declares it. */
+function convertColumnType(column: StorageColumn, types: TypeLookups) {
+  const dataType = sqlDataTypeOfCodec(column.codecId, types);
+  const storage = sqlStorageType(dataType, types.dataTypeLookup);
+  const typeText = schemaTypeText(storage, column.typeParams);
+  const many = column.many !== undefined && column.many !== false;
+  return {
+    dataType,
+    many,
+    type: {
+      typeText,
+      ...ifDefined('many', many ? true : undefined),
+      // The column's codec identity, carried the same way the query AST
+      // carries `CodecRef` (TML-2456) — the migration planner's op-builders
+      // resolve DDL rendering from this at plan time (Decision 5), instead of
+      // reading a derivation-precomputed render payload.
+      codecRef: buildColumnCodecRef(column, many ? true : undefined),
+      storedType: storage,
+      storedTypeParams: storage.sql.normalize(dataTypeParams(storage, column.typeParams)),
+      ...ifDefined('catalogText', nameIsCatalogText(storage) ? typeText : undefined),
+    },
+  };
+}
+
 function convertColumn(
   name: string,
   column: StorageColumn,
   types: TypeLookups,
   hooks: DefaultHooks,
 ): SqlColumnIRInput {
-  const dataType = sqlDataTypeOfCodec(column.codecId, types);
-  const storage = sqlStorageType(dataType, types.dataTypeLookup);
-  const typeText = schemaTypeText(storage, column.typeParams);
-  const many = column.many !== undefined && column.many !== false;
+  const { dataType, many, type } = convertColumnType(column, types);
+  const { typeText } = type;
   const rawColumnDefault = column.default ?? undefined;
   const resolvedColumnDefault =
     rawColumnDefault !== undefined && hooks.resolveDefault
@@ -77,21 +101,12 @@ function convertColumn(
       : rawColumnDefault;
   return {
     name,
-    typeText,
+    ...type,
     nullable: column.nullable,
-    ...ifDefined('many', many ? true : undefined),
     // The contract's default after the target's `resolveDefault` hook, so a
     // default the target's introspection names differently compares equal.
     ...ifDefined('resolvedDefault', resolvedColumnDefault),
     ...ifDefined('authoredDefault', rawColumnDefault),
-    // The column's codec identity, carried the same way the query AST
-    // carries `CodecRef` (TML-2456) — the migration planner's op-builders
-    // resolve DDL rendering from this at plan time (Decision 5), instead of
-    // reading a derivation-precomputed render payload.
-    codecRef: buildColumnCodecRef(column, many ? true : undefined),
-    storedType: storage,
-    storedTypeParams: storage.sql.normalize(dataTypeParams(storage, column.typeParams)),
-    ...ifDefined('catalogText', nameIsCatalogText(storage) ? typeText : undefined),
     ...ifDefined(
       'defaultValue',
       rawColumnDefault?.kind === 'literal' && rawColumnDefault.value instanceof Date
@@ -395,6 +410,45 @@ function convertTable(
     indexes: table.indexes.map((i) => convertIndex(i, name, Object.keys(table.columns))),
     ...ifDefined('checks', checks),
   });
+}
+
+/** A view's column, with the type parameters its author states and no others: a view may return any precision or length the contract doesn't name. */
+function convertViewColumn(
+  name: string,
+  column: StorageColumn,
+  types: TypeLookups,
+): SqlViewColumnIRInput {
+  const { storedTypeParams, ...type } = convertColumnType(column, types).type;
+  const statesParams = Object.keys(column.typeParams ?? {}).length > 0;
+  return {
+    name,
+    ...type,
+    ...ifDefined('storedTypeParams', statesParams ? storedTypeParams : undefined),
+  };
+}
+
+/** The views one namespace of a contract declares, as `db verify` compares them with the database, keyed by name. */
+export function contractNamespaceViewsToSchemaIR(
+  storage: SqlStorage,
+  namespaceId: string,
+  types: TypeLookups,
+): Readonly<Record<string, SqlViewIR>> {
+  return Object.fromEntries(
+    Object.entries(storage.namespaces[namespaceId]?.entries.view ?? {}).map(([name, view]) => [
+      name,
+      new SqlViewIR({
+        name,
+        columns: Object.fromEntries(
+          Object.entries(view.columns).map(([columnName, column]) => [
+            columnName,
+            withColumnInErrors(name, columnName, () =>
+              convertViewColumn(columnName, column, types),
+            ),
+          ]),
+        ),
+      }),
+    ]),
+  );
 }
 
 /** Each column's type is written from the data type its codec represents, found through the lookups. */

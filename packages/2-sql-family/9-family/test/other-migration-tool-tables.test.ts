@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   contractTableNames,
   contractTableNamesByNamespace,
+  contractViewNamesByNamespace,
   isUndeclaredOtherMigrationToolTable,
 } from '../src/core/other-migration-tool-tables';
 
@@ -52,5 +53,22 @@ describe('the names of the tables a contract declares', () => {
       noStorage: [...contractTableNamesByNamespace({})],
       noNamespaces: [...contractTableNames({ storage: {} })],
     }).toEqual({ none: [], noStorage: [], noNamespaces: [] });
+  });
+});
+
+describe('the names of the views a contract declares', () => {
+  it('are kept by namespace, apart from the tables', () => {
+    const declared = {
+      storage: {
+        namespaces: {
+          main: { entries: { table: { user: {} }, view: { totals: {} } } },
+          empty: { entries: {} },
+        },
+      },
+    };
+    expect(Object.fromEntries(contractViewNamesByNamespace(declared))).toEqual({
+      main: ['totals'],
+      empty: [],
+    });
   });
 });

@@ -1,0 +1,203 @@
+import type { CodecRef, DataType, DataTypeParams } from '@internal/framework-components/codec';
+import type { DiffableNode, NodeMismatchExplanation } from '@internal/framework-components/control';
+import { freezeNode } from '@internal/framework-components/ir';
+import { blindCast } from '@internal/utils/casts';
+import { ifDefined } from '@internal/utils/defined';
+import { RelationalSchemaNodeKind } from './schema-node-kinds';
+import {
+  explainColumnTypeMismatch,
+  type ReportedSqlType,
+  type SqlColumnIRInput,
+  type SqlColumnType,
+  sqlColumnTypesEqual,
+} from './sql-column-ir';
+import { assertNode, defineNonEnumerable, SqlSchemaIRNode } from './sql-schema-ir-node';
+
+export interface SqlViewColumnIRInput
+  extends Pick<
+    SqlColumnIRInput,
+    'name' | 'typeText' | 'many' | 'codecRef' | 'storedType' | 'catalogText' | 'reportedType'
+  > {
+  /** The parameters of the stored type in its normal form. Absent on a contract-derived column whose author states none, and then not compared. */
+  readonly storedTypeParams?: DataTypeParams;
+}
+
+/** One column of a view. It has no default, and no nullability either: a contract states that for a view, but no database records it. */
+export class SqlViewColumnIR extends SqlSchemaIRNode implements DiffableNode {
+  override readonly nodeKind = RelationalSchemaNodeKind.viewColumn;
+
+  readonly name: string;
+  readonly typeText: string;
+  declare readonly many?: boolean;
+  declare readonly codecRef?: CodecRef;
+  declare readonly storedType?: DataType;
+  declare readonly storedTypeParams?: DataTypeParams;
+  declare readonly catalogText?: string;
+  declare readonly reportedType?: ReportedSqlType;
+
+  constructor(input: SqlViewColumnIRInput) {
+    super();
+    this.name = input.name;
+    this.typeText = input.typeText;
+    if (input.many !== undefined) this.many = input.many;
+    defineNonEnumerable(this, 'codecRef', input.codecRef);
+    defineNonEnumerable(this, 'storedType', input.storedType);
+    defineNonEnumerable(this, 'storedTypeParams', input.storedTypeParams);
+    defineNonEnumerable(this, 'catalogText', input.catalogText);
+    defineNonEnumerable(this, 'reportedType', input.reportedType);
+    freezeNode(this);
+  }
+
+  get id(): string {
+    return `column:${this.name}`;
+  }
+
+  isEqualTo(other: DiffableNode): boolean {
+    const actual = viewColumn(other);
+    return sqlColumnTypesEqual(this, withStatedParamsOnly(this, actual));
+  }
+
+  explainMismatch(other: DiffableNode | undefined): NodeMismatchExplanation | undefined {
+    if (other === undefined) {
+      return {
+        text: `The view has no column "${this.name}". Add the column to the view's SQL, or remove it from the contract.`,
+        cause: 'differs',
+      };
+    }
+    const actual = viewColumn(other);
+    return explainColumnTypeMismatch(this, {
+      ...withStatedParamsOnly(this, actual),
+      typeText: actual.typeText,
+    });
+  }
+
+  children(): readonly DiffableNode[] {
+    return [];
+  }
+
+  static is(node: SqlSchemaIRNode): node is SqlViewColumnIR {
+    return node.nodeKind === RelationalSchemaNodeKind.viewColumn;
+  }
+}
+
+export interface SqlViewIRInput {
+  readonly name: string;
+  readonly columns: Readonly<Record<string, SqlViewColumnIR | SqlViewColumnIRInput>>;
+  /** What the database has under the view's name when that is no view, such as `table`. Introspected side only. */
+  readonly occupiedBy?: string;
+}
+
+/** A view a contract declares, plain or materialized. Introspection reads only the views the contract declares, so a tree holds no others. */
+export class SqlViewIR extends SqlSchemaIRNode implements DiffableNode {
+  override readonly nodeKind = RelationalSchemaNodeKind.view;
+
+  readonly name: string;
+  readonly columns: Readonly<Record<string, SqlViewColumnIR>>;
+  declare readonly occupiedBy?: string;
+
+  constructor(input: SqlViewIRInput) {
+    super();
+    this.name = input.name;
+    this.columns = Object.freeze(
+      Object.fromEntries(
+        Object.entries(input.columns).map(([name, column]) => [
+          name,
+          column instanceof SqlViewColumnIR ? column : new SqlViewColumnIR(column),
+        ]),
+      ),
+    );
+    if (input.occupiedBy !== undefined) this.occupiedBy = input.occupiedBy;
+    freezeNode(this);
+  }
+
+  get id(): string {
+    return this.name;
+  }
+
+  isEqualTo(other: DiffableNode): boolean {
+    const actual = viewNode(other);
+    return this.id === actual.id && this.occupiedBy === actual.occupiedBy;
+  }
+
+  explainMismatch(other: DiffableNode | undefined): NodeMismatchExplanation | undefined {
+    if (other === undefined) {
+      return {
+        text: `The database has no view "${this.name}". Prisma never creates a view: create it with SQL, or remove it from the contract.`,
+        cause: 'differs',
+      };
+    }
+    const { occupiedBy } = viewNode(other);
+    if (occupiedBy === undefined) return undefined;
+    return {
+      text: `The contract declares a view, but "${this.name}" is a ${occupiedBy} in the database.`,
+      cause: 'differs',
+    };
+  }
+
+  children(): readonly DiffableNode[] {
+    return Object.values(this.columns);
+  }
+
+  static is(node: SqlSchemaIRNode): node is SqlViewIR {
+    return node.nodeKind === RelationalSchemaNodeKind.view;
+  }
+}
+
+function schemaNode(node: DiffableNode): SqlSchemaIRNode {
+  return blindCast<SqlSchemaIRNode, 'every diff-tree node the differ pairs is a SqlSchemaIRNode'>(
+    node,
+  );
+}
+
+function viewColumn(other: DiffableNode): SqlViewColumnIR {
+  const node = schemaNode(other);
+  assertNode(node, 'SqlViewColumnIR', SqlViewColumnIR.is);
+  return node;
+}
+
+function viewNode(other: DiffableNode): SqlViewIR {
+  const node = schemaNode(other);
+  assertNode(node, 'SqlViewIR', SqlViewIR.is);
+  return node;
+}
+
+/** The type of `actual` without the parameters `expected` doesn't state. */
+function withStatedParamsOnly(expected: SqlViewColumnIR, actual: SqlViewColumnIR): SqlColumnType {
+  const { storedType, storedTypeParams, many, catalogText, reportedType } = actual;
+  const { catalogText: written } = expected;
+  const statesParams = written !== undefined && withoutParams(written) !== written;
+  return {
+    ...ifDefined('storedType', storedType),
+    ...ifDefined(
+      'storedTypeParams',
+      expected.storedTypeParams === undefined ? undefined : storedTypeParams,
+    ),
+    ...ifDefined('many', many),
+    ...ifDefined('catalogText', catalogText),
+    ...ifDefined(
+      'reportedType',
+      reportedType === undefined || statesParams
+        ? reportedType
+        : reportedWithoutParams(reportedType),
+    ),
+  };
+}
+
+function reportedWithoutParams(reported: ReportedSqlType): ReportedSqlType {
+  const { qualifiedText } = reported;
+  return {
+    ...reported,
+    text: withoutParams(reported.text),
+    ...ifDefined(
+      'qualifiedText',
+      qualifiedText === undefined ? undefined : withoutParams(qualifiedText),
+    ),
+  };
+}
+
+/** A type's text without its parameters: `timestamp with time zone` for `timestamp(3) with time zone`. A quoted name may hold parentheses of its own. */
+function withoutParams(typeText: string): string {
+  return typeText.replace(/"(?:[^"]|"")*"|\([^()]*\)/g, (part) =>
+    part.startsWith('"') ? part : '',
+  );
+}

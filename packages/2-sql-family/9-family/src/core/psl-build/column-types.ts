@@ -15,10 +15,12 @@ import {
   fewestArgumentsCall,
   type InferredTypeConstructor,
   type InferredTypeConstructors,
+  inferredTypeConstructors,
   type PslTypeArgument,
   sameInNormalForm,
   writtenTypeChoiceCall,
 } from './inferred-type-constructors';
+import type { SqlPslBuildContext } from './psl-build-context';
 
 /** A type call as PSL writes it, and the explicit type constructor it becomes, with the value of each of its arguments. */
 export interface PslTypeCall {
@@ -131,7 +133,15 @@ async function writtenCall(
     );
     return reading ?? convenience;
   }
-  const call = fewestArgumentsCall(marked, resolved.typeParams);
+  return explicitCall(marked, resolved.typeParams, support);
+}
+
+function explicitCall(
+  marked: InferredTypeConstructor,
+  params: Readonly<Record<string, unknown>>,
+  support: DataTypeSupport,
+): PslTypeCall | undefined {
+  const call = fewestArgumentsCall(marked, params);
   const args = call && writtenTypeArguments(marked.descriptor, call.args, support);
   return (
     call &&
@@ -140,6 +150,29 @@ async function writtenCall(
       args: args.map((text) => ({ name: undefined, text })),
       explicit: { path: call.path, values: call.args },
     }
+  );
+}
+
+/** The PSL type `contract infer` writes for a column without a default whose element type the database reports as `reported`, or `undefined` when the stack has none. */
+export function pslTypeOfReported(
+  reported: ReportedSqlType,
+  context: Pick<SqlPslBuildContext, 'authoringContributions' | 'codecLookup' | 'dataTypes'>,
+): PslTypeCall | undefined {
+  const authoringTypes = context.authoringContributions.type;
+  const constructors = inferredTypeConstructors({
+    authoringTypes,
+    codecLookup: context.codecLookup,
+    dataTypeLookup: context.dataTypes.lookup,
+  });
+  const resolved = resolveReportedSqlType(
+    reported,
+    [...constructors.values()].map((marked) => marked.dataType),
+  );
+  const marked = resolved && constructors.get(resolved.dataType.id);
+  if (resolved === undefined || marked === undefined) return undefined;
+  return (
+    convenienceCall(marked, resolved.typeParams, authoringTypes, context.dataTypes) ??
+    explicitCall(marked, resolved.typeParams, context.dataTypes)
   );
 }
 

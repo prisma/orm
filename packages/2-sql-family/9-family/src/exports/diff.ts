@@ -12,3 +12,4 @@ export {
   classifyDiffSubjectGranularity,
   verifySqlSchemaByDiff,
 } from '../core/diff/schema-verify';
+export { isViewIssue, reportedViewIssues } from '../core/diff/view-issues';

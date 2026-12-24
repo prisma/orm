@@ -1,9 +1,5 @@
 import type { Contract } from '@internal/contract/types';
-import type { DataTypeSupport } from '@internal/framework-components/authoring';
-import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
-import type { GeneratorFunctionRegistry } from '@internal/framework-components/components';
 import type {
-  AssembledAuthoringContributions,
   ContractSerializer,
   DiffSubjectGranularity,
   MigratableTargetDescriptor,
@@ -22,6 +18,7 @@ import type { SqlDatabaseCapabilitiesNotProvidedFn } from './diff/database-capab
 import type { SqlOperationsReader } from './migrations/operations-reader';
 import type { SqlSchemaDiffFn } from './migrations/schema-differ';
 import type { SqlMigrationPlanner, SqlMigrationRunner } from './migrations/types';
+import type { SqlPslBuildContext } from './psl-build/psl-build-context';
 
 /**
  * One stack extension pack's already-assembled contract, paired with the
@@ -36,19 +33,6 @@ import type { SqlMigrationPlanner, SqlMigrationRunner } from './migrations/types
 export interface SqlDescribedContractSpace {
   readonly spaceId: string;
   readonly contract: Contract<SqlStorage>;
-}
-
-/**
- * The parts of the composed stack a target builds a PSL document with. The PSL contract source reads the document with the same parts, so the target writes a column type as a type constructor the stack contributes, a literal default through the data type of the column's codec, and a generated value as a default function or generator function the stack contributes, and all of them read back.
- */
-export interface SqlPslBuildContext {
-  readonly authoringContributions: Pick<AssembledAuthoringContributions, 'type'>;
-  readonly codecLookup: CodecLookupWithDescriptors;
-  readonly dataTypes: DataTypeSupport;
-  /** The generator functions of the stack, which write each generator as `@onCreate(fn(...))` or `@onUpdate(fn(...))`. */
-  readonly generatorFunctions: GeneratorFunctionRegistry;
-  /** For each generator id the stack registers, the id of the component that registers it, when that component has one. */
-  readonly componentIdsByGenerator: ReadonlyMap<string, string | undefined>;
 }
 
 export interface SqlControlTargetDescriptor<

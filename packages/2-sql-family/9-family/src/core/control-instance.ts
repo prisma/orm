@@ -73,7 +73,6 @@ import type { SqlContractStore, SqlControlAdapter } from './control-adapter';
 import type {
   SqlControlTargetDescriptor,
   SqlDescribedContractSpace,
-  SqlPslBuildContext,
 } from './control-target-descriptor';
 import {
   classifyDiffEntityKind,
@@ -90,6 +89,7 @@ import type {
   SqlControlExtensionDescriptor,
 } from './migrations/types';
 import { sqlOperationsToPreview } from './operation-preview';
+import type { SqlPslBuildContext } from './psl-build/psl-build-context';
 import { collectSupportedCodecTypeIds } from './verify';
 
 function missingDescriptorOperationError(targetId: string, operation: string): StructuredError {
@@ -1001,6 +1001,7 @@ export function createSqlFamilyInstance<TTargetId extends string>(
         diffSchema,
         granularityOf: targetGranularityOf,
         databaseCapabilitiesNotProvided: targetDatabaseCapabilitiesNotProvided,
+        pslContext: pslBuildContext,
       });
     },
 

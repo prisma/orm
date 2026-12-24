@@ -57,14 +57,11 @@ describe('a contract with a view on PostgreSQL', () => {
   });
 
   it(
-    'creates its tables and no view',
+    'is not signed on a database without the view, and Prisma does not create it',
     async () => {
-      await withPushedContractRuntime(built, async (runtime) => {
-        const created = await runtime.query(
-          "select relname, relkind from pg_class where relname in ('customer', 'customer_totals')",
-        );
-        expect(created).toEqual([{ relname: 'customer', relkind: 'r' }]);
-      });
+      await expect(withPushedContractRuntime(built, async () => {})).rejects.toThrow(
+        'The database has no view \\"customer_totals\\". Prisma never creates a view',
+      );
     },
     timeouts.spinUpPpgDev,
   );
