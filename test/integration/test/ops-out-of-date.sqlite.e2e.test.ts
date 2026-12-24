@@ -1,9 +1,10 @@
 /**
  * A migration whose `migration.ts` was edited and not run again (SQLite). `ops.json` still holds the
- * earlier operations, so `db migrate`, its dry run and the control API refuse it before they change
- * the application's tables, and `migration check` reports it.
+ * earlier operations, so `db migrate`, its dry run and the control API refuse it before any migration
+ * runs, and `migration check` reports it.
  */
 
+import { execFileSync } from 'node:child_process';
 import {
   cpSync,
   existsSync,
@@ -85,6 +86,17 @@ function databaseContent(ctx: Journey) {
     signatures: query(ctx, 'SELECT * FROM prisma_signatures'),
     ledger: query(ctx, 'SELECT * FROM prisma_ledger'),
   };
+}
+
+/** The command of the prisma-8 skill that puts the earlier text back into `migration.ts`. */
+function undoCommandFor(packageDir: string): string {
+  const skill = readFileSync(
+    join(import.meta.dirname, '../../../skills/prisma-8/references/deployed-migrations.md'),
+    'utf-8',
+  );
+  const commands = skill.match(/^ *node -e .*ops\.source\.json.* <package dir>$/gm) ?? [];
+  expect(commands).toHaveLength(1);
+  return commands.join().replace('<package dir>', () => `"${packageDir}"`);
 }
 
 const errorOf = (result: EngineCommandResult) => engineError(result)?.code;
@@ -223,6 +235,18 @@ withTempDir(({ createTempDir }) => {
       succeeded(await run());
       expect(metadata().migrationHash).not.toBe(planned);
       succeeded(await runMigrate(ctx));
+    });
+
+    it('gets its earlier text back from the command in the prisma-8 skill', async () => {
+      const file = join(migrationDir, 'migration.ts');
+      const planned = readFileSync(file, 'utf-8');
+      addCopyStep();
+      expect((await runMigrationCheck(ctx)).exitCode).toBe(4);
+
+      execFileSync('sh', ['-c', undoCommandFor(migrationDir)]);
+
+      expect(readFileSync(file, 'utf-8')).toBe(planned);
+      succeeded(await runMigrationCheck(ctx));
     });
 
     describe('passes when Prisma cannot tell', () => {
