@@ -151,9 +151,10 @@ We looked for a reason in how MongoDB works to differ, and found none. Mongoose 
 
 `roots` is in no hash, and a file with the old names still loads. An application that emits its contract meets the new names in `db.orm` when it next emits; one that passes a contract written in TypeScript to `mongo()` meets them when it upgrades the package. Usually `db.orm.users` then stops compiling. The upgrade instructions say what holds between the upgrade and the next emit: `db.mql`, `from()`, `db.raw`, `db.query` and `db.execute` change at once, while an emitted `contract.json` still loads and keeps the old names in `db.orm`. They put first the cases that still compile and mean something else:
 
-- A model has the name of another model's collection, such as a model `users` beside a model `Person` stored in `users`. `db.orm.users` is then the other model.
+- A model has the name of another model's collection, such as a model `users` beside a model `Person` stored in `users`. `db.orm.users` is then the other model. So it is with two models in one collection when one of them has the collection's name: with `Event`, and `Log` stored in `Event`, `db.orm.Event` was `Log` and is now `Event`.
 - A contract names its own `roots`, and one of those names is another model's collection. `db.raw.collection(...)`, `mongoQuery(...).from(...)` and `from(...)` inside `lookup` then use that collection, also to update and delete. Where the root named a variant under its base's collection name, the collection stays the same and the fields become the base's.
 - Code reads the keys of `contract.roots` or `db.orm` as collection names.
+- An update count is used as a claim, such as `updateAndCount({ claimed: true }) === 1`: two callers now both get 1.
 
 They also say that running an old `migration.ts` again throws where it uses an author's root name or a collection with several root models, and that `from()` no longer reaches a variant through a root. Applying a migration uses its recorded operations, which do not change.
 
