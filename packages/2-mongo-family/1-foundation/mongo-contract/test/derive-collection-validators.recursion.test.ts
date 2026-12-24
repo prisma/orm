@@ -1,13 +1,7 @@
 import type { ContractField, ContractValueObject } from '@internal/contract/types';
 import { crossRef } from '@internal/contract/types';
 import { describe, expect, it } from 'vitest';
-import {
-  derive,
-  embedOne,
-  jsonSchemas,
-  model,
-  objectId,
-} from './collection-validator-helpers';
+import { derive, embedOne, jsonSchemas, model, objectId } from './collection-validator-helpers';
 import { scalarField, voArrayField, voField } from './derive-json-schema-helpers';
 
 const label = () => scalarField('mongo/string@1');

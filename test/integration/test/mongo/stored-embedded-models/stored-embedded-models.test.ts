@@ -59,7 +59,7 @@ const cases = [
   {
     name: 'embedded-with-own-collection',
     root: 'posts',
-    row: { _id, title: 'a', author: { _id: '000000000000000000000002', email: 'b' } },
+    row: { _id, title: 'a', author: { _id: new ObjectId('000000000000000000000002'), email: 'b' } },
   },
   {
     name: 'variant-embed-clash',
@@ -67,16 +67,6 @@ const cases = [
     row: { _id, kind: 'bug', severity: 'high', notes: [{ text: 'a' }] },
   },
 ];
-
-function documentOf(row: object): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(row).map(([key, value]) => {
-      if (key === '_id') return [key, new ObjectId(String(value))];
-      const isEmbedded = typeof value === 'object' && !Array.isArray(value);
-      return [key, isEmbedded ? documentOf(value) : value];
-    }),
-  );
-}
 
 interface AnyRoot {
   all(): { toArray(): Promise<unknown[]> };
@@ -103,7 +93,7 @@ describe.each(cases)('a contract 8.0.1 stored: $name', ({ name, root, row }) => 
       withMongoPort<MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>>(
         { contractJson: stored(name, 'contract.json') },
         async ({ db, mongoDb }) => {
-          await mongoDb.collection(root).insertOne(documentOf(row));
+          await mongoDb.collection(root).insertOne({ ...row, _id: new ObjectId(_id) });
           const roots = db as unknown as Record<string, AnyRoot>;
           expect(await roots[root]?.all().toArray()).toEqual([row]);
         },
