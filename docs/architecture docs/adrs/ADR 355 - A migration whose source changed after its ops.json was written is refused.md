@@ -19,14 +19,14 @@ A developer adds a step to `migration.ts` that copies `name` into the new column
 ```text
 ✘ [MIGRATION.OPS_OUT_OF_DATE] migration.ts has changed since ops.json was written from it
   why: db migrate runs migrations/app/20261224T0830_display_name/ops.json, so a change to the operations in migration.ts would not run.
-→ If a deployed database has already passed this migration, stop: it would never get a change made here, so the change may belong in a new migration. The prisma-8 skill's "ops.json is out of date" says how to tell
+→ If a deployed database already has this migration, stop: that database would never get the change, so it may belong in a new migration. The prisma-8 skill's section "ops.json is out of date" says how to decide
 → Otherwise write ops.json again: node migrations/app/20261224T0830_display_name/migration.ts
 → Commit the folder, then deploy again or run: prisma db migrate
 ```
 
 ## Decision
 
-1. **Whoever writes `ops.json` writes `ops.source.json` after it.** `migration plan`, `migration new` and running `migration.ts` do. The file holds the text of `migration.ts` and the hash of the migration written with it. Running `migration.ts` reads its own text before it does anything else, so an edit saved during the run is noticed the next time.
+1. **Whoever writes `ops.json` writes `ops.source.json` after it.** `migration plan`, `migration new` and running `migration.ts` do. The file holds the text of `migration.ts` and the hash of the migration written with it. Running `migration.ts` reads its own text before it does anything else, so an edit saved during the run is noticed the next time. The text of another file, such as a compiled `migration.js`, can't be compared with `migration.ts`, so running one deletes `ops.source.json`.
 2. **`db migrate` refuses a migration it would apply whose `migration.ts` no longer matches that text.** Its dry run and the control API's `migrate` do the same. A migration the database has already applied is not looked at.
 3. **`migration check` reports every such migration,** applied or not, as `MIGRATION.CHECK_OPS_OUT_OF_DATE`.
 4. **The files are compared as text and syntax, and neither is run.**
@@ -59,7 +59,7 @@ A false alarm stops a healthy deploy. So a migration passes when:
 - `ops.source.json` cannot be read, has a higher format version, or holds a text that does not parse;
 - the `migrationHash` in it is not the one in `migration.json`. Something else wrote `ops.json` since, such as an earlier release, and the text says nothing about it.
 
-**Deleting `ops.source.json` is supported.** Sometimes an edit has to stay and running it is not possible: an upgrade renamed an import, so the earlier source no longer compiles, and running the new one gives another hash. A user who knows that `ops.json` holds the right operations deletes `ops.source.json` and commits that. The error does not mention it, because there it would become the habit that brings the silent loss back.
+**Deleting `ops.source.json` is supported** for one case: the earlier `migration.ts` can't go back, for example because an upgrade removed something it imports, and running the current one would change the operations. A user who knows that `ops.json` holds the right operations then deletes `ops.source.json` and commits that. In any other case the edit would silently not run. The error does not mention it, because there it would become the habit that brings the silent loss back.
 
 ## An exception to the rules for stored files
 
