@@ -15,6 +15,26 @@ export function unsupportedStoredNameReason(storedName: string): string | undefi
     : undefined;
 }
 
+const UNREWRITABLE_KEYS: ReadonlyArray<{
+  readonly matches: (key: string) => boolean;
+  readonly reason: string;
+}> = [
+  { matches: (key) => key === '', reason: 'it is empty' },
+  {
+    matches: (key) => key.includes('.'),
+    reason: 'MongoDB reads a name containing "." as a path into embedded documents',
+  },
+  {
+    matches: (key) => key.startsWith('$'),
+    reason: 'MongoDB reads a name starting with "$" as an operator',
+  },
+];
+
+/** Why MongoDB can neither rewrite nor check a key of a document or of an object inside one, if it cannot. */
+export function unrewritableKeyReason(key: string): string | undefined {
+  return UNREWRITABLE_KEYS.find((rule) => rule.matches(key))?.reason;
+}
+
 /** The stored name of each of `model`'s own fields, keyed by field name. */
 export function ownStoredNamesOf(model: StoredNamesModel): Readonly<Record<string, string>> {
   const storageFields = model.storage.fields;

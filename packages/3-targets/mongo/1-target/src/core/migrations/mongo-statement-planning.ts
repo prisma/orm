@@ -30,10 +30,10 @@ import {
   ownEmbedStoredNamesOf,
   ownStoredNameOf,
   ownStoredNamesOf,
+  pairValidators,
   type SelectedVariant,
   selectedVariantOf,
   validatorFieldNamesOf,
-  validatorRootShapesOf,
   variantFilter,
 } from '@internal/mongo-contract';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
@@ -1915,7 +1915,9 @@ export function planFieldRemovals(input: FieldRemovalInput): readonly FieldRemov
 
 /**
  * Without an origin contract, a field is known removed when the origin validator declares it for a
- * root model and the destination validator declares it nowhere. It is named by its storage name.
+ * root model and the destination validator declares it nowhere. It is named by its storage name. A
+ * field of a root model that pairs with none of the destination's is left alone: its documents may
+ * belong to a model the destination no longer has, and the validator change checks them.
  */
 export function planValidatorFieldRemovals(input: {
   readonly origin: MongoSchemaIR;
@@ -1927,13 +1929,19 @@ export function planValidatorFieldRemovals(input: {
     const destination = input.destination.collection(originCollection.name);
     if (destination?.validator === undefined || originCollection.validator === undefined) return [];
     const kept = validatorFieldNamesOf(destination.validator.jsonSchema);
-    const declared = new Set(
-      validatorRootShapesOf(originCollection.validator.jsonSchema).flatMap((root) =>
-        Object.keys(root.properties),
-      ),
+    const { before, roots } = pairValidators(
+      originCollection.validator.jsonSchema,
+      destination.validator.jsonSchema,
     );
+    const paired = new Set(roots.map((pair) => pair.before));
+    const declared = new Set(before.flatMap(({ properties }) => Object.keys(properties)));
+    const isKnown = (field: string) =>
+      before.every((root) => paired.has(root) || !Object.hasOwn(root.properties, field));
     return [...declared]
-      .filter((field) => unrewritableFieldNameReason(field) === undefined && !kept.has(field))
+      .filter(
+        (field) =>
+          unrewritableFieldNameReason(field) === undefined && !kept.has(field) && isKnown(field),
+      )
       .sort()
       .map((field) => ({
         call: new UnsetFieldCall(originCollection.name, field),

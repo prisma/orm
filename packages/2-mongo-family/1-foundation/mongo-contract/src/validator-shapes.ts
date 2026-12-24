@@ -1,5 +1,3 @@
-import type { NonExhaustive } from '@internal/utils/types';
-
 /** One object shape a collection validator describes: a root model's fields, or a variant's. */
 export interface ValidatorShape {
   readonly properties: Readonly<Record<string, unknown>>;
@@ -65,27 +63,11 @@ export interface ValidatorDiscriminator {
   readonly value: unknown;
 }
 
-/**
- * One kind of document a collection validator describes: a root model with no variants, or a
- * variant with its root's required fields and properties. `key` names the same kind of document in
- * another validator of the collection: its `root`, and the variant's discriminator value, or its
- * position when it has none. `sameKindOfDocumentIn` also matches a variant with a shape whose key
- * differs; see there.
- */
-export interface ValidatorDocumentShape {
-  readonly key: string;
-  /**
-   * The root's position in `anyOf` and the number of roots. A validator names no root model, so
-   * position is the root's only identity. `deriveCollectionValidators` writes roots in name order, and
-   * a root model added or removed moves the others, so roots of validators with different numbers of
-   * roots never match.
-   */
-  readonly root: string;
-  readonly rootIndex: number;
+/** One kind of document a collection validator describes: a root model with no variants, or a variant with its root's required fields and properties. */
+export interface ValidatorDocumentShape extends ValidatorShape {
+  readonly root: ValidatorRootShape;
+  /** `undefined` for a root model with no variants, and for a variant branch that selects no value. */
   readonly discriminator: ValidatorDiscriminator | undefined;
-  readonly required: readonly string[];
-  readonly properties: Readonly<Record<string, unknown>>;
-  readonly closed: boolean;
 }
 
 function discriminatorOf(
@@ -100,80 +82,24 @@ function discriminatorOf(
   return others.length === 0 ? only : undefined;
 }
 
+/** Each kind of document a root model's shape describes: itself, or its variants. */
+export function documentShapesOfRoot(root: ValidatorRootShape): readonly ValidatorDocumentShape[] {
+  const { properties, required, closed, variants } = root;
+  if (variants.length === 0) {
+    return [{ root, discriminator: undefined, required, properties, closed }];
+  }
+  return variants.map((variant) => ({
+    root,
+    discriminator: discriminatorOf(variant.properties),
+    required: [...new Set([...required, ...variant.required])],
+    properties: { ...properties, ...variant.properties },
+    closed: closed || variant.closed,
+  }));
+}
+
 /** Each kind of document a collection validator's `$jsonSchema` describes. */
 export function validatorDocumentShapesOf(jsonSchema: unknown): readonly ValidatorDocumentShape[] {
-  const roots = validatorRootShapesOf(jsonSchema);
-  return roots.flatMap((root, rootIndex): ValidatorDocumentShape[] => {
-    const rootKey = `${rootIndex}/${roots.length}`;
-    if (root.variants.length === 0) {
-      return [
-        {
-          key: rootKey,
-          root: rootKey,
-          rootIndex,
-          discriminator: undefined,
-          required: root.required,
-          properties: root.properties,
-          closed: root.closed,
-        },
-      ];
-    }
-    return root.variants.map((variant, variantIndex) => {
-      const discriminator = discriminatorOf(variant.properties);
-      return {
-        key: `${rootKey}:${discriminator === undefined ? variantIndex : JSON.stringify([discriminator.field, discriminator.value])}`,
-        root: rootKey,
-        rootIndex,
-        discriminator,
-        required: [...new Set([...root.required, ...variant.required])],
-        properties: { ...root.properties, ...variant.properties },
-        closed: root.closed || variant.closed,
-      };
-    });
-  });
-}
-
-/** A shape of another validator of the collection that describes the same kind of document, and which rule of `sameKindOfDocumentIn` found it. */
-export interface SameKindOfDocument {
-  readonly shape: ValidatorDocumentShape;
-  readonly matchedBy: NonExhaustive<'key' | 'root' | 'discriminatorValue'>;
-}
-
-/**
- * The shape among `shapes`, from another validator of the collection, that describes the same kind
- * of document as `shape`: the one with the same key; for a variant, otherwise the root it comes
- * from when that root had no variants, or the variant of that root with the same discriminator
- * value when the discriminator field changes.
- */
-export function sameKindOfDocumentIn(
-  shapes: readonly ValidatorDocumentShape[],
-  shape: ValidatorDocumentShape,
-): SameKindOfDocument | undefined {
-  const matched = (
-    found: ValidatorDocumentShape | undefined,
-    matchedBy: SameKindOfDocument['matchedBy'],
-  ) => (found === undefined ? undefined : { shape: found, matchedBy });
-  const sameKey = matched(
-    shapes.find(({ key }) => key === shape.key),
-    'key',
-  );
-  if (sameKey !== undefined || shape.discriminator === undefined) return sameKey;
-  const value = JSON.stringify(shape.discriminator.value);
-  return (
-    matched(
-      shapes.find(({ key }) => key === shape.root),
-      'root',
-    ) ??
-    matched(
-      shapes.find(
-        ({ root, discriminator }) =>
-          root === shape.root &&
-          discriminator !== undefined &&
-          JSON.stringify(discriminator.value) === value,
-      ),
-      'discriminatorValue',
-    )
-  );
+  return validatorRootShapesOf(jsonSchema).flatMap(documentShapesOfRoot);
 }
 
 const NUMBER_TYPES = ['int', 'long', 'double', 'decimal'];

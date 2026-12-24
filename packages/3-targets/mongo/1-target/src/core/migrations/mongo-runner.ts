@@ -47,16 +47,22 @@ import {
 import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
 import {
   canonicalize,
+  type DocumentMisfit,
+  type DocumentProblem,
   defaultMongoIndexName,
+  documentMisfitsOf,
+  isSameValidatorSchema,
   type MongoContract,
   modelFieldStoredAs,
-  propertyBsonTypesOf,
-  sameKindOfDocumentIn,
+  type PairedDocumentShape,
+  pairValidators,
+  type StoredDocument,
+  type StoredValue,
   selectedVariantOf,
+  unrewritableKeyReason,
   type ValidatorDiscriminator,
   type ValidatorDocumentShape,
   validatorDocumentShapesOf,
-  validatorRootShapesOf,
 } from '@internal/mongo-contract';
 import type { MongoAdapter, MongoQueryable } from '@internal/mongo-lowering';
 import type {
@@ -104,7 +110,6 @@ import { FilterEvaluator } from './filter-evaluator';
 import {
   type RemoveStoredValueOptions,
   unrewritableFieldNameReason,
-  unrewritableKeyReason,
 } from './migration-factories';
 import {
   type ApplyProgress,
@@ -864,115 +869,110 @@ function validatorSetBy(op: MongoMigrationPlanOperation): CollModCommand | undef
   return step instanceof CollModCommand && step.validator !== undefined ? step : undefined;
 }
 
-/** The BSON types a property schema's `bsonType` allows, or `undefined` when it names none. */
-function allowedBsonTypes(schema: unknown): ReadonlySet<string> | undefined {
-  const types = propertyBsonTypesOf(schema);
-  return types.length === 0 ? undefined : new Set(types);
-}
-
-interface DocumentField {
-  readonly type: string;
-  readonly value: unknown;
-}
-
-/** The fields an object schema requires and declares, and whether it allows any other. */
-type FieldsShape = Pick<ValidatorDocumentShape, 'required' | 'properties' | 'closed'>;
-
-/** The shape of a property schema that describes an embedded document, such as a value object. */
-function nestedShapeOf(schema: unknown): FieldsShape | undefined {
-  if (typeof schema !== 'object' || schema === null) return undefined;
-  const properties: unknown = Reflect.get(schema, 'properties');
-  const required: unknown = Reflect.get(schema, 'required');
-  if (typeof properties !== 'object' || properties === null || Array.isArray(properties)) {
-    return undefined;
-  }
-  return {
-    properties: { ...properties },
-    required: Array.isArray(required)
-      ? required.filter((name): name is string => typeof name === 'string')
-      : [],
-    closed: Reflect.get(schema, 'additionalProperties') === false,
+/** How many objects and lists deep a validator describes a document, up to a limit that keeps the query reading it small. */
+function schemaDepth(schema: unknown): number {
+  const deepest = 6;
+  const depthOf = (value: unknown, from: number): number => {
+    if (!isRecord(value) || from === deepest) return from;
+    const { properties, items, oneOf, anyOf } = value;
+    return Math.max(
+      from,
+      ...(isRecord(properties) ? Object.values(properties) : []).map((each) =>
+        depthOf(each, from + 1),
+      ),
+      ...(items === undefined ? [] : [depthOf(items, from + 1)]),
+      ...[oneOf, anyOf]
+        .flatMap((branches) => (Array.isArray(branches) ? branches : []))
+        .map((branch) => depthOf(branch, from)),
+    );
   };
-}
-
-/** Why a document does not fit a validator, and whether it is a field the validator cannot check, which no change of the document fixes. */
-interface DocumentProblem {
-  readonly text: string;
-  readonly uncheckable: boolean;
-}
-
-function problemsAgainst(
-  fields: ReadonlyMap<string, DocumentField>,
-  shape: FieldsShape,
-  path: string,
-): readonly DocumentProblem[] {
-  const named = (field: string) => JSON.stringify(`${path}${field}`);
-  const unreadable = (field: string) =>
-    field === '_id' ? undefined : unrewritableFieldNameReason(field);
-  const unchecked = [...fields.keys()].flatMap((field) => {
-    const reason = unreadable(field);
-    return reason === undefined
-      ? []
-      : [`has ${named(field)}, which the new validator cannot check: ${reason}`];
-  });
-  const missing = shape.required
-    .filter((field) => !fields.has(field))
-    .map((field) => `has no ${named(field)}`);
-  const retyped = [...fields].flatMap(([field, { type }]) => {
-    if (unreadable(field) !== undefined) return [];
-    const allowed = allowedBsonTypes(shape.properties[field]);
-    return allowed === undefined || allowed.has(type)
-      ? []
-      : [
-          `holds a value of type ${type} in ${named(field)}, which the new validator does not allow there`,
-        ];
-  });
-  const outsideEnum = [...fields].flatMap(([field, { value }]) => {
-    const allowed: unknown = Reflect.get(Object(shape.properties[field]), 'enum');
-    return !Array.isArray(allowed) ||
-      allowed.some((member) => canonicalize(member) === canonicalize(value))
-      ? []
-      : [
-          `holds ${mongoshValue(value)} in ${named(field)}, a value the new validator does not allow there`,
-        ];
-  });
-  const undeclared = shape.closed
-    ? [...fields.keys()]
-        .filter(
-          (field) => !Object.hasOwn(shape.properties, field) && unreadable(field) === undefined,
-        )
-        .map((field) => `has ${named(field)}, a field the new validator does not name`)
-    : [];
-  return [
-    ...unchecked.map((text) => ({ text, uncheckable: true })),
-    ...[...missing, ...retyped, ...outsideEnum, ...undeclared].map((text) => ({
-      text,
-      uncheckable: false,
-    })),
-  ];
+  return depthOf(schema, 0);
 }
 
 /**
- * The root model or variant of a validator a document is read against: the variant whose
- * discriminator value the document holds, or else the one it fits best.
+ * An aggregation expression for `input` as `[type, value]`. In place of its value, an object has its
+ * fields as `[name, [type, value]]` and a list its elements as `[type, value]`, down to `depth`. The
+ * driver reads every number type as a JavaScript number, so only the server can say the type.
  */
-function shapeOfDocument(
-  fields: ReadonlyMap<string, DocumentField>,
-  shapes: readonly ValidatorDocumentShape[],
-): ValidatorDocumentShape | undefined {
-  const selected = shapes.filter(
-    ({ discriminator }) =>
-      discriminator !== undefined &&
-      canonicalize(fields.get(discriminator.field)?.value) === canonicalize(discriminator.value),
+function typedValueExpression(input: string, depth: number): unknown {
+  const type = { $type: input };
+  if (depth === 0) return [type, input];
+  const field = `field${depth}`;
+  const element = `element${depth}`;
+  const fields = {
+    $map: {
+      input: { $objectToArray: input },
+      as: field,
+      in: [`$$${field}.k`, typedValueExpression(`$$${field}.v`, depth - 1)],
+    },
+  };
+  const elements = {
+    $map: { input, as: element, in: typedValueExpression(`$$${element}`, depth - 1) },
+  };
+  return {
+    $cond: [
+      { $eq: [type, 'object'] },
+      [type, fields],
+      { $cond: [{ $eq: [type, 'array'] }, [type, elements], [type, input]] },
+    ],
+  };
+}
+
+/** The value `typedValueExpression` gives for the same `depth`. */
+function typedValueOf(typed: unknown, depth: number): StoredValue | undefined {
+  if (!Array.isArray(typed) || typeof typed[0] !== 'string') return undefined;
+  const [type, value]: readonly unknown[] = typed;
+  if (typeof type !== 'string') return undefined;
+  if (depth === 0 || !Array.isArray(value)) return { type, value };
+  if (type === 'object') {
+    const fields = value.flatMap((entry): [string, StoredValue][] => {
+      if (!Array.isArray(entry) || typeof entry[0] !== 'string') return [];
+      const field = typedValueOf(entry[1], depth - 1);
+      return field === undefined ? [] : [[entry[0], field]];
+    });
+    return {
+      type,
+      value: Object.fromEntries(fields.map(([name, field]) => [name, field.value])),
+      fields: new Map(fields),
+    };
+  }
+  const elements = value.flatMap((entry) => typedValueOf(entry, depth - 1) ?? []);
+  return { type, value: elements.map((element) => element.value), elements };
+}
+
+/** A problem in words, to follow "That document". */
+function problemText(problem: DocumentProblem): string {
+  const place = JSON.stringify(problem.path.join('.'));
+  switch (problem.kind) {
+    case 'missing':
+      return `has no ${place}`;
+    case 'type':
+      return problem.inElement && problem.allowed.every((type) => type === 'object')
+        ? `holds an element in ${place} that is not an object`
+        : `holds ${problem.inElement ? 'an element' : 'a value'} of type ${problem.type} in ${place}, which the new validator does not allow there`;
+    case 'value':
+      return `holds ${mongoshValue(problem.value)} in ${place}, a value the new validator does not allow there`;
+    case 'undeclared':
+      return `has ${place}, a field the new validator does not name`;
+    case 'unreadableName':
+      return `has ${place}, which the new validator cannot check: ${unrewritableKeyReason(problem.path.at(-1) ?? '')}`;
+    default:
+      return `does not fit the new validator in ${place}`;
+  }
+}
+
+/** The sentences that say why a document does not fit: one, or one for each kind of document it is as near to. */
+function misfitSentences(misfits: readonly DocumentMisfit[]): readonly string[] {
+  const texts = misfits.map(({ problems }) =>
+    joinedList([...new Set(problems.map(problemText))]),
   );
-  return (selected.length > 0 ? selected : shapes).reduce<ValidatorDocumentShape | undefined>(
-    (best, shape) =>
-      best === undefined ||
-      problemsAgainst(fields, shape, '').length < problemsAgainst(fields, best, '').length
-        ? shape
-        : best,
-    undefined,
-  );
+  const [only, ...others] = texts;
+  if (only === undefined) return [];
+  if (others.length === 0) return [`That document ${only}.`];
+  return [
+    `The new validator describes several kinds of document, and that document does not say which of ${texts.length} it is.`,
+    ...texts.map((text) => `As one of them, it ${text}.`),
+  ];
 }
 
 function joinedList(items: readonly string[]): string {
@@ -1230,6 +1230,17 @@ interface RequiredKey {
   readonly steps: readonly JsonPathStep[];
 }
 
+interface ComparedShapes {
+  readonly before: ValidatorDocumentShape | undefined;
+  readonly after: ValidatorDocumentShape;
+  readonly matchedBy: PairedDocumentShape['matchedBy'] | undefined;
+}
+
+/** Whether two shapes of one validator, read from it separately, are the same one. */
+function isSameKind(a: ValidatorDocumentShape, b: ValidatorDocumentShape): boolean {
+  return canonicalize(a) === canonicalize(b);
+}
+
 /** What a validator change touches: the fields and nested keys it makes required, each by its dotted stored path such as `home.seen`, and the fields whose accepted values it changes. */
 interface TouchedFields {
   readonly requires: readonly string[];
@@ -1242,8 +1253,11 @@ interface TouchedFields {
    * its discriminator value, so no `--backfill` of the field has documents to fill yet.
    */
   readonly ofNewVariants: ReadonlyMap<string, ValidatorDiscriminator>;
-  /** The fields whose list elements the new validator accepts only as objects. */
-  readonly objectLists: ReadonlySet<string>;
+  /**
+   * The discriminators of the variants each entry of `requires` is new for; absent when documents of
+   * a kind without one need it too.
+   */
+  readonly requiredIn: ReadonlyMap<string, readonly ValidatorDiscriminator[]>;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -1317,54 +1331,66 @@ function nestedRequiredKeys(
 
 /**
  * The fields a validator change makes required, and those whose accepted values it changes, each
- * kind of document compared with the same kind under the validator the collection has. Inside a field both validators describe, a
- * key of its objects or list elements that the change makes required is named by its dotted path. A kind the collection's validator does not describe is not
- * compared; with no validator, every field it requires is new.
+ * kind of document compared with the same kind under the validator the collection has, as
+ * `pairValidators` finds it. Inside a field both validators describe, a key of its objects or list
+ * elements that the change makes required is named by its dotted path. A kind the collection's
+ * validator is not known to describe is not compared; with no validator, every field it requires is
+ * new. Given `only`, only the change of that kind of document is read.
  */
-function fieldsTouched(before: unknown, after: unknown): TouchedFields {
-  const shapesBefore = validatorDocumentShapesOf(before);
+function fieldsTouched(
+  before: unknown,
+  after: unknown,
+  only?: ValidatorDocumentShape,
+): TouchedFields {
   const requires = new Set<string>();
   const retypes = new Set<string>();
   const keys = new Map<string, RequiredKey>();
   const ofOldKinds = new Set<string>();
   const ofNewVariants = new Map<string, ValidatorDiscriminator>();
-  const objectLists = new Set<string>();
-  const rootsAfter = validatorRootShapesOf(after);
-  for (const shape of validatorDocumentShapesOf(after)) {
-    const same = shapesBefore.length === 0 ? undefined : sameKindOfDocumentIn(shapesBefore, shape);
-    if (shapesBefore.length > 0 && same === undefined) continue;
-    const previous: Pick<ValidatorDocumentShape, 'required' | 'properties'> = same?.shape ?? {
-      required: [],
-      properties: {},
-    };
+  const requiredIn = new Map<string, readonly ValidatorDiscriminator[]>();
+  const requiredEverywhere = new Set<string>();
+  const compared: readonly ComparedShapes[] =
+    validatorDocumentShapesOf(before).length === 0
+      ? validatorDocumentShapesOf(after).map((shape) => ({
+          before: undefined,
+          after: shape,
+          matchedBy: undefined,
+        }))
+      : pairValidators(before, after).documents;
+  for (const { before: previous, after: shape, matchedBy } of compared) {
+    if (only !== undefined && !isSameKind(shape, only)) continue;
     const ownedByRoot = new Set([
-      ...(rootsAfter[shape.rootIndex]?.required ?? []),
+      ...shape.root.required,
       ...(shape.discriminator === undefined ? [] : [shape.discriminator.field]),
     ]);
+    const selectors =
+      previous === undefined || matchedBy === 'root'
+        ? []
+        : [previous.discriminator, shape.discriminator].filter((each) => each !== undefined);
+    const addRequired = (name: string, field: string) => {
+      requires.add(name);
+      if (selectors.length === 0 || ownedByRoot.has(field)) requiredEverywhere.add(name);
+      else requiredIn.set(name, [...(requiredIn.get(name) ?? []), ...selectors]);
+    };
     for (const field of shape.required) {
-      if (field === '_id' || previous.required.includes(field)) continue;
-      requires.add(field);
-      if (
-        same?.matchedBy === 'root' &&
-        shape.discriminator !== undefined &&
-        !ownedByRoot.has(field)
-      ) {
+      if (field === '_id' || previous?.required.includes(field)) continue;
+      addRequired(field, field);
+      if (matchedBy === 'root' && shape.discriminator !== undefined && !ownedByRoot.has(field)) {
         if (!ofNewVariants.has(field)) ofNewVariants.set(field, shape.discriminator);
       } else {
         ofOldKinds.add(field);
       }
     }
     for (const [field, schema] of Object.entries(shape.properties)) {
-      const items = itemsOf(schema);
-      if (isRecord(items) && isRecord(items['properties'])) objectLists.add(field);
-      if (!Object.hasOwn(previous.properties, field)) continue;
+      if (previous === undefined || !Object.hasOwn(previous.properties, field)) continue;
       const schemaBefore = previous.properties[field];
-      const canonical = canonicalize(schema);
-      if (canonicalize(schemaBefore) !== canonical && canonical !== ANY_VALUE) retypes.add(field);
+      if (!isSameValidatorSchema(schemaBefore, schema) && canonicalize(schema) !== ANY_VALUE) {
+        retypes.add(field);
+      }
       for (const steps of nestedRequiredKeys(schemaBefore, schema, [])) {
         const names = steps.flatMap((step) => (step.kind === 'member' ? [step.name] : []));
         const dotted = [field, ...names].join('.');
-        requires.add(dotted);
+        addRequired(dotted, field);
         keys.set(dotted, { field, path: jsonPathText(steps), steps });
       }
     }
@@ -1374,7 +1400,7 @@ function fieldsTouched(before: unknown, after: unknown): TouchedFields {
     retypes: [...retypes].filter((field) => !requires.has(field)).sort(),
     keys,
     ofNewVariants: new Map([...ofNewVariants].filter(([field]) => !ofOldKinds.has(field))),
-    objectLists,
+    requiredIn: new Map([...requiredIn].filter(([field]) => !requiredEverywhere.has(field))),
   };
 }
 
@@ -1385,49 +1411,15 @@ function quotedList(fields: readonly string[]): string {
     : `${quoted.slice(0, -1).join(', ')} and ${quoted.at(-1)}`;
 }
 
-/** What a document holds at the objects a required key's steps lead to: an object without the key, or a list element that is not an object. */
-function keyFindingsOf(
-  value: unknown,
-  steps: readonly JsonPathStep[],
-): ReadonlySet<'lacks' | 'notObject'> {
+/** Whether an object that a required key's steps lead to in `value` is without the key. */
+function lacksKeyAt(value: unknown, steps: readonly JsonPathStep[]): boolean {
   const [step, ...rest] = steps;
-  if (step === undefined) return new Set();
+  if (step === undefined) return false;
   if (step.kind === 'wildcard') {
-    if (!Array.isArray(value)) return new Set();
-    return new Set(
-      value.flatMap((element): ('lacks' | 'notObject')[] =>
-        rest[0]?.kind === 'member' && !isRecord(element)
-          ? ['notObject']
-          : [...keyFindingsOf(element, rest)],
-      ),
-    );
+    return Array.isArray(value) && value.some((element) => lacksKeyAt(element, rest));
   }
-  if (!isRecord(value)) return new Set();
-  if (!Object.hasOwn(value, step.name)) return new Set(rest.length === 0 ? ['lacks'] : []);
-  return keyFindingsOf(value[step.name], rest);
-}
-
-/**
- * Of the nested keys a validator change makes required, those the document shown lacks, and the
- * fields whose list elements must be objects, or hold keys the change requires, that hold an
- * element that is not an object.
- */
-function nestedFindings(
-  touched: TouchedFields,
-  shown: ReadonlyMap<string, DocumentField>,
-): { readonly lacking: readonly string[]; readonly notObjects: readonly string[] } {
-  const lacking: string[] = [];
-  const notObjects = new Set<string>();
-  for (const [dotted, key] of touched.keys) {
-    const findings = keyFindingsOf(shown.get(key.field)?.value, key.steps);
-    if (findings.has('lacks')) lacking.push(dotted);
-    if (findings.has('notObject')) notObjects.add(key.field);
-  }
-  for (const field of touched.objectLists) {
-    const value = shown.get(field)?.value;
-    if (Array.isArray(value) && value.some((element) => !isRecord(element))) notObjects.add(field);
-  }
-  return { lacking, notObjects: [...notObjects].sort() };
+  if (!isRecord(value)) return false;
+  return Object.hasOwn(value, step.name) ? lacksKeyAt(value[step.name], rest) : rest.length === 0;
 }
 
 /**
@@ -1437,12 +1429,14 @@ function nestedFindings(
  */
 function touchedSentence(
   touched: TouchedFields,
-  shown: ReadonlyMap<string, DocumentField>,
+  shown: StoredDocument,
 ): string {
-  const lackingNested = new Set(nestedFindings(touched, shown).lacking);
-  const lacking = touched.requires.filter((field) =>
-    touched.keys.has(field) ? lackingNested.has(field) : !shown.has(field),
-  );
+  const lacking = touched.requires.filter((name) => {
+    const key = touched.keys.get(name);
+    return key === undefined
+      ? !shown.has(name)
+      : lacksKeyAt(shown.get(key.field)?.value, key.steps);
+  });
   const retypes = touched.retypes.filter((field) => shown.has(field));
   const parts = [
     ...(lacking.length === 0 ? [] : [`makes ${quotedList(lacking)} required`]),
@@ -2782,52 +2776,32 @@ export class MongoMigrationRunner {
     const query = `db.getCollection(${JSON.stringify(collection)}).find(${JSON.stringify(failing)})`;
     const inPlace = await this.collectionInPlace(collection);
     const validatorBefore = inPlace.validator;
-    const touched = fieldsTouched(
-      Reflect.get(validatorBefore ?? {}, '$jsonSchema'),
-      Reflect.get(validator, '$jsonSchema'),
-    );
+    const schemaBefore: unknown = Reflect.get(validatorBefore ?? {}, '$jsonSchema');
+    const schemaAfter: unknown = Reflect.get(validator, '$jsonSchema');
+    const touched = fieldsTouched(schemaBefore, schemaAfter);
     const one = documents === 1;
     const documentObjectId = counted?.['documentId'];
-    const fields = await this.fieldsOfDocument(
+    const fields = await this.storedDocument(
       failed.source,
       collection,
       documentObjectId,
-      '$$ROOT',
+      schemaDepth(schemaAfter),
     );
-    const shape =
-      fields.size === 0
+    const misfits = fields.size === 0 ? [] : documentMisfitsOf(fields, schemaAfter);
+    const [misfit, ...otherMisfits] = misfits;
+    const touchedInDocument =
+      misfit === undefined || otherMisfits.length > 0
         ? undefined
-        : shapeOfDocument(fields, validatorDocumentShapesOf(Reflect.get(validator, '$jsonSchema')));
-    const problems =
-      shape === undefined
-        ? []
-        : await this.documentProblems(
-            { source: failed.source, collection, id: documentObjectId },
-            fields,
-            shape,
-            '',
-          );
-    const nested = nestedFindings(touched, fields);
-    const shownProblems = [
-      ...problems,
-      ...[
-        ...nested.lacking.map((key) => `has no ${JSON.stringify(key)}`),
-        ...nested.notObjects.map(
-          (field) => `holds an element in ${JSON.stringify(field)} that is not an object`,
-        ),
-      ]
-        .filter((text) => !problems.some((problem) => problem.text === text))
-        .map((text) => ({ text, uncheckable: false })),
-    ];
+        : fieldsTouched(schemaBefore, schemaAfter, misfit.shape);
     const hadValidator = typeof validatorBefore === 'object' && validatorBefore !== null;
     const found = [
-      `${touchedSentence(touched, fields)}${one ? 'It has' : 'One of them has'} _id ${documentId}.`,
-      ...(shownProblems.length === 0
-        ? []
-        : [`That document ${joinedList(shownProblems.map(({ text }) => text))}.`]),
+      `${touchedInDocument === undefined ? '' : touchedSentence(touchedInDocument, fields)}${one ? 'It has' : 'One of them has'} _id ${documentId}.`,
+      ...misfitSentences(misfits),
       `Find them all with ${query} in mongosh.`,
     ];
-    const uncheckable = problems.length > 0 && problems.every((problem) => problem.uncheckable);
+    const uncheckable =
+      misfits.length > 0 &&
+      misfits.every(({ problems }) => problems.every(({ kind }) => kind === 'unreadableName'));
     const backfills =
       uncheckable || !hadValidator || source === 'extensionMigration'
         ? { sentences: [], rowsWithoutValue: [] }
@@ -2945,38 +2919,6 @@ export class MongoMigrationRunner {
   }
 
   /**
-   * Why a document does not fit a validator, against `shape`: the required fields it lacks, the
-   * fields whose type the validator does not allow, the fields a closed validator does not name, and
-   * the same inside each embedded document the validator describes, such as a value object.
-   */
-  private async documentProblems(
-    document: {
-      readonly source: MongoQueryPlan;
-      readonly collection: string;
-      readonly id: unknown;
-    },
-    fields: ReadonlyMap<string, DocumentField>,
-    shape: FieldsShape,
-    path: string,
-  ): Promise<readonly DocumentProblem[]> {
-    const nested = await Promise.all(
-      [...fields].map(async ([field, { type }]) => {
-        const nestedShape = type === 'object' ? nestedShapeOf(shape.properties[field]) : undefined;
-        if (nestedShape === undefined) return [];
-        const nestedPath = `${path}${field}`;
-        const nestedFields = await this.fieldsOfDocument(
-          document.source,
-          document.collection,
-          document.id,
-          `$${nestedPath}`,
-        );
-        return this.documentProblems(document, nestedFields, nestedShape, `${nestedPath}.`);
-      }),
-    );
-    return [...problemsAgainst(fields, shape, path), ...nested.flat()];
-  }
-
-  /**
    * The collection as the database has it now: its validator, and what a rewrite's refusals read of
    * it, whether it is a time-series collection and its validator's `$jsonSchema`.
    */
@@ -2998,7 +2940,7 @@ export class MongoMigrationRunner {
     };
   }
 
-  /** Each field or nested key the change makes required that documents matching `failing` lack or hold as `null`, with how many do; a nested key counts only in an object that the document holds. */
+  /** Each field or nested key the change makes required that documents matching `failing` lack or hold as `null`, with how many do; a nested key counts only in an object that the document holds, and one that only some variants need, only in their documents. */
   private async documentsLacking(
     source: MongoQueryPlan,
     collection: string,
@@ -3019,10 +2961,15 @@ export class MongoMigrationRunner {
       touched.requires.map(async (field): Promise<readonly (readonly [string, number])[]> => {
         const filter = lackingFilter(field);
         if (filter === undefined) return [];
+        const variants = touched.requiredIn.get(field)?.map((each) => ({ [each.field]: each.value }));
         const counted = await this.firstRow({
           ...source,
           command: new RawAggregateCommand(collection, [
-            { $match: { $and: [failing, filter] } },
+            {
+              $match: {
+                $and: [failing, filter, ...(variants === undefined ? [] : [{ $or: variants }])],
+              },
+            },
             { $count: 'documents' },
           ]),
         });
@@ -3033,42 +2980,22 @@ export class MongoMigrationRunner {
     return new Map(lacking.flat());
   }
 
-  /**
-   * Each field of the document with `_id`, at `input`, `$$ROOT` or the path of an embedded document:
-   * its BSON type, read with `$type`, and its value.
-   */
-  private async fieldsOfDocument(
+  /** The document with `_id`, its values read `depth` objects or lists deep with the BSON types the server gives them; empty when it is gone. */
+  private async storedDocument(
     source: MongoQueryPlan,
     collection: string,
     id: unknown,
-    input: string,
-  ): Promise<ReadonlyMap<string, DocumentField>> {
+    depth: number,
+  ): Promise<StoredDocument> {
     const row = await this.firstRow({
       ...source,
       command: new RawAggregateCommand(collection, [
         { $match: { _id: id } },
         { $limit: 1 },
-        {
-          $project: {
-            _id: 0,
-            fields: {
-              $map: {
-                input: { $objectToArray: input },
-                in: ['$$this.k', { $type: '$$this.v' }, '$$this.v'],
-              },
-            },
-          },
-        },
+        { $project: { _id: 0, document: typedValueExpression('$$ROOT', depth) } },
       ]),
     });
-    const fields: unknown = row?.['fields'];
-    return new Map(
-      (Array.isArray(fields) ? fields : []).flatMap((entry): [string, DocumentField][] =>
-        Array.isArray(entry) && typeof entry[0] === 'string' && typeof entry[1] === 'string'
-          ? [[entry[0], { type: entry[1], value: entry[2] }]]
-          : [],
-      ),
-    );
+    return typedValueOf(row?.['document'], depth)?.fields ?? new Map();
   }
 
   /**

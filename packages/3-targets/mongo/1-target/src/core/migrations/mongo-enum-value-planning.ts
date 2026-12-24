@@ -24,13 +24,14 @@ import {
   ownStoredNamesOf,
   type SelectedVariant,
   selectedVariantOf,
+  unrewritableKeyReason,
   valueObjectStoredNamesOf,
   variantFilter,
 } from '@internal/mongo-contract';
 import { bsonTypesOfCodec, codecStoresValue } from '@internal/mongo-contract/data-type';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { notOk, ok, type Result } from '@internal/utils/result';
-import { type StoredValue, unrewritableKeyReason } from './migration-factories';
+import type { StoredValue } from './migration-factories';
 import { collectionControlPolicy } from './mongo-control-policy';
 import { modelCoordinates } from './mongo-model-coordinates';
 import {

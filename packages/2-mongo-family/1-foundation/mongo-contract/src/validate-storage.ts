@@ -13,6 +13,7 @@ import {
   ownStoredNamesOf,
   unsupportedStoredNameReason,
 } from './stored-names';
+import { modelsOfShapes, storedRootModelOf } from './validator-pairing';
 import { type ValidatorShape, validatorRootShapesOf } from './validator-shapes';
 
 function bsonTypesOf(schema: object): readonly string[] {
@@ -25,6 +26,14 @@ function bsonTypesOf(schema: object): readonly string[] {
 function idSchemaOf(shape: ValidatorShape): object | undefined {
   const id = shape.properties['_id'];
   return shape.required.includes('_id') && typeof id === 'object' && id !== null ? id : undefined;
+}
+
+function storedRootModelsNamed(
+  models: Readonly<Record<string, ContractModel<MongoModelStorage>>>,
+  name: string,
+) {
+  const model = Object.hasOwn(models, name) ? models[name] : undefined;
+  return model === undefined ? [] : [{ name, model, ...storedRootModelOf(model) }];
 }
 
 /**
@@ -44,12 +53,12 @@ function documentIdErrors(contract: MongoContract): string[] {
         ];
       }
       const names = Object.hasOwn(rootModels, name) ? (rootModels[name] ?? []) : [];
+      const modelOfShape = modelsOfShapes(
+        shapes,
+        names.flatMap((modelName) => storedRootModelsNamed(models, modelName)),
+      );
       return idSchemas.flatMap((idSchema, index): string[] => {
-        const modelName = names.length === shapes.length ? names[index] : undefined;
-        const model =
-          modelName === undefined || !Object.hasOwn(models, modelName)
-            ? undefined
-            : models[modelName];
+        const { name: modelName, model } = modelOfShape[index] ?? {};
         const id = model === undefined ? undefined : ownDocumentIdFieldOf(model);
         const codecId = id?.field.type.kind === 'scalar' ? id.field.type.codecId : 'unknown';
         const refusal =

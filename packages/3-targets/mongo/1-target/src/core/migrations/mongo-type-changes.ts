@@ -8,12 +8,14 @@ import {
 } from '@internal/framework-components/control';
 import {
   collectionOfModel,
+  documentShapesOfRoot,
   type MongoContract,
   ownStoredNameOf,
+  pairValidators,
   propertyBsonTypesOf,
   type SelectedVariant,
   selectedVariantOf,
-  validatorDocumentShapesOf,
+  type ValidatorRootShape,
   variantFilter,
 } from '@internal/mongo-contract';
 import { bsonTypesOfCodec } from '@internal/mongo-contract/data-type';
@@ -178,8 +180,9 @@ export function planFieldTypeChanges(
 }
 
 /**
- * Without an origin contract, each field a root model of both validators declares whose new
- * property schema does not take every value the old one does, named by its storage name.
+ * Without an origin contract, each field whose new property schema does not take every value the old
+ * one does, in the kinds of document `pairValidators` finds in both validators, named by its storage
+ * name.
  */
 export function planValidatorTypeChanges(input: {
   readonly origin: MongoSchemaIR;
@@ -191,28 +194,27 @@ export function planValidatorTypeChanges(input: {
     if (collectionControlPolicy(input.contract, collection) !== 'managed') return [];
     const destination = input.destination.collection(collection);
     if (destination?.validator === undefined || originCollection.validator === undefined) return [];
-    const before = validatorDocumentShapesOf(originCollection.validator.jsonSchema);
-    const changes = validatorDocumentShapesOf(destination.validator.jsonSchema).flatMap((after) => {
-      const matched = before.find(({ key }) => key === after.key);
-      if (matched === undefined) return [];
+    const { after: roots, documents } = pairValidators(
+      originCollection.validator.jsonSchema,
+      destination.validator.jsonSchema,
+    );
+    const changes = documents.flatMap(({ before, after, matchedBy }) => {
+      if (matchedBy !== 'kind') return [];
       return Object.keys(after.properties)
-        .filter((field) => field !== '_id' && Object.hasOwn(matched.properties, field))
+        .filter((field) => field !== '_id' && Object.hasOwn(before.properties, field))
         .flatMap((field) => {
-          const from = propertyShapeOf(matched.properties[field]);
+          const from = propertyShapeOf(before.properties[field]);
           const to = propertyShapeOf(after.properties[field]);
           if (from === undefined || to === undefined || takesEveryValue(from, to)) return [];
           return [{ shape: after, field, from, to }];
         });
     });
-    const sameEverywhere = (field: string, rootIndex: number) => {
-      const shapes = validatorDocumentShapesOf(destination.validator?.jsonSchema).filter(
-        (shape) => shape.rootIndex === rootIndex,
-      );
+    const sameEverywhere = (field: string, root: ValidatorRootShape) => {
       const found = changes.filter(
-        (change) => change.field === field && change.shape.rootIndex === rootIndex,
+        (change) => change.field === field && change.shape.root === root,
       );
       return (
-        found.length === shapes.length &&
+        found.length === documentShapesOfRoot(root).length &&
         found.every(
           (change) =>
             JSON.stringify([change.from, change.to]) ===
@@ -222,9 +224,9 @@ export function planValidatorTypeChanges(input: {
     };
     const planned = new Map<string, TypeChange>();
     for (const { shape, field, from, to } of changes) {
-      const whole = shape.discriminator === undefined || sameEverywhere(field, shape.rootIndex);
+      const whole = shape.discriminator === undefined || sameEverywhere(field, shape.root);
       const variant = whole ? undefined : shape.discriminator;
-      const key = JSON.stringify([shape.rootIndex, field, variant ?? null]);
+      const key = JSON.stringify([roots.indexOf(shape.root), field, variant ?? null]);
       if (planned.has(key)) continue;
       planned.set(
         key,

@@ -9,12 +9,16 @@ import {
 } from '@internal/framework-components/control';
 import {
   collectionOfModel,
+  collectionRootModelsOf,
   embeddingModelOf,
   type MongoContract,
+  modelsOfShapes,
+  mongoModelsOf,
   ownStoredNameOf,
+  pairValidators,
   type SelectedVariant,
   selectedVariantOf,
-  validatorFieldNamesOf,
+  storedRootModelOf,
   variantFilter,
 } from '@internal/mongo-contract';
 import {
@@ -106,6 +110,38 @@ function backfilled(statements: readonly ResolvedMigrationStatement[], field: Fi
   );
 }
 
+/**
+ * Without an origin contract, whether a field of `model` may already be stored: its root model's
+ * shape in the origin validator declares it, or no shape there is known to be that model's.
+ */
+function inOriginValidator(
+  { contract, schema, destination }: FillInput,
+  model: ModelCoordinate,
+  collection: string,
+  storedName: string,
+): boolean {
+  const before = schema.collection(collection)?.validator;
+  if (before === undefined) return true;
+  const pairing = pairValidators(
+    before.jsonSchema,
+    destination.collection(collection)?.validator?.jsonSchema,
+  );
+  const models = mongoModelsOf(contract.domain, model.namespaceId);
+  const rootName = modelAt(contract, model)?.base?.model ?? model.model;
+  const rootModels = (collectionRootModelsOf(models)[collection] ?? []).flatMap((name) => {
+    const rootModel = models[name];
+    return rootModel === undefined ? [] : [{ name, ...storedRootModelOf(rootModel) }];
+  });
+  const shapeIndex = modelsOfShapes(pairing.after, rootModels).findIndex(
+    (found) => found?.name === rootName,
+  );
+  const origin = pairing.roots.find(({ after }) => after === pairing.after[shapeIndex])?.before;
+  return (
+    origin === undefined ||
+    [origin, ...origin.variants].some(({ properties }) => Object.hasOwn(properties, storedName))
+  );
+}
+
 /** Whether the origin stored the field: in the origin model, unless a rename moves the origin's field of that name away, or, without an origin contract, in the origin validator. */
 function inOrigin(
   input: FillInput,
@@ -114,8 +150,7 @@ function inOrigin(
   storedName: string,
 ) {
   if (input.match === undefined) {
-    const validator = input.schema.collection(collection)?.validator;
-    return validator === undefined || validatorFieldNamesOf(validator.jsonSchema).has(storedName);
+    return inOriginValidator(input, field, collection, storedName);
   }
   const origin = originModelOf(field, input.match);
   const model = origin === undefined ? undefined : modelAt(input.match.fromContract, origin);

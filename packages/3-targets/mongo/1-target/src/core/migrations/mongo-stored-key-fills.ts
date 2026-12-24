@@ -26,12 +26,12 @@ import {
   ownStoredNameOf,
   ownStoredNamesOf,
   type SelectedVariant,
+  unrewritableKeyReason,
   valueObjectStoredNamesOf,
   variantFilter,
 } from '@internal/mongo-contract';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { notOk, ok, type Result } from '@internal/utils/result';
-import { unrewritableKeyReason } from './migration-factories';
 import { collectionControlPolicy } from './mongo-control-policy';
 import { requiredFieldNotFilledWarning, temporaryValueOf } from './mongo-field-fills';
 import { modelCoordinates } from './mongo-model-coordinates';

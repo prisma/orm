@@ -17,18 +17,21 @@ import {
 } from '@internal/framework-components/control';
 import {
   collectionOfModel,
+  documentShapesOfRoot,
   embeddingModelOf,
   type MongoContract,
   ownEmbedStoredNamesOf,
   ownStoredNameOf,
   ownStoredNamesOf,
+  pairValidators,
   type SelectedVariant,
+  unrewritableKeyReason,
+  type ValidatorDocumentShape,
   validatorDocumentShapesOf,
   variantFilter,
 } from '@internal/mongo-contract';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { notOk, ok, type Result } from '@internal/utils/result';
-import { unrewritableKeyReason } from './migration-factories';
 import { collectionControlOf, collectionControlPolicy } from './mongo-control-policy';
 import { modelCoordinates, sameModel } from './mongo-model-coordinates';
 import { capitalized, changeInContractSource, thenEmit } from './mongo-plan-text';
@@ -586,13 +589,13 @@ function declaredKeys(
   }
 }
 
-/** The keys each root field's objects are declared with, over every kind of document a validator describes. */
-function declaredKeysOf(jsonSchema: unknown) {
+/** The keys each root field's objects are declared with, over `shapes`. */
+function declaredKeysOf(shapes: readonly ValidatorDocumentShape[]) {
   const byField = new Map<
     string,
     Map<string, { readonly steps: readonly JsonPathStep[]; readonly keys: Set<string> }>
   >();
-  for (const shape of validatorDocumentShapesOf(jsonSchema)) {
+  for (const shape of shapes) {
     for (const [field, schema] of Object.entries(shape.properties)) {
       const found = byField.get(field) ?? new Map();
       byField.set(field, found);
@@ -603,7 +606,7 @@ function declaredKeysOf(jsonSchema: unknown) {
 }
 
 /**
- * Without an origin contract, a key inside a root field is known removed when the origin validator declares it on the objects at a path and the destination validator declares those objects without it. It is named by its storage name, the collection, field and keys joined by dots.
+ * Without an origin contract, a key inside a root field is known removed when the origin validator declares it on the objects at a path and the destination validator declares those objects without it. It is named by its storage name, the collection, field and keys joined by dots. A field that a root model without a counterpart in the destination declares is left alone, as `planValidatorFieldRemovals` does.
  */
 function validatorKeyRemovals(
   input: StoredKeyInput,
@@ -613,8 +616,14 @@ function validatorKeyRemovals(
     if (collectionControlPolicy(input.contract, collection) !== 'managed') return [];
     const after = input.destination.collection(collection)?.validator?.jsonSchema;
     if (after === undefined || origin.validator === undefined) return [];
-    const kept = declaredKeysOf(after);
-    return [...declaredKeysOf(origin.validator.jsonSchema)].flatMap(([field, objects]) => {
+    const kept = declaredKeysOf(validatorDocumentShapesOf(after));
+    const { before, roots } = pairValidators(origin.validator.jsonSchema, after);
+    const unpaired = before
+      .filter((root) => !roots.some((pair) => pair.before === root))
+      .flatMap(documentShapesOfRoot);
+    const declared = declaredKeysOf(before.flatMap(documentShapesOfRoot));
+    return [...declared].flatMap(([field, objects]) => {
+      if (unpaired.some(({ properties }) => Object.hasOwn(properties, field))) return [];
       const keptObjects = kept.get(field);
       if (keptObjects === undefined || unrewritableKeyReason(field) !== undefined) return [];
       return [...objects].flatMap(([text, { steps, keys }]) => {

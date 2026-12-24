@@ -82,6 +82,127 @@ describe('MongoMigrationRunner, --backfill advice in a collection several root m
   );
 });
 
+describe('MongoMigrationRunner, the document check in a collection with several kinds of document', () => {
+  const ID = { _id: { bsonType: 'objectId' } };
+  const STRING = { bsonType: 'string' };
+  const closed = (properties: Record<string, object>, required: readonly string[]) => ({
+    bsonType: 'object',
+    required: ['_id', ...required],
+    properties: { ...ID, ...properties },
+    additionalProperties: false,
+  });
+  const changeItems = (jsonSchema: Record<string, unknown>) =>
+    collMod(
+      'items',
+      { validator: { $jsonSchema: jsonSchema } },
+      { id: 'validator.items.update', checkDocuments: true },
+    );
+  const whyOf = async (
+    before: Record<string, unknown>,
+    after: Record<string, unknown>,
+    document: Record<string, unknown>,
+    models: Parameters<typeof contract>[1] = {},
+  ) => {
+    await live.db().createCollection('items', { validator: { $jsonSchema: before } });
+    await live
+      .db()
+      .collection('items')
+      .insertOne({ ...document }, { bypassDocumentValidation: true });
+    const result = await live.run(
+      [changeItems(after)],
+      contract('dest', models, { items: new MongoCollection({}) }),
+    );
+    if (result.ok) throw new Error('Expected the validator change to stop at its document check');
+    return result.failure.why ?? '';
+  };
+
+  it(
+    'names the field of the model the document belongs to, not one another model newly requires',
+    async () => {
+      const user = (required: readonly string[]) =>
+        closed({ email: STRING, plan: STRING }, required);
+      const task = (title: string) => closed({ title: { bsonType: title } }, ['title']);
+
+      const why = await whyOf(
+        { bsonType: 'object', anyOf: [task('int'), user(['email'])] },
+        { bsonType: 'object', anyOf: [user(['email', 'plan']), task('string')] },
+        { title: 5 },
+      );
+
+      expect(why.split(' Find them all')[0]).toMatch(
+        /^This validator change changes what "title" accepts\. It has _id ObjectId\("[0-9a-f]{24}"\)\. That document holds a value of type int in "title", which the new validator does not allow there\.$/,
+      );
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
+    'says so when the document could be of several kinds, and what each lacks',
+    async () => {
+      const why = await whyOf(
+        closed({}, []),
+        {
+          bsonType: 'object',
+          anyOf: [closed({ text: STRING }, ['text']), closed({ title: STRING }, ['title'])],
+        },
+        {},
+      );
+
+      expect(why).toContain(
+        'The new validator describes several kinds of document, and that document does not say which of 2 it is. As one of them, it has no "text". As one of them, it has no "title".',
+      );
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
+    'names no --backfill for a field only other variants need',
+    async () => {
+      const tasks = (title: string, bugRequires: readonly string[]) => {
+        const base = { ...ID, type: STRING, title: { bsonType: title } };
+        return {
+          bsonType: 'object',
+          required: ['_id', 'type', 'title'],
+          properties: base,
+          oneOf: [
+            {
+              required: ['type', ...bugRequires],
+              properties: { ...base, type: { enum: ['bug'] }, severity: STRING },
+              additionalProperties: false,
+            },
+            {
+              required: ['type'],
+              properties: { ...base, type: { enum: ['story'] } },
+              additionalProperties: false,
+            },
+          ],
+        };
+      };
+
+      const why = await whyOf(
+        tasks('int', []),
+        tasks('string', ['severity']),
+        { type: 'story', title: 5 },
+        {
+          Task: {
+            collection: 'items',
+            fields: ['_id', 'type', 'title'],
+            variants: { Bug: 'bug', Story: 'story' },
+          },
+          Bug: { collection: 'items', fields: ['severity'], base: 'Task' },
+          Story: { collection: 'items', fields: [], base: 'Task' },
+        },
+      );
+
+      expect({
+        named: why.includes('holds a value of type int in "title"'),
+        severity: why.replace(/find\(.*\) in mongosh/, '').includes('severity'),
+      }).toEqual({ named: true, severity: false });
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
+});
+
 describe('MongoMigrationRunner, --backfill advice for a new discriminator beside the old one', () => {
   it(
     'names the new discriminator as required and --backfill for it when the old one is kept as a field',

@@ -10,6 +10,7 @@ import {
   defaultMongoIndexName,
   MONGO_INDEX_OPTION_KEYS,
   type MongoIndexOptionKey,
+  unrewritableKeyReason,
 } from '@internal/mongo-contract';
 import type {
   MongoDmlCheck,
@@ -193,26 +194,6 @@ function documentsHolding(fields: readonly string[], filter: Document | undefine
   ];
   const [only] = conditions;
   return conditions.length === 1 && only !== undefined ? only : { $and: conditions };
-}
-
-const UNREWRITABLE_KEYS: ReadonlyArray<{
-  readonly matches: (key: string) => boolean;
-  readonly reason: string;
-}> = [
-  { matches: (key) => key === '', reason: 'it is empty' },
-  {
-    matches: (key) => key.includes('.'),
-    reason: 'MongoDB reads a name containing "." as a path into embedded documents',
-  },
-  {
-    matches: (key) => key.startsWith('$'),
-    reason: 'MongoDB reads a name starting with "$" as an operator',
-  },
-];
-
-/** Why a key of a document or of an object inside one cannot be rewritten, if it cannot. */
-export function unrewritableKeyReason(key: string): string | undefined {
-  return UNREWRITABLE_KEYS.find((rule) => rule.matches(key))?.reason;
 }
 
 /** Why `renameField` and `unsetField` cannot rewrite a field of this name, if they cannot. */
