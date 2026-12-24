@@ -20,6 +20,7 @@ Merge policy: the MongoDB GA coordinator checks each pull request after its revi
 - Files: `1-target/src/core/migrations/{mongo-ops-serializer,migration-factories,filter-evaluator,op-factory-call}.ts`, `1-target/src/core/bson-codec-helpers.ts`, `mongo-runner.ts`, `control-target.ts` and `render-ops.ts` there; `9-family/src/core/{operation-preview,field-rewrite,mongo-migration}.ts`; `query-ast/src/migration-operation-types.ts`; `deepEqual` in `mongo-schema-ir/src/index-equivalence.ts`; `mongo-contract/src/canonicalize.ts`, which also treats all dates as equal and must keep its output for plain JSON; the exports of `9-facade/src/exports/bson.ts`; a new module with its own entry point in `1-foundation/mongo-value`, with `bson` as a dependency there and in the published family package.
 - By far the largest slice. Order inside it: module, factories, reader, check of hand-made operations, printing.
 - New tests `await` the result of `dataTransform` already, which also works on a plain value.
+- The writer stops storing `resultShape` here and not in slice 2, because the document reads project adds information to that shape, which would otherwise change the hash of an unchanged `migration.ts`. The reader keeps accepting it in existing files. No release may contain that project's additions without this change.
 
 ## 2. Transforms from the typed builder
 
