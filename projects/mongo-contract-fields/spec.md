@@ -100,11 +100,12 @@ Both are kept for all of Prisma 8, so they are complete from the start.
 2. `many` and `dict` are well formed and not both present;
 3. every entry has an `_id` that is required and not a list;
 4. `discriminator` names a required scalar field of the entry that is not a list, `variants` is not empty, and no variant repeats a base field. Commands also check that its type is text, when the configuration registers its codec; a client at startup has no codecs to check it with;
-5. every stored field and embedded model of a root model or variant is in one entry of its collection, with the same type, nullability and list setting. The check stays inside one contract: it never follows a relation to another contract space, and an extension's contract is checked on its own;
+5. every stored field and embedded model of a root model or variant is in one entry of its collection, with the same type, nullability and list setting. An entry may hold more than the models declare, inside embedded models too, because `@ignore` fields are recorded there, and its `_id` may have any type when no model declares one. The check stays inside one contract: it never follows a relation to another contract space, and an extension's contract is checked on its own;
 6. type parameters are ones their type accepts;
 7. no stored name is `__proto__`;
 8. embedded models follow the ownership rule above;
-9. every `kind` Prisma writes on a collection, index, validator or options object is there (TML-4003).
+9. every `kind` Prisma writes on a collection, index, validator or options object is there (TML-4003);
+10. if one collection of the contract has the key, all have it. No release writes a mixed file, and refusing one now spares every later reader from deciding what it means.
 
 A field of a union type is refused for now, because no source writes one and the validator cannot describe it. Allowing it later is an addition.
 
@@ -225,7 +226,7 @@ Until that migration runs, a read has to return `[]` for a missing list. That be
 
 TML-2961 wants the pipeline builder to take a collection's fields from storage, as the SQL builder does. This work does not build that, but the format allows it. An entry holds every stored name, codec and its parameters, nullability, list and element nullability, the value set, nested documents, and the discriminator with each variant's fields. Reading storage alone, `from()` would have to take a collection name where it now takes a root name. A collection with several entries would give a union of them, and two root models with the same stored shape cannot be told apart, which is right for storage.
 
-`contract.d.ts` prints `documentShapes` as literal types. The first slice measures type-checking on the largest fixture. If it takes more than 10% longer, `documentShapes` stays out of the declarations until the builder needs it, which is a compatible addition.
+`contract.d.ts` does not print `documentShapes`. Measured on 2026-12-24 with TypeScript 5.9 and `skipLibCheck`, printing it as literal types costs the retail store nothing, but makes checking a contract of 500 models 48% slower (0.60 s to 0.89 s, and 23% of the whole run) and its declarations 40% larger. Nothing reads the types yet, and printing them later is a compatible addition.
 
 ### Upgrading from Early Access
 
@@ -272,7 +273,7 @@ A filter is not a value of a field, so no data type decides its form. It is one 
 
 ## Contract, adapter and framework impact
 
-- **Contract:** the MongoDB collection entry gains `documentShapes`; `contract.d.ts` prints it. No domain entity changes.
+- **Contract:** the MongoDB collection entry gains `documentShapes`; `contract.d.ts` does not print it. No domain entity changes.
 - **Adapters:** MongoDB only. Introspection is unchanged, since a database has no field list to read.
 - **Framework:** no file in `packages/1-framework` changes. If one turns out to be needed, work stops and the coordinator is told.
 - **Decision records:** a new record for this format. ADR 267 gets the MongoDB case in place of its last consequence, ADR 172 its description of MongoDB's storage section, ADR 224 the sentence about fields, ADR 010 its table of defaults and sorted lists, and ADR 309 the managed case in its list of changes without operations. The user promise page says which collections have no validator and what a signature does not cover.

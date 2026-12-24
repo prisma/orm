@@ -20,9 +20,9 @@ The coordinator of the MongoDB GA work and the product manager approved the desi
 | A4 | Moving from Prisma 6 fills missing lists and announces the first validator | TML-4392 | | Not started |
 | A5 | A field whose data type changes is a retyped field | TML-4396 | | Not started |
 | A6 | A validator too large for MongoDB is refused at emit | TML-3597 | | Not started |
-| B1 | `storage` lists each collection's documents | TML-2961 | A2 | Being built |
+| B1 | `storage` lists each collection's documents | TML-2961, TML-4003 | A2 | Being built |
 | B2 | Prisma's own collections move to the new format | TML-2961 | B1 | Not started |
-| B3 | The validator in its final form | TML-4003, TML-3821 | B1, A3 | Not started |
+| B3 | The validator in its final form | TML-3821 | B1, A3 | Not started |
 | B4 | A field change on a collection Prisma does not manage is planned and announced | TML-3641 | B1, A3, A4, A5 | Not started |
 | B5 | `@ignore` fields are recorded | TML-4393 | B4 | Not started |
 | B6 | The upgrade, proved together with the migration-values project | TML-4394 | all | Not started |
@@ -73,10 +73,10 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 
 ### B1. `storage` lists each collection's documents
 
-- **Outcome:** every source writes `documentShapes`; the hash covers it; `contract.d.ts` prints it; a reader checks it; a file without it still loads.
+- **Outcome:** every source writes `documentShapes`; the hash covers it; a reader checks it; a file without it still loads.
 - **Criteria:** 3 (renames), 4, 5, 8 (stored files), 12 (the two `_id` cases).
 - **Where:** `mongo-contract` (schema, normal form, reader checks, `MongoCollection`), `contract-ts` (`build-contract.ts`), the emitter, every MongoDB fixture and example, "10. MongoDB Family", the new decision record, ADRs 010, 172 and 309.
-- **Notes:** the derivation is `collectionDocumentShapesOf`, from A2. The builder also refuses the two `_id` cases the format cannot hold. The validator does not change here. `hash-rules.fixed-answers.test.ts` must not change, except for added cases; `contract-builder.storage-hash-pin.test.ts` must, because it builds a contract. First measure type-checking on `main`, on the largest MongoDB fixture and on a generated 500-model contract, since `test/type-perf` has no MongoDB case; over 10% slower means `documentShapes` stays out of `contract.d.ts`. Regenerated files go in a commit of their own.
+- **Notes:** the derivation is `collectionDocumentShapesOf`, from A2. The builder also refuses the two `_id` cases the format cannot hold. The validator does not change here. `hash-rules.fixed-answers.test.ts` must not change, except for added cases; `contract-builder.storage-hash-pin.test.ts` must, because it builds a contract. `contract.d.ts` does not print the key; the spec has the measurement. Regenerated files go in a commit of their own.
 
 ### B2. Prisma's own collections move to the new format
 
@@ -86,7 +86,7 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 
 ### B3. The validator in its final form
 
-- **Outcome:** branches in the normal form's order, `null` accepted for an embedded model, `int` accepted where the type holds it exactly, a pattern for `Time` and `Duration`, none on a time series. The keys Prisma writes as `kind` are required beside `documentShapes`.
+- **Outcome:** branches in the normal form's order, `null` accepted for an embedded model, `int` accepted where the type holds it exactly, a pattern for `Time` and `Duration`, none on a time series. B1 already requires the keys Prisma writes as `kind`.
 - **Criteria:** 3 (order of variants and models), 11, 15, 17.
 - **Where:** also the decision record, which gets the validator defaults, and "10. MongoDB Family".
 - **Notes:** carries over from #31278 only that a time series has no validator and that an old contract's one is ignored. The rest belongs to project 1.9.
