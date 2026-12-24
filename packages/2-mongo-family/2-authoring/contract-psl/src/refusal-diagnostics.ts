@@ -164,6 +164,8 @@ const INDEX_SHAPE_MESSAGES: Readonly<
   'projection-without-wildcard': () =>
     'include/exclude options are only valid when the index contains a wildcard() field',
   'collation-without-locale': () => 'collationLocale is required when using collation options',
+  'inherited-collation-unsupported': () =>
+    'MongoDB indexes text and 2d keys only with the simple collation, and the collection has another default collation. Add collationLocale: "simple" to the index',
   'second-text-index': (model: string) =>
     `Only one @@textIndex is allowed per collection (model "${model}")`,
 };

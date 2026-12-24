@@ -209,6 +209,63 @@ describe('defineContract — index shapes', () => {
   });
 });
 
+describe('defineContract — text and 2d indexes in a collection with a default collation', () => {
+  const en = { locale: 'en' } as const;
+  const simple = { locale: 'simple' } as const;
+  const fields = {
+    _id: field.scalar(type.ObjectId()),
+    a: field.scalar(type.String()),
+  };
+
+  function docs(
+    collation: { readonly locale: string },
+    indexes: Parameters<typeof model>[1]['indexes'],
+  ) {
+    return {
+      models: {
+        Doc: model('Doc', {
+          collection: 'docs',
+          fields,
+          indexes,
+          collectionOptions: { collation },
+        }),
+      },
+    };
+  }
+
+  it.each([
+    ['a text index', index({ a: 'text' })],
+    ['a 2d index', index({ a: '2d' })],
+    ['a text index with another collation', index({ a: 'text' }, { collation: en })],
+  ])('refuses %s', (_, refused) => {
+    expect(refusalOf(build(docs(en, [refused])))).toMatchObject({
+      code: 'CONTRACT.INDEX_INVALID',
+      meta: { modelName: 'Doc', reason: 'inherited-collation-unsupported' },
+    });
+  });
+
+  it('refuses it on a model written before the one that sets the collation', () => {
+    const models = {
+      Note: model('Note', { collection: 'docs', fields, indexes: [index({ a: 'text' })] }),
+      ...docs(en, []).models,
+    };
+
+    expect(refusalOf(build({ models }))).toMatchObject({
+      meta: { modelName: 'Note', reason: 'inherited-collation-unsupported' },
+    });
+  });
+
+  it.each([
+    ['a simple text index', en, index({ a: 'text' }, { collation: simple })],
+    ['a simple 2d index', en, index({ a: '2d' }, { collation: simple })],
+    ['a text index in a simple collection', simple, index({ a: 'text' })],
+    ['a 2dsphere index', en, index({ a: '2dsphere' })],
+    ['a hashed index', en, index({ a: 'hashed' })],
+  ])('accepts %s', (_, collation, accepted) => {
+    expect(build(docs(collation, [accepted]))).not.toThrow();
+  });
+});
+
 describe('defineContract — namespaces', () => {
   it('builds into the target default namespace', () => {
     const contract = defineContract({

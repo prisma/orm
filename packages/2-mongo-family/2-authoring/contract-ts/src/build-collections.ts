@@ -126,6 +126,19 @@ function isTextIndex(index: IndexNode): boolean {
   return Object.values(index.fields).includes('text');
 }
 
+/** Whether MongoDB refuses the index for its collation: it creates a text or 2d index only with the `simple` one, which such an index must name when its collection's default is another. */
+function inheritsUnsupportedCollation(
+  index: IndexNode,
+  collectionCollation: { readonly locale: string } | undefined,
+): boolean {
+  if (collectionCollation === undefined || collectionCollation.locale === 'simple') return false;
+  const directions = Object.values(index.fields);
+  return (
+    (directions.includes('text') || directions.includes('2d')) &&
+    index.options?.collation?.locale !== 'simple'
+  );
+}
+
 /** The first shape rule an index breaks, of those MongoDB enforces when it creates the index. */
 function indexShapeProblem(index: IndexNode): IndexShapeRule | undefined {
   const keys = Object.entries(index.fields);
@@ -238,6 +251,13 @@ export function buildCollections(input: {
   const indexNameOwnersByCollection = new Map<string, Map<string, IndexKey>>();
   const textIndexCollections = new Set<string>();
   const modelsByName = new Map(models.map((model) => [model.modelName, model]));
+  const collationByCollection = new Map(
+    models.flatMap(({ collection, collectionOptions }) =>
+      collection && collectionOptions?.collation
+        ? [[collection, collectionOptions.collation] as const]
+        : [],
+    ),
+  );
 
   for (const model of models) {
     const { modelName, collection } = model;
@@ -278,6 +298,15 @@ export function buildCollections(input: {
       }
       const key: IndexKey = { kind: 'index', model: modelName, position };
       const signature = indexSignature(checked.written, model.fields);
+      if (inheritsUnsupportedCollation(checked.written, collationByCollection.get(collection))) {
+        refusals.push({
+          kind: 'indexShape',
+          key,
+          rule: 'inherited-collation-unsupported',
+          signature,
+        });
+        return;
+      }
       if (isTextIndex(checked.written)) {
         if (textIndexCollections.has(collection)) {
           refusals.push({ kind: 'indexShape', key, rule: 'second-text-index', signature });

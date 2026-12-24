@@ -148,6 +148,8 @@ const INDEX_SHAPE_MESSAGES: Readonly<Record<IndexShapeRule, string>> = {
   'projection-without-wildcard':
     'sets wildcardProjection but has no wildcard key; a wildcard projection needs a wildcard index.',
   'collation-without-locale': 'sets a collation without a locale; a collation needs a locale.',
+  'inherited-collation-unsupported':
+    "has a text or 2d key, which MongoDB indexes only with the simple collation, in a collection with another default collation. Add collation: { locale: 'simple' } to the index options.",
   'second-text-index':
     'is a second text index in its collection; MongoDB allows one text index per collection.',
 };
