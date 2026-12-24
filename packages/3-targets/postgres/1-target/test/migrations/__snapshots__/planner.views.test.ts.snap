@@ -59,7 +59,7 @@ export default class M extends Migration<never, End> {
       // or, for a materialized view:
       //   CREATE MATERIALIZED VIEW IF NOT EXISTS "public"."totals" AS
       //   SELECT ...;
-      // Delete this step only if every database already has the view before this migration runs, a new and empty one included.
+      // Delete this step only if something else creates the view before this migration runs, in a new and empty database too.
       // Then run this file with \`node\`.
       rawSql({
         id: "view.\\"public\\".\\"totals\\"",

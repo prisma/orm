@@ -97,7 +97,7 @@ export function viewStepComment(input: {
         ...create('CREATE OR REPLACE VIEW'),
         'or, for a materialized view:',
         ...create('CREATE MATERIALIZED VIEW IF NOT EXISTS'),
-        'Delete this step only if every database already has the view before this migration runs, a new and empty one included.',
+        'Delete this step only if something else creates the view before this migration runs, in a new and empty database too.',
         run,
       ].join('\n');
     case 'replacesTable':
