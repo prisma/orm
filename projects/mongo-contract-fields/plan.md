@@ -15,7 +15,7 @@ The coordinator of the MongoDB GA work and the product manager approved the desi
 | --- | --- | --- | --- | --- |
 | 0 | [Reproductions](spikes/2026-12-24-reproductions.md) and the riskiest assumptions | | | Done |
 | A1 | An embedded model belongs to the model that embeds it | TML-4391 | | In review |
-| A2 | A collection's documents are derived in one place | TML-2961 | A1 | Not started |
+| A2 | A collection's documents are derived in one place | TML-2961 | A1 | In review |
 | A3 | Two validators are compared by shape, not by position | TML-4155 | | Not started |
 | A4 | Moving from Prisma 6 fills missing lists and announces the first validator | TML-4392 | | Not started |
 | A5 | A field whose data type changes is a retyped field | TML-4396 | | Not started |
@@ -74,9 +74,9 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 ### B1. `storage` lists each collection's documents
 
 - **Outcome:** every source writes `documents`; the hash covers it; `contract.d.ts` prints it; a reader checks it; a file without it still loads.
-- **Criteria:** 3 (renames), 4, 5, 8 (stored files).
+- **Criteria:** 3 (renames), 4, 5, 8 (stored files), 12 (the two `_id` cases).
 - **Where:** `mongo-contract` (schema, normal form, reader checks, `MongoCollection`), `contract-ts` (`build-contract.ts`), the emitter, every MongoDB fixture and example, "10. MongoDB Family", the new decision record, ADRs 010, 172 and 309.
-- **Notes:** the validator does not change here. `hash-rules.fixed-answers.test.ts` must not change, except for added cases; `contract-builder.storage-hash-pin.test.ts` must, because it builds a contract. First measure type-checking on `main`, on the largest MongoDB fixture and on a generated 500-model contract, since `test/type-perf` has no MongoDB case; over 10% slower means `documents` stays out of `contract.d.ts`. Regenerated files go in a commit of their own.
+- **Notes:** the derivation is `collectionDocumentsOf`, from A2. The builder also refuses the two `_id` cases the format cannot hold. The validator does not change here. `hash-rules.fixed-answers.test.ts` must not change, except for added cases; `contract-builder.storage-hash-pin.test.ts` must, because it builds a contract. First measure type-checking on `main`, on the largest MongoDB fixture and on a generated 500-model contract, since `test/type-perf` has no MongoDB case; over 10% slower means `documents` stays out of `contract.d.ts`. Regenerated files go in a commit of their own.
 
 ### B2. Prisma's own collections move to the new format
 
