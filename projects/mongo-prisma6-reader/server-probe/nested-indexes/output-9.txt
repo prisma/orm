@@ -1,0 +1,55 @@
+MongoDB 9.0.9
+-- a unique index on a field of an embedded document: which second document is refused
+plain, address missing: ["stored","refused 11000"]
+filter $gte '', address missing: ["stored","stored"]
+plain, address null: ["stored","refused 11000"]
+filter $gte '', address null: ["stored","stored"]
+plain, city missing: ["stored","refused 11000"]
+filter $gte '', city missing: ["stored","stored"]
+plain, city null: ["stored","refused 11000"]
+filter $gte '', city null: ["stored","stored"]
+plain, same city: ["stored","refused 11000"]
+filter $gte '', same city: ["stored","refused 11000"]
+-- the same through a list of embedded documents
+plain, items missing: ["stored","refused 11000"]
+filter $gte '', items missing: ["stored","stored"]
+plain, items empty: ["stored","refused 11000"]
+filter $gte '', items empty: ["stored","stored"]
+plain, item without sku: ["stored","refused 11000"]
+filter $gte '', item without sku: ["stored","stored"]
+plain, item with null: ["stored","refused 11000"]
+filter $gte '', item with null: ["stored","stored"]
+plain, same sku in two documents: ["stored","refused 11000"]
+filter $gte '', same sku in two documents: ["stored","refused 11000"]
+plain, one sku and one without: ["stored","refused 11000"]
+filter $gte '', one sku and one without: ["stored","refused 11000"]
+filter: a,null beside b,null (different skus, one item without each): ["stored","refused 11000"]
+plain: one document repeats a sku in its own list: ["stored"]
+plain, top-level list, two empty lists: ["stored","refused 11000"]
+filter, top-level list, a,null beside b,null: ["stored","refused 11000"]
+filter: a list with a null element: a,null beside b,null: ["stored","refused 11000"]
+filter: a list below a list, one of them empty: ["stored","refused 11000"]
+filter: an optional document below a list, one without it: ["stored","refused 11000"]
+-- which queries use the filtered index
+equality: "index"
+in: "index"
+equality through a list: "index"
+elemMatch through a list: "whole collection"
+-- two lists in one index
+create: ["refused 171","stored"]
+two fields of one list: ["stored"]
+hashed through a list: ["refused 16766"]
+text through a list: 1
+wildcard below a path: ["_id_","address.geo.$**_1"]
+a field and one inside it: ["_id_","address_1_address.city_1"]
+-- the default name
+names: ["address.city_1","items.sku_-1_tags_1"]
+-- an index on _id alone
+{"_id":1} {}: ["_id_"]
+{"_id":1} {"name":"C_id_idx"}: ["_id_"]
+{"_id":1} {"unique":true}: ERROR 197 The field 'unique' is not valid for an _id index specification. Specification: { unique: true, name: "_id_1", key: { _id: 1 }, v: 2 }
+{"_id":1} {"name":"x","unique":true}: ERROR 197 The field 'unique' is not valid for an _id index specification. Specification: { name: "x", unique: true, key: { _id: 1 }, v: 2 }
+{"_id":-1} {}: ERROR 2 The field 'key' for an _id index must be {_id: 1}, but got { _id: -1 }
+{"_id":"hashed"} {}: ["_id_","_id_hashed"]
+{"_id":1} {"partialFilterExpression":{"a":1},"name":"p"}: ERROR 197 The field 'partialFilterExpression' is not valid for an _id index specification. Specification: { partialFilterExpression: { a: 1 }, name: "p", key: {
+{"_id":1,"a":1} {}: ["_id_","_id_1_a_1"]

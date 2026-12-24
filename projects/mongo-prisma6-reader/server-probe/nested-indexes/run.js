@@ -1,0 +1,185 @@
+print(`MongoDB ${db.version()}`);
+const step = (label, f) => {
+  try {
+    const r = f();
+    print(`${label}: ${r === undefined ? 'ok' : EJSON.stringify(r)}`);
+  } catch (e) {
+    print(`${label}: ERROR ${e.code ?? ''} ${e.message.slice(0, 150)}`);
+  }
+};
+const insertAll = (docs) =>
+  docs.map((d) => {
+    try {
+      db.c.insertOne(d);
+      return 'stored';
+    } catch (e) {
+      return `refused ${e.code}`;
+    }
+  });
+const fresh = (keys, options) => {
+  db.c.drop();
+  db.c.createIndex(keys, options);
+};
+const plan = (filter) => {
+  const p = JSON.stringify(db.c.find(filter).explain().queryPlanner.winningPlan);
+  return /IXSCAN|EXPRESS_IXSCAN/.test(p) ? 'index' : 'whole collection';
+};
+
+print('-- a unique index on a field of an embedded document: which second document is refused');
+const twice = {
+  'address missing': {},
+  'address null': { address: null },
+  'city missing': { address: {} },
+  'city null': { address: { city: null } },
+  'same city': { address: { city: 'Rome' } },
+};
+for (const [name, doc] of Object.entries(twice)) {
+  step(`plain, ${name}`, () => {
+    fresh({ 'address.city': 1 }, { unique: true });
+    return insertAll([{ ...doc }, { ...doc }]);
+  });
+  step(`filter $gte '', ${name}`, () => {
+    fresh(
+      { 'address.city': 1 },
+      { unique: true, partialFilterExpression: { 'address.city': { $gte: '' } } },
+    );
+    return insertAll([{ ...doc }, { ...doc }]);
+  });
+}
+print('-- the same through a list of embedded documents');
+const lists = {
+  'items missing': {},
+  'items empty': { items: [] },
+  'item without sku': { items: [{}] },
+  'item with null': { items: [{ sku: null }] },
+  'same sku in two documents': { items: [{ sku: 'a' }] },
+  'one sku and one without': { items: [{ sku: `x${Math.random()}` }, {}] },
+};
+for (const [name, doc] of Object.entries(lists)) {
+  step(`plain, ${name}`, () => {
+    fresh({ 'items.sku': 1 }, { unique: true });
+    return insertAll([{ ...doc }, { ...doc }]);
+  });
+  step(`filter $gte '', ${name}`, () => {
+    fresh(
+      { 'items.sku': 1 },
+      { unique: true, partialFilterExpression: { 'items.sku': { $gte: '' } } },
+    );
+    return insertAll([{ ...doc }, { ...doc }]);
+  });
+}
+step('filter: a,null beside b,null (different skus, one item without each)', () => {
+  fresh(
+    { 'items.sku': 1 },
+    { unique: true, partialFilterExpression: { 'items.sku': { $gte: '' } } },
+  );
+  return insertAll([{ items: [{ sku: 'a' }, {}] }, { items: [{ sku: 'b' }, {}] }]);
+});
+step('plain: one document repeats a sku in its own list', () => {
+  fresh({ 'items.sku': 1 }, { unique: true });
+  return insertAll([{ items: [{ sku: 'a' }, { sku: 'a' }] }]);
+});
+step('plain, top-level list, two empty lists', () => {
+  fresh({ tags: 1 }, { unique: true });
+  return insertAll([{ tags: [] }, { tags: [] }]);
+});
+step('filter, top-level list, a,null beside b,null', () => {
+  fresh({ tags: 1 }, { unique: true, partialFilterExpression: { tags: { $gte: '' } } });
+  return insertAll([{ tags: ['a', null] }, { tags: ['b', null] }]);
+});
+step('filter: a list with a null element: a,null beside b,null', () => {
+  fresh(
+    { 'items.sku': 1 },
+    { unique: true, partialFilterExpression: { 'items.sku': { $gte: '' } } },
+  );
+  return insertAll([{ items: [{ sku: 'a' }, null] }, { items: [{ sku: 'b' }, null] }]);
+});
+step('filter: a list below a list, one of them empty', () => {
+  fresh(
+    { 'orders.items.sku': 1 },
+    { unique: true, partialFilterExpression: { 'orders.items.sku': { $gte: '' } } },
+  );
+  return insertAll([
+    { orders: [{ items: [] }, { items: [{ sku: 'a' }] }] },
+    { orders: [{ items: [] }, { items: [{ sku: 'b' }] }] },
+  ]);
+});
+step('filter: an optional document below a list, one without it', () => {
+  fresh(
+    { 'items.detail.code': 1 },
+    { unique: true, partialFilterExpression: { 'items.detail.code': { $gte: '' } } },
+  );
+  return insertAll([
+    { items: [{}, { detail: { code: 'a' } }] },
+    { items: [{}, { detail: { code: 'b' } }] },
+  ]);
+});
+print('-- which queries use the filtered index');
+fresh(
+  { 'address.city': 1 },
+  { unique: true, partialFilterExpression: { 'address.city': { $gte: '' } } },
+);
+insertAll([{ address: { city: 'Rome' } }, {}]);
+step('equality', () => plan({ 'address.city': 'Rome' }));
+step('in', () => plan({ 'address.city': { $in: ['Rome', 'Oslo'] } }));
+fresh({ 'items.sku': 1 }, { unique: true, partialFilterExpression: { 'items.sku': { $gte: '' } } });
+insertAll([{ items: [{ sku: 'a' }] }, {}]);
+step('equality through a list', () => plan({ 'items.sku': 'a' }));
+step('elemMatch through a list', () => plan({ items: { $elemMatch: { sku: 'a' } } }));
+
+print('-- two lists in one index');
+step('create', () => {
+  fresh({ 'items.sku': 1, tags: 1 }, {});
+  return insertAll([{ items: [{ sku: 'a' }], tags: ['x'] }, { items: [{ sku: 'a' }] }]);
+});
+step('two fields of one list', () => {
+  fresh({ 'items.sku': 1, 'items.qty': 1 }, {});
+  return insertAll([
+    {
+      items: [
+        { sku: 'a', qty: 1 },
+        { sku: 'b', qty: 2 },
+      ],
+    },
+  ]);
+});
+step('hashed through a list', () => {
+  fresh({ 'items.sku': 'hashed' }, {});
+  return insertAll([{ items: [{ sku: 'a' }] }]);
+});
+step('text through a list', () => {
+  db.c.drop();
+  db.c.createIndex({ 'items.note': 'text' }, { weights: { 'items.note': 5 } });
+  insertAll([{ items: [{ note: 'red apple' }] }]);
+  return db.c.find({ $text: { $search: 'apple' } }).count();
+});
+step('wildcard below a path', () => {
+  fresh({ 'address.geo.$**': 1 }, {});
+  return db.c.getIndexes().map((i) => i.name);
+});
+step('a field and one inside it', () => {
+  fresh({ address: 1, 'address.city': 1 }, {});
+  return db.c.getIndexes().map((i) => i.name);
+});
+print('-- the default name');
+step('names', () => {
+  db.c.drop();
+  return [db.c.createIndex({ 'address.city': 1 }), db.c.createIndex({ 'items.sku': -1, tags: 1 })];
+});
+print('-- an index on _id alone');
+for (const [keys, options] of [
+  [{ _id: 1 }, {}],
+  [{ _id: 1 }, { name: 'C_id_idx' }],
+  [{ _id: 1 }, { unique: true }],
+  [{ _id: 1 }, { name: 'x', unique: true }],
+  [{ _id: -1 }, {}],
+  [{ _id: 'hashed' }, {}],
+  [{ _id: 1 }, { partialFilterExpression: { a: 1 }, name: 'p' }],
+  [{ _id: 1, a: 1 }, {}],
+])
+  step(`${EJSON.stringify(keys)} ${EJSON.stringify(options)}`, () => {
+    db.c.drop();
+    db.createCollection('c');
+    db.c.createIndex(keys, options);
+    return db.c.getIndexes().map((i) => i.name);
+  });
