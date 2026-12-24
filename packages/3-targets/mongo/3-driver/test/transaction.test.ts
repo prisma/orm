@@ -95,16 +95,20 @@ describe('requests in one transaction', () => {
     expect(await items.countDocuments({ n: 1 })).toBe(1);
   });
 
-  it('closes a cursor that is still open when it commits', async () => {
+  it.each(['commit', 'rollback'] as const)('closes an open cursor before the %s', async (end) => {
     await seed(250);
     const transaction = await observed.driver.beginTransaction();
     const rows = transaction.execute(readAll())[Symbol.asyncIterator]();
     await rows.next();
 
-    await transaction.commit();
+    await transaction[end]();
     await rows.return?.();
 
-    expect(observed.sent).toEqual(['aggregate', 'killCursors', 'commitTransaction']);
+    expect(observed.sent).toEqual([
+      'aggregate',
+      'killCursors',
+      end === 'commit' ? 'commitTransaction' : 'abortTransaction',
+    ]);
   });
 
   it('sends statements that arrived before the commit, and commits them', async () => {

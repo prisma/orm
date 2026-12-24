@@ -112,12 +112,14 @@ export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTran
     for (const document of documents) BSON.serialize(document, this.db.bsonOptions);
   }
 
+  /** MongoDB keeps the cursor of an unfinished stream open after the transaction ends. */
   async #closeCursors(): Promise<void> {
     for (const cursor of this.#openCursors) await cursor.close();
   }
 
   /** Aborts the transaction unless a commit was attempted. An abort that doesn't arrive is no error, because the server then ends the transaction at its time limit. */
   async #end(): Promise<void> {
+    await this.#closeCursors();
     await this.#session.endSession().catch(() => undefined);
   }
 }
