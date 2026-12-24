@@ -40,7 +40,7 @@ The application needs the driver `mongodb` 7.6 or later, or 8. One that shares a
 
 1. **Reads first.** Compare results with Prisma 6 for a while. One document that does not fit fails the whole read, and the error names the first one. A `Json` field that holds a date, an ObjectId or a UUID can't be repaired before step 7: leave it out with `select`, and declare it `Bson` in the Prisma 8 schema. *(1.6)*
 2. **Then writes.**
-   - A delete moves only when its referential action has a replacement in your code: delete or update the related documents yourself, in a transaction. *(2.1)*
+   - A delete moves only when its referential action has a replacement in your code: delete or update the related documents yourself. A transaction keeps those writes together, but it does not by itself replace `onDelete`: when another transaction adds a post for the user at the same moment, both commit and the post is left without its user (run on MongoDB 7.0 to 9.0). They conflict only if adding a post also changes the user, such as a count of posts, everywhere the application gives a user a post. The skill shows that form. *(2.1; the transactions project)*
    - A `connect` or `disconnect` on a list of ids becomes a write on both sides, in a transaction, as long as any Prisma 6 code reads the other side. *(2.1)*
    - New `cuid()` ids look different from the old ones and don't sort with them. To keep the old kind, pass the id. *(2.1)*
 
