@@ -1,0 +1,85 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "mongodb"
+  url = env("DATABASE_URL")
+}
+
+type Address {
+  city String
+  zip  String @map("z")
+}
+model Post {
+  id     String @id @default(auto()) @map("_id") @db.ObjectId
+  title  String
+  slug   String?
+  tagIDs String[] @map("tag_ids") @db.ObjectId
+  tags   Tag[] @relation(fields: [tagIDs], references: [id])
+  createdAt DateTime? @default(now())
+  updatedAt DateTime? @updatedAt
+}
+model Tag {
+  id      String @id @default(auto()) @map("_id") @db.ObjectId
+  name    String
+  postIDs String[] @db.ObjectId
+  posts   Post[] @relation(fields: [postIDs], references: [id])
+}
+model Person {
+  id String @id @map("_id")
+  followingIDs String[]
+  following Person[] @relation("f", fields: [followingIDs], references: [id])
+  followerIDs String[]
+  followers Person[] @relation("f", fields: [followerIDs], references: [id])
+  addr Address?
+  addrs Address[]
+  @@index([addr.city])
+  @@index([addrs.zip, id])
+  @@index([addr.zip(sort: Desc)])
+}
+model IntId {
+  id Int @id @map("_id")
+  v String? @unique
+}
+model UuidId { 
+  id String @id @default(uuid()) @map("_id") 
+  a String @default(uuid(7))
+  b String @default(cuid())
+  c String @default(cuid(2))
+  d String @default(nanoid())
+  e String @default(nanoid(10))
+  f String @default(ulid())
+  g String? @default(uuid())
+  v String
+}
+model DateId { 
+  id DateTime @id @default(now()) @map("_id") 
+  v String
+}
+model BigId { 
+  id BigInt @id @map("_id") 
+}
+model BytesId { 
+  id Bytes @id @map("_id") 
+}
+model Shop {
+  id Int @id @map("_id")
+  itemIDs String[] @map("item_ids")
+  items Item[] @relation(fields: [itemIDs], references: [id])
+}
+model Item {
+  id String @id @default(cuid()) @map("_id")
+  shopIDs Int[]
+  shops Shop[] @relation(fields: [shopIDs], references: [id])
+}
+model Leg {
+  id Int @id @map("_id")
+  raw Unsupported("x")?
+  n String?
+}
+model Emp {
+  id String @id @map("_id")
+  bossId String?
+  boss Emp? @relation("b", fields: [bossId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  reports Emp[] @relation("b")
+}

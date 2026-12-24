@@ -1,0 +1,19 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "mongodb"
+  url = env("DATABASE_URL")
+}
+
+model A {
+  id String @id @map("_id")
+  bs String[]
+  b B[] @relation(fields: [bs], references: [code])
+}
+model B {
+  id String @id @map("_id")
+  code String @unique
+  as String[]
+  a A[] @relation(fields: [as], references: [id])
+}
