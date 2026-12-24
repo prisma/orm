@@ -2,7 +2,7 @@
 type: Plan
 title: "Plan: MongoDB GA"
 description: "The goal, the bar, every project in five streams, how they depend on each other, and the order of work."
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T10:08:56Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T10:14:11Z" }
 ---
 
 # Plan: MongoDB GA
@@ -62,6 +62,20 @@ flowchart LR
 - **The client API comes first on the query side.** What `db.query`, `db.runtime()` and the collection type mean decides how filters, includes and the pipeline builder look.
 - **Reducing the published names comes last in stream 1,** when the other projects have settled what they need.
 - **A first real upgrade starts early** and is repeated at the end. On PostgreSQL, real applications came late and so did the problems they found.
+
+### Who changes what is stored
+
+Only the coordinator sees this across projects. Check each new design against it.
+
+| Stored thing | Changed by | How they fit |
+| --- | --- | --- |
+| `storage` in `contract.json`, and its hash | 1.1 `documents` and the validator's defaults; 1.11 indexes for relations and optional uniques; 1.9 settings that are refused or kept | 1.1 goes first. 1.1 and 1.11 change the same builder. An older release must refuse the new file, and format version 1 stays |
+| The validator in `storage` | 1.1; 1.6 which lengths a vector may have; 1.10 the `Uuid` type | 1.1 owns what it says |
+| `execution` in `contract.json` | 2.1 id generators, and literal defaults as a generator with the value in its params | 1.6 reads the literal, and 1.1's cutover migration writes it. 2.1 fixes the shape first |
+| `roots` in `contract.json` | 1.4 | In no hash |
+| Relations in `contract.json` | 1.6 an optional relation over a required key; 2.1 relations over lists of ids, and keys of different types refused | No new field |
+| `ops.json` | 1.2 the marker for values, and no `resultShape` | 1.6 merges after 1.2's first pull request |
+| Codec ids | 1.10 `mongo/uuid@1` | 2.1 adds its generator afterwards |
 
 ## Order of work
 

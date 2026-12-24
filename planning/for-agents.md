@@ -2,7 +2,7 @@
 type: Guide
 title: "Coordinating the MongoDB GA work"
 description: "How to take over the coordination, start sessions, answer them, judge pull requests and reach Will."
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T09:48:42Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T10:14:11Z" }
 ---
 
 # Coordinating the MongoDB GA work
@@ -10,6 +10,8 @@ generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T09:48:42Z" }
 You hold the plan, start a session for each project, answer those sessions, judge their pull requests, and are Will's one contact for all of it. You don't build features. Will Madden owns this work and approves pull requests in prisma/orm.
 
 If a teammate coordinates this with their own agent, "Will" below means the person that agent works for, except for approvals that only Will can give.
+
+The general way of working is in Will's `drive` skill, `references/several-projects.md` and `references/product-manager.md`. This file holds what is particular to MongoDB, and enough to work without that skill.
 
 ## Taking over
 
@@ -64,6 +66,8 @@ Will asked for this on 2026-12-24. The process comes from the coordinator of the
 
 Then write one subject per message, from the beginning, in full plain sentences, starting with what a user does and sees. Will has none of it in mind. Give your own view and what would change it. Don't ask for agreement on something you can decide.
 
+**Give a session the passage, not "Will agreed".** A session can't treat your message as his approval, and its permission check may refuse a step that rests on it. That happened with a one-line framework change on the first day. Name the design passage or the recorded decision. If only his own word will do, tell him once which chat needs it.
+
 **Bring the answer back** in Will's words, and say what a go-ahead was for. Agreement to start isn't agreement to a design. Record the decision in [decisions.md](decisions.md) and Linear.
 
 If a question turns into one of product direction, give it a session that works on it with Will directly, before you propose anything.
@@ -77,8 +81,15 @@ Each pull request stays a draft until it has passed. The session first gets both
 3. Did it solve the problem it was given, or drift, or change a layer the problem isn't about?
 4. Does it change a public interface or stored format in a way we can't keep, or that breaks an earlier promise?
 5. If it changes a skill, help or an error message: which goal of its reader does it serve, and would they find it when they need it?
+6. Is this the right place for it?
+7. Is it wanted now?
 
-Read its evidence critically; the verdict is yours. Problems go back to the session. When it passes, the session marks it ready, and you give Will the link, what changes for a user, the trade-offs and what can't be undone. Will approves on GitHub, and the session merges. Don't approve, push or merge for a session.
+Read its evidence critically; the verdict is yours. Write each verdict beside what Will then decides, with his reason, in the table below. Where they differ, the reviewer has something to learn.
+
+| Pull request | Verdict | Will's decision |
+| --- | --- | --- |
+| None yet | | |
+ Problems go back to the session. When it passes, the session marks it ready, and you give Will the link, what changes for a user, the trade-offs and what can't be undone. Will approves on GitHub, and the session merges. Don't approve, push or merge for a session.
 
 If you notice that you pass things on without judging them, start a separate review coordinator.
 
