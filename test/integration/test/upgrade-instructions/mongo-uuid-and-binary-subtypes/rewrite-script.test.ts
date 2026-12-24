@@ -300,7 +300,8 @@ describe('the script mongo-uuids.mjs', {
   it('the script says where to run it when the folder has no mongodb', () => {
     const result = spawnSync(process.execPath, [script, 'count', 'users', 'deviceId'], {
       cwd: parse(script).root,
-      env: { ...process.env, DATABASE_URL: 'mongodb://127.0.0.1:1/app' },
+      // pnpm sets NODE_PATH for the test run, which would find the repository's mongodb.
+      env: { ...process.env, NODE_PATH: '', DATABASE_URL: 'mongodb://127.0.0.1:1/app' },
       encoding: 'utf-8',
     });
 
