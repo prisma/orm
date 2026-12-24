@@ -51,6 +51,10 @@ Spec: [spec.md](spec.md). Coordinator of this project: luthien-77. Pull requests
 - **Not a document, but stops the move:** a database not signed with the current contract. An `@ignore` field is reported as undeclared until contract-fields records those fields (its slice B5).
 - **Note:** the contract-fields project (kurtz-37) supplies the checks and drops its own queries for the guide, so that a team has one script for the whole move. It is a slice of its own so that slice 1, which other projects wait for, does not grow. The upgrade guide needs both.
 
+## Before the release
+
+- **The migration writes missing lists, also inside composite values.** The upgrade instructions of slice 1 promise it for the move from a Prisma 6 to a Prisma 8 schema. The spec of the contract-fields project says so, but its code is not on `main` yet. If that fill is not in the release, correct "With a Prisma 6 schema" in the instructions. The spec makes one exception that the instructions do not name yet: nothing is filled below the point where a composite type contains itself.
+
 ## Tickets
 
 Every slice has a ticket in the Linear project: Backlog until it is started, In Progress once it has code or a design of its own, also while its pull request is a draft in review, Done when it has merged. In Review means that the pull request waits for the operator's approval, and only the MongoDB GA coordinator sets it. When a pull request goes back to draft, set its tickets back to In Progress at once and tell that coordinator.
