@@ -56,7 +56,7 @@ This fixes [#30516](https://github.com/prisma/orm/issues/30516). Measured on Mon
 | `_id`, reserved field, no second attempt | 586 | no |
 | `_id`, reserved field, one more attempt | 0 | yes |
 
-The project's intent rules out hidden extra round trips. This one happens only after a refused insert, and the alternative is worse: today's comparison of field names needs no second attempt, but treats a stored document that holds only its `_id` as new, and overwrites it with `create`. Inside a transaction a second attempt cannot work, because the error ends the transaction. Transactions do not exist yet; their project has to let the error through there.
+The project's intent rules out hidden extra round trips. This one happens only after a refused insert, and the alternative is worse: today's comparison of field names needs no second attempt, but treats a stored document that holds only its `_id` as new, and overwrites it with `create`. Inside a transaction a second attempt cannot work, because the error ends the transaction. Transactions do not exist yet; their project lets the error through there.
 
 Without a unique index on the filter's fields, two simultaneous upserts can both insert. That is MongoDB's behaviour and does not change. The method's documentation says it.
 
@@ -66,7 +66,7 @@ Rejected: two commands, which are not atomic; and documenting today's behaviour,
 
 ### 2. A client owns its runtime
 
-`db.runtime()` returns a `MongoClientRuntime` at once, and `db.connect()` resolves to one. It has `query` and `execute`, and no `close` or `prepare`, in its type or its value: `db.close()` and `db.prepare()` do those. The type is defined beside `MongoRuntime` and published where SQL publishes `ClientRuntime`: `@prisma/orm-mongo/family-runtime`, from the family package's `/runtime`. SQL's type leaves those methods out too, though its value still has them; its extra `connection()` has no counterpart here. The removed project `orm-api-ga-questions` recorded that both changes should land before MongoDB is GA.
+`db.runtime()` returns a `MongoClientRuntime` at once, and `db.connect()` resolves to one. It has `query` and `execute`, and no `close` or `prepare`, in its type or its value: `db.close()` and `db.prepare()` do those. The type is defined beside `MongoRuntime` and published where SQL publishes `ClientRuntime`: `@prisma/orm-mongo/family-runtime`, from the family package's `/runtime`. SQL's type leaves those methods out too, though its value still has them. SQL's also keeps `connection()`, so that code which receives only a runtime can open a transaction. MongoDB holds no connections; the transactions project adds `transaction(fn)` and `inTransaction()` to this type for the same purpose. `MongoRuntime` extends it. The removed project `orm-api-ga-questions` recorded that both changes should land before MongoDB is GA.
 
 `db.runtime()` does not connect. A statement first checks that the client is open, then connects if needed, and only then starts, so middleware never sees a failed connection, as today. Statements that start together share one attempt.
 
