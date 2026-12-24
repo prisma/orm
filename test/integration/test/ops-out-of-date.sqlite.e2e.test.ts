@@ -249,6 +249,24 @@ withTempDir(({ createTempDir }) => {
       succeeded(await runMigrationCheck(ctx));
     });
 
+    it('gets it back after it was run too, once the three generated files are restored', async () => {
+      const generated = ['migration.json', 'ops.json', 'ops.source.json'];
+      const contents = (names: readonly string[]) =>
+        names.map((name) => readFileSync(join(migrationDir, name), 'utf-8'));
+      const planned = contents([...generated, 'migration.ts']);
+      addCopyStep();
+      succeeded(await run());
+      expect(contents(generated)).not.toEqual(planned.slice(0, 3));
+
+      for (const [index, name] of generated.entries()) {
+        writeFileSync(join(migrationDir, name), planned[index] ?? '');
+      }
+      execFileSync('sh', ['-c', undoCommandFor(migrationDir)]);
+
+      expect(contents([...generated, 'migration.ts'])).toEqual(planned);
+      succeeded(await runMigrationCheck(ctx));
+    });
+
     describe('passes when Prisma cannot tell', () => {
       const source = () => join(migrationDir, 'ops.source.json');
       const rewriteSource = (change: Record<string, unknown>) =>
