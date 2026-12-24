@@ -9,6 +9,8 @@ import {
   contractSnapshotDir,
   writeContractSnapshot,
 } from '@internal/migration-tools/contract-snapshot-store';
+import { InvariantError } from '@internal/utils/invariant-error';
+import { structuredError } from '@internal/utils/structured-error';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { executeContractEmit } from '../../src/control-api/operations/contract-emit';
 
@@ -391,6 +393,40 @@ describe('contract emit and the snapshot under the emitted storage hash', () => 
         'It fails validation: The family does not read this contract with the current profile.',
       refusedByReaders: false,
     });
+  });
+
+  it('leaves a readable snapshot alone when its model name prevents rendering its types', async () => {
+    await writeContractSnapshot(migrationsDir, STORAGE_HASH, {
+      contractJson: contractJsonWith(stale),
+      contractDts: contractDtsWith(stale),
+    });
+    const before = await readSnapshot();
+    mockedEmit.mockRejectedValueOnce(
+      structuredError('CONTRACT.MODEL_TYPE_NAME_INVALID', 'Cannot emit model "unbound.string"'),
+    );
+
+    const result = await emit();
+
+    await expectLeftAloneFor(result, before, {
+      kind: 'fails-validation',
+      reason: 'It fails validation: Cannot emit model "unbound.string".',
+      refusedByReaders: false,
+    });
+    expect(await readSnapshot(join(tmpDir, 'src'))).toEqual({
+      json: emittedResult().contractJson,
+      dts: emittedResult().contractDts,
+    });
+  });
+
+  it('propagates an invariant error while rendering the stored snapshot', async () => {
+    await writeContractSnapshot(migrationsDir, STORAGE_HASH, {
+      contractJson: contractJsonWith(stale),
+      contractDts: contractDtsWith(stale),
+    });
+    const error = new InvariantError('snapshot rendering invariant failed');
+    mockedEmit.mockRejectedValueOnce(error);
+
+    await expect(emit()).rejects.toBe(error);
   });
 
   it('rewrites nothing and reports nothing when no snapshot has the emitted storage hash', async () => {

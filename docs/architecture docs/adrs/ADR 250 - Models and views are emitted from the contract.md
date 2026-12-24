@@ -78,7 +78,7 @@ Field lines index `FieldOutputTypes` (`FieldOutputTypes["<namespace>"]["<Model>"
 
 **5. Polymorphic models emit three shapes.** The base member has the base's own fields and relations, with the discriminator field typed as the union of the variants' literal values. Each variant member has base fields, then variant fields, then base relations, then variant relations, with the discriminator narrowed to its literal. One extra member `<ns>_Any<Base>` is the union of the variant members. `models.<ns>` carries `Base`, each variant, and `Any<Base>` as keys.
 
-**6. `RelationKeys` is a phantom that lets utilities tell relations from scalars.** It is a `unique symbol` declared once in `framework-components` and re-exported from each family's contract types entrypoint; each family's `getFamilyImports` adds it to its existing import. The last line of every member is `readonly [RelationKeys]?: 'a' | 'b'`, or `readonly [RelationKeys]?: never` when the model has no relations. An optional, symbol-keyed property never affects assignability and does not appear when a value is spread or iterated.
+**6. `RelationKeys` is a phantom that lets utilities tell relations from scalars.** It is a `unique symbol` declared once in `framework-components` and re-exported from each family's contract types entrypoint; each family's `getFamilyImports` adds it to its existing import. The emitter omits this property when the contract sets `model.owner`. Otherwise it lists the names of the emitted reference relations (those with `on`), for example `readonly [RelationKeys]?: 'a' | 'b'`. When there are none, it writes `readonly [RelationKeys]?: never`. The property exists only on the type. Returned rows do not carry it at runtime.
 
 `Scalars<M>` is the model without its relations:
 
