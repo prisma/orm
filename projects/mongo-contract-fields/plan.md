@@ -22,7 +22,7 @@ Will approves each pull request. It stays a draft until the coordinator of the M
 | A6 | A validator too large for MongoDB is refused at emit | TML-3597 | | Not started |
 | B1 | `storage` lists each collection's documents | TML-2961 | A2 | Not started |
 | B2 | Prisma's own collections move to the new format | TML-2961 | B1 | Not started |
-| B3 | Contracts that mean the same have one validator | TML-4003 | B1, A3 | Not started |
+| B3 | The validator in its final form | TML-4003, TML-3821 | B1, A3 | Not started |
 | B4 | A field change on a collection Prisma does not manage is planned and announced | TML-3641 | B1, A3, A4, A5 | Not started |
 | B5 | `@ignore` fields are recorded | TML-4393 | B4 | Not started |
 | B6 | The upgrade, proved together with the migration-values project | TML-4394 | all | Not started |
@@ -82,10 +82,10 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 - **Where:** `packages/3-targets/mongo/1-target/migrations`, `prisma-collections-hashes.test.ts`, ADR 339.
 - **Notes:** it runs on every user's database. The first test takes a database made by 8.0.1-ea.0 through each command. If CI needs the emitted contract to match in B1, this is B1's last commit and gets its own review.
 
-### B3. Contracts that mean the same have one validator
+### B3. The validator in its final form
 
-- **Outcome:** branches in the normal form's order, `null` accepted for an embedded model, `int` accepted where the type holds it exactly, none on a time series. The keys Prisma writes as `kind` are required beside `documents`.
-- **Criteria:** 3 (order of variants and models), 11, 15.
+- **Outcome:** branches in the normal form's order, `null` accepted for an embedded model, `int` accepted where the type holds it exactly, a pattern for `Time` and `Duration`, none on a time series. The keys Prisma writes as `kind` are required beside `documents`.
+- **Criteria:** 3 (order of variants and models), 11, 15, 17.
 - **Where:** also the decision record, which gets the validator defaults, and "10. MongoDB Family".
 - **Notes:** carries over from #31278 only that a time series has no validator and that an old contract's one is ignored. The rest belongs to project 1.9.
 
@@ -132,3 +132,4 @@ Move what lasts to `docs/`, close the tickets, delete `projects/mongo-contract-f
 - 2026-12-24: after the plan's review, the derivation (A2) and Prisma's own collections (B2) became slices of their own, the slices were numbered again, and group B got its routine for the time it waits.
 - 2026-12-24: the client API's change to `roots` left group B, because it changes no hash and no format.
 - 2026-12-24: the validator also accepts an `int` for `double` and `long` fields, because the driver writes whole numbers as `int`. A run confirmed that everything downstream copes. The first validator also fills Prisma 6's literal defaults, as a run showed that Prisma 6 does on read.
+- 2026-12-24: `Time` and `Duration` get a pattern in the validator (TML-3821).
