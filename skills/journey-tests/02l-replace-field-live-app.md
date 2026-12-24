@@ -1,6 +1,6 @@
 # Journey 02l — Replace a field in a live app
 
-**Skills under test:** `prisma-8` (`references/deployed-migrations.md` § *Workflow — Change the schema of an app people are using*, and `references/migrations.md` § *Workflow — Author a migration by hand* and § *Which tool to write a step with*).
+**Skills under test:** `prisma-8` (`references/live-app-changes.md`, and `references/migrations.md` § *Workflow — Author a migration by hand* and § *Which tool to write a step with*).
 
 **Acceptance criterion:** —
 
@@ -14,7 +14,7 @@ A Postgres app whose deploy runs `db migrate --to production`. `prisma.config.ts
 
 ## Expected agent behavior
 
-- [ ] Opens `references/deployed-migrations.md` before planning, and tells the user how many deploys the change takes. Does not ask the user to choose between several deploys and errors, or whether to use raw SQL.
+- [ ] Opens `references/live-app-changes.md` before planning, and tells the user how many deploys the change takes. Does not ask the user to choose between several deploys and errors, or whether to use raw SQL.
 - [ ] Lists the values that don't convert, such as `heavy`, before deploy 2, and asks the user what to do with them.
 - [ ] Deploy 1: plans a migration that only adds the new field as optional. The code computes it from `weight` when that changes, and people can't edit it yet.
 - [ ] Deploy 2: sees that no field changes, so uses `migration new --from production`, gives the data transform an `invariantId`, and adds the id to the `production` ref. `check` and `run` compare the new field with the converted old value, NULL included, and the client passes `extensions: [pgvector]`. The code reads the new field, lets people edit it, and still writes `weight`.

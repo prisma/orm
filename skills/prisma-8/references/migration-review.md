@@ -114,7 +114,15 @@ It needs staging's database: without `--db`, it reads the database `db.connectio
 
 If you omit `--to`, the destination defaults to the contract head — which answers *"is this branch's contract reachable from the database, and how?"*, not *"what runs on deploy"*. Pass the ref explicitly when the question is about a specific environment.
 
-`migration status` summarises each pending migration's operations by class (`additive`, `widening`, `data`, `destructive`) and reports a destructive-op count when destructive operations are present. Surface that count to the user before they merge or deploy. Review `destructive` and `data` operations before deploy: both can change stored data. Then read each pending `migration.ts` against `references/migrations.md` § *Data changes go in a data transform*. These are findings: a step that breaks the version of the app that is running, such as a dropped or renamed column its contract still has (`references/deployed-migrations.md` § *Workflow — Change the schema of an app people are using*); an insert, update or delete outside a data transform or the one `rawSql` form `references/migrations.md` § *Rows in a `rawSql` step (SQLite and MySQL)* allows; a Postgres or Mongo data transform without `check`; a migration that changes only rows and has no `invariantId` that the deploy's ref requires, since the deploy skips it; and any other hand-written `rawSql` step, unless it is DDL that no operation factory expresses and has both a precheck and a postcheck that test the live schema. Raw SQL (`fns.raw` or `raw.sql`) inside a data transform that has a `check` is not a finding: ask whether the SQL query builder could have done it, and whether the migration ran on awkward rows. `rawSql` steps the planner rendered itself are not findings; if you cannot tell who wrote a step, ask the author.
+`migration status` summarises each pending migration's operations by class (`additive`, `widening`, `data`, `destructive`) and reports a destructive-op count when destructive operations are present. Surface that count to the user before they merge or deploy. Review `destructive` and `data` operations before deploy: both can change stored data. Then read each pending `migration.ts` against `references/migrations.md` § *Data changes go in a data transform*. These are findings:
+
+- A step that breaks the version of the app that is running, such as a dropped or renamed column its contract still has (`references/live-app-changes.md`).
+- An insert, update or delete outside a data transform or the one `rawSql` form `references/migrations.md` § *Rows in a `rawSql` step (SQLite and MySQL)* allows.
+- A Postgres or Mongo data transform without `check`.
+- A migration that changes only rows and has no `invariantId` that the deploy's ref requires, since the deploy skips it.
+- Any other hand-written `rawSql` step, unless it is DDL that no operation factory expresses and has both a precheck and a postcheck that test the live schema.
+
+Raw SQL (`fns.raw` or `raw.sql`) inside a data transform that has a `check` is not a finding: ask whether the SQL query builder could have done it, and whether the migration ran on awkward rows. `rawSql` steps the planner rendered itself are not findings; if you cannot tell who wrote a step, ask the author.
 
 ## Workflow — *"What state is each environment at?"*
 
