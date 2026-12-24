@@ -781,7 +781,7 @@ describe('validateMongoStorage()', () => {
       );
     });
 
-    it.each([
+    it.each<[string, string, Pick<MongoModelStorage, 'relations'>]>([
       ['its own name', '_prisma_upsert_inserting', {}],
       [
         'a mapped name',
