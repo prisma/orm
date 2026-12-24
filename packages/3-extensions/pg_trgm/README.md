@@ -214,7 +214,7 @@ What to know about this form:
 - **The expression names the database column, quoted:** `"title"`, or the name in `@map` when the field has one, not the field name.
 - **PSL writes index options as strings.** Trigram indexes need none.
 - **Use `name:`, not `map:`.** The name you give gains a hash suffix, such as `post_title_trgm_c034797f`, which changes when the index changes. The `map:` form does not match the database, because PostgreSQL keeps the operator class on a plain column, so Prisma reads the index back as a column, not as the expression.
-- **`db verify` does not compare the expression of an index.** It finds the index by its name and compares only its type, options and uniqueness. A change to the expression in the contract changes the name, and the planner rebuilds the index. A change made by hand to the expression in the database is not detected.
+- **`db verify` does not compare the expression of an index.** It finds the index by its name, and compares only its type, options and uniqueness. A change to the expression in the contract changes the name, and the planner rebuilds the index. A change made by hand to the expression in the database is not detected.
 - **Renaming the column means editing the expression by hand.**
 - **This is the current form.** A per-column operator class is planned, and will ship with upgrade instructions from this form.
 
@@ -271,9 +271,9 @@ Prisma 7 declared a trigram index with an operator class on the column:
 @@index([title(ops: raw("gin_trgm_ops"))], type: Gin)
 ```
 
-`prisma7Schema(...)` reads the operator class into the contract, and `db sign` checks that the database has it. Write the class without its schema and without parameters such as `siglen`; the error for either form says what that costs. If you removed `ops:` or the whole line because an earlier release refused it, put it back, as [Operator classes on indexes](../../3-targets/postgres/9-facade/README.md#operator-classes-on-indexes) describes.
+`prisma7Schema(...)` reads the operator class into the contract, and `db sign` checks that the database has it. Write the class without its schema and without parameters such as `siglen`; the error for either form says what that costs. If you removed `ops:` or the whole line because an earlier release refused it, put it back, as [Operator classes on indexes](https://github.com/prisma/orm/blob/main/packages/3-targets/postgres/9-facade/README.md#operator-classes-on-indexes) describes.
 
-To move to Prisma 8's own schema, follow [Leave Prisma 7 with an operator class on an index](../../3-targets/postgres/9-facade/README.md#leave-prisma-7-with-an-operator-class-on-an-index). A trigram class is never the default, so a trigram index needs all of its steps. Its line in the printed schema is:
+To move to Prisma 8's own schema, follow [Leave Prisma 7 with an operator class on an index](https://github.com/prisma/orm/blob/main/packages/3-targets/postgres/9-facade/README.md#leave-prisma-7-with-an-operator-class-on-an-index). A trigram class is never the default, so a trigram index needs all of its steps. Its line in the printed schema is:
 
 ```prisma
 @@index(expression: sql`"title" gin_trgm_ops`, type: "gin", name: "post_title_trgm")
