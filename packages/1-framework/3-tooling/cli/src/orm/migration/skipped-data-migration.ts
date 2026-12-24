@@ -104,7 +104,7 @@ function runItActions(
     ...(refName === undefined
       ? [
           runCommandAction(
-            'To run it, use a ref that names its contract. If none does, create one',
+            'If the data change is still right, use a ref that names its contract to run it. If none does, create one',
             cliCommand(invocation, 'migration ref set', [REF_PLACEHOLDER, dirName]),
           ),
         ]
@@ -112,7 +112,7 @@ function runItActions(
     runCommandAction(
       refName === undefined
         ? 'Make that ref require the data change'
-        : `If the databases \`${refName}\` deploys to need this data change, make the ref require it${position === 'earlier' ? '. Do the same for the other migrations reported here before you run `db migrate`, because it may take the database past them' : ''}`,
+        : `If the databases \`${refName}\` deploys to need this data change and it is still right, make the ref require it${position === 'earlier' ? '. Do the same for the other migrations reported here before you run `db migrate`, because it may take the database past them' : ''}`,
       addInvariantsCommand(invocation, refName, missing),
     ),
     ...(context.deploy === 'ref-set' || position === 'earlier'

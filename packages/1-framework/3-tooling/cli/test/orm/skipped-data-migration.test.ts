@@ -91,7 +91,7 @@ describe('migration ref set with a migration that changes only data', () => {
           {
             kind: 'run-command',
             label:
-              'If the databases `production` deploys to need this data change, make the ref require it',
+              'If the databases `production` deploys to need this data change and it is still right, make the ref require it',
             command: 'prisma-test migration ref invariant add production values-filled',
           },
           { kind: 'user-choice', label: 'If this is intended, there is nothing to do' },

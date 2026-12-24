@@ -46,7 +46,7 @@ First list the old values that don't convert, and ask the owner what to do with 
 1. `prisma migration new --from <ref> --name <name>`, while the emitted contract is that ref's contract.
 2. Fill in its `migration.ts` as below, with an `invariantId` no other migration has used.
 3. Run the file with `node`, as described below it.
-4. `prisma migration ref invariant add <ref> <invariantId>`. Without the id on the ref, `db migrate` converts nothing and only warns, and the clean-up deletes the values. Every environment's ref needs it when it is to deploy this migration: `migration ref set <other-ref> <ref>` copies the ids, but setting a ref to a migration doesn't.
+4. `prisma migration ref invariant add <ref> <invariantId>`. Without the id on the ref, `db migrate` converts nothing and only warns, a Prisma Composer deploy doesn't even warn, and the clean-up deletes the values. Every environment's ref needs it when it is to deploy this migration: `migration ref set <other-ref> <ref>` copies the ids, but setting a ref to a migration doesn't.
 5. `prisma db migrate --to <ref>` must report the migration as applied.
 
 ```typescript
