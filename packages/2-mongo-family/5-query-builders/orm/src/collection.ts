@@ -77,7 +77,7 @@ import { all, isAll, isTriviallyTrue } from './all';
 import type { MongoIncludeExpr } from './collection-state';
 import { emptyCollectionState, type MongoCollectionState } from './collection-state';
 import { compileMongoQuery } from './compile';
-import { documentIdFixedBy } from './document-id';
+import { fixesDocumentId, matchesNullDocumentId } from './document-id';
 import {
   compileFieldOperations,
   createFieldAccessor,
@@ -86,6 +86,7 @@ import {
   type UpdateOperator,
 } from './field-accessor';
 import {
+  callerNameOfStoredName,
   documentRowMapper,
   includeAliasOf,
   type ModelStoredNames,
@@ -902,6 +903,7 @@ export class MongoCollectionImpl<
     this.#rejectWindowing('upsert');
     this.#rejectIncludes('upsert');
     const filter = this.#mergeFilters();
+    if (matchesNullDocumentId(filter)) this.#refuseNullDocumentId();
     const defaultValueCache = new Map<string, unknown>();
 
     const explicitCreate = this.#injectDiscriminator(
@@ -918,11 +920,10 @@ export class MongoCollectionImpl<
       this.#toDocument(this.#withCreateDefaults(explicitCreate, defaultValueCache)),
     );
     const { [DOCUMENT_ID]: _generatedId, ...createdWithoutId } = created;
-    const idFromFilter = explicitCreateFields.has(DOCUMENT_ID)
-      ? undefined
-      : documentIdFixedBy(filter);
-    if (idFromFilter === null) this.#refuseNullDocumentId();
-    const allCreateFields = idFromFilter === undefined ? created : createdWithoutId;
+    const allCreateFields =
+      fixesDocumentId(filter) && !explicitCreateFields.has(DOCUMENT_ID)
+        ? createdWithoutId
+        : created;
 
     let updateDoc: Record<string, Record<string, MongoValue>>;
     if (typeof input.update === 'function') {
@@ -1009,7 +1010,7 @@ export class MongoCollectionImpl<
     const command = new FindOneAndUpdateCommand(
       this.#collectionName,
       filter,
-      Object.keys(insertOnlyFields).length > 0
+      Object.keys(insertOnlyFields).length > 0 || updatedFields.size === 0
         ? { ...updateDoc, $setOnInsert: insertOnlyFields }
         : updateDoc,
       true,
@@ -1228,21 +1229,27 @@ export class MongoCollectionImpl<
       DOCUMENT_ID,
       ...(fixedByVariant === undefined ? [] : [this.#storedPath(fixedByVariant)]),
     ]);
-    const others = [...new Set(fieldNamesIn(filter))].filter((field) => !allowed.has(field));
-    if (others.length === 0) return;
-    const names = (fields: readonly string[]) => fields.map((field) => `"${field}"`).join(', ');
+    const storage = this.#storedNames();
+    const callerNames = (stored: readonly string[]) =>
+      stored.map((name) => callerNameOfStoredName(storage, name));
+    const filterFields = callerNames(
+      [...new Set(fieldNamesIn(filter))].filter((name) => !allowed.has(name)),
+    );
+    if (filterFields.length === 0) return;
+    const createFields = callerNames(setByCreate);
+    const quoted = (names: readonly string[]) => names.map((name) => `"${name}"`).join(', ');
     throw ormError(
       'ORM.OPERATION_UNSUPPORTED',
-      `upsert() on model "${this.#modelName}" cannot filter on ${names(others)} besides its generated document id when create sets ${names(setByCreate)}, which has an update default`,
+      `upsert() on model "${this.#modelName}" cannot filter on ${quoted(filterFields)} besides its generated document id when create sets ${quoted(createFields)}, which has an update default`,
       {
         why: 'The update could not tell a document it matched from the one it inserts, and would write the create values over the matched one.',
-        fix: `Filter on the document id alone, or leave ${names(setByCreate)} out of create.`,
+        fix: `Leave ${quoted(createFields)} out of create; the client fills it. Filter on the document id alone only if the other conditions do not protect the document from being updated.`,
         meta: {
           method: 'upsert',
           reason: 'ambiguous-insert',
           model: this.#modelName,
-          filterFields: others,
-          createFields: setByCreate,
+          filterFields,
+          createFields,
         },
       },
     );

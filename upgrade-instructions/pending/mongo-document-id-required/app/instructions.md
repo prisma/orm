@@ -127,10 +127,6 @@ id DateTime @id @map("_id") @onCreate(now()) @onUpdate(now())
 id DateTime @id @map("_id") @onCreate(now())
 ```
 
-To record the time of the last update, add a field of its own, such as `updatedAt temporal.UpdatedAt`. Existing documents don't have it, and it reads back as `undefined` although its type is `Date`. So fill it in `mongosh` before the application reads it. For an id that holds the time of creation:
+Then emit the contract again.
 
-```js
-db.stamps.updateMany({ updatedAt: { $exists: false } }, [{ $set: { updatedAt: '$_id' } }]);
-```
-
-Then emit the contract again and migrate the database.
+To record the time of the last update, add a field of its own, such as `updatedAt temporal.UpdatedAt`, as a separate change. Emit the contract with the new field, plan the migration with `migration plan --backfill <Model>.updatedAt`, and replace the placeholder it writes with a whole update, such as `[{ $set: { updatedAt: '$_id' } }]` when the id holds the time of creation. Without `--backfill`, existing documents get the date 1970-01-01. *Type changes and new required fields* in `references/migrations.md` of the `prisma-8` skill says how.
