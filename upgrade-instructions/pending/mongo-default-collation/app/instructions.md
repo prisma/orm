@@ -7,9 +7,16 @@ changes:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs,prisma}"
       matches:
         - '\bcollation(Locale)?\b'
+  - id: mongo-equal-indexes-by-collation
+    summary: |
+      On MongoDB, `contract emit` refuses two indexes with different names that MongoDB takes for the same index, because one names no collation and the other names the one MongoDB uses then: the collection's default collation, or `simple` when it has none. MongoDB never created the second one.
+    detection:
+      glob: "**/*.{ts,mts,cts,js,mjs,cjs,prisma}"
+      matches:
+        - '\bcollation(Locale)?\b'
   - id: mongo-default-collation-indexes
     summary: |
-      On MongoDB, an index without a collation in the contract now means the default collation its collection has in the database, as in MongoDB itself. `db verify` reports an index there that has the `simple` collation in the database but no collation in the contract.
+      On MongoDB, an index without a collation in the contract now means the default collation its collection has in the database, as in MongoDB itself. An index there that has the `simple` collation in the database but no collation in the contract now fails `db verify`, `db migrate` and, for a collection Prisma does not manage, `db update`.
     detection:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs,prisma}"
       matches:
@@ -40,15 +47,40 @@ In a Prisma schema:
 @@textIndex([bio], collationLocale: "simple")
 ```
 
-Then run `contract emit`. If the database already has the index, because somebody created it by hand, `db update` leaves it as it is. `migration plan` compares two contracts and writes a `dropIndex` and a `createIndex` for it: remove both from `migration.ts` and run that file again.
+Then run `contract emit`. What else to do depends on the index:
+
+- **A migration creates it and has never applied.** MongoDB refuses the index, so `db migrate` stops at that migration. Copy any code you wrote in its `migration.ts`, delete the migration's folder, and run `migration plan` again. Changing the collation in `migration.ts` is not enough: the migration still leads to the old contract, and `db migrate` stops with `MIGRATION.SCHEMA_VERIFY_FAILED`.
+- **The database has it, because somebody created it by hand.** `db update` leaves it as it is. `migration plan` compares two contracts and writes a `dropIndex` and a `createIndex` for it: remove both from `migration.ts` and run that file again.
+
+## `mongo-equal-indexes-by-collation`
+
+For example, in a Prisma schema:
+
+```prisma
+@@index([email], map: "by_email")
+@@index([email], map: "by_email_simple", collationLocale: "simple")
+```
+
+Remove one of the two, and run `contract emit`. If the database has one of them, remove the other. A migration that creates both has never applied: delete its folder and run `migration plan` again.
 
 ## `mongo-default-collation-indexes`
 
 This applies only when a collection in the database has a default collation and holds an index that somebody created by hand with `collation: { locale: 'simple' }`, while the contract names no collation for that index. The collection has a default collation when a TypeScript contract sets `collectionOptions: { collation }`, or when somebody created it by hand with one, which is possible with a Prisma schema too.
 
-Until now `db verify` accepted only a `simple` index there. It now reports it, and accepts an index that has the collection's collation.
+Until now `db verify` accepted only a `simple` index there. It now reports it, and accepts an index that has the collection's collation. Decide what to do with the index before you next run `db migrate`: the next migration, whatever it changes, runs its operations and then stops with `MIGRATION.SCHEMA_VERIFY_FAILED`.
 
-- To keep the index as it is, name the collation in the contract: `collation: { locale: 'simple' }` in the index options in TypeScript, `collationLocale: "simple"` on the index in a Prisma schema.
-- To give the index the collection's collation, run `db update`, which replaces it. This works only when the contract sets the collection's default collation. Otherwise `db update` refuses, as before, because MongoDB cannot change the collation of an existing collection.
+**To keep the index as it is,** name the collation in the contract: `collation: { locale: 'simple' }` in the index options in TypeScript, `collationLocale: "simple"` on the index in a Prisma schema. Run `contract emit`. If you use migrations, run `migration plan`. It writes a `dropIndex` and a `createIndex` for the index, and the drop would stop with `MIGRATION.PRECHECK_FAILED`. Remove both from `migration.ts`, run that file, and run `db migrate`.
+
+**To give the index the collection's collation,** first look for values of a unique index that differ only in a way the collation ignores, such as `A@x.com` and `a@x.com` with `strength: 2`. This query uses the collection's collation and lists them:
+
+```js
+db.people.aggregate([{ $group: { _id: '$email', count: { $sum: 1 } } }, { $match: { count: { $gt: 1 } } }])
+```
+
+Change them until it finds none. Then run `db update`, which drops the index and builds it again. With equal values left, the build fails after the drop, and the collection stays without the index until they are gone and `db update` runs again.
+
+`db update` can do this only when the contract sets the collection's default collation and Prisma manages the collection. If the contract does not set it, `db update` refuses, as before, because MongoDB cannot change the collation of an existing collection. If the collection's control policy is `tolerated`, `db update` does not change it and stops with `MIGRATION.SCHEMA_VERIFY_FAILED`. In both cases replace the index by hand.
+
+**A migration written before the upgrade that drops such an index** stops with `MIGRATION.PRECHECK_FAILED`, because its `dropIndex` names no collation. If no database has applied it, add `collation: { locale: 'simple' }` to the options of that `dropIndex` in `migration.ts`, run the file, and run `db migrate`.
 
 A migration that stopped with `MIGRATION.POSTCHECK_FAILED` after it created an index in such a collection needs no change: run the same command again.
