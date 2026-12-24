@@ -261,9 +261,9 @@ export interface MongoCollection<
   updateAll(
     callback: (u: UpdateFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[],
   ): AsyncIterableResult<SelectedRow<TContract, ModelName, TIncludes, TSelected>>;
-  /** Updates all matching documents and returns the number modified. Requires a `.where()` with a condition, or `.where(all())` for every document; throws `ORM.WHERE_MISSING` otherwise. */
+  /** Updates all matching documents and returns how many matched, whether or not the update changed them. Requires a `.where()` with a condition, or `.where(all())` for every document; throws `ORM.WHERE_MISSING` otherwise. */
   updateAndCount(data: UpdateInput<TContract, ModelName, TVariantValue>): Promise<number>;
-  /** Updates all matching documents using field operations and returns the number modified. Requires a `.where()` with a condition, or `.where(all())` for every document; throws `ORM.WHERE_MISSING` otherwise. */
+  /** Updates all matching documents using field operations and returns how many matched, whether or not the update changed them. Requires a `.where()` with a condition, or `.where(all())` for every document; throws `ORM.WHERE_MISSING` otherwise. */
   updateAndCount(
     callback: (u: UpdateFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[],
   ): Promise<number>;
