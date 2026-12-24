@@ -2064,9 +2064,7 @@ describe('MongoMigrationPlanner', () => {
             )
           : result.conflicts.map(({ summary }) => summary);
       };
-      const refused = (option: string) => [
-        `Cannot change immutable collection option '${option}' on items`,
-      ];
+      const refused = (option: string) => [`Cannot change collection option '${option}' on items`];
 
       it.each<[string, Options, Options]>([
         [
@@ -2244,7 +2242,7 @@ describe('MongoMigrationPlanner', () => {
         snapshotsImportPath: '../../snapshots',
       });
       expect(result.kind === 'failure' ? result.conflicts.map(({ why }) => why) : []).toEqual([
-        `Prisma does not plan a change to the ${differs} Give the option its old value in the contract again, or create a new collection and copy the documents into it.`,
+        `Prisma cannot plan a change to the ${differs} Give the option its old value in the contract again.`,
       ]);
     });
 

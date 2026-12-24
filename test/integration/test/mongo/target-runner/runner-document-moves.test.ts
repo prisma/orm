@@ -418,24 +418,46 @@ describe('a plan that moves documents into a collection whose validator it then 
       );
     });
 
-    it('finds only the documents that do not fit with the stages it prints for a copy that drops _id', async () => {
-      const { why } = await rejectedCopy([{ $project: { _id: 0 } }, { $out: 'members' }]);
+    it('finds only the documents that do not fit with the stages it prints', async () => {
+      const setId = { $set: { _id: '$legacyId' } };
+      const { why } = await rejectedCopy([setId, { $out: 'members' }]);
       expect(why).toContain(
-        'without its last stage, followed by { $set: { _id: { $ifNull: ["$_id", new ObjectId()] } } } and { $match: { $nor: [db.getCollectionInfos({ name: "members" })[0].options.validator] } }.',
+        'without its last stage, followed by { $set: { _id: { $cond: [{ $eq: [{ $type: "$_id" }, "missing"] }, new ObjectId(), "$_id"] } } } and { $match: { $nor: [db.getCollectionInfos({ name: "members" })[0].options.validator] } }.',
       );
-      await db().collection('users').insertOne({ user: 'Grace' });
+      await db()
+        .collection('users')
+        .insertMany([
+          { user: 'null _id', legacyId: null },
+          { user: 'missing _id' },
+          { user: 'given _id', legacyId: new ObjectId() },
+        ]);
       const [members] = await db().listCollections({ name: 'members' }).toArray();
       const found = await db()
         .collection('users')
         .aggregate([
           USERS,
-          { $project: { _id: 0 } },
-          { $set: { _id: { $ifNull: ['$_id', new ObjectId()] } } },
+          setId,
+          { $unset: 'legacyId' },
+          {
+            $set: {
+              _id: { $cond: [{ $eq: [{ $type: '$_id' }, 'missing'] }, new ObjectId(), '$_id'] },
+            },
+          },
           { $match: { $nor: [Reflect.get(Object(members), 'options').validator] } },
-          { $unset: '_id' },
+          { $sort: { user: 1 } },
         ])
         .toArray();
-      expect(found).toEqual([{ user: 'Linus', note: 'extra' }]);
+      expect(found.map(({ user }) => user)).toEqual(['Linus', 'null _id']);
+    });
+
+    it('names the rule that a document merged on another field breaks', async () => {
+      const { why } = await rejectedCopy([
+        { $project: { _id: 0 } },
+        { $merge: { into: 'members', on: 'user' } },
+      ]);
+      expect(why).toContain(
+        'The validator judged the document as it would be after the $merge: it has "note", which the validator does not allow.',
+      );
     });
 
     it.each([
@@ -462,8 +484,9 @@ describe('a plan that moves documents into a collection whose validator it then 
       ],
     ])('leaves out the _id when the copy %s', async (_name, stages) => {
       const { why } = await rejectedCopy(stages);
+      expect(why).not.toMatch(/ObjectId\("/);
       expect(why).toMatch(
-        /Document failed validation\. (Documents the copy wrote before the error stay in collection members|Collection members is as it was)/,
+        /Document failed validation\. (To find the documents that do not fit|The validator judged the document)/,
       );
     });
   });

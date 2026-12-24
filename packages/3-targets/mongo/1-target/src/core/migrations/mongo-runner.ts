@@ -1848,20 +1848,67 @@ function mergesIntoMatched(merge: unknown): boolean {
   return whenMatched === undefined || whenMatched === 'merge' || Array.isArray(whenMatched);
 }
 
+/** The rules of a `$jsonSchema` validator that MongoDB's error says a document breaks, naming its fields and no value. */
+function brokenRulesOf(error: object): readonly string[] {
+  const rules: unknown = valueAt(error, ['errInfo', 'details', 'schemaRulesNotSatisfied']);
+  if (!Array.isArray(rules)) return [];
+  const quoted = (names: unknown) =>
+    Array.isArray(names) ? names.map((name) => JSON.stringify(name)).join(', ') : '';
+  return rules.flatMap((rule: unknown) => {
+    const name = valueAt(rule, ['operatorName']);
+    if (typeof name !== 'string') return [];
+    switch (name) {
+      case 'required':
+        return [`it lacks ${quoted(valueAt(rule, ['missingProperties']))}`];
+      case 'additionalProperties':
+        return [
+          `it has ${quoted(valueAt(rule, ['additionalProperties']))}, which the validator does not allow`,
+        ];
+      case 'properties': {
+        const fields = valueAt(rule, ['propertiesNotSatisfied']);
+        const names = Array.isArray(fields)
+          ? fields.map((field: unknown) => valueAt(field, ['propertyName']))
+          : [];
+        return [`the validator does not accept its value of ${quoted(names)}`];
+      }
+      default:
+        return [`it does not meet the validator's ${name}`];
+    }
+  });
+}
+
+function valueAt(value: unknown, path: readonly string[]): unknown {
+  return path.reduce<unknown>(
+    (at, key) => (typeof at === 'object' && at !== null ? Reflect.get(at, key) : undefined),
+    value,
+  );
+}
+
 /**
- * How to list the documents a copy sends that the validator of `target` rejects. A document the
- * pipeline leaves without an `_id` gets one first, as MongoDB gives it when it writes it, since a
- * validator that requires `_id` would otherwise reject it.
+ * What to say of a rejected document that no `_id` identifies: how to list the documents that do
+ * not fit, where the copy writes each document as its pipeline sends it, and otherwise the rules
+ * that MongoDB says the merged document breaks. The query gives a document without an `_id` one, as
+ * MongoDB does when it writes it, since a validator that requires `_id` would reject it otherwise.
  */
-function findRejectedText(command: RawAggregateCommand, target: CopyTarget): string {
+function unidentifiedDocumentText(
+  error: object,
+  command: RawAggregateCommand,
+  target: CopyTarget,
+  source: OperationSource,
+): string {
+  const merge = command.pipeline.find((stage) => Object.hasOwn(stage, '$merge'))?.['$merge'];
+  if (merge !== undefined && mergesIntoMatched(merge)) {
+    const rules = brokenRulesOf(error);
+    return ` The validator judged the document as it would be after the $merge${rules.length === 0 ? '' : `: ${rules.join('; ')}`}.`;
+  }
   const database =
     target.database === undefined ? 'db' : `db.getSiblingDB(${JSON.stringify(target.database)})`;
-  const merge = command.pipeline.find((stage) => Object.hasOwn(stage, '$merge'))?.['$merge'];
-  const afterMerge =
-    merge !== undefined && mergesIntoMatched(merge)
-      ? ' This does not show a document that fails only once the $merge has changed the one it matched.'
-      : '';
-  return ` To find the documents that do not fit, in mongosh run the copy's pipeline on collection ${command.collection} without its last stage, followed by { $set: { _id: { $ifNull: ["$_id", new ObjectId()] } } } and { $match: { $nor: [${database}.getCollectionInfos({ name: ${JSON.stringify(target.collection)} })[0].options.validator] } }.${afterMerge}`;
+  const place = source === 'appMigration' ? '' : ", which is in the migration's ops.json,";
+  const collation =
+    command.collation === undefined
+      ? ''
+      : ` with the copy's collation ${JSON.stringify(command.collation)} and`;
+  return ` To find the documents that do not fit, in mongosh run the copy's pipeline${place} on collection ${command.collection}${collation} without its last stage, followed by { $set: { _id: { $cond: [{ $eq: [{ $type: "$_id" }, "missing"] }, new ObjectId(), "$_id"] } } } and { $match: { $nor: [${database}.getCollectionInfos({ name: ${JSON.stringify(target.collection)} })[0].options.validator] } }.`;
 }
 
 /** Why a copy failed when the validator of its target rejected a document it wrote, and the one change that fits the migration. */
@@ -1871,8 +1918,8 @@ function copyRejectedWhy(
     readonly mongoError: string;
     readonly reason: string;
     readonly document: { readonly text: string; readonly findable: boolean };
-    /** How to find the documents that do not fit, for a failure that names none. */
-    readonly find: string;
+    /** See {@link unidentifiedDocumentText}. */
+    readonly unidentified: string;
   },
   later: LaterValidator,
   source: OperationSource,
@@ -1891,7 +1938,10 @@ function copyRejectedWhy(
   const orPipeline = !failure.document.findable
     ? pipeline
     : `fix that document in its source and run the command again, or ${pipeline}`;
-  const find = failure.document.text === '' ? failure.find : '';
+  const fitsByBypass =
+    source === 'appMigration' && (later.kind === 'replaced' || later.kind === 'removed');
+  const document =
+    failure.document.text === '' && !fitsByBypass ? failure.unidentified : failure.document.text;
   const advice = (() => {
     if (source !== 'appMigration') {
       const fix = failure.document.findable
@@ -1907,17 +1957,17 @@ function copyRejectedWhy(
           later.collection === target.collection
             ? name
             : `${name}, as collection ${later.collection},`;
-        return `A later operation of this migration updates the validator of collection ${updated} without checking the documents already in it. In the migration's migration.ts, set checkDocuments to true on that update and ${bypass}, so the copy writes under the old validator and that update checks every document, the moved ones too: ${node}. Or ${orPipeline}.${find}`;
+        return `A later operation of this migration updates the validator of collection ${updated} without checking the documents already in it. In the migration's migration.ts, set checkDocuments to true on that update and ${bypass}, so the copy writes under the old validator and that update checks every document, the moved ones too: ${node}. Or ${orPipeline}.`;
       }
       case 'removed':
         return `A later operation of this migration removes the validator of collection ${name}${renamed(later.collection)}: ${bypass}, so the copy does not have to fit the validator that is then removed. Then ${node}.`;
       case 'none':
-        return `No later operation of this migration updates the validator of collection ${name}, so ${orPipeline}.${find}`;
+        return `No later operation of this migration updates the validator of collection ${name}, so ${orPipeline}.`;
       case 'unknown':
-        return `If a later validator update checks the documents of collection ${name} against a new validator, ${bypass}, so that update checks the moved documents; then ${node}. Otherwise ${orPipeline}.${find}`;
+        return `If a later validator update checks the documents of collection ${name} against a new validator, ${bypass}, so that update checks the moved documents; then ${node}. Otherwise ${orPipeline}.`;
     }
   })();
-  return `MongoDB error ${failure.mongoError}: ${failure.reason}.${failure.document.text} ${written} ${advice}`;
+  return `MongoDB error ${failure.mongoError}: ${failure.reason}.${document} ${written} ${advice}`;
 }
 
 /**
@@ -1974,9 +2024,9 @@ function rewriteFailure(
                 plan.command instanceof RawAggregateCommand
                   ? rejectedDocumentOf(error, plan.command, target)
                   : { text: '', findable: false },
-              find:
+              unidentified:
                 plan.command instanceof RawAggregateCommand
-                  ? findRejectedText(plan.command, target)
+                  ? unidentifiedDocumentText(error, plan.command, target, position.source)
                   : '',
             },
             laterValidator(target, position.plan.slice(position.operationIndex + 1)),

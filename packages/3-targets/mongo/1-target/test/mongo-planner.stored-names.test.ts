@@ -411,7 +411,7 @@ describe('MongoMigrationPlanner, a name both contracts keep whose storage MongoD
           kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
           summary:
             'Cannot rename field "value" to "reading" in collection "readings": collection "readings" is a time-series collection',
-          why: 'The stored name of field "Reading.value" changes from "value" to "reading", and MongoDB updates the documents of a time-series collection only through its metaField, so the plan cannot move the values of a field in them. Give the field its stored name "value" again (with @map("value") in PSL); then run `prisma contract emit`; then run the command again.',
+          why: 'The stored name of field "Reading.value" changes from "value" to "reading", and MongoDB updates the documents of a time-series collection only through its metaField, so the plan cannot move the values of a field in them. Give the field its stored name "value" again (with .mongo({ field: "value" }) on the field); then run `prisma contract emit`; then run the command again.',
         },
       ],
     });
