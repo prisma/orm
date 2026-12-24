@@ -18,7 +18,6 @@ import {
   pairValidators,
   type SelectedVariant,
   selectedVariantOf,
-  storedRootModelOf,
   variantFilter,
 } from '@internal/mongo-contract';
 import {
@@ -128,13 +127,11 @@ function inOriginValidator(
   );
   const models = mongoModelsOf(contract.domain, model.namespaceId);
   const rootName = modelAt(contract, model)?.base?.model ?? model.model;
-  const rootModels = (collectionRootModelsOf(models)[collection] ?? []).flatMap((name) => {
-    const rootModel = models[name];
-    return rootModel === undefined ? [] : [{ name, ...storedRootModelOf(rootModel) }];
-  });
-  const shapeIndex = modelsOfShapes(pairing.after, rootModels).findIndex(
-    (found) => found?.name === rootName,
-  );
+  const rootNames = collectionRootModelsOf(models)[collection] ?? [];
+  const shapeIndex = modelsOfShapes(
+    pairing.after,
+    Object.fromEntries(Object.entries(models).filter(([name]) => rootNames.includes(name))),
+  ).indexOf(rootName);
   const origin = pairing.roots.find(({ after }) => after === pairing.after[shapeIndex])?.before;
   return (
     origin === undefined ||

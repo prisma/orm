@@ -17,7 +17,6 @@ import {
 } from '@internal/framework-components/control';
 import {
   collectionOfModel,
-  documentShapesOfRoot,
   embeddingModelOf,
   type MongoContract,
   ownEmbedStoredNamesOf,
@@ -617,11 +616,8 @@ function validatorKeyRemovals(
     const after = input.destination.collection(collection)?.validator?.jsonSchema;
     if (after === undefined || origin.validator === undefined) return [];
     const kept = declaredKeysOf(validatorDocumentShapesOf(after));
-    const { before, roots } = pairValidators(origin.validator.jsonSchema, after);
-    const unpaired = before
-      .filter((root) => !roots.some((pair) => pair.before === root))
-      .flatMap(documentShapesOfRoot);
-    const declared = declaredKeysOf(before.flatMap(documentShapesOfRoot));
+    const { unpaired } = pairValidators(origin.validator.jsonSchema, after);
+    const declared = declaredKeysOf(validatorDocumentShapesOf(origin.validator.jsonSchema));
     return [...declared].flatMap(([field, objects]) => {
       if (unpaired.some(({ properties }) => Object.hasOwn(properties, field))) return [];
       const keptObjects = kept.get(field);

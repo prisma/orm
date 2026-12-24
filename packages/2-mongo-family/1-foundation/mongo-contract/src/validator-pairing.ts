@@ -55,6 +55,10 @@ function discriminatorFieldsOf(root: ValidatorRootShape): readonly string[] {
   return [...new Set(fields)].sort();
 }
 
+function rootLikeness(root: ValidatorRootShape): string {
+  return likenessText(Object.keys(root.properties), discriminatorFieldsOf(root));
+}
+
 function distinct<Shape>(
   shapes: readonly Shape[],
   textOf: (shape: Shape) => string,
@@ -110,12 +114,12 @@ export interface PairedDocumentShape extends Paired<ValidatorDocumentShape> {
 
 /** Which shapes of two validators of one collection describe the same documents. */
 export interface ValidatorPairing {
-  /** The root model shapes of the first validator, each once. */
-  readonly before: readonly ValidatorRootShape[];
   /** The root model shapes of the second validator, each once. */
   readonly after: readonly ValidatorRootShape[];
   readonly roots: readonly Paired<ValidatorRootShape>[];
   readonly documents: readonly PairedDocumentShape[];
+  /** The kinds of document of the first validator whose root model pairs with none of the second's. */
+  readonly unpaired: readonly ValidatorDocumentShape[];
 }
 
 function pairDocumentShapes({
@@ -165,63 +169,53 @@ function pairDocumentShapes({
 export function pairValidators(before: unknown, after: unknown): ValidatorPairing {
   const rootsBefore = distinct(validatorRootShapesOf(before), rootText);
   const rootsAfter = distinct(validatorRootShapesOf(after), rootText);
-  const roots = pairShapes(rootsBefore, rootsAfter, (root) =>
-    likenessText(Object.keys(root.properties), discriminatorFieldsOf(root)),
-  );
+  const roots = pairShapes(rootsBefore, rootsAfter, rootLikeness);
   return {
-    before: [...rootsBefore.values()],
     after: [...rootsAfter.values()],
     roots,
     documents: roots.flatMap(pairDocumentShapes),
+    unpaired: [...rootsBefore.values()]
+      .filter((root) => !roots.some(({ before: paired }) => paired === root))
+      .flatMap(documentShapesOfRoot),
   };
 }
 
-/** What tells a root model's shape apart in a validator: the stored names of its fields and embedded models, and of its discriminator when it has variants. */
-export interface StoredRootModel {
-  readonly storedNames: readonly string[];
-  readonly discriminator: string | undefined;
-}
+/** A model as far as its shape in a validator tells it apart from others. */
+export type StoredRootModel = Pick<
+  ContractModel<MongoModelStorage>,
+  'fields' | 'relations' | 'storage' | 'discriminator' | 'variants'
+>;
 
-export function storedRootModelOf(
-  model: Pick<
-    ContractModel<MongoModelStorage>,
-    'fields' | 'relations' | 'storage' | 'discriminator' | 'variants'
-  >,
-): StoredRootModel {
-  const { discriminator, variants } = model;
-  return {
-    storedNames: [
-      ...Object.values(ownStoredNamesOf(model)),
-      ...Object.values(ownEmbedStoredNamesOf(model)),
-    ],
-    discriminator:
-      discriminator === undefined || Object.keys(variants ?? {}).length === 0
-        ? undefined
-        : ownStoredNamesOf(model)[discriminator.field],
-  };
+function modelLikeness(model: StoredRootModel): string {
+  const storedNames = ownStoredNamesOf(model);
+  const discriminator =
+    model.discriminator === undefined || Object.keys(model.variants ?? {}).length === 0
+      ? undefined
+      : storedNames[model.discriminator.field];
+  const names = [
+    DOCUMENT_ID,
+    ...Object.values(storedNames),
+    ...Object.values(ownEmbedStoredNamesOf(model)),
+  ];
+  return likenessText([...new Set(names)], discriminator === undefined ? [] : [discriminator]);
 }
 
 /**
- * The model each of `shapes` describes, when its fields say so: the only model on a collection with one shape, or the only one with exactly its fields and discriminator, when no other shape has them. `undefined` for a shape that could be another model's.
+ * The name of the root model each of `shapes` describes, when its fields say so: the only model on a collection with one shape, or the only one with exactly its stored fields and discriminator, when no other shape has them. `undefined` for a shape that could be another model's.
  */
-export function modelsOfShapes<Model extends StoredRootModel>(
+export function modelsOfShapes(
   shapes: readonly ValidatorRootShape[],
-  models: readonly Model[],
-): readonly (Model | undefined)[] {
-  if (shapes.length === 1 && models.length === 1) return [models[0]];
-  const shapeLikeness = shapes.map((shape) =>
-    likenessText(Object.keys(shape.properties), discriminatorFieldsOf(shape)),
+  rootModels: Readonly<Record<string, StoredRootModel>>,
+): readonly (string | undefined)[] {
+  const names = Object.keys(rootModels);
+  if (shapes.length === 1 && names.length === 1) return names;
+  const ofShapes = shapes.map(rootLikeness);
+  const ofModels = Object.entries(rootModels).map(
+    ([name, model]) => [name, modelLikeness(model)] as const,
   );
-  const modelLikeness = models.map(({ storedNames, discriminator }) =>
-    likenessText(
-      [...new Set([DOCUMENT_ID, ...storedNames])],
-      discriminator === undefined ? [] : [discriminator],
-    ),
-  );
-  return shapeLikeness.map((likeness) => {
-    const alike = models.filter((_, index) => modelLikeness[index] === likeness);
-    const unique =
-      alike.length === 1 && shapeLikeness.filter((each) => each === likeness).length === 1;
-    return unique ? alike[0] : undefined;
+  return ofShapes.map((likeness) => {
+    const [found, ...others] = ofModels.filter(([, each]) => each === likeness);
+    const isOnlyShape = ofShapes.filter((each) => each === likeness).length === 1;
+    return found !== undefined && others.length === 0 && isOnlyShape ? found[0] : undefined;
   });
 }

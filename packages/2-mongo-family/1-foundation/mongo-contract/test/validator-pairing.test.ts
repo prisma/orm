@@ -3,6 +3,7 @@ import {
   isSameValidatorSchema,
   modelsOfShapes,
   pairValidators,
+  type StoredRootModel,
   type ValidatorPairing,
 } from '../src/validator-pairing';
 import { validatorRootShapesOf } from '../src/validator-shapes';
@@ -85,12 +86,16 @@ describe('pairValidators, root models', () => {
   });
 
   it('leaves a removed model and an added one unpaired', () => {
-    const { before, after, roots } = pairValidators(
+    const { after, roots, unpaired } = pairValidators(
       shared(user, task),
       shared(root({ text: STRING }), user),
     );
 
-    expect([before.length, after.length, roots.length]).toEqual([2, 2, 1]);
+    expect([
+      after.length,
+      roots.length,
+      unpaired.map(({ properties }) => Object.keys(properties)),
+    ]).toEqual([2, 1, [['_id', 'title', 'done']]]);
   });
 
   it('leaves a shape unpaired when a field was added, also when another shape has those fields', () => {
@@ -228,27 +233,40 @@ describe('isSameValidatorSchema', () => {
 });
 
 describe('modelsOfShapes', () => {
-  const user = { name: 'User', storedNames: ['_id', 'email'], discriminator: undefined };
-  const task = { name: 'Task', storedNames: ['title'], discriminator: undefined };
-  const namesOf = (jsonSchema: unknown, models: readonly (typeof user)[]) =>
-    modelsOfShapes(validatorRootShapesOf(jsonSchema), models).map((model) => model?.name);
+  const model = (...fields: readonly string[]): StoredRootModel => ({
+    fields: Object.fromEntries(
+      fields.map((name) => [
+        name,
+        { type: { kind: 'scalar', codecId: 'mongo/string@1' }, nullable: false, many: false },
+      ]),
+    ),
+    relations: {},
+    storage: {
+      collection: 'items',
+      fields: Object.fromEntries(fields.map((name) => [name, { field: name }])),
+    },
+  });
+  const User = model('_id', 'email');
+  const Task = model('title');
+  const namesOf = (jsonSchema: unknown, models: Readonly<Record<string, StoredRootModel>>) =>
+    modelsOfShapes(validatorRootShapesOf(jsonSchema), models);
 
   it('names the model with exactly the fields of the shape, whatever the order', () => {
     expect(
-      namesOf(shared(root({ title: STRING }), root({ email: STRING })), [user, task]),
+      namesOf(shared(root({ title: STRING }), root({ email: STRING })), { User, Task }),
     ).toEqual(['Task', 'User']);
   });
 
   it('names the only model of a validator with one shape', () => {
-    expect(namesOf(root({}), [user])).toEqual(['User']);
+    expect(namesOf(root({}), { User })).toEqual(['User']);
   });
 
   it('names no model for a shape two models could have', () => {
     expect(
-      namesOf(shared(root({ email: STRING }), root({ email: INT })), [
-        user,
-        { ...user, name: 'Admin' },
-      ]),
+      namesOf(shared(root({ email: STRING }), root({ email: INT })), {
+        User,
+        Admin: User,
+      }),
     ).toEqual([undefined, undefined]);
   });
 });

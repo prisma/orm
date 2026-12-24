@@ -8,7 +8,6 @@ import {
 } from '@internal/framework-components/control';
 import {
   collectionOfModel,
-  documentShapesOfRoot,
   type MongoContract,
   ownStoredNameOf,
   pairValidators,
@@ -214,7 +213,7 @@ export function planValidatorTypeChanges(input: {
         (change) => change.field === field && change.shape.root === root,
       );
       return (
-        found.length === documentShapesOfRoot(root).length &&
+        found.length === Math.max(1, root.variants.length) &&
         found.every(
           (change) =>
             JSON.stringify([change.from, change.to]) ===

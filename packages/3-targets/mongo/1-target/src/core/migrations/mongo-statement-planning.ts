@@ -34,6 +34,7 @@ import {
   type SelectedVariant,
   selectedVariantOf,
   validatorFieldNamesOf,
+  validatorRootShapesOf,
   variantFilter,
 } from '@internal/mongo-contract';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
@@ -1929,14 +1930,17 @@ export function planValidatorFieldRemovals(input: {
     const destination = input.destination.collection(originCollection.name);
     if (destination?.validator === undefined || originCollection.validator === undefined) return [];
     const kept = validatorFieldNamesOf(destination.validator.jsonSchema);
-    const { before, roots } = pairValidators(
+    const { unpaired } = pairValidators(
       originCollection.validator.jsonSchema,
       destination.validator.jsonSchema,
     );
-    const paired = new Set(roots.map((pair) => pair.before));
-    const declared = new Set(before.flatMap(({ properties }) => Object.keys(properties)));
+    const declared = new Set(
+      validatorRootShapesOf(originCollection.validator.jsonSchema).flatMap((root) =>
+        Object.keys(root.properties),
+      ),
+    );
     const isKnown = (field: string) =>
-      before.every((root) => paired.has(root) || !Object.hasOwn(root.properties, field));
+      !unpaired.some(({ properties }) => Object.hasOwn(properties, field));
     return [...declared]
       .filter(
         (field) =>

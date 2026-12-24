@@ -167,7 +167,6 @@ export {
   isSameValidatorSchema,
   modelsOfShapes,
   pairValidators,
-  storedRootModelOf,
 } from '../validator-pairing';
 export type {
   ValidatorDiscriminator,
