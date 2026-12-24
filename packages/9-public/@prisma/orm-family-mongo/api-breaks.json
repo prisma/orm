@@ -5,7 +5,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "bff7e4b4e5c5442f",
+    "fingerprint": "499e0ac4b7a423ae",
     "reason": "Each include in the state it takes has a new required property `alias`, the key the related documents have in a document the pipeline returns, so that `include()` no longer replaces a field stored under the relation's name; code that builds an include by hand must set it. See upgrade-instructions/pending/mongo-include-alias. It also takes the contract in place of the contract's storage, because an enum's members and the default control policy, which decide what a read refuses, are outside the storage, and then the model's name, which tells it from the other models its collection stores. See upgrade-instructions/pending/mongo-reads-refuse."
   },
   {
@@ -32,8 +32,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "3206f4b0d62d3694",
-    "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
+    "fingerprint": "1cd9497e5b60c456",
+    "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`. The shape of a query plan also gains optional properties, which that comparison reports for the same reason."
   },
   {
     "path": "./runtime",
@@ -41,8 +41,8 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "b25ef092d73a1d41",
-    "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
+    "fingerprint": "870b0a3f0907fcb4",
+    "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`. The shape of a query plan also gains optional properties, which that comparison reports for the same reason."
   },
   {
     "path": "./query-builder",
@@ -50,7 +50,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "b28e14219b9048b5",
+    "fingerprint": "95bb6d44fe2eb23f",
     "reason": "Its second argument is the contract and the collection in place of the contract's storage, because an enum's members and the control policy, which decide what a read refuses, are outside the storage. It is required, because a shape made without it would leave values unchecked. See upgrade-instructions/pending/mongo-reads-refuse."
   },
   {
@@ -59,7 +59,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "9fe1a970357d64d8",
+    "fingerprint": "021c1eb808dbe9c7",
     "reason": "Its options are required: `source`, the contract and the collection, in place of the contract's storage, because an enum's members and the control policy, which decide what a read refuses, are outside the storage; and `modelName`, which tells the model from the others its collection stores. See upgrade-instructions/pending/mongo-reads-refuse."
   }
 ]
