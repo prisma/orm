@@ -9,8 +9,10 @@ import {
   type MongoCollectionOptionsInput,
   MongoIndex,
   type MongoIndexInput,
+  type MongoIndexLookupInput,
   type PolymorphicIndexScope,
 } from '@internal/mongo-contract';
+import type { CollationOptions } from '@internal/mongo-value/mongodb-types';
 import { canonicalStringify } from '@internal/utils/canonical-stringify';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
@@ -126,10 +128,35 @@ function isTextIndex(index: IndexNode): boolean {
   return Object.values(index.fields).includes('text');
 }
 
+/** The default collation the models give each collection that has one. */
+export function collationsByCollection(
+  models: readonly ModelNode[],
+): ReadonlyMap<string, CollationOptions> {
+  return new Map(
+    models.flatMap(({ collection, collectionOptions }) =>
+      collection && collectionOptions?.collation
+        ? [[collection, collectionOptions.collation] as const]
+        : [],
+    ),
+  );
+}
+
+/** Identifies an index as MongoDB does: by its keys, its options and the collation it ends up with, which is its collection's default when it names none. `simple` is the same as no collation. */
+export function indexIdentity(
+  index: MongoIndexLookupInput,
+  collectionCollation: CollationOptions | undefined,
+): string {
+  const collation = index.collation ?? collectionCollation;
+  return indexLookupKey({
+    ...index,
+    collation: collation?.locale === 'simple' ? undefined : collation,
+  });
+}
+
 /** Whether the index has a key MongoDB indexes only with the `simple` collation, and has another: the one it names, or else its collection's default. */
 function hasUnsupportedCollation(
   index: IndexNode,
-  collectionCollation: { readonly locale: string } | undefined,
+  collectionCollation: CollationOptions | undefined,
 ): boolean {
   const collation = index.options?.collation ?? collectionCollation;
   if (collation === undefined || collation.locale === 'simple') return false;
@@ -249,13 +276,7 @@ export function buildCollections(input: {
   const indexNameOwnersByCollection = new Map<string, Map<string, IndexKey>>();
   const textIndexCollections = new Set<string>();
   const modelsByName = new Map(models.map((model) => [model.modelName, model]));
-  const collationByCollection = new Map(
-    models.flatMap(({ collection, collectionOptions }) =>
-      collection && collectionOptions?.collation
-        ? [[collection, collectionOptions.collation] as const]
-        : [],
-    ),
-  );
+  const collationByCollection = collationsByCollection(models);
 
   for (const model of models) {
     const { modelName, collection } = model;
@@ -312,7 +333,7 @@ export function buildCollections(input: {
         }
         textIndexCollections.add(collection);
       }
-      const lookupKey = indexLookupKey(checked.index);
+      const lookupKey = indexIdentity(checked.index, collationByCollection.get(collection));
       const first = indexOwners.get(lookupKey);
       if (first !== undefined) {
         refusals.push({

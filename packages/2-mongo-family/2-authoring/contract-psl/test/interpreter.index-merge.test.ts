@@ -283,6 +283,22 @@ model Feature {
       },
     ],
     [
+      'an index without a collation beside a simple one',
+      `model User {
+  id ObjectId @id @map("_id")
+  a  String
+  @@index([a], map: "a1")
+  @@index([a], map: "a2", collationLocale: "simple")
+  @@map("users")
+}
+`,
+      {
+        line: 5,
+        message:
+          '@@index([a], map: "a2", collationLocale: "simple") on model "User" has the same keys and options as @@index([a], map: "a1") on model "User", in collection "users", but another name. MongoDB cannot hold both. Remove one of them, or give them the same `map`.',
+      },
+    ],
+    [
       'an empty map',
       `model User {
   id ObjectId @id @map("_id")

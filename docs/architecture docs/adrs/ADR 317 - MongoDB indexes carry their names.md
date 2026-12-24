@@ -71,7 +71,7 @@ flowchart LR
 
 1. `nameIndexes` gives every index written without a name its default name. Prisma 8 PSL and `defineContract` call it. The Prisma 6 reader names its indexes itself.
 2. `mergeRedundantIndexes` removes indexes another index makes unnecessary: the later of two identical indexes, or a plain index beside a unique index that is otherwise identical. It merges only indexes with the same name. Two identical indexes with different names are both kept, because the user named them apart.
-3. The builder takes each name from the definition. It refuses two identical indexes in one collection, because MongoDB cannot hold both, and two indexes with one name in one collection (`indexNameDuplicate`).
+3. The builder takes each name from the definition. It refuses two identical indexes in one collection, because MongoDB cannot hold both, also when they only write the same collation in two ways, such as none and the collection's default, and two indexes with one name in one collection (`indexNameDuplicate`).
 
 ## How the planner pairs indexes
 

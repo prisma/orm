@@ -1,8 +1,7 @@
 import type { DataTypeSupport } from '@internal/framework-components/authoring';
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
-import { indexLookupKey } from '@internal/mongo-contract';
 import { blindCast } from '@internal/utils/casts';
-import { checkModelIndexes } from './build-collections';
+import { checkModelIndexes, collationsByCollection, indexIdentity } from './build-collections';
 import { buildEnums } from './build-enums';
 import { decidePolymorphism, inheritVariantCollections } from './build-polymorphism';
 import type { BuildRefusal } from './build-refusals';
@@ -31,7 +30,7 @@ function positionKey({ model, position }: RemovedIndex): string {
 }
 
 /**
- * Removes each identical or redundant index in a collection, for the Prisma 8 authoring sources to call after `nameIndexes` and before the builder. Two indexes match when they have the same name and their storage indexes, variant scope applied, have the same `indexLookupKey` with `unique` left out. Indexes with different names are both kept: the user named them apart, and the builder refuses two identical ones. Of a matching pair the first is kept, unless only the later one is unique; then the later one is kept and the earlier removed. Indexes the builder refuses are left for it to refuse. A source that reports the builder's refusals by index position maps them back through `removedIndexes`.
+ * Removes each identical or redundant index in a collection, for the Prisma 8 authoring sources to call after `nameIndexes` and before the builder. Two indexes match when they have the same name and their storage indexes, variant scope applied, have the same `indexIdentity` with `unique` left out. Indexes with different names are both kept: the user named them apart, and the builder refuses two identical ones. Of a matching pair the first is kept, unless only the later one is unique; then the later one is kept and the earlier removed. Indexes the builder refuses are left for it to refuse. A source that reports the builder's refusals by index position maps them back through `removedIndexes`.
  */
 export function mergeRedundantIndexes(
   definition: ContractDefinition,
@@ -48,6 +47,7 @@ export function mergeRedundantIndexes(
     refusals: refusalsLeftToTheBuilder,
   });
   const modelsByName = new Map(models.map((model) => [model.modelName, model]));
+  const collationByCollection = collationsByCollection(models);
   const heldByCollection = new Map<string, HeldIndex[]>();
   const removedIndexes: RemovedIndex[] = [];
 
@@ -61,7 +61,10 @@ export function mergeRedundantIndexes(
       const index: HeldIndex = {
         model: model.modelName,
         position,
-        lookupKey: indexLookupKey({ ...checked.index, unique: undefined }),
+        lookupKey: indexIdentity(
+          { ...checked.index, unique: undefined },
+          collationByCollection.get(collection),
+        ),
         name: checked.index.name,
         unique: checked.index.unique === true,
       };

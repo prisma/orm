@@ -272,6 +272,51 @@ describe('defineContract — the collation of text and 2d indexes', () => {
   });
 });
 
+describe('defineContract — indexes that differ only in how they write their collation', () => {
+  const en = { locale: 'en', strength: 2 } as const;
+  const simple = { locale: 'simple' } as const;
+
+  function docs(
+    collation: typeof en | typeof simple | undefined,
+    second: typeof en | typeof simple,
+    name = 'a2',
+  ) {
+    return {
+      models: {
+        Doc: model('Doc', {
+          collection: 'docs',
+          fields: { _id: field.scalar(type.ObjectId()), a: field.scalar(type.String()) },
+          indexes: [index({ a: 1 }, { name: 'a1' }), index({ a: 1 }, { name, collation: second })],
+          ...(collation && { collectionOptions: { collation } }),
+        }),
+      },
+    };
+  }
+
+  it.each([
+    ['none and simple, without a default collation', undefined, simple],
+    ['none and simple, with simple as the default', simple, simple],
+    ['none and the default written out', en, { strength: 2, locale: 'en' } as const],
+  ])('refuses two that MongoDB takes for one: %s', (_, collation, second) => {
+    expect(refusalOf(build(docs(collation, second)))).toMatchObject({
+      code: 'CONTRACT.NAME_DUPLICATE',
+      meta: { kind: 'index', collection: 'docs', first: 'Doc', second: 'Doc' },
+    });
+  });
+
+  it('accepts an inheriting index beside a simple one', () => {
+    expect(build(docs(en, simple))).not.toThrow();
+  });
+
+  it('merges two of one name into the first', () => {
+    const contract = build(docs(undefined, simple, 'a1'))();
+
+    expect(contract.storage.namespaces['unbound']?.entries.collection).toMatchObject({
+      docs: { indexes: [{ name: 'a1', keys: [{ field: 'a', direction: 1 }] }] },
+    });
+  });
+});
+
 describe('defineContract — namespaces', () => {
   it('builds into the target default namespace', () => {
     const contract = defineContract({

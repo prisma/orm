@@ -5,7 +5,7 @@ import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregat
 import type { MongoContract } from '@internal/mongo-contract';
 import type { MongoMigrationPlanOperation } from '@internal/mongo-query-ast/control';
 import { MongoMigrationRunner } from '@internal/target-mongo/control';
-import { dropIndex } from '@internal/target-mongo/migration';
+import { createIndex, dropIndex } from '@internal/target-mongo/migration';
 import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
@@ -39,7 +39,10 @@ beforeEach(async () => {
   await db.createCollection('people', { collation });
 });
 
-function contractWith(indexes: readonly unknown[]): MongoContract {
+function contractWith(
+  indexes: readonly unknown[],
+  options: Record<string, unknown> = { collation },
+): MongoContract {
   return {
     storage: {
       storageHash: 'people',
@@ -47,7 +50,7 @@ function contractWith(indexes: readonly unknown[]): MongoContract {
         unbound: {
           id: 'unbound',
           kind: 'mongo-namespace',
-          entries: { collection: { people: { indexes, options: { collation } } } },
+          entries: { collection: { people: { indexes, options } } },
         },
       },
     },
@@ -167,6 +170,33 @@ describe('indexes of a collection with a default collation', {
       ok: false,
       code: 'MIGRATION.PRECHECK_FAILED',
     });
+  });
+
+  it('creates an index that gives another field with the simple collation', async () => {
+    const options = { name: 'email_1', collation: { locale: 'simple', strength: 1 } } as const;
+
+    expect(
+      await run(
+        [createIndex('people', email, options)],
+        contractWith([{ ...options, keys: email }]),
+      ),
+    ).toEqual({ ok: true, executed: 1 });
+  });
+
+  it('reads the default collation of a time-series collection', async () => {
+    const timeseries = { timeField: 'at', metaField: 'email' };
+    await db.dropCollection('people');
+    await db.createCollection('people', { collation, timeseries });
+    const reported = await db.listCollections({ name: 'people' }).toArray();
+
+    expect(reported).toMatchObject([{ type: 'timeseries', options: { collation } }]);
+    expect(await run(storedBy801, contractWith([inherited], { collation, timeseries }))).toEqual({
+      ok: true,
+      executed: 1,
+    });
+    expect(await db.collection('people').listIndexes().toArray()).toContainEqual(
+      expect.objectContaining({ name: 'email_1', collation: expect.objectContaining(collation) }),
+    );
   });
 
   it.each([
