@@ -1,6 +1,6 @@
 # ADR 342 — A name we add never hides or breaks a name a user or an extension chose
 
-**Amended 2026-12-24:** a kind of storage entry is a third case outside the two rules ([below](#a-kind-of-storage-entry)). [ADR 360](ADR%20360%20-%20A%20database%20view%20is%20an%20entity%20of%20the%20SQL%20family%20that%20Prisma%20verifies%20and%20never%20changes.md) added the first one after 8.0, `view`.
+**Amended 2026-12-24:** a kind of storage entry is a third case outside the two rules ([below](#a-kind-of-storage-entry)), and [a section](#every-other-name-an-extension-adds) says what the rules mean for the names this record left out. [ADR 360](ADR%20360%20-%20A%20database%20view%20is%20an%20entity%20of%20the%20SQL%20family%20that%20Prisma%20verifies%20and%20never%20changes.md) added the first one after 8.0, `view`.
 
 ## At a glance
 
@@ -71,7 +71,7 @@ A collection class an application registers keeps every member it declares. No r
 
 ### Registries our packages and extensions both add to
 
-Three registries take contributions from our own packages and from extensions: query operations (field methods such as `user.email.ilike(…)` and `fromPost.embedding.cosineDistance(…)`, also called as `fns.<name>(…)`), aggregate operations, and the methods under a collection's `using`.
+These three registries take contributions from our own packages and from extensions, and this section settles them. [Every other name an extension adds](#every-other-name-an-extension-adds) covers the rest. The three are query operations (field methods such as `user.email.ilike(…)` and `fromPost.embedding.cosineDistance(…)`, also called as `fns.<name>(…)`), aggregate operations, and the methods under a collection's `using`.
 
 **What we decided, and what is built.** Query operations are keyed by their name and what they apply to, not by name alone. An operation declares what it applies to in its `self`: one codec, or every codec that carries some traits, or list fields; an operation with no `self` is only reachable as `fns.<name>` and stays keyed by name. The registry records which package provides each operation and, when the client starts, settles it against the composed codecs, so an operation attached by a trait applies to every codec that carries the trait. Two operations with one name on different codecs are both kept, as `eq` makes sense on many types: a later release of the Postgres package can add a `distance` for number columns beside an extension's `distance` for its own codec. A field gets the operation for its own codec as a method. When only one package has the name, `fns.<name>` calls it whatever its arguments, as before. When several do, it calls the one for the codec of its first argument, or the one for list fields when that is a list. When the first argument chooses none, because it is a plain value or of a codec none applies to, it calls the operation under the name that no later release of ours added, if exactly one is: an extension's, other than one that one of our own extensions added after 8.0 (see "Our own extensions" below). The name already written wins, so `fns.similarity([1, 2, 3], …)`, which an extension's user wrote, keeps its meaning when the target later adds a `similarity` for its own codec. When it chooses none and none or more than one such operation is left, the call is refused with `RUNTIME.ARGUMENT_INVALID`, naming what each operation applies to. The application then chooses by making the first argument an expression of the codec it means: a column of that codec, or a prepared statement's parameter declared with it ([ADR 210](ADR%20210%20-%20Prepared%20Statements%20-%20Author%20Surface%20and%20Driver%20SPI.md)). This tells a later name of ours from an extension's because an extension cannot take a name its target has in 8.0 (below): a target operation that shares a name with an extension's is one the target added after 8.0. It does not tell which package an application installed first; the consequences below state that case. The emitted `contract.d.ts` joins the packages' operation records with `|`, one record for each package, where it used to join them with `&`, which merged two entries with one name into one that fitted neither; the types of field methods and of `fns` read each package's record on its own, so `fns.<name>` holds each package's signature as an overload. Aggregate operations were already keyed by operation and input codec or trait.
 
@@ -107,7 +107,21 @@ A contract groups its storage entries by kind: tables are under `entries.table`,
 
 Say an extension stores entries of a kind named `view`, and a later release adds a built-in kind of that name. If the extension's kind won wherever the extension is installed, `entries.view` would mean two things in a stored file. The file doesn't say which one. The check of the format version reads it without knowing the extensions, and takes every `entries.view` for a database view, which needs version 2 ([ADR 331](ADR%20331%20-%20Stored%20files%20carry%20a%20format%20version%2C%20and%20a%20reader%20refuses%20one%20it%20does%20not%20know.md)). So our kind wins, and a contract with the extension's entries is refused, because they don't have the shape of ours.
 
-This is an exception to the compatibility policy, so the notes of a release that adds a built-in kind say so. An extension avoids the clash with a prefix, as in `acme-sequence`. The rules above, with their exception for operations and `using` methods, hold for every other name an extension adds, such as a block, a model attribute, a type, a helper, an index type or a generator function. A registry that refuses every duplicate can't keep the extension's name, so it has to learn to do that before a release of ours adds such a name to it. The same holds for a new word of the schema language: an extension's block with that keyword has to keep working. A block or a model attribute that stores an entry has two names, which may be the same word: the one written in the schema, for which the rules above hold, and the kind it stores under.
+This is an exception to the compatibility policy, so the notes of a release that adds a built-in kind say so. An extension avoids the clash with a prefix, as in `acme-sequence`. Only contracts with such entries are refused. An application that merely has the extension installed keeps working, so we don't add a built-in kind to the registry of entity types while that registry refuses a duplicate.
+
+A block has two names: the keyword in the schema, for which the rules above hold, and the kind it stores under. A model attribute that stores an entry has one name for both, so it falls under this exception. One that adds an index doesn't.
+
+### Every other name an extension adds
+
+The rules above, with their exception for operations and `using` methods, hold for every other name an extension adds, such as a block, a type, a helper, an index type or a generator function. The registries of these names refuse every duplicate, so before we add a name to one of them, the registry has to learn to let an extension's name win.
+
+Only a name we add after 8.0 gives way. An extension that takes a name we already have, and two extensions with one name, are refused as before. So the registry has to know which of our names came later, as the fixed lists above do for operations. This amends the refusal of duplicates in [ADR 126](ADR%20126%20-%20PSL%20top-level%20block%20SPI.md), [ADR 169 on default generators](ADR%20169%20-%20Declared%20applicability%20for%20mutation%20default%20generators.md), [ADR 170](ADR%20170%20-%20Pack-provided%20type%20constructors%20and%20field%20presets.md), [ADR 210 on index types](ADR%20210%20-%20Index-type%20registry.md), [ADR 241](ADR%20241%20-%20Scalar%20types%20use%20the%20authoring%20type-constructor%20channel.md), [ADR 249](ADR%20249%20-%20Central%20attribute-spec%20registry.md) and [ADR 254](ADR%20254%20-%20Data%20types%20and%20casts.md), in that one case.
+
+Three cases need more than the registry:
+
+- **A new word of the schema language.** An extension's block with that keyword has to keep working.
+- **A data type for a database type that an extension already reads.** The two clash although their names differ, because each database type has one data type. The extension's has to keep it.
+- **An index type that a target converts into another access method,** as PostgreSQL's `fullText` becomes `gin`. The target recognises it in a stored contract without knowing the extensions, so it could not give way. We never give it the name of an access method, and an extension's index type is always named after one.
 
 ### Where a space must stay shared
 
@@ -125,7 +139,8 @@ A contract source's type names are one: a schema's own `model Ulid` means that m
 - Extension authors meet new refusals: an operation named like a built-in function or field method, such as `eq` or `and`, or like a query operation a SQL target has in 8.0, such as `ilike` or `fullTextMatches`; and an aggregate overload from one package on a codec another package's overload already reaches, where today an exact claim silently wins.
 - An aggregate operation named like a member every object inherits, which was skipped without an error before, is now refused.
 - An extension whose kind of storage entry has the name of a built-in kind we add later must rename it, and contracts already stored with it are refused.
-- Apart from operations and `using` methods, before we add a name to a registry that refuses every duplicate, we change the registry so that an extension's name wins there.
+- An application with such an extension installed, and no entry of that kind in its contracts, keeps working.
+- Apart from operations and `using` methods, before we add a name to a registry that refuses every duplicate, we change the registry so that an extension's name wins over the added one.
 
 ## Alternatives considered
 

@@ -72,7 +72,7 @@ The level words are `ea_`, `preview_` and `rc_`, capitalised for a type or a cla
 
 ## What stays compatible
 
-**An application built on what is GA upgrades to any later 8.x release with no changes:** none to its code, none to the files Prisma generated for it, and none to its database. The same holds for an extension built on the GA platform packages. There are five exceptions, listed below and defined in the policy.
+**An application built on what is GA upgrades to any later 8.x release with no changes:** none to its code, none to the files Prisma generated for it, and none to its database. The same holds for an extension built on the GA platform packages. There are five exceptions, listed below.
 
 Some terms first. Your **contract** is the description of your data model. You write it in PSL, Prisma's contract language, or in TypeScript, and Prisma generates `contract.json` and a file of TypeScript types from it. The **reference documentation** is the precise description of each API, command, file format and error code.
 
@@ -90,7 +90,7 @@ Within a major version, the promise covers:
 
 Nothing that is GA is removed within a major. When something is replaced, the replacement arrives beside it, and the old form is marked deprecated and keeps working until the next major.
 
-A later release may still change five kinds of thing: a bug, detail the reference documentation does not describe (such as the text of the SQL Prisma sends or the order of rows when you gave no `orderBy`), a security fix, even when it changes described behaviour, support for a version of something Prisma runs on whose maker no longer supports it, and a name an extension adds, in the two cases under [Names your extension adds](#names-your-extension-adds). The policy's section [What may still change](https://www.prisma.io/docs/versioning-and-support#what-may-still-change) describes each one. No setting keeps the old behaviour after a fix, so a fix that changes the SQL Prisma sends reaches every application that upgrades. Every release's notes list each change to behaviour, under its kind, as [Release notes](../releases/README.md#kinds-of-change) describes.
+A later release may still change five kinds of thing: a bug, detail the reference documentation does not describe (such as the text of the SQL Prisma sends or the order of rows when you gave no `orderBy`), a security fix, even when it changes described behaviour, support for a version of something Prisma runs on whose maker no longer supports it, and, in two cases, a name an extension adds. The policy's section [What may still change](https://www.prisma.io/docs/versioning-and-support#what-may-still-change) has more on the first four, and [Names your extension adds](#names-your-extension-adds) describes the fifth. No setting keeps the old behaviour after a fix, so a fix that changes the SQL Prisma sends reaches every application that upgrades. Every release's notes list each change to behaviour, under its kind, as [Release notes](../releases/README.md#kinds-of-change) describes.
 
 ## What an application writes
 
@@ -215,7 +215,7 @@ For release 8.0, write `^8.0.1` and `~8.0.1-ea.0`, never `8.0.0`. No package is 
 
 When a later release adds a name your extension already uses, yours keeps working. There are two exceptions, where both names can't stand:
 
-- **A kind of storage entry.** This is the name under which `contract.json` groups what an extension stores there, as Prisma's own `table` and `policy` do. A stored file can give such a name only one meaning, so Prisma's wins. A contract with your extension's entries is then refused with an error, when it is emitted and when it is read. Prisma's own commands and clients don't read any extension's kinds yet, so today this touches only an extension that reads contracts with code of its own.
+- **A kind of storage entry.** This is the name under which `contract.json` groups what an extension stores there, as Prisma's own `table` and `policy` do. A stored file can give such a name only one meaning, so Prisma's wins. A contract with your extension's entries is then refused with an error, when it is emitted and when it is read. Prisma's own commands and clients don't read any extension's kinds yet, so today this touches only an extension that reads contracts with code of its own. A model attribute that stores entries has the same name as their kind, so this holds for it too.
 - **An operation, or a method under `using`,** that a later release of the database's own package or of one of our extensions adds too, where the two meet, such as on the same codec or the same model. `prisma contract emit` or the client then stops with an error when it starts ([ADR 342](../architecture%20docs/adrs/ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md) says exactly where they meet).
 
 An application can stay on the release it has until you publish a version of your extension that renames yours. Renaming a kind of storage entry doesn't repair the contracts saved with migrations that were already written, so an application that has some stays on its release.
