@@ -141,6 +141,28 @@ describe('Mongo PSL relations over a list of ids', () => {
     ]);
   });
 
+  it('says that a key without brackets holds one value', () => {
+    expect(refusalsOf(schemaOf(['tagIDs ObjectId', TAGS], ['posts Post[]']))).toEqual([
+      {
+        code: 'PSL_INVALID_RELATION_ATTRIBUTE',
+        message:
+          'List relation field "Post.tags" needs a list of ids, but "Post.tagIDs" holds one value. Write "tagIDs ObjectId[]", or make "tags" a single field.',
+        at: '@relation(fields: [tagIDs], references: [id])',
+      },
+    ]);
+  });
+
+  it.each([
+    ['an unknown argument', 'fields: [tagIDs], references: [id], onDelete: Cascade'],
+    ['an unknown field', 'fields: [nope], references: [id]'],
+  ])('reports %s once, without calling the relation missing', (_case, args) => {
+    expect(
+      refusalsOf(
+        schemaOf([TAG_IDS, `tags Tag[] @relation("t", ${args})`], ['posts Post[] @relation("t")']),
+      ),
+    ).toHaveLength(1);
+  });
+
   it.each(['fields: [tagIDs]', 'references: [id]'])('refuses @relation(%s) alone', (argument) => {
     expect(refusalsOf(schemaOf([TAG_IDS, `tags Tag[] @relation(${argument})`], []))).toEqual([
       {

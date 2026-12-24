@@ -1,0 +1,54 @@
++ prisma 6.19.3 (8.0.1 is available)
+
+Done in 9.3s using pnpm v10.27.0
+=== push main
+Prisma schema loaded from main.prisma
+Datasource "db": MongoDB database "r6" at "127.0.0.1:27017"
+Applying the following changes:
+[+] Collection `TextOwner`
+[+] Collection `TextThing`
+[+] Collection `BytesOwner`
+[+] Collection `BytesThing`
+[+] Collection `Level`
+[+] Collection `Game`
+[+] Collection `Room`
+[+] Collection `Desk`
+[+] Collection `Post`
+[+] Collection `Tag`
+🚀  Your database indexes are now in sync with your Prisma schema. Done in 182ms
+Running generate... (Use --skip-generate to skip the generators)
+[2K[1A[2K[GRunning generate... - Prisma Client
+[2K[1A[2K[G✔ Generated Prisma Client (v6.19.3) to ./node_modules/.pnpm/@prisma+client@6.19
+.3_prisma@6.19.3/node_modules/@prisma/client in 79ms
+=== run
+=== an ObjectId key to a String id
+  connect {"id":1,"ownerId":"0123456789abcdef01234567"}
+  connect to an id that is no ObjectId FAILS P2023 Inconsistent column data: Malformed ObjectID: provided hex string representation must be exactly 12 bytes, instead got: "not hexadecimal", length 15 for the field 'ownerId'.
+  TextOwner [{"_id":"0123456789abcdef01234567"},{"_id":"not hexadecimal"}]
+  TextThing [{"_id":1,"ownerId":{"$oid":"0123456789abcdef01234567"}}]
+  thing include owner [{"id":1,"ownerId":"0123456789abcdef01234567","owner":{"id":"0123456789abcdef01234567"}}]
+  one owner include things [{"id":"0123456789abcdef01234567","things":[{"id":1,"ownerId":"0123456789abcdef01234567"}]}]
+  all owners include things FAILS P2023 Inconsistent column data: Malformed ObjectID: provided hex string representation must be exactly 12 bytes, instead got: "not hexadecimal", length 15.
+=== a Bytes @db.ObjectId key to a Bytes id
+  connect {"id":1,"ownerId":{"0":1,"1":35,"2":69,"3":103,"4":137,"5":171,"6":205,"7":239,"8":1,"9":35,"10":69,"11":103}}
+  BytesOwner [{"_id":{"$binary":{"base64":"ASNFZ4mrze8BI0Vn","subType":"00"}}}]
+  BytesThing [{"_id":1,"ownerId":{"$oid":"0123456789abcdef01234567"}}]
+  thing include owner [{"id":1,"ownerId":{"0":1,"1":35,"2":69,"3":103,"4":137,"5":171,"6":205,"7":239,"8":1,"9":35,"10":69,"11":103},"owner":{"id":{"0":1,"1":35,"2":69,"3":103,"4":137,"5":171,"6":205,"7":239,"8":1,"9":35,"10":69,"11":103}}}]
+  owner include things [{"id":{"0":1,"1":35,"2":69,"3":103,"4":137,"5":171,"6":205,"7":239,"8":1,"9":35,"10":69,"11":103},"things":[{"id":1,"ownerId":{"0":1,"1":35,"2":69,"3":103,"4":137,"5":171,"6":205,"7":239,"8":1,"9":35,"10":69,"11":103}}]}]
+=== a to-one relation whose other side is @ignore
+  connect FAILS  Unknown argument `room`. Available options are marked with ?.
+  write the key {"id":2,"roomId":1}
+  Desk [{"_id":2,"roomId":1}]
+  include FAILS  Unknown field `room` for include statement on model `Desk`. Available options are marked with ?.
+=== a text key that is no ObjectId, among others
+  write the key {"id":2,"levelId":"nonsense"}
+  Game [{"_id":1,"levelId":"6b2d51cce29ab3e7ebdd2801"},{"_id":2,"levelId":"nonsense"},{"_id":3}]
+  include of the list FAILS P2023 Inconsistent column data: Malformed ObjectID: invalid character 'n' was found at index 0 in the provided hex string: "nonsense".
+  include of the good one [{"id":1,"levelId":"6b2d51cce29ab3e7ebdd2801","level":{"id":"6b2d51cce29ab3e7ebdd2801","name":"one"}}]
+  level include games [{"id":"6b2d51cce29ab3e7ebdd2801","name":"one","games":[{"id":1,"levelId":"6b2d51cce29ab3e7ebdd2801"}]}]
+=== a mapped id list whose other side is @ignore
+  connect FAILS  Unknown argument `tags`. Available options are marked with ?.
+  write the list {"id":2,"tagIDs":[7]}
+  Post [{"_id":2,"tag_ids":[7]}]
+  include FAILS  Unknown field `tags` for include statement on model `Post`. Available options are marked with ?.
+  read the list [{"id":2,"tagIDs":[7]}]

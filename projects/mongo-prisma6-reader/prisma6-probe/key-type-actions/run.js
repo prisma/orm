@@ -24,7 +24,22 @@ const firstPass = [
   },
 ];
 const secondPass = [
-  { $set: { tag_ids: without('$tag_ids', '$tag_ids_copied') } },
+  {
+    $set: {
+      tagIDs: {
+        $filter: {
+          input: missing('$tagIDs'),
+          cond: {
+            $or: [
+              { $in: ['$$this', '$tag_ids'] },
+              { $not: { $in: ['$$this', missing('$tag_ids_copied')] } },
+            ],
+          },
+        },
+      },
+      tag_ids: without('$tag_ids', '$tag_ids_copied'),
+    },
+  },
   { $set: { tagIDs: { $concatArrays: [missing('$tagIDs'), without('$tag_ids', '$tagIDs')] } } },
   { $unset: ['tag_ids', 'tag_ids_copied'] },
 ];
@@ -84,12 +99,12 @@ const secondPass = [
   console.log('after the first pass');
   await show('Post');
   await attempt('  old client includes', () => p.post.findMany({ include: { tags: true } }));
-  await p.post.update({ where: { id: 1 }, data: { tagIDs: { push: 5 } } });
+  await p.post.update({ where: { id: 1 }, data: { tagIDs: { set: [3, 5] } } });
   await p.post.create({ data: { id: 2, tagIDs: [6] } });
   const u = new UnmappedClient();
   await u.post.update({ where: { id: 1 }, data: { tags: { disconnect: [{ id: 3 }] } } });
   console.log(
-    'after the old client pushed 5 and created a post, and the new client disconnected 3',
+    'after the old client replaced 1 with 5 in the field and created a post, and the new client disconnected 3',
   );
   await show('Post');
   await db.collection('Post').updateMany({ tag_ids: { $type: 'array' } }, secondPass);

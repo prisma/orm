@@ -68,7 +68,7 @@ describe('the relations of a Prisma 6 schema whose two fields never match', () =
     ]);
   });
 
-  it('are named on one side when the other relation field is ignored', async () => {
+  it('give no warning when the other side is ignored, because the Prisma 6 client then lacks both', async () => {
     const warnings: ContractSourceDiagnostic[] = [];
     const result = await loadPrisma6SchemaText(
       `datasource db {
@@ -88,10 +88,10 @@ model Game {
 `,
       (warning) => warnings.push(warning),
     );
-    expect(result.ok).toBe(true);
-    expect(warnings[0]?.message.split('\n').slice(1)).toEqual([
-      '  Game.level (Level): Game.levelId is string, Level.id is objectId',
-      '    Game.level: db.orm.Level.where({ id: game.levelId }).first(), after a check that game.levelId is not null',
+    if (!result.ok) throw new Error(JSON.stringify(result.failure.diagnostics));
+    expect(result.value.domain.namespaces['unbound']?.models['Game']?.relations).toEqual({});
+    expect(warnings.map(({ code }) => code)).toEqual([
+      'PSL.PRISMA6_MONGO_REFERENTIAL_ACTIONS_NOT_APPLIED',
     ]);
   });
 
@@ -120,13 +120,13 @@ model Level {
 
 model Game {
   id      Int    @id @map("_id")
-  levelId String
-  level   Level  @relation(fields: [levelId], references: [id])
+  levelId String?
+  level   Level? @relation(fields: [levelId], references: [id])
 }
 `),
     ).toEqual([
       '  Game.level (Level) and Level.games (Game) and Level.more (Game): Game.levelId is string, Level.id is objectId',
-      '    Game.level: db.orm.Level.where({ id: game.levelId }).first()',
+      '    Game.level: db.orm.Level.where({ id: game.levelId }).first(), after a check that game.levelId is not null',
       '    Level.games: db.orm.Game.where({ levelId: level.id }).all()',
       '    Level.more: db.orm.Game.where({ levelId: level.id }).all()',
     ]);

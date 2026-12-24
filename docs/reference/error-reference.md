@@ -1135,7 +1135,9 @@ A `map:` that Prisma 6 refuses: an empty string, or a name longer than 127 bytes
 
 The list of ids of a many-to-many relation has `@map`, as in `tagIDs String[] @map("tag_ids")` with `tags Tag[] @relation(fields: [tagIDs], references: [id])`. Prisma 6 then uses two keys: `connect`, `disconnect` and `include` use `tagIDs`, and reading or writing the field `tagIDs` itself uses `tag_ids`. One document can hold both, so no contract describes the relation.
 
-Remove `@map`. The Prisma 6 client then uses `tagIDs` for both, and no longer sees the ids under `tag_ids`. So copy those over, in two passes.
+When the relation field on the other model is marked `@ignore`, the Prisma 6 client has neither side of the relation, the ids are only ever under `tag_ids`, and the list is accepted.
+
+Otherwise, remove `@map`. The Prisma 6 client then uses `tagIDs` for both, and no longer sees the ids under `tag_ids`. So copy those over, in two passes.
 
 **First pass.** Before you deploy the change, run this in `mongosh`. It adds the ids to `tagIDs` and notes in `tag_ids_copied` which ones it copied. The old application goes on using `tag_ids`. Its relation shows the added links at once, because it already reads them from `tagIDs`:
 
@@ -1148,17 +1150,20 @@ db.Post.updateMany({ tag_ids: { $type: 'array' } }, [
 ]);
 ```
 
-**Second pass.** Deploy the change. As soon as the last instance of the old application has stopped, run this. It adds only the ids the old application wrote since the first pass, so a link the new application removed does not come back, and then removes both helper fields:
+**Second pass.** Deploy the change. As soon as the last instance of the old application has stopped, run this. It applies only what the old application changed under `tag_ids` since the first pass: it adds the ids that are new there, and takes out those that are gone. So a link the new application removed does not come back. It then removes both helper fields:
 
 ```js
 db.Post.updateMany({ tag_ids: { $type: 'array' } }, [
-  { $set: { tag_ids: { $filter: { input: '$tag_ids', cond: { $not: { $in: ['$$this', { $ifNull: ['$tag_ids_copied', []] }] } } } } } },
-  { $set: { tagIDs: { $concatArrays: [{ $ifNull: ['$tagIDs', []] }, { $filter: { input: '$tag_ids', cond: { $not: { $in: ['$$this', { $ifNull: ['$tagIDs', []] }] } } } }] } } },
+  { $set: {
+    tagIDs: { $filter: { input: { $ifNull: ['$tagIDs', []] }, cond: { $or: [{ $in: ['$$this', '$tag_ids'] }, { $not: { $in: ['$$this', { $ifNull: ['$tag_ids_copied', []] }] } }] } } },
+    tag_ids: { $filter: { input: '$tag_ids', cond: { $not: { $in: ['$$this', { $ifNull: ['$tag_ids_copied', []] }] } } } },
+  } },
+  { $set: { tagIDs: { $concatArrays: ['$tagIDs', { $filter: { input: '$tag_ids', cond: { $not: { $in: ['$$this', '$tagIDs'] } } } }] } } },
   { $unset: ['tag_ids', 'tag_ids_copied'] },
 ]);
 ```
 
-Run each pass once. Until the second one, ids that the old application adds under `tag_ids` are missing from the relation. Added ids come after those already in `tagIDs`, so the order can change. The passes don't touch the list on the other model, so a query from there still misses the ids that were only under `tag_ids`. If the two lists disagree on purpose, decide for each document which ids are right.
+Run each pass once. Until the second one, the relation does not show what the old application changes under `tag_ids`. Added ids come after those already in `tagIDs`, so the order can change. The passes don't touch the list on the other model, so a query from there still misses the ids that were only under `tag_ids`. If the two lists disagree on purpose, decide for each document which ids are right.
 
 Reported by the Prisma 6 MongoDB contract source (`prisma6Schema`) during `contract emit`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
 
@@ -1218,7 +1223,7 @@ The Prisma 6 client converts the key to the type of the id, so the relation work
 
 For each relation, the message gives the types and the two queries that replace the include. They load the related documents of one document. For a list of documents, don't send one query for each. Collect the keys and load all related documents with one `in` query, as the `prisma-8` skill shows in `references/queries-mongo.md`. For an optional key, leave out `null`.
 
-The first query fails when the key is not the text of an ObjectId. A `Bytes` key works in Prisma 6 too; Prisma 8 reads such a key as bytes and the id as hexadecimal text, so the queries convert between the two.
+A query fails when a key in it is not the text of an ObjectId, and so does an `in` query with one such key among others. An include in Prisma 6 fails in the same way. The warning leaves out a relation whose other side is marked `@ignore`, because the Prisma 6 client has neither side of it. A `Bytes` key works in Prisma 6 too; Prisma 8 reads such a key as bytes and the id as hexadecimal text, so the queries convert between the two.
 
 Do not convert the stored keys while Prisma 6 still writes them: its lookups would miss some documents until every value is converted. Once Prisma 6 is gone, give the key the type of the id, convert the stored values, and declare the relation in the Prisma 8 schema.
 

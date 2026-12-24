@@ -1723,7 +1723,7 @@ function readRelationFields(
       const mapped = localNames.find(
         (name) => symbol.fields[name]?.list && build.storedNames.get(name) !== name,
       );
-      if (mapped !== undefined) {
+      if (mapped !== undefined && !isOtherSideIgnored(field, symbol.name, target)) {
         diagnostics.push(
           prisma6Diagnostic(
             'PSL.PRISMA6_MONGO_MAPPED_ID_LIST_UNSUPPORTED',
@@ -1797,6 +1797,16 @@ function relationNameOf(field: FieldSymbol | undefined): string | undefined {
   return relation === undefined ? undefined : stringArgument(relation);
 }
 
+/** Whether the relation field on the other model is marked `@ignore`, so that the Prisma 6 client has neither side and writes the ids only through the list field itself. */
+function isOtherSideIgnored(field: FieldSymbol, owner: string, target: ModelBuild): boolean {
+  return Object.values(target.located.symbol.fields).some(
+    (candidate) =>
+      candidate.typeName === owner &&
+      candidate.attributes.some(({ name }) => name === 'ignore') &&
+      relationNameOf(candidate) === relationNameOf(field),
+  );
+}
+
 /** The relation field over a list of ids on `model` that `field`, a list without keys, is the other side of. */
 function idListOpposite(field: FieldSymbol, owner: string, model: ModelBuild): string | undefined {
   return model.relationFields.find(
@@ -1828,7 +1838,7 @@ function isIdListJoin(
 }
 
 /**
- * Takes out of `builds` each to-one relation, and the relation back, whose fields MongoDB can never match, and returns them. The Prisma 6 client converts the key to the type of the id, so they work there.
+ * Takes out of `builds` each to-one relation, and the relation back, whose fields MongoDB can never match, and returns those the Prisma 6 client has. It has neither side of a relation when one is marked `@ignore`. The Prisma 6 client converts the key to the type of the id, so they work there.
  */
 function leaveOutRelationsThatNeverMatch(
   builds: ReadonlyMap<string, ModelBuild>,
@@ -1869,6 +1879,7 @@ function leaveOutRelationsThatNeverMatch(
       });
       build.relations.delete(fieldName);
       for (const [backField] of backs) target.relations.delete(backField);
+      if (backs.length === 0) continue;
       leftOut.push({
         model: modelName,
         field: fieldName,

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { MongoFieldFilter } from '@internal/mongo-query-ast/execution';
 import { timeouts } from '@repo/test-utils';
 import { BSON } from 'mongodb';
 import { join } from 'pathe';
@@ -133,6 +134,10 @@ describe('relations over the id lists the Prisma 6 client stored', () => {
           { id: 1, levelId: game.levelId },
         ]);
         await expect(db.Level.where({ id: 'not an ObjectId' }).first()).rejects.toThrow();
+        const levelsOf = (keys: readonly string[]) =>
+          db.Level.where(MongoFieldFilter.in('id', keys)).all().toArray();
+        expect(await levelsOf([game.levelId])).toEqual([level]);
+        await expect(levelsOf([game.levelId, 'not an ObjectId'])).rejects.toThrow();
 
         const part = await db.Part.where({ id: 1 }).first();
         if (part === null) throw new Error('no part');

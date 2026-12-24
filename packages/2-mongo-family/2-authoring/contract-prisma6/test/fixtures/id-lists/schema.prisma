@@ -33,6 +33,6 @@ model Shop {
 
 model Item {
   id      String @id @map("_id")
-  shopIDs Int[]
+  shopIDs Int[]  @map("shop_ids")
   shops   Shop[] @relation(fields: [shopIDs], references: [id])
 }

@@ -1086,6 +1086,7 @@ function inheritedJoinedField(
 /** Why a list relation field cannot state its keys as it does, or undefined when it states none or names a list of ids. */
 function listRelationProblem(
   model: ModelSymbol,
+  target: ModelSymbol,
   fieldName: string,
   relation: RelationFieldOutput | undefined,
 ): string | undefined {
@@ -1094,8 +1095,12 @@ function listRelationProblem(
   if (relation.fields === undefined || relation.references === undefined) {
     return `${label} has only one of fields and references. Write both when "${model.name}" has a list of the related documents' ids, or neither when the other model has the key.`;
   }
-  return relation.fields.some((name) => model.fields[name]?.list)
-    ? undefined
+  if (relation.fields.some((name) => model.fields[name]?.list)) return undefined;
+  const isId = (field: FieldSymbol | undefined) =>
+    field?.attributes.some(({ name }) => name === 'id') === true;
+  const single = relation.fields.map((name) => model.fields[name]).find((field) => !isId(field));
+  return single !== undefined && relation.references.some((name) => isId(target.fields[name]))
+    ? `${label} needs a list of ids, but "${model.name}.${single.name}" holds one value. Write "${single.name} ${single.typeName}[]", or make "${fieldName}" a single field.`
     : `${label} names no list in fields. A list relation has fields and references only when its field is a list of ids, such as fields: [tagIDs]. When the other model has the key, remove them: Prisma 8 takes them from the relation field there.`;
 }
 
@@ -1355,8 +1360,16 @@ export function interpretPslDocumentToMongoContract(
           continue;
         }
 
+        if (field.list && relationNode !== undefined && relation === undefined) {
+          invalidFkPairings.push({
+            pairKey: fkRelationPairKey(pslModel.name, target.name),
+            ...ifDefined('relationName', writtenRelationName(field)),
+          });
+          continue;
+        }
+
         const listProblem = field.list
-          ? listRelationProblem(pslModel, field.name, relation)
+          ? listRelationProblem(pslModel, target, field.name, relation)
           : undefined;
         if (listProblem !== undefined) {
           diagnostics.push({
