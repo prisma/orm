@@ -180,7 +180,7 @@ await db.orm.users.where({ email: 'alice@example.com' }).upsert({
 });
 ```
 
-**The id of a new document.** `create`, `createAll`, `createAndCount` and the `create` half of `upsert` may leave out the field stored as `_id` when it is an `ObjectId`, which MongoDB fills, or when the schema generates it (`@onCreate(now())`). An id of any other type, such as `id String @id @map("_id")`, must be given: without it the call does not compile, and throws `ORM.FIELD_REQUIRED`. In an upsert whose filter is an equality on the id, `where({ id })`, the new document gets that id:
+**The id of a new document.** `create`, `createAll`, `createAndCount` and the `create` half of `upsert` may leave out the field stored as `_id` when it is an `ObjectId`, which MongoDB fills, or when the schema generates it (`@onCreate(now())`). `now()` gives every document of one `createAll` or `createAndCount` the same id, and MongoDB refuses the second as a duplicate, so give the ids there. An id of any other type, such as `id String @id @map("_id")`, must be given: without it the call does not compile, and throws `ORM.FIELD_REQUIRED`. In an upsert whose filter is an equality on the id, `where({ id })`, the new document gets that id:
 
 ```typescript
 // `id String @id @map("_id")`: name the id in the filter and in `create`.

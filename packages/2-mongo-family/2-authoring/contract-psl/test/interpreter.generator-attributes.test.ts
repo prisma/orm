@@ -60,6 +60,18 @@ describe('Mongo PSL @onCreate and @onUpdate', () => {
     ]);
   });
 
+  it('build a document id, recorded by its stored name', () => {
+    const result = interpret(`model Reading {
+  id    DateTime @id @map("_id") @onCreate(now())
+  value String
+}`);
+    if (!result.ok) throw new Error(JSON.stringify(result.failure.diagnostics));
+
+    expect(result.value.execution?.mutations.defaults).toEqual([
+      { ref: { namespace: 'unbound', entry: 'Reading', field: '_id' }, onCreate: timestampNow },
+    ]);
+  });
+
   it('build an optional field', () => {
     const result = interpret(`model Post {
   id     ObjectId  @id @map("_id")
