@@ -1,0 +1,28 @@
+=== run
+delete U with OptNoActionDelete: FAILS P2014; left: [{"k":"6b2d2756caa322dfafa11529"}]
+delete U with OptNoActionBoth: FAILS P2014; left: [{"k":"6b2d2756caa322dfafa1152a"}]
+delete U with ReqNoActionBoth: FAILS P2014; left: [{"k":"6b2d2756caa322dfafa1152b"}]
+delete U with OneReqNoAction: FAILS P2014; left: [{"k":"6b2d2756caa322dfafa1152c"}]
+delete U with OneOptNoAction: FAILS P2014; left: [{"k":"6b2d2756caa322dfafa1152d"}]
+delete U with IgnFieldCascade: succeeds; left: []
+delete U with IgnFieldOptDefault: succeeds; left: [{"k":null}]
+delete U with IgnModelCascade: succeeds; left: []
+delete U with IgnModelOptDefault: succeeds; left: [{"k":null}]
+deleteMany U with OptNoActionDelete: FAILS P2014; left: [{"k":"6b2d2756caa322dfafa11532"}]
+deleteMany U with OptNoActionBoth: FAILS P2014; left: [{"k":"6b2d2756caa322dfafa11533"}]
+deleteMany U with ReqNoActionBoth: FAILS P2014; left: [{"k":"6b2d2756caa322dfafa11534"}]
+deleteMany U with OneReqNoAction: FAILS P2014; left: [{"k":"6b2d2756caa322dfafa11535"}]
+deleteMany U with OneOptNoAction: FAILS P2014; left: [{"k":"6b2d2756caa322dfafa11536"}]
+deleteMany U with IgnFieldCascade: succeeds; left: []
+deleteMany U with IgnFieldOptDefault: succeeds; left: [{"k":null}]
+deleteMany U with IgnModelCascade: succeeds; left: []
+deleteMany U with IgnModelOptDefault: succeeds; left: [{"k":null}]
+change U.nick with OptUpdNoAction: FAILS P2014; left: [{"k":"n19"}]
+change U.code with ReqUpdNoAction: FAILS P2014; left: [{"k":"c20"}]
+delete the parent of SelfNoAction: FAILS P2014; left: [{},{"k":"6b2d2757caa322dfafa1153d"}]
+delete the parent of SelfRestrict: FAILS P2014; left: [{},{"k":"6b2d2757caa322dfafa1153e"}]
+delete Pair with MixedKey: FAILS P2014; left: [{"a":"MixedKey","b":"b"}]
+delete Pair with AllOptKey: succeeds; left: [{"a":null,"b":null}]
+delete Top with a Cascade, a SetNull and blocked by TopRestrict: FAILS P2014; left: Top 1, TopCascade 1, TopSetNull 1, TopRestrict 1, DeepRestrict 0
+delete Top with a Cascade, a SetNull and blocked by DeepRestrict: FAILS P2014; left: Top 1, TopCascade 1, TopSetNull 1, TopRestrict 0, DeepRestrict 1
+delete Top with a Cascade, a SetNull and blocked by nothing: succeeds; left: Top 0, TopCascade 0, TopSetNull 1 (key null), TopRestrict 0, DeepRestrict 0
