@@ -420,8 +420,7 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
         const [withValue, withoutField] = [uniqueId(), uniqueId()];
         const values = { rating: 4, labels: ['given'] };
         const upsertWhereNull = (id: string, given: Partial<typeof values>) =>
-          orm.docs
-            .where({ key: id })
+          orm.Doc.where({ key: id })
             .where(MongoFieldFilter.eq(field, null))
             .upsert({ create: { ...create, ...given, id, key: id }, update });
         await upsertWhereNull(withValue, values);
