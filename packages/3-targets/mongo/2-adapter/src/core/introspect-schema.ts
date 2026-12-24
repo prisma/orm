@@ -9,7 +9,7 @@ import {
 import type { CollationOptions } from '@internal/mongo-value/mongodb-types';
 import { isReservedCollectionName } from '@internal/target-mongo/prisma-collections';
 import { blindCast } from '@internal/utils/casts';
-import type { Db, Document } from 'mongodb';
+import { type Db, type Document, MongoServerError } from 'mongodb';
 
 function parseIndexKeys(keySpec: Record<string, unknown>): MongoIndexKey[] {
   const keys: MongoIndexKey[] = [];
@@ -31,21 +31,39 @@ export function isDefaultIdIndex(doc: Document): boolean {
   return entries.length === 1 && entries[0]?.[0] === '_id' && entries[0]?.[1] === 1;
 }
 
+const UNKNOWN_FIELD = 40415;
+
 /**
- * The indexes of a collection, each with whether MongoDB is still building it. A replica set or a sharded cluster answers `includeBuildUUIDs` with `{ buildUUID, spec }` for an unfinished index, or, on some versions for a time-series collection, leaves the index out. The plain list is read first, so an index whose build ends between the two reads is not taken for an unfinished one. MongoDB does not document the option, and a standalone server ignores it: see ADR 188, "An index that is still being built".
+ * The indexes of a collection, each with whether MongoDB is still building it. A replica set or a sharded cluster answers `includeBuildUUIDs` with `{ buildUUID, spec }` for an unfinished index, or, on some versions for a time-series collection, leaves the index out. The plain list is read first, so an index whose build ends between the two reads is not taken for an unfinished one. MongoDB does not document the option, so a server that no longer knows it is treated as a standalone one, which ignores it: every listed index counts as finished. See ADR 188, "An index that is still being built".
  */
 async function listIndexesWithBuilds(
   db: Db,
   collection: string,
 ): Promise<readonly { readonly spec: Document; readonly building: boolean }[]> {
   const listed = await db.collection(collection).listIndexes().toArray();
-  const marked = await db
-    .runCursorCommand({ listIndexes: collection, cursor: {}, includeBuildUUIDs: true })
-    .toArray();
-  const finished = new Set(
-    marked.filter((doc) => doc['buildUUID'] === undefined).map((doc) => doc['name']),
-  );
-  return listed.map((spec) => ({ spec, building: !finished.has(spec['name']) }));
+  const finished = await finishedIndexNames(db, collection);
+  return listed.map((spec) => ({
+    spec,
+    building: finished !== undefined && !finished.has(spec['name']),
+  }));
+}
+
+/** The names of the indexes whose build has ended, or `undefined` when the server does not know the option that tells them apart. */
+async function finishedIndexNames(
+  db: Db,
+  collection: string,
+): Promise<ReadonlySet<unknown> | undefined> {
+  try {
+    const marked = await db
+      .runCursorCommand({ listIndexes: collection, cursor: {}, includeBuildUUIDs: true })
+      .toArray();
+    return new Set(
+      marked.filter((doc) => doc['buildUUID'] === undefined).map((doc) => doc['name']),
+    );
+  } catch (error) {
+    if (error instanceof MongoServerError && error.code === UNKNOWN_FIELD) return undefined;
+    throw error;
+  }
 }
 
 function parseIndex(doc: Document, building: boolean): MongoSchemaIndex {

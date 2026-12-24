@@ -12,7 +12,7 @@ But the operation isn't just "create this index." Three things must happen:
 2. **Execute**: create the index
 3. **After** mutating: verify the unique index now exists (to confirm success)
 
-These three concerns — precheck, execute, postcheck — must be captured as data that can be persisted to a JSON file (`ops.json`), loaded later by a generic runner, and executed without the runner knowing anything about indexes specifically.
+These three concerns — precheck, execute, postcheck — must be captured as data that can be persisted to a JSON file (`ops.json`), loaded later by a generic runner, and executed without the runner knowing anything about indexes specifically, with [one exception](#an-index-that-is-still-being-built).
 
 Here is what the operation looks like:
 
@@ -53,7 +53,7 @@ const op: MongoMigrationPlanOperation = {
 };
 ```
 
-Every piece — `CreateIndexCommand`, `ListIndexesCommand`, `MongoFieldFilter`, `MongoAndExpr` — is a frozen AST node with plain-property fields. The runner doesn't need to know this is an index operation. It runs the same three-phase loop for every operation: evaluate prechecks, dispatch execute commands, evaluate postchecks.
+Every piece — `CreateIndexCommand`, `ListIndexesCommand`, `MongoFieldFilter`, `MongoAndExpr` — is a frozen AST node with plain-property fields. The runner runs the same three-phase loop for every operation, whatever its commands do: evaluate prechecks, dispatch execute commands, evaluate postchecks. There is one exception: before it skips an operation that already ran, it sends its `createIndex` steps again, as [An index that is still being built](#an-index-that-is-still-being-built) describes.
 
 ## Decision
 
@@ -134,22 +134,53 @@ It passes when nothing matches. When a document matches, the runner counts them 
 
 `createCollection` has a precheck that the collection does not exist and a postcheck that it exists with the options the call sets: the whole validator, so one that adds a predicate to the `$jsonSchema` is not taken as created, validation level and action, cap, size and maximum, and the fields the call gives of its time-series spec, collation, clustered index and change stream images, since MongoDB completes those with defaults. The entry's `type` must be `collection`, or `timeseries` for a time-series create, so a view of that name is not taken as created. An option the call does not set, or sets to a default MongoDB does not report (`capped: false`, the `simple` collation, change stream images turned off, an empty validator), must be absent, and so must the options a create never sets, such as `viewOn` and `expireAfterSeconds`. Values MongoDB rewrites are compared as it reports them: a `max` of zero or less as its own limit, and a fractional `size` as the whole number. That rule lives in the MongoDB family (`reported-collection-options.ts`), and the schema verifier reads the contract's options through it too. When the precheck stops a create, the failure says to drop the collection if it holds nothing to keep, or to give it the create's options so the creation is skipped. The runner reads the postcheck first, so a re-run after a later operation stops skips the creation it made, while a collection made another way, such as one with no validator, still stops at the precheck instead of being taken as created. The postcheck compares the collection's current options, not a record that the create ran, so a migration that changes those options after creating the collection cannot skip the create on a re-run. Planned migrations never do this; a hand-written `migration.ts` should give the final options in the `createCollection` call.
 
+Each operation of a migration is self-contained: its precheck, execute and postcheck are about that operation only. The document check belongs to the operation that adds or changes the validator, and no other operation carries it. It runs after the plan's rewrites, so it checks the documents those rewrites produced. A migration that stops at it leaves its earlier operations applied, as any MongoDB migration that stops part way does: an index drop stays dropped, and documents a rewrite changed stay changed, so they may fail their updates under the validator still in place until the migration finishes. Their postchecks let a re-run skip them, and the re-run finishes the migration once the documents fit. To apply a validator over documents that do not fit, under `db migrate`, set `checkDocuments: false` on its validator change in `migration.ts`.
+
 ### An index that is still being built
 
-Say a run of `db migrate` creates a unique index on a large collection and is killed during the build. MongoDB goes on building without it. `listIndexes` lists an index from the start of its build, so the postcheck of `createIndex` already holds. If the next run skipped the operation, it would sign the database, or go on to drop the index the new one replaces. The build can still fail on repeated values, and MongoDB then removes the index.
+Say a run of `db migrate` creates a unique index on a large collection and is killed during the build. MongoDB goes on building without it. The build can still fail on repeated values, and MongoDB then removes the index. But `listIndexes` lists an index from the start of its build, so the postcheck of `createIndex` already holds. If the next run skipped the operation, it would sign the database for an index that may never exist. In a hand-written migration that creates the new index first, it would also go on to drop the index the new one replaces.
 
-So when the postchecks of an operation already hold, the runner sends the `createIndex` steps of that operation again, and no other step of it. The same `createIndexes` waits for a running build. If the build fails, the server tries it once more for the caller that waits, and then reports the failure, which stops the run as it would stop a first run. For a finished index the command changes nothing. The operation then counts as run before. The checks in `ops.json` are unchanged, so this also holds for migrations written earlier.
+So the runner treats `createIndex` steps as an exception to its generic loop. It evaluates an operation's postchecks before its prechecks, to see whether the operation already ran. When they hold, and one of them requires an index in the list of the collection, the runner sends the `createIndex` steps on that collection again before it skips the operation. It repeats no other step. A `createIndex` step is MongoDB's command `createIndexes`, and the server decides what it means:
 
-- **Why the runner does not look first whether a build is running.** A standalone server does not say so in `listIndexes`, and the commands that do say it, `$indexStats` and `$currentOp`, need rights a user who applies migrations may lack. `createIndexes` needs the `createIndex` right, which a user who creates indexes has.
+- **The index is finished.** The command changes nothing.
+- **The index is being built.** The command waits for that build and succeeds with it. If the build fails, the server makes one more attempt for the caller that waits, and then returns the error. That stops the run, as it would stop a first run.
+- **The server calls the listed index a different one.** It answers with error 85, `IndexOptionsConflict`, or 86, `IndexKeySpecsConflict`. Example: someone hid `email_1` with `hideIndex`. The postcheck does not look at `hidden`, so it holds, and MongoDB refuses the same command without `hidden`. The runner then skips the operation, and does not learn whether the index is finished. The same goes for an index with its own `prepareUnique` or `storageEngine` option, or whose collation sets a field the migration does not write, such as `numericOrdering`.
+
+An operation skipped this way does not count as executed, also when the run waited. The checks in `ops.json` are unchanged, so migrations written earlier are covered too.
+
+- **Why the runner does not look first whether a build is running.** On a standalone server, one that is not part of a replica set, `listIndexes` cannot say so. The aggregation stages that can, `$indexStats` and `$currentOp`, need rights that a user who applies migrations may lack.
 - **Why the run waits and does not stop with a message.** A first run waits just as long, and the user could only wait and run the command again. A waiting run can be killed too: the build goes on.
 - **A user without the `createIndex` right.** When somebody else builds the indexes, the user who applies migrations may not have this right. The runner used to skip the index without a command. Now MongoDB refuses the command with `not authorized`, and the run stops. We accept that, because without the command the runner cannot know that the build has ended, and it would sign on a guess. The built-in role `readWrite` includes the right.
-- **When the server calls the index different.** The postcheck accepts some indexes that MongoDB refuses to take for the same one, with error 85 or 86: a hidden index, one with `prepareUnique` or its own `storageEngine` options, or one whose collation sets a field the migration does not write. Someone made or changed such an index by hand. The runner then skips the operation, and does not learn whether the index is finished.
 
-Commands that read the whole schema need to know about an unfinished index as well: `db verify`, `db sign`, the check after a migration, and the planning of `db init` and `db update`. Introspection therefore reads the list twice: first the plain one, then one with `includeBuildUUIDs: true`. An index of the first list is marked `building` in the schema IR when the second reports it as unfinished, or does not have it. In that order, an index whose build ends between the two reads counts as finished. A schema check reports an index that is `building` as missing and says why, so `db sign` does not sign. The planner plans a `createIndex` for it, which waits as above, or a `dropIndex` when the contract does not have it, which ends the build.
+#### Commands that read the schema
 
-MongoDB's manual does not document `includeBuildUUIDs`, nor the similar `includeIndexBuildInfo`. We ran it on MongoDB 7.0.50, 8.0.40, 8.3.18 and 9.0.9 as a replica set, and through `mongos` on 8.0.40 and 9.0.9. It reported the unfinished index as such, for a user with only the `readWrite` role. A time-series collection is the exception: there 7.0.50, 8.0.40 and 8.3.18 leave the unfinished index out of the answer, and only 9.0.9 reports it. The plain list has it on all four, which is why introspection compares the two. Integration tests hold a build open, on an ordinary and on a time-series collection, and fail if a replica set does neither. The driver sends the second list as a plain command, which it does not retry after a lost connection, unlike the first. So a failover during `db verify` can end it with an error, and we accept that. A standalone server ignores the option. There the schema check takes an unfinished index for a finished one, so during a build `db verify` passes, `db sign` signs, and `db update` plans nothing for that index and signs. `db migrate` still waits for every index its operations create.
+`db verify`, `db sign`, the check after a migration, `db schema`, and the planning of `db init` and `db update` read the whole schema and must recognise an unfinished index as well. Introspection reads the list of indexes twice, first plain, then with the option `includeBuildUUIDs: true`, and marks an index of the plain list as `building` in the schema IR in two cases:
 
-Each operation of a migration is self-contained: its precheck, execute and postcheck are about that operation only. The document check belongs to the operation that adds or changes the validator, and no other operation carries it. It runs after the plan's rewrites, so it checks the documents those rewrites produced. A migration that stops at it leaves its earlier operations applied, as any MongoDB migration that stops part way does: an index drop stays dropped, and documents a rewrite changed stay changed, so they may fail their updates under the validator still in place until the migration finishes. Their postchecks let a re-run skip them, and the re-run finishes the migration once the documents fit. To apply a validator over documents that do not fit, under `db migrate`, set `checkDocuments: false` on its validator change in `migration.ts`.
+- the second list reports it as unfinished;
+- the second list does not have it. Some servers leave an unfinished index of a time-series collection out, as the table below shows.
+
+An index whose build ends between the two reads is in the second list as finished, so it is not marked.
+
+What the commands do with an index that is `building`:
+
+- A schema check reports it as a mismatch and says why, so `db sign` does not sign. The advice printed below that is the general one for a schema that differs, such as running `db update`. The explanation says that nothing has to change.
+- `db init` and `db update` plan a `createIndex` for it when the contract has it. The index already satisfies the postcheck of that operation, so the runner sends the step again and waits, as above.
+- `db update` plans a `dropIndex` for it when the contract does not have it, which ends the build. `db init` refuses that, as it refuses every drop.
+
+MongoDB's manual documents neither `includeBuildUUIDs` nor the similar `includeIndexBuildInfo`. This is what an unfinished index looks like in the second list, on the versions we ran:
+
+| Server | Ordinary collection | Time-series collection |
+| --- | --- | --- |
+| Replica set 7.0.50, 8.0.40, 8.3.18 | reported as unfinished | left out |
+| Replica set 9.0.9 | reported as unfinished | reported as unfinished |
+| `mongos` 8.0.40, 9.0.9 | reported as unfinished | not tried |
+| Standalone 8.0.40, 8.3.18, 9.0.9 | listed like a finished one | not tried |
+
+On the replica sets a user with only the `readWrite` role got the same answers for an ordinary collection. Integration tests hold a build open, on an ordinary and on a time-series collection of a replica set. They fail if a server lists the unfinished index like a finished one.
+
+If a later server no longer knows the option, it should answer with error 40415, as the versions above do for an unknown field. Introspection then takes every listed index for a finished one, as on a standalone server. We prefer losing the mark to breaking every command that reads the schema. Any other error stops the command. The driver does not retry the second read after a lost connection, although it retries the first, so a failover during `db verify` can end it with an error. We accept that too.
+
+**On a standalone server these commands do not recognise an unfinished index.** During a build `db verify` passes, `db sign` signs, and `db update` plans nothing for that index and signs. We accept this because no command open to such a user tells the two apart without creating anything, and because MongoDB's manual says to [always use a replica set in production](https://www.mongodb.com/docs/manual/tutorial/convert-standalone-to-replica-set/). `db migrate` still waits there for every index its operations create.
 
 ### DML operations and unified check shape
 
@@ -300,7 +331,7 @@ An earlier design had each migration operation as its own class (`CreateIndexOp`
 
 - **The commands already carry the semantics.** A `CreateIndexCommand` fully describes what to do. Wrapping it in a `CreateIndexOp` duplicates the structure.
 - **Checks become inspectable data.** In the behavioral design, pre/postchecks were runtime logic inside the visitor — invisible in the plan file and untestable in isolation. The data-driven design makes them part of the serialized plan.
-- **The runner stays generic.** It runs the same three-phase loop for every operation. No visitor, no per-operation dispatch.
+- **The runner stays generic.** It runs the same three-phase loop for every operation. No visitor, no per-operation dispatch. The one exception is described under [An index that is still being built](#an-index-that-is-still-being-built).
 - **Adding a new DDL command is cheap.** One new class and one new case in the command executor — not a new operation class, visitor method, union member, and deserializer branch.
 
 ### Purpose-built check vocabulary

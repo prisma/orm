@@ -317,7 +317,7 @@ describe.each([
             {
               path: ['posts', 'index:slug_unique'],
               explanation: {
-                text: 'MongoDB is still building this index, and the build can still fail. Check again when it has ended.',
+                text: 'MongoDB is still building this index, and the build can still fail. Nothing has to change: run the command again when the build has ended.',
                 cause: 'differs',
               },
             },

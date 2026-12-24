@@ -1,6 +1,7 @@
 import { asNamespaceId, type ContractSignatureRecord } from '@internal/contract/types';
 import { errorDatabasePoliciesCorrupt } from '@internal/errors/execution';
 import {
+  contractToMongoSchemaIR,
   fieldRewriteOf,
   prismaCollectionsMissingFailure,
   signatureSwapFailure,
@@ -563,13 +564,39 @@ function renameTargetExistsRefusal(
   );
 }
 
+/** The name of the index on `_id` that MongoDB gives every collection. */
+const ID_INDEX_NAME = '_id_';
+
+/** The failure when a createIndex creates the index on only `_id`, which MongoDB makes itself. */
+function idIndexRefusal(
+  op: MongoMigrationPlanOperation,
+  create: CreateIndexCommand,
+  migration: MigrationOfOperation,
+): MongoMigrationRunnerResult {
+  const removed = thenEmit('Remove this index from the contract source');
+  const wayOut = {
+    appMigration: `${removed}; then delete this migration and plan again.`,
+    extensionMigration: `${EXTENSION_MIGRATION_TEXT}.`,
+    contract: `${removed}; then run the command again.`,
+  }[sourceOf(migration)];
+  return runnerFailure(
+    'MIGRATION.PRECHECK_FAILED',
+    `Operation ${op.id} stopped: collection ${create.collection} already has this index, under the name ${ID_INDEX_NAME}`,
+    {
+      why: `MongoDB creates the index on _id itself, always under this name, and does not let anyone drop it. ${wayOut}`,
+      meta: { operationId: op.id, collection: create.collection, index: ID_INDEX_NAME },
+    },
+  );
+}
+
 /**
- * The failure when a createIndex's before-check finds the same index under another name: that name, and how to keep the index.
+ * The failure when a createIndex's before-check finds the same index under another name: that name, and how to keep the index. `inContract` says that the contract the run leads to has the index under that name, as when a later operation of the run renames it.
  */
 function indexUnderOtherNameRefusal(
   op: MongoMigrationPlanOperation,
   create: CreateIndexCommand,
   found: string,
+  inContract: boolean,
   before: Ran,
   migration: MigrationOfOperation,
 ): MongoMigrationRunnerResult {
@@ -581,15 +608,19 @@ function indexUnderOtherNameRefusal(
     extensionMigration: `${EXTENSION_MIGRATION_TEXT}.`,
     contract: `To keep ${found}, ${thenEmit(written)}; then run the command again.`,
   }[source];
-  const drop = rerunText(
-    `${source === 'extensionMigration' ? 'Drop' : 'Otherwise drop'} ${found}, then run the command again, which creates the index as ${name}`,
-    before,
-  );
+  const drop = (lead: string) =>
+    rerunText(
+      `${lead} ${found}, then run the command again, which creates the index as ${name}`,
+      before,
+    );
+  const wayOut = inContract
+    ? `The contract already gives the index the name ${found}, so leave the contract as it is. ${drop('Drop')}`
+    : `${keep} ${drop(source === 'extensionMigration' ? 'Drop' : 'Otherwise drop')}`;
   return runnerFailure(
     'MIGRATION.PRECHECK_FAILED',
     `Operation ${op.id} stopped: collection ${create.collection} already has this index, under the name ${found}`,
     {
-      why: `MongoDB cannot hold two indexes with the same keys and options, and cannot rename one. ${keep} ${drop}`,
+      why: `MongoDB cannot hold two indexes with the same keys and options, and cannot rename one. ${wayOut}`,
       meta: { operationId: op.id, collection: create.collection, index: found },
     },
   );
@@ -1619,6 +1650,16 @@ function isDuplicateKeyError(error: unknown): error is object {
   );
 }
 
+/** Whether an after-check of `operation` requires an index in the list of `collection`. */
+function checksListedIndex(operation: MongoMigrationPlanOperation, collection: string): boolean {
+  return operation.postcheck.some(
+    ({ source, expect }) =>
+      source instanceof ListIndexesCommand &&
+      source.collection === collection &&
+      expect === 'exists',
+  );
+}
+
 /** The server's refusal of an index because it holds one with that name or those keys that it calls different. */
 function isIndexConflictError(error: unknown): boolean {
   const code = typeof error === 'object' && error !== null ? Reflect.get(error, 'code') : undefined;
@@ -2323,6 +2364,7 @@ export class MongoMigrationRunner {
                 operation,
                 failing,
                 filterEvaluator,
+                options.destinationContract,
                 ran(operationIndex),
                 migration,
               )) ??
@@ -2466,7 +2508,7 @@ export class MongoMigrationRunner {
   }
 
   /**
-   * Repeats the `createIndex` steps, and no other, of an operation whose after-check already holds, because that check also holds for an index whose build has not ended. The same `createIndexes` waits for the build and reports its failure; for a finished index it changes nothing. See ADR 188, "An index that is still being built". A conflict means the server calls the listed index different though the check accepts it, such as a hidden one, so the operation is skipped.
+   * Repeats the `createIndex` steps, and no other, of an operation whose after-checks already hold, when one of those checks found an index in the list, because the list also has an index whose build has not ended. The same `createIndexes` waits for the build and reports its failure; for a finished index it changes nothing. See ADR 188, "An index that is still being built". A conflict means the server calls the listed index different though the check accepts it, such as a hidden one, so the operation is skipped.
    */
   private async waitForIndexBuilds(
     operation: MongoMigrationPlanOperation,
@@ -2474,6 +2516,7 @@ export class MongoMigrationRunner {
   ): Promise<MongoMigrationRunnerResult | undefined> {
     for (const { command } of operation.execute) {
       if (!(command instanceof CreateIndexCommand)) continue;
+      if (!checksListedIndex(operation, command.collection)) continue;
       try {
         const failed = await runStep(command);
         if (failed !== undefined) return failed;
@@ -2484,11 +2527,12 @@ export class MongoMigrationRunner {
     return undefined;
   }
 
-  /** {@link indexUnderOtherNameRefusal}, when `failed` is a createIndex's check that found the same index under another name. */
+  /** {@link indexUnderOtherNameRefusal} or {@link idIndexRefusal}, when `failed` is a createIndex's check that found the same index under another name. */
   private async sameIndexRefusal(
     operation: MongoMigrationPlanOperation,
     failed: MongoMigrationCheck,
     filterEvaluator: FilterEvaluator,
+    contract: MongoContract,
     before: Ran,
     migration: MigrationOfOperation,
   ): Promise<MongoMigrationRunnerResult | undefined> {
@@ -2513,7 +2557,12 @@ export class MongoMigrationRunner {
     ) {
       return undefined;
     }
-    return indexUnderOtherNameRefusal(operation, create, found, before, migration);
+    if (found === ID_INDEX_NAME) return idIndexRefusal(operation, create, migration);
+    const inContract =
+      contractToMongoSchemaIR(contract)
+        .collection(create.collection)
+        ?.indexes.some(({ name }) => name === found) ?? false;
+    return indexUnderOtherNameRefusal(operation, create, found, inContract, before, migration);
   }
 
   /**

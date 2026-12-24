@@ -125,7 +125,7 @@ export function diffMongoSchemas(
 }
 
 const UNFINISHED_BUILD: NodeMismatchExplanation = {
-  text: 'MongoDB is still building this index, and the build can still fail. Check again when it has ended.',
+  text: 'MongoDB is still building this index, and the build can still fail. Nothing has to change: run the command again when the build has ended.',
   cause: 'differs',
 };
 
@@ -153,7 +153,8 @@ function diffIndexes(
         {
           path: [collName, `index:${idx.name}`],
           expected: idx,
-          ...(building ? { explanation: UNFINISHED_BUILD } : ifDefined('actual', liveIdx)),
+          ...ifDefined('actual', liveIdx),
+          ...ifDefined('explanation', building ? UNFINISHED_BUILD : undefined),
         },
         'fail',
         failures,

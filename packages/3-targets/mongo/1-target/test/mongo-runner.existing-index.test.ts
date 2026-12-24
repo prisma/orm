@@ -1,13 +1,24 @@
+import type { MongoContract } from '@internal/mongo-contract';
+import {
+  ListCollectionsCommand,
+  ListIndexesCommand,
+  MongoFieldFilter,
+} from '@internal/mongo-query-ast/control';
 import { MongoServerError } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import { createIndex, dropIndex } from '../src/core/migrations/migration-factories';
 import {
+  ALL_POLICY,
   execute,
   executeFromMigrationDirectory,
   failureFields,
+  makeContract,
   makeHarness,
+  makePlan,
+  synthEdges,
 } from './mongo-runner-harness';
 
+const nameIs = (name: string) => MongoFieldFilter.eq('name', name);
 const createEmailIndex = createIndex('users', [{ field: 'email', direction: 1 }]);
 const mongoError = (code: number, codeName: string, errmsg = codeName) =>
   new MongoServerError({ ok: 0, code, codeName, errmsg });
@@ -32,6 +43,23 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
       ddl: harness.ddlCalls,
       executed: result.assertOk().operationsExecuted,
     }).toEqual({ ddl: ['ddl:createIndex:users'], executed: 0 });
+  });
+
+  it('sends no step again when no after-check reads the list of its indexes', async () => {
+    const harness = harnessWithIndex();
+    harness.inspectionExecutor.collections = [{ name: 'users' }];
+    const [indexListed] = createEmailIndex.postcheck;
+    if (indexListed === undefined) throw new Error('createIndex has no postcheck');
+
+    for (const postcheck of [
+      { ...indexListed, source: new ListCollectionsCommand(), filter: nameIs('users') },
+      { ...indexListed, source: new ListIndexesCommand('accounts') },
+      { ...indexListed, filter: nameIs('old'), expect: 'notExists' as const },
+    ]) {
+      (await execute(harness, [{ ...createEmailIndex, postcheck: [postcheck] }])).assertOk();
+    }
+
+    expect(harness.ddlCalls).toEqual([]);
   });
 
   it.each([
@@ -74,6 +102,68 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
     await expect(execute(harness, [createEmailIndex])).rejects.toBe(refused);
   });
 });
+
+describe('MongoMigrationRunner, a createIndex on only _id', () => {
+  const createIdIndex = createIndex('users', [{ field: '_id', direction: 1 }]);
+  const always =
+    'MongoDB creates the index on _id itself, always under this name, and does not let anyone drop it.';
+  const remove =
+    'Remove this index from the contract source; then run `prisma contract emit`; then';
+  const unchanged = 'The failed apply changed nothing.';
+
+  it.each([
+    {
+      source: 'an application migration',
+      directory: { dirName: '20261224T0000_id' },
+      why: `${always} ${remove} delete this migration and plan again. ${unchanged}`,
+    },
+    {
+      source: "an extension's migration",
+      directory: { dirName: '20261224T0000_id', spaceId: 'audit' },
+      why: `${always} This migration belongs to an extension, so only a new version of the extension can change its operations. ${unchanged}`,
+    },
+    {
+      source: 'db update',
+      directory: undefined,
+      why: `${always} ${remove} run the command again. ${unchanged}`,
+    },
+  ])('says that MongoDB makes that index itself, for $source', async ({ directory, why }) => {
+    const harness = makeHarness();
+    harness.inspectionExecutor.indexes = [{ name: '_id_', key: { _id: 1 } }];
+
+    const result = await execute(harness, [createIdIndex], undefined, undefined, directory);
+
+    expect(failureFields(result.assertNotOk())).toEqual({
+      code: 'MIGRATION.PRECHECK_FAILED',
+      message:
+        'Operation index.users.create(_id_1) stopped: collection users already has this index, under the name _id_',
+      why,
+      meta: {
+        operationId: 'index.users.create(_id_1)',
+        collection: 'users',
+        index: '_id_',
+        databaseUnchanged: true,
+      },
+    });
+  });
+});
+
+function contractWithEmailIndex(name: string): MongoContract {
+  const indexes = [{ name, keys: [{ field: 'email', direction: 1 }] }];
+  return {
+    ...makeContract('dest'),
+    storage: {
+      storageHash: 'dest',
+      namespaces: {
+        unbound: {
+          id: 'unbound',
+          kind: 'mongo-namespace',
+          entries: { collection: { users: { indexes } } },
+        },
+      },
+    },
+  } as unknown as MongoContract;
+}
 
 describe('MongoMigrationRunner, a createIndex whose index the database has under another name', () => {
   function harnessWithOtherName() {
@@ -123,6 +213,27 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
 
     expect(result.assertNotOk().why).toBe(
       `${cannotHoldBoth} This migration belongs to an extension, so only a new version of the extension can change its operations. D${drop.slice(1)}`,
+    );
+  });
+
+  it('says only to drop the index when the contract the run leads to has it under that name', async () => {
+    const harness = harnessWithOtherName();
+    const plan = makePlan([
+      createEmailIndex,
+      dropIndex('users', [{ field: 'email', direction: 1 }]),
+      createIndex('users', [{ field: 'email', direction: 1 }], { name: 'users_email' }),
+    ]);
+
+    const result = await harness.runner.execute({
+      plan,
+      migrationEdges: synthEdges(plan).map((edge) => ({ ...edge, dirName: '20261224T0000_email' })),
+      destinationContract: contractWithEmailIndex('users_email'),
+      policy: ALL_POLICY,
+      frameworkComponents: [],
+    });
+
+    expect(result.assertNotOk().why).toBe(
+      `${cannotHoldBoth} The contract already gives the index the name users_email, so leave the contract as it is. D${drop.slice(1)}`,
     );
   });
 

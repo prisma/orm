@@ -6,7 +6,7 @@ import {
   MongoSchemaIR,
   MongoSchemaValidator,
 } from '@internal/mongo-schema-ir';
-import { type Db, MongoClient } from 'mongodb';
+import { type Db, MongoClient, MongoServerError } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { introspectSchema, isDefaultIdIndex } from '../src/core/introspect-schema';
@@ -286,7 +286,7 @@ describe('introspectSchema', () => {
         readonly info: CollectionInfo;
         readonly indexes: readonly IndexDoc[];
         /** The answer with `includeBuildUUIDs`, when it differs from `indexes`. */
-        readonly marked?: readonly IndexDoc[];
+        readonly marked?: readonly IndexDoc[] | Error;
       }>,
     ): Db {
       const named = (name: string) => collections.find((c) => c.info['name'] === name);
@@ -298,7 +298,11 @@ describe('introspectSchema', () => {
           listIndexes: () => ({ toArray: async () => named(name)?.indexes ?? [] }),
         }),
         runCursorCommand: ({ listIndexes }: { readonly listIndexes: string }) => ({
-          toArray: async () => named(listIndexes)?.marked ?? named(listIndexes)?.indexes ?? [],
+          toArray: async () => {
+            const marked = named(listIndexes)?.marked;
+            if (marked instanceof Error) throw marked;
+            return marked ?? named(listIndexes)?.indexes ?? [];
+          },
         }),
       };
       return fake as unknown as Db;
@@ -340,6 +344,34 @@ describe('introspectSchema', () => {
         { name: 'ready', keys: [{ field: 'b', direction: 1 }], building: undefined },
         { name: 'new', keys: [{ field: 'a', direction: 1 }], building: true },
       ]);
+    });
+
+    describe('when the server refuses the option that marks unfinished indexes', () => {
+      const introspect = (marked: Error) =>
+        introspectSchema(
+          makeDb([
+            {
+              info: { name: 'users' },
+              indexes: [{ name: 'email_1', key: { email: 1 } }],
+              marked,
+            },
+          ]),
+        );
+      const refusal = (code: number) => new MongoServerError({ ok: 0, code, errmsg: 'refused' });
+
+      it('takes every listed index as finished when it does not know the option', async () => {
+        const ir = await introspect(refusal(40415));
+
+        expect(
+          ir.collection('users')?.indexes.map(({ name, building }) => ({ name, building })),
+        ).toEqual([{ name: 'email_1', building: undefined }]);
+      });
+
+      it('passes on any other error', async () => {
+        const unauthorized = refusal(13);
+
+        await expect(introspect(unauthorized)).rejects.toBe(unauthorized);
+      });
     });
 
     it('treats a non-jsonSchema validator as no validator', async () => {
