@@ -39,7 +39,7 @@ function schemaValue(value: unknown, objectsAreLiteral: boolean): unknown {
 }
 
 /**
- * An index's filter as the schema IR holds it, so that two filters are equal exactly when MongoDB holds the same one: a BSON value as Extended JSON, and an ordinary object that looks like Extended JSON as `{ $literal: … }`. The filter holds one kind of the two: `objects: 'literal'` is for a filter read from the server, whose BSON values are instances of their classes, and for a contract whose objects 8.0.1 sent as they are; `objects: 'extendedJson'` is for any other contract. A value Extended JSON does not hold, such as a date outside the range of JavaScript, stays as it is.
+ * For the MongoDB packages of Prisma: an index's filter as the schema IR holds it, so that two filters are equal exactly when MongoDB holds the same one: a BSON value as Extended JSON, and an ordinary object that looks like Extended JSON as `{ $literal: … }`. The filter holds one kind of the two: `objects: 'literal'` is for a filter read from the server, whose BSON values are instances of their classes, and for a contract whose objects 8.0.1 sent as they are; `objects: 'extendedJson'` is for any other contract. A value Extended JSON does not hold, such as a date outside the range of JavaScript, stays as it is.
  */
 export function schemaIndexFilter(
   filter: Readonly<Record<string, unknown>>,
@@ -54,7 +54,7 @@ export function schemaIndexFilter(
 }
 
 /**
- * The filter as MongoDB takes it, from the form `schemaIndexFilter` gives it: with its BSON values, and with each `{ $literal: … }` as the ordinary object it stands for. The caller passes the BSON library that builds the values, as for `fromExtendedJson`.
+ * For the MongoDB packages of Prisma: the filter as MongoDB takes it, from the form `schemaIndexFilter` gives it: with its BSON values, and with each `{ $literal: … }` as the ordinary object it stands for. The caller passes the BSON library that builds the values, as for `fromExtendedJson`.
  */
 export function indexFilterValues(
   filter: Readonly<Record<string, unknown>>,

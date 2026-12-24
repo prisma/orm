@@ -1,1 +1,2 @@
-export { filtersHoldBsonValues, storedIndexFilter } from '../index-filter';
+export { filtersHoldBsonValues } from '../check-index-filters';
+export { storedIndexFilter } from '../index-filter';

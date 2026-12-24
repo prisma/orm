@@ -1,8 +1,4 @@
-import {
-  checkExtendedJson,
-  type ExtendedJsonRefusal,
-  toExtendedJson,
-} from '@internal/mongo-value/extended-json';
+import { type ExtendedJsonRefusal, toExtendedJson } from '@internal/mongo-value/extended-json';
 import {
   exampleExtendedJson,
   rightExtendedJson,
@@ -10,7 +6,6 @@ import {
 } from '@internal/mongo-value/stored-values';
 import { blindCast } from '@internal/utils/casts';
 import { notOk, ok, type Result } from '@internal/utils/result';
-import type { MongoContract } from './contract-types';
 
 /** A value of an index's filter that a contract cannot hold as it is written. Each authoring surface leads with its own subject and gives the fix in its own language. */
 export interface IndexFilterRefusal {
@@ -63,37 +58,4 @@ export function storedIndexFilter(
         ),
       )
     : notOk(indexFilterRefusalOf(written.failure));
-}
-
-/**
- * Whether an object with a key of Extended JSON in an index's filter, such as `{ "$oid": "…" }`, stands for that BSON value. In a contract that release 8.0.1 wrote it does not: 8.0.1 sent it to MongoDB as an ordinary object.
- */
-export function filtersHoldBsonValues(_contract: MongoContract): boolean {
-  return true;
-}
-
-function indexFilterErrorText({ path, found, fix, spelling }: IndexFilterRefusal): string {
-  const at = path === '' ? 'its filter holds' : `at ${path}, its filter holds`;
-  const instead =
-    spelling === undefined
-      ? fix
-      : `write ${spelling.json} instead${spelling.isExample ? ', with your own value' : ''}`;
-  return `${at} ${found}; ${instead}`;
-}
-
-/** What the filters of a stored contract's indexes hold that this release does not write. It loads no BSON library. */
-export function indexFilterErrors(contract: MongoContract): string[] {
-  if (!filtersHoldBsonValues(contract)) return [];
-  return Object.values(contract.storage.namespaces).flatMap((namespace) =>
-    Object.entries(namespace.entries.collection ?? {}).flatMap(([name, collection]) =>
-      (collection.indexes ?? []).flatMap((index) => {
-        const checked = checkExtendedJson(index.partialFilterExpression ?? {});
-        return checked.ok
-          ? []
-          : [
-              `Collection "${name}" index "${index.name}": ${indexFilterErrorText(indexFilterRefusalOf(checked.failure))}`,
-            ];
-      }),
-    ),
-  );
 }

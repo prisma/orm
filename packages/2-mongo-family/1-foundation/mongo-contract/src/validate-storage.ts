@@ -1,11 +1,11 @@
 import type { ContractModel, ContractRelation } from '@internal/contract/types';
 import { validateStorageValueObjects } from '@internal/contract/validate-storage';
 import { structuredError } from '@internal/utils/structured-error';
+import { indexFilterErrors } from './check-index-filters';
 import { collectionRootModelsOf } from './collection-root-models';
 import { lookupFreeRefusalsOf } from './contract-refusals';
 import type { MongoContract, MongoModelStorage } from './contract-types';
 import { documentIdRefusalOf } from './document-id-refusal';
-import { indexFilterErrors } from './index-filter';
 import { modelAndBasesOf, mongoModelsOf } from './mongo-models';
 import { resolveMongoToOneRelationFields } from './relation-fields';
 import {

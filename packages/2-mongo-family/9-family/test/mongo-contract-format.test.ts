@@ -93,8 +93,8 @@ describe('MongoDB contract file format version 1', () => {
     it('is refused when it spells a value in another way', () => {
       expect(refusal(withFilter({ by: { $gte: { $date: 1577836800000 } } }))).toMatchObject({
         code: 'CONTRACT.VALIDATION_FAILED',
-        message: expect.stringMatching(
-          /Collection "posts" index "by_1": at by\.\$gte, .*write \{"\$date":"2020-01-01T00:00:00Z"\} instead/,
+        message: expect.stringContaining(
+          'Collection "posts" index "by_1": its filter holds a value in a form Prisma does not write, at by.$gte. Run prisma contract emit again',
         ),
       });
     });
