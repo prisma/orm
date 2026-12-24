@@ -400,7 +400,7 @@ describe('mongo() facade', () => {
     },
   );
 
-  it.each(['query', 'execute'] as const)(
+  it.each(['query', 'execute', 'transaction'] as const)(
     'db.%s rejects on a client that is closed or has no binding',
     async (member) => {
       const closed = mongo({ contract: fakeContract, url: 'mongodb://localhost:27017/mydb' });

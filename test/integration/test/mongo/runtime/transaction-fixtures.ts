@@ -86,3 +86,24 @@ export function secondCopyOfMongodb(): typeof import('mongodb') {
     for (const [path, module] of first) require.cache[path] = module;
   }
 }
+
+/** The loop the documentation gives. */
+function canRunAgain(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  if ('hasErrorLabel' in error && typeof error.hasErrorLabel === 'function') {
+    if (error.hasErrorLabel('UnknownTransactionCommitResult')) return false;
+    if (error.hasErrorLabel('TransientTransactionError')) return true;
+  }
+  return canRunAgain(error.cause);
+}
+
+export async function withRetries<T>(run: () => Promise<T>, attempts = 5): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await run();
+    } catch (error) {
+      if (attempt === attempts || !canRunAgain(error)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, Math.random() * 20 * 2 ** attempt));
+    }
+  }
+}

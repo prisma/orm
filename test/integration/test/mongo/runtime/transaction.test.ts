@@ -11,6 +11,7 @@ import {
   type Observed,
   secondCopyOfMongodb,
   startReplicaSet,
+  withRetries,
 } from './transaction-fixtures';
 
 let replSet: MongoMemoryReplSet;
@@ -38,7 +39,7 @@ const insertMovement = (sku: number) =>
 
 const prepareSetStock = () =>
   observed.db.prepare({ stock: 'mongo/int32@1' }, (p) =>
-    observed.db.query
+    observed.db.mql
       .from('products')
       .match((f) => f.sku.eq(1))
       .updateMany((f) => [f.stock.set(p.stock)]),
@@ -109,7 +110,7 @@ describe('runtime.transaction', { timeout: timeouts.spinUpMongoMemoryServer }, (
   it('includes a query-builder pipeline and prepared handles', async () => {
     const { db, runtime } = observed;
     const bySku = await db.prepare({ sku: 'mongo/int32@1' }, (p) =>
-      db.query
+      db.mql
         .from('products')
         .match((f) => f.sku.eq(p.sku))
         .build(),
@@ -119,7 +120,7 @@ describe('runtime.transaction', { timeout: timeouts.spinUpMongoMemoryServer }, (
     await runtime.transaction(async (tx) => {
       expect(await setStock.execute(tx, { stock: 5 })).toEqual({ affectedRows: 1 });
       const built = await tx.query(
-        db.query
+        db.mql
           .from('products')
           .match((f) => f.sku.eq(1))
           .build(),
@@ -218,7 +219,7 @@ describe('a result that cannot be read', { timeout: timeouts.spinUpMongoMemorySe
       await tx.query(
         db.raw.collection('movements').insertOne({ sku: 1, details: notJson }).build(),
       );
-      await expect(tx.query(db.query.from('movements').build()).toArray()).rejects.toMatchObject({
+      await expect(tx.query(db.mql.from('movements').build()).toArray()).rejects.toMatchObject({
         code: 'RUNTIME.DECODE_FAILED',
       });
       await tx.execute(addStock(1));
@@ -318,27 +319,6 @@ describe('concurrent work', { timeout: timeouts.spinUpMongoMemoryServer }, () =>
     expect(await stock(1)).toBe(0);
   });
 });
-
-/** The loop the documentation gives. */
-function canRunAgain(error: unknown): boolean {
-  if (!(error instanceof Error)) return false;
-  if ('hasErrorLabel' in error && typeof error.hasErrorLabel === 'function') {
-    if (error.hasErrorLabel('UnknownTransactionCommitResult')) return false;
-    if (error.hasErrorLabel('TransientTransactionError')) return true;
-  }
-  return canRunAgain(error.cause);
-}
-
-async function withRetries<T>(run: () => Promise<T>, attempts = 5): Promise<T> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await run();
-    } catch (error) {
-      if (attempt === attempts || !canRunAgain(error)) throw error;
-      await new Promise((resolve) => setTimeout(resolve, Math.random() * 20 * 2 ** attempt));
-    }
-  }
-}
 
 /** Runs `body` in a transaction in the documented loop, and counts how often it ran. */
 async function runInLoop(
