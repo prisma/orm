@@ -313,30 +313,113 @@ describe('validateMongoStorage() on documentShapes', () => {
       );
     });
 
-    it('does not follow a relation or an enum into another contract space', () => {
+    it('accepts a reference to a model, and an enum, of another contract space', () => {
       const role = enumField('mongo/string@1', 'Theirs');
-      const crossSpace: Record<string, Model> = {
-        Post: model(
-          {
-            _id: objectId(),
-            role: { ...role, valueSet: { ...role.valueSet, spaceId: 'auth' } as never },
-          },
-          {
-            storage: { collection: 'posts' },
-            relations: {
-              user: { to: { ...crossRef('User'), space: 'auth' }, cardinality: '1:1' },
-              users: {
-                to: { ...crossRef('User'), space: 'auth' },
-                cardinality: '1:N',
-                on: { localFields: ['_id'], targetFields: ['postId'] },
-              },
+      const Post = model(
+        {
+          _id: objectId(),
+          role: { ...role, valueSet: { ...role.valueSet, spaceId: 'auth' } as never },
+        },
+        {
+          storage: { collection: 'posts' },
+          relations: {
+            users: {
+              to: { ...crossRef('User'), space: 'auth' },
+              cardinality: '1:N',
+              on: { localFields: ['_id'], targetFields: ['postId'] },
             },
           },
-        ),
-      };
-      const { Post, ...others } = crossSpace;
-      const local = Post && { ...others, Post: { ...Post, relations: {} } };
-      expect(errorsOf(contractOf(crossSpace, collectionDocumentShapesOf(local ?? {})))).toEqual([]);
+        },
+      );
+
+      expect(errorsOf(contractOf({ Post }))).toEqual([]);
+    });
+  });
+
+  describe('beside a model outside its namespace of the contract', () => {
+    const theirs = { ...crossRef('Theirs'), space: 'auth' };
+    const other = crossRef('Theirs', 'other');
+    const post = (extra: Parameters<typeof model>[1]) =>
+      model({ _id: objectId() }, { storage: { collection: 'posts' }, ...extra });
+    const shapes = { posts: [{ fields: { _id: id } }] };
+    const inSpace = 'which is in contract space "auth"';
+    const inNamespace = 'which is in namespace "other"';
+
+    it.each<[string, Model, string]>([
+      [
+        'embeds one of another space',
+        post({ relations: { part: { to: theirs, cardinality: '1:1' } } }),
+        `Relation "Post.part" embeds model "Theirs", ${inSpace}. Use a value object, or join on fields to refer to its documents`,
+      ],
+      [
+        'embeds one of another namespace',
+        post({ relations: { part: { to: other, cardinality: '1:1' } } }),
+        `Relation "Post.part" embeds model "Theirs", ${inNamespace}. Use a value object, or join on fields to refer to its documents`,
+      ],
+      [
+        'has a variant in another space',
+        post({ discriminator: { field: '_id' }, variants: { theirs } }),
+        `Model "Post" has variant "Theirs", ${inSpace}, but a variant is stored with its base`,
+      ],
+      [
+        'has a variant in another namespace',
+        post({ discriminator: { field: '_id' }, variants: { other } }),
+        `Model "Post" has variant "Theirs", ${inNamespace}, but a variant is stored with its base`,
+      ],
+      [
+        'is a variant of one in another space',
+        post({ base: theirs }),
+        `Model "Post" is a variant of "Theirs", ${inSpace}, but a variant is stored with its base`,
+      ],
+    ])(
+      'refuses a model that %s, and accepts it in a contract 8.0.1 wrote',
+      (_label, Post, expected) => {
+        expect(errorsOf(contractOf({ Post }, shapes))).toEqual([expected]);
+        expect(errorsOf(contractOf({ Post }, { posts: undefined }))).toEqual([]);
+      },
+    );
+
+    it('checks each collection against the models of its own namespace', () => {
+      const [here, there] = [string(), scalarField('mongo/int32@1')].map((value) => {
+        const Item = model({ _id: objectId(), value }, { storage: { collection: 'posts' } });
+        return contractOf({ Item });
+      }) as [MongoContract, MongoContract];
+      const joined = (first: MongoContract, second: MongoContract): MongoContract => ({
+        ...first,
+        domain: {
+          namespaces: {
+            ...first.domain.namespaces,
+            other: second.domain.namespaces[UNBOUND_NAMESPACE_ID] ?? { models: {} },
+          },
+        },
+        storage: new MongoStorage({
+          storageHash: coreHash('test'),
+          namespaces: {
+            ...first.storage.namespaces,
+            other: buildMongoNamespace({
+              id: 'other',
+              entries: {
+                collection:
+                  second.storage.namespaces[UNBOUND_NAMESPACE_ID]?.entries.collection ?? {},
+              },
+            }),
+          },
+        }),
+      });
+
+      expect(errorsOf(joined(here, there))).toEqual([]);
+      const swapped = { ...joined(here, there), domain: joined(there, here).domain };
+      expect(errorsOf(swapped)).toHaveLength(2);
+      expect(
+        errorsOf({
+          ...here,
+          domain: {
+            namespaces: { other: here.domain.namespaces[UNBOUND_NAMESPACE_ID] ?? { models: {} } },
+          },
+        }),
+      ).toEqual([
+        'Model "Item" is in namespace "other", but its collection "posts" is in namespace "unbound"',
+      ]);
     });
   });
 
@@ -413,6 +496,14 @@ describe('validateMongoStorage() on documentShapes', () => {
     ])('refuses %s, and accepts it in a contract 8.0.1 wrote', (_label, broken, expected) => {
       expect(errorsOf(contractOf(broken, shapes))).toContain(expected);
       expect(errorsOf(contractOf(broken, { nodes: undefined }))).toEqual([]);
+    });
+
+    it('accepts two models that name each other as owner while only one embeds the other', () => {
+      const models = {
+        A: part({ owner: 'B', relations: { b: embedOne('B') } }),
+        B: part({ owner: 'A' }),
+      };
+      expect(errorsOf(contractOf(models, { posts: [] }))).toEqual([]);
     });
 
     it('refuses a root without a collection, and accepts it in a contract 8.0.1 wrote', () => {

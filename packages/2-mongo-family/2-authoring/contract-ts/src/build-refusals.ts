@@ -218,6 +218,12 @@ export type BuildRefusal = NonExhaustive<
       readonly baseCollection: string;
     }
   | {
+      readonly kind: 'variantCollectionWithoutBaseCollection';
+      readonly key: CollectionSettingsKey;
+      readonly collection: string;
+      readonly baseModel: string;
+    }
+  | {
       readonly kind: 'indexFieldUnknown';
       readonly key: IndexKey;
       readonly fieldName: string;

@@ -62,7 +62,7 @@ Storing `title` under another name, or giving it another type, now changes `stor
 
 ## Decision
 
-**Every MongoDB collection in a contract lists the shapes of the documents it holds, whatever its control policy and whichever source the contract was written in.** The shape of the list, its normal form and what a reader checks are fixed for all of Prisma 8 once MongoDB is Generally Available, because the storage hash covers them ([ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)).
+**Every MongoDB collection in a contract lists the shapes of the documents it holds, whatever its control policy and whichever source the contract was written in.** Once MongoDB is Generally Available, no Prisma 8 release may change the list it writes for an unchanged schema, because the storage hash covers it, or refuse a list an earlier release wrote. "What may be added later" says what it may do ([ADR 332](ADR%20332%20-%20A%20hash%20covers%20what%20a%20contract%20means%2C%20by%20rules%20that%20do%20not%20change%20within%20a%20major.md)).
 
 ## Why
 
@@ -71,11 +71,11 @@ The storage hash tells the migration system which contract a database matches. A
 ## The format
 
 - **An entry is one kind of root document.** A collection that stores several root models has an entry for each. A collection that stores none has an empty list.
-- **Fields are keyed by stored name,** and a field has the form a value object's field has in storage: `nullable`, `type`, and `many`, `dict` and `valueSet` where they apply. A field typed by an enum refers to the storage value set, and one that holds a value object refers to its storage entry. A union type is refused, because no source writes one.
+- **Fields are keyed by stored name,** and a field has the form a value object's field has in storage: `nullable`, `type`, and `many`, `dict` and `valueSet` where they apply. A field typed by an enum refers to the storage value set, and one that holds a value object refers to its storage entry. A union type is refused for now.
 - **An embedded model is written in place,** as a field of type `document`. It is a tree, because an embedded model belongs to the one model that embeds it. It is `nullable`, since the contract cannot say that an embedded model is required. In this family `nullable` means that a value may be absent or null.
 - **`discriminator` is the stored name of the field that tells variants apart, and `variants` holds the fields each variant adds,** by discriminator value. The two are written together or not at all. A field that a variant only restates from its base is not repeated.
-- **`_id` is always there.** A model that declares none gets the ObjectId that MongoDB adds. Two contracts have no document that fits, and the builder refuses them: a variant that gives `_id` another type while its base declares none, and a list of embedded models stored as `_id`.
-- **No model name appears.** Storage never refers to the domain plane. So renaming a model that keeps its collection, or an embedded model whose field keeps its stored name, changes nothing in storage.
+- **`_id` is always there.** A model that declares none gets the ObjectId that MongoDB adds. Some contracts have no document that fits, and the builder refuses them: a variant that gives `_id` another type while its base declares none, a list of embedded models stored as `_id`, and a value object stored as `_id` that is optional or a list.
+- **No model name appears.** Storage never refers to the domain plane. So renaming a model that keeps its collection, or an embedded model whose field keeps its stored name, changes nothing in storage. Enums and value objects are storage entries with names of their own, and a field refers to them by name. Renaming one changes the hash, as it did before.
 
 The contract builder derives the list, and derives the validator from the same shapes, so the two cannot disagree.
 
@@ -97,14 +97,22 @@ A contract without the key was written by 8.0.1 or earlier, and is read, planned
 2. A field is not both a list and a dictionary.
 3. Every entry has an `_id` that is required and not a list.
 4. `discriminator` names a required field of the entry that holds one scalar value, `variants` is not empty, and no variant repeats a field of the entry. CLI commands also check that the discriminator is text.
-5. For each root model, one entry of its collection holds all of the model's stored fields, embedded models and variants, with the same types, nullability and list settings. The entry may hold more, because documents may hold fields no model maps ([ADR 267](ADR%20267%20-%20A%20table%20may%20hold%20columns%20its%20model%20does%20not%20map.md)).
+5. For each root model, one entry of its collection holds all of the model's stored fields, embedded models and variants, with the same types, nullability and list settings. The entry may hold more, because documents may hold fields no model maps ([ADR 267](ADR%20267%20-%20A%20table%20may%20hold%20columns%20its%20model%20does%20not%20map.md)). Its `_id` may have any type when no model declares one.
 6. CLI commands check that each type accepts its parameters.
 7. No stored name is `__proto__`.
-8. Each embedded model belongs to the model that embeds it, and each root and reference is to a model with a collection, as "[10. MongoDB Family](../subsystems/10.%20MongoDB%20Family.md#embedded-documents)" describes.
+8. Each embedded model belongs to the model that embeds it, each variant is in the same namespace of the same contract as its base, and each root and reference is to a model with a collection, as "[10. MongoDB Family](../subsystems/10.%20MongoDB%20Family.md#embedded-documents)" describes.
 9. Every `kind` that Prisma writes on a collection, index, validator or options object is there.
 10. Every other collection of the contract has the key too. This looks at one contract: an extension's contract may lack the key while the application's has it.
 
-The checks stay inside one contract: a relation to another contract space is never followed. An application runs them when it starts, and it has no codecs to look types up in then, so the two checks that need codecs run in commands only.
+The checks stay inside one contract. A relation that joins on fields may refer to a model of another contract space, and a field may use an enum of one; neither is followed. An embedded model or a variant may not be in another space, because no contract would record its fields. An application runs them when it starts, and it has no codecs to look types up in then, so the two checks that need codecs run in commands only.
+
+## What may be added later
+
+A later release may accept a contract that readers refuse today, or add a key, as long as every existing contract keeps its hash. Such an addition changes a stored format, so the rules for format versions in [ADR 331](ADR%20331%20-%20Stored%20files%20carry%20a%20format%20version%2C%20and%20a%20reader%20refuses%20one%20it%20does%20not%20know.md) apply to it. These additions are foreseen, and the format has room for them:
+
+- **A required embedded model** is written as `"nullable": false`. An embedded model stays optional unless the schema says otherwise.
+- **An embedded model with variants** uses the `discriminator` and `variants` of an entry, because an entry and a `document` type have one definition. **A variant that embeds a model** holds a field of type `document`.
+- **A field of a union type** uses the `union` type that a value object's field can already have in storage. The order of its members still has to be settled.
 
 ## Consequences
 

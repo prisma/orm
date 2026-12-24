@@ -81,7 +81,7 @@ function storedField({ type, nullable, many, dict, valueSet }: ContractField): M
     type,
     nullable,
     ...ifDefined('many', many),
-    ...ifDefined('dict', dict),
+    ...(dict ? { dict } : {}),
     ...ifDefined('valueSet', valueSet === undefined ? undefined : storageValueSetOf(valueSet)),
   };
 }

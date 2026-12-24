@@ -1,6 +1,5 @@
-import type { ContractModel } from '@internal/contract/types';
+import type { ContractModel, CrossReference } from '@internal/contract/types';
 import { valueObjectAt } from '@internal/contract/types';
-import { ifDefined } from '@internal/utils/defined';
 import {
   declaredDocumentShapeOf,
   type MongoDocumentField,
@@ -13,6 +12,7 @@ import {
   documentFieldSetsOf,
   documentShapesWithin,
   type PlacedDocumentShape,
+  pathText,
 } from './document-shape-walk';
 import { mongoModelsOf } from './mongo-models';
 import { isSameStoredField } from './normal-form';
@@ -33,9 +33,15 @@ function entryIn<Entry>(
   return entries !== undefined && Object.hasOwn(entries, name) ? entries[name] : undefined;
 }
 
+type DocumentShapes = readonly MongoDocumentShape[];
+
 function collectionsOf(contract: MongoContract) {
-  return Object.values(contract.storage.namespaces).flatMap((namespace) =>
-    Object.entries(namespace.entries.collection ?? {}),
+  return Object.entries(contract.storage.namespaces).flatMap(([namespaceId, namespace]) =>
+    Object.entries(namespace.entries.collection ?? {}).map(([name, { documentShapes }]) => ({
+      namespaceId,
+      name,
+      documentShapes,
+    })),
   );
 }
 
@@ -105,15 +111,11 @@ function documentIdErrors(location: string, { fields }: MongoDocumentShape): rea
   ];
 }
 
-function pathText(path: PlacedDocumentShape['path']): string {
-  return path.map((key) => (typeof key === 'number' ? `[${key}]` : `.${key}`)).join('');
-}
-
 /** What is wrong with the `documentShapes` of one collection on their own, without its models. */
 function shapeErrors(
   storage: MongoContract['storage'],
   collectionName: string,
-  shapes: readonly MongoDocumentShape[],
+  shapes: DocumentShapes,
 ): readonly string[] {
   const locationOf = (path: PlacedDocumentShape['path']) =>
     `Collection "${collectionName}" documentShapes${pathText(path)}`;
@@ -135,67 +137,70 @@ function shapeErrors(
   ];
 }
 
+function isPlainScalar({ type, valueSet }: MongoDocumentField): boolean {
+  return type.kind === 'scalar' && type.typeParams === undefined && valueSet === undefined;
+}
+
+/** Whether two fields have the same normal form. A client compares every field when it starts, so plain fields are compared without writing out their content. */
+function isSameField(a: MongoDocumentField, b: MongoDocumentField): boolean {
+  if (a.nullable !== b.nullable || a.type.kind !== b.type.kind) return false;
+  if (a.type.kind === 'scalar' && b.type.kind === 'scalar' && a.type.codecId !== b.type.codecId) {
+    return false;
+  }
+  if (!isPlainScalar(a) || !isPlainScalar(b)) return isSameStoredField(a, b);
+  const elementNullable = ({ many }: MongoDocumentField) => many && many.elementNullable;
+  return (
+    Boolean(a.many) === Boolean(b.many) &&
+    Boolean(elementNullable(a)) === Boolean(elementNullable(b)) &&
+    Boolean(a.dict) === Boolean(b.dict)
+  );
+}
+
 /**
  * The stored names under which `stored` lacks a field of `declared`, or holds it with another type, nullability or list setting. `stored` may hold more, since documents may hold fields no model maps.
  */
-function fieldsNotHeld(
+function* fieldsNotHeld(
   declared: MongoDocumentFields,
   stored: MongoDocumentFields,
-): readonly string[] {
-  return Object.entries(declared).flatMap(([name, field]) => {
+): Generator<string> {
+  for (const [name, field] of Object.entries(declared)) {
     const held = entryIn(stored, name);
-    if (held === undefined) return [name];
-    if (field.type.kind !== 'document' || held.type.kind !== 'document') {
-      return isSameStoredField(field, held) ? [] : [name];
+    if (held === undefined) {
+      yield name;
+    } else if (field.type.kind !== 'document' || held.type.kind !== 'document') {
+      if (!isSameField(field, held)) yield name;
+    } else if (isSameStoredField({ ...field, type: held.type }, held)) {
+      for (const nested of fieldsNotHeld(field.type.fields, held.type.fields)) {
+        yield `${name}.${nested}`;
+      }
+    } else {
+      yield name;
     }
-    return isSameStoredField({ ...field, type: held.type }, held)
-      ? fieldsNotHeld(field.type.fields, held.type.fields).map((nested) => `${name}.${nested}`)
-      : [name];
-  });
+  }
 }
 
 /** Where the entry `stored` does not hold the documents a root model declares: each place is missing from the entry or differs from the model. */
-function differencesFrom(
+function* differencesFrom(
   declared: MongoDocumentShape,
   stored: MongoDocumentShape,
-): readonly string[] {
-  const ownFields = fieldsNotHeld(declared.fields, stored.fields).map((name) => `field "${name}"`);
-  if (declared.discriminator !== stored.discriminator) {
-    return [...ownFields, 'its discriminator'];
-  }
-  const variants = Object.entries(declared.variants ?? {}).flatMap(([value, { fields }]) => {
+): Generator<string> {
+  if (declared.discriminator !== stored.discriminator) yield 'its discriminator';
+  for (const name of fieldsNotHeld(declared.fields, stored.fields)) yield `field "${name}"`;
+  if (declared.discriminator !== stored.discriminator) return;
+  for (const [value, { fields }] of Object.entries(declared.variants ?? {})) {
     const variant = entryIn(stored.variants, value);
-    return variant === undefined
-      ? [`variant "${value}"`]
-      : fieldsNotHeld(fields, { ...stored.fields, ...variant.fields }).map(
-          (name) => `field "${name}" of variant "${value}"`,
-        );
-  });
-  return [...ownFields, ...variants];
+    if (variant === undefined) {
+      yield `variant "${value}"`;
+    } else {
+      for (const name of fieldsNotHeld(fields, { ...stored.fields, ...variant.fields })) {
+        yield `field "${name}" of variant "${value}"`;
+      }
+    }
+  }
 }
 
-/** `models` without the embed relations and variants that point into another contract space, whose models this contract does not have. */
-function withinThisSpace(models: Models): Models {
-  return Object.fromEntries(
-    Object.entries(models).map(([name, model]) => [
-      name,
-      {
-        ...model,
-        relations: Object.fromEntries(
-          Object.entries(model.relations).filter(
-            ([, relation]) => !(isEmbedRelation(relation) && relation.to.space !== undefined),
-          ),
-        ),
-        ...ifDefined(
-          'variants',
-          model.variants &&
-            Object.fromEntries(
-              Object.entries(model.variants).filter(([, variant]) => variant.space === undefined),
-            ),
-        ),
-      },
-    ]),
-  );
+function holds(stored: MongoDocumentShape, declared: MongoDocumentShape): boolean {
+  return differencesFrom(declared, stored).next().done === true;
 }
 
 /** The documents root model `name` declares, without the `_id` MongoDB adds when the model declares none; undefined for a model embedded inside itself, which the ownership rule refuses. */
@@ -211,21 +216,31 @@ function declaredBy(models: Models, name: string): MongoDocumentShape | undefine
   return { ...declared.value, fields };
 }
 
-/** Each root model whose stored fields no single entry of its collection holds. */
-function modelErrors(
-  models: Models,
-  shapesByCollection: ReadonlyMap<string, readonly MongoDocumentShape[]>,
-): readonly string[] {
+/** Each root model of namespace `namespaceId` whose stored fields no single entry of its collection holds. */
+function modelErrors(contract: MongoContract, namespaceId: string): readonly string[] {
+  const models = mongoModelsOf(contract.domain, namespaceId);
+  const { [namespaceId]: own, ...others } = contract.storage.namespaces;
   return Object.entries(collectionRootModelsOf(models)).flatMap(([collection, names]) => {
-    const shapes = shapesByCollection.get(collection);
+    const stored = entryIn(own?.entries.collection, collection);
+    if (stored === undefined) {
+      const other = Object.entries(others).find(
+        ([, { entries }]) => entryIn(entries.collection, collection) !== undefined,
+      )?.[0];
+      return other === undefined
+        ? []
+        : names.map(
+            (name) =>
+              `Model "${name}" is in namespace "${namespaceId}", but its collection "${collection}" is in namespace "${other}"`,
+          );
+    }
+    const shapes = stored.documentShapes;
     if (shapes === undefined) return [];
     return names.flatMap((name) => {
       const declared = declaredBy(models, name);
-      if (declared === undefined) return [];
+      if (declared === undefined || shapes.some((shape) => holds(shape, declared))) return [];
       const [closest] = shapes
-        .map((shape) => differencesFrom(declared, shape))
+        .map((shape) => [...differencesFrom(declared, shape)])
         .sort((a, b) => a.length - b.length);
-      if (closest?.length === 0) return [];
       const why = closest === undefined ? '' : `; the closest one differs in ${closest.join(', ')}`;
       return [
         `Collection "${collection}" has no entry in documentShapes that holds the documents of model "${name}" as the model declares them${why}`,
@@ -234,14 +249,31 @@ function modelErrors(
   });
 }
 
+function embeds(owner: ContractModel<MongoModelStorage>, name: string): boolean {
+  return Object.values(owner.relations).some(
+    (relation) => isEmbedRelation(relation) && relation.to.model === name,
+  );
+}
+
+/** Follows an owner only when it embeds the model, as the contract builder does. */
 function isStoredInside(models: Models, name: string, container: string): boolean {
   const seen = new Set<string>();
   for (let each: string | undefined = name; each !== undefined && !seen.has(each); ) {
     if (each === container) return true;
     seen.add(each);
-    each = entryIn(models, each)?.owner;
+    const owner: string | undefined = entryIn(models, each)?.owner;
+    const ownerModel = owner === undefined ? undefined : entryIn(models, owner);
+    each = ownerModel !== undefined && embeds(ownerModel, each) ? owner : undefined;
   }
   return false;
+}
+
+/** Where the model named by `to` is, when that is outside namespace `namespaceId` of this contract. The fields of such a model would be recorded nowhere, so it cannot share the documents of a model there. */
+function outsideOf(to: CrossReference, namespaceId: string): string | undefined {
+  if (to.space !== undefined) {
+    return `which is in contract space "${to.space}"`;
+  }
+  return to.namespace === namespaceId ? undefined : `which is in namespace "${to.namespace}"`;
 }
 
 function embedProblem(
@@ -258,8 +290,9 @@ function embedProblem(
   return undefined;
 }
 
-/** Each way the models break the rule that a model is stored in its own collection or inside its owner, beyond those `validateMongoStorage` refuses in every contract. */
-function ownershipErrors(models: Models): readonly string[] {
+/** Each way the models of one namespace break the rule that a model is stored in its own collection or inside its owner, beyond those `validateMongoStorage` refuses in every contract. */
+function ownershipErrors(contract: MongoContract, namespaceId: string): readonly string[] {
+  const models = mongoModelsOf(contract.domain, namespaceId);
   return Object.entries(models).flatMap(([name, model]) => {
     const errors: string[] = [];
     if (model.owner !== undefined && model.storage.collection !== undefined) {
@@ -272,22 +305,42 @@ function ownershipErrors(models: Models): readonly string[] {
         `Model "${name}" has owner "${model.owner}", but it is a variant of "${model.base.model}" and is stored with it`,
       );
     }
+    for (const variant of Object.values(model.variants ?? {})) {
+      const outside = outsideOf(variant, namespaceId);
+      if (outside !== undefined) {
+        errors.push(
+          `Model "${name}" has variant "${variant.model}", ${outside}, but a variant is stored with its base`,
+        );
+      }
+    }
+    const baseOutside = model.base && outsideOf(model.base, namespaceId);
+    if (model.base !== undefined && baseOutside !== undefined) {
+      errors.push(
+        `Model "${name}" is a variant of "${model.base.model}", ${baseOutside}, but a variant is stored with its base`,
+      );
+    }
     for (const [relationName, relation] of Object.entries(model.relations)) {
-      if (relation.to.space !== undefined) continue;
-      const targetName = relation.to.model;
-      const target = entryIn(models, targetName);
-      if (target === undefined) continue;
+      const { to } = relation;
       if (!isEmbedRelation(relation)) {
-        if (target.storage.collection === undefined) {
+        const target =
+          to.space === undefined
+            ? entryIn(mongoModelsOf(contract.domain, to.namespace), to.model)
+            : undefined;
+        if (target !== undefined && target.storage.collection === undefined) {
           errors.push(
-            `Relation "${name}.${relationName}" refers to documents of model "${targetName}", which has no collection`,
+            `Relation "${name}.${relationName}" refers to documents of model "${to.model}", which has no collection`,
           );
         }
         continue;
       }
-      const problem = embedProblem(models, name, model, target, targetName);
+      const target = entryIn(models, to.model);
+      const outside = outsideOf(to, namespaceId);
+      const problem =
+        outside === undefined
+          ? target && embedProblem(models, name, model, target, to.model)
+          : `${outside}. Use a value object, or join on fields to refer to its documents`;
       if (problem !== undefined) {
-        errors.push(`Relation "${name}.${relationName}" embeds model "${targetName}", ${problem}`);
+        errors.push(`Relation "${name}.${relationName}" embeds model "${to.model}", ${problem}`);
       }
     }
     return errors;
@@ -314,25 +367,18 @@ export function documentShapeErrors(
   storedNamesAreComplete: boolean,
 ): readonly string[] {
   const collections = collectionsOf(contract);
-  const shapesByCollection = new Map(
-    collections.flatMap(([name, { documentShapes }]) =>
-      documentShapes === undefined ? [] : [[name, documentShapes] as const],
-    ),
-  );
-  if (shapesByCollection.size === 0) return [];
-  const namespaces = Object.keys(contract.domain.namespaces).map((namespaceId) =>
-    mongoModelsOf(contract.domain, namespaceId),
-  );
-  return [
-    ...collections.flatMap(([name, { documentShapes }]) =>
+  if (collections.every(({ documentShapes }) => documentShapes === undefined)) return [];
+  const namespaceIds = Object.keys(contract.domain.namespaces);
+  const ownership = namespaceIds.flatMap((namespaceId) => ownershipErrors(contract, namespaceId));
+  const errors = [
+    ...collections.flatMap(({ name, documentShapes }) =>
       documentShapes === undefined
         ? [`Collection "${name}" has no documentShapes, but other collections of the contract do`]
         : shapeErrors(contract.storage, name, documentShapes),
     ),
-    ...namespaces.flatMap(ownershipErrors),
+    ...ownership,
     ...rootErrors(contract),
-    ...(storedNamesAreComplete
-      ? namespaces.flatMap((models) => modelErrors(withinThisSpace(models), shapesByCollection))
-      : []),
   ];
+  if (!storedNamesAreComplete || ownership.length > 0) return errors;
+  return [...errors, ...namespaceIds.flatMap((namespaceId) => modelErrors(contract, namespaceId))];
 }

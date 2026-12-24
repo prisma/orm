@@ -14,8 +14,13 @@ changes:
 
 ## `mongo-document-shapes`
 
-**An extension that ships a contract space for MongoDB.** Emit its contract again and add a migration from the old contract to the new one. The migration has no operations when nothing else changed. Do not edit a migration you have released: databases that ran it never get the edit. Publish both together, so that a project's next `prisma db migrate` or `prisma db update` applies the migration.
+**An extension that ships a contract space for MongoDB.** The new contract cannot be read by 8.0.1, which refuses it with `CONTRACT.VALIDATION_FAILED`. So:
 
-**A contract source of your own.** A source that calls `buildMongoContractFromDefinition` from `@prisma/orm-family-mongo/contract-ts/contract-builder` needs no change to get `documentShapes`. The builder can now return four more kinds of refusal, each with the key of the field or relation: `storedNameSharedWithEmbed`, `documentIdOnVariant`, `embeddedListAsDocumentId` and `valueObjectAsDocumentId`. Add wording for them.
+1. In `peerDependencies`, require the `@prisma/orm-*` release you are upgrading to, and no earlier one. An application that is still on 8.0.1 then keeps the version of your extension that it has.
+2. Run `prisma contract emit` in the extension's package.
+3. Run `prisma migration plan --name document-shapes`, and set `migrations/refs/head.json` to the new migration's `to` hash. When nothing else changed, the migration has no operations. Do not edit a migration you have released: databases that ran it never get the edit.
+4. Publish the contract and the migration in one version of the extension. A project's next `prisma db migrate` or `prisma db update` applies the migration.
+
+**A contract source of your own.** A source that calls `buildMongoContractFromDefinition` from `@prisma/orm-family-mongo/contract-ts/contract-builder` needs no change to get `documentShapes`. The builder can now return five more kinds of refusal: `storedNameSharedWithEmbed`, `documentIdOnVariant`, `embeddedListAsDocumentId` and `valueObjectAsDocumentId`, each with the key of the field or relation, and `variantCollectionWithoutBaseCollection`, with the key of the variant's collection settings. Add wording for them.
 
 **Code that calls `buildMongoStorage`, or constructs `MongoCollection`.** Give each collection its `documentShapes`: `collectionDocumentShapesOf(models)` from `@prisma/orm-family-mongo/contract` returns them by collection name, and a collection it does not return gets `[]`. A contract with the key on some collections and not on others is refused when it is read.

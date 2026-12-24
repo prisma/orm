@@ -280,6 +280,18 @@ describe.each(samples)('what $release stored in the project $name', ({ release, 
           ? withDocumentShapesOf(saved, emitted)
           : saved,
       );
+
+      if (release === '8.0.1' && saved?.target === 'mongo' && migrations.length > 0) {
+        const planned = await succeeds(
+          project,
+          'migration',
+          'plan',
+          '--name',
+          'document-shapes',
+          '--json',
+        );
+        expect(planned).toMatchObject({ noOp: false, operations: [] });
+      }
     });
   });
 

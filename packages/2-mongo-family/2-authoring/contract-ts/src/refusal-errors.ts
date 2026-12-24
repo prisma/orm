@@ -406,6 +406,21 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
           },
         },
       );
+    case 'variantCollectionWithoutBaseCollection': {
+      const { key, collection, baseModel } = refusal;
+      return contractError(
+        'CONTRACT.COLLECTION_INVALID',
+        `Variant model "${key.model}" is stored in collection "${collection}", but its base "${baseModel}" has no collection. A variant is stored in its base's collection: give "${baseModel}" the collection "${collection}" and leave it out of "${key.model}".`,
+        {
+          meta: {
+            modelName: key.model,
+            collection,
+            baseModel,
+            reason: 'variant-collection-without-base-collection',
+          },
+        },
+      );
+    }
     case 'indexFieldUnknown':
       return contractError(
         'CONTRACT.FIELD_UNKNOWN',

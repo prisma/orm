@@ -573,6 +573,7 @@ export function refusalDiagnostic(
     case 'embedRelationOnVariant':
     case 'storedNameSharedWithEmbed':
     case 'embeddedListAsDocumentId':
+    case 'variantCollectionWithoutBaseCollection':
     case 'collectionSettingWithoutCollection':
     case 'collectionSettingTwice':
     case 'generatorUnknown':

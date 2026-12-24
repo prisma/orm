@@ -117,18 +117,6 @@ describe('documentShapes in a built contract', () => {
     });
   });
 
-  it('are an empty list for a collection that stores no root model', () => {
-    const Base = model('Base', {
-      fields: { kind: text },
-      discriminator: { field: 'kind', variants: { Leaf: { value: 'leaf' } } },
-    });
-    const Leaf = model('Leaf', { base: Base, collection: 'leaves', fields: { leaf: text } });
-
-    expect(collectionsOf(Base, Leaf)).toEqual({
-      leaves: { kind: 'mongo-collection', documentShapes: [] },
-    });
-  });
-
   it('are the same set whatever the order of two root models and their names', () => {
     const first = (name: string) => model(name, { collection: 'docs', fields: { _id, a: text } });
     const second = (name: string) => model(name, { collection: 'docs', fields: { _id, b: text } });
@@ -246,5 +234,24 @@ describe('documents a collection cannot hold', () => {
         model('Bug', { base: Task, fields: { notes: text } }),
       )?.message,
     ).toContain('The relation "Task.notes" and the field "Bug.notes" are both stored as "notes"');
+  });
+
+  it('are refused when a variant names a collection and its base has none', () => {
+    const Loose = model('Loose', {
+      fields: { kind: text },
+      discriminator: { field: 'kind', variants: { Leaf: { value: 'leaf' } } },
+    });
+    const Leaf = model('Leaf', { base: Loose, collection: 'leaves', fields: { leaf: text } });
+    expect(errorOf(Loose, Leaf)).toEqual({
+      code: 'CONTRACT.COLLECTION_INVALID',
+      message:
+        'Variant model "Leaf" is stored in collection "leaves", but its base "Loose" has no collection. A variant is stored in its base\'s collection: give "Loose" the collection "leaves" and leave it out of "Leaf".',
+      meta: {
+        modelName: 'Leaf',
+        collection: 'leaves',
+        baseModel: 'Loose',
+        reason: 'variant-collection-without-base-collection',
+      },
+    });
   });
 });

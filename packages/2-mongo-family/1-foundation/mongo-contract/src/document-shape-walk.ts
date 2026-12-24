@@ -13,6 +13,11 @@ export interface PlacedDocumentFields {
   readonly fields: MongoDocumentFields;
 }
 
+/** `path` as error messages write it, such as `[0].fields.author.type`. */
+export function pathText(path: PlacedDocumentShape['path']): string {
+  return path.map((key) => (typeof key === 'number' ? `[${key}]` : `.${key}`)).join('');
+}
+
 /** The fields every document of `shape` has, followed by those of each variant. */
 export function documentFieldSetsOf({
   path,

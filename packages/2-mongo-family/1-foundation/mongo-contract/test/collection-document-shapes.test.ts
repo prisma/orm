@@ -139,6 +139,14 @@ describe('collectionDocumentShapesOf', () => {
     ]);
   });
 
+  it('leaves out dict: false, which a contract built by hand may hold', () => {
+    const labels = { ...scalarField('mongo/string@1'), dict: false } as never;
+
+    expect(itemsOf({ Item: root({ _id: objectId(), labels }) })).toStrictEqual([
+      { fields: { _id, labels: text } },
+    ]);
+  });
+
   it('keeps the space of an enum another contract space declares', () => {
     const field = enumField('mongo/string@1', 'Role');
     const inSpace = {

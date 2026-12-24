@@ -13,6 +13,7 @@ import {
   documentFieldSetsOf,
   documentShapesWithin,
   type PlacedDocumentShape,
+  pathText,
 } from '@internal/mongo-contract/document-shape-walk';
 import { blindCast } from '@internal/utils/casts';
 import { isStructuredError } from '@internal/utils/structured-error';
@@ -20,10 +21,6 @@ import { isStructuredError } from '@internal/utils/structured-error';
 interface CollectionDocumentShape extends PlacedDocumentShape {
   /** Where the shape is in the contract, such as `storage.namespaces.unbound.entries.collection.posts.documentShapes[0]`. */
   readonly location: string;
-}
-
-function pathText(path: PlacedDocumentShape['path']): string {
-  return path.map((key) => (typeof key === 'number' ? `[${key}]` : `.${key}`)).join('');
 }
 
 function collectionDocumentShapesIn(contract: MongoContract): readonly CollectionDocumentShape[] {
