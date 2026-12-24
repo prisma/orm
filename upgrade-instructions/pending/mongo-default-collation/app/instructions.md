@@ -50,7 +50,7 @@ In a Prisma schema:
 @@textIndex([bio], collationLocale: "simple")
 ```
 
-Then run `contract emit`. Before you run `db update` or `db migrate`, settle the section `mongo-default-collation-indexes` below, because `db update` can remove a unique index it describes.
+Then run `contract emit`. Before you run `db update` or `db migrate`, follow [the rule for unique indexes](#before-anything-drops-or-rebuilds-a-unique-index) below.
 
 **Without migrations,** run `db update`. It creates the index, or leaves one alone that somebody created by hand with the `simple` collation. If it refuses because the collection has a default collation that the contract does not set, create the index by hand as the contract has it, unless it exists, and run `db sign`. `db sign` records the new contract, and only when the database matches it.
 
@@ -77,16 +77,48 @@ For example, in a Prisma schema:
 
 First find out whether a database has both indexes, with the command in the next section. That is possible only when somebody created the collection by hand with a default collation that the contract does not set.
 
-- **No database has both.** Remove one from the contract: the one that no database has, or either if none has any. If some databases have the first and others the second, keep the one that an applied migration creates, or else the one that most of them have. In each database that has the other one, drop that by hand and create the one you keep. For a unique index, stop writes to the collection meanwhile. Run `contract emit`, and settle the next section before you run `db update` or `db migrate`. Without migrations, run `db update`. If that refuses, create the remaining index by hand, unless it exists, and run `db sign`. With migrations, run `migration status --db <url>` for every database. If the migration that creates the second index is pending in all of them, replace it as the first case of the section above describes. If any has applied it, do not delete it. That database held both indexes when it applied the migration, so go on as the next case describes.
-- **A database has both.** Keep both, and write the collection's collation on the index that has it, with every field that the command prints except `version`: in TypeScript in `collation`, in a Prisma schema in arguments such as `collationLocale: "en", collationStrength: 2`. Run `contract emit`. Without migrations, run `db sign`, because `db update` refuses such a collection, as before. With migrations, run `migration plan` and `db migrate`, which build that index again.
+- **No database has both.** Remove one from the contract: the one that no database has, or either if none has any. If some databases have the first and others the second, keep the one that an applied migration creates, or else the one that most of them have. In each database that has the other one, replace that by hand, after [the rule for unique indexes](#before-anything-drops-or-rebuilds-a-unique-index): build the one you keep, then drop the other. If MongoDB refuses because the two are the same index, drop first. Run `contract emit`. Without migrations, run `db update`. If that refuses, create the remaining index by hand, unless it exists, and run `db sign`. With migrations, run `migration status --db <url>` for every database. If the migration that creates the second index is pending in all of them, replace it as the first case of the section above describes. If any has applied it, do not delete it. That database held both indexes when it applied the migration, so go on as the next case describes.
+- **A database has both.** Keep both, and write the collection's collation on the index that has it, with every field that the command prints except `version`: in TypeScript in `collation`, in a Prisma schema in arguments such as `collationLocale: "en", collationStrength: 2`. Run `contract emit`. Then follow [the rule for unique indexes](#before-anything-drops-or-rebuilds-a-unique-index), because the commands build that index again where it has another collation. Without migrations, run `db sign` where `db update` refuses, as before. With migrations, run `migration plan` and `db migrate`.
 
 `contract emit` compares collations as they are written. It accepts an index without a collation beside one that writes only part of a collation, such as `{ locale: 'en' }`, and creating the two can then fail. Look at what MongoDB fills in for the fields left out, such as `strength: 3`. If that gives the collection's default collation, the two are one index: remove one. If not, write the field in which they differ. Otherwise the command that creates them can stop with `MIGRATION.PRECHECK_FAILED`. If its message suggests `db sign`, that does not help here.
 
 ## `mongo-default-collation-indexes`
 
-**Do not run `db update` or `db migrate` before you have finished this section.** `db update` can remove a unique index, as described below.
+Most projects have nothing to do here: see [Find the indexes](#find-the-indexes). The rule comes first, because the sections above need it too.
 
-Most projects have nothing to do. To find out, run this in `mongosh` on every database of the application. It only reads. If you have no access to one, ask the user to run it.
+### Before anything drops or rebuilds a unique index
+
+This holds for every step of this note, by hand, with `db update` or with `db migrate`. The two commands drop the old index before they build the new one, without a warning. If two values are equal under the new index's collation, such as `A@x.com` and `a@x.com` with `{ locale: 'en', strength: 2 }`, the build fails and the collection is left without the index.
+
+1. Go through all indexes of this note first, in every database, and decide for each one. Run no `db update` or `db migrate` until step 4, also when `db verify` suggests it.
+2. Stop writes to the collection until the new index is there.
+3. Look for equal values in every database where the index is rebuilt, under the collation the new index will have. The owner of the application has to decide what to do with those documents. Resolve them first.
+4. Replace by hand the indexes that get the collection's collation, and change the contract for the others. Only then run the command.
+
+The query for step 3:
+
+```js
+const collation = { locale: 'en', strength: 2 }; // the new index's
+
+// A field with one value. For several keys, list each in _id.
+db.people.aggregate([
+  { $group: { _id: { email: '$email' }, documents: { $addToSet: '$_id' } } },
+  { $match: { 'documents.1': { $exists: true } } },
+], { collation });
+
+// A field that holds a list
+db.people.aggregate([
+  { $unwind: '$tags' },
+  { $group: { _id: { tags: '$tags' }, documents: { $addToSet: '$_id' } } },
+  { $match: { 'documents.1': { $exists: true } } },
+], { collation });
+```
+
+For a sparse index or one with a filter, ignore documents that the index leaves out.
+
+### Find the indexes
+
+Run this in `mongosh` on every database of the application. It only reads. If you have no access to one, ask the user to run it.
 
 ```js
 const show = (collation) => (collation === undefined ? 'simple' : JSON.stringify(collation));
@@ -106,12 +138,7 @@ It prints each collection's default collation, and below it the collation of eac
 
 Somebody created such an index by hand, because until now `db verify` accepted no other index there. The exception is an index that MongoDB creates by itself, described at the end.
 
-Settle it before the next `db update` or `db migrate`:
-
-- **`db update`** drops the index and then builds one with the collection's collation, without a warning. If two values of a unique index are equal under that collation, such as `A@x.com` and `a@x.com` with `strength: 2`, the build fails with `MIGRATION.EXECUTION_FAILED` after the drop, and the collection is left without the index. `db verify` suggests `db update` for this index. Do not follow that before you have read on.
-- **`db migrate`** runs the operations of a migration that applies, and then stops with `MIGRATION.SCHEMA_VERIFY_FAILED` because of this index.
-
-Whenever a step below drops or replaces a unique index by hand, stop writes to its collection first, and allow them again when the new index is built. Otherwise a write in between can add an equal value, and then the index cannot be built.
+Until it is settled, `db update` replaces the index with one that has the collection's collation, and a `db migrate` that applies a migration runs its operations and then stops with `MIGRATION.SCHEMA_VERIFY_FAILED`.
 
 Do not change a `migration.ts` to fit an index made by hand. The same migration also runs on databases where the index has the collection's collation, such as new ones.
 
@@ -125,7 +152,7 @@ If Prisma does not manage the collection (its control policy is not `managed`), 
 
 1. Name the collation on the index: `collation: { locale: 'simple' }` in the index options in TypeScript, `collationLocale: "simple"` in a Prisma schema.
 2. Run `contract emit`.
-3. Without migrations, run `db update` on each database, and stop here. Where the index is `simple`, it now finds nothing to do for the index and only records the new contract. Where the index has the collection's collation, it builds the index again as `simple`. If it refuses because the contract does not set the collection's default collation, first make sure that the index is `simple` in that database, replacing it by hand where it is not, and then run `db sign`.
+3. Without migrations, run `db update` on each database, and stop here. Where the index is `simple`, it leaves the index alone and records the new contract. If it refuses because the contract does not set the collection's default collation, first make sure that the index is `simple` in that database, replacing it by hand where it is not, and then run `db sign`.
 4. With migrations, run `migration plan`. Leave the `dropIndex` and `createIndex` it may write.
 5. Run `db migrate` on each database. Where it stops with `MIGRATION.PRECHECK_FAILED` at the drop of this index, drop the index by hand, for example `db.people.dropIndex('email_1')`, and run `db migrate` again at once: it creates the index. Do not drop the index where `db migrate` does not stop at it, because then nothing creates it again.
 
@@ -133,9 +160,7 @@ If Prisma does not manage the collection (its control policy is not `managed`), 
 
 Never do this for a text or 2d index: MongoDB does not create one with another collation than `simple`.
 
-The contract and the migrations stay as they are. In each database where the index is `simple`, replace it by hand, and not with `db update`, which drops the old index before it builds the new one. Give the new index the same keys and options, such as `unique`, `sparse` or a filter, and no collation. Build it under another name first. If that fails, the old index is still there and nothing is lost.
-
-For a unique index, stop writes from before step 1 until step 2 has finished. If the last build fails all the same, the collection has no index: resolve the equal values and run the last `createIndex` again.
+The contract and the migrations stay as they are. In each database where the index is `simple`, replace it by hand. Give the new index the same keys and options, such as `unique`, `sparse` or a filter, and no collation. Build it under another name first. If that fails, the old index is still there and nothing is lost. If the last build fails all the same, the collection has no index: resolve the equal values and run the last `createIndex` again.
 
 ```js
 // 1. Build it beside the old one. If this fails, stop here.
@@ -147,37 +172,18 @@ db.people.dropIndex('email_1_new');
 db.people.createIndex({ email: 1 }, { name: 'email_1', unique: true });
 ```
 
-Step 1 of a unique index fails with `DuplicateKey` when two documents have values that the collection's collation takes for equal, such as `A@x.com` and `a@x.com`. The owner has to decide what to do with those documents. These queries help to find them:
-
-```js
-// A field with one value. For several keys, list each in _id.
-db.people.aggregate([
-  { $group: { _id: { email: '$email' }, documents: { $addToSet: '$_id' } } },
-  { $match: { 'documents.1': { $exists: true } } },
-]);
-
-// A field that holds a list
-db.people.aggregate([
-  { $unwind: '$tags' },
-  { $group: { _id: { tags: '$tags' }, documents: { $addToSet: '$_id' } } },
-  { $match: { 'documents.1': { $exists: true } } },
-]);
-```
-
-For a sparse index or one with a filter, ignore documents that the index leaves out.
-
 ### A migration that drops such an index
 
-A migration written before the upgrade can hold a `dropIndex` for the index. In a database where the index is `simple`, it now stops with `MIGRATION.PRECHECK_FAILED`. Drop the index by hand there, and run `db migrate` again. A database that has applied the migration needs nothing.
+A migration written before the upgrade can hold a `dropIndex` for the index. In a database where the index is `simple`, it now stops with `MIGRATION.PRECHECK_FAILED`. Follow the rule for unique indexes, drop the index by hand there, and run `db migrate` again. A database that has applied the migration needs nothing.
 
 ### The index MongoDB creates on a time-series collection
 
 MongoDB creates an index on the `metaField` and `timeField` of a time-series collection by itself, such as `team_1_at_1`. In a collection with a default collation, MongoDB 7.0 makes it `simple`, and MongoDB 8 gives it the collection's collation. This matters only when the contract lists that index.
 
-Do not drop it. Remove it from the contract and run `contract emit`. Then run `db update`, or `migration plan` and `db migrate`. None of them drops the index: MongoDB allows no validator on a time-series collection, so its control policy is not `managed`, and Prisma leaves its indexes alone. Only `db verify --strict` reports it.
+Do not drop it. Remove it from the contract and run `contract emit`. When the other indexes are settled, run `db update`, or `migration plan` and `db migrate`. None of them drops the index: MongoDB allows no validator on a time-series collection, so its control policy is not `managed`, and Prisma leaves its indexes alone. Only `db verify --strict` reports it.
 
 With migrations, an old migration that creates this index now stops with `MIGRATION.PRECHECK_FAILED` on a new MongoDB 7.0 database: drop the index by hand in that new database, and run `db migrate` again.
 
 ### A run that stopped before the upgrade
 
-A command that stopped with `MIGRATION.POSTCHECK_FAILED` after it created an index in a collection with a default collation needs no change. Run it again: the check now accepts the index, and the run goes on from there.
+A command that stopped with `MIGRATION.POSTCHECK_FAILED` after it created an index in a collection with a default collation needs no change. When the indexes above are settled, run it again: the check now accepts the index, and the run goes on from there.
