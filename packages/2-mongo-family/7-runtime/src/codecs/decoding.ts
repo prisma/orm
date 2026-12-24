@@ -5,6 +5,7 @@ import type { MongoCodec } from '@internal/mongo-codec';
 import { isMongoDataType } from '@internal/mongo-contract/data-type';
 import type {
   MongoCodecLookup,
+  MongoDecodeProblem,
   MongoFieldShape,
   MongoResultShape,
 } from '@internal/mongo-query-ast/execution';
@@ -45,15 +46,6 @@ function describeDocumentId(id: unknown): string | undefined {
   if (typeof id === 'object' && id !== null && hasHexString(id)) return id.toHexString();
   return previewWireValue(id);
 }
-
-/** What about a stored value does not fit the field's type. */
-export type MongoDecodeProblem =
-  | 'missing-value'
-  | 'null-value'
-  | 'not-a-list'
-  | 'not-a-document'
-  | 'value-refused'
-  | 'not-an-enum-member';
 
 /** The stored document a field is read from, as a decode failure names it. */
 interface DocumentLocation {

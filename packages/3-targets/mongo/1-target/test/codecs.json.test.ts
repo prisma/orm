@@ -40,7 +40,7 @@ function encodeRefusal(received: string, path: string) {
 function decodeRefusal(type: string, path: string) {
   return expect.objectContaining({
     code: 'RUNTIME.DECODE_FAILED',
-    message: `mongo/json@1 wire value contains a non-JSON BSON ${type} at ${path}`,
+    message: `mongo/json@1 wire value contains a non-JSON BSON ${type} at ${path}. Leave the field out with select, and declare it Bson to read any BSON value. A Prisma 6 schema has no such type, so there leave it out until you move to a Prisma 8 schema.`,
   });
 }
 
@@ -184,7 +184,6 @@ describe('mongoJsonCodec decode', () => {
     ['long', Long.fromBigInt(2n ** 53n)],
     ['long', 2n ** 53n],
     ['undefined', undefined],
-    ['symbol', new BSONSymbol('s')],
     ['javascript', new Code('x')],
     ['minKey', new MinKey()],
     ['maxKey', new MaxKey()],

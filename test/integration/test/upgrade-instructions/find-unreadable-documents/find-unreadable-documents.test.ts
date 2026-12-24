@@ -1,19 +1,18 @@
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { defineContract, field, model, type, valueObject } from '@internal/mongo/contract-builder';
+import { defineContract, field, model, rel, type, valueObject } from '@internal/mongo/contract-builder';
 import mongo from '@internal/mongo/runtime';
 import { contractFromJson } from '@internal/mongo/static';
 import { mongoTargetDescriptor } from '@internal/target-mongo/control';
 import { ObjectId } from 'mongodb';
 import { dirname, join } from 'pathe';
+import prisma6ContractJson from '../../mongo/document-reads/_fixture/generated/contract.json' with { type: 'json' };
 import { describe, expect, it } from 'vitest';
 
-const SCRIPT_PATHS = {
-  app: 'upgrade-instructions/pending/mongo-reads-refuse/app/scripts/find-unreadable-documents/find-unreadable-documents.ts',
-} as const;
+const SCRIPT = 'skills/prisma-8/references/scripts/find-unreadable-documents.ts';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../../../../..');
 const { findUnreadableDocuments, report } = await import(
-  pathToFileURL(join(repoRoot, SCRIPT_PATHS.app)).href
+  pathToFileURL(join(repoRoot, SCRIPT)).href
 );
 
 const Address = valueObject('Address', { fields: { city: field.scalar(type.String()) } });
@@ -26,17 +25,23 @@ const Task = model('Task', {
   },
   discriminator: { field: 'kind', variants: { Bug: { value: 'bug' } } },
 });
+const User = model('User', {
+  collection: 'users',
+  fields: {
+    id: field.scalar(type.ObjectId()).mongo({ field: '_id' }),
+    name: field.scalar(type.String()).mongo({ field: 'full_name' }),
+    homes: field.valueObject(Address).many(),
+    hits: field.scalar(type.Int()).optional(),
+  },
+});
 const contract = defineContract({
   valueObjects: { Address },
   models: {
-    User: model('User', {
-      collection: 'users',
-      fields: {
-        id: field.scalar(type.ObjectId()).mongo({ field: '_id' }),
-        name: field.scalar(type.String()).mongo({ field: 'full_name' }),
-        homes: field.valueObject(Address).many(),
-        hits: field.scalar(type.Int()).optional(),
-      },
+    User,
+    Post: model('Post', {
+      collection: 'posts',
+      fields: { _id: field.scalar(type.ObjectId()), authorId: field.scalar(type.ObjectId()) },
+      relations: { author: rel.belongsTo(User, { from: 'authorId', to: User.ref('id') }) },
     }),
     Task,
     Bug: model('Bug', {
@@ -53,9 +58,13 @@ const contractJson: unknown = JSON.parse(
 const oid = (n: number) => new ObjectId(n.toString(16).padStart(24, '0'));
 const hex = (n: number) => oid(n).toHexString();
 
-function find(stored: Readonly<Record<string, readonly unknown[]>>, idCount?: number) {
+function find(
+  stored: Readonly<Record<string, readonly unknown[]>>,
+  idCount?: number,
+  json: unknown = contractJson,
+) {
   return findUnreadableDocuments(
-    contractJson,
+    json,
     {
       mongo,
       contractFromJson,
@@ -111,6 +120,47 @@ describe('find-unreadable-documents', () => {
     ]);
     expect(report(found)).toContain(
       `users: homes[].city (collection users): value-refused in 3 documents\n  _id: ${hex(3)}, ${hex(4)}, …\n  first: Failed to decode field homes.1.city of the document with _id ${hex(3)} in collection 'users'`,
+    );
+  });
+
+  it('reports a relation key stored in another type, whose include would find nothing', async () => {
+    const found = await find({ posts: [{ _id: oid(1), authorId: hex(2) }] });
+    expect(found).toMatchObject([{ root: 'posts', field: 'authorId', problem: 'value-refused' }]);
+  });
+
+  it('counts the lists Prisma 6 left out, which a read fills, apart from what it refuses', async () => {
+    const complete = {
+      s: 'a', i: 1, i32: 1, f: 1, b: true, big: 1, dt: new Date(0), oid: oid(1), bytes: Buffer.from('a'), role: 'USER', json: {},
+    };
+    const found = await find(
+      {
+        T: [
+          { _id: 1, ...complete, point: { x: 1 }, points: [{ x: 1 }, { x: 2 }] },
+          { _id: 2, ...complete, point: { x: 1, s: [] }, tags: null, points: [] },
+        ],
+      },
+      5,
+      prisma6ContractJson,
+    );
+    const list = { root: 'T', collection: 'T', problem: 'missing-list' };
+    expect(found).toEqual([
+      { ...list, field: 'tags', documents: 2, ids: ['1', '2'] },
+      { ...list, field: 'point.s', documents: 1, ids: ['1'] },
+      { ...list, field: 'points[].s', documents: 1, ids: ['1'] },
+    ]);
+    expect(report(found)).toBe(
+      `Every document can be read with this contract.
+
+These lists are not stored. They read as [], and a filter such as where({ tags: [] }) does not find them:
+
+T: tags (collection T): missing-list in 2 documents
+  _id: 1, 2
+
+T: point.s (collection T): missing-list in 1 document
+  _id: 1
+
+T: points[].s (collection T): missing-list in 1 document
+  _id: 1`,
     );
   });
 });

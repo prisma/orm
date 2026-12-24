@@ -133,8 +133,11 @@ Mongo `.all()` returns the same `AsyncIterableResult` shape as Postgres — `awa
 
 - To read the rest, leave the field out: `.select('title')`.
 - To repair it, look at the stored document with `db.raw`, then write the field with `updateAndCount`, which returns no document.
-- `details.writeApplied: true` means that a write ran and only its result could not be read. Do not repeat the write.
-- When you add a required field to a collection that has documents, backfill it before you deploy the new contract.
+- `details.write === 'applied'` means that the write is stored and only its result could not be read. Do not repeat the write.
+- To delete documents that cannot be read, use `deleteAndCount`. `deleteAll` reads them first, to return them, and deletes nothing when one does not fit.
+- When another program, or Prisma 6, writes to the same collections, find such documents before the application does: run `references/scripts/find-unreadable-documents.ts` of this skill from the root of the application, with the path of `contract.json` and a database URL. It only reads.
+- When two models share a collection without a discriminator, reading one fails on a document of the other. Filter on a field only one of them has: `.where(MongoExistsExpr.exists('company'))`, importing `MongoExistsExpr` from `@prisma/orm-mongo/query-ast/execution`. A read that succeeds without the filter is no proof: a document of the other model with the same required fields comes back as a row.
+- When you add a required field to a collection that has documents, backfill it before you deploy the new contract. When you add an enum member, do the reverse: deploy the contract everywhere, then write the value.
 - With a Prisma 6 schema, a list the document lacks reads as `[]`, but `.where({ tags: [] })` does not find it.
 
 ## Workflow — Eager-loading relations (`.include`)

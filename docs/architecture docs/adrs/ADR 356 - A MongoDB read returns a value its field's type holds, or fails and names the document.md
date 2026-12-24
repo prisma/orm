@@ -76,12 +76,14 @@ The code is `RUNTIME.DECODE_FAILED`, as for every value that cannot be decoded, 
 
 - **It always names the document.** The ORM keeps `_id` in the projection when `select` leaves the id out, does not decode it, and removes it from the row again.
 - **One document fails the whole read,** and the error names the first one. `select` without the field reads the rest, and `db.raw` reads the document to repair it.
-- **It says when a write was applied.** `create`, `updateFirst`, `updateAll`, `deleteFirst`, `upsert` and the pipeline builder's `findOneAndUpdate` and `findOneAndDelete` read a document after they wrote. Then `details.writeApplied` is `true`, so that code that retries can tell. `deleteAll` reads first, so a document that does not fit stops it before anything is deleted.
-- **It knows about shared collections.** Several root models may share a collection without a discriminator, and each is then read from every document in it. A document of another model is not damaged, so the message names the other models and the ways to tell them apart.
+- **It says when a write was applied.** `create`, `updateFirst`, `updateAll`, `deleteFirst`, `upsert` and the pipeline builder's `findOneAndUpdate` and `findOneAndDelete` read a document after they wrote. Then `details.write` is `'applied'`, so that code that retries can tell. The set of values is open ([ADR 341](ADR%20341%20-%20A%20set%20of%20values%20that%20may%20grow%20is%20open%2C%20and%20its%20type%20says%20so.md)), because inside a transaction a write may still be rolled back, which a boolean could not say. `deleteAll` reads first, so a document that does not fit stops it before anything is deleted, and its error names `deleteAndCount`.
+- **It knows about shared collections.** Several root models may share a collection without a discriminator, and each is then read from every document in it. A document of another model is not damaged, so the message names the other models and the ways to tell them apart. A read that succeeds proves nothing there: a document of another model that has every required field reads as a row.
 
 ## Consequences
 
-- One document that does not fit makes a page fail that worked before. The upgrade instructions carry a script that finds such documents first, through the application's own client.
+- One document that does not fit makes a page fail that worked before. The `prisma-8` skill has a script that finds such documents first, through the application's own client.
+- A new enum member is deployed everywhere before its value is written, because an instance with the old contract fails on it.
+- An include over a key stored in another type than the id it refers to still finds nothing, because the read never sees the documents it missed. The script finds them.
 - A required field added to a collection that has documents must be backfilled before the new contract is deployed. A read of an old document fails until then.
 - `null` in a required `Json` or `Bson` field fails, although the type holds `null`, because a write of `null` to a required field is refused too. A `null` in a `Json[]` or `Bson[]` list is a value of the element's type, a write accepts it, and it is read.
 - A `select` of indexed fields only is no longer answered from the index alone, unless the index holds `_id`.

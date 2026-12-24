@@ -133,7 +133,7 @@ describe('MongoRuntime', () => {
         message: expect.stringMatching(
           / The write was applied before its result was read, so do not repeat it\.$/,
         ),
-        details: { problem: 'missing-value', path: 'name', documentId: '1', writeApplied: true },
+        details: { problem: 'missing-value', path: 'name', documentId: '1', write: 'applied' },
       });
     },
   );
@@ -144,7 +144,7 @@ describe('MongoRuntime', () => {
       .toArray()
       .then(undefined, (failure: unknown) => failure);
     expect(error).toMatchObject({ details: { problem: 'missing-value' } });
-    expect(error).not.toMatchObject({ details: { writeApplied: true } });
+    expect(error).not.toHaveProperty('details.write');
   });
 
   it('closes the driver', async () => {

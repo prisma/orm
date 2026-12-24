@@ -68,10 +68,13 @@ export function encodeJsonValue(value: JsonValue): JsonValue {
   return value;
 }
 
+const DECODE_FIX =
+  'Leave the field out with select, and declare it Bson to read any BSON value. A Prisma 6 schema has no such type, so there leave it out until you move to a Prisma 8 schema.';
+
 function decodeRefused(bsonType: string, path: string): never {
   throw mongoTargetError(
     'RUNTIME.DECODE_FAILED',
-    `${MONGO_JSON_CODEC_ID} wire value contains a non-JSON BSON ${bsonType} at ${where(path)}`,
+    `${MONGO_JSON_CODEC_ID} wire value contains a non-JSON BSON ${bsonType} at ${where(path)}. ${DECODE_FIX}`,
     { meta: { codecId: MONGO_JSON_CODEC_ID, received: bsonType, valuePath: path } },
   );
 }

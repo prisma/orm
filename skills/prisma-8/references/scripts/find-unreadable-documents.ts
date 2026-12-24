@@ -1,16 +1,21 @@
 #!/usr/bin/env node
 /**
  * Finds the documents of a MongoDB database that a read with your contract refuses, before your
- * application meets them.
+ * application meets them, and the documents that lack a list the read fills with `[]`.
  *
  * Usage, from the root of the application:
  *
  *   node find-unreadable-documents.ts <contract.json> <mongodb url with the database name> [--ids <count>]
  *
+ * An application that still uses its Prisma 6 schema runs it too: the contract is the one
+ * `prisma contract emit` writes from that schema.
+ *
  * It only reads. It passes every document of each collection in the contract through the Prisma
  * client of the application, so what it reports is what the installed version refuses. For each
  * field it prints how many documents are refused, why, and the first ids (5, or `--ids`). It counts
- * a field once per document, by the first problem in it. It exits with 1 when it finds any.
+ * a field once per document, by the first problem in it. A relation's key stored in another type
+ * than the id it refers to is reported as such a field; an include over it finds nothing. It exits
+ * with 1 when a read refuses a document, and with 0 when lists are only missing.
  *
  * It loads `@prisma/orm-mongo` and `mongodb` from the working directory. Reading a large database
  * takes a while, so point the URL at a copy or at a secondary (`readPreference=secondary`).
@@ -41,7 +46,15 @@ interface ContractJson {
   };
 }
 
+interface Shape {
+  readonly kind: string;
+  readonly fields?: Readonly<Record<string, Shape>>;
+  readonly element?: Shape;
+  readonly whenMissing?: { readonly kind: string };
+}
+
 interface Collection {
+  readonly prepared: { all(): { readonly plan: { readonly resultShape?: Shape } } };
   variant(value: string): Collection;
   select(...fields: string[]): Collection;
   all(): PromiseLike<unknown>;
@@ -60,20 +73,46 @@ export interface Tools {
   readonly documentsOf: (collection: string) => AsyncIterable<Document>;
 }
 
-export interface UnreadableField {
+export interface FieldFinding {
   readonly root: string;
   readonly collection: string;
   readonly field: string;
+  /** Why a read refuses the documents, or `missing-list` when it reads `[]` for them. */
   readonly problem: string;
-  readonly message: string;
+  /** The message of the first refusal. */
+  readonly message?: string;
   readonly documents: number;
   readonly ids: readonly string[];
 }
+
+const MISSING_LIST = 'missing-list';
 
 const BATCH = 500;
 
 function own<T>(record: Readonly<Record<string, T>> | undefined, key: string): T | undefined {
   return record !== undefined && Object.hasOwn(record, key) ? record[key] : undefined;
+}
+
+/** The paths of the lists `value` lacks and the shape fills, once each. */
+function missingLists(value: unknown, shape: Shape | undefined, path = ''): ReadonlySet<string> {
+  if (shape?.kind === 'array') {
+    if (value === null || value === undefined) {
+      return new Set(shape.whenMissing?.kind === 'empty-list' ? [path] : []);
+    }
+    if (!Array.isArray(value)) return new Set();
+    return new Set(value.flatMap((entry) => [...missingLists(entry, shape.element, `${path}[]`)]));
+  }
+  if (shape?.kind !== 'document' || typeof value !== 'object' || value === null) return new Set();
+  return new Set(
+    Object.entries(shape.fields ?? {}).flatMap(([name, field]) => [
+      ...missingLists(own(value as Document, name), field, path === '' ? name : `${path}.${name}`),
+    ]),
+  );
+}
+
+function idOf(document: Document): string {
+  const id = document['_id'];
+  return typeof id === 'string' ? JSON.stringify(id) : id === undefined ? 'no _id' : String(id);
 }
 
 /** The details of a read's refusal, or `undefined` when the read succeeds. Any other error is thrown. */
@@ -85,10 +124,10 @@ async function refusalOf(read: () => PromiseLike<unknown>) {
     const { code, message, details } = error as {
       code?: string;
       message: string;
-      details?: { path?: string; problem?: string; documentId?: string };
+      details?: { path?: string; problem?: string };
     };
     if (code !== 'RUNTIME.DECODE_FAILED' || details?.path === undefined) throw error;
-    return { message, path: details.path, problem: details.problem, id: details.documentId };
+    return { message, path: details.path, problem: details.problem };
   }
 }
 
@@ -96,7 +135,7 @@ export async function findUnreadableDocuments(
   json: ContractJson,
   tools: Tools,
   idCount = 5,
-): Promise<readonly UnreadableField[]> {
+): Promise<readonly FieldFinding[]> {
   let given: readonly Document[] = [];
   // A MongoDB client whose every query returns `given`: the Prisma client decodes those documents exactly as it decodes a query's.
   const mongoClient = { db: () => ({ collection: () => ({ aggregate: () => given }) }) };
@@ -106,7 +145,25 @@ export async function findUnreadableDocuments(
     dbName: 'unused',
   } as never) as PrismaClient;
 
-  const found = new Map<string, UnreadableField>();
+  const found = new Map<string, FieldFinding>();
+  const add = (
+    place: Pick<FieldFinding, 'root' | 'collection' | 'field' | 'problem'>,
+    id: string,
+    message?: string,
+  ): void => {
+    const key = JSON.stringify([place.root, place.field, place.problem]);
+    const earlier = found.get(key) ?? {
+      ...place,
+      ...(message === undefined ? {} : { message }),
+      documents: 0,
+      ids: [],
+    };
+    found.set(key, {
+      ...earlier,
+      documents: earlier.documents + 1,
+      ids: earlier.ids.length < idCount ? [...earlier.ids, id] : earlier.ids,
+    });
+  };
 
   for (const [root, reference] of Object.entries(json.roots)) {
     const models = json.domain.namespaces[reference.namespace]?.models;
@@ -139,22 +196,25 @@ export async function findUnreadableDocuments(
         if (refusal === undefined) continue;
         const path = refusal.path.replace(/\.\d+(?=\.|$)/g, '[]');
         const problem = refusal.problem ?? 'value-refused';
-        const key = JSON.stringify([root, path, problem]);
-        const earlier = found.get(key);
-        const ids = earlier?.ids ?? [];
-        found.set(key, {
-          root,
-          collection,
-          field: path,
-          problem,
-          message: earlier?.message ?? refusal.message,
-          documents: (earlier?.documents ?? 0) + 1,
-          ids: ids.length < idCount ? [...ids, refusal.id ?? 'no _id'] : ids,
-        });
+        add({ root, collection, field: path, problem }, idOf(document), refusal.message);
       }
     };
 
+    const shapes = new Map<unknown, Shape | undefined>();
+    const shapeOf = (document: Document): Shape | undefined => {
+      const kind = discriminator === undefined ? undefined : document[discriminator];
+      if (!shapes.has(kind)) {
+        shapes.set(kind, readerOf(document).read.prepared.all().plan.resultShape);
+      }
+      return shapes.get(kind);
+    };
+
     const checkBatch = async (batch: readonly Document[]): Promise<void> => {
+      for (const document of batch) {
+        for (const field of missingLists(document, shapeOf(document))) {
+          add({ root, collection, field, problem: MISSING_LIST }, idOf(document));
+        }
+      }
       if (discriminator === undefined) {
         given = batch;
         if ((await refusalOf(() => reader.all())) === undefined) return;
@@ -175,14 +235,36 @@ export async function findUnreadableDocuments(
   return [...found.values()];
 }
 
-export function report(fields: readonly UnreadableField[]): string {
-  if (fields.length === 0) return 'Every document can be read with this contract.';
-  return fields
-    .map(
-      ({ root, collection, field, problem, message, documents, ids }) =>
-        `${root}: ${field} (collection ${collection}): ${problem} in ${documents} document${documents === 1 ? '' : 's'}\n  _id: ${ids.join(', ')}${documents > ids.length ? ', …' : ''}\n  first: ${message}`,
-    )
-    .join('\n\n');
+function isRefused({ problem }: FieldFinding): boolean {
+  return problem !== MISSING_LIST;
+}
+
+function describe(finding: FieldFinding): string {
+  const { root, collection, field, problem, message, documents, ids } = finding;
+  const count = `${documents} document${documents === 1 ? '' : 's'}`;
+  const lines = [
+    `${root}: ${field} (collection ${collection}): ${problem} in ${count}`,
+    `  _id: ${ids.join(', ')}${documents > ids.length ? ', …' : ''}`,
+    ...(message === undefined ? [] : [`  first: ${message}`]),
+  ];
+  return lines.join('\n');
+}
+
+export function report(findings: readonly FieldFinding[]): string {
+  const refused = findings.filter(isRefused);
+  const filled = findings.filter((finding) => !isRefused(finding));
+  return [
+    refused.length === 0
+      ? 'Every document can be read with this contract.'
+      : 'A read with this contract refuses these documents:',
+    ...refused.map(describe),
+    ...(filled.length === 0
+      ? []
+      : [
+          'These lists are not stored. They read as [], and a filter such as where({ tags: [] }) does not find them:',
+          ...filled.map(describe),
+        ]),
+  ].join('\n\n');
 }
 
 async function main(args: readonly string[]): Promise<number> {
@@ -206,13 +288,13 @@ async function main(args: readonly string[]): Promise<number> {
   const client = await new MongoClient(url).connect();
   try {
     const db = client.db();
-    const fields = await findUnreadableDocuments(
+    const findings = await findUnreadableDocuments(
       JSON.parse(readFileSync(resolve(contractPath), 'utf8')),
       { mongo, contractFromJson, documentsOf: (collection) => db.collection(collection).find() },
       idCount,
     );
-    console.log(report(fields));
-    return fields.length === 0 ? 0 : 1;
+    console.log(report(findings));
+    return findings.some(isRefused) ? 1 : 0;
   } finally {
     await client.close();
   }

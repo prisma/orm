@@ -3,7 +3,6 @@ changes:
   - id: mongo-reads-refuse
     summary: |
       A MongoDB read returns a value its field's type holds, or it fails with `RUNTIME.DECODE_FAILED` and names the document and the field. Before, a document that did not fit the contract read as `undefined`, `null` or a value of another type. One such document fails the whole query, so find them with the script before you deploy.
-    script: ./scripts/find-unreadable-documents/find-unreadable-documents.ts
     detection:
       glob: "**/contract.json"
       matches:
@@ -16,10 +15,10 @@ MongoDB does not enforce the contract, so a stored document can lack a required 
 
 ### 1. Find the documents
 
-Copy the script into the root of the application, and run it with the emitted contract and a database URL that names the database. It only reads. Do it for every database the application uses, before you deploy.
+From the root of the application, run the script `references/scripts/find-unreadable-documents.ts` of the `prisma-8` skill with the emitted contract and a database URL that names the database. It only reads. Do it for every database the application uses, before you deploy.
 
 ```bash
-node find-unreadable-documents.ts <path to contract.json> 'mongodb://…/<database>'
+node <skill>/references/scripts/find-unreadable-documents.ts <path to contract.json> 'mongodb://…/<database>'
 ```
 
 It passes every document through the installed `@prisma/orm-mongo`, and prints for each field how many documents a read refuses, why, and the first ids:
@@ -30,7 +29,9 @@ users: age (collection users): value-refused in 12 documents
   first: Failed to decode field age of the document with _id 65f0…a1 in collection 'users' with codec 'mongo/int32@1': …
 ```
 
-It reports the first problem in each field of a document, so run it again after you have repaired some.
+It reports the first problem in each field of a document, so run it again after you have repaired some. It also counts the documents that lack a list a read fills with `[]`; those are not refused.
+
+A relation's key stored in another type than the id it refers to is in the list too. An include over it finds nothing, without an error: `include('posts')` returns `[]` when the posts hold `authorId` as text and the author's id is an `ObjectId`. Convert the keys to the declared type.
 
 ### 2. Repair them
 
@@ -42,15 +43,16 @@ Show the user what the script found, and let them choose. For each field, either
 | `value-refused` | Convert the values, such as `db.users.updateMany({ age: { $type: 'string' } }, [{ $set: { age: { $toInt: '$age' } } }])` | Give the field the type of what is stored, or `Bson` |
 | `not-a-list` | Wrap the value: `db.users.updateMany({ tags: { $exists: true, $ne: null, $not: { $type: 'array' } } }, [{ $set: { tags: ['$tags'] } }])` | |
 | `not-a-document` | Unset the field when it is optional, or write a document | |
-| `not-an-enum-member` | Write a member's stored value | Add the member |
+| `not-an-enum-member` | Write a member's stored value | Add the member, or give the field the type `String` when another program extends the values |
 
-If a collection stores several models without a discriminator, the script also reports each model's documents under the other models. Nothing is wrong with those documents. Reading one of the models now fails on them, so add a filter that only that model's documents match to each of its queries, give the models a discriminator, or store them in separate collections.
+If a collection stores several models without a discriminator, the script also reports each model's documents under the other models. Nothing is wrong with those documents. Reading one of the models now fails on them, so give the models a discriminator, or store them in separate collections. Until then, add a filter to each query on a field that only its own documents have: `.where(MongoExistsExpr.exists('company'))`, importing `MongoExistsExpr` from `@prisma/orm-mongo/query-ast/execution`. Do so even where a read succeeds, because a document of the other model that happens to have every required field comes back as a row.
 
 ### 3. Check code that relied on the old behaviour
 
 - A check such as `row.name === undefined` or `row.tags ?? []` for a required field is never reached now. If old documents lack the field, repair them or make the field optional.
 - A required field you add to a collection that has documents, `temporal.CreatedAt` included, needs its backfill before the new contract is deployed. Until then every read that returns an old document fails.
-- `create`, `updateFirst`, `updateAll`, `deleteFirst` and `upsert` read a document after they have written. If that read fails, `details.writeApplied` is `true` and the write stays. Do not repeat it. `updateAndCount` and `deleteAndCount` return no document and never fail this way, so use them to repair documents.
+- `create`, `updateFirst`, `updateAll`, `deleteFirst` and `upsert` read a document after they have written. If that read fails, `details.write` is `'applied'` and the write stays. Do not repeat it. `deleteAll` reads first, and deletes nothing when a document does not fit. `updateAndCount` and `deleteAndCount` return no document and never fail this way, so use them to repair or delete documents.
+- When you add a member to an enum, deploy the contract that has it everywhere, then write the value. An instance that still runs the old contract fails on the first document that holds it.
 - A middleware, and code that runs the `plan` of a prepared read itself, gets each document with its `_id` also when `select` leaves the id out. The rows of the query do not have it.
 
 ### With a Prisma 6 schema
@@ -69,11 +71,11 @@ Prisma 6 also fails on most documents that do not fit its schema. These it reads
 
 | Stored | Prisma 6 reads | What to do |
 | --- | --- | --- |
-| An `ObjectId` in a `String` without `@db.ObjectId` | its hex text | Add `@db.ObjectId` |
-| Text in a `String @db.ObjectId` | the text | Convert the values with `$toObjectId`, or drop `@db.ObjectId` when all are text |
+| An `ObjectId` in a `String` without `@db.ObjectId` | its hex text | Convert the stored values to text: `[{ $set: { ref: { $toString: '$ref' } } }]`, for the documents where `ref` has the `$type` `objectId`. Add `@db.ObjectId` instead only when every stored value is an ObjectId, because it also changes what Prisma 6 writes |
+| Text in a `String @db.ObjectId` | the text | Convert the stored values with `$toObjectId`, for the documents where the field has the `$type` `string`. Drop `@db.ObjectId` instead only when all are text, for the same reason |
 | A number with a fraction in an `Int` | the number cut off | Rewrite it as `$toLong`, or for `Int @db.Int` as `$toInt`, of `{ $trunc: '$field' }` |
 | A `long` outside the 32-bit range in an `Int @db.Int` | the number | Remove `@db.Int`, which makes the field a 64-bit integer |
 | A BSON `timestamp` in a `DateTime` | a date | Convert the values with `$toDate` |
 | `null` in a list of composite values | the list without it | Remove it: `db.shapes.updateMany({ points: { $elemMatch: { $eq: null } } }, { $pull: { points: null } })` |
 | Text or a number in an optional composite field | `null` | Unset the field |
-| A value in a `Json` field that is not JSON, such as a date | Extended JSON | Store JSON, or read the field with `db.raw` |
+| A value in a `Json` field that is not JSON, such as a date | Extended JSON | Leave the field out with `select` until you move to a Prisma 8 schema, and declare it `Bson` there |

@@ -26,7 +26,8 @@ export {
   UpdateManyCommand,
   UpdateOneCommand,
 } from '../commands';
-export { decodeFailureAfterWrite } from '../decode-failure-after-write';
+export type { MongoDecodeProblem, MongoWriteOutcome } from '../decode-failures';
+export { decodeFailureAfterWrite, decodeFailureBeforeDelete } from '../decode-failures';
 export type { MongoCodecLookup, MongoExecutionContext } from '../execution-context';
 export { enumMemberCodecFor } from '../execution-context';
 export type { MongoFilterExpr } from '../filter-expressions';

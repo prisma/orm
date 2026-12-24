@@ -69,7 +69,7 @@ describe('updateAll()', () => {
       code: 'RUNTIME.DECODE_FAILED',
       message:
         'Cannot read it. The write was applied before its result was read, so do not repeat it.',
-      details: { path: 'email', writeApplied: true },
+      details: { path: 'email', write: 'applied' },
       cause: failure.cause,
     });
   });
@@ -83,8 +83,16 @@ describe('updateAll()', () => {
 });
 
 describe('deleteAll()', () => {
-  it('deletes nothing when a document cannot be read, and says nothing about a write', async () => {
-    const failure = decodeFailed();
-    await expect(users(failure).deleteAll().toArray()).rejects.toBe(failure);
+  it('says that nothing was deleted when a document cannot be read, and names deleteAndCount', async () => {
+    const error: unknown = await users(decodeFailed())
+      .deleteAll()
+      .toArray()
+      .then(undefined, (reason: unknown) => reason);
+    expect(error).toMatchObject({
+      code: 'RUNTIME.DECODE_FAILED',
+      message:
+        'Cannot read it. Nothing was deleted: deleteAll reads the documents first, to return them. deleteAndCount deletes without reading them.',
+    });
+    expect(error).toHaveProperty('details', { path: 'email' });
   });
 });

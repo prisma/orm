@@ -1,5 +1,6 @@
 import type { JsonValue } from '@internal/contract/types';
 import { ifDefined } from '@internal/utils/defined';
+import type { NonExhaustive } from '@internal/utils/types';
 
 export type MongoResultShape =
   | {
@@ -11,7 +12,7 @@ export type MongoResultShape =
   | { readonly kind: 'unknown' };
 
 /** What a field that is not nullable reads as when the document has no value for it, or `null`. */
-export type MongoMissingValue = { readonly kind: 'empty-list' };
+export type MongoMissingValue = NonExhaustive<{ readonly kind: 'empty-list' }, 'kind'>;
 
 export type MongoFieldShape =
   | {

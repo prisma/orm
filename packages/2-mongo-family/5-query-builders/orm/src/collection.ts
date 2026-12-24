@@ -46,6 +46,7 @@ import {
   FindOneAndDeleteCommand,
   FindOneAndUpdateCommand,
   decodeFailureAfterWrite,
+  decodeFailureBeforeDelete,
   freezeMongoResultShape,
   InsertManyCommand,
   InsertOneCommand,
@@ -868,8 +869,12 @@ export class MongoCollectionImpl<
     const self = this;
     async function* gen(): AsyncGenerator<SelectedRow<TContract, ModelName, TIncludes, TSelected>> {
       const docs: SelectedRow<TContract, ModelName, TIncludes, TSelected>[] = [];
-      for await (const row of self.#query()) {
-        docs.push(row);
+      try {
+        for await (const row of self.#query()) {
+          docs.push(row);
+        }
+      } catch (error) {
+        throw decodeFailureBeforeDelete(error);
       }
       const filter = self.#mergeFilters();
       const command = new DeleteManyCommand(self.#collectionName, filter);

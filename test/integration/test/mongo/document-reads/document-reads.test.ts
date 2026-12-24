@@ -191,7 +191,7 @@ describe('a required field with no value fails', () => {
     const applied = {
       ...missing,
       message: expect.stringContaining('The write was applied'),
-      details: { ...missing.details, writeApplied: true },
+      details: { ...missing.details, write: 'applied' },
     };
     const user = db.orm.users.where({ _id: id.toHexString() });
     const hits = async () => (await stored('users').findOne({ _id: id }))?.['hits'];
@@ -227,8 +227,10 @@ describe('a required field with no value fails', () => {
       .toArray()
       .then(undefined, (reason: unknown) => reason);
     expect(error).toMatchObject(missing);
-    expect(error).not.toMatchObject({ details: { writeApplied: true } });
+    expect(error).toMatchObject({ message: expect.stringContaining('deleteAndCount') });
+    expect(error).not.toHaveProperty('details.write');
     expect(await stored('users').countDocuments()).toBe(1);
+    expect(await database().orm.users.where(all()).deleteAndCount()).toBe(1);
   });
 
   it('but not in a read that leaves the field out, nor in a write that returns no document', async () => {
@@ -289,6 +291,11 @@ describe('a collection that stores two models', () => {
       ),
       details: { problem: 'missing-value', collection: 'people', path: 'company' },
     });
+  });
+
+  it('reads a document of the other model that has every required field', async () => {
+    await stored('people').updateOne({ _id: id }, { $set: { company: 'Ada Ltd' } });
+    expect(await database().orm.customers.select('company').all()).toHaveLength(2);
   });
 
   it('reads each model through a filter that only its documents match', async () => {
