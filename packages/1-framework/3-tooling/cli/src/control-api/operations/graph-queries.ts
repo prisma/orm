@@ -6,14 +6,32 @@ import {
   type ContractSignatureRecordLike,
   contractHashAtSignature,
 } from '@internal/migration-tools/aggregate-verification';
+import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { MigrationGraph } from '@internal/migration-tools/graph';
-import { findPath, findPathWithInvariants } from '@internal/migration-tools/migration-graph';
+import {
+  findPath,
+  findPathWithInvariants,
+  isGraphNode,
+} from '@internal/migration-tools/migration-graph';
 import { ifDefined } from '@internal/utils/defined';
 import type { NonExhaustive } from '@internal/utils/types';
 
 /** True when the on-disk graph contains a path fromHash → toHash. */
 export function hasMigrationPath(graph: MigrationGraph, fromHash: string, toHash: string): boolean {
   return findPath(graph, fromHash, toHash) !== null;
+}
+
+/**
+ * True when each of two contracts of the graph has migrations the other lacks, as after a merge of two
+ * branches that each deployed or planned one: no path joins them in either direction. The empty
+ * contract is where a history starts, so it is never one of them.
+ */
+export function haveSeparateMigrations(graph: MigrationGraph, a: string, b: string): boolean {
+  return (
+    [a, b].every((hash) => hash !== EMPTY_CONTRACT_HASH && isGraphNode(hash, graph)) &&
+    !hasMigrationPath(graph, a, b) &&
+    !hasMigrationPath(graph, b, a)
+  );
 }
 
 /** The invariants `target` requires that the database at `signature` does not record. */

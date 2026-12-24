@@ -163,24 +163,26 @@ describe('executeMigrate with no path to the target', () => {
       ok: false,
       code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
       severity: 'error',
-      summary: 'The database is at a contract that is not in the migration graph',
-      why: `The database's contract signature names ${DELETED}, which no migration in migrations/app starts or ends at. After ${APP_HEAD}, the last graph contract it reached, it applied 20261013T0910_request_description, which is no longer on disk.`,
-      fix: [
-        'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes, then reconcile it:',
-        `  {bin} db update --to ${APP_HEAD} --dry-run --db <url>`,
-        `  {bin} db update --to ${APP_HEAD} --db <url>`,
-      ].join('\n'),
+      summary: 'The database has a migration that this checkout does not have',
+      why: `The database applied 20261013T0910_request_description, which is not in this checkout. Its contract signature names ${DELETED}, which no migration in migrations/app starts or ends at. The last contract it reached that is in the migration graph here is ${APP_HEAD}.`,
+      fix: expect.any(String),
       nextActions: [
         {
           kind: 'run-command',
-          label:
-            'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes',
-          command: `{bin} db update --to ${APP_HEAD} --dry-run --db <url>`,
+          label: expect.any(String),
+          command:
+            'git fetch --all && git log --all --source --oneline -- migrations/app/20261013T0910_request_description',
+        },
+        {
+          kind: 'user-choice',
+          label: expect.stringContaining(
+            '{bin} migration plan --from 20261013T0910_request_description --name <name>',
+          ),
         },
         {
           kind: 'run-command',
-          label: 'Reconcile the database',
-          command: `{bin} db update --to ${APP_HEAD} --db <url>`,
+          label: expect.any(String),
+          command: `{bin} db update --to ${APP_HEAD} --dry-run --db <url>`,
         },
       ],
       meta: {
@@ -198,9 +200,6 @@ describe('executeMigrate with no path to the target', () => {
     const projectDir = createTestProjectDir('migrate-no-path');
     projectDirs.push(projectDir);
     await mkdir(join(projectDir, 'migrations', 'app'), { recursive: true });
-    const choice =
-      'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes, then reconcile it:';
-
     const result = await migrate({
       projectDir,
       signatures: new Map([['app', signatureAt(DELETED)]]),
@@ -211,22 +210,21 @@ describe('executeMigrate with no path to the target', () => {
       ok: false,
       code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
       severity: 'error',
-      summary: 'The database is at a contract that is not in the migration graph',
-      why: `The database's contract signature names ${DELETED}, which no migration in migrations/app starts or ends at. A migration it applied was planned again or deleted, or \`db update\` moved it to a contract no migration ends at.`,
-      fix: [choice, '  {bin} db update --dry-run --db <url>', '  {bin} db update --db <url>'].join(
-        '\n',
-      ),
+      summary: 'The database has a migration that this checkout does not have',
+      why: `The database applied 20260101T0000_initial, which is not in this checkout. Its contract signature names ${DELETED}, which no migration in migrations/app starts or ends at.`,
+      fix: expect.any(String),
       nextActions: [
         {
           kind: 'run-command',
-          label:
-            'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes',
-          command: '{bin} db update --dry-run --db <url>',
+          label: expect.any(String),
+          command:
+            'git fetch --all && git log --all --source --oneline -- migrations/app/20260101T0000_initial',
         },
+        { kind: 'user-choice', label: expect.any(String) },
         {
           kind: 'run-command',
-          label: 'Reconcile the database',
-          command: '{bin} db update --db <url>',
+          label: expect.any(String),
+          command: '{bin} db update --dry-run --db <url>',
         },
       ],
       meta: {
@@ -234,7 +232,7 @@ describe('executeMigrate with no path to the target', () => {
         signature: { storageHash: DELETED },
         targetHash: APP_HEAD,
         change: ['migrate', 'reconcile'],
-        missingMigrations: [],
+        missingMigrations: ['20260101T0000_initial'],
       },
     });
   });
@@ -628,6 +626,152 @@ describe('executeMigrate with no path to the target', () => {
 
     it('says nothing of adopting a database whose signature names the empty contract', () => {
       expect(envelopeOf(EMPTY_CONTRACT_HASH).fix).not.toContain('adopting');
+    });
+  });
+
+  describe('when the database and the target each have migrations the other lacks', () => {
+    const BASE = 'a'.repeat(64);
+    const WAITING_LIST = 'b'.repeat(64);
+    const OWN = 'c'.repeat(64);
+    const LATER = 'd'.repeat(64);
+    const edge = (dirName: string, from: string, to: string) => ({
+      dirName,
+      metadata: {
+        migrationHash: `sha256:${dirName}`,
+        from,
+        to,
+        providedInvariants: [],
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+      ops: [CREATE_TABLE],
+    });
+    const twoBranches = [
+      edge('20260101T0000_initial', EMPTY_CONTRACT_HASH, BASE),
+      edge('20260102T0000_waiting_list', BASE, WAITING_LIST),
+      edge('20260103T0000_own', BASE, OWN),
+    ];
+    const production: NamedRef = { name: 'production', hash: OWN, invariants: [] };
+    const envelopeOf = (
+      target: Parameters<typeof planEndOf>[0],
+      overrides: {
+        readonly packages?: Parameters<typeof reconstructGraph>[0];
+        readonly rerunArgs?: readonly string[];
+        readonly from?: string;
+        readonly to?: string;
+      } = {},
+    ) =>
+      unreachableSpaceFailure(
+        {
+          spaceId: 'app',
+          fromHash: overrides.from ?? WAITING_LIST,
+          targetHash: overrides.to ?? OWN,
+        },
+        {
+          appSpaceId: 'app',
+          appSpace: {
+            graph: reconstructGraph(overrides.packages ?? twoBranches),
+            refs: { production: { hash: OWN, invariants: [] } },
+          },
+          target,
+          invocation: {
+            ...invocationIn('/p'),
+            ...(overrides.rerunArgs === undefined ? {} : { rerunArgs: overrides.rerunArgs }),
+          },
+          change: undefined,
+        },
+      ).toEnvelope();
+
+    const PLAN =
+      'Put the changes of both in the contract source and run `{bin} contract emit`. Then plan again from the contract the database is at, so what only the database has is kept';
+    const STRAIGHT =
+      "Only if the database may lose what the target contract does not have, which is usually another branch's work, plan straight to the target";
+    const LIST = {
+      kind: 'run-command',
+      label: 'Inspect the on-disk graph',
+      command: '{bin} migration list',
+    };
+
+    it('leads with a plan to the merged contract and moving the ref, and leaves the plan to the ref as it is for last', () => {
+      const envelope = envelopeOf(
+        { kind: 'ref', ref: production },
+        { rerunArgs: ['--to', 'production', '--no-advance-ref'] },
+      );
+
+      expect(envelope.why).toContain(
+        'The database applied migrations the target does not have, and the target has migrations the database did not apply. They usually come from two branches.',
+      );
+      expect(envelope.nextActions).toEqual([
+        {
+          kind: 'run-command',
+          label: PLAN,
+          command: `{bin} migration plan --from ${WAITING_LIST} --name <name>`,
+        },
+        {
+          kind: 'run-command',
+          label: 'Point the ref at the new migration',
+          command: '{bin} migration ref set production <new migration>',
+        },
+        {
+          kind: 'run-command',
+          label: 'Apply it',
+          command: '{bin} db migrate --to production --no-advance-ref --db <url>',
+        },
+        LIST,
+        {
+          kind: 'run-command',
+          label: STRAIGHT,
+          command: `{bin} migration plan --from ${WAITING_LIST} --to production`,
+        },
+      ]);
+      expect(envelope.fix).toContain(
+        `${PLAN}:\n  {bin} migration plan --from ${WAITING_LIST} --name <name>`,
+      );
+    });
+
+    it('applies to the emitted contract when the target was a hash', () => {
+      const envelope = envelopeOf({ kind: 'hash', hash: OWN }, { rerunArgs: ['--to', OWN] });
+
+      expect(
+        envelope.nextActions?.map((action) => ('command' in action ? action.command : '')),
+      ).toEqual([
+        `{bin} migration plan --from ${WAITING_LIST} --name <name>`,
+        '{bin} db migrate --db <url>',
+        '{bin} migration list',
+        `{bin} migration plan --from ${WAITING_LIST} --to ${OWN}`,
+      ]);
+    });
+
+    it('prints one plan when the target is the emitted contract, which the merge has yet to change', () => {
+      const envelope = envelopeOf(undefined);
+
+      expect(
+        envelope.nextActions?.map((action) => ('command' in action ? action.command : '')),
+      ).toEqual([
+        `{bin} migration plan --from ${WAITING_LIST} --name <name>`,
+        '{bin} db migrate --db <url>',
+        '{bin} migration list',
+      ]);
+    });
+
+    it('plans from where the history the database is on ends', () => {
+      const envelope = envelopeOf(
+        { kind: 'ref', ref: production },
+        { packages: [...twoBranches, edge('20260104T0000_later', WAITING_LIST, LATER)] },
+      );
+
+      expect(envelope.nextActions?.[0]).toMatchObject({
+        command: `{bin} migration plan --from ${LATER} --name <name>`,
+      });
+    });
+
+    it('keeps the plan to the target for a rollback', () => {
+      const envelope = envelopeOf({ kind: 'hash', hash: BASE }, { to: BASE });
+
+      expect(envelope.nextActions?.[0]).toEqual({
+        kind: 'run-command',
+        label: 'Plan the missing edge',
+        command: `{bin} migration plan --from ${WAITING_LIST} --to ${BASE}`,
+      });
     });
   });
 

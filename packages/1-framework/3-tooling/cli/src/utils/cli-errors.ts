@@ -43,13 +43,20 @@ import {
 } from '../control-api/operations/plan-arguments';
 import { shellQuoted, statementFlag } from '../control-api/statements/statement-flag';
 import type { StatementText } from '../control-api/statements/statement-text';
-import { chooseAction, editFileAction, runCommandAction } from './next-actions';
+import {
+  actionsAsText,
+  chooseAction,
+  DATABASE_REF,
+  editFileAction,
+  runCommandAction,
+} from './next-actions';
 import {
   adoptFirstAction,
   type CliInvocation,
   CONTRACT_PLACEHOLDER,
   cliCommand,
   dbMigrateRerun,
+  dbMigrateToEmitted,
   noSignatureText,
   onlyWhenEmpty,
   planAction,
@@ -58,6 +65,7 @@ import {
   printedPlan,
   printedWayToTarget,
   quotedPlan,
+  refSetToNewMigration,
   selfEmitCommand,
   withoutStatements,
 } from './printed-command';
@@ -1504,6 +1512,64 @@ export function planThenApply(
       runCommandAction('Inspect the on-disk graph', listCommand),
       runCommandAction('Inspect a bundle in the path you expected', showCommand),
     ],
+  };
+}
+
+/** The plans that move a database whose contract and target each have migrations the other lacks. */
+export interface SeparateMigrationsPlans {
+  /** From the database's contract to the emitted contract, which has the changes of both. */
+  readonly toEmitted: MigrationPlanArguments;
+  /** From the database's contract to the target as it is, when that is not the emitted contract. */
+  readonly toTarget: MigrationPlanArguments | undefined;
+  /** The ref the run went to. */
+  readonly refName: string | undefined;
+}
+
+/**
+ * The advice when the database and the target each have migrations the other lacks. A plan straight to
+ * the target drops what only the database has, so the plan to the emitted contract comes first.
+ */
+export function planAgainThenApply(
+  plans: SeparateMigrationsPlans,
+  invocation: CliInvocation,
+): PathUnreachableAdvice {
+  const ref = plans.refName === DATABASE_REF ? undefined : plans.refName;
+  const toTarget =
+    plans.toTarget === undefined ? undefined : printedPlan(invocation, plans.toTarget, []);
+  const nextActions = [
+    planAction(
+      `Put the changes of both in the contract source and run \`${cliCommand(invocation, 'contract emit')}\`. Then plan again from the contract the database is at, so what only the database has is kept`,
+      printedPlan(invocation, plans.toEmitted, ['--name', '<name>']),
+    ),
+    ...(ref === undefined
+      ? [runCommandAction('Apply it', dbMigrateToEmitted(invocation))]
+      : [
+          runCommandAction(
+            'Point the ref at the new migration',
+            refSetToNewMigration(invocation, ref),
+          ),
+          runCommandAction(
+            'Apply it',
+            cliCommand(
+              invocation,
+              'db migrate',
+              invocation.rerunArgs ?? ['--to', shellQuoted(ref)],
+            ),
+          ),
+        ]),
+    runCommandAction('Inspect the on-disk graph', cliCommand(invocation, 'migration list')),
+    ...(toTarget === undefined || toTarget.kind === 'none'
+      ? []
+      : [
+          planAction(
+            "Only if the database may lose what the target contract does not have, which is usually another branch's work, plan straight to the target",
+            toTarget,
+          ),
+        ]),
+  ];
+  return {
+    fix: actionsAsText(nextActions),
+    nextActions,
   };
 }
 

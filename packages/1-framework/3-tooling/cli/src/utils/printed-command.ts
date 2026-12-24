@@ -37,6 +37,11 @@ export interface CliInvocation {
   readonly refToAdvance?: string;
 }
 
+/** The `migration ref set` that points `ref` at a migration the user has yet to plan. */
+export function refSetToNewMigration(invocation: CliInvocation, ref: string): string {
+  return cliCommand(invocation, 'migration ref set', [shellQuoted(ref), '<new migration>']);
+}
+
 /** The invocation of a command run with `ctx`, given `--db` when `db` is defined. */
 export function cliInvocation(
   ctx: {

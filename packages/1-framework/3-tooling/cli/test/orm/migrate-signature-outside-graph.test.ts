@@ -247,7 +247,7 @@ describe('a contract space whose signature is outside its migration graph', () =
         nextActions: [
           {
             kind: 'user-choice',
-            label: `The database is already at the target, but no migration ends there: author a migration from the nearest contract in the migration graph to ${UNKNOWN}, commit it, and deploy again.`,
+            label: `The database is already at the target, but no migration ends there. Author a migration from the nearest contract in the migration graph to ${UNKNOWN}, commit it, and deploy again.`,
           },
         ],
         meta: { spaceId: 'app', signature: { storageHash: UNKNOWN }, targetHash: UNKNOWN },

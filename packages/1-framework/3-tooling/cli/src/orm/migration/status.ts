@@ -34,7 +34,10 @@ import {
   unreadableFiles,
   unreadableRefNamed,
 } from '../../control-api/operations/contract-space-aggregate-loader';
-import { hasMigrationPath } from '../../control-api/operations/graph-queries';
+import {
+  hasMigrationPath,
+  haveSeparateMigrations,
+} from '../../control-api/operations/graph-queries';
 import {
   refuseMissingInvariantPath,
   refuseUnknownInvariants,
@@ -88,6 +91,7 @@ import {
   type PrintedPlan,
   printedPlan,
   quotedInvariants,
+  quotedPlan,
   rerunFlags,
 } from '../../utils/printed-command';
 import { defineOrmCommand } from '../define-command';
@@ -264,6 +268,8 @@ export type StatusTarget =
       readonly refName: string | undefined;
       readonly plan: PrintedPlan;
       readonly listCommand: string;
+      /** Present when the database and the target each have migrations the other lacks: `plan` then goes to the emitted contract, which `emitCommand` writes. */
+      readonly separateMigrations?: { readonly emitCommand: string };
     }
   | { readonly kind: 'extension'; readonly spaceId: string };
 
@@ -288,8 +294,11 @@ function firstPlanText(plan: PrintedPlan | undefined): string {
 }
 
 /** How the summary says to author the missing path, or why no `migration plan` can. */
-function authorText(target: { readonly plan: PrintedPlan; readonly listCommand: string }): string {
-  const { plan } = target;
+function authorText(target: Extract<StatusTarget, { readonly kind: 'app' }>): string {
+  const { plan, separateMigrations } = target;
+  if (separateMigrations !== undefined && plan.kind !== 'none') {
+    return `The database and the target each have migrations the other does not. Put the changes of both in the contract source, run \`${separateMigrations.emitCommand}\`, then plan again with ${quotedPlan(plan)}`;
+  }
   switch (plan.kind) {
     case 'runs':
       return `Run \`${plan.command}\` to author one`;
@@ -698,6 +707,8 @@ export const migrationStatusCommand = defineOrmCommand({
         const signature = database.signaturesBySpace.get(entry.space);
         const originHash = contractHashAtSignature(signature);
         /** The plan arguments for the application space; `adopts` says whether its advice may offer `db sign` to adopt a database with no signature, which reads the policies to decide. */
+        const separateMigrations =
+          isAppSpace && haveSeparateMigrations(graph, originHash, targetHash);
         const appPlanArguments = async (adopts: boolean) => {
           const position = databasePositionOf(signature?.storageHash);
           const policies =
@@ -706,7 +717,7 @@ export const migrationStatusCommand = defineOrmCommand({
           return migrationPlanArguments(
             planSpace,
             position,
-            statusPlanEnd(activeRefName, targetHash),
+            separateMigrations ? { kind: 'emitted' } : statusPlanEnd(activeRefName, targetHash),
             signRefused ? undefined : cliCommand(invocation, 'db sign'),
           );
         };
@@ -762,6 +773,13 @@ export const migrationStatusCommand = defineOrmCommand({
                   refName: activeRefName,
                   plan: await appPlan(),
                   listCommand: cliCommand(invocation, 'migration list'),
+                  ...(separateMigrations
+                    ? {
+                        separateMigrations: {
+                          emitCommand: cliCommand(invocation, 'contract emit'),
+                        },
+                      }
+                    : {}),
                 }
               : { kind: 'extension', spaceId: entry.space },
           };

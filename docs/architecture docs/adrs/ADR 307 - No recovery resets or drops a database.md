@@ -1,6 +1,6 @@
 # ADR 307 — No recovery resets or drops a database
 
-**Status:** Accepted. Which of the two ways applies to a database is recorded by the database itself, as its change policy, and the off-graph error gives the one way it permits. See [ADR 320](ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md).
+**Status:** Accepted. Which of the two ways applies to a database is recorded by the database itself, as its change policy, and the off-graph error gives only the way it permits, after the way back to a migration this checkout lacks, when there is one. See [ADR 320](ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md).
 **Date:** 2026-10-23
 
 ## Decision
@@ -10,16 +10,17 @@ No error, document or skill recommends resetting or dropping a database to fix a
 - **`db update`**, which plans the operations that make the live database satisfy a target contract, runs them, and signs the database. It is for a database whose migration history does not need to be kept: a local, development, staging or preview database, shared or not.
 - **Authored migrations**, for a database that changes only through migrations, such as production.
 
-The commonest case is a database whose signature names a contract that is not in the migration graph:
+Before either, look for the migration. The commonest case is a database whose signature names a contract that is not in the migration graph because another branch was deployed to it and is not merged here:
 
 ```text
-✘ [MIGRATION.SIGNATURE_NOT_IN_GRAPH] The database is at a contract that is not in the migration graph
-  why: The database's contract signature names 267755c4…, which no migration in migrations/app starts or ends at. After 9f1e02ab…, the last graph contract it reached, it applied 20261013T0910_request_description, which is no longer on disk.
-→ db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes: prisma db update --to 4b1c…e09a --dry-run --db <url>
-→ Reconcile the database: prisma db update --to 4b1c…e09a --db <url>
+✘ [MIGRATION.SIGNATURE_NOT_IN_GRAPH] The database has a migration that this checkout does not have
+  why: The database applied 20261013T0910_waiting_list, which is not in this checkout. Its contract signature names 267755c4…, which no migration in migrations/app starts or ends at. The last contract it reached that is in the migration graph here is 9f1e02ab….
+→ 20261013T0910_waiting_list most likely comes from another branch that was deployed and is not merged here. If git finds nothing, ask whoever deployed it, because the branch may not be pushed. Find the branch: git fetch --all && git log --all --source --oneline -- migrations/app/20261013T0910_waiting_list
+→ Merge that branch into yours, or merge `main` once that branch is merged there. Nothing the missing migration added is lost. Then run `prisma contract emit`, plan your change again on top of it with `prisma migration plan --from 20261013T0910_waiting_list --name <name>`, point the ref at the new migration with `prisma migration ref set production <new migration>`, and deploy again.
+→ Only if 20261013T0910_waiting_list was deleted on purpose and what it added may go: db update moves the database to the target without a reset. It drops what the target contract does not have, including what that migration added and the rows in it. Without --dry-run it applies the changes, and asks before losing data unless the database permits it. Preview the changes: prisma db update --to production --dry-run --db <url>
 ```
 
-Here the error gives `db update`, because this database's change policy permits it and `db update` can reach the target; on a database that changes only through migrations, the error says instead to author migrations from 9f1e02ab… to the database's contract and on to the target, and to deploy again.
+Merging brings the migration back, so the database is on the graph again and keeps what the migration added. Both ways to move the database would take it to a contract without the other branch's work: `db update` drops that work, and so would a migration authored to the target. So they come last, for a migration that was deleted on purpose. Here the last action is `db update`, because this database's change policy permits it and `db update` can reach the target; on a database that changes only through migrations, it says instead to author migrations from 9f1e02ab… to the database's contract and on to the target, and to deploy again.
 
 ## Why
 

@@ -398,7 +398,7 @@ describe('migration status on a signature outside the migration graph', () => {
         code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
         severity: 'warn',
         summary: offGraphSummary,
-        why: `${offGraphWhy} The database's change policy cannot be read, so the way back onto the graph cannot be chosen: have whoever owns the database make its policies readable first.`,
+        why: `${offGraphWhy} The database's change policy cannot be read, so the way back onto the graph cannot be chosen. Have whoever owns the database make its policies readable first.`,
         nextActions: [],
       },
     ]);

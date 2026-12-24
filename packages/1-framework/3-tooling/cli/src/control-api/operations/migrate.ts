@@ -60,6 +60,7 @@ import {
   errorPathUnreachable,
   type PathUnreachable,
   type PathUnreachableMeta,
+  planAgainThenApply,
   planThenApply,
 } from '../../utils/cli-errors';
 import {
@@ -104,6 +105,7 @@ import {
   forbiddingSettingsOfRun,
   refuseForbiddenChanges,
 } from './database-policies';
+import { haveSeparateMigrations } from './graph-queries';
 import { errorAppSpaceNoInvariantPath } from './no-invariant-path';
 import {
   appSpaceOf,
@@ -1266,6 +1268,9 @@ export function unreachableSpaceFailure(
   },
 ): CliStructuredError {
   if (space.spaceId === run.appSpaceId) {
+    if (haveSeparateMigrations(run.appSpace.graph, space.fromHash, space.targetHash)) {
+      return buildSeparateMigrationsFailure(space, run);
+    }
     return buildPathNotFoundFailure(
       space.spaceId,
       space.fromHash,
@@ -1343,6 +1348,40 @@ export function buildPathNotFoundFailure(
 ): CliStructuredError {
   const failure = pathNotFound(spaceId, fromHash, targetHash);
   return errorPathUnreachable(failure, planThenApply(plan, invocation));
+}
+
+/** The `pathUnreachable` failure when the database and the target each have migrations the other lacks. */
+function buildSeparateMigrationsFailure(
+  space: { readonly spaceId: string; readonly fromHash: string; readonly targetHash: string },
+  run: {
+    readonly appSpace: PlanSpace;
+    readonly target: MigrateTarget | undefined;
+    readonly invocation: CliInvocation;
+    readonly change: readonly ChangeStrategy[] | undefined;
+  },
+): CliStructuredError {
+  const failure = pathNotFound(space.spaceId, space.fromHash, space.targetHash);
+  const planTo = (end: PlanEnd) =>
+    migrationPlanArguments(
+      run.appSpace,
+      databasePositionOf(space.fromHash),
+      end,
+      signCommand(run.invocation, run.change),
+    );
+  return errorPathUnreachable(
+    {
+      ...failure,
+      why: `${failure.why} The database applied migrations the target does not have, and the target has migrations the database did not apply. They usually come from two branches.`,
+    },
+    planAgainThenApply(
+      {
+        toEmitted: planTo({ kind: 'emitted' }),
+        toTarget: run.target === undefined ? undefined : planTo(planEndOf(run.target)),
+        refName: run.target?.kind === 'ref' ? run.target.ref.name : undefined,
+      },
+      run.invocation,
+    ),
+  );
 }
 
 function pathNotFound(spaceId: string, fromHash: string, targetHash: string): PathUnreachable {

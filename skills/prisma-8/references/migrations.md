@@ -20,7 +20,7 @@ Once the contract changes, you choose how the change reaches the database. This 
 - User wants to run pending migrations against a local DB.
 - User hit `MIGRATION.HASH_MISMATCH`, `MIGRATION.UNFILLED_PLACEHOLDER`, or a partially-applied migration.
 - User mentions: *migrate, migration, db push, db update, `prisma migrate dev`, `prisma migrate deploy`, drift, hash mismatch, data backfill*.
-- A deploy or `db migrate` fails with `MIGRATION.SIGNATURE_NOT_IN_GRAPH` (older Composer releases: "no authored path"), or someone proposes resetting a database → *A database whose contract signature is not in the migration graph* below. For `MIGRATION.PATH_UNREACHABLE`, where the signature is in the graph but no migration reaches the target, plan from the signature to the target instead (`references/debug.md`).
+- A deploy or `db migrate` fails with `MIGRATION.SIGNATURE_NOT_IN_GRAPH` (older Composer releases: "no authored path"), or someone proposes resetting a database → *A database whose contract signature is not in the migration graph* below. For `MIGRATION.PATH_UNREACHABLE`, where the signature is in the graph but no migration reaches the target, follow the plan the error prints first (`references/debug.md`).
 
 ## When Not to Use
 
@@ -578,7 +578,7 @@ Every database records two policies, and every command that changes a database o
 | `migrate` | Walk the migration graph, running recorded migrations | `db migrate`, a Composer deploy |
 | `reconcile` | Plan and apply the difference to a contract, then sign | `db init`, `db update`, `db sign` |
 
-A database that records nothing permits both. Production records `["migrate"]`, so `db init`, `db update` and `db sign` refuse it with `MIGRATION.CHANGE_POLICY_FORBIDS`, in a dry run too. The off-graph error (`MIGRATION.SIGNATURE_NOT_IN_GRAPH`) reads the policy and gives only the recovery it permits.
+A database that records nothing permits both. Production records `["migrate"]`, so `db init`, `db update` and `db sign` refuse it with `MIGRATION.CHANGE_POLICY_FORBIDS`, in a dry run too. The off-graph error (`MIGRATION.SIGNATURE_NOT_IN_GRAPH`) reads the policy and, of `db update` and authored migrations, gives only the one it permits.
 
 **Data protection policy.** `dataLoss` and `accessWidening`, each `data-loss-forbidden` / `data-loss-with-consent` / `data-loss-permitted` (and the `access-widening-` forms). `with-consent` is the default and is today's behaviour: `db update` asks, and a migration carries the consent given when it was planned. Every command that changes a database except `db init` enforces them before it runs anything:
 
@@ -668,11 +668,21 @@ pnpm prisma db sign --db $DATABASE_URL
 
 **The symptom.** `db migrate` or a deploy fails with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`: the database's signature names a contract that no migration in `migrations/` starts or ends at. (Composer releases older than this skill print it as `MIGRATION_PATH_NOT_FOUND`, "no authored path from the database's current schema".)
 
-**The usual cause.** The database applied a migration that was later planned again or deleted. The common case is a branch deployed to a shared environment, then rebased: each new plan of its migration has a new target hash, and the version the database applied is gone. The error's `why` names the last contract in the graph the database applied (`meta.lastGraphHash`) and the applied migrations that are no longer on disk (`meta.missingMigrations`).
+**The usual cause.** The database applied a migration this checkout does not have. Most often another branch was deployed and is not merged here; the migration may also have been planned again (a branch deployed, then rebased) or deleted. The error's `why` names the applied migrations that are not in this checkout (`meta.missingMigrations`) and the last contract in the graph the database applied (`meta.lastGraphHash`).
 
-**Never reset or drop the database.** It can always be moved. The error reads the database's change policy and gives the recovery it permits: the `db update` commands when the policy includes `reconcile`, otherwise the migration route. A database with no recorded policy permits both, and the error then gives the `db update` route; if you know the database changes only through migrations, take the migration route instead and declare that in its ref.
+**Never reset or drop the database.** It can always be moved. When `meta.missingMigrations` names a migration, start with the next subsection. Of the two after it, the error reads the database's change policy and gives the one it permits: the `db update` commands when the policy includes `reconcile`, otherwise the migration route. A database with no recorded policy permits both, and the error then gives the `db update` route; if you know the database changes only through migrations, take the migration route instead and declare that in its ref.
 
 When the error names an extension's contract space (`meta.spaceId` is not `app`), that space's migrations come with the extension package: install a version of the extension whose migrations include the database's contract (`prisma migration list --space <space>` lists them), or ask its maintainers. The recoveries below are for the application space.
+
+### When the migration is on another branch
+
+Do this first: both recoveries below take the database to a contract without the other branch's work, and drop its tables and rows.
+
+1. Run the `git` command the error prints. It names a branch that has the migration. If it finds nothing, ask the user who deployed it: the branch may not be pushed.
+2. Merge that branch, or `main` once the branch is merged there, and plan your change again from the missing migration: `references/migration-review.md` § *Workflow — bring `main` into your branch*. If the branch is not merged into `main`, ask the user which of the two to do.
+3. Deploy again.
+
+Go on to the recoveries below only when `meta.missingMigrations` is empty, or when the user confirms that the migration was deleted on purpose and that what it added may go.
 
 ### When the database's history does not need to be kept (local, development, staging, preview)
 

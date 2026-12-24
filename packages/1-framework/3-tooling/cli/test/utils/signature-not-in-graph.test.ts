@@ -51,10 +51,10 @@ const AFTER_LAST = `After ${HASH_A}, the last graph contract it reached,`;
 const MOVED_BY_DB_UPDATE = '`db update` or `db init` moved it outside the migration graph.';
 const CAUSE_UNKNOWN =
   'A migration it applied was planned again or deleted, or `db update` moved it to a contract no migration ends at.';
-const MOVE_WITH_DB_UPDATE =
-  'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes, then reconcile it:';
-const PREVIEW =
-  'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes';
+const MOVE =
+  "db update moves the database without a reset, and asks before losing data unless the database permits it. It drops what the target contract does not have, which may be another branch's work.";
+const MOVE_WITH_DB_UPDATE = `${MOVE} Preview the changes, then reconcile it:`;
+const PREVIEW = `${MOVE} Preview the changes`;
 const DRY_RUN = `{bin} db update --to ${HASH_B} --dry-run --db <url>`;
 const RECONCILE = `{bin} db update --to ${HASH_B} --db <url>`;
 
@@ -68,11 +68,7 @@ function migrationsOnly(from: string, to: string): string {
   return `Plan a migration from ${from} to the database's current contract, then one to ${to}, commit them, and deploy again.`;
 }
 
-function expectedEnvelope(args: {
-  readonly why: string;
-  readonly from: string;
-  readonly meta: Record<string, unknown>;
-}) {
+function expectedEnvelope(args: { readonly why: string; readonly meta: Record<string, unknown> }) {
   return {
     ok: false,
     code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
@@ -115,61 +111,6 @@ const META = {
 };
 
 describe('errorSignatureOutsideGraph', () => {
-  it('names the last graph contract and the migration no longer on disk', () => {
-    const ledger = [
-      applied('20261001T0000_initial', null, HASH_A),
-      applied('20261013T0910_request_description', HASH_A, HASH_DELETED),
-    ];
-
-    expect(mismatch(ledger)).toEqual(
-      expectedEnvelope({
-        why: `${AFTER_LAST} it applied 20261013T0910_request_description, which is no longer on disk.`,
-        from: HASH_A,
-        meta: {
-          ...META,
-          lastGraphHash: HASH_A,
-          missingMigrations: ['20261013T0910_request_description'],
-        },
-      }),
-    );
-  });
-
-  it('lists every migration applied after the last graph contract, oldest first', () => {
-    const ledger = [
-      applied('20261001T0000_initial', null, HASH_A),
-      applied('20261013T0910_first', HASH_A, HASH_OTHER),
-      applied('20261013T0911_second', HASH_OTHER, HASH_DELETED),
-    ];
-
-    expect(mismatch(ledger)).toEqual(
-      expectedEnvelope({
-        why: `${AFTER_LAST} it applied 20261013T0910_first, 20261013T0911_second, which are no longer on disk.`,
-        from: HASH_A,
-        meta: {
-          ...META,
-          lastGraphHash: HASH_A,
-          missingMigrations: ['20261013T0910_first', '20261013T0911_second'],
-        },
-      }),
-    );
-  });
-
-  it('names five missing migrations and counts the rest, keeping all of them in meta', () => {
-    const names = Array.from({ length: 7 }, (_, index) => `20261013T091${index}_change`);
-    const ledger = [
-      applied('20261001T0000_initial', null, HASH_A),
-      ...names.map((name) => applied(name, HASH_A, HASH_DELETED)),
-    ];
-
-    expect(mismatch(ledger)).toEqual(
-      expectedEnvelope({
-        why: `${AFTER_LAST} it applied ${names.slice(0, 5).join(', ')}, and 2 more, which are no longer on disk.`,
-        from: HASH_A,
-        meta: { ...META, lastGraphHash: HASH_A, missingMigrations: names },
-      }),
-    );
-  });
-
   it('says a migration whose directory is still on disk was planned again, and does not list it as missing', () => {
     const ledger = [
       applied('20261001T0000_initial', null, HASH_A),
@@ -179,24 +120,7 @@ describe('errorSignatureOutsideGraph', () => {
     expect(mismatch(ledger)).toEqual(
       expectedEnvelope({
         why: `${AFTER_LAST} it applied 20261014T0000_request_description_again, which has since been planned again with different content.`,
-        from: HASH_A,
         meta: { ...META, lastGraphHash: HASH_A, missingMigrations: [] },
-      }),
-    );
-  });
-
-  it('names the missing migrations, then the ones planned again', () => {
-    const ledger = [
-      applied('20261001T0000_initial', null, HASH_A),
-      applied('20261013T0910_first', HASH_A, HASH_OTHER),
-      applied('20261014T0000_request_description_again', HASH_OTHER, HASH_DELETED),
-    ];
-
-    expect(mismatch(ledger)).toEqual(
-      expectedEnvelope({
-        why: `${AFTER_LAST} it applied 20261013T0910_first, which is no longer on disk, and 20261014T0000_request_description_again, which has since been planned again with different content.`,
-        from: HASH_A,
-        meta: { ...META, lastGraphHash: HASH_A, missingMigrations: ['20261013T0910_first'] },
       }),
     );
   });
@@ -210,28 +134,7 @@ describe('errorSignatureOutsideGraph', () => {
     expect(mismatch(ledger)).toEqual(
       expectedEnvelope({
         why: `${AFTER_LAST} ${MOVED_BY_DB_UPDATE}`,
-        from: HASH_A,
         meta: { ...META, lastGraphHash: HASH_A, missingMigrations: [] },
-      }),
-    );
-  });
-
-  it('names the missing migrations and the db update move when both followed the last graph contract', () => {
-    const ledger = [
-      applied('20261001T0000_initial', null, HASH_A),
-      applied('20261013T0910_request_description', HASH_A, HASH_OTHER),
-      movedByDbUpdate(HASH_OTHER, HASH_DELETED),
-    ];
-
-    expect(mismatch(ledger)).toEqual(
-      expectedEnvelope({
-        why: `${AFTER_LAST} it applied 20261013T0910_request_description, which is no longer on disk. After that, ${MOVED_BY_DB_UPDATE}`,
-        from: HASH_A,
-        meta: {
-          ...META,
-          lastGraphHash: HASH_A,
-          missingMigrations: ['20261013T0910_request_description'],
-        },
       }),
     );
   });
@@ -242,39 +145,21 @@ describe('errorSignatureOutsideGraph', () => {
     expect(mismatch(ledger)).toEqual(
       expectedEnvelope({
         why: `${AFTER_LAST} its contract signature was moved without a migration, for example by \`db sign\`.`,
-        from: HASH_A,
         meta: { ...META, lastGraphHash: HASH_A, missingMigrations: [] },
       }),
     );
   });
 
-  it.each([
-    { case: 'the ledger is empty', ledger: [] },
-    {
-      case: 'no ledger entry ends in the graph',
-      ledger: [
-        applied('20261013T0910_first', null, HASH_OTHER),
-        applied('20261013T0911_second', HASH_OTHER, HASH_DELETED),
-      ],
-    },
-  ])(
-    'leaves the history out and starts from the nearest graph contract when $case',
-    ({ ledger }) => {
-      expect(mismatch(ledger)).toEqual(
-        expectedEnvelope({
-          why: CAUSE_UNKNOWN,
-          from: 'the nearest contract in the migration graph',
-          meta: { ...META, missingMigrations: [] },
-        }),
-      );
-    },
-  );
+  it('leaves the history out when the ledger is empty', () => {
+    expect(mismatch([])).toEqual(
+      expectedEnvelope({ why: CAUSE_UNKNOWN, meta: { ...META, missingMigrations: [] } }),
+    );
+  });
 
   it('leaves the history and missingMigrations out when the ledger could not be read', () => {
     expect(mismatch(undefined)).toEqual(
       expectedEnvelope({
         why: CAUSE_UNKNOWN,
-        from: 'the nearest contract in the migration graph',
         meta: META,
       }),
     );
@@ -355,33 +240,11 @@ describe('errorSignatureOutsideGraph', () => {
     const envelope = mismatch([applied('20261001T0000_initial', null, HASH_A)], {
       targetHash: HASH_DELETED,
     });
-    const authorOne = `The database is already at the target, but no migration ends there: author a migration from ${HASH_A} to ${HASH_DELETED}, commit it, and deploy again.`;
+    const authorOne = `The database is already at the target, but no migration ends there. Author a migration from ${HASH_A} to ${HASH_DELETED}, commit it, and deploy again.`;
 
     expect({ fix: envelope.fix, nextActions: envelope.nextActions }).toEqual({
       fix: authorOne,
       nextActions: [{ kind: 'user-choice', label: authorOne }],
-    });
-  });
-
-  it('gives only the authored migrations when the change policy permits only migrations', () => {
-    const ledger = [
-      applied('20261001T0000_initial', null, HASH_A),
-      applied('20261013T0910_request_description', HASH_A, HASH_DELETED),
-    ];
-
-    expect(mismatch(ledger, { change: ['migrate'] })).toEqual({
-      ...expectedEnvelope({
-        why: `${AFTER_LAST} it applied 20261013T0910_request_description, which is no longer on disk.`,
-        from: HASH_A,
-        meta: {
-          ...META,
-          change: ['migrate'],
-          lastGraphHash: HASH_A,
-          missingMigrations: ['20261013T0910_request_description'],
-        },
-      }),
-      fix: migrationsOnlyPolicy(HASH_A),
-      nextActions: [{ kind: 'user-choice', label: migrationsOnlyPolicy(HASH_A) }],
     });
   });
 
@@ -444,6 +307,249 @@ describe('errorSignatureOutsideGraph', () => {
       `{bin} db update --to ${HASH_B} --config config/prisma.config.ts`,
     ]);
   });
+});
+
+describe('errorSignatureOutsideGraph when the database applied a migration this checkout lacks', () => {
+  const MISSING = '20261013T0910_waiting_list';
+  const EARLIER = '20261013T0900_customers';
+  const ONE = 'The database has a migration that this checkout does not have';
+  const SEVERAL = 'The database has migrations that this checkout does not have';
+  const NOT_IN_GRAPH = `Its contract signature names ${HASH_DELETED}, which no migration in migrations/app starts or ends at.`;
+  const LAST = `The last contract it reached that is in the migration graph here is ${HASH_A}.`;
+  const ledger = [
+    applied('20261001T0000_initial', null, HASH_A),
+    applied(MISSING, HASH_A, HASH_DELETED),
+  ];
+  const twoMissing = [
+    applied('20261001T0000_initial', null, HASH_A),
+    applied(EARLIER, HASH_A, HASH_OTHER),
+    applied(MISSING, HASH_OTHER, HASH_DELETED),
+  ];
+
+  const FIND = {
+    kind: 'run-command',
+    label: `${MISSING} most likely comes from another branch that was deployed and is not merged here. If git finds nothing, ask whoever deployed it, because the branch may not be pushed. Find the branch`,
+    command: `git fetch --all && git log --all --source --oneline -- migrations/app/${MISSING}`,
+  };
+  const MERGE =
+    'Merge that branch into yours, or merge `main` once that branch is merged there. Nothing the missing migration added is lost.';
+  const PLAN_AGAIN = `${MERGE} Then run \`{bin} contract emit\`, plan your change again on top of it with \`{bin} migration plan --from ${MISSING} --name <name>\`, and deploy again.`;
+  const MOVED_SINCE =
+    'The database was moved again after that migration, so the deploy may still refuse it. The error then says what is left to do.';
+  const DELETED = `Only if ${MISSING} was deleted on purpose and what it added may go`;
+  const dropLabel = (deleted: string, added: string) =>
+    `${deleted}: db update moves the database to the target without a reset. It drops what the target contract does not have, including ${added} and the rows in it. Without --dry-run it applies the changes, and asks before losing data unless the database permits it. Preview the changes`;
+  const PREVIEW_DROP = {
+    kind: 'run-command',
+    label: dropLabel(DELETED, 'what that migration added'),
+    command: DRY_RUN,
+  };
+
+  function choice(label: string) {
+    return { kind: 'user-choice', label };
+  }
+
+  it('leads to the branch, then to merging it and planning again, and last to db update as a dry run', () => {
+    expect(mismatch(ledger)).toEqual({
+      ok: false,
+      code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
+      severity: 'error',
+      summary: ONE,
+      why: `The database applied ${MISSING}, which is not in this checkout. ${NOT_IN_GRAPH} ${LAST}`,
+      fix: [
+        `${FIND.label}:`,
+        `  ${FIND.command}`,
+        PLAN_AGAIN,
+        `${PREVIEW_DROP.label}:`,
+        `  ${PREVIEW_DROP.command}`,
+      ].join('\n'),
+      nextActions: [FIND, choice(PLAN_AGAIN), PREVIEW_DROP],
+      meta: { ...META, lastGraphHash: HASH_A, missingMigrations: [MISSING] },
+    });
+  });
+
+  it('names every missing migration in the why, and looks for the newest', () => {
+    const envelope = mismatch(twoMissing);
+    const severalDeleted =
+      'Only if the missing migrations were deleted on purpose and what they added may go';
+
+    expect(envelope).toMatchObject({
+      summary: SEVERAL,
+      why: `The database applied ${EARLIER}, ${MISSING}, which are not in this checkout. ${NOT_IN_GRAPH} ${LAST}`,
+      nextActions: [
+        FIND,
+        choice(PLAN_AGAIN.replace('the missing migration', 'the missing migrations')),
+        {
+          ...PREVIEW_DROP,
+          label: dropLabel(severalDeleted, 'what those migrations added'),
+        },
+      ],
+      meta: { missingMigrations: [EARLIER, MISSING] },
+    });
+  });
+
+  it('names five missing migrations and counts the rest, keeping all of them in meta', () => {
+    const names = Array.from({ length: 7 }, (_, index) => `20261013T091${index}_change`);
+    const envelope = mismatch([
+      applied('20261001T0000_initial', null, HASH_A),
+      ...names.map((name) => applied(name, HASH_A, HASH_DELETED)),
+    ]);
+
+    expect(envelope.why).toBe(
+      `The database applied ${names.slice(0, 5).join(', ')}, and 2 more, which are not in this checkout. ${NOT_IN_GRAPH} ${LAST}`,
+    );
+    expect(envelope.meta?.['missingMigrations']).toEqual(names);
+  });
+
+  it('points the ref the command was given at the new migration', () => {
+    const envelope = mismatch(ledger, { targetRefName: 'production' });
+
+    expect(envelope.nextActions).toEqual([
+      FIND,
+      choice(
+        `${MERGE} Then run \`{bin} contract emit\`, plan your change again on top of it with \`{bin} migration plan --from ${MISSING} --name <name>\`, point the ref at the new migration with \`{bin} migration ref set production <new migration>\`, and deploy again.`,
+      ),
+      { ...PREVIEW_DROP, command: '{bin} db update --to production --dry-run --db <url>' },
+    ]);
+  });
+
+  it('does not say to point the db ref, which records where the database is, at the new migration', () => {
+    const envelope = mismatch(ledger, { targetRefName: 'db' });
+
+    expect(envelope.nextActions?.[1]).toEqual(choice(PLAN_AGAIN));
+  });
+
+  it.each([
+    {
+      case: 'db update moved the database after it',
+      moved: [
+        applied('20261001T0000_initial', null, HASH_A),
+        applied(MISSING, HASH_A, HASH_OTHER),
+        movedByDbUpdate(HASH_OTHER, HASH_DELETED),
+      ],
+      afterwards: MOVED_BY_DB_UPDATE.replace('moved', 'also moved'),
+    },
+    {
+      case: 'db sign moved the signature after it',
+      moved: [applied('20261001T0000_initial', null, HASH_A), applied(MISSING, HASH_A, HASH_OTHER)],
+      afterwards:
+        'Its contract signature was then moved without a migration, for example by `db sign`.',
+    },
+    {
+      case: 'a migration since planned again followed it',
+      moved: [
+        applied('20261001T0000_initial', null, HASH_A),
+        applied(MISSING, HASH_A, HASH_OTHER),
+        applied('20261014T0000_request_description_again', HASH_OTHER, HASH_DELETED),
+      ],
+      afterwards:
+        'It also applied 20261014T0000_request_description_again, which has since been planned again with different content.',
+    },
+  ])('names no contract to plan from, and promises less, when $case', ({ moved, afterwards }) => {
+    const envelope = mismatch(moved, { targetRefName: 'production' });
+
+    expect(envelope.why).toBe(
+      `The database applied ${MISSING}, which is not in this checkout. ${NOT_IN_GRAPH} ${LAST} ${afterwards}`,
+    );
+    expect(envelope.nextActions?.slice(0, 2)).toEqual([
+      FIND,
+      choice(
+        `${MERGE} Then run \`{bin} contract emit\`, plan your change again on top of it, point the ref at the new migration with \`{bin} migration ref set production <new migration>\`, and deploy again. ${MOVED_SINCE}`,
+      ),
+    ]);
+  });
+
+  it('asks for no new plan when the database is already at the target', () => {
+    const envelope = mismatch(ledger, { targetHash: HASH_DELETED });
+
+    expect(envelope.nextActions).toEqual([
+      FIND,
+      choice(
+        `${MERGE} Then run \`{bin} contract emit\` and deploy again. The database is already at the target, so it needs no new migration.`,
+      ),
+      choice(
+        `Only if ${MISSING} was deleted on purpose: the database is already at the target, but no migration ends there. Author a migration from ${HASH_A} to ${HASH_DELETED}, commit it, and deploy again.`,
+      ),
+    ]);
+  });
+
+  it('gives the authored migrations last when the change policy permits only migrations', () => {
+    const envelope = mismatch(ledger, { change: ['migrate'] });
+
+    expect(envelope.nextActions).toEqual([
+      FIND,
+      choice(PLAN_AGAIN),
+      choice(`${DELETED}: this ${migrationsOnlyPolicy(HASH_A).slice('This '.length)}`),
+    ]);
+    expect(JSON.stringify(envelope)).not.toContain('db update');
+  });
+
+  it('gives the authored migrations last when db update cannot reach the target', () => {
+    const envelope = mismatch(ledger, { targetHash: HASH_OTHER });
+
+    expect(envelope.nextActions).toEqual([
+      FIND,
+      choice(PLAN_AGAIN),
+      choice(`${DELETED}: plan ${migrationsOnly(HASH_A, HASH_OTHER).slice('Plan '.length)}`),
+    ]);
+  });
+
+  it('still leads to the branch when the policies cannot be read, and prints no db update', () => {
+    const envelope = mismatch(ledger, { change: undefined });
+
+    expect(envelope.nextActions).toEqual([
+      FIND,
+      choice(PLAN_AGAIN),
+      choice(
+        `Only if ${MISSING} was deleted on purpose: the database's change policy cannot be read, so the way back onto the graph cannot be chosen. Have whoever owns the database make its policies readable first.`,
+      ),
+    ]);
+    expect(JSON.stringify(envelope)).not.toContain('db update');
+  });
+
+  it.each([
+    { case: 'the first migration here is another one', overrides: {} },
+    { case: 'there are no migrations here', overrides: { graph: buildGraph([]) } },
+  ])(
+    'names the missing migrations when no ledger entry ends in the graph: $case',
+    ({ overrides }) => {
+      const envelope = mismatch(
+        [applied(EARLIER, null, HASH_OTHER), applied(MISSING, HASH_OTHER, HASH_DELETED)],
+        overrides,
+      );
+
+      expect(envelope).toMatchObject({
+        summary: SEVERAL,
+        why: `The database applied ${EARLIER}, ${MISSING}, which are not in this checkout. ${NOT_IN_GRAPH}`,
+        nextActions: [FIND, { kind: 'user-choice' }, { kind: 'run-command' }],
+      });
+      expect(envelope.meta).toEqual({ ...META, missingMigrations: [EARLIER, MISSING] });
+    },
+  );
+
+  it.each([
+    {
+      case: 'a subdirectory of the repository',
+      cwd: '/work/app/src',
+      migrationsDir: '/work/app/migrations',
+      path: `../migrations/app/${MISSING}`,
+    },
+    {
+      case: 'a path with a space',
+      cwd: '/work/app',
+      migrationsDir: '/work/app/my migrations',
+      path: `'my migrations/app/${MISSING}'`,
+    },
+  ])(
+    'gives git a path it resolves from where the command ran, for $case',
+    ({ cwd, migrationsDir, path }) => {
+      const envelope = mismatch(ledger, { migrationsDir, invocation: { ...invocation, cwd } });
+
+      expect(envelope.nextActions?.[0]).toMatchObject({
+        command: `git fetch --all && git log --all --source --oneline -- ${path}`,
+      });
+    },
+  );
 });
 
 describe('errorSignatureOutsideGraph on a database an earlier release migrated, with other hash rules', () => {

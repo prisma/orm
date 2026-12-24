@@ -125,6 +125,9 @@ async function incidentDatabase(ctx: JourneyContext): Promise<Incident> {
   return { initialHash, deleted, signatureHash, targetHash };
 }
 
+const DELETED_ON_PURPOSE = (migration: string) =>
+  `Only if ${migration} was deleted on purpose and what it added may go: db update moves the database to the target without a reset. It drops what the target contract does not have, including what that migration added and the rows in it. Without --dry-run it applies the changes, and asks before losing data unless the database permits it. Preview the changes`;
+
 /** The `db update` arguments of a printed next action, after `<bin> db update`. */
 function printedDbUpdateArgs(error: MigrateErrorJson, label: string): readonly string[] {
   const command = error.nextActions?.find((action) => action.label === label)?.command;
@@ -155,6 +158,7 @@ withTempDir(({ createTempDir }) => {
             expect(firstApply.exitCode).toBe(0);
             const firstJson = parseJsonOutput<{ signature: { storageHash: string } }>(firstApply);
             const staleSignature = firstJson.signature.storageHash;
+            const missing = getLatestMigrationDir(ctx)!;
 
             removeAppMigrationBundles(ctx);
             swapContract(ctx, 'contract-additive');
@@ -169,7 +173,7 @@ withTempDir(({ createTempDir }) => {
             expect(err.code).toBe('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
             expect(err.meta).toMatchObject({
               signature: { storageHash: staleSignature },
-              missingMigrations: [],
+              missingMigrations: [missing],
             });
             expect(err.meta?.lastGraphHash).toBeUndefined();
             expect(remediation(err)).toMatch(/db update/);
@@ -195,19 +199,24 @@ withTempDir(({ createTempDir }) => {
               severity: 'error',
               docsUrl:
                 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.SIGNATURE_NOT_IN_GRAPH',
-              summary: 'The database is at a contract that is not in the migration graph',
-              why: `The database's contract signature names ${signatureHash}, which no migration in migrations/app starts or ends at. After ${initialHash}, the last graph contract it reached, it applied ${deleted}, which is no longer on disk.`,
+              summary: 'The database has a migration that this checkout does not have',
+              why: `The database applied ${deleted}, which is not in this checkout. Its contract signature names ${signatureHash}, which no migration in migrations/app starts or ends at. The last contract it reached that is in the migration graph here is ${initialHash}.`,
               nextActions: [
                 {
                   kind: 'run-command',
-                  label:
-                    'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes',
-                  command: `prisma-test db update --to ${targetHash} --dry-run`,
+                  label: expect.stringContaining('most likely comes from another branch'),
+                  command: `git fetch --all && git log --all --source --oneline -- migrations/app/${deleted}`,
+                },
+                {
+                  kind: 'user-choice',
+                  label: expect.stringContaining(
+                    `prisma-test migration plan --from ${deleted} --name <name>`,
+                  ),
                 },
                 {
                   kind: 'run-command',
-                  label: 'Reconcile the database',
-                  command: `prisma-test db update --to ${targetHash}`,
+                  label: DELETED_ON_PURPOSE(deleted),
+                  command: `prisma-test db update --to ${targetHash} --dry-run`,
                 },
               ],
               meta: {
@@ -226,17 +235,26 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'prints that db update moves the database without a reset, and asks before losing data unless the database permits it',
+      'prints the git command that finds the branch first, and db update last, as a dry run',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withJourney(createTempDir, connectionString, async (ctx) => {
-            const { targetHash } = await incidentDatabase(ctx);
+            const { deleted, targetHash } = await incidentDatabase(ctx);
 
             const drift = await runMigrate(ctx, []);
 
             expect(drift.exitCode).toBe(2);
-            expect(stripAnsi(`${drift.stdout}\n${drift.stderr}`).split('\n')).toContain(
-              `→ db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes: prisma-test db update --to ${targetHash} --dry-run`,
+            const actions = stripAnsi(`${drift.stdout}\n${drift.stderr}`)
+              .split('\n')
+              .filter((line) => line.startsWith('→ '));
+            expect(actions).toHaveLength(3);
+            expect(actions[0]).toMatch(
+              new RegExp(
+                `Find the branch: git fetch --all && git log .* migrations/app/${deleted}$`,
+              ),
+            );
+            expect(actions[2]).toBe(
+              `→ ${DELETED_ON_PURPOSE(deleted)}: prisma-test db update --to ${targetHash} --dry-run`,
             );
           });
         });
@@ -245,26 +263,21 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'brings the incident database to the target with the db update the error prints',
+      'brings the incident database to the target with the db update the error previews, run without --dry-run',
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           await withJourney(createTempDir, connectionString, async (ctx) => {
-            const { targetHash } = await incidentDatabase(ctx);
+            const { deleted, targetHash } = await incidentDatabase(ctx);
             const refused = parseJsonOutput<MigrateErrorJson>(await runMigrate(ctx, ['--json']));
             expect(refused.code).toBe('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
 
-            const preview = await runDbUpdate(ctx, [
-              ...printedDbUpdateArgs(
-                refused,
-                'db update moves the database without a reset, and asks before losing data unless the database permits it. Preview the changes',
-              ),
-              '--json',
-            ]);
+            const previewArgs = printedDbUpdateArgs(refused, DELETED_ON_PURPOSE(deleted));
+            const preview = await runDbUpdate(ctx, [...previewArgs, '--json']);
             expect(preview.exitCode).toBe(0);
             expect(preview.stdout).toContain('User.name');
 
             const reconciled = await runDbUpdate(ctx, [
-              ...printedDbUpdateArgs(refused, 'Reconcile the database'),
+              ...previewArgs.filter((arg) => arg !== '--dry-run'),
               '--delete',
               'User.name',
             ]);

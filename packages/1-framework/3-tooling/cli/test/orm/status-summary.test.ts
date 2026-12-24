@@ -94,6 +94,27 @@ describe('buildNoPathSummary', () => {
   });
 });
 
+describe('buildNoPathSummary when the database and the target each have migrations the other lacks', () => {
+  it('says to put both in the contract source and plan again', () => {
+    expect(
+      buildNoPathSummary({
+        signature: { storageHash: 'a'.repeat(64), invariants: [] },
+        targetHash: 'b'.repeat(64),
+        target: {
+          kind: 'app',
+          explicitTarget: true,
+          refName: 'prod',
+          plan: { kind: 'runs', command: '{bin} migration plan --from aaaa --name <name>' },
+          listCommand: '{bin} migration list',
+          separateMigrations: { emitCommand: '{bin} contract emit' },
+        },
+      }),
+    ).toBe(
+      'No migration path from the database state (aaaaaaaaaaaa) to the target (bbbbbbbbbbbb via `prod`). The database and the target each have migrations the other does not. Put the changes of both in the contract source, run `{bin} contract emit`, then plan again with `{bin} migration plan --from aaaa --name <name>`, or pass `--to <contract>` to pick a reachable target.',
+    );
+  });
+});
+
 describe('buildNoPathSummary when no migration plan can author the path', () => {
   it('says why and points at the graph', () => {
     expect(
