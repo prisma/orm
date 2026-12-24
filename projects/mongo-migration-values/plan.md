@@ -8,7 +8,7 @@ Merge policy: the MongoDB GA coordinator checks each pull request after its revi
 | --- | --- | --- | --- | --- |
 | 1 | BSON values in `ops.json` | TML-4140 | – | Merged, [#31624](https://github.com/prisma/orm/pull/31624) |
 | 2 | Transforms from the typed builder | TML-2506 | 1 | Not started |
-| 3 | The whole validator | TML-4138 | 1 (comparison) | Not started |
+| 3 | The whole validator | TML-4138, TML-4478 | 1 (comparison) | Merged, [#31660](https://github.com/prisma/orm/pull/31660) |
 
 ## 1. BSON values in `ops.json`
 
