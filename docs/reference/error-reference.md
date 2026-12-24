@@ -1144,10 +1144,10 @@ Where code moves to Prisma 8, carry out the actions in that code:
 The order matters, because nothing undoes a change made before a check failed:
 
 - **A delete:** check every `Restrict` and `NoAction`, also for the documents a `Cascade` will delete. Then change the documents furthest from the deleted one first, and delete that one last. After a failure in between, run it again.
-- **A change of value:** check every `Restrict` and `NoAction`, and read the old value. Then change the document first, because the field is unique and a value that is taken is refused there, before anything else changed. Write the keys that hold the old value last. After a failure in between, running it again does not help, because the document no longer holds the old value.
+- **A change of value:** check every `Restrict` and `NoAction`, and read the old value. Then change the document first, and only if it still has the old value: another client may have changed it. The field is unique, so a value that is taken is refused there, before anything else changed. Write the keys that hold the old value last. After a failure in between, running it again does not help, because the document no longer holds the old value.
 - **A `SetNull` on a key that another relation refers to** changes a value, so the `onUpdate` of that relation applies, `Restrict` included.
 
-A MongoDB transaction keeps the steps together, but the Prisma 8 client for MongoDB cannot start one yet. With or without a transaction, a document that another client adds at the same moment can still be left pointing at a document that is gone.
+A MongoDB transaction keeps the steps together, but the Prisma 8 client for MongoDB cannot start one yet. With or without a transaction, a document that another client adds at the same moment can still be left pointing at a document that is gone, or at a value that was changed.
 
 If you wrote an `onUpdate` on a relation that refers to the field stored as `_id`, it is not listed, because it never does anything: MongoDB cannot change an `_id`, and the Prisma 6 client has no way to ask for it. A many-to-many relation is not listed, because Prisma 6 allows no action on one. A schema without relations gives no warning.
 

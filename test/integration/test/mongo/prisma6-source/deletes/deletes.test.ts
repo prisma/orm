@@ -42,7 +42,9 @@ async function renameTeam(db: MongoClient<Contract>, id: string, slug: string): 
     throw new Error(`Team ${id} has a domain`);
   }
 
-  await db.orm.Team.where({ id }).updateAndCount({ slug });
+  if (!(await db.orm.Team.where({ id, slug: team.slug }).updateFirst({ slug }))) {
+    throw new Error(`Team ${id} was changed or deleted at the same time`);
+  }
   await db.orm.Member.where({ teamSlug: team.slug }).updateAndCount({ teamSlug: slug });
 }
 
@@ -200,6 +202,51 @@ describe('a change of a value that other documents refer to', () => {
         const id = await storeTeams(mongoDb);
 
         await renameTeam(db, id, 'green');
+
+        const { Team, Member } = await everyDocument(mongoDb);
+        expect({ Team, Member }).toEqual({
+          Team: [
+            { _id: expect.any(ObjectId), slug: 'green' },
+            { _id: expect.any(ObjectId), slug: 'blue' },
+          ],
+          Member: [
+            { _id: expect.any(ObjectId), teamSlug: 'green' },
+            { _id: expect.any(ObjectId), teamSlug: 'blue' },
+          ],
+        });
+      }),
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
+    'changes nothing when another client renames the team after it was read',
+    () =>
+      withUser(async ({ mongoDb, client, contract }) => {
+        const id = await storeTeams(mongoDb);
+        const renameFirst: MongoMiddleware = {
+          name: 'another-client',
+          intercept: {
+            async onQuery({ command }) {
+              if (command.kind === 'findOneAndUpdate' && command.collection === 'Team') {
+                await mongoDb
+                  .collection('Team')
+                  .updateOne({ slug: 'red' }, { $set: { slug: 'green' } });
+                await mongoDb
+                  .collection('Member')
+                  .updateMany({ teamSlug: 'red' }, { $set: { teamSlug: 'green' } });
+              }
+              return undefined;
+            },
+          },
+        };
+        const db = mongo({
+          contract,
+          mongoClient: client,
+          dbName: mongoDb.databaseName,
+          middleware: [renameFirst],
+        });
+
+        await expect(renameTeam(db, id, 'yellow')).rejects.toThrow('at the same time');
 
         const { Team, Member } = await everyDocument(mongoDb);
         expect({ Team, Member }).toEqual({
