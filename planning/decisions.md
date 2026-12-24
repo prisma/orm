@@ -54,6 +54,8 @@ Decided by the coordinator from the principles above, and told to Will, who has 
 | Names on the client | `db.orm.User` by model name, the builder at `db.mql.from('users')` by collection name, `db.query(plan)` and `db.execute(plan)` run a plan | PostgreSQL is the reference unless MongoDB's idioms give a strong reason to differ (agreed with Will on 2026-12-24). They don't: Mongoose queries through models too, and collection names stay in the builder. It also ends the disagreement between ADR 174 and ADR 238 |
 | Literal defaults, such as `active = false` on create | In GA, filled by the client, written `@onCreate(false)` (2.1). Agreed with Will on 2026-12-24, the syntax by the coordinator and the product manager. `@default(false)` is refused with the replacement in the message. Not accepted before a read of an old document gives the default too (1.6) | On PostgreSQL the database fills it; MongoDB has no database defaults, and the client already fills `now()`. ADR 275: `@default` is the database's value, `@onCreate` the client's. 81 of 180 public Prisma schemas for MongoDB have one. Prisma 6 also fills it when it reads a document without the field, if the field is required and not a list; missing lists read as `[]` (run by 2.1 with the real client) |
 | Indexes on a field inside an embedded document (TML-4397) | In GA (2.1), fields inside lists and unique indexes included | Embedding is MongoDB's main pattern, Prisma 6 had these indexes, and no contract source can state one, while a strict verify tells the user to remove it. It only adds, so it must not hold GA up |
+| What a read does when a document doesn't fit | It returns a value the type allows, or fails and names the document and the field. A list that Prisma 6 left out reads as `[]` while Prisma 6 is the source (1.6) | The SQL codecs and Prisma 6 do so. The types would otherwise be untrue with no error |
+| A related document that is gone | Including a required relation fails. On MongoDB a schema may say `author User?` over a required `authorId`, and the include is then `User \| null` (1.6). SQL doesn't change | ADR 250 makes nullability what the schema states. Its reason for refusing this is the foreign key, which MongoDB doesn't have. Mongoose returns `null` there |
 | `upsert` on insert | Stores the `create` values. Built by 1.4, not 1.10 | PostgreSQL and Prisma 6 do so |
 
 ## Considered and rejected
@@ -78,5 +80,6 @@ Decided by the coordinator and the product manager on 2026-12-24. None of these 
 
 | Question | Where it stands |
 | --- | --- |
+| Whether the framework's emitter may type a single embedded model as `Cover \| null` | Asked Will on 2026-12-24. One line in `packages/1-framework/3-tooling/emitter/src/model-types-emission.ts`. Without it the emitted model types contradict the ORM's row type |
 | Which deployments we claim: Atlas, sharded, standalone, serverless | Project 5.1 proposes, after trials |
 | Which application is the real upgrade | Nobody has proposed one |
