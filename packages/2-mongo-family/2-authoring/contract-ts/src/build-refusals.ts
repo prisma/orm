@@ -115,20 +115,43 @@ export type BuildRefusal = NonExhaustive<
       readonly ownsForeignKey: boolean;
       readonly contradiction: 'declared-optional' | 'declared-required';
     }
-  /** An embed relation to a model that belongs to another model, to none, or has a collection. */
+  | {
+      readonly kind: 'ownedModelWithCollection';
+      readonly key: ModelKey;
+      readonly owner: string;
+      readonly collection: string;
+    }
+  | {
+      readonly kind: 'ownerOnVariant';
+      readonly key: ModelKey;
+      readonly owner: string;
+      readonly baseModel: string;
+    }
+  /** A relation with join fields to a model that is stored inside its owner. */
+  | {
+      readonly kind: 'referenceToOwnedModel';
+      readonly key: RelationKey;
+      readonly targetModel: string;
+      readonly owner: string;
+    }
+  /** An embed relation to a model whose owner is another model, or that names none. */
   | {
       readonly kind: 'embeddedModelNotOwned';
       readonly key: RelationKey;
       readonly embeddedModel: string;
       readonly owner: string | undefined;
-      readonly collection: string | undefined;
+    }
+  | {
+      readonly kind: 'embeddedModelHasCollection';
+      readonly key: RelationKey;
+      readonly embeddedModel: string;
+      readonly collection: string;
     }
   /** An embed relation to the model that declares it, or to one whose documents already hold that model. */
   | {
       readonly kind: 'embeddedModelContainsItself';
       readonly key: RelationKey;
       readonly embeddedModel: string;
-      readonly collection: string | undefined;
     }
   | {
       readonly kind: 'embeddedModelIsVariant';
@@ -142,12 +165,6 @@ export type BuildRefusal = NonExhaustive<
       readonly key: RelationKey;
       readonly embeddedModel: string;
       readonly baseModel: string;
-      /** Whether the base could own and embed the model instead. */
-      readonly canMoveToBase: boolean;
-      /** The model whose collection holds the embedded model's documents, if it is stored in one. */
-      readonly referTo: string | undefined;
-      /** The name documents may hold the data under. The validator left the relation out when its base has a relation of its name. */
-      readonly storedName: string | undefined;
     }
   | {
       readonly kind: 'collectionSettingWithoutCollection';

@@ -72,6 +72,21 @@ const cases = [
     row: { _id, kind: 'bug', severity: 'high' },
     storedOnly: { bug_reports: [{ trace: 'a' }] },
   },
+  {
+    name: 'embedded-without-owner',
+    root: 'posts',
+    row: { _id, title: 'a', comments: [{ text: 'b' }] },
+  },
+  {
+    name: 'owned-with-collection',
+    root: 'posts',
+    row: { _id, title: 'a' },
+  },
+  {
+    name: 'reference-to-owned',
+    root: 'posts',
+    row: { _id, title: 'a' },
+  },
 ];
 
 interface AnyRoot {

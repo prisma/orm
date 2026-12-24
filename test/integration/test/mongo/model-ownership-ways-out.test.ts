@@ -1,0 +1,242 @@
+import { readFileSync } from 'node:fs';
+import mongoAdapterControl from '@internal/adapter-mongo/control';
+import mongoDriverControl from '@internal/driver-mongo/control';
+import { mongoFamilyDescriptor } from '@internal/family-mongo/control';
+import { createControlStack } from '@internal/framework-components/control';
+import {
+  defineContract,
+  field,
+  model,
+  rel,
+  type,
+  valueObject,
+} from '@internal/mongo/contract-builder';
+import type { MongoContract } from '@internal/mongo-contract';
+import { mongoTargetDescriptor } from '@internal/target-mongo/control';
+import { describe, expect, it } from 'vitest';
+
+const family = mongoFamilyDescriptor.create(
+  createControlStack({
+    family: mongoFamilyDescriptor,
+    target: mongoTargetDescriptor,
+    adapter: mongoAdapterControl,
+    driver: mongoDriverControl,
+    extensions: [],
+  }),
+);
+
+type Input = Parameters<typeof defineContract>[0];
+
+function emitted(input: Input): MongoContract {
+  const contract = defineContract(input);
+  return family.deserializeContract(JSON.parse(JSON.stringify(contract))) as MongoContract;
+}
+
+const _id = field.scalar(type.ObjectId());
+const text = field.scalar(type.String());
+
+const Post = model('Post', {
+  collection: 'posts',
+  fields: { _id, title: text },
+  relations: { comments: rel.hasMany('Comment') },
+});
+const PostAlone = model('Post', { collection: 'posts', fields: { _id, title: text } });
+const PostReferring = model('Post', {
+  collection: 'posts',
+  fields: { _id, title: text },
+  relations: { comments: rel.hasMany('Comment', { from: '_id', to: 'postId' }) },
+});
+const CommentValue = valueObject('CommentValue', { fields: { text } });
+const PostHoldingValue = model('Post', {
+  collection: 'posts',
+  fields: { _id, title: text, comments: field.valueObject(CommentValue).many().optional() },
+});
+const CommentOwned = model('Comment', { owner: 'Post', fields: { postId: _id, text } });
+const CommentStored = model('Comment', {
+  collection: 'comments',
+  fields: { _id, postId: _id, text },
+});
+const CommentBoth = model('Comment', {
+  owner: 'Post',
+  collection: 'comments',
+  fields: { _id, postId: _id, text },
+});
+const CommentUnowned = model('Comment', { fields: { postId: _id, text } });
+
+const Child = valueObject('Child', {
+  fields: { label: text, children: field.valueObject('Child').many().optional() },
+});
+const NodeEmbedding = model('Node', {
+  collection: 'nodes',
+  fields: { _id, label: text },
+  relations: { children: rel.hasMany('Node') },
+});
+const NodeHoldingValue = model('Node', {
+  collection: 'nodes',
+  fields: { _id, label: text, children: field.valueObject(Child).many().optional() },
+});
+
+const Task = model('Task', {
+  collection: 'tasks',
+  fields: { _id, kind: text },
+  discriminator: { field: 'kind', variants: { Bug: { value: 'bug' } } },
+});
+const Bug = model('Bug', { base: Task, fields: { severity: text } });
+const BugOwned = model('Bug', { base: Task, owner: 'Release', fields: { severity: text } });
+const Report = model('Report', { owner: 'Bug', fields: { trace: text } });
+const BugEmbedding = model('Bug', {
+  base: Task,
+  fields: { severity: text },
+  relations: { reports: rel.hasMany('Report') },
+});
+const ReportValue = valueObject('ReportValue', { fields: { trace: text } });
+const BugHoldingValue = model('Bug', {
+  base: Task,
+  fields: { severity: text, reports: field.valueObject(ReportValue).many().optional() },
+});
+const Release = model('Release', { collection: 'releases', fields: { _id } });
+const BugValue = valueObject('BugValue', { fields: { severity: text } });
+const ReleaseHoldingValue = model('Release', {
+  collection: 'releases',
+  fields: { _id, bug: field.valueObject(BugValue).optional() },
+});
+const releaseEmbedding = (target: string) =>
+  model('Release', {
+    collection: 'releases',
+    fields: { _id },
+    relations: { bug: rel.hasOne(target) },
+  });
+const OwnedTask = model('Task', {
+  owner: 'Release',
+  fields: { kind: text },
+  discriminator: { field: 'kind', variants: { Bug: { value: 'bug' } } },
+});
+const BugOfOwnedTask = model('Bug', { base: 'Task', fields: { severity: text } });
+
+const cases: readonly {
+  readonly reason: string;
+  readonly refused: Input;
+  readonly waysOut: Readonly<Record<string, Input>>;
+}[] = [
+  {
+    reason: 'embedded-model-not-owned',
+    refused: { models: { Post, Comment: CommentUnowned } },
+    waysOut: {
+      'set the owner': { models: { Post, Comment: CommentOwned } },
+      'use a value object': {
+        models: { Post: PostHoldingValue },
+        valueObjects: { CommentValue },
+      },
+    },
+  },
+  {
+    reason: 'embedded-model-has-collection',
+    refused: { models: { Post, Comment: CommentStored } },
+    waysOut: {
+      'give the relation { from, to }': {
+        models: { Post: PostReferring, Comment: CommentStored },
+      },
+      'use a value object': {
+        models: { Post: PostHoldingValue, Comment: CommentStored },
+        valueObjects: { CommentValue },
+      },
+    },
+  },
+  {
+    reason: 'owned-model-has-collection',
+    refused: { models: { Post, Comment: CommentBoth } },
+    waysOut: {
+      'remove the collection, when the owner embeds it': {
+        models: { Post, Comment: CommentOwned },
+      },
+      'remove the owner, when it does not': {
+        models: { Post: PostAlone, Comment: CommentStored },
+      },
+      'remove the owner, when it refers to it': {
+        models: { Post: PostReferring, Comment: CommentStored },
+      },
+    },
+  },
+  {
+    reason: 'reference-to-owned-model',
+    refused: { models: { Post: PostReferring, Comment: CommentOwned } },
+    waysOut: {
+      'remove the relation': { models: { Post: PostAlone, Comment: CommentOwned } },
+      'store the model in a collection': {
+        models: { Post: PostReferring, Comment: CommentStored },
+      },
+    },
+  },
+  {
+    reason: 'embedded-model-contains-itself',
+    refused: { models: { Node: NodeEmbedding } },
+    waysOut: {
+      'use a value object': { models: { Node: NodeHoldingValue }, valueObjects: { Child } },
+    },
+  },
+  {
+    reason: 'embedded-model-is-variant',
+    refused: { models: { Task, Bug, Release: releaseEmbedding('Bug') } },
+    waysOut: {
+      'use a value object': {
+        models: { Task, Bug, Release: ReleaseHoldingValue },
+        valueObjects: { BugValue },
+      },
+    },
+  },
+  {
+    reason: 'embedded-model-has-variants',
+    refused: {
+      models: { Task: OwnedTask, Bug: BugOfOwnedTask, Release: releaseEmbedding('Task') },
+    },
+    waysOut: {
+      'use a value object': {
+        models: { Task: OwnedTask, Bug: BugOfOwnedTask, Release: ReleaseHoldingValue },
+        valueObjects: { BugValue },
+      },
+    },
+  },
+  {
+    reason: 'embed-relation-on-variant',
+    refused: { models: { Task, Bug: BugEmbedding, Report } },
+    waysOut: {
+      'use a value object field on the variant': {
+        models: { Task, Bug: BugHoldingValue },
+        valueObjects: { ReportValue },
+      },
+    },
+  },
+  {
+    reason: 'owner-on-variant',
+    refused: { models: { Task, Bug: BugOwned, Release } },
+    waysOut: { 'remove the owner': { models: { Task, Bug, Release } } },
+  },
+];
+
+describe.each(cases)('the refusal $reason', ({ reason, refused, waysOut }) => {
+  it('is raised', () => {
+    expect(() => defineContract(refused)).toThrow(
+      expect.objectContaining({ meta: expect.objectContaining({ reason }) }),
+    );
+  });
+
+  it.each(Object.entries(waysOut))('has a way out that emit accepts: %s', (_label, input) => {
+    expect(() => emitted(input)).not.toThrow();
+  });
+});
+
+it('keeps the storage hash 8.0.1 wrote when only the missing owner is added', () => {
+  const stored = JSON.parse(
+    readFileSync(
+      new URL(
+        './stored-embedded-models/8.0.1/embedded-without-owner/contract.json',
+        import.meta.url,
+      ),
+      'utf8',
+    ),
+  );
+  const Comment = model('Comment', { owner: 'Post', fields: { text } });
+  expect(emitted({ models: { Post, Comment } }).storage.storageHash).toBe(
+    stored.storage.storageHash,
+  );
+});

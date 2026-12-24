@@ -13,13 +13,13 @@ import {
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import { buildCollections } from './build-collections';
-import { checkEmbedRelations } from './build-embed-relations';
 import { buildEnums } from './build-enums';
 import {
   buildExecutionDefaults,
   checkValueObjectExecutionDefaults,
 } from './build-execution-defaults';
 import { checkFields } from './build-fields';
+import { checkModelOwnership } from './build-model-ownership';
 import { buildModels, buildRoots, buildValueObjects, refuseUnsupportedNames } from './build-models';
 import { decidePolymorphism, inheritVariantCollections } from './build-polymorphism';
 import { type BuildRefusal, type BuildWarning, validatorRefusalKey } from './build-refusals';
@@ -75,7 +75,7 @@ export function buildMongoContractFromDefinition(
     dataTypes,
     refusals,
   });
-  checkEmbedRelations(models, refusals);
+  checkModelOwnership(models, refusals);
   const builtModels = buildModels({ models, variantValues, namespaceId, refusals });
   const builtValueObjects = buildValueObjects(definition.valueObjects, namespaceId, refusals);
   checkFields({
