@@ -23,7 +23,7 @@ Merge policy: the MongoDB GA coordinator checks each pull request after its revi
 
 **Outcome:** every query the builder makes can be the check or the run of a transform.
 
-- Move the lowering that needs no codec from `2-adapter/src/lowering.ts` to `mongo-lowering`, then lower in `dataTransform`.
+- Move the lowering that needs no codec from `2-adapter/src/lowering.ts` to `mongo-lowering`, then lower in `dataTransform`, which returns a promise from here on. `DataTransformCall` and the upgrade instructions follow.
 - Covers criterion 6 and the `upsert` part of 11, with ADR 188 and 192, the skill, the upgrade instructions and the stored samples for `upsert`.
 - `examples/retail-store` has a typed check, and `pnpm fixtures:emit` runs its chain again, so its files change here. Write its transform with the typed builder, as it was before TML-2506.
 - Also `raw-commands.ts`, `mongo-lowering/src/adapter-types.ts` and `mongo-adapter.ts`, which passes a fixed `false` for `upsert`.

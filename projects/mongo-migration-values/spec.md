@@ -79,7 +79,7 @@ A value JSON holds exactly is written as JSON, as today. Any other BSON value is
 - The code that turns the syntax tree into documents needs no codec and moves from the adapter to the family's `mongo-lowering` package, with the mapping of each command. The adapter uses it from there.
 - The stored plan keeps its collection, command and `meta`, and drops `resultShape`, which nothing reads.
 - The reader keeps the typed `aggregate` command, because 8.0.1 wrote it. Nothing writes it any more.
-- A value that still waits for its field's codec (`MongoParamRef`) is refused when the file runs. The builder makes none today. Project 1.3, which makes it encode values by field, adds that step between lowering and converting. Encoding is asynchronous, so `dataTransform` will then return a promise. The framework already awaits operations, so a normal `migration.ts` keeps compiling.
+- A value that still waits for its field's codec (`MongoParamRef`) is refused when the file runs. The builder makes none today. Project 1.3, which makes it encode values by field, adds that step between lowering and converting. Encoding is asynchronous (ADR 204), so `dataTransform` returns a promise from this project on, as PostgreSQL's does, and users see one change. The framework already awaits operations, so a normal `migration.ts` keeps compiling; one that changes the result by hand has to await it.
 
 ### 3. Default collations
 
@@ -127,7 +127,7 @@ Files that are not written again keep their content and their hash. Running an u
 
 - BSON values in `contract.json` (a partial filter with a date, enum members of type long or ObjectId, TML-3470). Project 1.1 owns that format.
 - Encoding builder operands by field (project 1.3). Here a value is stored as the builder was given it, so a hex string still matches no ObjectId.
-- A collation setting removed from the contract (TML-3795). It needs a table of each locale's defaults, which can change with the server's version. It can be fixed after GA as a defect.
+- A collation setting removed from the contract (TML-3795). The project "no setting is accepted and then ignored" takes it, before GA, because `db verify` will then reject databases it accepts today.
 - Transactions for data transforms (TML-2282).
 - Statements in `migration show`, which prints none for MongoDB today, and previews of hand-written transforms.
 
@@ -153,7 +153,7 @@ MongoDB only: `2-adapter` (introspection, lowering moves out, the inspection the
 
 ## Decision records and docs
 
-Amend ADR 188 (serialization, checks, DML operations), ADR 192 (what MongoDB's `ops.json` carries) and ADR 331. ADR 331 gets a rule about maturity: what only a family or target below GA writes inside a format becomes final when that family or target is GA, and what the framework or a GA family writes is final since 8.0.0. Until then such a change keeps the format version, but an earlier release must still refuse the file rather than misread it. This follows from the compatibility policy, which covers only what is GA, and from the reason ADR 331 gives for raising a version, that "an earlier reader would not notice the entry". It narrows two sentences of ADR 331: "a release cannot add a field to a format without raising its version" and "From `8.0.0`, a change to a format is a new format version". Raising the version instead would need a new hook between the framework's migration writer and the family, for people whose packages are pinned to one minor release. Update "10. MongoDB Family", "7. Migration System", the Prisma 8 skill's migration pages and the upgrade instructions, which name the message 8.0.1 gives for the new file ("report a bug") and say to upgrade. Extend the stored samples' `mongo` project.
+Amend ADR 188 (serialization, checks, DML operations), ADR 192 (what MongoDB's `ops.json` carries) and ADR 331. ADR 331 gets a rule about maturity: what only a family or target below GA writes inside a format becomes final when that family or target is GA, and what the framework or a GA family writes is final since 8.0.0. Until then such a change keeps the format version, but an earlier release must still refuse the file rather than misread it. This follows from the compatibility policy, which covers only what is GA, and from the reason ADR 331 gives for raising a version, that "an earlier reader would not notice the entry". It narrows two sentences of ADR 331: "a release cannot add a field to a format without raising its version" and "From `8.0.0`, a change to a format is a new format version". Raising the version instead would need a new hook between the framework's migration writer and the family, for people whose packages are pinned to one minor release. Update "10. MongoDB Family", which also says why `ops.json` and `contract.json` hold BSON values in two forms, "7. Migration System", the Prisma 8 skill's migration pages and the upgrade instructions, which name the message 8.0.1 gives for the new file ("report a bug") and say to upgrade. Extend the stored samples' `mongo` project.
 
 ## Failure state
 
