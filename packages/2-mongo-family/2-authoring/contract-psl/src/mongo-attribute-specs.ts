@@ -471,7 +471,7 @@ function buildTextIndexModelSpec() {
       {
         key: 'fields',
         type: list(indexFieldElement, { allowEmpty: false }),
-        documentation: 
+        documentation:
           'The nonempty list of fields, or paths into embedded documents, whose text is indexed.',
       },
     ],

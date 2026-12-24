@@ -88,10 +88,7 @@ describe('a PSL index on a path into a composite type', () => {
   it('accepts a path beside another field, and a unique index on a required path', () => {
     expect(
       indexesOf(shop('@@index([sort(address.city, Desc), name])\n  @@unique([address.city])')),
-    ).toMatchObject([
-      { name: 'addr.city_-1_name_1' },
-      { name: 'addr.city_1', unique: true },
-    ]);
+    ).toMatchObject([{ name: 'addr.city_-1_name_1' }, { name: 'addr.city_1', unique: true }]);
   });
 
   it.each([
@@ -182,7 +179,9 @@ describe('a PSL index on a path into a composite type', () => {
 
   it('accepts a unique index on an optional path that says which documents it covers', () => {
     expect(
-      indexesOf(shop('@@unique([second.city], sparse: true)\n  @@unique([items.sku], filter: "{}")')),
+      indexesOf(
+        shop('@@unique([second.city], sparse: true)\n  @@unique([items.sku], filter: "{}")'),
+      ),
     ).toMatchObject([
       { name: 'second.city_1', unique: true, sparse: true },
       { name: 'items.sku_1', unique: true, partialFilterExpression: {} },

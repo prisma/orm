@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  defineContract,
-  field,
-  index,
-  model,
-  rel,
-  valueObject,
-} from '../src/contract-builder';
+import { defineContract, field, index, model, rel, valueObject } from '../src/contract-builder';
 import { mongoFamilyPack, mongoTargetPack, type } from './mongo-test-packs';
 
 type Indexes = NonNullable<Parameters<typeof model>[1]['indexes']>;

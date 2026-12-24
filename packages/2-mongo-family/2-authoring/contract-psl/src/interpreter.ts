@@ -546,8 +546,7 @@ function indexPathSpans(
     const list = arg.value();
     if (!(list instanceof ArrayLiteralAst)) continue;
     for (const element of list.elements()) {
-      const path =
-        element instanceof FunctionCallAst ? [...element.args()][0]?.value() : element;
+      const path = element instanceof FunctionCallAst ? [...element.args()][0]?.value() : element;
       if (path instanceof PathExprAst) {
         spans.set(path.path().join('.'), nodePslSpan(path.syntax, sources));
       }
