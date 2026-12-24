@@ -279,7 +279,7 @@ export interface MongoCollection<
    * On insert it stores the `create` values, the generated create values and the equality values of the `.where()`, which MongoDB copies into a document it inserts, and nothing comes from `update`. Give a field that the `.where()` names the same value in `create`, or leave it out: with another value the stored document is one the filter does not find, and MongoDB refuses another `_id`. After a `.where()` on a dot path, give the embedded document in `create`.
    * On a match it applies `update` and the generated update values, as `updateFirst` does, and nothing from `create`. It fails where `updateFirst` fails, such as for `inc`, `mul`, `push`, `addToSet`, `pull` and `pop` on a stored `null`.
    * Returns the inserted or updated document, limited to the selected fields.
-   * When a simultaneous insert of the same unique key wins, the command is sent once more. Two simultaneous upserts can both insert unless a unique index covers the fields of the `.where()`.
+   * When a simultaneous insert of the same unique key wins, the command is sent once more, except in a transaction, which the error has ended. Two simultaneous upserts can both insert unless a unique index covers the fields of the `.where()`.
    * Requires a `.where()` with a condition; `.where(all())` does not count, and `ORM.WHERE_MISSING` is thrown otherwise.
    */
   upsert(input: {
