@@ -1,10 +1,5 @@
 import { type StorageColumn, StorageView } from '@internal/sql-contract/types';
-import {
-  isValueObjectMember,
-  type ViewFieldNode,
-  type ViewNode,
-  type ViewValueObjectFieldNode,
-} from './contract-definition';
+import type { ViewFieldNode, ViewNode, ViewValueObjectFieldNode } from './contract-definition';
 import { contractError } from './contract-errors';
 import {
   describeFieldColumn,
@@ -127,7 +122,6 @@ export function describeView(
 
   const columns: Record<string, StorageColumn> = {};
   for (const field of view.fields) {
-    if (isValueObjectMember(field) && field.descriptor === undefined) continue;
     const { column } = lowerColumn(
       describeFieldColumn(modelName, field, context.defaultNamespaceId),
       { namespaceId, tableName: viewName, derivesChecks: false },

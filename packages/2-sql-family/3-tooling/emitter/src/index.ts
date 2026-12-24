@@ -22,15 +22,17 @@ import { settleAggregateOverloads } from '@internal/framework-components/compone
 import type { ImportRequirement } from '@internal/framework-components/control';
 import type { GenerateContractTypesOptions } from '@internal/framework-components/emission';
 import { entityAt, type Namespace } from '@internal/framework-components/ir';
+import { modelSourceName, modelSourceOf } from '@internal/sql-contract/family-wiring';
 import type { IndexColumn } from '@internal/sql-contract/index-naming';
 import {
   nonEmptyTypeParams,
-  type SqlModelStorage,
   type SqlStorage,
+  type SqlTableOrViewModelStorage,
   type StorageColumn,
   type StorageTable,
   type StorageTypeInstance,
   type StorageValueSet,
+  type StorageView,
 } from '@internal/sql-contract/types';
 import { blindCast } from '@internal/utils/casts';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -163,12 +165,12 @@ export const sqlEmission = {
   },
 
   generateModelStorageType(_modelName: string, model: ContractModelBase): string {
-    const sqlModel = model as ContractModel<SqlModelStorage>;
-    const tableName = sqlModel.storage.table;
+    const sqlModel = model as ContractModel<SqlTableOrViewModelStorage>;
+    const { entityKind, name } = modelSourceName(sqlModel.storage);
     const storageFields = sqlModel.storage.fields;
 
     const storageParts = [
-      `readonly table: ${serializeValue(tableName)}`,
+      `readonly ${entityKind}: ${serializeValue(name)}`,
       `readonly namespaceId: ${serializeValue(sqlModel.storage.namespaceId)}`,
     ];
     if (Object.keys(storageFields).length > 0) {
@@ -191,8 +193,8 @@ export const sqlEmission = {
     contract: Contract,
   ): { readonly encodedValues: readonly JsonValue[]; readonly codecId: string } | undefined {
     const sqlModel = blindCast<
-      ContractModel<SqlModelStorage>,
-      'a sql-family model carries SqlModelStorage in storage'
+      ContractModel<SqlTableOrViewModelStorage>,
+      'a sql-family model names its table or view in storage'
     >(model);
     const storageField = sqlModel.storage?.fields?.[fieldName];
     if (!storageField) return undefined;
@@ -203,15 +205,7 @@ export const sqlEmission = {
     >(contract.storage);
     if (!storage) return undefined;
 
-    const storageNamespaceId = sqlModel.storage.namespaceId;
-    if (!storageNamespaceId) return undefined;
-
-    const table = entityAt<StorageTable>(storage, {
-      namespaceId: storageNamespaceId,
-      entityKind: 'table',
-      entityName: sqlModel.storage.table,
-    });
-    const column = table?.columns[storageField.column];
+    const column = modelSourceOf(storage, sqlModel.storage)?.columns[storageField.column];
     if (!column?.valueSet) return undefined;
 
     const valueSet = entityAt<StorageValueSet>(storage, {
@@ -291,21 +285,21 @@ function columnTypesExpression(side: 'output' | 'input'): string {
   return `ColumnTypesFromStorage<ContractBase['storage'], CodecTypes, ParameterizedOutputTypeFunctions, ColumnTypeOverrides, ${serializeValue(side)}>`;
 }
 
-/** `ColumnTypeOverrides`: per namespace, table and column, the type of each column its codec does not give. */
+/** `ColumnTypeOverrides`: per namespace, table or view, and column, the type of each column its codec does not give. */
 function generateColumnTypeOverridesMap(
   storage: SqlStorage,
   codecLookup: CodecLookup | undefined,
 ): string {
   const entries = Object.entries(storage.namespaces ?? {}).flatMap(([nsId, ns]) => {
-    const tables = blindCast<
-      Readonly<Record<string, StorageTable>>,
-      'same pattern as generateTablesMapType below'
-    >(ns.entries.table ?? {});
-    return Object.entries(tables).flatMap(([tableName, table]) =>
-      Object.entries(table.columns).map(
+    const sources = [
+      ...Object.entries(ns.entries.table ?? {}),
+      ...Object.entries(ns.entries.view ?? {}),
+    ];
+    return sources.flatMap(([sourceName, { columns }]) =>
+      Object.entries(columns).map(
         ([columnName, column]) =>
           [
-            [nsId, tableName, columnName],
+            [nsId, sourceName, columnName],
             columnTypeOverride(storage, column, codecLookup),
           ] as const,
       ),
@@ -372,8 +366,8 @@ function generateDocumentScopedStorageTypesType(types: SqlStorage['types']): str
 
 /**
  * Literalizes the `valueSet` entries slot — a core SQL entity kind (alongside
- * `table`), not a pack-contributed one, so naming it here isn't a
- * family→target layering leak. This is the only non-`table` entries slot with
+ * `table` and `view`), not a pack-contributed one, so naming it here isn't a
+ * family→target layering leak. Besides `table` and `view`, it is the only entries slot with
  * a type-level consumer (`db.nativeEnums`, `packages/3-targets/postgres/9-facade`):
  * pack-contributed slots (`role`, `policy`, `native_enum`, …) have none and
  * are not emitted.
@@ -406,9 +400,9 @@ function namespaceSerializedKind(ns: Namespace): string {
   );
 }
 
-function generateTableLiteralType(table: StorageTable): string {
+function generateColumnsLiteralType(storageColumns: StorageTable['columns']): string {
   const columns: string[] = [];
-  for (const [colName, col] of Object.entries(table.columns)) {
+  for (const [colName, col] of Object.entries(storageColumns)) {
     const nullable = col.nullable ? 'true' : 'false';
     const dataType = serializeValue(col.dataType);
     const codecId = serializeValue(col.codecId);
@@ -436,7 +430,32 @@ function generateTableLiteralType(table: StorageTable): string {
     );
   }
 
-  const tableParts: string[] = [`columns: { ${columns.join('; ')} }`];
+  return `{ ${columns.join('; ')} }`;
+}
+
+function generateViewLiteralType(view: StorageView): string {
+  const parts = [`readonly columns: ${generateColumnsLiteralType(view.columns)}`];
+  if (view.uniqueKeys !== undefined) {
+    const keys = view.uniqueKeys.map(
+      ({ columns }) => `{ readonly columns: readonly [${columns.map(serializeValue).join(', ')}] }`,
+    );
+    parts.push(`readonly uniqueKeys: readonly [${keys.join(', ')}]`);
+  }
+  parts.push(`readonly control: ${serializeValue(view.control)}`);
+  return `{ ${parts.join('; ')} }`;
+}
+
+function generateViewsMapType(views: Readonly<Record<string, StorageView>>): string {
+  const entries = Object.entries(views)
+    .sort(([a], [b]) => compareCodeUnits(a, b))
+    .map(
+      ([name, view]) => `readonly ${serializeObjectKey(name)}: ${generateViewLiteralType(view)}`,
+    );
+  return `{ ${entries.join('; ')} }`;
+}
+
+function generateTableLiteralType(table: StorageTable): string {
+  const tableParts: string[] = [`columns: ${generateColumnsLiteralType(table.columns)}`];
 
   if (table.primaryKey) {
     const pkCols = table.primaryKey.columns.map((c) => serializeValue(c)).join(', ');
@@ -538,6 +557,10 @@ function generateStorageNamespacesType(namespaces: SqlStorage['namespaces']): st
       (ns.entries.table ?? {}) as Readonly<Record<string, StorageTable>>,
     );
     const entriesParts = [`readonly table: ${tablesType}`];
+    const viewEntries = ns.entries.view;
+    if (viewEntries !== undefined && Object.keys(viewEntries).length > 0) {
+      entriesParts.push(`readonly view: ${generateViewsMapType(viewEntries)}`);
+    }
     const valueSetEntries = ns.entries.valueSet;
     if (valueSetEntries !== undefined && Object.keys(valueSetEntries).length > 0) {
       entriesParts.push(`readonly valueSet: ${generateValueSetBlockType(valueSetEntries)}`);

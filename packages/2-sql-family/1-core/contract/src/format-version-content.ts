@@ -57,6 +57,8 @@ function optionalRelationWithoutForeignKeyIn(json: SqlContractJson): string | un
       for (const [relationName, relation] of Object.entries(model.relations ?? {})) {
         if (
           relation.to.space === undefined &&
+          contract.domain.namespaces[relation.to.namespace]?.models[relation.to.model] !==
+            undefined &&
           isOptionalOverRequiredColumns(contract, storage, relation) &&
           !relationHasForeignKey(contract, storage, relation)
         ) {

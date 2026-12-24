@@ -570,16 +570,27 @@ type AnyFieldNullable<Definition, ModelName extends ModelNames<Definition>, Fiel
   ? true
   : false;
 
-// A declared `optional` that disagrees with the `from` fields fails the build, so the fields decide.
+// `optional: true` is optional whatever the `from` fields are. Otherwise the fields decide, since `optional: false` over a nullable field fails the build. A plain `boolean` over required fields could be either.
 type BelongsToNullable<
   Definition,
   ModelName extends ModelNames<Definition>,
   State,
-> = AnyFieldNullable<
-  Definition,
-  ModelName,
-  State extends { readonly from: infer From } ? From : never
->;
+> =
+  AnyFieldNullable<
+    Definition,
+    ModelName,
+    State extends { readonly from: infer From } ? From : never
+  > extends true
+    ? true
+    : StatedOptional<State>;
+
+type StatedOptional<State> = State extends { readonly optional?: infer Optional }
+  ? [Extract<Optional, true>] extends [never]
+    ? false
+    : [Extract<Optional, false>] extends [never]
+      ? true
+      : boolean
+  : false;
 
 type BuiltRelationTarget<Definition, Target extends ModelNames<Definition>> = {
   readonly namespace: ModelNamespace<Definition, Target> & NamespaceId;

@@ -19,6 +19,7 @@ import { blindCast } from '@internal/utils/casts';
 import { createContract } from '@repo/test-utils';
 import { type } from 'arktype';
 import { describe, expect, it } from 'vitest';
+import { StorageView, type StorageViewInput } from '../../1-core/contract/src/types';
 import { createTestSqlNamespace } from '../../1-core/contract/test/test-support';
 import { createSqlFamilyInstance } from '../src/core/control-instance';
 
@@ -144,6 +145,7 @@ function contractWith(
     readonly models?: Record<string, ContractModel>;
     readonly valueObjects?: Record<string, ContractValueObject>;
     readonly types?: SqlStorage['types'];
+    readonly views?: Record<string, StorageViewInput>;
   } = {},
 ) {
   return createContract<SqlStorage>({
@@ -152,7 +154,15 @@ function contractWith(
       namespaces: {
         [UNBOUND_NAMESPACE_ID]: createTestSqlNamespace({
           id: UNBOUND_NAMESPACE_ID,
-          entries: { table: tables },
+          entries: {
+            table: tables,
+            view: Object.fromEntries(
+              Object.entries(options.views ?? {}).map(([name, view]) => [
+                name,
+                new StorageView(view),
+              ]),
+            ),
+          },
         }),
       },
       ...(options.types === undefined ? {} : { types: options.types }),
@@ -533,6 +543,34 @@ describe('deserializeContract checks each column against the stack', () => {
         `${columnsPath}.address: a value-object column needs the stack's value-object storage type, and the stack declares none`,
       );
     });
+  });
+});
+
+describe('deserializeContract checks each column of a view against the stack', () => {
+  const withColumn = (column: StorageViewInput['columns'][string]) =>
+    contractWith({}, { views: { totals: { columns: { name: column }, control: 'external' } } });
+  const path = `storage.namespaces.${UNBOUND_NAMESPACE_ID}.entries.view.totals.columns.name`;
+  const varcharColumn = { dataType: 't/varchar', codecId: 't/varchar@1', nullable: false };
+
+  it('accepts a column whose codec represents its data type and takes its type parameters', () => {
+    const contract = withColumn({ ...varcharColumn, typeParams: { length: 20 } });
+    expect(() => familyInstance('Jsonb').deserializeContract(contract)).not.toThrow();
+  });
+
+  it('refuses a column whose codec represents another data type', () => {
+    expect(() =>
+      familyInstance('Jsonb').deserializeContract(
+        withColumn({ dataType: 't/text', codecId: 't/int4@1', nullable: false }),
+      ),
+    ).toThrow(`${path}: codec t/int4@1 represents t/int4, not t/text`);
+  });
+
+  it('refuses type parameters the data type refuses', () => {
+    expect(() =>
+      familyInstance('Jsonb').deserializeContract(
+        withColumn({ ...varcharColumn, typeParams: { width: 20 } }),
+      ),
+    ).toThrow(expect.objectContaining({ code: 'CONTRACT.TYPE_PARAMS_INVALID' }));
   });
 });
 

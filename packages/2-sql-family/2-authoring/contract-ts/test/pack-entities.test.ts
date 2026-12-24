@@ -53,7 +53,7 @@ describe.each([
   it('names an attached entity of a kind the framework manages', () => {
     expect(() => assertNoManagedEntityKinds(namespaceId, { table: {} })).toThrow(
       expect.objectContaining({
-        message: `buildSqlContractFromDefinition: attached entity${where} declares entry kind "table", which is managed by the framework (table/valueSet) and cannot be attached.`,
+        message: `buildSqlContractFromDefinition: attached entity${where} declares entry kind "table", which is managed by the framework (table/view/valueSet) and cannot be attached.`,
         meta: { entityKind: 'table', namespaceId },
       }),
     );

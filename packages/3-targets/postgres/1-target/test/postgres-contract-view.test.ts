@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PostgresContractSerializer } from '../src/core/postgres-contract-serializer';
 import { PostgresContractView } from '../src/core/postgres-contract-view';
@@ -109,5 +110,23 @@ describe('PostgresContractView', () => {
     expect((view.namespace.public.entries as Record<string, unknown>)['policy']).toEqual({
       readAll: fakePolicy,
     });
+  });
+
+  it('view.namespace.<id>.entries exposes the database views, which are not promoted', () => {
+    const saved = JSON.parse(
+      readFileSync(
+        new URL(
+          '../../../../2-sql-family/1-core/contract/test/fixtures/hash-rules/postgres-view.json',
+          import.meta.url,
+        ),
+        'utf8',
+      ),
+    );
+    const withView = new PostgresContractSerializer().deserializeContract(saved);
+    const { public: schema } = PostgresContractView.from(withView).namespace;
+    const views = withView.storage.namespaces['public']?.entries.view;
+    expect(views?.['customer_totals']).toBeDefined();
+    expect(schema?.entries).toMatchObject({ view: views });
+    expect(schema).not.toHaveProperty('view');
   });
 });

@@ -1004,13 +1004,45 @@ describe('to-one relation nullability', () => {
     ).toMatchObject({ author: { nullable: false } });
   });
 
-  it('rejects an optional flag that contradicts the local fields', () => {
-    expect(() => userAndPost({ authorId: field.column(int4Column) }, { optional: true })).toThrow(
-      expect.objectContaining({
-        code: 'CONTRACT.RELATION_INVALID',
-        message: expect.stringContaining('Relation "Post.author" is optional'),
-      }),
-    );
+  it('belongsTo is optional over required fields when it has no foreign key', () => {
+    expect(
+      relationsOf(userAndPost({ authorId: field.column(int4Column) }, { optional: true }), 'Post'),
+    ).toMatchObject({ author: { cardinality: 'N:1', nullable: true } });
+  });
+
+  it.each([
+    ['a constraint', { onDelete: 'cascade' }, true],
+    ['constraint: false', { constraint: false }, false],
+  ] as const)(
+    'belongsTo over required fields with a foreign key that has %s is refused as optional: %s',
+    (_, fk, refused) => {
+      const User = model('User', { fields: { id: field.column(int4Column).id() } });
+      const Post = model('Post', {
+        fields: { id: field.column(int4Column).id(), authorId: field.column(int4Column) },
+        relations: {
+          author: rel
+            .belongsTo(User, { from: 'authorId', to: 'id', optional: true })
+            .sql({ fk: { ...fk } }),
+        },
+      });
+      const build = () => defineTestContract({ models: { User, Post } });
+      if (refused) {
+        expect(build).toThrow(
+          expect.objectContaining({
+            code: 'CONTRACT.RELATION_INVALID',
+            message: expect.stringContaining(
+              'Relation "Post.author" is optional but every local field it joins on is required, and its foreign key guarantees the related row',
+            ),
+            meta: expect.objectContaining({ reason: 'to-one-nullability-mismatch' }),
+          }),
+        );
+      } else {
+        expect(relationsOf(build(), 'Post')).toMatchObject({ author: { nullable: true } });
+      }
+    },
+  );
+
+  it('rejects a required relation over an optional field', () => {
     expect(() =>
       userAndPost({ authorId: field.column(int4Column).optional() }, { optional: false }),
     ).toThrow(

@@ -1,0 +1,42 @@
+---
+changes:
+  - id: read-model-storage-of-views
+    summary: "A SQL contract can hold database views: code that walks a contract's models finds `storage.view` on a model read from a view, and no `storage.table`"
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - '\bSqlModelStorage\b'
+        - '\bstorage(?:\.|\?\.)table\b'
+  - id: entity-kind-view-taken
+    summary: "The SQL family has a built-in entity kind `view`, so an extension can't contribute one with that name"
+    detection:
+      glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
+      matches:
+        - "\\bkind: ['\"]view['\"]"
+---
+
+## `read-model-storage-of-views`
+
+A model of a SQL contract is stored in a table or read from a database view. `SqlModelStorage` from `@prisma/orm-family-sql/contract/types` still describes a model stored in a table. A model read from a view has `SqlViewModelStorage`, with `view` where a table-backed model has `table`. `SqlTableOrViewModelStorage` is either.
+
+Code that casts every model's storage to `SqlModelStorage` reads `undefined` as the table's name for a model read from a view. Check for `view` first, and skip the model or read its columns from `entries.view`:
+
+```ts
+import type { SqlTableOrViewModelStorage } from '@prisma/orm-family-sql/contract/types';
+
+// Before
+const columns = namespace.entries.table?.[storage.table]?.columns;
+
+// After
+function columnsOf(storage: SqlTableOrViewModelStorage) {
+  return 'view' in storage
+    ? namespace.entries.view?.[storage.view]?.columns
+    : namespace.entries.table?.[storage.table]?.columns;
+}
+```
+
+A view is never written: don't offer writes for such a model, and don't plan changes to the view.
+
+## `entity-kind-view-taken`
+
+An extension that contributes an entity kind named `view` is refused with `CONTRACT.PACK_CONTRIBUTION_INVALID`. Give the kind another name.

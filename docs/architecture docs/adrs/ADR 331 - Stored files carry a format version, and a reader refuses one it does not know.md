@@ -207,7 +207,7 @@ A `migration.json` and a ref file have one version, so there is nothing to choos
 | Version | Content |
 | --- | --- |
 | 1 | The contract as `8.0.0` wrote it |
-| 2 | Version 1 and what a later release added. It adds nothing so far |
+| 2 | Version 1, and in a SQL contract: a database view and a model read from it, and an optional to-one relation over required fields that has no foreign key ([ADR 360](ADR%20360%20-%20A%20database%20view%20is%20an%20entity%20of%20the%20SQL%20family%20that%20Prisma%20verifies%20and%20never%20changes.md)) |
 
 A SQL contract is written as version 2 only when it has content that version 2 added. A MongoDB contract is always written as version 1. A MongoDB file in version 2 is read as version 1 is, so a field version 1 does not have is refused.
 

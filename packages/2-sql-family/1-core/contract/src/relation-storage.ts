@@ -143,9 +143,7 @@ function samePairs(
   right: readonly (readonly [string, string | undefined])[],
 ): boolean {
   const keys = new Set(right.map((pair) => JSON.stringify(pair)));
-  return (
-    left.length === right.length && left.every((pair) => keys.has(JSON.stringify(pair)))
-  );
+  return left.length === right.length && left.every((pair) => keys.has(JSON.stringify(pair)));
 }
 
 const pairsOf = (local: readonly string[], target: readonly string[]) =>
@@ -174,7 +172,8 @@ export function relationHasForeignKey(
       : foreignKey.target.spaceId === undefined &&
           target.tables.some(
             ({ namespaceId, table }) =>
-              foreignKey.target.namespaceId === namespaceId && foreignKey.target.tableName === table,
+              foreignKey.target.namespaceId === namespaceId &&
+              foreignKey.target.tableName === table,
           );
   });
 }

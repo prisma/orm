@@ -67,6 +67,10 @@ const contract = defineContract({
     Review: Review.relations({
       post: rel.belongsTo(Post, { from: 'postId', to: 'id', optional: false }),
       editor: rel.belongsTo(User, { from: 'editorId', to: 'id', optional: true }),
+      importedPost: rel.belongsTo(Post, { from: 'postId', to: 'id', optional: true }),
+      indexedPost: rel
+        .belongsTo(Post, { from: 'postId', to: 'id', optional: true })
+        .sql({ fk: { constraint: false } }),
     }).sql({ table: 'reviews' }),
     Employee: Employee.relations({
       manager: rel.belongsTo(Employee, { from: 'managerId', to: 'id' }),
@@ -192,5 +196,16 @@ test('a belongs-to declared optional: true is one row or null', async () => {
     postId: number;
     editorId: number | null;
     editor: UserRow | null;
+  } | null>();
+});
+
+test('a belongs-to declared optional: true over a required field is one row or null', async () => {
+  const review = await db.orm.public.Review.include('importedPost').include('indexedPost').first();
+  expectTypeOf(review).toEqualTypeOf<{
+    id: number;
+    postId: number;
+    editorId: number | null;
+    importedPost: PostRow | null;
+    indexedPost: PostRow | null;
   } | null>();
 });

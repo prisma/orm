@@ -47,6 +47,19 @@ type Storage = {
             };
           };
         };
+        readonly view: {
+          readonly totals: {
+            readonly columns: {
+              readonly code: {
+                readonly codecId: 'test/char@1';
+                readonly nullable: true;
+                readonly typeParams: { readonly length: 8 };
+                readonly many: false;
+              };
+            };
+            readonly control: 'external';
+          };
+        };
       };
     };
   };
@@ -72,6 +85,11 @@ describe('storage column types from a contract storage', () => {
   test('a column takes its own type parameters', () => {
     expectTypeOf<ColumnOutput['public']['users']['id']>().toEqualTypeOf<Char<24>>();
     expectTypeOf<ColumnOutput['public']['users']['code']>().toEqualTypeOf<Char<8> | null>();
+  });
+
+  test('the columns of a view are typed as those of a table', () => {
+    expectTypeOf<ColumnOutput['public']['totals']['code']>().toEqualTypeOf<Char<8> | null>();
+    expectTypeOf<keyof ColumnOutput['public']>().toEqualTypeOf<'users' | 'totals'>();
   });
 
   test('a known type replaces the codec type', () => {

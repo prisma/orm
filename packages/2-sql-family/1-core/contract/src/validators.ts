@@ -1577,10 +1577,9 @@ function validateRelationThroughConsistency(
         if (relation.cardinality !== 'N:M') continue;
         const qualifiedName = `${namespaceId}.${modelName}.${relationName}`;
         const { on, through } = relation;
-        const modelStorage = blindCast<
-          SqlTableOrViewModelStorage,
-          'SQL contract model storage'
-        >(model.storage);
+        const modelStorage = blindCast<SqlTableOrViewModelStorage, 'SQL contract model storage'>(
+          model.storage,
+        );
         // Parent side: the owning model's localFields (domain field names) join
         // the junction's parentColumns (storage columns).
         validateThroughJoinSide({

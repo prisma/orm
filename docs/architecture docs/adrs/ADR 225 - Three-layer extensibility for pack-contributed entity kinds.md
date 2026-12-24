@@ -7,7 +7,7 @@
 
 ## Decision
 
-A pack-contributed entity kind — an RLS policy, a Postgres role, a materialised view — is registered across three layers, and **one `discriminator` string ties them together**:
+A pack-contributed entity kind — an RLS policy, a Postgres role, a Postgres extension — is registered across three layers, and **one `discriminator` string ties them together**:
 
 ```
 discriminator: 'postgres-policy-select'

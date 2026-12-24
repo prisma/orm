@@ -18,7 +18,7 @@ import {
   type TableOrViewModelNode,
 } from './model-references';
 import { type NameSite, writeNamedEntry } from './named-entries';
-import { toOneNullabilityContradictionMessage } from './to-one-nullability-message';
+import { requiredOverNullableMessage } from './to-one-nullability-message';
 
 /** The nullability a to-one relation states. An optional relation over required fields passes here: whether it has a foreign key, which rules it out, is known when the tables are built (`assertOptionalRelationsHaveNoForeignKey`). */
 function toOneRelationNullable(
@@ -51,7 +51,7 @@ function toOneRelationNullable(
     throw contractError(
       'CONTRACT.RELATION_INVALID',
       relation.cardinality === 'N:1'
-        ? toOneNullabilityContradictionMessage(location, contradiction)
+        ? requiredOverNullableMessage(location)
         : `${location} is required but does not own the foreign key, so nothing in storage guarantees the related row exists`,
       {
         meta: {

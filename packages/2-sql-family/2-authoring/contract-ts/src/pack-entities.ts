@@ -4,7 +4,7 @@ import type {
 } from '@internal/framework-components/authoring';
 import { isAuthoringEntityTypeDescriptor } from '@internal/framework-components/authoring';
 import type { ColumnTypeDescriptor } from '@internal/framework-components/codec';
-import { tableEntityKind } from '@internal/sql-contract/entity-kinds';
+import { tableEntityKind, viewEntityKind } from '@internal/sql-contract/entity-kinds';
 import { deriveValueSetFromEntity, valueSetEntityKind } from '@internal/sql-contract/family-wiring';
 import type { StorageValueSetInput } from '@internal/sql-contract/types';
 import type { ContractDefinition } from './contract-definition';
@@ -106,12 +106,16 @@ export function mergeColumnAndAttachedEntities(
 }
 
 /**
- * Entry kinds the framework assembler itself manages (`table` from models,
+ * Entry kinds the framework assembler itself manages (`table` and `view` from models,
  * `valueSet` from `enums` and attached-entity value-set derivation). A
  * pack-attached entity claiming one of these would silently clobber or be
  * clobbered by the managed slot, so it is rejected outright.
  */
-const MANAGED_ENTRY_KINDS = new Set([tableEntityKind.kind, valueSetEntityKind.kind]);
+const MANAGED_ENTRY_KINDS = new Set([
+  tableEntityKind.kind,
+  viewEntityKind.kind,
+  valueSetEntityKind.kind,
+]);
 
 export function assertNoManagedEntityKinds(
   namespaceId: string,
@@ -122,7 +126,7 @@ export function assertNoManagedEntityKinds(
     if (MANAGED_ENTRY_KINDS.has(kind)) {
       throw contractError(
         'CONTRACT.ENTITY_KIND_INVALID',
-        `buildSqlContractFromDefinition: attached entity${inNamespace(namespaceId)} declares entry kind "${kind}", which is managed by the framework (table/valueSet) and cannot be attached.`,
+        `buildSqlContractFromDefinition: attached entity${inNamespace(namespaceId)} declares entry kind "${kind}", which is managed by the framework (table/view/valueSet) and cannot be attached.`,
         { meta: { entityKind: kind, namespaceId } },
       );
     }

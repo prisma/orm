@@ -82,7 +82,7 @@ import {
 } from './named-entries';
 import { inNamespace, perNamespace } from './namespace-id';
 import { refuseTypesKey } from './refuse-types-key';
-import { toOneNullabilityContradictionMessage } from './to-one-nullability-message';
+import { requiredOverNullableMessage } from './to-one-nullability-message';
 
 type RuntimeModel = ContractModelBuilder<
   string | undefined,
@@ -398,13 +398,12 @@ function belongsToNullable(
     ),
     ownsReference: true,
   });
+  // An optional relation over required fields is refused only when it has a foreign key, which the contract build knows.
+  if (contradiction === 'declared-optional') return true;
   if (contradiction !== undefined) {
     throw contractError(
       'CONTRACT.RELATION_INVALID',
-      toOneNullabilityContradictionMessage(
-        `Relation "${spec.modelName}.${relationName}"`,
-        contradiction,
-      ),
+      requiredOverNullableMessage(`Relation "${spec.modelName}.${relationName}"`),
       {
         meta: {
           modelName: spec.modelName,

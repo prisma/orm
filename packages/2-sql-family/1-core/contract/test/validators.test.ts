@@ -617,10 +617,13 @@ describe('SQL contract validators', () => {
     }) =>
       createContract<SqlStorage>({
         storage: unboundTables({
-          post: table({
-            id: col('pg/int4', 'pg/int4@1'),
-            author_id: col('pg/int4', 'pg/int4@1', input.authorIdNullable),
-          }),
+          post: table(
+            {
+              id: col('pg/int4', 'pg/int4@1'),
+              author_id: col('pg/int4', 'pg/int4@1', input.authorIdNullable),
+            },
+            { fks: [fk('post', ['author_id'], 'user', ['id'])] },
+          ),
           user: table({ id: col('pg/int4', 'pg/int4@1') }),
         }),
         models: {

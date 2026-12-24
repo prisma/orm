@@ -45,18 +45,26 @@ import {
   type SqlNamespaceInput,
   SqlStorage,
   type SqlStorageInput,
+  type SqlTableOrViewModelStorage,
   type StorageTableInput,
   type StorageTypeInstance,
   type StorageValueSetInput,
+  type StorageView,
   toStorageTypeInstance,
 } from '@internal/sql-contract/types';
-import { missingBaseKeyLink, validateStorageSemantics } from '@internal/sql-contract/validators';
+import {
+  isOptionalOverRequiredColumns,
+  missingBaseKeyLink,
+  relationHasForeignKey,
+  validateStorageSemantics,
+} from '@internal/sql-contract/validators';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import type { ContractDefinition, ModelNode } from './contract-definition';
 import { contractError } from './contract-errors';
 import { describeModel, type ModelDescription } from './describe-model';
 import { describeTableNode } from './describe-table-node';
+import { describeView, type ViewDescription } from './describe-view';
 import { buildValueObjectMember } from './domain-fields';
 import { lowerRenderedChecks } from './lower-column';
 import { inCanonicalOrder, lowerTable, type TableLoweringContext } from './lower-table';
@@ -70,7 +78,7 @@ import {
   readNamedEntry,
   writeNamedEntry,
 } from './named-entries';
-import { namespaceIdOrDefault } from './namespace-id';
+import { inNamespace, namespaceIdOrDefault } from './namespace-id';
 import {
   assertNoManagedEntityKinds,
   type CollectedColumnEntities,
@@ -182,6 +190,7 @@ function collectStorageNamespaceCoordinateIds(definition: ContractDefinition): S
   const declared = [
     ...(definition.namespaces ?? []),
     ...definition.models.map((model) => model.namespaceId),
+    ...(definition.views ?? []).map((view) => view.namespaceId),
     ...(definition.tables ?? []).map((table) => table.namespaceId),
     ...Object.keys(definition.attachedEntities ?? {}),
   ];
@@ -521,6 +530,62 @@ function assertVariantTablesJoinTheirBase(
   }
 }
 
+/** The views of each namespace. Refuses two models read from one view, and a view with the name of a table of its namespace. */
+function viewsByNamespaceOf(
+  views: readonly ViewDescription[],
+  tablesByNamespace: Readonly<Record<string, Readonly<Record<string, StorageTableInput>>>>,
+): Record<string, Record<string, StorageView>> {
+  const viewsByNamespace: Record<string, Record<string, StorageView>> = {};
+  for (const { namespaceId, viewName, view, domain } of views) {
+    const inThisNamespace = ensureNamedEntries(viewsByNamespace, namespaceId, {
+      kind: 'namespace',
+      modelName: domain.modelName,
+      tableName: undefined,
+      entityKind: undefined,
+      entityName: undefined,
+    });
+    const taken = Object.hasOwn(inThisNamespace, viewName)
+      ? 'view'
+      : Object.hasOwn(readNamedEntry(tablesByNamespace, namespaceId) ?? {}, viewName)
+        ? 'table'
+        : undefined;
+    if (taken !== undefined) {
+      throw contractError(
+        'CONTRACT.NAME_DUPLICATE',
+        `Model "${domain.modelName}" is read from view "${viewName}"${inNamespace(namespaceId)}, which another ${taken} already has as its name. The tables and views of a namespace have different names.`,
+        { meta: { kind: 'view', name: viewName, namespaceId } },
+      );
+    }
+    writeNamedEntry(inThisNamespace, viewName, view, { kind: 'view', namespaceId });
+  }
+  return viewsByNamespace;
+}
+
+/** Refuses an optional relation over required fields that has a foreign key, since the key guarantees the related row. */
+function assertOptionalRelationsHaveNoForeignKey(contract: Contract<SqlStorage>): void {
+  for (const namespace of Object.values(contract.domain.namespaces)) {
+    for (const [modelName, model] of Object.entries(namespace.models)) {
+      const storage = blindCast<
+        SqlTableOrViewModelStorage,
+        'the build writes the storage of a table or a view into every model'
+      >(model.storage);
+      for (const [relationName, relation] of Object.entries(model.relations)) {
+        if (
+          !isOptionalOverRequiredColumns(contract, storage, relation) ||
+          !relationHasForeignKey(contract, storage, relation)
+        ) {
+          continue;
+        }
+        throw contractError(
+          'CONTRACT.RELATION_INVALID',
+          `Relation "${modelName}.${relationName}" is optional but every local field it joins on is required, and its foreign key guarantees the related row. Make the relation required, make a field it joins on optional, or remove the foreign key.`,
+          { meta: { modelName, relationName, reason: 'to-one-nullability-mismatch' } },
+        );
+      }
+    }
+  }
+}
+
 export function buildSqlContractFromDefinition(
   definition: ContractDefinition,
   codecLookup: CodecLookupWithDescriptors,
@@ -638,6 +703,10 @@ export function buildSqlContractFromDefinition(
     );
   }
   assertVariantTablesJoinTheirBase(definition, tablesByNamespace);
+  const views = (definition.views ?? []).map((view) =>
+    describeView(view, modelDescriptionContext, tableLoweringContext),
+  );
+  const viewsByNamespace = viewsByNamespaceOf(views, tablesByNamespace);
   const managedCheckRenderer = (table: StorageTableInput) =>
     renderCheckExpressions !== undefined &&
     effectiveControlPolicy(table.control, definition.defaultControlPolicy) === 'managed'
@@ -655,7 +724,7 @@ export function buildSqlContractFromDefinition(
     (c) => c.domain.executionDefaults,
   );
   const modelsByNamespace: Record<string, Record<string, ContractModel>> = {};
-  for (const { domain } of components) {
+  for (const { domain } of [...components, ...views]) {
     writeNamedEntry(
       ensureNamedEntries(modelsByNamespace, domain.namespaceId, {
         kind: 'namespace',
@@ -669,7 +738,7 @@ export function buildSqlContractFromDefinition(
       { kind: 'model', namespaceId: domain.namespaceId },
     );
   }
-  const roots = buildRoots(components);
+  const roots = buildRoots(components, views);
 
   // Normalise raw codec-triple inputs to the `kind: 'codec-instance'`
   // discriminator shape before hashing so the storageHash matches the
@@ -717,6 +786,7 @@ export function buildSqlContractFromDefinition(
         id,
         entries: {
           table: readNamedEntry(tablesByNamespace, id) ?? {},
+          ...ifDefined('view', readNamedEntry(viewsByNamespace, id)),
           ...entitiesForNs,
           ...(valueSetEntries !== undefined && Object.keys(valueSetEntries).length > 0
             ? { valueSet: valueSetEntries }
@@ -811,6 +881,7 @@ export function buildSqlContractFromDefinition(
     meta: {},
   };
 
+  assertOptionalRelationsHaveNoForeignKey(contract);
   assertStorageSemantics(contract, indexTypeRegistry, codecLookup);
   flushAuthoringWarnings(authoringWarnings);
 
@@ -818,10 +889,13 @@ export function buildSqlContractFromDefinition(
 }
 
 /**
- * Aggregate roots, one per model that owns a table, keyed by bare storage table name. When two models in different namespaces map to the same bare table name, the bare key would collide, so those entries fall back to a namespace-qualified key. Single-namespace contracts never collide and keep their bare keys.
+ * Aggregate roots, one per model that owns a table or is read from a view, keyed by the bare name of the table or view. When two models in different namespaces map to the same bare name, the bare key would collide, so those entries fall back to a namespace-qualified key. Single-namespace contracts never collide and keep their bare keys.
  */
-function buildRoots(components: readonly ModelDescription[]): Record<string, CrossReference> {
-  const rootEntries = components.flatMap(({ storage, domain }) =>
+function buildRoots(
+  components: readonly ModelDescription[],
+  views: readonly ViewDescription[],
+): Record<string, CrossReference> {
+  const tableEntries = components.flatMap(({ storage, domain }) =>
     storage.kind === 'ownTable'
       ? [
           {
@@ -833,6 +907,15 @@ function buildRoots(components: readonly ModelDescription[]): Record<string, Cro
         ]
       : [],
   );
+  const rootEntries = [
+    ...tableEntries,
+    ...views.map(({ viewName, domain }) => ({
+      tableName: viewName,
+      modelName: domain.modelName,
+      namespaceId: domain.namespaceId,
+      ref: crossRef(domain.modelName, domain.namespaceId),
+    })),
+  ];
   const rootTableNameCounts = new Map<string, number>();
   for (const entry of rootEntries) {
     rootTableNameCounts.set(entry.tableName, (rootTableNameCounts.get(entry.tableName) ?? 0) + 1);

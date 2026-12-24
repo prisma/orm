@@ -813,6 +813,7 @@ type BelongsToRelation<
   ToField extends string | readonly string[] = string | readonly string[],
   SqlSpec extends BelongsToRelationSqlSpec | undefined = undefined,
   TargetSpaceId extends string = string,
+  Optional extends boolean | undefined = boolean | undefined,
 > = {
   readonly kind: 'belongsTo';
   /** The contract space of the target model, `'<self>'` for this contract's own models. Type-only. */
@@ -823,9 +824,10 @@ type BelongsToRelation<
   readonly sql?: SqlSpec;
   /**
    * Whether the related row may be absent. Defaults to whether any `from`
-   * field is nullable; an explicit value that contradicts them is rejected.
+   * field is nullable. `true` over required `from` fields is accepted only
+   * without a foreign key, and `false` over a nullable one is rejected.
    */
-  readonly optional?: boolean;
+  readonly optional?: Optional;
   /**
    * Contract-space identity of the target model. Populated when
    * `belongsTo` receives a cross-space branded handle. Absent for
@@ -899,9 +901,10 @@ type ApplyBelongsToRelationSqlSpec<
     infer FromField,
     infer ToField,
     BelongsToRelationSqlSpec | undefined,
-    infer TargetSpaceId
+    infer TargetSpaceId,
+    infer Optional
   >
-    ? BelongsToRelation<ToModel, FromField, ToField, SqlSpec, TargetSpaceId>
+    ? BelongsToRelation<ToModel, FromField, ToField, SqlSpec, TargetSpaceId, Optional>
     : never;
 
 export class RelationBuilder<State extends RelationState = RelationState> {
@@ -2571,26 +2574,35 @@ function belongsTo<
   Token extends AnyNamedModelToken,
   const FromField extends string | readonly string[],
   const ToField extends RelationFieldSelection<RelationModelFieldNames<Token>>,
+  const Optional extends boolean | undefined = undefined,
 >(
   toModel: Token | LazyNamedModelToken<Token>,
-  options: { readonly from: FromField; readonly to: ToField; readonly optional?: boolean },
+  options: { readonly from: FromField; readonly to: ToField; readonly optional?: Optional },
 ): RelationBuilder<
-  BelongsToRelation<RelationModelName<Token>, FromField, ToField, undefined, RelationSpaceId<Token>>
+  BelongsToRelation<
+    RelationModelName<Token>,
+    FromField,
+    ToField,
+    undefined,
+    RelationSpaceId<Token>,
+    Optional
+  >
 >;
 function belongsTo<
   ToModel extends string,
   const FromField extends string | readonly string[],
   const ToField extends string | readonly string[],
+  const Optional extends boolean | undefined = undefined,
 >(
   toModel: ToModel,
-  options: { readonly from: FromField; readonly to: ToField; readonly optional?: boolean },
-): RelationBuilder<BelongsToRelation<ToModel, FromField, ToField, undefined, '<self>'>>;
+  options: { readonly from: FromField; readonly to: ToField; readonly optional?: Optional },
+): RelationBuilder<BelongsToRelation<ToModel, FromField, ToField, undefined, '<self>', Optional>>;
 function belongsTo(
   toModel: string | AnyNamedModelToken | LazyNamedModelToken,
   options: {
     readonly from: string | readonly string[];
     readonly to: string | readonly string[];
-    readonly optional?: boolean;
+    readonly optional?: boolean | undefined;
   },
 ): RelationBuilder<BelongsToRelation> {
   // F-lazy: when the model is a lazy thunk (() => handle), resolve it before

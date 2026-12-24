@@ -61,7 +61,9 @@ function columnOf(
 ): { readonly name: string; readonly column: StorageColumn } | undefined {
   const name = ownEntry(entry.storage.fields, fieldName)?.column;
   const column =
-    name === undefined ? undefined : ownEntry(modelSourceOf(contract.storage, entry.storage)?.columns, name);
+    name === undefined
+      ? undefined
+      : ownEntry(modelSourceOf(contract.storage, entry.storage)?.columns, name);
   return name === undefined || column === undefined ? undefined : { name, column };
 }
 

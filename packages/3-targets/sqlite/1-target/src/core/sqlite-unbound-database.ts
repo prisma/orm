@@ -120,10 +120,22 @@ function rejectSqlBodyIndexes(input: SqlNamespaceInput): void {
   }
 }
 
+/** The refusal of views, which the SQLite target neither introspects nor verifies yet: `db sign` would sign a database without looking at the view. */
+function rejectViews(input: SqlNamespaceInput): void {
+  const [viewName] = Object.keys(input.entries['view'] ?? {});
+  if (viewName === undefined) return;
+  throw sqliteError(
+    'CONTRACT.ARGUMENT_INVALID',
+    `The SQLite target does not support views yet: the contract declares view "${viewName}".`,
+    { meta: { view: viewName } },
+  );
+}
+
 export function buildSqliteNamespace(
   input: SqlNamespaceInput,
 ): SqliteDatabase | SqliteUnboundDatabase {
   rejectSqlBodyIndexes(input);
+  rejectViews(input);
   if (input.id !== UNBOUND_NAMESPACE_ID) {
     throw sqliteError(
       'CONTRACT.NAMESPACE_INVALID',

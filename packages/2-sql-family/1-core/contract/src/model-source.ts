@@ -1,4 +1,3 @@
-import { blindCast } from '@internal/utils/casts';
 import type { SqlStorage } from './ir/sql-storage';
 import type { StorageColumn } from './ir/storage-column';
 import type { SqlTableOrViewModelStorage, SqlViewModelStorage } from './types';
@@ -39,9 +38,8 @@ export function modelSourceOf(
 ): ModelSource | undefined {
   const { entityKind, name } = modelSourceName(modelStorage);
   const namespace = ownEntry(storage.namespaces, modelStorage.namespaceId);
-  const entry = blindCast<
-    { readonly columns: Readonly<Record<string, StorageColumn>> } | undefined,
-    'the table and view slots of structurally validated SQL storage both hold entries with columns'
-  >(ownEntry(namespace?.entries[entityKind], name));
+  const entries: Readonly<Record<string, Pick<ModelSource, 'columns'>>> | undefined =
+    namespace?.entries[entityKind];
+  const entry = ownEntry(entries, name);
   return entry === undefined ? undefined : { entityKind, name, columns: entry.columns };
 }

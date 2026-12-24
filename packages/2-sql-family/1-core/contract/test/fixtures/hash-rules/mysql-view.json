@@ -1,0 +1,197 @@
+{
+  "formatVersion": 2,
+  "target": "mysql",
+  "targetFamily": "sql",
+  "domain": {
+    "namespaces": {
+      "unbound": {
+        "models": {
+          "Totals": {
+            "storage": {
+              "view": "customer_totals",
+              "namespaceId": "unbound",
+              "fields": {
+                "customerId": {
+                  "column": "customer_id"
+                },
+                "name": {
+                  "column": "name"
+                },
+                "orders": {
+                  "column": "orders"
+                },
+                "spent": {
+                  "column": "spent"
+                },
+                "lastOrder": {
+                  "column": "last_order"
+                },
+                "region": {
+                  "column": "region"
+                }
+              }
+            },
+            "fields": {
+              "customerId": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mysql/int@1"
+                },
+                "nullable": false
+              },
+              "name": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "sql/varchar@1",
+                  "typeParams": {
+                    "length": 100
+                  }
+                },
+                "nullable": false
+              },
+              "orders": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mysql/bigint@1"
+                },
+                "nullable": false
+              },
+              "spent": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mysql/decimal@1"
+                },
+                "nullable": true
+              },
+              "lastOrder": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mysql/datetime@1"
+                },
+                "nullable": true
+              },
+              "region": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "mysql/enum@1"
+                },
+                "nullable": false,
+                "valueSet": {
+                  "plane": "domain",
+                  "entityKind": "enum",
+                  "namespaceId": "unbound",
+                  "entityName": "Region"
+                }
+              }
+            },
+            "relations": {}
+          }
+        },
+        "enum": {
+          "Region": {
+            "codecId": "mysql/enum@1",
+            "members": [
+              {
+                "name": "North",
+                "value": "north"
+              },
+              {
+                "name": "South",
+                "value": "south"
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "roots": {
+    "customer_totals": {
+      "namespace": "unbound",
+      "model": "Totals"
+    }
+  },
+  "extensions": {},
+  "requiredCapabilities": [],
+  "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
+  "meta": {},
+  "storage": {
+    "storageHash": "c90bcd36e56b10a6a0fb907f9799c3c1c2f54d126756a499cd02b9eb822ee75e",
+    "namespaces": {
+      "unbound": {
+        "id": "unbound",
+        "entries": {
+          "table": {},
+          "view": {
+            "customer_totals": {
+              "columns": {
+                "customer_id": {
+                  "dataType": "mysql/int",
+                  "codecId": "mysql/int@1",
+                  "nullable": false
+                },
+                "name": {
+                  "dataType": "mysql/varchar",
+                  "codecId": "sql/varchar@1",
+                  "nullable": false,
+                  "typeParams": {
+                    "length": 100
+                  }
+                },
+                "orders": {
+                  "dataType": "mysql/bigint",
+                  "codecId": "mysql/bigint@1",
+                  "nullable": false
+                },
+                "spent": {
+                  "dataType": "mysql/decimal",
+                  "codecId": "mysql/decimal@1",
+                  "nullable": true
+                },
+                "last_order": {
+                  "dataType": "mysql/datetime",
+                  "codecId": "mysql/datetime@1",
+                  "nullable": true
+                },
+                "region": {
+                  "dataType": "mysql/enum",
+                  "codecId": "mysql/enum@1",
+                  "nullable": false,
+                  "valueSet": {
+                    "plane": "storage",
+                    "entityKind": "valueSet",
+                    "namespaceId": "unbound",
+                    "entityName": "Region"
+                  },
+                  "typeParams": {
+                    "values": [
+                      "north",
+                      "south"
+                    ]
+                  }
+                }
+              },
+              "control": "external",
+              "uniqueKeys": [
+                {
+                  "columns": [
+                    "customer_id"
+                  ]
+                }
+              ]
+            }
+          },
+          "valueSet": {
+            "Region": {
+              "kind": "valueSet",
+              "values": [
+                "north",
+                "south"
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

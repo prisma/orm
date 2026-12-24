@@ -15,7 +15,7 @@ The lookup is structural and uniform:
 const entity = storage.namespaces[namespaceId].entries[entityKind][entityName];
 ```
 
-That single expression works for any kind a target or extension pack contributes — `table` for SQL, `type` for Postgres enums, `collection` for Mongo, and any future kind a pack hangs off `entries` — without the walker ever learning the kind's name.
+That single expression works for any kind a target or extension pack contributes — `table` and `view` for SQL, `type` for Postgres enums, `collection` for Mongo, and any future kind a pack hangs off `entries` — without the walker ever learning the kind's name.
 
 Concretely, here is a `PostgresSchema` instance — the Postgres target's `Namespace` concretion:
 
@@ -87,7 +87,7 @@ function resolve(storage, { namespaceId, entityKind, entityName }) {
 }
 ```
 
-Now the coordinate *is* the path. Any kind a pack contributes — RLS policies, materialised views, Postgres roles, a future indexing kind — works through the same expression on the day the pack lands. The framework walker (`elementCoordinates`), the validators, the planner's disjoint calculation, and downstream tooling all dispatch by walking `entries` structurally, never by knowing which kinds exist.
+Now the coordinate *is* the path. Any kind a pack contributes — RLS policies, sequences, Postgres roles, a future indexing kind — works through the same expression on the day the pack lands. The framework walker (`elementCoordinates`), the validators, the planner's disjoint calculation, and downstream tooling all dispatch by walking `entries` structurally, never by knowing which kinds exist.
 
 This is what makes the coordinate a coordinate: it addresses the entity directly, not through a per-kind lookup table that the consumer has to maintain.
 
@@ -117,7 +117,7 @@ The coordinate's `entityKind` and the slot key are now the same string by constr
 
 **Generic consumers stay generic.** Code that looks up an entity by coordinate writes one expression and uses it across every target and every pack. There is no per-target adapter, no kind-to-slot mapping, no consumer-side awareness of which slots exist.
 
-**Pack-contributed kinds are reachable on day one.** A pack contributing a new entity kind (RLS policies, materialised views, sequences) names its slot for the kind in the singular and hangs the map off `entries`. The framework walker, validators, and migration tooling reach the entries through the same structural walk that already finds `table`, `type`, and `collection` — no framework change required.
+**Pack-contributed kinds are reachable on day one.** A pack contributing a new entity kind (RLS policies, roles, sequences) names its slot for the kind in the singular and hangs the map off `entries`. The framework walker, validators, and migration tooling reach the entries through the same structural walk that already finds `table`, `type`, and `collection` — no framework change required.
 
 **The framework walker's invariant is structural, not conventional.** The promise "every own-enumerable property of a namespace's `entries` is an entity-kind slot map" is enforced by the shape of `entries`, not by a comment that says "remember not to add other fields here." There is exactly one container; non-entity data lives outside it.
 

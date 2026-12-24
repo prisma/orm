@@ -11,6 +11,7 @@ export type NameSite =
       readonly entityName: string | undefined;
     }
   | { readonly kind: 'table'; readonly namespaceId: string }
+  | { readonly kind: 'view'; readonly namespaceId: string }
   | { readonly kind: 'column'; readonly tableName: string }
   | { readonly kind: 'model'; readonly namespaceId: string | undefined }
   | { readonly kind: 'field'; readonly modelName: string | undefined }
@@ -40,6 +41,8 @@ function nameSiteSubject(site: NameSite): string {
       return 'A namespace';
     case 'table':
       return `A table${inNamespace(site.namespaceId)}`;
+    case 'view':
+      return `A view${inNamespace(site.namespaceId)}`;
     case 'column':
       return `A column of table "${site.tableName}"`;
     case 'model':

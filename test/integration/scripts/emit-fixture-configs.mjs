@@ -34,6 +34,7 @@ const fixtureRoots = [
   'test/value-objects/fixtures',
   'test/orm-known-failures/fixtures',
   'test/sql-orm-client/fixtures/polymorphism-sqlite',
+  'test/views/fixtures',
 ];
 
 function findConfigs(dir) {
