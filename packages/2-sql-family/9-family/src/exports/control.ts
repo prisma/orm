@@ -24,6 +24,7 @@ export type {
   ContractToSchemaIROptions,
   DefaultResolver,
   DefaultResolverColumn,
+  ReportedTextResolver,
 } from '../core/migrations/contract-to-schema-ir';
 // Contract → SchemaIR conversion for offline migration planning
 export {

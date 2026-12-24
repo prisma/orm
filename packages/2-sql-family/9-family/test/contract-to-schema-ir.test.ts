@@ -110,6 +110,23 @@ const enumType = sqlDataType('test/enum', {
   claimsKind: 'enum',
   render: ({ typeName }) => `"${typeName}"`,
 });
+const reportedType = sqlDataType('test/reported', {
+  read: (json) => json,
+  params: type({ 'precision?': 'number.integer >= 0' }),
+  paramKeys: { precision: 'optional' },
+  texts: [
+    { text: 'time', written: true },
+    { text: 'time({precision})', written: true },
+    { text: 'time without time zone', catalog: true },
+    { text: 'time({precision}) without time zone', catalog: true },
+  ],
+});
+const storedAsReportedType = sqlDataType('test/stored-as-reported', {
+  read: (json) => json,
+  params: type({ 'precision?': 'number.integer >= 0' }),
+  paramKeys: { precision: 'optional' },
+  storedAs: reportedType.id,
+});
 
 /** A data type unrelated to sql/raw whose name is its catalog text too. */
 const verbatimType = sqlDataType<{ name: string }>('test/verbatim', {
@@ -133,6 +150,8 @@ const dataTypeOfCodec: Readonly<Record<string, DataType>> = {
   'test/code@1': codeType,
   'sql/raw@1': sqlRawDataType,
   'test/verbatim@1': verbatimType,
+  'test/reported@1': reportedType,
+  'test/stored-as-reported@1': storedAsReportedType,
 };
 
 /** The codec of `pg/timestamptz@1`, the one a test reads a `Date` default with; it holds years from 2000. */
@@ -177,6 +196,8 @@ const testDataTypes = createDataTypeLookup([
   enumType,
   sqlRawDataType,
   verbatimType,
+  reportedType,
+  storedAsReportedType,
 ]);
 
 function wrap(storage: SqlStorage): Contract<SqlStorage> {
@@ -236,7 +257,7 @@ function unboundStorage(
 
 function contractToSchemaIR(
   contract: Contract<SqlStorage> | null,
-  options?: Pick<Parameters<typeof contractToSchemaIRImpl>[1], 'resolveDefault'>,
+  options?: Pick<Parameters<typeof contractToSchemaIRImpl>[1], 'resolveDefault' | 'reportedTextOf'>,
 ): SqlSchemaIR {
   return contractToSchemaIRImpl(contract, {
     annotationNamespace: 'pg',
@@ -520,6 +541,49 @@ describe('contractToSchemaIR', () => {
       tags: { typeText: 'tsvector', storedType: 'sql/raw', catalogText: 'tsvector' },
       name: { typeText: 'text', storedType: 'test/text', catalogText: undefined },
       other: { typeText: 'MyType', storedType: 'test/verbatim', catalogText: 'MyType' },
+    });
+  });
+
+  it('gives a column compared by its data type the text the database would report, when the type has one', () => {
+    const storage = unboundStorage('test' as StorageHashBase<string>, {
+      T: table({
+        columns: {
+          precise: col({ codecId: 'test/reported@1', typeParams: { precision: 3 } }),
+          bare: col({ codecId: 'test/reported@1' }),
+          stored: col({ codecId: 'test/stored-as-reported@1', typeParams: { precision: 3 } }),
+          raw: col({ codecId: 'sql/raw@1', typeParams: { sql: 'tsvector' } }),
+          noCatalogText: col({ codecId: 'pg/text@1' }),
+          mood: col({ codecId: 'pg/enum@1', typeParams: { typeName: 'Mood' } }),
+        },
+      }),
+    });
+    const textsOf = (options?: Parameters<typeof contractToSchemaIR>[1]) =>
+      Object.fromEntries(
+        Object.entries(contractToSchemaIR(wrap(storage), options).tables['T']!.columns).map(
+          ([name, column]) => [name, column.expectedReportedText],
+        ),
+      );
+
+    expect({
+      catalog: textsOf(),
+      fromTarget: textsOf({ reportedTextOf: (type) => `reported ${type.id}` }),
+    }).toEqual({
+      catalog: {
+        precise: 'time(3) without time zone',
+        bare: 'time without time zone',
+        stored: 'time(3) without time zone',
+        raw: undefined,
+        noCatalogText: undefined,
+        mood: undefined,
+      },
+      fromTarget: {
+        precise: 'reported test/reported',
+        bare: 'reported test/reported',
+        stored: 'reported test/reported',
+        raw: undefined,
+        noCatalogText: 'reported test/text',
+        mood: 'reported test/enum',
+      },
     });
   });
 

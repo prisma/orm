@@ -90,6 +90,26 @@ describe('this.alterColumnType and the start contract', () => {
     expect(refused('INT')).toThrow(USING_WITHOUT_TYPE_CHANGE_TO('INT'));
   });
 
+  it('refuses a using conversion of a raw column to the data type of the same database type', () => {
+    const raw = {
+      dataType: 'sql/raw',
+      codecId: 'sql/raw@1',
+      nullable: false,
+      typeParams: { sql: 'integer' },
+    };
+    expect(() =>
+      exposedMigration(
+        boxContract(undefined, 'public', { table: 'Box', column: 'changed' }, raw),
+      ).callAlterColumnType({
+        schema: 'public',
+        table: 'Box',
+        column: 'changed',
+        type: 'int4',
+        using: '"changed" * 2',
+      }),
+    ).toThrow(USING_WITHOUT_TYPE_CHANGE);
+  });
+
   it('refuses a using conversion to the enum outside public the start contract gives the column', () => {
     const status = {
       dataType: 'pg/enum',
