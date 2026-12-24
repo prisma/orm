@@ -1,8 +1,8 @@
 import {
   documentFitOf,
   MongoCollection,
+  parseValidator,
   storedDocumentOf,
-  validatorShapesOf,
 } from '@internal/mongo-contract';
 import { collMod, renameField } from '@internal/target-mongo/migration';
 import { timeouts } from '@repo/test-utils';
@@ -270,7 +270,7 @@ describe('MongoMigrationRunner, the document check in a collection with several 
         total: 5,
       });
       const document = await live.db().collection('items').findOne({}, { promoteValues: false });
-      const fit = documentFitOf(storedDocumentOf(document ?? {}), validatorShapesOf(schema));
+      const fit = documentFitOf(storedDocumentOf(document ?? {}), parseValidator(schema));
 
       expect({
         script:

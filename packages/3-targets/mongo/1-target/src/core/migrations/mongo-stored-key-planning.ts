@@ -23,10 +23,10 @@ import {
   ownStoredNameOf,
   ownStoredNamesOf,
   pairValidators,
+  parseValidator,
   type SelectedVariant,
   unaddressableKeyReason,
   type ValidatorDocumentShape,
-  validatorShapesOf,
   variantFilter,
 } from '@internal/mongo-contract';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
@@ -614,8 +614,8 @@ function validatorKeyRemovals(
     if (collectionControlPolicy(input.contract, collection) !== 'managed') return [];
     const after = input.destination.collection(collection)?.validator?.jsonSchema;
     if (after === undefined || origin.validator === undefined) return [];
-    const shapesBefore = validatorShapesOf(origin.validator.jsonSchema);
-    const shapesAfter = validatorShapesOf(after);
+    const shapesBefore = parseValidator(origin.validator.jsonSchema);
+    const shapesAfter = parseValidator(after);
     const kept = declaredKeysOf(shapesAfter.documentShapes);
     const { unpairedBefore } = pairValidators(shapesBefore, shapesAfter);
     const declared = declaredKeysOf(shapesBefore.documentShapes);

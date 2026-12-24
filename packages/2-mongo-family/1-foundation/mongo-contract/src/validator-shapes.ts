@@ -34,23 +34,13 @@ function shapeOf(schema: Record<string, unknown>): ValidatorShape {
 /**
  * The root model shapes a collection validator's `$jsonSchema` describes, as `deriveCollectionValidators` writes it: one per `anyOf` branch when the collection stores several root models, otherwise the schema itself, each with its variants' `oneOf` branches.
  */
-export function validatorRootShapesOf(jsonSchema: unknown): readonly ValidatorRootShape[] {
+function rootShapesOf(jsonSchema: unknown): readonly ValidatorRootShape[] {
   if (!isRecord(jsonSchema)) return [];
   const roots = Array.isArray(jsonSchema['anyOf']) ? records(jsonSchema['anyOf']) : [jsonSchema];
   return roots.map((root) => ({
     ...shapeOf(root),
     variants: records(root['oneOf']).map(shapeOf),
   }));
-}
-
-/** Every field name a collection validator declares, for a root model or for a variant. */
-export function validatorFieldNamesOf(jsonSchema: unknown): ReadonlySet<string> {
-  return new Set(
-    validatorRootShapesOf(jsonSchema).flatMap((root) => [
-      ...Object.keys(root.properties),
-      ...root.variants.flatMap((variant) => Object.keys(variant.properties)),
-    ]),
-  );
 }
 
 /**
@@ -96,18 +86,13 @@ function documentShapesOfRoot(root: ValidatorRootShape): readonly ValidatorDocum
   }));
 }
 
-/** Each kind of document a collection validator's `$jsonSchema` describes. */
-export function validatorDocumentShapesOf(jsonSchema: unknown): readonly ValidatorDocumentShape[] {
-  return validatorRootShapesOf(jsonSchema).flatMap(documentShapesOfRoot);
-}
-
-/** What a collection validator describes, read once. Functions that compare validators or documents take it whole, and name the shapes in their results by these objects. */
-export interface ValidatorShapes {
+/** What a collection validator describes, as `parseValidator` reads it. Functions that compare validators or documents take it whole, and name the shapes in their results by these objects. */
+export interface ParsedValidator {
   /** The shape of each root model. */
   readonly rootShapes: readonly ValidatorRootShape[];
   /** The shape of each kind of document: a root model without variants, or a variant. */
   readonly documentShapes: readonly ValidatorDocumentShape[];
-  /** Whether the shapes hold everything the validator says, which is so for every validator Prisma derives. */
+  /** Whether the shapes hold everything the validator says, which is so for every validator Prisma derives, and without one. */
   readonly complete: boolean;
 }
 
@@ -139,9 +124,10 @@ function usesKnownKeywords(schema: unknown): boolean {
   });
 }
 
-/** Reads a collection validator's `$jsonSchema`. `undefined`, for a collection without one, gives no shapes. */
-export function validatorShapesOf(jsonSchema: unknown): ValidatorShapes {
-  const rootShapes = validatorRootShapesOf(jsonSchema);
+/** Reads a collection validator's `$jsonSchema`. `undefined` stands for a collection without a validator, which accepts every document and has no shapes. */
+export function parseValidator(jsonSchema: unknown): ParsedValidator {
+  if (jsonSchema === undefined) return { rootShapes: [], documentShapes: [], complete: true };
+  const rootShapes = rootShapesOf(jsonSchema);
   const readsBesideBranches =
     isRecord(jsonSchema) && Array.isArray(jsonSchema['anyOf'])
       ? !['properties', 'required', 'additionalProperties'].some((keyword) =>

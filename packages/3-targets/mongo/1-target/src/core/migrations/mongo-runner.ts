@@ -63,7 +63,9 @@ import {
   modelsOfShapes,
   mongoModelsOf,
   type PairedDocumentShape,
+  type ParsedValidator,
   pairValidators,
+  parseValidator,
   type StoredDocument,
   selectedVariantOf,
   type TypedStoredValue,
@@ -71,8 +73,6 @@ import {
   type ValidatorDiscriminator,
   type ValidatorDocumentShape,
   type ValidatorPairing,
-  type ValidatorShapes,
-  validatorShapesOf,
 } from '@internal/mongo-contract';
 import type { MongoAdapter, MongoQueryable } from '@internal/mongo-lowering';
 import type {
@@ -904,7 +904,7 @@ type KindNames = (shape: ValidatorDocumentShape) => string | undefined;
 function kindNamesOf(
   contract: MongoContract,
   collection: string,
-  validator: ValidatorShapes,
+  validator: ParsedValidator,
 ): KindNames {
   const models: Readonly<Record<string, ContractModel<MongoModelStorage>>> = Object.assign(
     {},
@@ -946,7 +946,7 @@ function misfitSentences(fit: DocumentFit, kindNames: () => KindNames): readonly
 }
 
 /** The top-level fields the document shown holds that no kind of document of the new validator has. */
-function fieldsOfNoKind(fit: DocumentFit, validator: ValidatorShapes): readonly string[] {
+function fieldsOfNoKind(fit: DocumentFit, validator: ParsedValidator): readonly string[] {
   if (fit.kind !== 'misfits') return [];
   const undeclared = fit.misfits.flatMap(({ problems }) =>
     problems.flatMap(({ kind, path }) => {
@@ -991,7 +991,7 @@ function fieldsOfNoKindAdvice(
 /** Whether the document shown was of a kind that the new validator is not known to describe. */
 function wasOfUnpairedKind(
   document: StoredDocument,
-  before: ValidatorShapes,
+  before: ParsedValidator,
   { unpairedBefore }: ValidatorPairing,
 ): boolean {
   if (unpairedBefore.length === 0) return false;
@@ -1002,7 +1002,7 @@ function wasOfUnpairedKind(
       : fit.kind === 'misfits'
         ? fit.misfits.map(({ shape }) => shape)
         : [];
-  return shapes.some((shape) => unpairedBefore.includes(shape));
+  return shapes.some((shape) => shape !== undefined && unpairedBefore.includes(shape));
 }
 
 function joinedList(items: readonly string[]): string {
@@ -1363,8 +1363,8 @@ function nestedRequiredKeys(
  * new. Given `only`, only the change of that kind of document is read.
  */
 function fieldsTouched(
-  before: ValidatorShapes,
-  after: ValidatorShapes,
+  before: ParsedValidator,
+  after: ParsedValidator,
   pairing: ValidatorPairing,
   only?: ValidatorDocumentShape,
 ): TouchedFields {
@@ -2800,8 +2800,8 @@ export class MongoMigrationRunner {
     const validatorBefore = inPlace.validator;
     const schemaBefore: unknown = Reflect.get(validatorBefore ?? {}, '$jsonSchema');
     const schemaAfter: unknown = Reflect.get(validator, '$jsonSchema');
-    const before = validatorShapesOf(schemaBefore);
-    const after = validatorShapesOf(schemaAfter);
+    const before = parseValidator(schemaBefore);
+    const after = parseValidator(schemaAfter);
     const pairing = pairValidators(before, after);
     const touched = fieldsTouched(before, after, pairing);
     const one = documents === 1;

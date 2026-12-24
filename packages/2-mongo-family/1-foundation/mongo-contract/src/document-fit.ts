@@ -3,9 +3,9 @@ import { canonicalize } from './canonicalize';
 import { plainValueOf, type StoredDocument, type TypedStoredValue } from './stored-document';
 import { DOCUMENT_ID, unaddressableKeyReason } from './stored-names';
 import {
+  type ParsedValidator,
   propertyBsonTypesOf,
   type ValidatorDocumentShape,
-  type ValidatorShapes,
 } from './validator-shapes';
 
 interface ProblemPlace {
@@ -180,16 +180,16 @@ function declaredCount(document: StoredDocument, shape: ValidatorDocumentShape):
 /**
  * How a document compares with a validator:
  *
- * - `fits`: it is a document of kind `shape`.
+ * - `fits`: it is a document of kind `shape`, or the collection has no validator, and then `shape` is `undefined`.
  * - `misfits`: it is no document of any kind, for the reasons each entry gives. There are several entries when the document is equally near to several kinds, since it does not say which it is.
- * - `undecided`: no reason was found against its being of kind `shape`, but not everything was compared: the document was not read deep enough at the paths in `unread`, or, when there are none, the validator says something its shapes do not hold.
+ * - `undecided`: no reason was found against its being of kind `shape`, but not everything was compared: the document was not read deep enough at the paths in `unread`, or, when there are none, the validator says something its shapes do not hold. `shape` is `undefined` when it has no shapes at all.
  */
 export type DocumentFit = NonExhaustive<
-  | { readonly kind: 'fits'; readonly shape: ValidatorDocumentShape }
+  | { readonly kind: 'fits'; readonly shape: ValidatorDocumentShape | undefined }
   | { readonly kind: 'misfits'; readonly misfits: readonly DocumentMisfit[] }
   | {
       readonly kind: 'undecided';
-      readonly shape: ValidatorDocumentShape;
+      readonly shape: ValidatorDocumentShape | undefined;
       readonly unread: readonly (readonly string[])[];
     },
   'kind',
@@ -201,8 +201,13 @@ export type DocumentFit = NonExhaustive<
  *
  * The reasons depend on the kind of document it is meant to be. That is the variant whose discriminator value it holds, or else the kind that names most of its fields and then has the fewest problems. The kind is one of `validator.documentShapes`; `modelsOfShapes` names its root model.
  */
-export function documentFitOf(document: StoredDocument, validator: ValidatorShapes): DocumentFit {
-  const { documentShapes } = validator;
+export function documentFitOf(document: StoredDocument, validator: ParsedValidator): DocumentFit {
+  const { documentShapes, complete } = validator;
+  if (documentShapes.length === 0) {
+    return complete
+      ? { kind: 'fits', shape: undefined }
+      : { kind: 'undecided', shape: undefined, unread: [] };
+  }
   const selected = documentShapes.filter(({ discriminator }) => {
     const stored = discriminator === undefined ? undefined : document.get(discriminator.field);
     return (
@@ -223,7 +228,7 @@ export function documentFitOf(document: StoredDocument, validator: ValidatorShap
   const fitting = withoutProblem.find(({ unread }) => unread.length === 0) ?? withoutProblem[0];
   if (fitting !== undefined) {
     const { shape, unread } = fitting;
-    return validator.complete && unread.length === 0
+    return complete && unread.length === 0
       ? { kind: 'fits', shape }
       : { kind: 'undecided', shape, unread };
   }

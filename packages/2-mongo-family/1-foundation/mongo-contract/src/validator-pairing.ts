@@ -5,10 +5,10 @@ import { collectionRootModelsOf } from './collection-root-models';
 import type { MongoModelStorage } from './contract-types';
 import { DOCUMENT_ID, ownEmbedStoredNamesOf, ownStoredNamesOf } from './stored-names';
 import type {
+  ParsedValidator,
   ValidatorDocumentShape,
   ValidatorRootShape,
   ValidatorShape,
-  ValidatorShapes,
 } from './validator-shapes';
 
 /** A validator's `$jsonSchema` as text that is the same for every order of its `oneOf` and `anyOf` branches, which means nothing to MongoDB. */
@@ -49,13 +49,13 @@ function likenessText(fieldNames: readonly string[], discriminators: readonly st
 }
 
 function kindsOf(
-  { documentShapes }: ValidatorShapes,
+  { documentShapes }: ParsedValidator,
   root: ValidatorRootShape,
 ): readonly ValidatorDocumentShape[] {
   return documentShapes.filter((shape) => shape.root === root);
 }
 
-function rootLikeness(validator: ValidatorShapes, root: ValidatorRootShape): string {
+function rootLikeness(validator: ParsedValidator, root: ValidatorRootShape): string {
   const discriminators = kindsOf(validator, root).flatMap(({ discriminator }) =>
     discriminator === undefined ? [] : [discriminator.field],
   );
@@ -169,8 +169,8 @@ function pairKinds(
 /**
  * Pairs the kinds of document two validators of one collection describe. A validator names no model, so root models pair by their shapes: equal shapes pair, and so does the only shape on each side. Two others pair when they alone have the same field names and the same discriminator field. A shape that does not pair may describe another model's documents, so nothing can be said about how its fields changed. When the collection had no validator, nothing pairs.
  */
-export function pairValidators(before: ValidatorShapes, after: ValidatorShapes): ValidatorPairing {
-  const candidates = (validator: ValidatorShapes) =>
+export function pairValidators(before: ParsedValidator, after: ParsedValidator): ValidatorPairing {
+  const candidates = (validator: ParsedValidator) =>
     validator.rootShapes.map((shape) => ({
       shape,
       text: rootText(shape),
@@ -222,7 +222,7 @@ function modelLikeness(model: ContractModel<MongoModelStorage>): string {
  * The name of the root model each root shape of `collection`'s validator describes, when its fields say so: the only root model of a collection with one shape, or the only one with exactly its stored fields and discriminator, when no other shape has them. A shape that could be another model's is absent.
  */
 export function modelsOfShapes(
-  validator: ValidatorShapes,
+  validator: ParsedValidator,
   models: Readonly<Record<string, ContractModel<MongoModelStorage>>>,
   collection: string,
 ): ReadonlyMap<ValidatorRootShape, string> {

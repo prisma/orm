@@ -13,7 +13,7 @@ import {
   unsupportedStoredNameReason,
 } from './stored-names';
 import { modelsOfShapes } from './validator-pairing';
-import { type ValidatorShape, validatorShapesOf } from './validator-shapes';
+import { parseValidator, type ValidatorShape } from './validator-shapes';
 
 function bsonTypesOf(schema: object): readonly string[] {
   if (!('bsonType' in schema)) return [];
@@ -35,7 +35,7 @@ function documentIdErrors(contract: MongoContract): string[] {
   return Object.values(contract.storage.namespaces).flatMap((namespace) =>
     Object.entries(namespace.entries['collection'] ?? {}).flatMap(([name, collection]) => {
       if (collection.validator === undefined) return [];
-      const validator = validatorShapesOf(collection.validator.jsonSchema);
+      const validator = parseValidator(collection.validator.jsonSchema);
       const idSchemas = validator.rootShapes.map(idSchemaOf);
       if (idSchemas.length === 0 || idSchemas.includes(undefined)) {
         return [

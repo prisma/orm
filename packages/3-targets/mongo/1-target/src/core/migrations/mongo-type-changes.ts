@@ -11,11 +11,11 @@ import {
   type MongoContract,
   ownStoredNameOf,
   pairValidators,
+  parseValidator,
   propertyBsonTypesOf,
   type SelectedVariant,
   selectedVariantOf,
   type ValidatorRootShape,
-  validatorShapesOf,
   variantFilter,
 } from '@internal/mongo-contract';
 import { bsonTypesOfCodec } from '@internal/mongo-contract/data-type';
@@ -195,11 +195,11 @@ export function planValidatorTypeChanges(input: {
     if (collectionControlPolicy(input.contract, collection) !== 'managed') return [];
     const destination = input.destination.collection(collection);
     if (destination?.validator === undefined || originCollection.validator === undefined) return [];
-    const before = validatorShapesOf(originCollection.validator.jsonSchema);
+    const before = parseValidator(originCollection.validator.jsonSchema);
     if (before.rootShapes.length > 1) return [];
     const { documentShapes, unpairedBefore } = pairValidators(
       before,
-      validatorShapesOf(destination.validator.jsonSchema),
+      parseValidator(destination.validator.jsonSchema),
     );
     const changes = documentShapes.flatMap(({ before, after, matchedBy }) => {
       if (matchedBy !== 'kind') return [];

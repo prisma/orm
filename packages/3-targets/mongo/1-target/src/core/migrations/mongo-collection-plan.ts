@@ -9,9 +9,9 @@ import {
   isSameValidatorSchema,
   type MongoContract,
   type PairedDocumentShape,
+  type ParsedValidator,
   pairValidators,
-  validatorDocumentShapesOf,
-  validatorShapesOf,
+  parseValidator,
 } from '@internal/mongo-contract';
 import type {
   MongoSchemaCollectionOptions,
@@ -52,9 +52,9 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
 }
 
 /** Each field a root model or variant of the validator declares, with the schemas they give it. */
-function propertiesOf(schema: Record<string, unknown>): Record<string, readonly unknown[]> {
+function propertiesOf({ documentShapes }: ParsedValidator): Record<string, readonly unknown[]> {
   const schemas = new Map<string, unknown[]>();
-  for (const shape of validatorDocumentShapesOf(schema)) {
+  for (const shape of documentShapes) {
     for (const [field, fieldSchema] of Object.entries(shape.properties)) {
       schemas.set(field, [...(schemas.get(field) ?? []), fieldSchema]);
     }
@@ -119,20 +119,17 @@ function validatorUpdateLabel(
   origin: MongoSchemaValidator,
   dest: MongoSchemaValidator,
 ): string {
-  const whole = propertyChanges(
-    propertiesOf(origin.jsonSchema),
-    propertiesOf(dest.jsonSchema),
-    sameSchemas,
-  );
-  const { documentShapes: pairs } = pairValidators(
-    validatorShapesOf(origin.jsonSchema),
-    validatorShapesOf(dest.jsonSchema),
-  );
+  const before = parseValidator(origin.jsonSchema);
+  const after = parseValidator(dest.jsonSchema);
+  const whole = propertyChanges(propertiesOf(before), propertiesOf(after), sameSchemas);
+  const { documentShapes: pairs } = pairValidators(before, after);
   const isKnownToChange = (field: string) =>
-    pairs.some(({ before, after }) =>
-      propertyChanges(before.properties, after.properties, isSameValidatorSchema).changed.includes(
-        field,
-      ),
+    pairs.some((pair) =>
+      propertyChanges(
+        pair.before.properties,
+        pair.after.properties,
+        isSameValidatorSchema,
+      ).changed.includes(field),
     );
   const known = { ...whole, changed: whole.changed.filter(isKnownToChange) };
   const ofVariants = shapeChanges(pairs, known);

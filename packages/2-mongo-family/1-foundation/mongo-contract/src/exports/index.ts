@@ -173,16 +173,13 @@ export {
   pairValidators,
 } from '../validator-pairing';
 export type {
+  ParsedValidator,
   ValidatorDiscriminator,
   ValidatorDocumentShape,
   ValidatorRootShape,
   ValidatorShape,
-  ValidatorShapes,
 } from '../validator-shapes';
 export {
+  parseValidator,
   propertyBsonTypesOf,
-  validatorDocumentShapesOf,
-  validatorFieldNamesOf,
-  validatorRootShapesOf,
-  validatorShapesOf,
 } from '../validator-shapes';

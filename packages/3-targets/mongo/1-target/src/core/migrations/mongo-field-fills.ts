@@ -15,10 +15,10 @@ import {
   mongoModelsOf,
   ownStoredNameOf,
   pairValidators,
+  parseValidator,
   type SelectedVariant,
   selectedVariantOf,
-  validatorFieldNamesOf,
-  validatorShapesOf,
+  type ValidatorShape,
   variantFilter,
 } from '@internal/mongo-contract';
 import {
@@ -123,22 +123,21 @@ function inOriginValidator(
 ): boolean {
   const before = schema.collection(collection)?.validator;
   if (before === undefined) return true;
+  const shapesBefore = parseValidator(before.jsonSchema);
   const after = destination.collection(collection)?.validator;
-  if (after === undefined) return validatorFieldNamesOf(before.jsonSchema).has(storedName);
-  const shapes = validatorShapesOf(after.jsonSchema);
+  const isDeclaredBy = (shape: ValidatorShape) => Object.hasOwn(shape.properties, storedName);
+  if (after === undefined) return shapesBefore.documentShapes.some(isDeclaredBy);
+  const shapes = parseValidator(after.jsonSchema);
   const rootName = modelAt(contract, model)?.base?.model ?? model.model;
   const names = modelsOfShapes(
     shapes,
     mongoModelsOf(contract.domain, model.namespaceId),
     collection,
   );
-  const origin = pairValidators(validatorShapesOf(before.jsonSchema), shapes).rootShapes.find(
+  const origin = pairValidators(shapesBefore, shapes).rootShapes.find(
     (pair) => names.get(pair.after) === rootName,
   )?.before;
-  return (
-    origin === undefined ||
-    [origin, ...origin.variants].some(({ properties }) => Object.hasOwn(properties, storedName))
-  );
+  return origin === undefined || [origin, ...origin.variants].some(isDeclaredBy);
 }
 
 /** Whether the origin stored the field: in the origin model, unless a rename moves the origin's field of that name away, or, without an origin contract, in the origin validator. */

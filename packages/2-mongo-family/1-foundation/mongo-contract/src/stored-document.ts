@@ -34,8 +34,6 @@ const TYPE_OF_BSON_CLASS: Readonly<Record<string, string>> = {
   Timestamp: 'timestamp',
 };
 
-const NUMBER_CLASSES: ReadonlySet<string> = new Set(['Double', 'Int32', 'Long']);
-
 function typedObject(entries: Iterable<readonly [string, unknown]>): TypedStoredValue {
   return {
     type: 'object',
@@ -43,9 +41,10 @@ function typedObject(entries: Iterable<readonly [string, unknown]>): TypedStored
   };
 }
 
-function numberOr(value: object): unknown {
+/** A `long` that JavaScript cannot hold exactly stays as it is, as the driver leaves it. */
+function plainNumber(value: object, bsonClass: string): unknown {
   const number = Number(String(value));
-  return Number.isInteger(number) && !Number.isSafeInteger(number) ? value : number;
+  return bsonClass === 'Long' && !Number.isSafeInteger(number) ? value : number;
 }
 
 function bsonClassValue(value: object, bsonClass: string): TypedStoredValue {
@@ -67,7 +66,8 @@ function bsonClassValue(value: object, bsonClass: string): TypedStoredValue {
     ? TYPE_OF_BSON_CLASS[bsonClass]
     : undefined;
   if (type === undefined) throw notRead(`An instance of ${bsonClass}`);
-  return { type, value: NUMBER_CLASSES.has(bsonClass) ? numberOr(value) : value };
+  const isNumber = ['Double', 'Int32', 'Long'].includes(bsonClass);
+  return { type, value: isNumber ? plainNumber(value, bsonClass) : value };
 }
 
 function notRead(what: string) {

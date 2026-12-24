@@ -1,6 +1,6 @@
 import type { CoreSchemaView } from '@internal/framework-components/control';
 import { SchemaTreeNode } from '@internal/framework-components/control';
-import { validatorRootShapesOf } from '@internal/mongo-contract';
+import { parseValidator } from '@internal/mongo-contract';
 import type { MongoSchemaCollection, MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { ifDefined } from '@internal/utils/defined';
 
@@ -63,7 +63,7 @@ function collectionToSchemaNode(name: string, collection: MongoSchemaCollection)
 
   if (collection.validator) {
     const validatorChildren: SchemaTreeNode[] = [];
-    const roots = validatorRootShapesOf(collection.validator.jsonSchema);
+    const roots = parseValidator(collection.validator.jsonSchema).rootShapes;
     const fields = new Map<string, Set<string>>();
     for (const root of roots) {
       for (const [propName, propDef] of Object.entries(root.properties)) {

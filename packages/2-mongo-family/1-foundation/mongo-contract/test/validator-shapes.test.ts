@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  propertyBsonTypesOf,
-  validatorDocumentShapesOf,
-  validatorFieldNamesOf,
-  validatorRootShapesOf,
-} from '../src/validator-shapes';
+import { parseValidator, propertyBsonTypesOf } from '../src/validator-shapes';
 
 const user = {
   bsonType: 'object',
@@ -25,9 +20,9 @@ const task = {
   ],
 };
 
-describe('validatorRootShapesOf', () => {
+describe('parseValidator, root models', () => {
   it('reads one root model with its variants', () => {
-    expect(validatorRootShapesOf(task)).toEqual([
+    expect(parseValidator(task).rootShapes).toEqual([
       {
         properties: task.properties,
         required: ['_id', 'type'],
@@ -44,33 +39,37 @@ describe('validatorRootShapesOf', () => {
   });
 
   it('reads one root model per anyOf branch', () => {
-    expect(validatorRootShapesOf({ bsonType: 'object', anyOf: [task, user] })).toEqual([
+    expect(parseValidator({ bsonType: 'object', anyOf: [task, user] }).rootShapes).toEqual([
       expect.objectContaining({ required: ['_id', 'type'] }),
       { properties: user.properties, required: ['_id', 'email'], closed: true, variants: [] },
     ]);
   });
 });
 
-describe('validatorFieldNamesOf', () => {
-  it('lists the fields of every root model and variant', () => {
-    expect([...validatorFieldNamesOf({ bsonType: 'object', anyOf: [task, user] })].sort()).toEqual([
-      '_id',
-      'email',
-      'severity',
-      'type',
-    ]);
+describe('parseValidator, whether it holds everything', () => {
+  it('says so for what Prisma derives, and without a validator', () => {
+    expect([
+      parseValidator({ bsonType: 'object', anyOf: [task, user] }).complete,
+      parseValidator(undefined),
+    ]).toEqual([true, { rootShapes: [], documentShapes: [], complete: true }]);
   });
 
-  it('lists nothing for a schema that is not an object', () => {
-    expect([...validatorFieldNamesOf(undefined)]).toEqual([]);
+  it.each([
+    ['a keyword the shapes do not hold', { ...user, minProperties: 2 }],
+    ['one inside a property', { ...user, properties: { email: { pattern: '^a' } } }],
+    ['rules beside anyOf', { ...user, anyOf: [task] }],
+    ['what is no schema', 'x'],
+  ])('does not for %s', (_case, jsonSchema) => {
+    expect(parseValidator(jsonSchema).complete).toBe(false);
   });
 });
 
-describe('validatorDocumentShapesOf', () => {
+describe('parseValidator, kinds of document', () => {
   it('reads each root model, or each of its variants with the root fields, in the order of the validator', () => {
     const jsonSchema = { bsonType: 'object', anyOf: [user, task] };
-    const [userRoot, taskRoot] = validatorRootShapesOf(jsonSchema);
-    expect(validatorDocumentShapesOf(jsonSchema)).toEqual([
+    const { rootShapes, documentShapes } = parseValidator(jsonSchema);
+    const [userRoot, taskRoot] = rootShapes;
+    expect(documentShapes).toEqual([
       {
         root: userRoot,
         discriminator: undefined,
@@ -94,13 +93,13 @@ describe('validatorDocumentShapesOf', () => {
 
   it('gives a variant with no single-valued field no discriminator', () => {
     const unnamed = { ...task, oneOf: [{ required: [], properties: {} }] };
-    expect(validatorDocumentShapesOf(unnamed).map(({ discriminator }) => discriminator)).toEqual([
-      undefined,
-    ]);
+    expect(
+      parseValidator(unnamed).documentShapes.map(({ discriminator }) => discriminator),
+    ).toEqual([undefined]);
   });
 });
 
-describe('validatorDocumentShapesOf, a base field with a one-value enum', () => {
+describe('parseValidator, a base field with a one-value enum', () => {
   it('reads the discriminator as the property that is only an enum, not a field typed by a one-value enum', () => {
     const region = { bsonType: 'string', enum: ['EU'] };
     const withRegion = {
@@ -114,12 +113,12 @@ describe('validatorDocumentShapesOf, a base field with a one-value enum', () => 
       })),
     };
 
-    expect(validatorDocumentShapesOf(withRegion).map(({ discriminator }) => discriminator)).toEqual(
-      [
-        { field: 'type', value: 'bug' },
-        { field: 'type', value: 'feature' },
-      ],
-    );
+    expect(
+      parseValidator(withRegion).documentShapes.map(({ discriminator }) => discriminator),
+    ).toEqual([
+      { field: 'type', value: 'bug' },
+      { field: 'type', value: 'feature' },
+    ]);
   });
 });
 

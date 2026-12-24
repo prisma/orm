@@ -46,16 +46,17 @@ describe('storedDocumentOf', () => {
     expect(storedDocumentOf({ regex: new BSONRegExp('a') }).get('regex')?.type).toBe('regex');
   });
 
-  it('reads a number JavaScript holds exactly as a number, and keeps a larger long', () => {
+  it('reads a double, an int and a long JavaScript holds exactly as numbers, and keeps a larger long', () => {
     const large = Long.fromString('9007199254740993');
     const document = storedDocumentOf({
       int: new Int32(1),
       long: Long.fromNumber(2),
       double: new Double(1.5),
+      largeDouble: new Double(1e300),
       large,
     });
 
-    expect([...document.values()].map(({ value }) => value)).toEqual([1, 2, 1.5, large]);
+    expect([...document.values()].map(({ value }) => value)).toEqual([1, 2, 1.5, 1e300, large]);
   });
 
   it('reads a DBRef as the object it is stored as', () => {

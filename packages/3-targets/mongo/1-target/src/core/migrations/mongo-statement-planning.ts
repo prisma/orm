@@ -31,10 +31,9 @@ import {
   ownStoredNameOf,
   ownStoredNamesOf,
   pairValidators,
+  parseValidator,
   type SelectedVariant,
   selectedVariantOf,
-  validatorFieldNamesOf,
-  validatorShapesOf,
   variantFilter,
 } from '@internal/mongo-contract';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
@@ -1930,12 +1929,10 @@ export function planValidatorFieldRemovals(input: {
     if (collectionControlPolicy(input.contract, originCollection.name) !== 'managed') return [];
     const destination = input.destination.collection(originCollection.name);
     if (destination?.validator === undefined || originCollection.validator === undefined) return [];
-    const kept = validatorFieldNamesOf(destination.validator.jsonSchema);
-    const before = validatorShapesOf(originCollection.validator.jsonSchema);
-    const { unpairedBefore } = pairValidators(
-      before,
-      validatorShapesOf(destination.validator.jsonSchema),
-    );
+    const before = parseValidator(originCollection.validator.jsonSchema);
+    const after = parseValidator(destination.validator.jsonSchema);
+    const { unpairedBefore } = pairValidators(before, after);
+    const kept = new Set(after.documentShapes.flatMap((shape) => Object.keys(shape.properties)));
     const declared = new Set(before.rootShapes.flatMap((root) => Object.keys(root.properties)));
     const isKnown = (field: string) =>
       !unpairedBefore.some(({ properties }) => Object.hasOwn(properties, field));

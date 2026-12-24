@@ -7,7 +7,7 @@ import {
   pairValidators,
   type ValidatorPairing,
 } from '../src/validator-pairing';
-import { validatorShapesOf } from '../src/validator-shapes';
+import { parseValidator } from '../src/validator-shapes';
 
 type Properties = Record<string, Record<string, unknown>>;
 
@@ -48,7 +48,7 @@ function shared(...roots: readonly object[]) {
 }
 
 function pairSchemas(before: unknown, after: unknown): ValidatorPairing {
-  return pairValidators(validatorShapesOf(before), validatorShapesOf(after));
+  return pairValidators(parseValidator(before), parseValidator(after));
 }
 
 /** Each pair as the properties of its two root shapes, without `_id`. */
@@ -160,9 +160,9 @@ describe('pairValidators, root models', () => {
   });
 
   it('pairs nothing with no validator, and names the shapes by the objects that were read', () => {
-    const after = validatorShapesOf(shared(user, task));
+    const after = parseValidator(shared(user, task));
 
-    const { documentShapes, unpairedAfter } = pairValidators(validatorShapesOf(undefined), after);
+    const { documentShapes, unpairedAfter } = pairValidators(parseValidator(undefined), after);
 
     expect(documentShapes).toEqual([]);
     expect(unpairedAfter.every((shape, index) => shape === after.documentShapes[index])).toBe(true);
@@ -291,7 +291,7 @@ describe('modelsOfShapes', () => {
   const User = model('items', '_id', 'email');
   const Task = model('items', 'title');
   const namesOf = (jsonSchema: unknown, models: Readonly<Record<string, Model>>) => {
-    const validator = validatorShapesOf(jsonSchema);
+    const validator = parseValidator(jsonSchema);
     const names = modelsOfShapes(validator, models, 'items');
     return validator.rootShapes.map((shape) => names.get(shape));
   };

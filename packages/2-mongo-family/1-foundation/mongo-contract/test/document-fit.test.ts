@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { documentFitOf } from '../src/document-fit';
 import type { StoredDocument, TypedStoredValue } from '../src/stored-document';
-import { validatorShapesOf } from '../src/validator-shapes';
+import { parseValidator } from '../src/validator-shapes';
 
 const ID = { _id: { bsonType: 'objectId' } };
 const STRING = { bsonType: 'string' };
@@ -38,7 +38,7 @@ function closed(properties: Record<string, unknown>, required = Object.keys(prop
 
 function fitOf(document: object, jsonSchema: unknown) {
   const _id: TypedStoredValue = { type: 'objectId', value: 'id' };
-  return documentFitOf(fieldsOf({ _id, ...document }), validatorShapesOf(jsonSchema));
+  return documentFitOf(fieldsOf({ _id, ...document }), parseValidator(jsonSchema));
 }
 
 function problemsOf(document: object, jsonSchema: unknown) {
@@ -139,8 +139,15 @@ describe('documentFitOf, what it could not compare', () => {
     );
   });
 
+  it('fits every document to a collection without a validator, of no kind', () => {
+    expect([fitOf({ any: 'x' }, undefined), fitOf({ any: 'x' }, 'x')]).toEqual([
+      { kind: 'fits', shape: undefined },
+      { kind: 'undecided', shape: undefined, unread: [] },
+    ]);
+  });
+
   it('names the kind of document by the object of the validator that was given', () => {
-    const validator = validatorShapesOf(closed({ name: STRING }));
+    const validator = parseValidator(closed({ name: STRING }));
 
     const fit = documentFitOf(fieldsOf({ _id: { type: 'objectId' }, name: 'Ada' }), validator);
 
