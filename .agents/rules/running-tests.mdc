@@ -70,7 +70,7 @@ tail -50 wip/test-packages.20260615-190441.32317.log
 
 ## Don't
 
-- **Don't run the full integration suite locally.** It flakes under load: run only the files for your change (`pnpm --filter integration-tests test test/cross-package/<name>`; a `--` before the path runs the whole suite). Pull-request CI runs only the suite's MongoDB files, on MongoDB 9.0; the merge queue runs the whole suite. To run it on a branch before queueing, use `gh workflow run integration.yml --ref <branch>`. After merging `main` into your branch, run tests only for your own packages, and only if the merged files touch them (`git diff --name-only HEAD^1 HEAD`). When you know the failing file, use §3.
+- **Don't run the full integration suite locally.** It flakes under load: run only the files for your change (`pnpm --filter integration-tests test test/cross-package/<name>`; a `--` before the path runs the whole suite). Pull-request CI runs only the suite's MongoDB files, on MongoDB 9.0, without the init journey, which runs at night; the merge queue runs the whole suite. To run it on a branch before queueing, use `gh workflow run integration.yml --ref <branch>`. After merging `main` into your branch, run tests only for your own packages, and only if the merged files touch them (`git diff --name-only HEAD^1 HEAD`). When you know the failing file, use §3.
 - **When asked for a full run, use the `:agent` variant, never the bare command.** The bare commands dump everything into your context.
 - **Don't pipe a `:agent` command to `tail`/`grep`/`head`.** Read the log path it printed.
 - **Don't re-run a suite to refine a grep.** Grep the file you already have.

@@ -398,6 +398,50 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
       expect(why).not.toContain('secret');
     });
 
+    it.each([
+      [
+        'names the field whose value an additionalProperties schema rejects',
+        [{ operatorName: 'additionalProperties', failingProperty: 'note' }],
+        'MongoDB rejected a document that the copy writes: the validator does not accept its value of "note". ',
+      ],
+      [
+        'leaves out the rules that name no field',
+        [
+          { operatorName: 'additionalProperties' },
+          { operatorName: 'properties', propertiesNotSatisfied: [] },
+          { operatorName: 'required', missingProperties: ['name'] },
+        ],
+        'MongoDB rejected a document that the copy writes: it lacks "name". ',
+      ],
+      [
+        'says nothing of the rules when none names a field',
+        [{ operatorName: 'required' }, { operatorName: 'properties' }],
+        '',
+      ],
+    ])('%s', async (_name, schemaRulesNotSatisfied, says) => {
+      const harness = makeHarness();
+      harness.driver.failAggregateWith(
+        new MongoServerError({
+          ok: 0,
+          code: 121,
+          codeName: 'DocumentValidationFailure',
+          errmsg:
+            'PlanExecutor error during aggregation :: caused by :: Document failed validation',
+          errInfo: { failingDocumentId: id, details: { schemaRulesNotSatisfied } },
+        }),
+      );
+
+      const result = await execute(harness, [
+        dataTransform('move User to members', {
+          run: () => rawAggregate('users', [{ $merge: { into: 'members', on: 'email' } }]),
+        }),
+      ]);
+
+      expect(failureFields(result.assertNotOk()).why).toContain(
+        `Document failed validation. ${says}Documents the copy wrote`,
+      );
+    });
+
     it("runs the query with the copy's collation when it has one", async () => {
       const harness = makeHarness();
       failWithId(harness);

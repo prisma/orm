@@ -1858,24 +1858,35 @@ function mergesIntoMatched(merge: unknown): boolean {
 function brokenRulesOf(error: object): readonly string[] {
   const rules: unknown = valueAt(error, ['errInfo', 'details', 'schemaRulesNotSatisfied']);
   if (!Array.isArray(rules)) return [];
-  const quoted = (names: unknown) =>
-    Array.isArray(names) ? names.map((name) => JSON.stringify(name)).join(', ') : '';
+  const naming = (names: unknown, say: (fields: string) => string): readonly string[] => {
+    const fields = (Array.isArray(names) ? names : [names]).filter(
+      (name) => typeof name === 'string',
+    );
+    return fields.length === 0 ? [] : [say(fields.map((name) => JSON.stringify(name)).join(', '))];
+  };
+  const wrongValue = (fields: string) => `the validator does not accept its value of ${fields}`;
   return rules.flatMap((rule: unknown) => {
     const name = valueAt(rule, ['operatorName']);
     if (typeof name !== 'string') return [];
     switch (name) {
       case 'required':
-        return [`it lacks ${quoted(valueAt(rule, ['missingProperties']))}`];
+        return naming(valueAt(rule, ['missingProperties']), (fields) => `it lacks ${fields}`);
       case 'additionalProperties':
         return [
-          `it has ${quoted(valueAt(rule, ['additionalProperties']))}, which the validator does not allow`,
+          ...naming(
+            valueAt(rule, ['additionalProperties']),
+            (fields) => `it has ${fields}, which the validator does not allow`,
+          ),
+          ...naming(valueAt(rule, ['failingProperty']), wrongValue),
         ];
       case 'properties': {
         const fields = valueAt(rule, ['propertiesNotSatisfied']);
-        const names = Array.isArray(fields)
-          ? fields.map((field: unknown) => valueAt(field, ['propertyName']))
-          : [];
-        return [`the validator does not accept its value of ${quoted(names)}`];
+        return naming(
+          Array.isArray(fields)
+            ? fields.map((field: unknown) => valueAt(field, ['propertyName']))
+            : [],
+          wrongValue,
+        );
       }
       default:
         return [`it does not meet the validator's ${name}`];

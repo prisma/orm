@@ -17,9 +17,9 @@ Never use a `^` range or inline version — version drift between packages can c
 
 `config.mongodbMemoryServer.version` in the root `package.json` is the MongoDB version that tests start, locally and in CI, whatever MMS would choose by default. Don't pass a version to `MongoMemoryReplSet.create`: the CI job "MongoDB 9.0 Tests" runs the same tests on another version by setting `MONGOMS_VERSION`, and a version in the code would win over it.
 
-A test runs on every server version CI runs, so assert what they share. When the result differs between versions, state what you expect on each.
+A test runs on every server version CI runs, unless `leftOut` in `scripts/test-mongodb.mjs` names it with a reason. So assert what the versions share, and when the result differs between them, state what you expect on each.
 
-`scripts/test-mongodb.mjs` selects the tests for that job. A new MongoDB test file that no entry matches fails `pnpm test:scripts`: select it there, or name it in `leftOut` with the reason.
+`scripts/test-mongodb.mjs` selects the tests for that job. A new MongoDB test file that no entry matches fails `pnpm test:scripts`: select it there, or add it to `leftOut`.
 
 ## Vitest config: mandatory timeouts
 
@@ -59,4 +59,4 @@ MMS instances within the same package must not start concurrently — parallel r
 3. Configure `vitest.config.ts` as shown above
 4. Use `timeouts.spinUpMongoMemoryServer` for any `describe()` / `beforeAll()` / `afterAll()` timeout overrides in test files
 5. Run `pnpm install` to update the lockfile
-6. Add the package to `scripts/test-mongodb.mjs`
+6. When the package has its first test that starts MongoDB, add its name to `packages` in `scripts/test-mongodb.mjs`, or to `examples` for an example application. Before that, `pnpm test:scripts` rejects the entry. A test in `test/integration` goes into `integrationPaths`
