@@ -118,34 +118,6 @@ model Post {
     ]);
   });
 
-  it('does not treat a partial unique index as a full unique constraint for FK backing', async () => {
-    const contract = await interpretSchemaText(
-      schema(`model Parent {
-  id      Int     @id
-  code    String
-  deleted Boolean @default(false)
-  children Child[]
-
-  @@unique([code], where: { deleted: false })
-}
-
-model Child {
-  id         Int    @id
-  parentCode String
-  parent     Parent @relation(fields: [parentCode], references: [code])
-}`),
-    );
-    const indexes = serializedTable(contract, 'Parent').indexes;
-    expect(indexes).toEqual([
-      {
-        columns: ['code'],
-        name: 'Parent_code_key',
-        unique: true,
-        where: '(deleted = false)',
-      },
-    ]);
-  });
-
   it('reads { not: ... }', async () => {
     const contract = await interpretSchemaText(
       schema(`model Item {

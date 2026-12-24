@@ -43,7 +43,7 @@ export interface IndexAttribute {
   readonly directions: readonly (IndexDirection | undefined)[];
   readonly map: string | undefined;
   readonly type: string | undefined;
-  readonly where?: IndexWhereClause | undefined;
+  readonly where: IndexWhereClause | undefined;
   readonly span: PslSpan;
 }
 
@@ -195,7 +195,7 @@ export function parseIndexAttribute(
     directions,
     map,
     type,
-    ...(where !== undefined ? { where } : {}),
+    where,
     span: attribute.span,
   };
 }
