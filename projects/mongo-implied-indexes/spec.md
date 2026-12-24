@@ -121,9 +121,18 @@ Step 3 comes before the rewrites because the old index would refuse some of them
 - **An older release** would misread these values. So this ships in the release in which the contract format changes, which older releases refuse, and not before the pull request that adds `documentShapes`.
 - **`migration.ts`** needs `new ObjectId(…)`, `new Date(…)` and so on with their imports. The planner's `createIndex` and `dropIndex` calls print them, in the MongoDB target. `jsonToTsSource` is in the framework and doesn't change.
 
-### 3. A one-to-one relation needs a unique key
+### 3. A relation to one document needs a unique key on the other side
 
-A one-to-one relation is refused unless its key on the other model is `_id` or has a unique index on exactly those fields, in any order. The filter of section 2, `nullsDistinct: false`, `sparse: true`, a collation, and the variant's condition for a relation to that variant all keep the promise and count. A filter other than section 2's doesn't, because we don't prove what it covers; the message says to use `@unique` instead. PSL reports `PSL_NON_UNIQUE_BACKRELATION` with SQL's wording, and TypeScript the matching contract error.
+Two relations load one document, and both can find several today:
+
+- **One-to-one, from the side without the key** (TML-4385): `profile Profile?` when `Profile.userId` isn't unique.
+- **The side with the key, when it references another field than the id** (TML-4463): `author User @relation(fields: [authorName], references: [name])` when `name` isn't unique. An include then returns one of the matching users without saying so. PostgreSQL refuses such a foreign key, and Prisma 6 refuses the schema on MongoDB too, by the same rule ([run](evidence/prisma6-references.md)), so the Prisma 6 reader needs nothing.
+
+Both are refused unless the fields the relation looks up are `_id` or have a unique index on exactly those fields, in any order. One function decides it for both. A to-many relation from a field that isn't unique loads every match and stays accepted.
+
+The filter of section 2, `nullsDistinct: false`, `sparse: true`, a collation, and the variant's condition for a relation to that variant all keep the promise and count. A filter other than section 2's doesn't, because we don't prove what it covers; the message says to use `@unique` instead.
+
+For a one-to-one relation PSL reports `PSL_NON_UNIQUE_BACKRELATION` with SQL's wording, and TypeScript the matching contract error. For referenced fields the message names the line to write, `@unique` on the field or `@@unique` on several, and says to reference the id when the values aren't unique.
 
 ### Where it happens
 
@@ -160,7 +169,6 @@ The release has one upgrade text, written with the contract-fields project, whos
 ## Non-goals
 
 - Indexes on fields inside embedded documents (project 2.1). It has to follow section 2 before GA: a field counts as optional when any part of its path is.
-- The referenced side of a relation. `references: [slug]` needs an index on `slug`, and nothing checks for one. It gets a ticket.
 - A setting that turns relation indexes off for a whole schema, as SQL's `foreignKeyDefaults` does. It can be added later.
 - `nullsDistinct` on PostgreSQL. It can be added later under the same name.
 - An index from `hasMany` without a `belongsTo` in TypeScript. The docs say that `belongsTo` gives it, as on SQL.
@@ -178,7 +186,7 @@ The release has one upgrade text, written with the contract-fields project, whos
 7. Replacing a plain unique index creates the new one before it drops the old. With a repeated value in the collection the migration fails and the old index is still there. With one name for both, the plan warns and says to remove or change `map:` when that is the cause; tested with `map:` and with a changed type. It also warns when only the name changes. With a new plain index that takes the old name, the steps run in the order given. A plan that also writes a default, writes `[]` or removes an enum value applies to the documents described under "The order of a plan".
 8. Every refusal in sections 1 and 2 names what to write, in both languages, at the right place in PSL. `nullsNotDistinct` is one of them. A stored `contract.json` with another spelling of a value is refused too.
 9. `nullsDistinct: false` gives exactly the index 8.0.1 gave, name included.
-10. A one-to-one relation without a unique key is refused in PSL and TypeScript, and accepted for each form in section 3.
+10. A one-to-one relation without a unique key, and a relation to one document that references fields without a unique index, are refused in PSL and TypeScript, and accepted for each form in section 3, in any field order. A to-many relation from a field that isn't unique is accepted. Each message names the line to write, and the second one also the id as the way out.
 11. A contract read from a Prisma 6 schema is byte-identical before and after. Emitting it warns once, with every relation nothing serves and the line to add, and doesn't warn when none is left.
 12. For each control policy, `db verify` passes on a database that has only the indexes the user wrote, or `contract emit` has warned and named what to write. The warning goes away for each choice in the table.
 13. In TypeScript, a filter with `new Date(…)` or `new ObjectId(…)` gives the same contract as the JSON form. Reading and writing a contract with such a filter loads neither `bson` nor the driver.

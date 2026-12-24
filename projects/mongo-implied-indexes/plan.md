@@ -11,6 +11,6 @@ Merge policy: the MongoDB GA coordinator checks each pull request after its revi
 | 1b | `db migrate` does not take an index that is still being built for a finished one (TML-4483), and names an index that exists under another name (TML-4484) | – | The tickets | In progress. It merges before TML-4477 and slice 2, whose plan drops the old unique index after creating the new one |
 | 2a | A filter of an index holds dates, ObjectIds and other BSON values (TML-4504) | #31624 (the converter); #31647 (`documentShapes`, contract-fields group B) | Section 2, "Values JSON can't hold"; criteria 6, 8 and 13 for filters a user writes | In progress, stacked on #31624 |
 | 2b | `@unique` on an optional field ignores documents without a value (TML-4460) | 1; 1b; 2a; ships with contract-fields group B | Section 2; criteria 4 to 9, 11 to 14 | Not started |
-| 3 | A one-to-one relation needs a unique key (TML-4385) | 2b | Section 3; criteria 10, 11, 14 | Not started |
+| 3 | A relation to one document needs a unique key on the other side (TML-4385, TML-4463) | 2b | Section 3; criteria 10, 11, 14 | Not started |
 
 Validation in every slice: the test files it touches, `typecheck` and `lint` for each touched package, `lint:deps` when imports change. CI runs whole suites and `fixtures:check`.
