@@ -53,6 +53,8 @@ First version 2026-12-24, from the PostgreSQL checklist (`planning/rollout-8.0.m
 | 38 | When the second of two migrations stops part-way, running `db migrate` again finishes both. On 8.0.1 it stops at the first one for ever | 1.2 (TML-4477) | A test that stops the second migration and runs again to the end |
 | 39 | The Prisma 6 reader accepts a `Bytes` id only once the `Uuid` type is on `main`. Otherwise UUIDs stored by another program read as plain bytes and no filter finds them, with no error. This holds for every release, not only for GA | 2.1 (prisma/orm#31629), after 1.10 (prisma/orm#31632) | The merge order, or `Bytes @id` refused until then |
 | 40 | The advice after an interrupted copy never says that the copy has ended while it still runs. On MongoDB 8.0 our query mostly lists nothing during a `$merge`, so somebody could empty the source too early | 1.8 (TML-4481) | Run on 7.0, 8.0, 8.2 and 9.0 |
+| 41 | An `upsert` whose `create` contradicts its filter is refused, as on SQL. Refusing it after GA would break users | 1.4 (TML-4475) | Released |
+| 42 | The release's upgrade text begins with the changes that still compile and store or return something else, such as `upsert` storing `create` | Whoever writes the notes | The published text |
 
 ## 2. The release
 
