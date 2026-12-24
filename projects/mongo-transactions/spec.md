@@ -44,11 +44,28 @@ The skill gets this table, and an agent that has only the skill must be able to 
 | `P2034` | The error `WriteConflict` (112), and the loop in section 4 |
 | `prisma.$transaction` inside a callback | `db.transaction` inside a callback: in both, a second, independent transaction |
 
-It also says when one document is enough and no transaction is needed, and to keep emails and payments out of the callback.
+**What replaces `onDelete`.** Prisma 8 never carries it out, and the Prisma 6 reader's warning sends users here:
+
+- *Cascade:* delete the posts, then the user. *SetNull:* set `authorId` to `null` on the posts, then delete the user.
+- *Restrict:* count the posts, throw if there are any, then delete the user.
+
+A transaction alone does not protect any of the three. Another client can add a post after the first step, and both transactions commit, because they write different documents. That leaves a post without its user, as measured below. They conflict only if adding a post also changes the user:
+
+```ts
+await db.transaction(async (tx) => {
+  const author = await tx.orm.User.where({ id }).updateFirst((u) => [u.postCount.inc(1)]);
+  if (author === null) throw new Error('No such user');
+  await tx.orm.Post.create({ title, authorId: id });
+});
+```
+
+Then one of the two gets a write conflict, runs again, and sees the other's work. It must be a real change: setting a field to the value it has does not conflict. And it protects only if every place that gives a user a post does it, which the skill says too. Prisma 6 checked in its own engine and not in the database.
+
+The skill also says when one document is enough and no transaction is needed, and to keep emails and payments out of the callback.
 
 ## What we measured
 
-On 2026-12-24 with driver 7.5.0, without Prisma. Servers 7.0.50, 8.0.40, 8.2.6 and 9.0.9 all behaved this way; the last two rows ran on 8.2.6 only:
+On 2026-12-24 with driver 7.5.0, without Prisma. Servers 7.0.50, 8.0.40, 8.2.6 and 9.0.9 all behaved this way; the rows on the outer client and on URL settings ran on 8.2.6 only:
 
 | Case | Result |
 | --- | --- |
@@ -63,6 +80,8 @@ On 2026-12-24 with driver 7.5.0, without Prisma. Servers 7.0.50, 8.0.40, 8.2.6 a
 | Standalone server | Nothing is stored. A read says "Transaction numbers are only allowed on a replica set member or mongos". A write says to add `retryWrites=false`, which is wrong advice here |
 | The callback writes with the outer client, not the transaction, to a document the transaction changed | The write waits until the server ends the transaction at its time limit. Then it is stored on its own, and the transaction is lost, with an error labelled `TransientTransactionError` |
 | The URL says `w=0`, or a read concern of `available` or `linearizable` | Every transaction fails, with a clear message. `majority`, `snapshot`, `w=1` and `retryWrites=false` work |
+| One transaction finds no posts and deletes the user, another adds a post for that user | Both commit, in either order. Also when the second one updates the user without changing it. When it increments a field of the user, the later one fails with `WriteConflict` |
+| The seven kinds of reads and writes in a database called `admin` | All work. The limit in #7967 is from 2021 and is gone on these versions, on a replica set. A sharded cluster is untested |
 
 ## Design
 
@@ -103,7 +122,9 @@ The last point is exactly what PostgreSQL gives. The second differs: there the s
 
 The advice in the error differs too. PostgreSQL's says to use a nested transaction. Here it says to let the error through and, where a duplicate is expected, to use `upsert`, or to read first. Either can still meet a write conflict when another client writes the same key, which section 4 covers.
 
-An error that was certainly raised before anything was sent does not end the transaction: a codec that refuses a value, a value that is not BSON, an argument the driver refuses. Every other error does, including a lost connection.
+An error that was certainly raised before anything was sent does not end the transaction: a codec that refuses a value, a value that is not BSON, an argument the driver refuses. Every other error of the statement does, including a lost connection.
+
+**Reading a result is not part of the statement.** The server may accept a write and return a document that does not fit the contract. The statement then succeeded, so the transaction stays open, and a callback that catches the error can commit. `RUNTIME.DECODE_FAILED` says so with `write: 'in-transaction'`, a value the project on document reads left to us: the write is kept only if the transaction commits, and letting the error leave the callback rolls it back. The same holds for an error that middleware throws after the statement.
 
 ### 4. We don't run the callback again
 
@@ -112,11 +133,12 @@ The callback runs once. The project intent rules out hidden extra round trips, t
 MongoDB marks those errors with the label `TransientTransactionError`. We pass its errors through, or keep them as `cause`, so the documentation gives this, in full:
 
 ```ts
-import { MongoError } from '@prisma/orm-mongo/bson';
-
 function canRunAgain(error: unknown): boolean {
-  if (error instanceof MongoError && error.hasErrorLabel('TransientTransactionError')) return true;
-  return error instanceof Error && canRunAgain(error.cause);
+  if (!(error instanceof Error)) return false;
+  if ('hasErrorLabel' in error && typeof error.hasErrorLabel === 'function') {
+    if (error.hasErrorLabel('TransientTransactionError')) return true;
+  }
+  return canRunAgain(error.cause);
 }
 
 async function withRetries<T>(run: () => Promise<T>, attempts = 5): Promise<T> {
@@ -133,7 +155,7 @@ async function withRetries<T>(run: () => Promise<T>, attempts = 5): Promise<T> {
 await withRetries(() => db.transaction(async (tx) => { /* … */ }));
 ```
 
-`/bson` already exports the driver's `MongoClient`, for the same reason: the class must come from the copy of `mongodb` that our driver uses. It gains `MongoError`.
+It asks for the method and not for the driver's class `MongoError`. An application that passes Mongoose's connection can have two copies of the driver, and the class of one does not match errors of the other: the loop would silently never repeat. For the same reason our own driver and runtime recognise the driver's errors by name, code and label, never by class. `/bson` needs no new export.
 
 Section 3 is what makes this correct: a duplicate key that the callback caught is not reported as one to run again.
 
@@ -208,8 +230,8 @@ Against a real replica set unless it says otherwise.
 1. Two writes in different collections are both stored on success, and neither after a throw. The throw's error arrives unchanged. The callback's result is returned with its type.
 2. A read in the transaction sees its writes. A read outside does not, until the commit.
 3. Each of the nine commands, a pipeline of `db.mql`, a `db.raw` command and a prepared handle take part in the transaction: rolled back or invisible outside.
-4. After a caught duplicate key, and after a caught unknown pipeline stage, nothing is stored, a later statement is not sent, the document is free for other writers at once, and the errors and causes are those of section 3. After a caught codec error or value that is not BSON, the transaction commits.
-5. Two transactions that update one document: the second rejects with MongoDB's error. The documented retry loop completes both. The same loop does not run again after a caught duplicate key, or when the commit's result is unknown. It does after the server ended the transaction at its time limit. The two causes of section 4 are told apart by code, also for a write concern that cannot be met (`w=2` on one member).
+4. After a caught duplicate key, and after a caught unknown pipeline stage, nothing is stored, a later statement is not sent, the document is free for other writers at once, and the errors and causes are those of section 3. After a caught codec error, a value that is not BSON, or a returned document that does not fit the contract, the transaction commits.
+5. Two transactions that update one document: the second rejects with MongoDB's error. The documented retry loop completes both. The same loop does not run again after a caught duplicate key, or when the commit's result is unknown. It does after the server ended the transaction at its time limit. It also works when the application passes a `mongoClient` from another copy of the driver. The two causes of section 4 are told apart by code, also for a write concern that cannot be met (`w=2` on one member).
 6. `Promise.all` of ten first statements succeeds and commits. A failing statement that was not awaited, but had reached the driver, stops the commit. A write inside a loop over a stream of several batches completes.
 7. On a standalone server, a read and a write as first statement each reject with `DRIVER.TRANSACTION_UNSUPPORTED`, nothing is stored, and catching the error does not make `db.transaction()` resolve.
 8. A client whose URL says `readPreference=secondaryPreferred` can read and write in a transaction.
@@ -218,7 +240,7 @@ Against a real replica set unless it says otherwise.
 11. A transaction open when `db.close()` is called completes, and `close()` resolves after it. Section 10 holds for a URL and for the application's own `mongoClient`, and no session is left open in any case above.
 12. `upsert` in a transaction rejects with the duplicate-key error itself.
 13. Type tests: a second argument to `db.transaction` is refused, `tx`'s query members have the types of `db`'s, `tx.transaction` does not exist, and `db` is not accepted as a `MongoTransactionContext`.
-14. Documents: a decision record for sections 2 to 6; ADRs 271, 326 and 335, "10. MongoDB Family", "4. Runtime & Middleware Framework", the error reference, the user promise, the skill, the READMEs and the scaffold's quick reference no longer say that MongoDB has no transactions. The skill has the porting table, the loop of section 4 and the mistake of section 2. A fresh agent with only the skill ports the Prisma 6 example, and its result keeps the stock right when a product is missing.
+14. Documents: a decision record for sections 2 to 6; ADRs 271, 326 and 335, "10. MongoDB Family", "4. Runtime & Middleware Framework", the error reference, the user promise, the skill, the READMEs and the scaffold's quick reference no longer say that MongoDB has no transactions. The skill has the porting table, the loop of section 4 and the mistake of section 2. A fresh agent with only the skill ports the Prisma 6 example, and its result keeps the stock right when a product is missing. The forms that replace `onDelete` pass a test with a post added at the same time.
 15. Criteria 4, 5, 6, 7 and 12 also pass once on servers 7.0 and 9.0.
 
 ## Constraints and assumptions
