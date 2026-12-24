@@ -2,7 +2,7 @@
 type: Guide
 title: "Notes for the projects that have not started"
 description: "What a brief needs for each project that has not started: evidence, design records and limits."
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T10:08:56Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T10:11:34Z" }
 ---
 
 # Notes for the projects that have not started
@@ -20,5 +20,5 @@ Will knows that these projects exist and agreed the bar. He has not seen a desig
 | 2.2 `contract print` | `contract-and-upgrade.md`, A1; TML-3735, 3736 | An earlier schema as a source (252), one definition and one builder (306) | Repeats the warning about referential actions, because the new schema loses the only record of them. Must include control policies in a Prisma schema, which GA needs. Decides how to print a stored field without a model field, which a Prisma 6 `@ignore` field becomes (spec of 1.1). Not `contract infer`, which is undecided |
 | 2.3 Real upgrade | `contract-and-upgrade.md`, section 2 | The published upgrade guide in prisma/web | Finds problems; the project that owns each fixes it |
 | 3.2 Typed filters, includes | `queries.md`, section 3; TML-4214 | Shared Collection interface (175), field accessor (180) | Relation filters, cursors and `whereUnique` are undecided. Must settle before GA how a filter compares a whole embedded document: today exactly, so member order counts and a missing member is not equal to null Text given to `contains` and `startsWith` must be escaped. A filter on a list of embedded documents sends `$elemMatch`, not `$expr`, which can't use its index. A missing field needs a typed filter apart from `null`. |
-| 4.1 Docs | `ga-bar.md`, section 6 and 7; TML-2313, 4243, 4284, 3749 | `apps/docs/AGENTS.md` in prisma/web: docs never work around our own defects | Show in the first `db.raw` example that an id must be an `ObjectId` and a date a `Date`. |
-| 5.1 Proof | `ga-bar.md`, sections 1.3, 3 and 5; TML-3733, 4112, 3634 | `docs/Supported Versions.md` | Proposes which deployments we claim; Will decides Compare with Mongoose too. Check with `explain` that reads by id, by `in` and through `include` use an index. Try a small Atlas cluster, which refuses pipelines of more than 50 stages. Don't claim Cosmos DB or DocumentDB. |
+| 4.1 Docs | `ga-bar.md`, section 6 and 7; TML-2313, 4243, 4284, 3749 | `apps/docs/AGENTS.md` in prisma/web: docs never work around our own defects | Show in the first `db.raw` example that an id must be an `ObjectId` and a date a `Date`. The published pages set up a standalone server, where a user's first transaction fails: they need a replica set of one member. |
+| 5.1 Proof | `ga-bar.md`, sections 1.3, 3 and 5; TML-3733, 4112, 3634 | `docs/Supported Versions.md` | Proposes which deployments we claim; Will decides Compare with Mongoose too. Check with `explain` that reads by id, by `in` and through `include` use an index. Try a small Atlas cluster, which refuses pipelines of more than 50 stages. Don't claim Cosmos DB or DocumentDB. Run transactions on Atlas, on a sharded cluster and during a change of primary. |

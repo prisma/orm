@@ -2,7 +2,7 @@
 type: Decision
 title: "Decisions behind the MongoDB GA plan"
 description: "What we decided and why, who decided it, and what is still open."
-generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T10:08:56Z" }
+generated: { by: "claude-code/claude-opus-5-6", at: "2026-12-24T10:11:34Z" }
 ---
 
 # Decisions behind the MongoDB GA plan
@@ -62,6 +62,7 @@ Decided by the coordinator from the principles above, and told to Will, who has 
 | Indexes for relations | A Prisma 8 schema creates one for each relation, with a way to leave it out, as on PostgreSQL. The Prisma 6 reader adds none (1.11) | Without it an include reads the whole collection for every document. Slow reads are the loudest complaint in the older issues |
 | `@unique` on an optional field | It should allow any number of documents without a value, as on PostgreSQL. A run has to show how; otherwise the bare form is refused (1.11) | Today the second document without a value fails. prisma/orm#3419 and three more |
 | A relation between keys of different types | Refused in every source (2.1) | `$lookup` never matches text with an ObjectId, so an include finds nothing, with no error |
+| Transactions | `db.transaction(fn)` has PostgreSQL's shape, with four differences or choices that are final at GA. There is no transaction inside a transaction. The callback runs once, and the skill shows how to repeat it after a write conflict. A failed statement ends the transaction, also when the callback catches the error. A standalone server is refused by the first statement, not when signing (3.1) | MongoDB has no savepoints, and ADR 326 rejects joining the outer transaction. MongoDB's own advice is to repeat the callback, but that also repeats everything else in it; an option to ask for it can come later. Refusing at signing needs a framework change |
 | `upsert` on insert | Stores the `create` values. Built by 1.4, not 1.10 | PostgreSQL and Prisma 6 do so |
 
 ## Considered and rejected
