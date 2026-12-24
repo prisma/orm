@@ -92,6 +92,22 @@ function defineOwn(target: Record<string, unknown>, key: string, value: unknown)
   });
 }
 
+type MongoVariantShapes = NonNullable<Extract<MongoResultShape, { kind: 'document' }>['variants']>;
+
+/**
+ * The fields of a polymorphic document's discriminated variant, or its base fields when it has no variants or its discriminator value is unknown.
+ */
+function fieldsForDocument(
+  fields: Readonly<Record<string, MongoFieldShape>>,
+  variants: MongoVariantShapes | undefined,
+  document: Readonly<Record<string, unknown>>,
+): Readonly<Record<string, MongoFieldShape>> {
+  if (variants === undefined) return fields;
+  const value = ownValue(document, variants.discriminatorField);
+  if (typeof value !== 'string' || !Object.hasOwn(variants.byValue, value)) return fields;
+  return variants.byValue[value] ?? fields;
+}
+
 /**
  * A document may leave out a nullable field entirely (Prisma 6 and the driver both omit it); the field's type says `null`, so an absent value reads as `null`.
  */
@@ -180,7 +196,8 @@ export async function decodeMongoRow(
         // additive at every nesting depth, not just the root.
         const nested: Record<string, unknown> = { ...vObj };
         assign(nested);
-        for (const [fk, fShape] of Object.entries(fieldShape.fields)) {
+        const activeFields = fieldsForDocument(fieldShape.fields, fieldShape.variants, vObj);
+        for (const [fk, fShape] of Object.entries(activeFields)) {
           walkField(
             ownValue(vObj, fk),
             fShape,
@@ -220,18 +237,19 @@ export async function decodeMongoRow(
   }
 
   const documentId = describeDocumentId(rowObj['_id']);
-  for (const [k, fShape] of Object.entries(shape.fields)) {
+  const rowFields = fieldsForDocument(shape.fields, shape.variants, rowObj);
+  for (const [k, fShape] of Object.entries(rowFields)) {
     walkField(ownValue(rowObj, k), fShape, k, documentId, (v) => defineOwn(out, k, v));
   }
 
   // Pass through any row fields the shape does not describe. The shape is a
   // partial, lane-vouched description of what the runtime knows how to decode;
-  // fields outside that description (e.g. polymorphic variant fields the base
-  // model's shape doesn't enumerate, sidecar fields a future schema migration
+  // fields outside that description (e.g. variant fields of a document whose
+  // discriminator value has no shape, sidecar fields a future schema migration
   // adds) round-trip verbatim. Drop semantics belongs to explicit projection
   // (`select` / `$project`), not to the structural decode path.
   for (const k of Object.keys(rowObj)) {
-    if (!Object.hasOwn(shape.fields, k)) {
+    if (!Object.hasOwn(rowFields, k)) {
       defineOwn(out, k, rowObj[k]);
     }
   }

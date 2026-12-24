@@ -9,7 +9,7 @@ import {
 } from '@internal/mongo-runtime';
 import mongoRuntimeTarget from '@internal/target-mongo/runtime';
 import { timeouts } from '@repo/test-utils';
-import { MongoClient } from 'mongodb';
+import { MongoClient, ObjectId } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Contract } from '../../../../1-foundation/mongo-contract/test/fixtures/orm-contract';
@@ -289,5 +289,80 @@ describe('Mongo ORM polymorphism integration', {
     const deleted = await orm.tasks.variant('bug').where(all()).deleteAll().toArray();
     expect(deleted.map((task) => task.type)).toEqual(['bug', 'bug']);
     expect((await orm.tasks.all()).map((task) => task.type)).toEqual(['feature']);
+  });
+
+  it('decodes variant-only fields when reading the base collection without .variant(...)', async () => {
+    const contractWithVariantField = structuredClone(ormContractJson) as unknown as {
+      domain: {
+        namespaces: {
+          unbound: {
+            models: Record<
+              string,
+              {
+                fields: Record<string, unknown>;
+                storage: { fields: Record<string, unknown> };
+              }
+            >;
+          };
+        };
+      };
+    };
+    const unbound = contractWithVariantField.domain.namespaces['unbound'];
+    if (unbound === undefined) throw new Error('fixture has no unbound namespace');
+    const bugModel = unbound.models['Bug'];
+    if (bugModel === undefined) throw new Error('fixture has no Bug model');
+    bugModel.fields['ownerId'] = {
+      type: { kind: 'scalar', codecId: 'mongo/objectId@1' },
+      nullable: false,
+      many: false,
+    };
+    bugModel.storage.fields['ownerId'] = { field: 'ownerId' };
+
+    const customContract = contractWithVariantField as unknown as typeof contract;
+    const customStack = createMongoExecutionStack({
+      target: mongoRuntimeTarget,
+      adapter: mongoRuntimeAdapter,
+      driver: mongoRuntimeDriver,
+    });
+    const customContext = createMongoExecutionContext({
+      contract: customContract,
+      stack: customStack,
+    });
+    const customDriver = customStack.driver.create();
+    await customDriver.connect({ kind: 'url', url: replSet.getUri(), dbName });
+    const customRuntime = createMongoRuntime({
+      context: customContext,
+      adapter: customStack.adapter.create(customStack),
+      driver: customDriver,
+    });
+    try {
+      const ownerId = new ObjectId('65f0000000000000000000b1');
+      const assigneeId = new ObjectId('65f0000000000000000000b2');
+      await client
+        .db(dbName)
+        .collection('tasks')
+        .insertMany([
+          {
+            title: 'Crash',
+            type: 'bug',
+            severity: 'high',
+            ownerId,
+            assigneeId,
+          },
+          {
+            title: 'Login',
+            type: 'feature',
+            priority: 'p1',
+            assigneeId,
+          },
+        ]);
+
+      const orm = mongoOrm({ context: customContext, runtime: customRuntime });
+      const tasks = await orm.tasks.all();
+      const bug = tasks.find((task) => task.type === 'bug') as unknown as Record<string, unknown>;
+      expect(bug['ownerId']).toBe(ownerId.toHexString());
+    } finally {
+      await customRuntime.close();
+    }
   });
 });

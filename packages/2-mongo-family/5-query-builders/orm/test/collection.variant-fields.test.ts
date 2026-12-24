@@ -86,4 +86,130 @@ describe('a variant collection', () => {
       }),
     ]);
   });
+
+  it('attaches one shape per variant to a read of the base collection', async () => {
+    const { executor, plans } = recordingExecutor();
+    await createMongoCollection(collectionContext(contract, executor), 'Task').all().toArray();
+
+    expect(plans[0]?.resultShape).toMatchObject({
+      kind: 'document',
+      variants: {
+        discriminatorField: 'type',
+        byValue: {
+          bug: {
+            type: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false },
+            severity: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false },
+          },
+          feature: {
+            type: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false },
+            priority: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false },
+            targetRelease: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false },
+          },
+        },
+      },
+    });
+  });
+
+  it('keeps only the selected fields in each variant shape', async () => {
+    const { executor, plans } = recordingExecutor();
+    await createMongoCollection(collectionContext(contract, executor), 'Task')
+      .select('type')
+      .all()
+      .toArray();
+
+    const shape = plans[0]?.resultShape;
+    expect(shape).toMatchObject({
+      kind: 'document',
+      fields: { type: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false } },
+      variants: {
+        discriminatorField: 'type',
+        byValue: {
+          bug: { type: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false } },
+          feature: { type: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false } },
+        },
+      },
+    });
+    if (shape?.kind === 'document') {
+      expect(shape.variants?.byValue['bug']).not.toHaveProperty('severity');
+      expect(shape.variants?.byValue['feature']).not.toHaveProperty('priority');
+    }
+  });
+
+  it('decodes the document a write returns through the same variant shapes', async () => {
+    const { executor, plans } = recordingExecutor();
+    await createMongoCollection(collectionContext(contract, executor), 'Task').create({
+      title: 'Crash',
+      type: 'bug',
+      assigneeId: 'a1',
+    });
+
+    expect(plans[0]?.resultShape).toMatchObject({
+      kind: 'document',
+      fields: {
+        document: {
+          kind: 'document',
+          row: true,
+          variants: {
+            discriminatorField: 'type',
+            byValue: {
+              bug: { severity: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false } },
+            },
+          },
+        },
+      },
+    });
+  });
+
+  it('carries the variant shapes of a polymorphic include target', async () => {
+    const { executor, plans } = recordingExecutor();
+    await createMongoCollection(collectionContext(contract, executor), 'User')
+      .include('tasks')
+      .all()
+      .toArray();
+
+    expect(plans[0]?.resultShape).toMatchObject({
+      kind: 'document',
+      fields: {
+        tasks: {
+          kind: 'array',
+          nullable: false,
+          element: {
+            kind: 'document',
+            nullable: false,
+            variants: {
+              discriminatorField: 'type',
+              byValue: {
+                bug: { severity: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false } },
+                feature: {
+                  priority: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+  });
+
+  it('gives a narrowed .variant() collection one shape with the base and variant fields', async () => {
+    const { executor, plans } = recordingExecutor();
+    await createMongoCollection(collectionContext(contract, executor), 'Task')
+      .variant('bug')
+      .all()
+      .toArray();
+
+    const shape = plans[0]?.resultShape;
+    if (shape?.kind !== 'document') throw new Error('expected a document result shape');
+    expect(shape.variants).toBeUndefined();
+    expect(shape.fields['severity']).toEqual({
+      kind: 'leaf',
+      codecId: 'mongo/string@1',
+      nullable: false,
+    });
+    expect(shape.fields['title']).toEqual({
+      kind: 'leaf',
+      codecId: 'mongo/string@1',
+      nullable: false,
+    });
+  });
 });

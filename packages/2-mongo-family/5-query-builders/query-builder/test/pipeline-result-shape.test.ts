@@ -1,9 +1,11 @@
 import {
   MongoAddFieldsStage,
   MongoAggFieldRef,
+  MongoAggLiteral,
   MongoAggOperator,
   MongoGroupStage,
   MongoProjectStage,
+  type MongoResultShape,
   MongoUnwindStage,
   MongoVectorSearchStage,
 } from '@internal/mongo-query-ast/execution';
@@ -14,6 +16,19 @@ import { testContract } from './fixtures/test-contract';
 
 const orderModel = testContract.domain.namespaces.unbound!.models['Order'];
 const orderShape = contractModelToMongoResultShape(orderModel);
+const stringLeaf = { kind: 'leaf', codecId: 'mongo/string@1', nullable: false } as const;
+const ownerIdLeaf = { kind: 'leaf', codecId: 'mongo/objectId@1', nullable: false } as const;
+const polymorphicShape: MongoResultShape = {
+  kind: 'document',
+  fields: { type: stringLeaf, title: stringLeaf },
+  variants: {
+    discriminatorField: 'type',
+    byValue: {
+      bug: { type: stringLeaf, title: stringLeaf, ownerId: ownerIdLeaf },
+      feature: { type: stringLeaf, title: stringLeaf },
+    },
+  },
+};
 
 describe('computePipelineResultShape', () => {
   it('vectorSearch stage carries the input shape through unchanged', () => {
@@ -136,5 +151,72 @@ describe('computePipelineResultShape', () => {
     const shape = computePipelineResultShape([stage], orderShape);
 
     expect(shape).toEqual({ kind: 'unknown' });
+  });
+
+  it('transforms the shape of each variant with project and addFields stages', () => {
+    const projected = computePipelineResultShape(
+      [new MongoProjectStage({ title: 1 })],
+      polymorphicShape,
+    );
+    expect(projected).toEqual({
+      kind: 'document',
+      fields: { title: stringLeaf },
+      variants: {
+        discriminatorField: 'type',
+        byValue: {
+          bug: { title: stringLeaf },
+          feature: { title: stringLeaf },
+        },
+      },
+    });
+
+    const added = computePipelineResultShape(
+      [new MongoAddFieldsStage({ typeCopy: MongoAggFieldRef.of('type') })],
+      polymorphicShape,
+    );
+    if (added.kind !== 'document') throw new Error('expected document');
+    expect(added.fields['typeCopy']).toEqual(stringLeaf);
+    expect(added.variants?.byValue['bug']?.['typeCopy']).toEqual(stringLeaf);
+    expect(added.variants?.byValue['bug']?.['ownerId']).toEqual(ownerIdLeaf);
+  });
+
+  it('keeps variant metadata when project includes the discriminator unchanged', () => {
+    const projected = computePipelineResultShape(
+      [new MongoProjectStage({ type: 1, title: 1 })],
+      polymorphicShape,
+    );
+    expect(projected).toEqual({
+      kind: 'document',
+      fields: { type: stringLeaf, title: stringLeaf },
+      variants: {
+        discriminatorField: 'type',
+        byValue: {
+          bug: { type: stringLeaf, title: stringLeaf },
+          feature: { type: stringLeaf, title: stringLeaf },
+        },
+      },
+    });
+  });
+
+  it('drops variant metadata when project replaces the discriminator', () => {
+    const projected = computePipelineResultShape(
+      [new MongoProjectStage({ type: MongoAggLiteral.of('feature'), title: 1 })],
+      polymorphicShape,
+    );
+    expect(projected).toEqual({
+      kind: 'document',
+      fields: { type: { kind: 'unknown' }, title: stringLeaf },
+    });
+  });
+
+  it('drops variant metadata when addFields replaces the discriminator', () => {
+    const added = computePipelineResultShape(
+      [new MongoAddFieldsStage({ type: MongoAggLiteral.of('feature') })],
+      polymorphicShape,
+    );
+    expect(added).toEqual({
+      kind: 'document',
+      fields: { type: { kind: 'unknown' }, title: stringLeaf },
+    });
   });
 });
