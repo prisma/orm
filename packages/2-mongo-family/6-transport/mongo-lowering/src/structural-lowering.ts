@@ -31,6 +31,12 @@ function condBranch(
   return Object.fromEntries(entries);
 }
 
+/** The only operand of an operator. MongoDB takes an array there for the list of operands, so an array that is the operand itself is wrapped. */
+function lowerOnlyOperand(operand: MongoAggExpr): unknown {
+  const lowered = lowerAggExpr(operand);
+  return Array.isArray(lowered) ? { $literal: lowered } : lowered;
+}
+
 const aggExprLoweringVisitor: MongoAggExprVisitor<unknown> = {
   fieldRef(expr) {
     return `$${expr.path}`;
@@ -48,7 +54,7 @@ const aggExprLoweringVisitor: MongoAggExprVisitor<unknown> = {
     } else if (isRecordArgs(args)) {
       loweredArgs = lowerExprRecord(args);
     } else {
-      loweredArgs = lowerAggExpr(args);
+      loweredArgs = lowerOnlyOperand(args);
     }
     return { [expr.op]: loweredArgs };
   },
@@ -60,7 +66,7 @@ const aggExprLoweringVisitor: MongoAggExprVisitor<unknown> = {
     if (isRecordArgs(expr.arg)) {
       return { [expr.op]: lowerExprRecord(expr.arg) };
     }
-    return { [expr.op]: lowerAggExpr(expr.arg) };
+    return { [expr.op]: lowerOnlyOperand(expr.arg) };
   },
 
   cond(expr) {

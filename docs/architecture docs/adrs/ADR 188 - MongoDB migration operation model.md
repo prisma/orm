@@ -370,7 +370,7 @@ Why the operation has to say so: MongoDB accepts `{ $set: { at: { $date: '…' }
 | An invalid date, a `bigint` outside 64 bits, a circular reference, a key with a NUL character | No BSON value stands for it |
 | Text with half of a surrogate pair, a `Decimal128` in an unusual encoding | It would have the same stored form, or the same bytes, as another value |
 | A JavaScript regular expression with a flag other than `i`, `m` and `s` | Only these mean the same in MongoDB |
-| `f.state.eq(/^op/)` or `ne` in a query of the query builder | MongoDB takes `$eq` with a regular expression for that very value, so the query would match no text and the migration would succeed without a change. The message says to write `f.state.in([/^op/])`. A raw command is taken as it is |
+| `f.state.eq(/^op/)` or `ne` in a query of the query builder | MongoDB takes `$eq` with a regular expression for that very value, so the query would match no text and the migration would succeed without a change. `$ne` would match every text. The message says to write `f.state.in([/^op/])`, or `nin` for `ne`. A raw command is taken as it is |
 | A document with the key `_bsontype` | The driver takes it for a value of its own library, and refuses to store it |
 | A document or an array with a `toJSON` method | `JSON.stringify` would write what the method returns, and not the members |
 | A `DBRef` | MongoDB stores it as the document `{ $ref, $id }`, so the message says to write that |

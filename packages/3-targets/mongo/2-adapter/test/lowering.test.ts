@@ -513,6 +513,22 @@ describe('lowerAggExpr', () => {
     expect(lowerAggExpr(MongoAggLiteral.of(42))).toBe(42);
   });
 
+  it('keeps an array literal that is the only operand of an operator as one operand', () => {
+    const array = MongoAggLiteral.of([1, 2]);
+    expect(lowerAggExpr(MongoAggOperator.of('$size', array))).toEqual({
+      $size: { $literal: [1, 2] },
+    });
+    expect(lowerAggExpr(MongoAggAccumulator.push(array))).toEqual({ $push: { $literal: [1, 2] } });
+    expect(lowerAggExpr(MongoAggOperator.of('$in', [MongoAggFieldRef.of('n'), array]))).toEqual({
+      $in: ['$n', [1, 2]],
+    });
+  });
+
+  it('keeps a filter on a field named __proto__', async () => {
+    const lowered = await lowerFilter(MongoFieldFilter.eq('__proto__', { a: 1 }), registry, ctx);
+    expect(JSON.stringify(lowered)).toBe('{"__proto__":{"$eq":{"a":1}}}');
+  });
+
   it('lowers string literal directly when unambiguous', () => {
     expect(lowerAggExpr(MongoAggLiteral.of('hello'))).toBe('hello');
   });

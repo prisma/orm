@@ -68,7 +68,7 @@ Files under `migrations/<space-id>/<timestamp>/migration.ts` (for your own app, 
 Treat the rendered import lines as framework-managed on both targets:
 
 - Leave them where they are. Don't rewrite them to a different path; the framework's renderer is the authoritative shape. Self-emitting writes only `ops.json` and `migration.json`, so it neither reverts nor repairs a path you changed.
-- If you need an additional migration helper symbol, **add it to the existing rendered import line** rather than rewriting its path or importing migration helpers from another subpath. (Data-transform query builders and raw command classes use their own imports alongside it: `@prisma/orm-postgres/runtime` and `@prisma/orm-postgres/static` on Postgres, `@prisma/orm-mongo/static` on Mongo.)
+- If you need an additional migration helper symbol, **add it to the existing rendered import line** rather than rewriting its path or importing migration helpers from another subpath. (Data-transform query builders use their own imports alongside it: `@prisma/orm-postgres/runtime` and `@prisma/orm-postgres/static` on Postgres, `@prisma/orm-mongo/static` on Mongo. The raw command and filter classes of Mongo, such as `MongoFieldFilter`, come from `@prisma/orm-mongo/query-ast/execution`.)
 - The "user code imports only from `@prisma/orm-<target>`" convention applies to *your* own modules (queries, runtime setup, contract authoring). The framework-rendered `migration.ts` scaffold is the framework's surface, not yours; the rule is suspended for that one file.
 
 ## Diagnostic codes you route on
