@@ -96,6 +96,9 @@ Read its evidence critically; the verdict is yours. Write each verdict beside wh
 | --- | --- | --- |
 | prisma/orm#31623 create requires an id MongoDB can't fill | Send. The strongest argument against: it breaks `where({ sku }).upsert({ create: { name } })`, which stored the right document. SQL requires the whole record too, and only the strict choice can be loosened later | Approved, 2026-12-24 |
 | prisma/orm#31621 `upsert` stores `create` on insert | The reader: send. The coordinator: send back once, because `inc` on a stored `null` would succeed in `upsert` and fail in `updateFirst`, which could not be tightened after GA | |
+| prisma/orm#31619 `include`, `create` and updates | Send back once: for a refused `upsert` the error advises two steps that can create a document twice, where one combined operation is enough | |
+| prisma/orm#31627 transactions in the runtime | Send, after two sentences that become false are corrected | |
+| prisma/orm#31630 types that don't depend on the driver | Send, after the description says that it departs from ADR 219 | |
  Problems go back to the session. When it passes, the session marks it ready, and you give Will the link, what changes for a user, the trade-offs and what can't be undone. Will approves on GitHub, and the session merges. Don't approve, push or merge for a session.
 
 If you notice that you pass things on without judging them, start a separate review coordinator.
