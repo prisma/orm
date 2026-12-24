@@ -322,19 +322,20 @@ node migrations/app/20260515T1200_add_user_name/migration.ts
 
 ### A required field of a variant that shares its base model's table
 
-On PostgreSQL such a field, `Bug.severity String` with `Bug` stored in `task`, is stored in a nullable column, and a check requires it in bug rows only (`"type" NOT IN ('bug') OR "severity" IS NOT NULL`). When the check is added while bug rows hold NULL, the apply stops, counts only those rows and names `Bug.severity`. `--backfill Bug.severity` then writes no `dataTransform`: it writes a fill that already limits the rows, with one slot for the value, before the check:
+On PostgreSQL such a field, `Bug.severity String` with `Bug` stored in `task`, is stored in a nullable column, and a check requires it in bug rows only (`"type" NOT IN ('bug') OR "severity" IS NOT NULL`). When the check is added while bug rows hold NULL, the apply stops, counts only those rows and names `Bug.severity`. `--backfill Bug.severity` then writes no `dataTransform`: it writes a `this.fillVariantColumn({ … })` before the check, which already limits the rows with `variants` and has one slot for the value.
+
+Replace `placeholder('Bug.severity:value')` with the value, self-emit, then `db migrate`. Leave `variants` as written: it keeps the other variants' rows unchanged. When several variants require the same column, each `--backfill` writes its own fill for its own variant, and a variant whose field no statement names stops the apply at the check, naming that field.
+
+The slot takes one constant for all the rows, and a column name written there is stored as text. To copy or convert another column, replace the whole `fillVariantColumn` with a data transform in the same place, and give both `check` and `run` the limits the fill had. Another variant may store its own field in the same column, and without the limits the copy overwrites those values with no error. If the old field goes, remove it in a later migration:
 
 ```typescript
-this.fillVariantColumn({
-  schema: 'public',
-  table: 'task',
-  column: 'severity',
-  variants: { discriminatorColumn: 'type', values: ['bug'] },
-  value: placeholder('Bug.severity:value'),
+this.dataTransform(this.endContract, 'copy-bug-severity', {
+  check: () => db.public.task.select('id').where((f, fns) => fns.and(fns.eq(f.type, 'bug'), fns.eq(f.severity, null))).limit(1),
+  run: () => db.public.task.update((f) => ({ severity: f.priority })).where((f, fns) => fns.and(fns.eq(f.type, 'bug'), fns.eq(f.severity, null))),
 }),
 ```
 
-Replace `placeholder('Bug.severity:value')` with the value, self-emit, then `db migrate`. Leave `variants` as written: it keeps the other variants' rows unchanged. When several variants require the same column, each `--backfill` writes its own fill for its own variant, and a variant whose field no statement names stops the apply at the check, naming that field.
+In an app people use, `references/migrations-live-app.md` § *Deploy 2* says which rows to select; keep the `type` condition beside its condition.
 
 ### SQLite
 
@@ -770,7 +771,7 @@ The statements:
   - `--rename GeoPoint.lat:GeoPoint.latitude` renames the key in every object (`this.renameStoredKey(...)`).
   - `--delete GeoPoint.lng` removes the key from every object (`this.removeStoredKey(...)`).
   - An enum value inside a value object is asked about with the enum value: `--rename Status.ARCHIVED:Status.RETIRED` rewrites it at every path, and `--delete Status.DRAFT` sets an optional member to JSON `null` and takes the value out of a list.
-  - `--backfill GeoPoint.country` (`migration plan` only) fills a field that becomes required: the plan writes `this.fillStoredKey({ ..., value: placeholder('GeoPoint.country:value'), field: 'GeoPoint.country' })`; write one JSON value there, self-emit, `db migrate` (which refuses while a placeholder is left). Self-emit fails with `CONTRACT.ARGUMENT_INVALID` when the field does not take the value: a wrong scalar type, an enum value outside its enum, a list element of another type, or an object without a required field. Without it `migration plan` refuses, naming `--backfill`; when the value object also lost a field, the refusal offers `--rename` of the lost field first, since the new field may be it renamed, and says `--delete` of the lost field still needs `--backfill`. `db update` asks about the lost field (`--rename` or `--delete`). `db update` fills a temporary value (`""`, `0`, `false`, `[]`) when the field's type takes it, and refuses a field such as a `DateTime`, which `""` is not.
+  - `--backfill GeoPoint.country` (`migration plan` only) fills a field that becomes required: the plan writes `this.fillStoredKey({ ..., value: placeholder('GeoPoint.country:value'), field: 'GeoPoint.country' })`; write one JSON value there, self-emit, `db migrate` (which refuses while a placeholder is left). The slot takes one constant for all the objects, and this skill has no tested recipe for copying a value there. Self-emit fails with `CONTRACT.ARGUMENT_INVALID` when the field does not take the value: a wrong scalar type, an enum value outside its enum, a list element of another type, or an object without a required field. Without it `migration plan` refuses, naming `--backfill`; when the value object also lost a field, the refusal offers `--rename` of the lost field first, since the new field may be it renamed, and says `--delete` of the lost field still needs `--backfill`. `db update` asks about the lost field (`--rename` or `--delete`). `db update` fills a temporary value (`""`, `0`, `false`, `[]`) when the field's type takes it, and refuses a field such as a `DateTime`, which `""` is not.
 - On Postgres and SQLite, a variant whose discriminator value changes, or that the contract removes, is asked about as the model:
   - `--convert Bug` rewrites the old value to the new one in the base table's discriminator column (`this.replaceStoredValue(...)`). It works on `db update` too, and the question offers it first.
   - `--rename Bug:Defect` of a variant whose value also changed rewrites the value the same way.
