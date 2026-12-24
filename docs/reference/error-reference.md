@@ -1901,18 +1901,20 @@ On MongoDB the code means one of two things. A statement had not been sent when 
 
 ### RUNTIME.TRANSACTION_COMMIT_FAILED
 
-Committing a transaction, or releasing the savepoint of a nested one, failed; the runtime attempts a cleanup rollback and destroys the connection if that also fails. The message is `Transaction commit failed: ` followed by the commit error's own message. The driver's commit error is attached as `cause`. Payload: `commitError`.
+Committing a transaction failed. The message is `Transaction commit failed: ` followed by the commit error's own message. The driver's commit error is attached as `cause`. Payload: `commitError`. What the error means for your data, and what to do, depends on the database: see the part for SQL databases or the part for MongoDB.
+
+**SQL databases.** The code is also used when releasing the savepoint of a nested transaction failed. The runtime attempts a cleanup rollback and destroys the connection if that also fails.
 
 On PostgreSQL, `db.transaction()` also rejects with this code when PostgreSQL refused a statement sent directly on `tx` and the callback caught the error and returned. The failed statement aborted the transaction, so PostgreSQL rolled it back and nothing was saved; `cause` is [`DRIVER.TRANSACTION_ROLLED_BACK`](#drivertransaction_rolled_back). Before 8.1.0 the call resolved in this case, although nothing was saved.
 
 In a nested `tx.transaction()`, the same mistake makes PostgreSQL refuse to release the savepoint, so `cause` is that refusal, a `SqlQueryError` with SQLSTATE `25P02`. The nested work is rolled back and the enclosing transaction can continue. When that rollback fails too, every level of the transaction is closed.
 
-On MongoDB, a statement that fails after it was sent ends the transaction, so a callback that catches the error and returns gets this code too. The code of the `cause` says what happened:
+**MongoDB.** A statement that fails after it was sent ends the transaction, so a callback that catches the error and returns gets this code too. MongoDB has no nested transactions. The code of the `cause` says what happened:
 
 - `DRIVER.TRANSACTION_ROLLED_BACK`: nothing was stored.
 - Any other `cause`, which is then MongoDB's own error: the transaction may have been stored. Usually the connection failed during the commit, or the replica set did not confirm the write in time. The message says so. Read the data before you run the transaction again.
 
-On MongoDB, as on SQL databases, an error that a middleware's `activityEnded` hook throws for the transaction after the commit rejects the call, although the transaction is stored. The call rejects with the hook's own error and not with this code. Do not run the transaction again after it.
+**Every database.** An error that a middleware's `activityEnded` hook throws for the transaction after the commit rejects the call, although the transaction is stored. The call rejects with the hook's own error and not with this code. Do not run the transaction again after it.
 
 ### RUNTIME.TRANSACTION_ROLLBACK_FAILED
 
@@ -1956,13 +1958,15 @@ A prepared statement failed again after the PostgreSQL driver discarded a stale 
 
 ### DRIVER.TRANSACTION_ROLLED_BACK
 
-PostgreSQL answered a transaction's `COMMIT` with `ROLLBACK`, because an earlier statement in the transaction had failed and aborted it. Nothing the transaction wrote was saved. `commit()` on an outermost runtime or driver transaction rejects with this code; `db.transaction()` and `withTransaction()` reject with `RUNTIME.TRANSACTION_COMMIT_FAILED` and attach this error as `cause`.
+The transaction was rolled back, and nothing it wrote was stored. Usually a statement in it had failed. What to do depends on the database: see the part for PostgreSQL or the part for MongoDB.
+
+**PostgreSQL.** PostgreSQL answered the transaction's `COMMIT` with `ROLLBACK`, because an earlier statement in the transaction had failed and aborted it. `commit()` on an outermost runtime or driver transaction rejects with this code; `db.transaction()` and `withTransaction()` reject with `RUNTIME.TRANSACTION_COMMIT_FAILED` and attach this error as `cause`.
 
 This error's own `cause` is the normalized error of the first statement that failed, not of the later ones PostgreSQL refused because the transaction was already aborted (SQLSTATE `25P02`), nor of one that a rollback to a savepoint recovered from. It has no `cause` when the driver did not see the failure, for example because the statement was sent on the `pg` client directly.
 
-Let the statement's error reject the transaction callback, or, to continue after a statement that may fail, run it in a nested `tx.transaction()` and catch the error outside that call. The error's `fix` and message say the same. The connection can be used again.
+On PostgreSQL, let the statement's error reject the transaction callback, or, to continue after a statement that may fail, run it in a nested `tx.transaction()` and catch the error outside that call. The error's `fix` and message say the same. The connection can be used again.
 
-On MongoDB, nothing the transaction wrote was stored either, and the driver raises this code in three places:
+**MongoDB.** There are no nested transactions or savepoints. The driver raises this code in three places:
 
 - **A later statement** of a transaction in which a statement has failed. It is not sent. The `cause` is the first failure. On PostgreSQL the server refuses such a statement itself, with SQLSTATE `25P02`.
 - **`commit()`** after a statement failed. The `cause` is the first failure.
@@ -1970,7 +1974,7 @@ On MongoDB, nothing the transaction wrote was stored either, and the driver rais
 
 **When a second run can help.** Look through the error and its chain of `cause`s for an error with MongoDB's label `TransientTransactionError` (`error.hasErrorLabel('TransientTransactionError')`). Run the transaction again only when there is one, and it does not also have the label `UnknownTransactionCommitResult`. The code `DRIVER.TRANSACTION_ROLLED_BACK` alone does not say so: after a duplicate key that the callback caught, a second run fails the same way. The most common error that allows a second run is a write conflict, MongoDB's error 112. When the callback does not catch it, the transaction rejects with that error itself, and not with this code. [ADR 357](../architecture%20docs/adrs/ADR%20357%20-%20A%20MongoDB%20transaction%20has%20one%20level%2C%20runs%20once%20and%20ends%20at%20its%20first%20failed%20statement.md#3-the-callback-runs-once) has a loop to copy.
 
-An error raised before anything was sent, such as a value that a codec refuses, does not end the transaction. Neither does an error raised after the statement succeeded, such as a returned document that does not fit the contract. MongoDB has no savepoints, so let the error of the failed statement reject the transaction. If a statement fails because a document already exists, use an upsert, or read first.
+An error raised before anything was sent, such as a value that a codec refuses, does not end the transaction. Neither does an error raised after the statement succeeded, such as a returned document that does not fit the contract. Let the error of the failed statement reject the transaction. If a statement fails because a document already exists, use an upsert, or read first.
 
 ### DRIVER.TRANSACTION_UNSUPPORTED
 
@@ -1978,7 +1982,7 @@ The first statement of a transaction was sent to a standalone MongoDB server. Tr
 
 For development, turn the server into a replica set of one member. The data in it stays. The steps assume the server's port is 27017 and that it has no password. For a server with a password, such as a container with `MONGO_INITDB_ROOT_PASSWORD`, use the steps at the end: with `--replSet` alone it does not start.
 
-**With Docker Compose:**
+**With Docker Compose.** The commands name the file `docker-compose.mongodb.yml`, as our quickstart does. Put the name of your own file there.
 
 1. Add a `command` to the MongoDB service in your compose file. Keep its volume, which holds the data:
 
@@ -1989,12 +1993,12 @@ For development, turn the server into a replica set of one member. The data in i
        command: ["--replSet", "rs0"]
    ```
 
-2. Start the service again: `docker compose up -d`. Add `-f <file>` when your compose file has another name, as `docker-compose.mongodb.yml` does.
-3. Create the replica set, once. `mongodb` is the name of the service: `docker compose exec mongodb mongosh --eval "rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] })"`
+2. Start the service again: `docker compose -f docker-compose.mongodb.yml up -d`. Then do the next step straight away. Until it has run, the server refuses work: the client reports "not primary", or "Server selection timed out" after 30 seconds.
+3. Create the replica set, once. `mongodb` is the name of the service: `docker compose -f docker-compose.mongodb.yml exec mongodb mongosh --eval "rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] })"`
 
 **With a `mongod` you run yourself:**
 
-1. Stop it, and start it again on the same data folder with `--replSet rs0`: `mongod --dbpath <folder> --replSet rs0`. When it runs as a service, add these lines to `mongod.conf` instead, and restart the service:
+1. Stop it, and start it again on the same data folder with `--replSet rs0`: `mongod --dbpath <folder> --replSet rs0`. When it runs as a service, add these lines to `mongod.conf` instead, and restart the service. Until the next step has run, the server refuses work with "not primary" or "Server selection timed out", as above.
 
    ```yaml
    replication:
@@ -2005,9 +2009,9 @@ For development, turn the server into a replica set of one member. The data in i
 
 **A server with a password** also needs a key file, or it stops with "security.keyFile is required when authorization is enabled with replica sets". With Docker Compose and the `mongo` image:
 
-1. While the server still runs without `--replSet`, create the key file in its data volume: `docker compose exec --user mongodb mongodb bash -c "openssl rand -base64 756 > /data/db/replica.key && chmod 400 /data/db/replica.key"`
-2. Add `command: ["--replSet", "rs0", "--keyFile", "/data/db/replica.key"]` to the service, and start it again with `docker compose up -d`.
-3. Create the replica set, once, signed in as the administrator: `docker compose exec mongodb mongosh -u <user> -p <password> --eval "rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] })"`
+1. While the server still runs without `--replSet`, create the key file in its data volume: `docker compose -f docker-compose.mongodb.yml exec --user mongodb mongodb bash -c "openssl rand -base64 756 > /data/db/replica.key && chmod 400 /data/db/replica.key"`
+2. Add `command: ["--replSet", "rs0", "--keyFile", "/data/db/replica.key"]` to the service, and start it again: `docker compose -f docker-compose.mongodb.yml up -d`. Until the next step has run, the server refuses work with "not primary" or "Server selection timed out", as above.
+3. Create the replica set, once, signed in as the administrator: `docker compose -f docker-compose.mongodb.yml exec mongodb mongosh -u <user> -p <password> --eval "rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] })"`
 
 For a `mongod` you run yourself, follow [MongoDB's steps for converting a standalone server](https://www.mongodb.com/docs/manual/tutorial/convert-standalone-to-replica-set/), and choose "Keyfile Authentication" there. Sign in as the administrator before you run `rs.initiate()`.
 
