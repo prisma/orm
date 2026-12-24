@@ -210,7 +210,7 @@ Integration tests run against a real server. Documents are written with the plai
 4. A required field that is missing or `null` fails in a read, an include, a prepared read, a builder pipeline that keeps the field, and a document a write returns. In the last case the payload says `write: 'applied'` and the message says it in words.
 5. An embedded model's fields are decoded at every depth; absent, it reads `null` or `[]`. The emitted types and the ORM's row types are equal and say so. An embedded model that a variant declares is created and read back through `variant(...)` on a real server, and `contract emit` accepts it.
 6. A value object that contains itself decodes four levels deep, and so do two that contain each other.
-7. `include` of a required relation whose document is gone fails and names it; of an optional one, over a required or an optional key, reads `null`. PSL, TypeScript and the Prisma 6 reader accept `author User?` over a required key with the same contract; SQL still refuses it.
+7. `include` of a required relation whose document is gone fails and names it; a related document that does not fit is named by its own collection and `_id`; `include` of an optional relation whose document is gone, over a required or an optional key, reads `null`. PSL, TypeScript and the Prisma 6 reader accept `author User?` over a required key with the same contract; SQL still refuses it.
 8. A literal default is read as Prisma 6 reads it, for each type a literal can have, for a missing key and for `null`.
 9. The migration files in the repository's stored-format tests keep their bytes and hashes.
 10. Each new refusal's test fails when the check is removed.
