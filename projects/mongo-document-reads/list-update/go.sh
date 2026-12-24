@@ -19,3 +19,6 @@ prisma8 read
 echo '== after the update'
 prisma8 update
 podman exec -w /w $name-p6 node prisma6.js read
+echo '== with null stored in the list of the single composite'
+podman exec -w /w $name-p6 node prisma6.js null
+prisma8 read

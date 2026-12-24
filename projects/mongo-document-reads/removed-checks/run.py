@@ -94,8 +94,10 @@ def run(i):
     r=subprocess.run(['pnpm','test',*tests],cwd=copy,capture_output=True,text=True)
     return verdict(mutate,pkg,name,r)
   finally: shutil.rmtree(copy)
-# `script` as the argument runs only the checks of the script, one at a time.
-only=sys.argv[1:]==['script']
-if only: CASES=[c for c in CASES if c[0]==SC]
+# Arguments name the checks to run, one at a time and with the unchanged copy of their package first; `script` means every check of the script.
+only=sys.argv[1:]
+if only:
+  chosen=[c for c in CASES if c[1] in only or ('script' in only and c[1].startswith('script:'))]
+  CASES=[c for c in CASES if c in chosen or c[1]=='BASELINE' and any(c[0]==k[0] for k in chosen)]
 with ThreadPoolExecutor(1 if only else 4) as e:
   for line in e.map(run,range(len(CASES))): print(line,flush=True)

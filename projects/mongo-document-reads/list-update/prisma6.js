@@ -25,6 +25,12 @@ const { PrismaClient } = require('@prisma/client');
       updates: [{ q: {}, u: { $push: { points: { x: 2, s: null } } } }],
     });
   }
+  if (process.argv[2] === 'null') {
+    await p.$runCommandRaw({
+      update: 'T',
+      updates: [{ q: {}, u: { $set: { 'point.s': null } } }],
+    });
+  }
   const select = { id: true, tags: true, point: true, points: true };
   console.log('Prisma 6 reads', JSON.stringify(await p.t.findMany({ select })));
   await p.$disconnect();
