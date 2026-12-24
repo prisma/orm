@@ -5,7 +5,16 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "1b1e0229a2464c61",
-    "reason": "Each include in the state it takes has a new required property `alias`, the key the related documents have in a document the pipeline returns, so that `include()` no longer replaces a field stored under the relation's name; code that builds an include by hand must set it. See upgrade-instructions/pending/mongo-include-alias."
+    "fingerprint": "87a4c899b8661352",
+    "reason": "Each include in the state it takes has a new required property `alias`, the key the related documents have in a document the pipeline returns, so that `include()` no longer replaces a field stored under the relation's name; code that builds an include by hand must set it. See upgrade-instructions/pending/mongo-include-alias. It also takes the contract in place of the contract's storage, because an enum's members and the default control policy, which decide what a read refuses, are outside the storage. See upgrade-instructions/pending/mongo-reads-refuse."
+  },
+  {
+    "path": "./query-builder",
+    "export": "contractFieldToMongoFieldShape",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "c3fdb6c80055a04f",
+    "reason": "Its optional second argument is the contract and the collection in place of the contract's storage, because an enum's members and the control policy, which decide what a read refuses, are outside the storage. See upgrade-instructions/pending/mongo-reads-refuse."
   }
 ]
