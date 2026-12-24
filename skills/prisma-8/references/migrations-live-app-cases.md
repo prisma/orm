@@ -17,14 +17,14 @@ This is the clean-up, deploys 3 and 4, after one deploy that makes the field opt
 
 ## A stricter field: required, unique, or a fixed list (enum)
 
-The field stays, and it takes two deploys, because the running version can still write what the new rule refuses:
+The field stays, and it takes two deploys, because the running version can still write what the new rule refuses. **Values change in place, so nothing is left to compare with afterwards:** list the records that don't fit and ask the owner what they should become before you write the migration.
 
 1. The app writes only what the new rule allows. A new required field without `@default` goes in here, as optional. (With `@default` it is safe in one deploy.)
-2. One migration corrects the records that don't fit, and then adds the rule. First ask the owner what those records should become. Change the contract, emit and plan, put a data transform before the planned step, and run the file with `node`. While a record doesn't fit, the planned step fails.
+2. One migration corrects those records, and then adds the rule. Change the contract, emit and plan, put a data transform before the planned step, and run the file with `node`. While a record doesn't fit, the planned step fails.
 
 - **Required:** plan with `--backfill`, which writes the place for the transform (`references/migrations.md` § *Workflow — Fill a placeholder*).
-- **A fixed list:** a text field that becomes an enum with `@@type("pg/text@1")` keeps its column, and the plan only adds a check. The transform is like the one in `references/migrations-live-app.md`, with a `CASE` that maps the old values, and its `check` looks for values outside the list.
-- **Unique:** ask the owner for a rule and not for each pair. Before a duplicate is deleted, move the records that point to it to the one that stays: a relation with `onDelete: Cascade` would delete them, and `SetNull` would cut the link. Tell the owner about both. `run` takes an array, so one transform can move and then delete.
+- **A fixed list:** a text field that becomes an enum with `@@type("pg/text@1")` keeps its column, and the plan only adds a check. The transform is like the one in `references/migrations-live-app.md`, with a `CASE` that maps the old values, and its `check` looks for values outside the list. End the `CASE` with `ELSE` and the field itself, so that a value nobody named stays and stops the migration; without it, it becomes NULL. Keep the values the app writes today in the list: if the stored values themselves have to change, take the four deploys.
+- **Unique:** ask the owner for a rule and not for each pair. Before a duplicate is deleted, move the records that point to it to the one that stays: a relation with `onDelete: Cascade` would delete them, and `SetNull` would cut the link. `run` takes an array, so one transform can move and then delete, with raw queries (`references/migrations.md` § *Which tool to write a step with*). Its first query must lock each table that points to the duplicates, ``raw.sql`LOCK TABLE "public"."Order" IN SHARE ROW EXCLUSIVE MODE`.affectedCount()``. Without it, a record the app adds between the two is deleted or cut loose with the duplicate, and nothing says so. With it, requests that write to that table wait, and one for a deleted duplicate fails with a foreign key error. A database with `data-loss-forbidden` doesn't stop such a delete, so look at the policy yourself, as in *Clean up*, and don't delete there.
 
 ## Remove a whole model
 

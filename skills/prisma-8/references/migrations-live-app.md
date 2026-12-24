@@ -19,7 +19,7 @@ This is a one-safe-path case: another order breaks the app or loses values.
 
 ## Is this your route?
 
-- **Nobody uses the app yet:** the owner says so, or has just created the project with you. The project alone can't show it, because a host's dashboard can hold the deploy command and the database address. Then use `references/migrations.md` (`--convert` for a change of type), and ask as in *Clean up* before real records are deleted. If the owner hasn't said it, assume that people use the app.
+- **Nobody uses the app yet:** the owner says so, or has just created the project with you. The project alone can't show it, because a host's dashboard can hold the deploy command and the database address. Then use `references/migrations.md` (`--convert` for a change of type). That overwrites the only copy, so if the database holds real records, first list the values that don't convert and ask the owner what to do with them; ask as in *Clean up* before you delete any. If the owner hasn't said it, assume that people use the app.
 - **The deploy runs `db migrate` without `--to`,** or Composer's `targetRef` is `@contract`: read `references/migrations-live-app-cases.md` § *A deploy without a ref* first. With no `migrations/` folder, set up migrations first (`references/migration-model.md`).
 - **The app is on SQLite or MySQL:** the conversion is written another way (`references/migrations-live-app-cases.md` § *SQLite and MySQL*).
 - **MongoDB:** the old version still serves people there too, so the order of the deploys and the questions to the owner are the same reasoning. The files here are for Postgres (`references/migrations.md` § *Mongo* shows a transform), and nobody has tried this route on MongoDB: rehearse it on a copy first.
@@ -104,7 +104,7 @@ Keep the lines the command wrote, and add the client, the three definitions and 
     ];
 ```
 
-If the new field becomes required, plan with `--backfill Event.durationMinutes`, and replace only the two placeholders, with this `check` and `run`. In both cases run the file with `node` and check it with `migration show`, as above: the plan has already written an `ops.json` without your conversion.
+If the new field becomes required, plan with `--backfill Event.durationMinutes`, and replace only the two placeholders, with this `check` and `run`. In both cases run the file with `node` and check it with `migration show`, as above: until then, its `ops.json` doesn't have your conversion.
 
 - **`differs` finds every row where the two differ, not only the empty ones,** because while deploy 1 rolled out the old version still changed and cleared the old field alone. If people could already edit the new field, convert only the empty rows, and tell the owner that rows the old version changed need checking.
 - **`newValue` is the conversion.** For a plain copy it returns `f.duration`. `.returns(...)` takes the new field's `codecId` from `contract.json`. Double every backslash, because JavaScript can drop a single one with no error. Match the whole value: a pattern that matches only the start turns `1.5 h` into 1, and no check notices.
