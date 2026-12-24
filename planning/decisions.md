@@ -36,6 +36,8 @@ Decided by the coordinator from the principles above, and told to Will, who has 
 | Literal defaults such as `@default(false)` | Refused | In Prisma 8 `@default` means a database default, and MongoDB has none |
 | `@map` inside a composite type | Refused | The contract has no place for it |
 | Fields of every collection are part of `storage` | Yes, with the field shape value objects use. Any change to a stored field changes the storage hash, also where Prisma can change nothing in the database | A change the migration system can't see is worse than a migration with no operations (ADR 309). It amends a sentence in ADR 267. The spec still has to say what verify reports on a collection without a validator |
+| Stored files | MongoDB may change what format version 1 holds until it is GA, if an earlier release refuses the new file and doesn't misread it. ADR 331 gets a sentence saying so (1.2) | The compatibility promise covers only what is GA. Raising the version would need a new hook in the framework |
+| BSON values in `ops.json` | An operation that holds them says so with a field of its own, and they are written as Extended JSON | Release `8.0.1` refuses an operation with an unknown field. Without the field it would store a date as a subdocument, with no error |
 | `upsert` on insert | Stores the `create` values. Built by 1.4, not 1.10 | PostgreSQL and Prisma 6 do so |
 
 ## Considered and rejected
