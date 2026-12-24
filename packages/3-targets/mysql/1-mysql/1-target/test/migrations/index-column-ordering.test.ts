@@ -31,6 +31,19 @@ describe('indexColumnList', () => {
     );
   });
 
+  it('refuses a column with an operator class, naming the index, the column and the target', () => {
+    expect(() =>
+      indexColumnList('item_idx', ['a', { name: 'title', opclass: 'text_pattern_ops' }]),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.INDEX_INVALID',
+        message:
+          'Index "item_idx" gives column "title" the operator class "text_pattern_ops", but MySQL and MariaDB have no operator classes.',
+        meta: { indexName: 'item_idx', column: 'title', opclass: 'text_pattern_ops' },
+      }),
+    );
+  });
+
   it('refuses a column that sets nulls without a direction', () => {
     expect(() => indexColumnList('item_idx', [{ name: 'a', nulls: 'last' }])).toThrow(
       'Index "item_idx" orders nulls in column "a", but MySQL and MariaDB cannot order nulls in an index.',

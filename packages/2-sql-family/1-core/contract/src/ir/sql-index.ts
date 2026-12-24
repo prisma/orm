@@ -93,7 +93,7 @@ export class Index extends SqlNode {
     }
     if (input.columns !== undefined && !input.columns.every(isIndexColumn)) {
       throw new ContractValidationError(
-        `Index "${name}": an object column must carry a direction or nulls and only name, direction and nulls keys.`,
+        `Index "${name}": an object column must carry a direction, nulls or a non-empty opclass, and only name, direction, nulls and opclass keys.`,
         'storage',
       );
     }

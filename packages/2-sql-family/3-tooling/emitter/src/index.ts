@@ -44,6 +44,9 @@ function serializeIndexColumn(column: IndexColumn): string {
     parts.push(`readonly direction: ${serializeValue(column.direction)}`);
   }
   if (column.nulls !== undefined) parts.push(`readonly nulls: ${serializeValue(column.nulls)}`);
+  if (column.opclass !== undefined) {
+    parts.push(`readonly opclass: ${serializeValue(column.opclass)}`);
+  }
   return `{ ${parts.join('; ')} }`;
 }
 

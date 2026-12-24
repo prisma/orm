@@ -1133,6 +1133,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       element_def: string | null;
       index_position: number;
       indoption: number;
+      opclass: string | null;
       amname: string | null;
       // `pg_index.reloptions` is raw Postgres array text, not a JS array.
       reloptions: string | null;
@@ -1157,6 +1158,10 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
       // which keeps pure-column schemas free of the reprint cost.
       // `where_predicate` is the reprinted partial-index predicate, null
       // for total indexes.
+      //
+      // `indclass` holds the operator class of the key columns only, counted
+      // from 0, while `indkey` lists INCLUDE columns too: those have no class,
+      // so the class joins on the left.
       `SELECT
            i.tablename,
            i.indexname,
@@ -1166,6 +1171,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
            CASE WHEN 0 = ANY(ix.indkey::int[]) THEN pg_get_indexdef(ix.indexrelid, k.ord::int, true) END AS element_def,
            k.ord AS index_position,
            COALESCE(NULLIF(split_part(ix.indoption::text, ' ', k.ord::int), '')::int, 0) AS indoption,
+           opc.opcname AS opclass,
            am.amname,
            ic.reloptions
          FROM pg_indexes i
@@ -1177,6 +1183,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
          JOIN pg_namespace tn ON tn.oid = t.relnamespace AND tn.nspname = $1
          JOIN LATERAL unnest(ix.indkey::int[]) WITH ORDINALITY AS k(attnum, ord) ON true
          LEFT JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = k.attnum AND a.attnum > 0
+         LEFT JOIN pg_opclass opc ON opc.oid = ix.indclass[k.ord::int - 1]
          WHERE i.schemaname = $1
            AND NOT EXISTS (
              SELECT 1
@@ -1406,7 +1413,12 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
         string,
         {
           name: string;
-          elements: { attname: string | null; elementDef: string | null; indoption: number }[];
+          elements: {
+            attname: string | null;
+            elementDef: string | null;
+            indoption: number;
+            opclass: string | null;
+          }[];
           unique: boolean;
           where: string | null;
           type: string | undefined;
@@ -1420,6 +1432,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
             attname: idxRow.attname,
             elementDef: idxRow.element_def,
             indoption: idxRow.indoption,
+            opclass: idxRow.opclass,
           });
         } else {
           // SqlIndexIR's constructor normalizes the btree default to absent
@@ -1433,6 +1446,7 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
                 attname: idxRow.attname,
                 elementDef: idxRow.element_def,
                 indoption: idxRow.indoption,
+                opclass: idxRow.opclass,
               },
             ],
             unique: idxRow.indisunique,
@@ -1471,7 +1485,11 @@ export class PostgresControlAdapter implements SqlControlAdapter<'postgres'> {
         };
         return isExpression
           ? { ...base, expression: idx.elements.map((el) => el.elementDef ?? '').join(', ') }
-          : { ...base, columns: Object.freeze(indexColumns) };
+          : {
+              ...base,
+              columns: Object.freeze(indexColumns),
+              liveOpclasses: Object.freeze(idx.elements.map((el) => el.opclass ?? undefined)),
+            };
       });
 
       // Every check row becomes a node — nothing is skipped. `namingOfLiveName`
@@ -2295,9 +2313,10 @@ function indexColumnOf(name: string, indoption: number): IndexColumn {
 
 function pgRenderIndexColumn(column: IndexColumn): string {
   if (typeof column === 'string') return quoteIdentifier(column);
+  const opclass = column.opclass === undefined ? '' : ` ${quoteIdentifier(column.opclass)}`;
   const direction = column.direction === undefined ? '' : ` ${column.direction.toUpperCase()}`;
   const nulls = column.nulls === undefined ? '' : ` NULLS ${column.nulls.toUpperCase()}`;
-  return `${quoteIdentifier(column.name)}${direction}${nulls}`;
+  return `${quoteIdentifier(column.name)}${opclass}${direction}${nulls}`;
 }
 
 function pgRenderCreateIndex(node: PostgresCreateIndex): SqlExecuteRequest {

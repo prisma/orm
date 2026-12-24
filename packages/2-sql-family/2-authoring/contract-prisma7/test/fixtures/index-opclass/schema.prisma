@@ -1,0 +1,38 @@
+datasource db {
+  provider = "postgresql"
+}
+
+model Doc {
+  id       Int      @id
+  title    String
+  slug     String   @db.VarChar(80)
+  code     String   @db.Char(8)
+  tags     Json
+  labels   String[]
+  views    Int
+  address  String   @db.Inet
+  authorId Int
+  author   Author   @relation(fields: [authorId], references: [id])
+
+  @@index([tags(ops: JsonbPathOps)], type: Gin)
+  @@index([tags(ops: JsonbOps)], type: Gin, map: "Doc_tags_default")
+  @@index([tags(ops: raw("jsonb_path_ops"))], type: Gin, map: "Doc_tags_raw")
+  @@index([tags(ops: raw("JSONB_PATH_OPS"))], type: Gin, map: "Doc_tags_raw_upper")
+  @@index([labels(ops: ArrayOps)], type: Gin)
+  @@index([title(ops: raw("text_pattern_ops"))])
+  @@index([title(ops: raw("text_pattern_ops"), sort: Desc), views], map: "Doc_title_sorted")
+  @@index([title(ops: raw("text_ops"))], map: "Doc_title_default")
+  @@index([title], map: "Doc_title_plain")
+  @@index([slug(ops: raw("varchar_pattern_ops")), code(ops: raw("bpchar_pattern_ops"))])
+  @@index([address(ops: InetOps)], type: Gist)
+  @@index([title(ops: TextOps)], type: SpGist, map: "Doc_title_spgist")
+  @@index([views(ops: Int4MinMaxOps)], type: Brin)
+  @@index([views(ops: Int4BloomOps)], type: Brin, map: "Doc_views_bloom")
+  @@index([views(ops: raw("int4_ops"))], type: Hash, map: "Doc_views_hash")
+  @@index([authorId(ops: raw("int4_ops"))])
+}
+
+model Author {
+  id   Int   @id
+  docs Doc[]
+}

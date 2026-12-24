@@ -62,7 +62,7 @@ There is no third outcome. Each construct in the schema is either lowered to a c
 
 Two rules follow, and they are what separate this reader from a compatibility layer:
 
-- **Prisma 8's own checks are not loosened to admit a construct.** Where Prisma 8's schema language cannot express a shape, for example a column type with no Prisma 8 codec such as `@db.Citext`, the reader reports an error rather than relaxing the parser or interpreter that refuses it.
+- **Prisma 8's own checks are not loosened to admit a construct.** Where the contract cannot describe a shape, for example a column type with no Prisma 8 codec such as `@db.Citext`, the reader reports an error rather than relaxing the parser or interpreter that refuses it. (**Amended December 24, 2026:** this rule used to name Prisma 8's schema language instead of the contract. See [the amendment](#amendment-december-24-2026--the-contract-decides-what-is-read-not-prisma-8s-schema-language).)
 - **A construct Prisma 8 cannot express is a reason to build the feature.** Each refusal records a gap in Prisma 8's own authoring surface, to be designed on its own terms. It is not a defect of the reader.
 
 The set of refusals is therefore a standing list of Prisma 8 features to build, each with a real user behind it.
@@ -78,7 +78,8 @@ Fidelity is defined by the comparison `db verify` makes against the database the
 | primary key columns | unique constraint name |
 | foreign key referential actions | |
 | unique constraints, by columns | |
-| indexes, by name, uniqueness, type, and columns | |
+| indexes, by name, uniqueness, type, and columns, with each column's direction and nulls placement | an index column's operator class, when the schema states none |
+| the operator class of an index column, when the schema states one | |
 | check constraints, by name | |
 | native enums, by type name and ordered member list | |
 
@@ -116,7 +117,7 @@ flowchart LR
 
 **Rules of the language live in the family authoring package.** `@internal/sql-contract-prisma7` holds everything that is true of the Prisma 7 language for the SQL family: blocks and attributes, relation pairing, junction tables, defaults, and the diagnostics. It knows nothing about a particular database and depends on no Prisma 7 package.
 
-**Facts about the database come from the target through one binding.** `Prisma7TargetBinding` is the complete list of what a target must answer: the target pack and namespace factory, the datasource providers it accepts, the type map of what the earlier version creates for each scalar and native-type attribute, with the extension that provides a native type such as `Citext`, the native enum entity kind, the extension entity kind and, for each extension a pack declares, that pack's id and published import path, which both a datasource `extensions` entry and a native type the extension provides are read through, the index types, which of those index types accept a column order (optional; when absent, only an index without a `type` can be sorted), the identifier byte limit, the junction relation field names, the "now" generator for each column codec, how a literal default is read for a column whose codec does not take the written value, and the SQL expression of a default whose value the column's type holds but its codec cannot hold exactly. The Postgres target exports one instance.
+**Facts about the database come from the target through one binding.** `Prisma7TargetBinding` is the complete list of what a target must answer: the target pack and namespace factory, the datasource providers it accepts, the type map of what the earlier version creates for each scalar and native-type attribute, with the extension that provides a native type such as `Citext`, the native enum entity kind, the extension entity kind and, for each extension a pack declares, that pack's id and published import path, which both a datasource `extensions` entry and a native type the extension provides are read through, the index types, which of those index types accept a column order (optional; when absent, only an index without a `type` can be sorted), how `ops` on an index field names an operator class (optional; when absent, `ops` is refused), the identifier byte limit, the junction relation field names, the "now" generator for each column codec, how a literal default is read for a column whose codec does not take the written value, and the SQL expression of a default whose value the column's type holds but its codec cannot hold exactly. The Postgres target exports one instance.
 
 **The facade publishes one function**, `prisma7Schema(path, options)`, which calls the family factory with the target's binding:
 
@@ -175,3 +176,28 @@ The earlier version records its applied migrations in `_prisma_migrations`, a ta
 - **SQLite, MySQL and MariaDB:** a contract has one namespace, the database being read, with unqualified table names, so a contract that declares a table named `_prisma_migrations` shows it, and one that does not leaves it out.
 
 `db schema` reads the database without a contract, so it always leaves the table out.
+
+## Amendment (December 24, 2026) — the contract decides what is read, not Prisma 8's schema language
+
+A construct is read when the contract can describe it and `db verify` can compare it, also when Prisma 8's schema language cannot write it yet. `contract print` then refuses the contract and names the construct, and the project keeps its Prisma 7 schema as the contract source until the language can write it. The purpose of the source decides this: `db sign` has to accept the database, and refusing a schema whose contract would be exact stops a project from running both versions for a reason that has nothing to do with its database. [ADR 273](ADR%20273%20-%20A%20column%20of%20a%20type%20no%20data%20type%20claims%20is%20a%20raw%20column.md) had already decided this for a raw column read from Prisma 7.
+
+An operator class on an index column is the second case:
+
+```prisma
+@@index([tags(ops: JsonbPathOps)], type: Gin)
+```
+
+is read as
+
+```json
+{ "name": "Doc_tags_idx", "unique": false, "type": "gin", "columns": [{ "name": "tags", "opclass": "jsonb_path_ops" }] }
+```
+
+`opclass` is the class's name in PostgreSQL's catalog, without a schema. A class written with its schema, or with parameters such as `gist_trgm_ops(siglen=32)`, is refused, because the contract cannot describe it.
+
+A schema that states no class is compared without one, so `db verify` does not report a class that only the database has. Two cases follow:
+
+- `prisma db pull` of Prisma 7 leaves out the class of a B-tree index, so a pulled schema can lack a class the database has. Nothing reports it.
+- Removing `ops` from a schema plans nothing and reports nothing. The database keeps its index, and a new database gets the default class.
+
+Comparing the class strictly would report the first case as a difference in a database nobody changed, and would refuse contracts `contract infer` has already written, which state no class.

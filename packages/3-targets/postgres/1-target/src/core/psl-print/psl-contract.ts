@@ -52,6 +52,7 @@ import {
   refuseEnumAndNativeEnumSharingName,
   refuseEnumsOutsideDefaultNamespace,
   refuseModelOwner,
+  refuseOperatorClasses,
   refuseRegisteredDatabaseTypes,
   refuseRlsWithoutModel,
   refuseUnderivedChecks,
@@ -374,6 +375,7 @@ export function buildPostgresPslContract(
   context: SqlPslBuildContext,
 ): PslDocumentAst {
   refuseUnwritableTableNames(contract);
+  refuseOperatorClasses(contract);
   const models = indexContractModels(contract);
   refuseDuplicateModelNames(models);
   const byCoordinate = modelsByCoordinate(models);

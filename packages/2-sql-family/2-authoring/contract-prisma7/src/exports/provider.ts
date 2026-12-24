@@ -8,5 +8,7 @@ export { type Prisma7ContractOptions, prisma7Contract } from '../provider';
 export type {
   Prisma7ColumnType,
   Prisma7LiteralDefaultForm,
+  Prisma7OperatorClasses,
+  Prisma7RawOperatorClass,
   Prisma7TargetBinding,
 } from '../target-binding';

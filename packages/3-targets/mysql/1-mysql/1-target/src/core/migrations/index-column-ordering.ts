@@ -2,9 +2,25 @@ import type { IndexColumn } from '@internal/sql-schema-ir/naming';
 import { mysqlError } from '../errors';
 import { quoteIdentifier } from '../sql-utils';
 
-export function refuseIndexNulls(indexName: string, columns: readonly IndexColumn[]): void {
+/** Refuses what an index column of this target cannot state: a nulls placement or an operator class. */
+export function refuseUnsupportedIndexColumns(
+  indexName: string,
+  columns: readonly IndexColumn[],
+): void {
   for (const column of columns) {
-    if (typeof column === 'string' || column.nulls === undefined) continue;
+    if (typeof column === 'string') continue;
+    if (column.opclass !== undefined) {
+      throw mysqlError(
+        'CONTRACT.INDEX_INVALID',
+        `Index "${indexName}" gives column "${column.name}" the operator class "${column.opclass}", but MySQL and MariaDB have no operator classes.`,
+        {
+          why: 'An operator class is a PostgreSQL concept: it names the operators an index on the column serves.',
+          fix: `Remove \`opclass\` from column "${column.name}" of index "${indexName}".`,
+          meta: { indexName, column: column.name, opclass: column.opclass },
+        },
+      );
+    }
+    if (column.nulls === undefined) continue;
     throw mysqlError(
       'CONTRACT.INDEX_INVALID',
       `Index "${indexName}" orders nulls in column "${column.name}", but MySQL and MariaDB cannot order nulls in an index.`,
@@ -24,6 +40,6 @@ function indexColumnSql(column: IndexColumn): string {
 }
 
 export function indexColumnList(indexName: string, columns: readonly IndexColumn[]): string {
-  refuseIndexNulls(indexName, columns);
+  refuseUnsupportedIndexColumns(indexName, columns);
   return columns.map(indexColumnSql).join(', ');
 }

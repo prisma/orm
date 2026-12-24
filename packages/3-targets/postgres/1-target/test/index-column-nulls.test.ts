@@ -50,6 +50,16 @@ describe('withoutDefaultNulls', () => {
       { name: 'a', direction: 'asc' },
       { name: 'a', direction: 'asc' },
     ],
+    [
+      'a column with an operator class and the default nulls',
+      { name: 'a', nulls: 'last', opclass: 'x_ops' },
+      { name: 'a', opclass: 'x_ops' },
+    ],
+    [
+      'a descending column with an operator class and the default nulls',
+      { name: 'a', direction: 'desc', nulls: 'first', opclass: 'x_ops' },
+      { name: 'a', direction: 'desc', opclass: 'x_ops' },
+    ],
   ] as const)('keeps %s as the right shape', (_label, column, expected) => {
     expect(withoutDefaultNulls(column)).toEqual(expected);
   });

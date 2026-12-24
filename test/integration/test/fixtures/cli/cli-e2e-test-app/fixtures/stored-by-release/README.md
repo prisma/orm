@@ -1,11 +1,12 @@
 # What each release stores
 
-Each folder here is what one release wrote for four small projects: every file the commands wrote, and in `database.json` the records they left in the database. [Versions and support](../../../../../../../../docs/oss/versioning.md#what-stays-compatible) promises that every later release of the same major reads them. `stored-by-release.test.ts` in `test/integration/test/stored-files/` holds us to it, and `stored-types.test.ts` beside it compiles the saved types and code.
+Each folder here is what one release wrote for five small projects (four up to `8.0.1`): every file the commands wrote, and in `database.json` the records they left in the database. [Versions and support](../../../../../../../../docs/oss/versioning.md#what-stays-compatible) promises that every later release of the same major reads them. `stored-by-release.test.ts` in `test/integration/test/stored-files/` holds us to it, and `stored-types.test.ts` beside it compiles the saved types and code.
 
 | Project | How it changes its database |
 | --- | --- |
 | `postgres` | Migration files and `db migrate`, with an extension that has a table of its own (`extension/`) |
 | `postgres-db-update` | `db init`, then `db update` |
+| `postgres-prisma7` | `db init`, then `db update`, from a Prisma 7 schema, whose indexes have operator classes |
 | `mongo` | Migration files and `db migrate` |
 | `mongo-db-update` | `db init`, then `db update` |
 

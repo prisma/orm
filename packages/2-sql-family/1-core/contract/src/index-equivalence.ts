@@ -14,7 +14,11 @@ export function indexNodeOf(index: IndexInput): SqlIndexIR {
 
 /** Whether the planner sees two indexes as the same index apart from their names. */
 export function identicalIndexes(a: SqlIndexIR, b: SqlIndexIR): boolean {
-  return a.contentEquals(b, { columnPresence: 'matching', bodies: 'verbatim' });
+  return a.contentEquals(b, {
+    columnPresence: 'matching',
+    bodies: 'verbatim',
+    opclasses: 'matching',
+  });
 }
 
 /** The index the contract build derives to back a foreign key on `columns`, as the planner sees it. */

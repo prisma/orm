@@ -230,7 +230,7 @@ A contract authored half-and-half (some models in PSL, some in TS, against the s
 ## Non-goals
 
 - **`ALTER INDEX` rendering paths for `type`/`options` changes.** Always `DROP` + `CREATE`. Postgres has no clean `ALTER` primitive for index method or for the heterogeneous space of `WITH` keys.
-- **Per-column index options.** `options` is a single record on the index node, not per-column. Per-column operator classes (e.g. for `gist` and `gin`) live in their own design space and would attach to the column reference, not the index.
+- **Per-column index options.** `options` is a single record on the index node, not per-column. Per-column operator classes (e.g. for `gist` and `gin`) live in their own design space and attach to the column reference, not the index: a contract column carries one as `{ "name": "tags", "opclass": "jsonb_path_ops" }`. Only the Prisma 7 contract source writes it so far ([ADR 252](ADR%20252%20-%20An%20earlier%20Prisma%20version's%20schema%20is%20a%20contract%20source.md)); Prisma 8's authoring syntax for it is not designed yet.
 - **Capability gating per index type.** Capabilities are what a contract requires of its database and its connection. The registry is the *design-time* vocabulary — it answers "can this contract name `bm25`?", not "does the database have ParadeDB installed?". The latter surfaces as a Postgres DDL error at apply time, which is the correct boundary.
 - **Built-in registry entries seeded by the framework.** The registry is open by design; there is no fixed list of "official" types. Default-method (B-tree) indexes are expressed by *omitting* `type` entirely, which is consistent with the introspection rule that drops `'btree'` to `undefined`.
 

@@ -249,7 +249,7 @@ The agent should pause here and read the inferred PSL. Symptoms a re-author pass
 - Field names you'd prefer to alias.
 - An index whose definition in the database names an operator class (`SELECT indexdef FROM pg_indexes WHERE schemaname = '<schema>' AND indexname = '<name>'`), such as pgvector's `vector_cosine_ops` or pg_trgm's `gin_trgm_ops`. `contract infer` leaves the operator class out. Fix the line before you sign, or the baseline that the first `migration plan` writes fails on a new database, or builds the index with the default operator class. First write it as an expression index, ``@@index(expression: sql`"embedding" vector_cosine_ops`, type: "hnsw", name: "item_embedding")``, and run `contract emit`.
 
-  On **each** database, compare the operator class in your expression with that database's `indexdef`, whatever a dry run says: Prisma does not compare it, so no command reports a wrong one, and queries then stop using the index. Then take one of two routes.
+  On **each** database, compare the operator class in your expression with that database's `indexdef`, whatever a dry run says: Prisma does not compare the class inside an expression, so no command reports a wrong one, and queries then stop using the index. Then take one of two routes.
 
   **No migrations yet**, and `prisma migration status --db <url>` does not show the change policy `migrate` alone. Do these steps for each existing database, naming it with `--db <url>`, because each can have another index name:
   1. Run `prisma db update --dry-run`. If it plans nothing, sign this database as below. Otherwise it lists the drop of the old index and the creation of one with a new name, and `db sign` refuses until that name exists.

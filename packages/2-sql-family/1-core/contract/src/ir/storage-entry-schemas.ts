@@ -99,18 +99,29 @@ const UniqueConstraintSchema = type
 const IndexColumnDirectionSchema = type("'asc' | 'desc'");
 const IndexColumnNullsSchema = type("'first' | 'last'");
 
+const IndexColumnOpclassSchema = type('string > 0');
+
 const IndexColumnSchema = type('string')
   .or({
     '+': 'reject',
     name: 'string',
     direction: IndexColumnDirectionSchema,
     'nulls?': IndexColumnNullsSchema,
+    'opclass?': IndexColumnOpclassSchema,
   })
   .or({
     '+': 'reject',
     name: 'string',
     'direction?': IndexColumnDirectionSchema,
     nulls: IndexColumnNullsSchema,
+    'opclass?': IndexColumnOpclassSchema,
+  })
+  .or({
+    '+': 'reject',
+    name: 'string',
+    'direction?': IndexColumnDirectionSchema,
+    'nulls?': IndexColumnNullsSchema,
+    opclass: IndexColumnOpclassSchema,
   });
 
 export const IndexSchema = type({

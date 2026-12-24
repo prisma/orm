@@ -166,7 +166,7 @@ const posts = await db.transaction(async (tx) => {
 
 ## Indexes
 
-A trigram index names an operator class: `gin_trgm_ops` for GIN, `gist_trgm_ops` for GiST. An index column cannot carry an operator class, so the index is an expression index, whose expression is the column followed by the operator class:
+A trigram index names an operator class: `gin_trgm_ops` for GIN, `gist_trgm_ops` for GiST. A field list in Prisma 8's schema has no syntax for an operator class yet, so the index is an expression index, whose expression is the column followed by the operator class:
 
 ```prisma
 // use prisma-8
@@ -213,7 +213,7 @@ What to know about this form:
 - **The operator class must match what the query uses.** `gin_trgm_ops` and `gist_trgm_ops` serve the predicates and `like`, `ilike` and regular-expression matches, so `title.ilike('%gres%')` uses the index. Only `gist_trgm_ops` serves ordering by a distance, as in `orderBy((p) => p.body.trgmDistance('fuzzy search').asc())`. A GIN or GiST index on a text column without one of these operator classes fails to create, or, with `btree_gin` or `btree_gist` installed, does not serve these queries. A B-tree index does not serve `ilike` with a leading `%`.
 - **The expression names the database column, quoted:** `"title"`, or the name in `@map` when the field has one, not the field name.
 - **PSL writes index options as strings.** Trigram indexes need none.
-- **Use `name:`, not `map:`.** The name you give gains a hash suffix, such as `post_title_trgm_c034797f`, which changes when the index changes. The `map:` form does not match the database, because PostgreSQL keeps the operator class on a plain column and introspection drops it.
+- **Use `name:`, not `map:`.** The name you give gains a hash suffix, such as `post_title_trgm_c034797f`, which changes when the index changes. The `map:` form does not match the database, because PostgreSQL keeps the operator class on a plain column, so Prisma reads the index back as a column, not as the expression.
 - **`db verify` checks an expression index by its name only.** A change to the expression in the contract changes the name, and the planner rebuilds the index. A change made by hand in the database is not detected.
 - **Renaming the column means editing the expression by hand.**
 - **This is the current form.** A per-column operator class is planned, and will ship with upgrade instructions from this form.
@@ -240,7 +240,7 @@ An index created another way, by Prisma 7 or a hand-written migration, has a nam
 
 Prisma then expects the index under the `name:` you write, with a hash added. Rename the index to it, and nothing is rebuilt.
 
-First check that the two definitions match. Prisma does not compare the operator class. If yours is wrong, no command reports it, and queries stop using the index. Compare the `CREATE INDEX` statement that the plan or the dry run below prints with the database's own, `SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'post_title_idx'`. Name the schema in every lookup, rename and drop, here `public`: two schemas can each have an index of this name, and without a schema `ALTER INDEX` takes the first one on the search path. Everything but the name and the quotes must be the same:
+First check that the two definitions match. Prisma does not compare the operator class inside an expression. If yours is wrong, no command reports it, and queries stop using the index. Compare the `CREATE INDEX` statement that the plan or the dry run below prints with the database's own, `SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'post_title_idx'`. Name the schema in every lookup, rename and drop, here `public`: two schemas can each have an index of this name, and without a schema `ALTER INDEX` takes the first one on the search path. Everything but the name and the quotes must be the same:
 
 ```sql
 -- printed by the plan or the dry run
@@ -271,24 +271,26 @@ Prisma 7 declared a trigram index with an operator class on the column:
 @@index([title(ops: raw("gin_trgm_ops"))], type: Gin)
 ```
 
-The Prisma 7 contract source refuses `ops:`, so `contract emit` fails. Its message suggests removing `ops:`, but do not: the baseline migration would then create a GIN index with no operator class, which fails on a new database. Remove the whole `@@index` line instead, and put the index back in Prisma 8's own schema:
+`prisma7Schema(...)` reads the operator class into the contract, so `db sign` checks that the database has it, and the baseline migration creates the index with it on a new database. Keep `ops:` in the schema. If you removed the `@@index` line because an earlier release refused it, put it back and run `contract emit` and `db sign`.
 
-1. In the [Prisma ORM 7 to 8 guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/postgresql), after you replace the Prisma 7 CLI (step 1) and before the guide's `contract emit` (step 2.2), delete the `@@index` line from the Prisma 7 schema. The index stays in the database. A Prisma 7 migration, or `db update`, would now drop it, so run neither.
-2. Carry on with the guide until every database is signed and `migration plan` has written the baseline. `db verify` passes; only `db verify --strict` reports the index.
-3. Run `prisma contract print --output src/prisma/contract.prisma` and point `contract` at that file. Add the index to its model as an expression index, and run `contract emit`:
+Prisma 8's own schema has no syntax for an operator class in a field list yet, so `contract print` refuses the contract and names the index. You can keep the Prisma 7 schema as the contract source until it has. To move to Prisma 8's own schema now:
+
+1. Follow the [Prisma ORM 7 to 8 guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/postgresql) until every database is signed and `migration plan` has written the baseline.
+2. Delete the `@@index` line from the Prisma 7 schema, run `prisma contract print --output src/prisma/contract.prisma`, and point `contract` at that file. Do not run `contract emit`, `db update` or a Prisma 7 migration between the two.
+3. Add the index to its model as an expression index, and run `contract emit`:
 
    ```prisma
    @@index(expression: sql`"title" gin_trgm_ops`, type: "gin", name: "post_title_trgm")
    ```
 
-4. Run `migration plan --name title-index`. It plans one operation, the creation of the index.
-5. On each database, production included, compare the definitions, as under "Adopting an existing trigram index". Then rename the index to the name the plan shows, `ALTER INDEX "public"."Post_title_idx" RENAME TO "<name from the plan>"`, run `db migrate`, and run `db verify`. The migration finds the index in place and does not build it. If a deploy runs `db migrate`, rename the index before the deploy that applies this migration. Until then `db verify` still passes, because the Prisma 7 contract does not record the index. A new database gets the index from the migration.
+4. Run `migration plan --name title-index`. It plans two operations: it drops the old index and creates the new one.
+5. On each database, production included, compare the definitions, as under "Adopting an existing trigram index". Then rename the index to the name the plan shows, `ALTER INDEX "public"."Post_title_idx" RENAME TO "<name from the plan>"`, run `db migrate`, and run `db verify`. The migration finds both operations done and does not build the index. If a deploy runs `db migrate`, rename the index just before the deploy that applies this migration: until then `db verify` reports the old name as missing. Without the rename, the migration builds the index again and blocks writes to the table while it does.
 
 ## What this package does not cover
 
 - **Setting the thresholds.** Use `set_config` in a transaction, as above.
 - **`show_trgm`, `show_limit` and `set_limit`.** Use raw SQL.
-- **A per-column operator class on an ordinary index column**, and `contract infer` writing a trigram index with its operator class. Both are planned changes outside this package.
+- **Syntax for an operator class on a column of a field list**, in Prisma 8's own schema, and `contract infer` writing a trigram index with its operator class. Both are planned changes outside this package.
 - **The commuted operators with the searched text on the left** (`<%`, `<<%`, `<<->`, `<<<->`). The field-first operators above mean the same.
 
 ## Capabilities

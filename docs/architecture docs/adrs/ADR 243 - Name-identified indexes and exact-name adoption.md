@@ -96,6 +96,8 @@ The index content tuple is a stability commitment — changing it re-suffixes ev
   columns ?? [] /* authored order */, unique, type ?? '', sortedOptions ]
 ```
 
+A column with a direction, a nulls placement or an operator class is an object in `columns`, with the keys `name`, `direction`, `nulls`, `opclass` in that order and only those it states; a column with none is its name.
+
 `sortedOptions` is `[key, String(value)]` pairs sorted by key. Prefix, schema, and table are excluded, for ADR 234's reasons. The RLS tuple is unchanged. A table of literal content-to-hash pairs is pinned in the naming tests, so a change to the tuple encoding fails the suite rather than silently renaming every user's indexes.
 
 Default prefixes for unnamed authoring are ADR 009's existing default names, so an unnamed `@@index([a,b])` becomes `t_a_b_idx_<8hex>`. An expression index has no derivable default and must be named with `name:` or `map:`; an authoring diagnostic enforces it. A synthesized FK-backing index is the exception to authored-prefix rejection: its default prefix is derived during FK materialization (which also removes indexes that duplicate another, [ADR 161](<./ADR 161 - Explicit foreign key constraint and index configuration.md#a-foreign-key-names-its-backing-index>)) and truncated to the 54-byte wire-name budget before the content-hash suffix is appended. The emitted storage contract persists that truncated prefix and full physical name; authored index prefixes remain fail-loud when over budget.
@@ -106,10 +108,21 @@ The differ calls `expected.isEqualTo(actual)`, so the expected node's own proper
 
 | Node | Pairing id | Compared by `isEqualTo` | Never compared |
 | --- | --- | --- | --- |
-| Wire-named index | wire name | `unique`, `type`, `options` (loose), `columns` (ordered, when both sides carry them) | `expression`, `where` — the hash in the name covers them, and the live side is a non-comparable reprint |
+| Wire-named index | wire name | `unique`, `type`, `options` (loose), `columns` (ordered, when both sides carry them), a column's operator class (only when the expected column states one) | `expression`, `where` — the hash in the name covers them, and the live side is a non-comparable reprint |
 | Exact-named index | verbatim name | all of the above, **plus** `expression ?? ''` and `where ?? ''` byte-for-byte | — |
 | Wire-named policy | wire name | nothing: id equality is content equality, because the hash covers the full tuple | bodies |
 | Exact-named policy | verbatim name | `operation`, `permissive`, sorted `roles`, `using ?? ''`, `withCheck ?? ''` byte-for-byte | — |
+
+An operator class is compared in one direction (added December 24, 2026). PostgreSQL gives every index column a class, and a contract column may state one (`opclass`) or none:
+
+| Expected column | Actual column | Result |
+| --- | --- | --- |
+| states none | anything | equal |
+| states X | the database has X, or the other contract states X | equal |
+| states X | the database has Y, or the other contract states Y | different |
+| states X | the other contract states none | different |
+
+"States none" means unspecified, not the default, because contracts written before `opclass` existed, and those `contract infer` writes, leave the class out and must keep verifying. Introspection therefore keeps the live classes beside the columns (`SqlIndexIR.liveOpclasses`), where neither the content hash nor `contract infer` sees them. For an exact-named index, adding a class between two contracts is a change that cannot be planned, like any other change to it, even when the class is the default: without a database nothing knows the default. Removing one plans nothing, and the database keeps its class. A check that two indexes of one contract are the same index, used to remove duplicates, does not use this rule: there a stated and an unstated class differ in both directions.
 
 Wire-named nodes still compare structured attributes, so out-of-band structured drift such as `ALTER INDEX … SET (fillfactor=…)` surfaces as `not-equal`; only reprinted bodies are exempt. Exact-mode byte comparison is deliberately un-normalized: both sides are reprints in the supported flow, and normalizing would only mask real drift.
 

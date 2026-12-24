@@ -1,10 +1,11 @@
 import type { AuthoringWarning } from '@internal/framework-components/authoring';
+import type { IndexColumn } from '@internal/sql-schema-ir/naming';
 import { describe, expect, it } from 'vitest';
 import { deduplicateIndexes, type IndexCandidate } from '../src/index-deduplication';
 import { type AuthoredIndexInput, lowerAuthoredIndex } from '../src/index-naming';
 
 type AuthoredIndex = (
-  | { readonly columns: readonly string[]; readonly expression?: never }
+  | { readonly columns: readonly IndexColumn[]; readonly expression?: never }
   | { readonly columns?: never; readonly expression: string }
 ) & {
   readonly where?: string;
@@ -116,6 +117,26 @@ describe('deduplicateIndexes', () => {
 
     expect(result.indexes).toEqual([btree]);
     expect(result.replacements).toEqual(new Map([[untyped, { kind: 'index', index: btree }]]));
+  });
+
+  it('keeps an index beside one on the same column with an operator class, whichever comes first', () => {
+    const plain = declared({ columns: ['title'] });
+    const classed = declared({ columns: [{ name: 'title', opclass: 'text_pattern_ops' }] });
+
+    for (const indexes of [
+      [plain, classed],
+      [classed, plain],
+    ]) {
+      expect(deduplicate({ indexes })).toMatchObject({ indexes, warnings: [] });
+    }
+  });
+
+  it('keeps an index with an operator class beside a primary key on its column', () => {
+    const classed = declared({ columns: [{ name: 'id', opclass: 'text_pattern_ops' }] });
+
+    expect(deduplicate({ indexes: [classed], primaryKey: { columns: ['id'] } }).indexes).toEqual([
+      classed,
+    ]);
   });
 
   it('keeps one of two identical expression indexes and warns when both are named', () => {

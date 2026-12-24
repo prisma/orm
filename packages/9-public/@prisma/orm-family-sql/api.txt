@@ -455,6 +455,7 @@
 (not exported) type ApplyNullable<T, F extends ScopeField> = F['nullable'] extends true ? T | null : T
 (not exported) type AsciiCharacter = "'" | ' ' | '!' | '"' | '#' | '$' | '%' | '&' | '(' | ')' | '*' | '+' | ',' | '-' | '.' | '/' | '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | ':' | ';' | '<' | '=' | '>' | '?' | '@' | 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I' | 'J' | 'K' | 'L' | 'M' | 'N' | 'O' | 'P' | 'Q' | 'R' | 'S' | 'T' | 'U' | 'V' | 'W' | 'X' | 'Y' | 'Z' | '[' | '\\' | ']' | '^' | '_' | '`' | 'a' | 'b' | 'c' | 'd' | 'e' | 'f' | 'g' | 'h' | 'i' | 'j' | 'k' | 'l' | 'm' | 'n' | 'o' | 'p' | 'q' | 'r' | 's' | 't' | 'u' | 'v' | 'w' | 'x' | 'y' | 'z' | '{' | '|' | '}' | '~'
 (not exported) type AtLeastOne<T> = keyof T extends never ? never : { [K in keyof T]-?: Required<Pick<T, K>> & Partial<Omit<T, K>>; }[keyof T]
+(not exported) type AtLeastOneOf<T> = { [K in keyof T]-?: T & { readonly [P in K]-?: T[P]; }; }[keyof T]
 (not exported) type AttributeContext<Fields extends Record<string, ScalarFieldBuilder>> = { readonly fields: FieldRefs<Fields>; readonly constraints: Pick<ConstraintsDsl, 'id' | 'unique'>; }
 (not exported) type AttributeIdFieldNames<Definition, ModelName extends ModelNames<Definition>> = AttributeStageIdFieldNames<ModelAttributes<Definition, ModelName>>
 (not exported) type AttributeIdLiteralName<AttributesSpec extends ModelAttributesSpec | undefined> = AttributesSpec extends { readonly id?: { readonly name?: infer Name; }; } ? StaticLiteralName<Name> : never
@@ -1237,7 +1238,11 @@
 ./contract-prisma7/provider: interface Prisma7ExtensionPack, readonly required property importPath: string
 ./contract-prisma7/provider: interface Prisma7ExtensionTypeMapping extends Prisma7TypeMapping
 ./contract-prisma7/provider: interface Prisma7ExtensionTypeMapping, readonly required property extension: string
+./contract-prisma7/provider: interface Prisma7OperatorClasses
+./contract-prisma7/provider: interface Prisma7OperatorClasses, readonly required property named: Readonly<Record<string, string>>
+./contract-prisma7/provider: interface Prisma7OperatorClasses, readonly required property raw: (sql: string) => Prisma7RawOperatorClass
 ./contract-prisma7/provider: interface Prisma7TargetBinding
+./contract-prisma7/provider: interface Prisma7TargetBinding, readonly optional property operatorClasses?: Prisma7OperatorClasses
 ./contract-prisma7/provider: interface Prisma7TargetBinding, readonly optional property orderedIndexTypes?: readonly string[]
 ./contract-prisma7/provider: interface Prisma7TargetBinding, readonly required property createNamespace: (input: SqlNamespaceInput) => SqlNamespaceBase
 ./contract-prisma7/provider: interface Prisma7TargetBinding, readonly required property defaultConstraintNames: { readonly primaryKey: (tableName: string) => string; readonly foreignKey: (tableName: string, columns: readonly string[]) => string; }
@@ -1259,6 +1264,7 @@
 ./contract-prisma7/provider: interface Prisma7TypeMapping, readonly required property args: readonly unknown[]
 ./contract-prisma7/provider: interface Prisma7TypeMapping, readonly required property constructorPath: readonly string[]
 ./contract-prisma7/provider: type Prisma7LiteralDefaultForm = /** A string holding JSON text, parsed. */ { readonly kind: 'json'; } | { readonly kind: 'tag'; readonly tag: string; readonly body: (text: string) => string | undefined; readonly finerThanColumn?: (text: string) => Prisma7FinerThanColumn | undefined; }
+./contract-prisma7/provider: type Prisma7RawOperatorClass = /** An operator class, by its name in the database's catalog. */ { readonly kind: 'class'; readonly name: string; } | { readonly kind: 'notAClass'; } | { readonly kind: 'parameterized'; } | { readonly kind: 'schemaQualified'; readonly unqualified: string; }
 ./contract-psl/map-names: function pslFieldMapName(fieldName: string, columnName: string): string | undefined
 ./contract-psl/map-names: function pslModelMapName(modelName: string, tableName: string): string | undefined
 ./contract-psl/provider: function prismaContract(schemaPath: string, options: PrismaContractOptions): ContractConfig
@@ -1590,8 +1596,9 @@
 ./contract/generated-id-column-aliases: const generatedIdColumnAliases: { readonly UuidString: { readonly kind: "typeAlias"; readonly documentation: "Fixed-length text of 36 characters, the column a UUID is stored in as text."; readonly output: { readonly type: { readonly codecId: "sql/char@1"; readonly typeParams: { readonly length: 36; }; }; }; }; readonly Ulid: { readonly kind: "typeAlias"; readonly documentation: "Fixed-length text of 26 characters, the column a ULID is stored in."; readonly output: { readonly type: { readonly codecId: "sql/char@1"; readonly typeParams: { readonly length: 26; }; }; }; }; readonly Nanoid: { readonly kind: "typeAlias"; readonly documentation: "Fixed-length text of 21 characters, the column a nanoid of the default size is stored in."; readonly output: { readonly type: { readonly codecId: "sql/char@1"; readonly typeParams: { readonly length: 21; }; }; }; }; readonly Cuid2: { readonly kind: "typeAlias"; readonly documentation: "Fixed-length text of 24 characters, the column a CUID2 is stored in."; readonly output: { readonly type: { readonly codecId: "sql/char@1"; readonly typeParams: { readonly length: 24; }; }; }; }; readonly Ksuid: { readonly kind: "typeAlias"; readonly documentation: "Fixed-length text of 27 characters, the column a KSUID is stored in."; readonly output: { readonly type: { readonly codecId: "sql/char@1"; readonly typeParams: { readonly length: 27; }; }; }; }; }
 ./contract/index-naming: function exactNameBodyWarning(subject: 'check' | 'index' | 'policy', exactName: string): AuthoringWarning
 ./contract/index-naming: function indexColumnName(column: IndexColumn): string
+./contract/index-naming: function indexColumnWith(name: string, options: { readonly [K in keyof IndexColumnOptions]: IndexColumnOptions[K] | undefined; }): IndexColumn
 ./contract/index-naming: type AuthoredIndexMethod = { readonly type: string; readonly options: Record<string, unknown> | undefined; } | { readonly type: undefined; readonly options: undefined; }
-./contract/index-naming: type IndexColumn = string | { readonly name: string; readonly direction: 'asc' | 'desc'; readonly nulls?: 'first' | 'last'; } | { readonly name: string; readonly direction?: 'asc' | 'desc'; readonly nulls: 'first' | 'last'; }
+./contract/index-naming: type IndexColumn = ({ readonly name: string; } & AtLeastOneOf<IndexColumnOptions>) | string
 ./contract/index-types: function accessMethodOf(entry: IndexTypeEntry): string
 ./contract/index-types: function defineIndexTypes(): IndexTypeBuilder<Record<never, never>>
 ./contract/index-types: interface IndexTypeBuilder, required method add<TLit extends string, TOpts>(typeLiteral: TLit, entry: IndexTypeDeclaration<TOpts>): IndexTypeBuilder<TMap & Record<TLit, { readonly options: TOpts; }>>
@@ -1966,6 +1973,7 @@
 ./contract: function escapePslString(value: string): string
 ./contract: function exactNameBodyWarning(subject: 'check' | 'index' | 'policy', exactName: string): AuthoringWarning
 ./contract: function indexColumnName(column: IndexColumn): string
+./contract: function indexColumnWith(name: string, options: { readonly [K in keyof IndexColumnOptions]: IndexColumnOptions[K] | undefined; }): IndexColumn
 ./contract: function indexInputFromSerialized(flat: SerializedIndex): IndexInput
 ./contract: function isJsonType(value: unknown): value is JsonType
 ./contract: function isMaterializedSqlNamespace(x: unknown): x is SqlNamespaceBase
@@ -2178,7 +2186,7 @@
 ./contract: type ForeignKeyOptions = { readonly name?: string; readonly onDelete?: ReferentialAction; readonly onUpdate?: ReferentialAction; readonly index?: ForeignKeyIndex; }
 ./contract: type HasCapabilities<Capabilities, Required extends string> = string extends CapabilityKeysIn<Capabilities> ? false : [Required] extends [CapabilityKeysIn<Capabilities>] ? true : false
 ./contract: type HasExecutionCreateDefault<C, NsId extends string, TableName extends string, ColumnName extends string> = string extends TableName ? false : [ExecutionCreateDefaultsByTable<C> extends { readonly [Name in TableName]: infer Entry; } ? Extract<Entry, { readonly ref: { readonly field: ColumnName; } & ([NsId] extends [never] ? unknown : { readonly namespace: NsId; }); }> : never] extends [never] ? false : true
-./contract: type IndexColumn = string | { readonly name: string; readonly direction: 'asc' | 'desc'; readonly nulls?: 'first' | 'last'; } | { readonly name: string; readonly direction?: 'asc' | 'desc'; readonly nulls: 'first' | 'last'; }
+./contract: type IndexColumn = ({ readonly name: string; } & AtLeastOneOf<IndexColumnOptions>) | string
 ./contract: type IndexInput = IndexElements & { readonly naming: SqlObjectNaming; readonly where: string | undefined; readonly unique: boolean; readonly type: string | undefined; readonly options: Record<string, unknown> | undefined; }
 ./contract: type IndexTypeMap = { readonly [K in string]: { readonly options: unknown; }; }
 ./contract: type IsOptionalCreateColumn<C, Column, NsId extends string, TableName extends string, ColumnName extends string> = [Column] extends [{ readonly nullable: false; }] ? [Column] extends [{ readonly default: unknown; }] ? true : HasExecutionCreateDefault<C, NsId, TableName, ColumnName> : true
@@ -5191,18 +5199,26 @@
 ./runtime: type VerifyContractSignatureOption = 'onFirstUse' | false
 ./schema-ir/naming: const CHECK_KINDS: readonly CheckKind[]
 ./schema-ir/naming: function assertWireNamePrefixLength(prefix: string, subject: string): void
+./schema-ir/naming: function canonicalIndexColumn(column: IndexColumn): IndexColumn
 ./schema-ir/naming: function composeCheckWirePrefix(tableName: string, columnName: string, kind: CheckKind): string
 ./schema-ir/naming: function computeCheckContentHash(expression: string): string
 ./schema-ir/naming: function computeIndexContentHash(parts: IndexContentHashParts): string
 ./schema-ir/naming: function formatWireName(prefix: string, hash: string): string
 ./schema-ir/naming: function indexColumnName(column: IndexColumn): string
+./schema-ir/naming: function indexColumnOpclass(column: IndexColumn): string | undefined
+./schema-ir/naming: function indexColumnWith(name: string, options: { readonly [K in keyof IndexColumnOptions]: IndexColumnOptions[K] | undefined; }): IndexColumn
 ./schema-ir/naming: function isIndexColumn(value: unknown): value is IndexColumn
+./schema-ir/naming: function isOrderedIndexColumn(column: IndexColumn): boolean
 ./schema-ir/naming: function nameOf(naming: SqlObjectNaming): string
 ./schema-ir/naming: function namingOf(name: string, prefix: string | undefined): SqlObjectNaming
 ./schema-ir/naming: function namingOfLiveName(name: string): SqlObjectNaming
 ./schema-ir/naming: function normalizeSqlBody(sql: string): string
 ./schema-ir/naming: function parseNaming(name: string, prefix: string | undefined): SqlObjectNaming
 ./schema-ir/naming: function parseWireName(name: string): WireName | undefined
+./schema-ir/naming: interface IndexColumnOptions
+./schema-ir/naming: interface IndexColumnOptions, readonly optional property direction?: 'asc' | 'desc'
+./schema-ir/naming: interface IndexColumnOptions, readonly optional property nulls?: 'first' | 'last'
+./schema-ir/naming: interface IndexColumnOptions, readonly optional property opclass?: string
 ./schema-ir/naming: interface IndexContentHashParts
 ./schema-ir/naming: interface IndexContentHashParts, readonly optional property columns?: readonly IndexColumn[]
 ./schema-ir/naming: interface IndexContentHashParts, readonly optional property expression?: string
@@ -5214,7 +5230,7 @@
 ./schema-ir/naming: interface WireName, readonly required property hash: string
 ./schema-ir/naming: interface WireName, readonly required property prefix: string
 ./schema-ir/naming: type CheckKind = 'elementNotNull' | 'membership' | 'shape' | 'variantRequired'
-./schema-ir/naming: type IndexColumn = string | { readonly name: string; readonly direction: 'asc' | 'desc'; readonly nulls?: 'first' | 'last'; } | { readonly name: string; readonly direction?: 'asc' | 'desc'; readonly nulls: 'first' | 'last'; }
+./schema-ir/naming: type IndexColumn = ({ readonly name: string; } & AtLeastOneOf<IndexColumnOptions>) | string
 ./schema-ir/naming: type SqlObjectNaming = ({ readonly kind: 'wire'; } & WireName) | { readonly kind: 'exact'; readonly name: string; }
 ./schema-ir/types: abstract class SqlSchemaIRNode extends IRNodeBase
 ./schema-ir/types: class PrimaryKey extends SqlSchemaIRNode implements DiffableNode
@@ -5306,6 +5322,7 @@
 ./schema-ir/types: class SqlIndexIR, readonly optional property columns?: readonly IndexColumn[]
 ./schema-ir/types: class SqlIndexIR, readonly optional property dependsOn?: readonly SchemaNodeRef[]
 ./schema-ir/types: class SqlIndexIR, readonly optional property expression?: string
+./schema-ir/types: class SqlIndexIR, readonly optional property liveOpclasses?: readonly (string | undefined)[]
 ./schema-ir/types: class SqlIndexIR, readonly optional property options?: Record<string, unknown>
 ./schema-ir/types: class SqlIndexIR, readonly optional property prefix?: string
 ./schema-ir/types: class SqlIndexIR, readonly optional property type?: string
@@ -5316,7 +5333,8 @@
 ./schema-ir/types: class SqlIndexIR, readonly required property partial: boolean
 ./schema-ir/types: class SqlIndexIR, readonly required property unique: boolean
 ./schema-ir/types: class SqlIndexIR, required method children(): readonly DiffableNode[]
-./schema-ir/types: class SqlIndexIR, required method contentEquals(other: SqlIndexIR, strictness: { readonly columnPresence: 'matching' | 'when-both-defined'; readonly bodies: 'ignored' | 'verbatim'; }): boolean
+./schema-ir/types: class SqlIndexIR, required method contentEquals(other: SqlIndexIR, strictness: { readonly columnPresence: 'matching' | 'when-both-defined'; readonly bodies: 'ignored' | 'verbatim'; readonly opclasses?: 'matching' | 'when-stated'; }): boolean
+./schema-ir/types: class SqlIndexIR, required method explainMismatch(actual: DiffableNode | undefined): NodeMismatchExplanation | undefined
 ./schema-ir/types: class SqlIndexIR, required method isEqualTo(other: DiffableNode): boolean
 ./schema-ir/types: class SqlIndexIR, static required method from(value: SqlIndexIR | SqlIndexIRInput): SqlIndexIR
 ./schema-ir/types: class SqlIndexIR, static required method is(node: SqlSchemaIRNode): node is SqlIndexIR
@@ -5439,5 +5457,5 @@
 ./schema-ir/types: type SqlColumnType = Pick<SqlColumnIR, 'catalogText' | 'many' | 'reportedType' | 'storedType' | 'storedTypeParams'>
 ./schema-ir/types: type SqlDefaultValue = DataTypeValue | readonly (DataTypeValue | null)[]
 ./schema-ir/types: type SqlExpressionLiteralFor = (text: string) => string | undefined
-./schema-ir/types: type SqlIndexIRInput = SqlIndexElements & { readonly naming: SqlObjectNaming; readonly where: string | undefined; readonly unique: boolean; readonly type: string | undefined; readonly options: Record<string, unknown> | undefined; readonly annotations: SqlAnnotations | undefined; readonly dependsOn: readonly SchemaNodeRef[] | undefined; readonly partial: boolean; }
+./schema-ir/types: type SqlIndexIRInput = SqlIndexElements & { readonly naming: SqlObjectNaming; readonly where: string | undefined; readonly unique: boolean; readonly type: string | undefined; readonly options: Record<string, unknown> | undefined; readonly annotations: SqlAnnotations | undefined; readonly dependsOn: readonly SchemaNodeRef[] | undefined; readonly partial: boolean; readonly liveOpclasses?: readonly (string | undefined)[] | undefined; }
 ./schema-ir/types: type SqlReferentialAction = 'cascade' | 'noAction' | 'restrict' | 'setDefault' | 'setNull'

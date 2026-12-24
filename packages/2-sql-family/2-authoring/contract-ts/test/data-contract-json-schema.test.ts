@@ -177,6 +177,14 @@ describe('data contract JSON schema', () => {
       columns: [{ name: 'score', nulls: 'first' }],
       valid: true,
     },
+    {
+      kind: 'columns with an operator class, alone and ordered',
+      columns: [
+        { name: 'id', opclass: 'text_pattern_ops' },
+        { name: 'score', direction: 'desc', opclass: 'text_pattern_ops' },
+      ],
+      valid: true,
+    },
     { kind: 'an object column with only a name', columns: [{ name: 'score' }], valid: false },
     {
       kind: 'an object column with an unknown key',

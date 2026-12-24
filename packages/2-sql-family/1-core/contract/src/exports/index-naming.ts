@@ -1,4 +1,4 @@
-export { type IndexColumn, indexColumnName } from '@internal/sql-schema-ir/naming';
+export { type IndexColumn, indexColumnName, indexColumnWith } from '@internal/sql-schema-ir/naming';
 export {
   type AuthoredIndexMethod,
   exactNameBodyWarning,

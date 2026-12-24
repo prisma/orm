@@ -5,6 +5,7 @@ import {
   RelationalSchemaNodeKind,
   SqlCheckConstraintIR,
   SqlForeignKeyIR,
+  SqlIndexIR,
 } from '@internal/sql-schema-ir/types';
 import { describe, expect, it } from 'vitest';
 import {
@@ -120,6 +121,43 @@ describe('renameTableInPostgresSchema', () => {
       indexes: [`userProfile_handle_idx_${HANDLE_HASH}`],
       checks: [`userProfile_nickname_check_${NICKNAME_HASH}`],
     });
+  });
+
+  it('keeps the operator class each live index column has', () => {
+    const before = startSchema();
+    const live = tableIn(before, 'userProfile');
+    const index = new SqlIndexIR({
+      naming: { kind: 'exact', name: 'profile_handle' },
+      columns: ['handle'],
+      where: undefined,
+      unique: false,
+      partial: false,
+      type: undefined,
+      options: undefined,
+      annotations: undefined,
+      dependsOn: undefined,
+      liveOpclasses: ['text_pattern_ops'],
+    });
+    const namespace = before.namespaces['public'];
+    if (namespace === undefined) throw new Error('public missing');
+    const withLiveIndex = new PostgresDatabaseSchemaNode({
+      namespaces: {
+        public: new PostgresNamespaceSchemaNode({
+          schemaName: 'public',
+          tables: {
+            ...namespace.tables,
+            userProfile: new PostgresTableSchemaNode({ ...live, indexes: [index] }),
+          },
+        }),
+      },
+      roles: before.roles,
+      extensions: before.extensions,
+      existingSchemas: before.existingSchemas,
+      serverVersionNumber: before.serverVersionNumber,
+    });
+
+    const after = renameTableInPostgresSchema(withLiveIndex, RENAME);
+    expect(tableIn(after, 'UserProfile').indexes[0]?.liveOpclasses).toEqual(['text_pattern_ops']);
   });
 
   it('moves the dependencies of the objects on the table to its new name', () => {

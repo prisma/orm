@@ -8,7 +8,7 @@ model Post {
   body  String
 
   @@index([body(length: 10)])
-  @@index([title(ops: raw("text_pattern_ops"))])
+  @@unique([title(ops: raw("text_pattern_ops"))])
   @@index([title(collate: "C")])
   @@index([title], ops: raw("text_pattern_ops"))
   @@index([body], type: constructor)
@@ -19,6 +19,10 @@ model Post {
   @@index([title(sort: Desc)], type: Hash)
   @@index([title(sort: Desc), body], type: Gin)
   @@index([body(sort: Asc)], type: Brin)
+  @@index([title(ops: raw("pg_catalog.text_pattern_ops"))])
+  @@index([title(ops: raw("gist_trgm_ops(siglen=32)"))], type: Gist)
+  @@index([title(ops: TextPatternOps)])
+  @@index([title(ops: raw(text_pattern_ops))])
 }
 
 model Hashed {

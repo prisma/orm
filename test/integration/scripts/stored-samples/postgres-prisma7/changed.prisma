@@ -1,0 +1,12 @@
+datasource db {
+  provider = "postgresql"
+}
+
+model Doc {
+  id    String @id @default(uuid()) @db.Uuid
+  title String
+  tags  Json   @default("[]")
+
+  @@index([tags(ops: JsonbPathOps)], type: Gin)
+  @@index([title(ops: raw("text_pattern_ops"), sort: Desc)])
+}

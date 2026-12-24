@@ -25,6 +25,38 @@ describe('parts of the contract no model carries', () => {
     ).toThrow(refusal({ namespaceId: 'public', table: 'audit_log' }));
   });
 
+  it('refuses every index with an operator class at once, naming each', () => {
+    expect(
+      printingWidget({
+        table: {
+          indexes: [
+            { name: 'widget_plain', unique: false, columns: ['id'] },
+            { name: 'widget_id', unique: false, columns: [{ name: 'id', opclass: 'int4_ops' }] },
+            {
+              name: 'widget_brin',
+              unique: false,
+              columns: [{ name: 'id', opclass: 'int4_bloom_ops' }],
+              type: 'brin',
+            },
+          ],
+        },
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PRINT_UNSUPPORTED',
+        message:
+          'contract print: 2 indexes give a column an operator class, which cannot be written in Prisma 8 PSL yet: "widget_id" on "public"."Widget", "widget_brin" on "public"."Widget".',
+        fix: expect.stringContaining('Keep the Prisma 7 schema as the contract source for now.'),
+        meta: {
+          indexes: [
+            { namespaceId: 'public', table: 'Widget', index: 'widget_id' },
+            { namespaceId: 'public', table: 'Widget', index: 'widget_brin' },
+          ],
+        },
+      }),
+    );
+  });
+
   it('refuses a value set no enum derives', () => {
     expect(
       printingWidget({ entries: { valueSet: { Stray: { kind: 'valueSet', values: ['a'] } } } }),

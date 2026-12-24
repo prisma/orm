@@ -18,6 +18,7 @@ import { postgresTargetDescriptorMeta } from './descriptor-meta';
 import { postgresIndexTypes } from './index-types';
 import { postgresCreateNamespace } from './postgres-schema';
 import { postgresYearText } from './postgres-year-text';
+import { prisma7PostgresOperatorClasses } from './prisma7-operator-classes';
 import { prisma7TemporalStored, prisma7TemporalTagBody } from './prisma7-temporal-defaults';
 import { prisma7PostgresTypeMap } from './prisma7-type-map';
 import { junctionRelationFieldNames } from './psl-infer/junction-relation-field-names';
@@ -128,6 +129,7 @@ export const prisma7PostgresBinding = {
     Brin: 'brin',
   },
   orderedIndexTypes,
+  operatorClasses: prisma7PostgresOperatorClasses,
   /** `NAMEDATALEN - 1`. */
   identifierMaxBytes: 63,
   defaultConstraintNames: { primaryKey: defaultPrimaryKeyName, foreignKey: defaultForeignKeyName },

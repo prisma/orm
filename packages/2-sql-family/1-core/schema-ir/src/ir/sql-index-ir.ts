@@ -1,10 +1,15 @@
-import type { DiffableNode, SchemaNodeRef } from '@internal/framework-components/control';
+import type {
+  DiffableNode,
+  NodeMismatchExplanation,
+  SchemaNodeRef,
+} from '@internal/framework-components/control';
 import { freezeNode } from '@internal/framework-components/ir';
 import { blindCast } from '@internal/utils/casts';
 import { InvariantError } from '@internal/utils/invariant-error';
 import {
   type IndexColumn,
   indexColumnName,
+  indexColumnOpclass,
   isIndexColumn,
   nameOf,
   normalizeIndexOptionValue,
@@ -62,6 +67,10 @@ export type SqlIndexIRInput = SqlIndexElements & {
    * compared by `isEqualTo` and never serialized.
    */
   readonly partial: boolean;
+  /**
+   * The operator class of each column as introspection read it, by position: every key column of a live index has one, the default included. A stated class is compared with it; `contract infer` and the content hash never see it, so it is not on `columns`. Absent on an index a contract states, on an expression index and on a target without operator classes.
+   */
+  readonly liveOpclasses?: readonly (string | undefined)[] | undefined;
 };
 
 /**
@@ -109,6 +118,8 @@ export class SqlIndexIR extends SqlSchemaIRNode implements DiffableNode {
   declare readonly dependsOn?: readonly SchemaNodeRef[];
   /** See {@link SqlIndexIRInput.partial}. Non-enumerable so it stays out of JSON and structural equality, matching `dependsOn`. */
   declare readonly partial: boolean;
+  /** See {@link SqlIndexIRInput.liveOpclasses}. Non-enumerable so it stays out of JSON and structural equality, matching `partial`. */
+  declare readonly liveOpclasses?: readonly (string | undefined)[];
 
   constructor(input: SqlIndexIRInput) {
     super();
@@ -120,7 +131,7 @@ export class SqlIndexIR extends SqlSchemaIRNode implements DiffableNode {
     }
     if (input.columns !== undefined && !input.columns.every(isIndexColumn)) {
       throw new InvariantError(
-        `SqlIndexIR "${name}": an object column must carry a direction or nulls and only name, direction and nulls keys.`,
+        `SqlIndexIR "${name}": an object column must carry a direction, nulls or a non-empty opclass, and only name, direction, nulls and opclass keys.`,
       );
     }
     this.name = name;
@@ -135,6 +146,7 @@ export class SqlIndexIR extends SqlSchemaIRNode implements DiffableNode {
     if (input.annotations !== undefined) this.annotations = input.annotations;
     defineNonEnumerable(this, 'dependsOn', input.dependsOn);
     defineNonEnumerable(this, 'partial', input.partial);
+    defineNonEnumerable(this, 'liveOpclasses', input.liveOpclasses);
     freezeNode(this);
   }
 
@@ -173,6 +185,25 @@ export class SqlIndexIR extends SqlSchemaIRNode implements DiffableNode {
     });
   }
 
+  /** Why `actual` is not this index, when a column's operator class is what differs: both classes by name. */
+  explainMismatch(actual: DiffableNode | undefined): NodeMismatchExplanation | undefined {
+    if (actual === undefined) return undefined;
+    const node = blindCast<
+      SqlSchemaIRNode,
+      'every diff-tree node the differ pairs is a SqlSchemaIRNode'
+    >(actual);
+    assertNode(node, 'SqlIndexIR', SqlIndexIR.is);
+    const position = (this.columns ?? []).findIndex(
+      (column, i) => node.columns?.[i] !== undefined && !opclassAccepts(column, node, i),
+    );
+    const column = this.columns?.[position];
+    if (column === undefined) return undefined;
+    return {
+      text: `Column "${indexColumnName(column)}" of the index has the operator class "${indexColumnOpclass(column)}" in the contract, but ${describeOpclass(node, position)}.`,
+      cause: 'differs',
+    };
+  }
+
   /**
    * The single index content-equality relation — every comparer (the differ
    * via {@link isEqualTo}, the planner's rename content-pairing) calls this
@@ -191,6 +222,12 @@ export class SqlIndexIR extends SqlSchemaIRNode implements DiffableNode {
    *   supported flow); `bodies: 'ignored'` skips them (wire identity —
    *   the wire-name hash commits to the content).
    *
+   * - `opclasses: 'when-stated'` (the default) compares a column's operator
+   *   class only when the receiver states one: with the class the other side
+   *   states, else with the one introspection read. An unstated class accepts
+   *   any. `opclasses: 'matching'` requires both sides to state the same class
+   *   or none, which makes the relation symmetric.
+   *
    * `unique` compares strictly; `type` and option VALUES compare through
    * the named normalization seams below.
    */
@@ -199,12 +236,18 @@ export class SqlIndexIR extends SqlSchemaIRNode implements DiffableNode {
     strictness: {
       readonly columnPresence: 'when-both-defined' | 'matching';
       readonly bodies: 'verbatim' | 'ignored';
+      readonly opclasses?: 'when-stated' | 'matching';
     },
   ): boolean {
     const columnsEqual =
       this.columns === undefined || other.columns === undefined
         ? strictness.columnPresence !== 'matching' || this.columns === other.columns
-        : indexColumnsEqual(this.columns, other.columns);
+        : indexColumnsEqual(this.columns, other.columns) &&
+          this.columns.every((column, i) =>
+            strictness.opclasses === 'matching'
+              ? indexColumnOpclass(column) === indexColumnOpclass(other.columns?.[i] ?? '')
+              : opclassAccepts(column, other, i),
+          );
     const structurallyEqual =
       this.unique === other.unique &&
       normalizeIndexType(this.type) === normalizeIndexType(other.type) &&
@@ -217,6 +260,23 @@ export class SqlIndexIR extends SqlSchemaIRNode implements DiffableNode {
       (this.where ?? '') === (other.where ?? '')
     );
   }
+}
+
+function opclassAccepts(column: IndexColumn, other: SqlIndexIR, position: number): boolean {
+  const stated = indexColumnOpclass(column);
+  return stated === undefined || stated === opclassAt(other, position);
+}
+
+function opclassAt(index: SqlIndexIR, position: number): string | undefined {
+  return indexColumnOpclass(index.columns?.[position] ?? '') ?? index.liveOpclasses?.[position];
+}
+
+function describeOpclass(index: SqlIndexIR, position: number): string {
+  const opclass = opclassAt(index, position);
+  if (index.liveOpclasses !== undefined) return `"${opclass}" in the database`;
+  return opclass === undefined
+    ? 'the contract it is compared with states none'
+    : `"${opclass}" in the contract it is compared with`;
 }
 
 function indexColumnsEqual(a: readonly IndexColumn[], b: readonly IndexColumn[]): boolean {

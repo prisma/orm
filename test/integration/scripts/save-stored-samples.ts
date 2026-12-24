@@ -245,9 +245,12 @@ const savePostgres = (destination: Destination) =>
     });
   });
 
-const savePostgresDbUpdate = (destination: Destination) =>
+const savePostgresDbUpdate = (
+  destination: Destination,
+  name: 'postgres-db-update' | 'postgres-prisma7',
+) =>
   onPostgres((url) =>
-    saveUpdatedProject(startProject(destination, 'postgres-db-update', url), {
+    saveUpdatedProject(startProject(destination, name, url), {
       url,
       save: () => recordedByPostgres(url),
     }),
@@ -325,7 +328,8 @@ async function writeSamples(destination: Destination): Promise<void> {
   try {
     await allDone([
       savePostgres(destination),
-      savePostgresDbUpdate(destination),
+      savePostgresDbUpdate(destination, 'postgres-db-update'),
+      savePostgresDbUpdate(destination, 'postgres-prisma7'),
       saveMongo(destination),
     ]);
   } catch (error) {

@@ -27,6 +27,7 @@ import {
   type SqlStorage,
   StorageColumn,
 } from '@internal/sql-contract/types';
+import { indexColumnOpclass } from '@internal/sql-schema-ir/naming';
 import { ifDefined } from '@internal/utils/defined';
 import { PG_ENUM_CODEC_ID } from '../codec-ids';
 import { postgresError } from '../errors';
@@ -42,6 +43,8 @@ import {
 } from './contract-model-index';
 import type { DerivedCheck } from './model-attributes';
 
+const OPERATOR_CLASS_STEPS =
+  'https://github.com/prisma/orm/blob/main/packages/3-targets/postgres/9-facade/README.md#leave-prisma-7-with-an-operator-class-on-an-index';
 const KEEP_SOURCE = 'Keep authoring this contract in its current source.';
 
 function unsupported(message: string, why: string, fix: string, meta: Record<string, unknown>) {
@@ -583,6 +586,29 @@ export function refuseUnderivedChecks(
  * Refuses index options PSL cannot write: `options:` takes string values under identifier keys,
  * and requires a `type`.
  */
+/** Refuses the indexes with an operator class on a column, all at once: Prisma 8 PSL cannot declare one yet, so only a contract read from a Prisma 7 schema has them. */
+export function refuseOperatorClasses(contract: Contract<SqlStorage>): void {
+  const indexes = Object.entries(contract.storage.namespaces).flatMap(([namespaceId, namespace]) =>
+    Object.entries(namespace.entries.table ?? {}).flatMap(([table, { indexes }]) =>
+      indexes
+        .filter((index) =>
+          index.columns?.some((column) => indexColumnOpclass(column) !== undefined),
+        )
+        .map((index) => ({ namespaceId, table, index: index.name })),
+    ),
+  );
+  if (indexes.length === 0) return;
+  const names = indexes.map(
+    ({ namespaceId, table, index }) => `"${index}" on "${namespaceId}"."${table}"`,
+  );
+  throw unsupported(
+    `${indexes.length === 1 ? 'an index gives a column' : `${indexes.length} indexes give a column`} an operator class, which cannot be written in Prisma 8 PSL yet: ${names.join(', ')}.`,
+    'An `@@index` field list has no place for an operator class, and printing the index without it would describe a different index.',
+    `Keep the Prisma 7 schema as the contract source for now. To leave Prisma 7 today, declare each of these indexes as an expression index, as ${OPERATOR_CLASS_STEPS} describes.`,
+    { indexes },
+  );
+}
+
 export function refuseUnwritableIndexOptions(entry: ModelWithTable, index: Index): void {
   const meta = { namespaceId: entry.namespaceId, table: entry.tableName, index: index.name };
   if (index.options !== undefined && index.type === undefined) {
@@ -868,7 +894,6 @@ export function refuseUnwrittenNamespaces(input: {
   }
 }
 
-/** Refuses top-level `meta` entries: the PSL source reads back an empty `meta`. */
 /** Refuses a contract that registers database types in `storage.types`: only an extension's contract space does, and PSL has no syntax to declare one. */
 export function refuseRegisteredDatabaseTypes(contract: Contract<SqlStorage>): void {
   const types = Object.keys(contract.storage.types ?? {}).sort();
@@ -881,6 +906,7 @@ export function refuseRegisteredDatabaseTypes(contract: Contract<SqlStorage>): v
   );
 }
 
+/** Refuses top-level `meta` entries: the PSL source reads back an empty `meta`. */
 export function refuseContractMeta(contract: Contract<SqlStorage>): void {
   const keys = Object.keys(contract.meta);
   if (keys.length === 0) return;

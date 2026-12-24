@@ -159,6 +159,21 @@ describe('assertFullTextIndexes', () => {
     );
   });
 
+  it('refuses a column with an operator class, naming the column and the class', () => {
+    expect(() =>
+      assertFullTextIndexes(
+        tableWith({ columns: [{ name: 'title', opclass: 'gin_trgm_ops' }, 'body'] }),
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.INDEX_INVALID',
+        message: expect.stringContaining(
+          '"post_search" gives the column "title" the operator class "gin_trgm_ops"',
+        ),
+      }),
+    );
+  });
+
   describe('a foreign key', () => {
     const foreignKeyIndexedBy = (name: string) => ({
       source: { namespaceId: asNamespaceId('public'), tableName: 'post', columns: ['title'] },

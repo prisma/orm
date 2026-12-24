@@ -68,7 +68,7 @@ import {
   opaqueSql,
 } from '@internal/sql-relational-core/ast';
 import { col } from '@internal/sql-relational-core/contract-free';
-import { type IndexColumn, namingOf } from '@internal/sql-schema-ir/naming';
+import { canonicalIndexColumn, type IndexColumn, namingOf } from '@internal/sql-schema-ir/naming';
 import {
   type ImportRequirement,
   jsonToTsSource,
@@ -1640,15 +1640,6 @@ export class DropCheckConstraintCall extends PostgresOpFactoryCallNode {
 // ============================================================================
 // Indexes
 // ============================================================================
-
-function canonicalIndexColumn(column: IndexColumn): IndexColumn {
-  if (typeof column === 'string') return column;
-  return {
-    name: column.name,
-    ...(column.direction !== undefined && { direction: column.direction }),
-    ...(column.nulls !== undefined && { nulls: column.nulls }),
-  };
-}
 
 export class CreateIndexCall extends PostgresOpFactoryCallNode {
   readonly factoryName = 'createIndex' as const;

@@ -460,7 +460,7 @@ describe('sql-target-family-hook', () => {
     );
   });
 
-  it('writes only the ordering keys an index column states', () => {
+  it('writes only the options an index column states', () => {
     const ir = createContract({
       targetFamily: 'sql',
       target: 'test-db',
@@ -479,6 +479,7 @@ describe('sql-target-family-hook', () => {
                 columns: [
                   { name: 'email', nulls: 'first' },
                   { name: 'score', direction: 'desc' },
+                  { name: 'id', opclass: 'int4_ops' },
                 ],
                 name: 'idx_email_score',
                 unique: false,
@@ -492,7 +493,7 @@ describe('sql-target-family-hook', () => {
 
     const types = generateContractDts(ir, sqlEmission, [], testHashes, TYPES_MODULE);
     expect(types).toContain(
-      'readonly columns: readonly [{ readonly name: "email"; readonly nulls: "first" }, { readonly name: "score"; readonly direction: "desc" }]',
+      'readonly columns: readonly [{ readonly name: "email"; readonly nulls: "first" }, { readonly name: "score"; readonly direction: "desc" }, { readonly name: "id"; readonly opclass: "int4_ops" }]',
     );
   });
 

@@ -31,6 +31,17 @@ describe('CreateIndexCall DDL rendering', () => {
 
   it.each([
     ['a bare column', ['email'], '("email")'],
+    ['an operator class', [{ name: 'email', opclass: 'x_ops' }], '("email" "x_ops")'],
+    [
+      'an operator class whose name has a quote',
+      [{ name: 'email', opclass: 'my"Ops' }],
+      '("email" "my""Ops")',
+    ],
+    [
+      'an operator class before the ordering',
+      [{ name: 'email', direction: 'desc', nulls: 'last', opclass: 'x_ops' }],
+      '("email" "x_ops" DESC NULLS LAST)',
+    ],
     ['ASC', [{ name: 'email', direction: 'asc' }], '("email" ASC)'],
     ['DESC', [{ name: 'email', direction: 'desc' }], '("email" DESC)'],
     ['NULLS FIRST', [{ name: 'email', nulls: 'first' }], '("email" NULLS FIRST)'],

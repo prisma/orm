@@ -72,6 +72,13 @@ describe('a derived backing index beside a declared index with ordering', () => 
     expect(result.foreignKeys[0]?.index).toEqual({ name: nameOf(desc.index.naming) });
   });
 
+  it('is dropped for a declared index with an operator class on exactly the foreign key columns', () => {
+    const classed = declared([{ name: 'author_id', opclass: 'text_pattern_ops' }]);
+    const result = materialize([foreignKey(['author_id'], true)], [classed]);
+    expect(result.indexes).toEqual([classed.index]);
+    expect(result.foreignKeys[0]?.index).toEqual({ name: nameOf(classed.index.naming) });
+  });
+
   it('is dropped for a multi-column foreign key whose declared index orders one column', () => {
     const desc = declared(['author_id', { name: 'editor_id', nulls: 'first' }]);
     const result = materialize([foreignKey(['author_id', 'editor_id'], true)], [desc]);

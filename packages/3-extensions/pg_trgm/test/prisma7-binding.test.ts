@@ -70,14 +70,21 @@ describe('a Prisma 7 schema that lists pg_trgm', () => {
     });
   });
 
-  it('refuses an index with an operator class', async () => {
+  it('reads the operator class of an index', async () => {
     const loaded = await load('operator-class-index');
+    if (!loaded.ok) expect.unreachable(JSON.stringify(loaded.failure, null, 2));
+    const json = JSON.parse(
+      JSON.stringify(serializer.serializeContract(loaded.value as SqlContract)),
+    );
 
-    expect(loaded.ok ? [] : loaded.failure.diagnostics).toEqual([
-      expect.objectContaining({
-        code: 'PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED',
-        message: expect.stringContaining('@index argument "ops" on field "title" is not supported'),
-      }),
+    expect(json.storage.namespaces.public.entries.table.Post.indexes).toEqual([
+      {
+        name: 'Post_title_idx',
+        unique: false,
+        columns: [{ name: 'title', opclass: 'gin_trgm_ops' }],
+        type: 'gin',
+        options: {},
+      },
     ]);
   });
 });

@@ -812,6 +812,10 @@
                                         },
                                         "nulls": {
                                           "enum": ["first", "last"]
+                                        },
+                                        "opclass": {
+                                          "type": "string",
+                                          "minLength": 1
                                         }
                                       },
                                       "required": ["direction", "name"],
@@ -828,9 +832,33 @@
                                         },
                                         "direction": {
                                           "enum": ["asc", "desc"]
+                                        },
+                                        "opclass": {
+                                          "type": "string",
+                                          "minLength": 1
                                         }
                                       },
                                       "required": ["name", "nulls"],
+                                      "additionalProperties": false
+                                    },
+                                    {
+                                      "type": "object",
+                                      "properties": {
+                                        "name": {
+                                          "type": "string"
+                                        },
+                                        "opclass": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        },
+                                        "direction": {
+                                          "enum": ["asc", "desc"]
+                                        },
+                                        "nulls": {
+                                          "enum": ["first", "last"]
+                                        }
+                                      },
+                                      "required": ["name", "opclass"],
                                       "additionalProperties": false
                                     }
                                   ]

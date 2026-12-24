@@ -174,6 +174,7 @@ function withIndex(
     where: index.where,
     unique: index.unique,
     partial: index.partial,
+    liveOpclasses: index.liveOpclasses,
     type: index.type,
     options: index.options,
     annotations: index.annotations,
