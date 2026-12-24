@@ -2074,7 +2074,7 @@ model Item {
       const result = interpret(`
         model Events {
           id    ObjectId @id @map("_id")
-          total BigInt
+          total Double
           @@index([total], filter: "${filter}")
         }
       `);
@@ -2087,7 +2087,7 @@ model Item {
       const ir = interpretOk(`
         model Events {
           id    ObjectId @id @map("_id")
-          total Float
+          total Double
           @@index([total], filter: "{\\"total\\": {\\"$gt\\": 0.10}}")
         }
       `);
