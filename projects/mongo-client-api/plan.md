@@ -7,12 +7,12 @@ Merge policy: nothing merges before the product manager and the MongoDB GA coord
 | Order | Slice | Outcome | Spec | Documents it updates | State |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Upsert | `upsert` inserts what `create` says | 1 | MongoDB Family, skill, upgrade instructions | In progress |
-| 2 | Names | `db.orm` by model name, `db.mql` builds, `db.query` and `db.execute` run; TML-4377 | 8 | ADRs 174, 175, 201, 238, 318, 330 and 351, Data Contract, MongoDB Family, `Mongo Pipeline Builder.md`, glossary, error reference, user promise, skill, READMEs, the scaffold's `init-quick-reference.md`, every example | Next |
+| 2 | Names | `db.orm` by model name, `db.mql` builds, `db.query` and `db.execute` run; a count is the documents that matched; TML-4377 | 7, 8 | ADRs 174, 175, 201, 238, 318, 330 and 351, Data Contract, MongoDB Family, Runtime & Middleware Framework, `Mongo Pipeline Builder.md`, glossary, error reference, user promise, skill, READMEs, the scaffold's `init-quick-reference.md`, every example | Next |
 | 3 | Type trial | We know what the class types of ADR 265 cost on MongoDB. Thrown away | 5 | This plan | Not started |
 | 4 | Client | `runtime()` is direct and cannot be closed by its caller; one URL option; the client type's new name | 2, 3, 4 | MongoDB Family, Runtime & Middleware Framework, ADR 219, ADR 318, user promise, README | Not started |
 | 5 | Collection type | The class, its type state and row, writes that need a filter, and `/orm` becomes `/orm-client` | 5 | ADR 175, ADR 265, MongoDB Family, glossary | Not started |
 | 6 | Custom classes | The `collections` option | 5 | README, skill | Not started |
-| 7 | Value types | Embedded documents and unions are typed in `where`; updates and variant creates take input types | 6, 7 | Skill, user promise | Not started |
+| 7 | Value types | Embedded documents and unions are typed in `where`; updates and variant creates take input types | 6 | Skill, user promise | Not started |
 
 One slice is built at a time, because the machine is shared. The next starts while the previous one is in review. Slices 5 to 7 follow each other because they change the same signatures. Slice 2 edits every call in the docs and examples, so it starts from the upsert branch once that is in review, and nothing else is built beside it.
 
@@ -22,7 +22,7 @@ One slice is built at a time, because the machine is shared. The next starts whi
 
 **Upsert** starts with tests that compare each operation with `updateFirst` on the same stored document. If the change to `compileFieldOperations` from the project that fixes wrong data lands first, merge `main` and run them again. They run once on MongoDB 8.0 as well, the oldest server we support.
 
-**Names** starts with failing tests for two models in one collection. The compiler has to find a collection's root model from the contract's types, so the slice measures type instantiations on `examples/mongo-demo` before and after. Fixtures are regenerated, never edited by hand.
+**Names** starts with failing tests for two models in one collection. It also changes the counts, because it gives the client `db.execute(plan)`, which should not change its meaning a release later. The compiler has to find a collection's root model from the contract's types, so the slice measures type instantiations on `examples/mongo-demo` before and after. Fixtures are regenerated, never edited by hand.
 
 It lands before slice 4, so until then the skill and the error for a prepared handle given `db` say `await db.runtime()`, and `db.query` connects as the ORM does today. Its manual QA takes a project emitted by 8.0.1-ea.0 through the upgrade: run on the old `contract.json`, emit, `migration plan` finds nothing to do, `db verify` passes.
 

@@ -13,6 +13,7 @@ A TypeScript developer who knows Prisma 8 on PostgreSQL, or an agent that has re
 | `class UserCollection extends Collection<…>` | works, and keeps its methods through a chain | not possible |
 | `db.orm.User`, for a model stored in `users` | the model | `undefined`; it is `db.orm.users` |
 | `db.query(plan)` | runs the plan | not a function; `db.query` builds plans |
+| `updateAndCount(…)` on a row that already has the new values | 1 | 0 |
 | `db.runtime()` | the runtime | a promise of one, which any caller can close |
 | `where({ homeAddress: 5 })`, where the field is an embedded document | does not compile | compiles |
 
@@ -111,10 +112,20 @@ Nothing moves into the framework. TML-2213 proposes a shared base class there; t
 
 The user promise calls querying type-safe, and narrowing any of these after GA would break code. Operators and callback filters belong to the project on typed filters.
 
-### 7. Differences that stay, written down
+### 7. A count is the documents that matched
 
-- **Counts.** `updateAndCount` returns the documents changed; PostgreSQL returns the rows matched. The MongoDB Family document records this as engine semantics, and TML-3169 says to document such differences. The method's documentation and the skill say it, with the consequence: writing the same values again returns 0.
-- **Update callbacks** return operations such as `inc` and `push` (ADR 180).
+```ts
+const count = await db.orm.User.where({ id }).updateAndCount({ status: 'active' });
+if (count === 0) throw new NotFound();
+```
+
+Today this throws for a user who exists and is already active, because MongoDB's client counts the documents it changed. PostgreSQL counts the rows that matched, our MySQL driver asks for the same, and Prisma 6 counted matched documents on MongoDB (read in its source). MongoDB reports both numbers, so how it works is no reason to differ, and the difference is silent.
+
+So `updateAndCount`, `db.execute(plan)`, `runtime.execute(plan)` and `execute` on a prepared handle count the documents that matched. An update with `upsert: true` that inserts a document counts it as one, as PostgreSQL counts an inserted row; the number is `matchedCount` plus `upsertedCount`. Deletes are unchanged. `db.query(plan)` still returns every number MongoDB gives, `modifiedCount` included, for those who want to know what changed. The migration runner keeps its own reading of changed documents, because its question is whether an operation did anything.
+
+This reverses what TML-3169 and the MongoDB Family and Runtime & Middleware Framework documents say, that each engine's own number is documented and not reconciled.
+
+**One difference stays:** update callbacks return operations such as `inc` and `push` (ADR 180).
 
 ### 8. Names mean what they mean on PostgreSQL
 
@@ -166,11 +177,12 @@ Rejected: collection names in the ORM with a separate fix for TML-4377, because 
 6. Type tests for ADR 265: a custom class keeps its methods after each keeping method; the declarations of a library with such a class compile in a consumer; a conditional between a filtered and an unfiltered collection refuses `deleteAll`; each of the seven writes is refused without `where`.
 7. A registered custom class works at run time from `db.orm` and through a chain. A class for an unknown or unreachable model is refused.
 8. `where({ homeAddress: 5 })` and a partial address do not compile. On a real server the value given to `create` finds the document it stored.
-9. The upgrade instructions put first the changes that still compile: `upsert` stores different data, and `await db.runtime()` no longer checks the connection, and the three cases section 8 lists. They say how to find the calls, and that documents stored earlier are not corrected.
+9. The upgrade instructions put first the changes that still compile: `upsert` stores different data, update counts include documents that did not change, and `await db.runtime()` no longer checks the connection, and the three cases section 8 lists. They say how to find the calls, and that documents stored earlier are not corrected.
 10. Every break has an upgrade instruction and an API record. Middleware authors are told that most upserts are now a pipeline. The skill, the user promise, the package README and the examples use the new forms.
 11. Two models in one collection are both reachable from `db.orm`, and each writes and reads its own fields. `db.mql.from` on that collection does not compile, with both names in the type error, and throws with both in the message; so do `from` inside `lookup` and `mongoQuery(...).from`. A contract with its own `roots` keeps them in `db.orm`, and uses collection names in `db.mql`, `lookup` and `db.raw`. With a contract typed as plain `MongoContract`, `from()` accepts any string and checks it when it runs.
 12. `db.query(plan)` returns rows and `db.execute(plan)` statistics, as the first statement of a client that has not connected. A prepared handle given `db` fails with an error that names `db.runtime()`.
 13. A `contract.json` with the old root names loads, and `db.orm` serves those names. The same contract built with old and with new root names has the same storage, profile and execution hashes. A migration emitted earlier applies unchanged.
+14. An update that matches documents and changes none returns their number from `updateAndCount`, `db.execute(plan)`, and `execute` on a prepared handle, for typed and raw commands. An update with `upsert: true` returns 1 when it inserts. `db.query(plan)` returns both numbers.
 
 ## Constraints
 
