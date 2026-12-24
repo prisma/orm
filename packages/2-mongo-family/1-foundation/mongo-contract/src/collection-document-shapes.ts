@@ -190,7 +190,7 @@ export function withoutModelInsideItself<T>(result: Result<T, ModelInsideItself>
 }
 
 /** `document` without the variant fields that only restate a stored field of the base, such as an `_id` the base leaves to MongoDB. */
-function withoutRestatedFields(document: MongoDocumentShape): MongoDocumentShape {
+export function withoutRestatedFields(document: MongoDocumentShape): MongoDocumentShape {
   if (document.variants === undefined) return document;
   const restates = (name: string, field: MongoDocumentField): boolean => {
     const base = Object.hasOwn(document.fields, name) ? document.fields[name] : undefined;
@@ -211,7 +211,7 @@ function withoutRestatedFields(document: MongoDocumentShape): MongoDocumentShape
 }
 
 /**
- * The shapes of the documents each collection holds, keyed by collection name, in the form storage records: one entry per kind of root document, whatever the collection's control policy. Two root models stored alike give one entry, and the order of models and variants does not matter. A collection that stores no root model is absent. `unmapped` gives the stored fields that no field of a model maps.
+ * The shapes of the documents each collection holds, keyed by collection name, in the form storage records: one entry per kind of root document, whatever the collection's control policy. Two root models stored alike give one entry, and the order of models and variants does not matter. A collection that stores no root model is absent. `unmapped` gives the stored fields that no field of a model maps; a contract also lists their names in `storage.unmappedFields` of the model.
  *
  * Throws an `InvariantError` for a model embedded inside itself. The contract builder refuses one, so only a contract stored by 8.0.1 can hold it.
  */

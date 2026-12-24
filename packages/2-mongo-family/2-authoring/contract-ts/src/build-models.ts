@@ -1,3 +1,4 @@
+import { compareCodeUnits } from '@internal/contract/hashing-utils';
 import {
   type ContractEmbedRelation,
   type ContractField,
@@ -11,6 +12,7 @@ import {
 import { resolveToOneRelationNullable } from '@internal/contract-authoring';
 import {
   DOCUMENT_ID,
+  MONGO_OBJECTID_CODEC_ID,
   type MongoDocumentFields,
   type MongoModelStorage,
   type UnmappedDocumentFields,
@@ -32,9 +34,10 @@ import type {
   ModelNode,
   ReferenceRelationNode,
   RelationNode,
+  UnmappedFieldNode,
   ValueObjectNode,
 } from './contract-definition';
-import { defineOwn } from './own-keys';
+import { defineOwn, ownEntry } from './own-keys';
 import { storedMembersOf } from './stored-members';
 
 export function storedNameOf(field: FieldNode): string {
@@ -103,27 +106,65 @@ function buildValueObjectMembers(
   );
 }
 
-/** The stored fields of each root model and variant that no field of the model or its base maps, by model name. */
+/** The `_id` MongoDB adds to the documents of a model that has none. */
+const ADDED_DOCUMENT_ID: UnmappedFieldNode = {
+  storedName: DOCUMENT_ID,
+  type: { kind: 'scalar', codecId: MONGO_OBJECTID_CODEC_ID },
+  nullable: false,
+  many: false,
+};
+
+/** What every document of `base` holds under `storedName`: a field, an embedded model, or nothing. */
+function heldByBase(
+  base: ModelNode,
+  storedName: string,
+): UnmappedFieldNode | 'embeddedModel' | undefined {
+  const member = storedMembersOf(base).find((each) => each.storedName === storedName);
+  if (member?.kind === 'embed') return 'embeddedModel';
+  if (member?.kind === 'field') return { ...member.field, storedName };
+  return (
+    base.unmappedFields?.find((each) => each.storedName === storedName) ??
+    (storedName === DOCUMENT_ID ? ADDED_DOCUMENT_ID : undefined)
+  );
+}
+
+/**
+ * The stored fields of each root model and variant that no field of the model maps, by model name. A variant's leave out those that say the same as its base, and one that says something else is refused.
+ */
 export function buildUnmappedFields(
   models: readonly ModelNode[],
   namespaceId: string,
   refusals: BuildRefusal[],
 ): UnmappedDocumentFields {
   const modelsByName = new Map(models.map((model) => [model.modelName, model]));
-  const mappedNames = (model: ModelNode | undefined) =>
-    model === undefined ? [] : storedMembersOf(model).map(({ storedName }) => storedName);
   const unmapped: Record<string, MongoDocumentFields> = {};
   for (const model of models) {
     const { modelName, unmappedFields = [] } = model;
     if (unmappedFields.length === 0) continue;
-    if (model.owner !== undefined) {
+    if (model.owner !== undefined || (model.base === undefined && !model.collection)) {
       throw new InvariantError(
-        `Model "${modelName}" is embedded in "${model.owner}", so a source cannot give it unmapped fields`,
+        `Model "${modelName}" has no collection and no base, so a source cannot give it unmapped fields`,
       );
     }
     const base = model.base === undefined ? undefined : modelsByName.get(model.base.model);
-    const mapped = new Set([...mappedNames(model), ...mappedNames(base)]);
-    const fields = unmappedFields.filter(({ storedName }) => !mapped.has(storedName));
+    const mapped = new Set(storedMembersOf(model).map(({ storedName }) => storedName));
+    const fields = unmappedFields.filter((field) => {
+      const { storedName } = field;
+      if (mapped.has(storedName)) return false;
+      const held = base && heldByBase(base, storedName);
+      if (base === undefined || held === undefined) return true;
+      const differences =
+        held === 'embeddedModel' ? (['type'] as const) : storedFieldDifferences(field, held);
+      if (differences.length > 0) {
+        refusals.push({
+          kind: 'restatedBaseFieldDiffers',
+          key: modelFieldKey(modelName, storedName),
+          baseModel: base.modelName,
+          differences,
+        });
+      }
+      return false;
+    });
     for (const { storedName } of fields) {
       const reason = unsupportedStoredNameReason(storedName);
       if (reason === undefined) continue;
@@ -274,16 +315,21 @@ function restatementDifferences(
   variantField: FieldNode,
   baseField: FieldNode,
 ): RestatedFieldDifference[] {
+  return [
+    ...(storedNameOf(variantField) === storedNameOf(baseField) ? [] : (['storedName'] as const)),
+    ...storedFieldDifferences(variantField, baseField),
+  ];
+}
+
+type StoredFieldNode = Pick<FieldNode, 'type' | 'enumName' | 'nullable' | 'many'>;
+
+function storedFieldDifferences(a: StoredFieldNode, b: StoredFieldNode): RestatedFieldDifference[] {
   const differences: RestatedFieldDifference[] = [];
-  if (storedNameOf(variantField) !== storedNameOf(baseField)) differences.push('storedName');
-  if (
-    canonicalStringify([variantField.type, variantField.enumName]) !==
-    canonicalStringify([baseField.type, baseField.enumName])
-  ) {
+  if (canonicalStringify([a.type, a.enumName]) !== canonicalStringify([b.type, b.enumName])) {
     differences.push('type');
   }
-  if (variantField.nullable !== baseField.nullable) differences.push('nullable');
-  if (canonicalStringify(variantField.many) !== canonicalStringify(baseField.many)) {
+  if (a.nullable !== b.nullable) differences.push('nullable');
+  if (canonicalStringify(a.many) !== canonicalStringify(b.many)) {
     differences.push('many');
   }
   return differences;
@@ -337,10 +383,11 @@ function checkFieldsAgainstBase(
 export function buildModels(input: {
   readonly models: readonly ModelNode[];
   readonly variantValues: ReadonlyMap<string, string>;
+  readonly unmappedFields: UnmappedDocumentFields;
   readonly namespaceId: string;
   readonly refusals: BuildRefusal[];
 }): Record<string, ContractModel<MongoModelStorage>> {
-  const { models, variantValues, namespaceId, refusals } = input;
+  const { models, variantValues, unmappedFields, namespaceId, refusals } = input;
   const builtModels: Record<string, ContractModel<MongoModelStorage>> = {};
 
   for (const model of models) {
@@ -352,10 +399,14 @@ export function buildModels(input: {
 
     checkFieldsAgainstBase(model, models, refusals);
     refuseUnsupportedStorageRelations(model, refusals);
+    const unmappedNames = Object.keys(ownEntry(unmappedFields, modelName) ?? {}).sort(
+      compareCodeUnits,
+    );
     const storage = {
       ...(model.collection ? { collection: model.collection } : {}),
       fields: buildStorageFields(modelName, model.fields, refusals),
       ...(model.storageRelations ? { relations: model.storageRelations } : {}),
+      ...(unmappedNames.length > 0 ? { unmappedFields: unmappedNames } : {}),
     };
 
     const variants =

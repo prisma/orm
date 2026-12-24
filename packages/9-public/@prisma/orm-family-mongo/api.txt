@@ -868,7 +868,6 @@
 ./contract: function sameKindOfDocumentIn(shapes: readonly ValidatorDocumentShape[], shape: ValidatorDocumentShape): SameKindOfDocument | undefined
 ./contract: function selectedVariantOf(domain: ApplicationDomain, reference: MongoModelReference): SelectedVariant | undefined
 ./contract: function storedNamesOf(models: Readonly<Record<string, StoredNamesModel & Pick<ContractModel<MongoModelStorage>, 'base'>>>, modelName: string): Readonly<Record<string, string>>
-./contract: function unmappedStoredNamesOf(contract: MongoContract, input: MongoModelReference): ReadonlySet<string>
 ./contract: function unsupportedStoredNameReason(storedName: string): string | undefined
 ./contract: function validateMongoStorage(contract: MongoContract): void
 ./contract: function validatorDocumentShapesOf(jsonSchema: unknown): readonly ValidatorDocumentShape[]
@@ -1061,7 +1060,7 @@
 ./contract: type MongoJsonPrimitive = boolean | null | number | string
 ./contract: type MongoJsonValue = MongoJsonObject | MongoJsonPrimitive | readonly MongoJsonValue[]
 ./contract: type MongoModelFieldStorage = { readonly field: string; }
-./contract: type MongoModelStorage = { readonly collection?: string; readonly fields: Readonly<Record<string, MongoModelFieldStorage>>; readonly relations?: Record<string, { readonly field: string; }>; }
+./contract: type MongoModelStorage = { readonly collection?: string; readonly fields: Readonly<Record<string, MongoModelFieldStorage>>; readonly relations?: Record<string, { readonly field: string; }>; readonly unmappedFields?: readonly string[]; }
 ./contract: type MongoModelsMap<TContract extends MongoContract> = TContract['domain']['namespaces'][typeof UNBOUND_NAMESPACE_ID]['models']
 ./contract: type MongoNamespace = Namespace & { readonly entries: MongoNamespaceEntries; }
 ./contract: type MongoNamespaceEntries = Readonly<Record<string, Readonly<Record<string, unknown>>>> & { readonly collection?: Readonly<Record<string, MongoCollection>>; readonly valueSet?: Readonly<Record<string, MongoValueSet>>; readonly valueObject?: Readonly<Record<string, MongoValueObject>>; }

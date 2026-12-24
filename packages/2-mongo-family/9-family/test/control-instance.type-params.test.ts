@@ -169,8 +169,31 @@ describe('deserializeContract checks the types in documentShapes', () => {
   const id = { nullable: false, type: { kind: 'scalar', codecId: 'mongo/objectId@1' } };
   const shapes = `storage.namespaces.${UNBOUND_NAMESPACE_ID}.entries.collection.items.documentShapes`;
 
-  function withEntry(entry: object) {
+  /** A contract whose "items" hold the documents of `Item`, with a variant for the value "a", and of `Bare`. */
+  function withEntry(
+    entry: { readonly fields: { readonly kind: object } & Record<string, object> } & Record<
+      string,
+      unknown
+    >,
+    unmapped: { readonly item?: readonly string[]; readonly variant?: readonly string[] } = {},
+  ) {
+    const reference = (model: string) => ({ namespace: UNBOUND_NAMESPACE_ID, model });
+    const inItems = (fields: object, unmappedFields: readonly string[] = []) => ({
+      collection: 'items',
+      fields,
+      ...(unmappedFields.length > 0 ? { unmappedFields } : {}),
+    });
     return mongoContractJson({
+      models: {
+        Item: {
+          fields: { _id: id, kind: entry.fields.kind },
+          discriminator: { field: 'kind' },
+          variants: { a: reference('A') },
+          storage: inItems({ _id: { field: '_id' }, kind: { field: 'kind' } }, unmapped.item),
+        },
+        A: { fields: {}, base: reference('Item'), storage: inItems({}, unmapped.variant) },
+        Bare: { fields: { _id: id }, storage: inItems({ _id: { field: '_id' } }) },
+      } as unknown as Record<string, ContractModelBase>,
       storageCollections: {
         items: { kind: 'mongo-collection', documentShapes: [entry, { fields: { _id: id } }] },
       },
@@ -179,15 +202,18 @@ describe('deserializeContract checks the types in documentShapes', () => {
 
   it('refuses a parameter its type does not define, in a variant and an embedded model', () => {
     const { many: _, ...vector } = vectorField({ length: 3, zzz: 1 });
-    const contract = withEntry({
-      fields: {
-        _id: id,
-        kind: { nullable: false, type: { kind: 'scalar', codecId: 'mongo/string@1' } },
-        part: { nullable: true, type: { kind: 'document', fields: { inner: vector } } },
+    const contract = withEntry(
+      {
+        fields: {
+          _id: id,
+          kind: { nullable: false, type: { kind: 'scalar', codecId: 'mongo/string@1' } },
+          part: { nullable: true, type: { kind: 'document', fields: { inner: vector } } },
+        },
+        discriminator: 'kind',
+        variants: { a: { fields: { own: vector } } },
       },
-      discriminator: 'kind',
-      variants: { a: { fields: { own: vector } } },
-    });
+      { item: ['part'], variant: ['own'] },
+    );
     const refusal = 'typeParams: test/vector: zzz must be removed';
 
     expect(() => familyInstance().deserializeContract(contract)).toThrow(

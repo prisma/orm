@@ -385,6 +385,22 @@ describe('normalizeMongoDomain', () => {
   });
 });
 
+describe('normalizeMongoDomain on unmappedFields', () => {
+  const domainWith = (storage: Record<string, unknown>) => ({
+    namespaces: { app: { models: { Task: { storage: { collection: 'tasks', ...storage } } } } },
+  });
+
+  it('sorts the names and writes each once', () => {
+    expect(normalizeMongoDomain(domainWith({ unmappedFields: ['b', 'a', 'B', 'a'] }))).toEqual(
+      domainWith({ unmappedFields: ['B', 'a', 'b'] }),
+    );
+  });
+
+  it('leaves out an empty list', () => {
+    expect(normalizeMongoDomain(domainWith({ unmappedFields: [] }))).toEqual(domainWith({}));
+  });
+});
+
 describe('normalMongoDocumentShapes', () => {
   const string = { kind: 'scalar', codecId: 'mongo/string@1' };
   const loose = { nullable: false, type: { ...string, typeParams: {} }, many: false };

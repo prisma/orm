@@ -79,11 +79,16 @@ function read(json: unknown): MongoContract {
   return mongoTargetDescriptor.contractSerializer.deserializeContract(json);
 }
 
-/** The contract as 8.0.1 wrote it, without `documentShapes`. */
+/** The contract as 8.0.1 wrote it, without `documentShapes` and `unmappedFields`. */
 function writtenBefore(contract: MongoContract): MongoContract {
   const json = JSON.parse(JSON.stringify(serializeMongoContract(contract)));
   for (const collection of Object.values(json.storage.namespaces.unbound.entries.collection)) {
     Reflect.deleteProperty(Object(collection), 'documentShapes');
+  }
+  for (const { storage } of Object.values<{ storage: object }>(
+    json.domain.namespaces.unbound.models,
+  )) {
+    Reflect.deleteProperty(storage, 'unmappedFields');
   }
   return read(json);
 }
@@ -136,6 +141,9 @@ describe('a field a Prisma 6 schema marks @ignore', () => {
 
     expect(shapesOf(ignored)).toEqual(shapesOf(mapped));
     expect(hashOf(ignored)).toBe(hashOf(mapped));
+    expect(ignored.domain.namespaces['unbound']?.models['Post']?.storage).toMatchObject({
+      unmappedFields: [field.includes('@map') ? 'v' : 'views'],
+    });
     expect(Object.keys(ignored.domain.namespaces['unbound']?.models['Post']?.fields ?? {})).toEqual(
       ['id'],
     );
@@ -263,16 +271,6 @@ describe('a plan after @ignore was added', () => {
           { Post: ['title String', 'views Int @ignore'], Note: ['title String'] },
         ],
         [
-          'the other model drops the field that this one ignores',
-          { Post: ['title String', 'views Int @ignore'], Note: ['title String', 'views Int'] },
-          { Post: ['title String', 'views Int @ignore'], Note: ['title String'] },
-        ],
-        [
-          'one of two models that both mapped the field ignores it, and the other drops it',
-          { Post: ['title String', 'views Int'], Draft: ['title String', 'views Int'] },
-          { Post: ['title String'], Draft: ['title String', 'views Int @ignore'] },
-        ],
-        [
           'the entry with exactly the mapped fields holds an ignored field of the other model',
           { Post: ['title String', 'views Int'], Note: ['title String'] },
           { Post: ['title String', 'views Int @ignore'], Note: ['title String @ignore'] },
@@ -283,6 +281,48 @@ describe('a plan after @ignore was added', () => {
         );
       });
     });
+
+    it.each(['views Int @ignore', 'views Int'])(
+      'is refused when one of two alike models drops the field that the other ignores, from %s',
+      async (before) => {
+        const origin = asOrigin(
+          await contractOf({
+            Post: ['title String', 'views Int'],
+            Draft: ['title String', before],
+          }),
+        );
+        const contract = await contractOf({
+          Post: ['title String'],
+          Draft: ['title String', 'views Int @ignore'],
+        });
+        expect(await plan(origin, contract)).toEqual({
+          refused: [
+            'Cannot remove field "views" of model "Post" from collection "posts": model "Draft" stores it in the same collection',
+          ],
+        });
+      },
+    );
+
+    it.each([
+      ['renames a field', 'views Int @map("v")', 'Rename field views to v in collection posts'],
+      ['changes the type of one', 'views String', 'Cast field views in collection posts'],
+    ])(
+      'still %s that only a third model maps when no model ignores it',
+      async (_case, views, label) => {
+        const models = (field: string): Models => ({
+          Post: ['title String'],
+          Note: ['title String'],
+          Page: ['title String', field],
+        });
+        expect(
+          await plan(
+            asOrigin(await contractOf(models('views Int'))),
+            await contractOf(models(views)),
+            CODECS,
+          ),
+        ).toMatchObject({ operations: [expect.stringContaining(label)] });
+      },
+    );
 
     it.each([
       ['renames the field', 'views Int @map("v")'],

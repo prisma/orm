@@ -224,6 +224,7 @@ const ModelStorageSchema = type({
   'collection?': 'string',
   fields: type({ '[string]': StorageFieldEntrySchema }),
   'relations?': type({ '[string]': StorageRelationEntrySchema }),
+  'unmappedFields?': 'string[]',
 });
 
 const DiscriminatorSchema = type({

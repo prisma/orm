@@ -39,7 +39,8 @@
                 "title": {
                   "field": "title"
                 }
-              }
+              },
+              "unmappedFields": ["legacy"]
             }
           }
         }
