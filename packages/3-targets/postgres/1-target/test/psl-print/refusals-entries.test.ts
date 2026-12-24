@@ -1,5 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { INT_FIELD, printingWidget, refusal, TEXT_COLUMN, TEXT_FIELD } from './refusal-support';
+import { PostgresContractSerializer } from '../../src/core/postgres-contract-serializer';
+import { contractWithViewJson } from '../fixtures/contract-with-view';
+import {
+  INT_FIELD,
+  printing,
+  printingWidget,
+  refusal,
+  TEXT_COLUMN,
+  TEXT_FIELD,
+} from './refusal-support';
+
+describe('a contract with a database view', () => {
+  it('is refused by the name of the view', () => {
+    const contract = new PostgresContractSerializer().deserializeContract(contractWithViewJson());
+    expect(printing(contract)).toThrow(
+      refusal({ namespaceId: 'public', kind: 'view', names: ['customer_totals'] }),
+    );
+  });
+});
 
 describe('names PSL writes as identifiers', () => {
   it('refuses a value object name that is not an identifier', () => {

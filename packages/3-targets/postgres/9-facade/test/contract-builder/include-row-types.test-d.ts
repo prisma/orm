@@ -47,6 +47,8 @@ const Session = model('Session', {
   fields: { id: field.column(int4).id(), userId: field.column(int4) },
 });
 
+declare const sometimes: boolean;
+
 const contract = defineContract({
   requiredCapabilities: [...postgres18, ...postgresDriver],
   namespaces: ['auth'],
@@ -68,6 +70,7 @@ const contract = defineContract({
       post: rel.belongsTo(Post, { from: 'postId', to: 'id', optional: false }),
       editor: rel.belongsTo(User, { from: 'editorId', to: 'id', optional: true }),
       importedPost: rel.belongsTo(Post, { from: 'postId', to: 'id', optional: true }),
+      sometimesPost: rel.belongsTo(Post, { from: 'postId', to: 'id', optional: sometimes }),
       indexedPost: rel
         .belongsTo(Post, { from: 'postId', to: 'id', optional: true })
         .sql({ fk: { constraint: false } }),
@@ -196,6 +199,16 @@ test('a belongs-to declared optional: true is one row or null', async () => {
     postId: number;
     editorId: number | null;
     editor: UserRow | null;
+  } | null>();
+});
+
+test('a belongs-to whose optional is only known to be a boolean is one row or null', async () => {
+  const review = await db.orm.public.Review.include('sometimesPost').first();
+  expectTypeOf(review).toEqualTypeOf<{
+    id: number;
+    postId: number;
+    editorId: number | null;
+    sometimesPost: PostRow | null;
   } | null>();
 });
 

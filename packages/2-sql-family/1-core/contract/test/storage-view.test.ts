@@ -134,7 +134,7 @@ describe('the normal form of a view', () => {
     };
     expect(normalView(stored)).toEqual({
       ...view,
-      uniqueKeys: [{ columns: ['stockId'] }, { columns: ['stockId', 'total'] }],
+      uniqueKeys: [{ columns: ['stockId', 'total'] }, { columns: ['stockId'] }],
     });
   });
 

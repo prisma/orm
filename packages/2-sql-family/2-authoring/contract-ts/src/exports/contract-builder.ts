@@ -42,7 +42,7 @@ export type {
   ValueObjectMemberNode,
   ValueObjectNode,
   ViewFieldNode,
-  ViewNode,
+  ViewModelNode,
   ViewValueObjectFieldNode,
 } from '../contract-definition';
 export type {

@@ -10,9 +10,9 @@ Spec: [spec.md](spec.md). Coordinator: isabella-33.
 |---|---|---|---|
 | 0 | Type-checking trial, thrown away | – | Done, within the limit |
 | 1 | Contract format version 2 | – | Merged, #31638 |
-| 2a | The stored view | 0, 1 | In progress |
-| 2b | The client reads a view | 2a | Not started |
-| 3a | PostgreSQL verifies a view | 2a | Not started |
+| 2a | The stored view | 0, 1 | Merged, #31654 |
+| 2b | The client reads a view | 2a | In progress |
+| 3a | PostgreSQL verifies a view | 2a | In progress |
 | 3b | PostgreSQL plans around a view | 3a | Not started |
 | 3c | TypeScript declares a view | 2b, 3b | Not started |
 | 4 | `@@view` in a Prisma 8 schema, and `contract print` | 3c | Not started |
@@ -50,7 +50,7 @@ Looking up a model's columns in a table or a view changes conditional types that
 - **Optional relations.** A relation without a foreign key may be optional over required fields; a required one stays required. The rule is "this relation has no foreign key", not "a side is a view", because TML-4404 needs it too. ADR 250 states the old rule. `resolveToOneRelationNullable` in the framework stays as it is: the exception goes into the SQL family's validator and its builder (`contract-ts/src/model-relations.ts`, and `belongsToNullable` in `contract-lowering.ts`, which refuses first). Release 8.0.x refuses such a contract, so it is a second thing that needs version 2, also without a view.
 - The new ADR and the records it changes, except ADR 252. It also records two gaps: a name shared by a table and a view in two contract spaces, and a view that only an extension declares, which `db verify` checks but `db init` and `db update` don't compare beforehand.
 - Run `pnpm api:compat` as soon as the types stand. The operator-class work had to change its stored shape because the first one broke published types.
-- Upgrade notes for the public types that change. The pull request says that a contract built from a definition can be signed on PostgreSQL without its view being checked until 3a.
+- Upgrade notes for the public types that change. `db verify` and every command that signs a database refuse a view on PostgreSQL until 3a; emitting, reading and the client don't.
 - Fixtures whose source is `typescriptContract(buildSqlContractFromDefinition(…))`, so that `contract emit` writes them and `fixtures:check` covers them.
 
 **Criteria.** The last sentence of 9.
@@ -63,6 +63,8 @@ Looking up a model's columns in a table or a view changes conditional types that
 
 From the trial: `pnpm type-perf` passes without raising the budget of `orm/renameProject`, by making that query's types cheaper. Only a person may raise a budget, so if it can't be done, the coordinating session hears of it with the numbers. The write methods are also hidden inside a `fragment()` body and on `this` in a custom collection class. A model name that is a table in one namespace and a view in another resolves to both. The error for a nested write names the view.
 
+From the review of 2a: the startup checks and the codec registry in `5-runtime/src/sql-context.ts` and `codecs/validation.ts` walk only tables (criterion 11).
+
 **Criteria.** 2 and 3 on a view the test creates with SQL, 11, 14, and the missing related row in 10.
 
 ## 3a. PostgreSQL verifies a view
@@ -72,6 +74,12 @@ From the trial: `pnpm type-perf` passes without raising the budget of `orm/renam
 **Work.** Introspection from `pg_catalog`, because `information_schema.columns` leaves out materialized views; comparison, with parameters only where stated; one text for a type mismatch that gives the database's type and the edit in each schema language, because the verifier can't know which one the contract came from.
 
 **Watch.** Verification and planning build their trees with the same code, and the planner throws on a node it doesn't know, so this slice leaves views out of the plan diff until 3b. `pruneTableLessNamespaces` removes a schema without tables, so views in a schema of their own would never be checked. Such a schema must be compared without counting as Prisma's to clean up.
+
+A view's policy is the one stored on it. Don't resolve it with `governingControlPolicy`, which returns `external` under an `external` default (ADR 360); 3b must not either. Each slice tests an `observed` view under an `external` default.
+
+Remove the sentence in "1. Data Contract.md" that these commands refuse a view on PostgreSQL, and the same notes in ADR 360 and under `CONTRACT.ARGUMENT_INVALID` in the error reference.
+
+**Remove the refusal of 2a.** Until this slice merges, PostgreSQL's `db verify` and every command that signs a database refuse a contract with a view, because development builds are published from every push to main and a stable release may be cut at any time. If a stable release reads a stored view before the client and PostgreSQL have used that form, a later change to it needs format version 3.
 
 **Criteria.** 4.
 
@@ -91,6 +99,10 @@ From the trial: `pnpm type-perf` passes without raising the budget of `orm/renam
 
 **Work.** The builder and its inferred types, which are a second implementation beside the emitter's; `hasMany` and `hasOne` on a view, which look for a field called `id` today (`contract-ts/src/contract-lowering.ts:371-386`); the docs on declaring a view, which also say that `contract infer` doesn't write views yet, and on migrations, the `prisma-8` skill, and upgrade notes. The fixtures of 2a change their source to this, and their output must stay the same.
 
+The TypeScript project in the stored samples, which 2a adds for optional relations, gets a view.
+
+A many-to-many relation to a view states the view's columns it joins on (`targetColumns` beside `through`'s other columns in the definition), and the builder never takes them from the order of a unique key. 2a refuses such a relation unless the view has exactly one unique key, on one column.
+
 **Criteria.** 10 in TypeScript, and 14 again on a large contract that isn't emitted.
 
 ## 4. `@@view` in a Prisma 8 schema, and `contract print`
@@ -98,6 +110,8 @@ From the trial: `pnpm type-perf` passes without raising the budget of `orm/renam
 **Outcome.** The same in PSL. A `view` block in a Prisma 8 schema gives an error that shows the `@@view` form, unless a pack claims the keyword.
 
 **Work.** `@@view` as a family attribute beside `@@control`; the allow-list; relations without a foreign key and with the author's nullability; printing; the language server's completion and documentation of the attribute; the skill's contract reference, tried by a fresh agent.
+
+The stored form sorts a view's unique keys and the columns within each, so a many-to-many relation to a view states its columns, and `contract print` writes them. A test prints and emits again such a relation to a view with a compound key.
 
 **Criteria.** 10 in PSL.
 
@@ -114,6 +128,8 @@ From the trial: `pnpm type-perf` passes without raising the budget of `orm/renam
 **Outcome.** The same reading, verification and planning. MySQL's planner has no step left to fill in at all yet, so 6b builds that. A plain `String` on a MySQL view arrives with length 191 from its type constructor and has to ask for the real length, in TypeScript and PSL. Its DDL commits as it runs, so the state after a failed migration needs a test.
 
 **The error codes.** Two refusals go away in this project: `PSL.PRISMA7_RELATION_MODE_UNSUPPORTED` in slice 5, and `PSL.PRISMA7_VIEW_UNSUPPORTED` in the last of 5, 6a and 6b to merge. For each, that slice checks whether every input that raised the code in 8.0.1 is now accepted. If some are still refused, the code stays for them. If none are, the slice proves it, removes the code and records it in `packages/9-public/removed-error-codes.json`, starts its entry in the error reference with "Retired.", and adds a line for the release notes to TML-4382. The first slice to do so also adds this case to "Public API Compatibility" and ADR 239: a code may go when every input that raised it in the last release is now accepted, and no other code is raised for it.
+
+From the review of 2a: the `SqliteDatabase` and `MysqlDatabase` classes turn only tables into class instances, and MySQL's filling of type parameters turns a `StorageView` into a plain object. Both must construct views once the refusal goes.
 
 **Criteria.** 13, 6 and 7 on each database.
 

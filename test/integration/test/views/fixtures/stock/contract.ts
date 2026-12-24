@@ -122,7 +122,7 @@ export const contract = buildSqlContractFromDefinition(
         id: { columns: ['id'] },
       },
     ],
-    views: [
+    viewModels: [
       {
         modelName: 'Place',
         viewName: 'place',

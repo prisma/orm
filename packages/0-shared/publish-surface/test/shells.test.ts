@@ -451,6 +451,7 @@ describe('publicShells', () => {
         'target/diff-database-schema',
         'target/errors',
         'target/issue-planner',
+        'target/refuse-views',
         'target/signature-lock',
         'target/native-type-normalizer',
         'target/op-factory-call',

@@ -72,7 +72,7 @@ The level words are `ea_`, `preview_` and `rc_`, capitalised for a type or a cla
 
 ## What stays compatible
 
-**An application built on what is GA upgrades to any later 8.x release with no changes:** none to its code, none to the files Prisma generated for it, and none to its database. The same holds for an extension built on the GA platform packages. There are four exceptions, listed below and defined in the policy.
+**An application built on what is GA upgrades to any later 8.x release with no changes:** none to its code, none to the files Prisma generated for it, and none to its database. The same holds for an extension built on the GA platform packages, as long as [the names it adds have a prefix](#for-extension-authors). There are four exceptions, listed below and defined in the policy.
 
 Some terms first. Your **contract** is the description of your data model. You write it in PSL, Prisma's contract language, or in TypeScript, and Prisma generates `contract.json` and a file of TypeScript types from it. The **reference documentation** is the precise description of each API, command, file format and error code.
 
@@ -207,9 +207,11 @@ Which range to write on each:
 | A GA package, and you use a function below GA, such as `preview_search` | A tilde: that function may change in the next release | `~8.1.0` |
 | A package below GA | A tilde on its first version in that release | `~8.1.0-ea.0` |
 
-With a caret, your extension keeps working when an application moves to a later release, and you publish nothing. With a tilde, you publish a new version of your extension for each Prisma release.
+With a caret, your extension keeps working when an application moves to a later release, and you publish nothing, as long as the names it adds have a prefix of your own. With a tilde, you publish a new version of your extension for each Prisma release.
 
 For release 8.0, write `^8.0.1` and `~8.0.1-ea.0`, never `8.0.0`. No package is published at `8.0.0`, and `~8.0.0-ea.0` would accept the old release candidates, because `rc` sorts after `ea`.
+
+**Prefix every name you choose for something your extension adds.** For a block, an attribute or a kind of storage entry, write `acme-sequence`; for a data type or a codec, `acme/money`; for a function or a method, `acmeDistance`; for a type or a helper in a schema, use a namespace of your own, as in `acme.Money`. A later release may add any name without a prefix, and if your extension already uses it, an application with your extension can stop with an error until you publish a version that renames it. An index type is named after the database's access method, such as `hnsw`, so it can't have a prefix. If a later release adds the same one, your extension has to drop its own.
 
 Version your own package as you see fit. We recommend taking the major and minor of the first Prisma release it works with, and using the same level suffixes. [ADR 330](../architecture%20docs/adrs/ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md#packages-maintained-outside-this-repository) has the full convention, and the [extension-upgrade reference](../../skills/prisma-8/references/upgrade-extension.md) has the steps.
 

@@ -4,14 +4,16 @@ import {
   crossRef,
 } from '@internal/contract/types';
 import { resolveToOneRelationNullable } from '@internal/contract-authoring';
+import type { ForeignKeyAuthoringInput } from '@internal/sql-contract/family-wiring';
+import { joinsSameColumns } from '@internal/sql-contract/family-wiring';
 import { indexColumnName } from '@internal/sql-schema-ir/naming';
 import { invariant } from '@internal/utils/assertions';
-import type { RelationNode } from './contract-definition';
+import type { RelationNode, ViewModelNode } from './contract-definition';
 import { contractError } from './contract-errors';
 import {
   assertKnownTargetModel,
   assertTargetTableMatches,
-  isViewNode,
+  isViewModelNode,
   type ModelLookups,
   modelNamespaceId,
   sourceNameOf,
@@ -20,10 +22,38 @@ import {
 import { type NameSite, writeNamedEntry } from './named-entries';
 import { requiredOverNullableMessage } from './to-one-nullability-message';
 
-/** The nullability a to-one relation states. An optional relation over required fields passes here: whether it has a foreign key, which rules it out, is known when the tables are built (`assertOptionalRelationsHaveNoForeignKey`). */
+function hasSameColumns(joined: readonly string[], columns: readonly string[]): boolean {
+  const names = new Set(joined);
+  return columns.length === names.size && columns.every((column) => names.has(column));
+}
+
+/** Whether the model declares a foreign key for the relation: one on the columns it joins on, to its target. A key with `constraint: false` is none. A relation to another contract space holds field names on its target side and the key holds column names, so there only the local columns are compared. */
+function hasForeignKey(
+  relation: RelationNode,
+  targetNamespaceId: string,
+  foreignKeys: readonly ForeignKeyAuthoringInput[],
+): boolean {
+  const { parentColumns, childColumns } = relation.on;
+  const joinsThe = (source: readonly string[], target: readonly string[]): boolean =>
+    relation.spaceId === undefined
+      ? joinsSameColumns({ local: parentColumns, target: childColumns }, { local: source, target })
+      : hasSameColumns(parentColumns, source);
+  return foreignKeys.some(
+    ({ constraint, source, target }) =>
+      constraint &&
+      target.spaceId === relation.spaceId &&
+      target.namespaceId === targetNamespaceId &&
+      (relation.toTable === undefined || target.tableName === relation.toTable) &&
+      joinsThe(source.columns, target.columns),
+  );
+}
+
+/** The nullability a to-one relation states, refused when its fields contradict it. A relation without a foreign key may be optional over required fields, since nothing guarantees the related row. */
 function toOneRelationNullable(
   semanticModel: TableOrViewModelNode,
   relation: RelationNode,
+  targetNamespaceId: string,
+  foreignKeys: readonly ForeignKeyAuthoringInput[],
 ): boolean {
   const location = `Relation "${semanticModel.modelName}.${relation.fieldName}"`;
   if (relation.nullable === undefined) {
@@ -47,7 +77,21 @@ function toOneRelationNullable(
       .map((field) => field.nullable),
     ownsReference: relation.cardinality === 'N:1',
   });
-  if (contradiction !== undefined && contradiction !== 'declared-optional') {
+  if (contradiction === 'declared-optional') {
+    if (!hasForeignKey(relation, targetNamespaceId, foreignKeys)) return true;
+    throw contractError(
+      'CONTRACT.RELATION_INVALID',
+      `${location} is optional but every local field it joins on is required, and its foreign key guarantees the related row. Make the relation required, make a field it joins on optional, or remove the foreign key.`,
+      {
+        meta: {
+          modelName: semanticModel.modelName,
+          relationName: relation.fieldName,
+          reason: 'to-one-nullability-mismatch',
+        },
+      },
+    );
+  }
+  if (contradiction !== undefined) {
     throw contractError(
       'CONTRACT.RELATION_INVALID',
       relation.cardinality === 'N:1'
@@ -66,7 +110,7 @@ function toOneRelationNullable(
 }
 
 function uniqueColumnSets(model: TableOrViewModelNode): readonly (readonly string[])[] {
-  if (isViewNode(model)) return (model.uniqueKeys ?? []).map((key) => key.columns);
+  if (isViewModelNode(model)) return (model.uniqueKeys ?? []).map((key) => key.columns);
   return [
     ...(model.id !== undefined ? [model.id.columns] : []),
     ...(model.uniques ?? []).map((unique) => unique.columns),
@@ -84,9 +128,8 @@ function assertHasOneKeyUnique(
   targetModel: TableOrViewModelNode,
   targetFields: readonly string[],
 ): void {
-  const key = new Set(relation.on.childColumns);
-  const unique = uniqueColumnSets(targetModel).some(
-    (columns) => columns.length === key.size && columns.every((column) => key.has(column)),
+  const unique = uniqueColumnSets(targetModel).some((columns) =>
+    hasSameColumns(relation.on.childColumns, columns),
   );
   if (unique) return;
   throw contractError(
@@ -118,7 +161,7 @@ function buildThroughDescriptor(
   const junctionNamespaceId = through.namespaceId ?? defaultNamespaceId;
   const junctionView = [...modelsByCoordinate.values()].find(
     (model) =>
-      isViewNode(model) &&
+      isViewModelNode(model) &&
       model.viewName === through.table &&
       modelNamespaceId(model, defaultNamespaceId) === junctionNamespaceId,
   );
@@ -141,19 +184,44 @@ function buildThroughDescriptor(
     namespaceId: junctionNamespaceId,
     parentColumns: through.parentColumns,
     childColumns: through.childColumns,
-    targetColumns: targetColumnsForJunction(targetModel, fieldName),
+    targetColumns: targetColumnsForJunction(targetModel, modelName, fieldName),
   };
+}
+
+/** The order of a view's unique keys, and of the columns in one, means nothing, so neither may decide which columns a junction joins. */
+function assertOneColumnIdentifiesARow(
+  view: ViewModelNode,
+  modelName: string,
+  fieldName: string,
+): void {
+  const keys = view.uniqueKeys ?? [];
+  if (keys.length === 0 || (keys.length === 1 && keys[0]?.columns.length === 1)) return;
+  throw contractError(
+    'CONTRACT.RELATION_INVALID',
+    `Many-to-many relation "${modelName}.${fieldName}" goes to model "${view.modelName}", which is read from view "${view.viewName}" with ${keys.length === 1 ? 'a unique key on several columns' : 'several unique keys'}. The order of a view's keys and of their columns means nothing, so it is not known which columns the junction joins. Give the view exactly one unique key, on one column, or relate the two models through a model of the junction table.`,
+    {
+      meta: {
+        modelName,
+        relationName: fieldName,
+        targetModel: view.modelName,
+        reason: 'junction-target-key-ambiguous',
+      },
+    },
+  );
 }
 
 function targetColumnsForJunction(
   targetModel: TableOrViewModelNode,
+  modelName: string,
   fieldName: string,
 ): readonly string[] {
-  const primaryKeyColumns = isViewNode(targetModel) ? undefined : targetModel.id?.columns;
+  if (isViewModelNode(targetModel))
+    assertOneColumnIdentifiesARow(targetModel, modelName, fieldName);
+  const primaryKeyColumns = isViewModelNode(targetModel) ? undefined : targetModel.id?.columns;
   if (primaryKeyColumns && primaryKeyColumns.length > 0) {
     return primaryKeyColumns;
   }
-  const uniques = isViewNode(targetModel) ? targetModel.uniqueKeys : targetModel.uniques;
+  const uniques = isViewModelNode(targetModel) ? targetModel.uniqueKeys : targetModel.uniques;
   const firstUnique = uniques?.find((u) => u.columns.length > 0);
   if (firstUnique) {
     return firstUnique.columns;
@@ -177,7 +245,7 @@ function joinFieldOf(
   if (field !== undefined) return field;
   throw contractError(
     'CONTRACT.RELATION_INVALID',
-    `Relation "${owner.modelName}.${relation.fieldName}" joins on column "${column}" of ${isViewNode(model) ? 'view' : 'table'} "${sourceNameOf(model)}", which no field of model "${model.modelName}" maps. A relation joins on fields; declare a field for the column.`,
+    `Relation "${owner.modelName}.${relation.fieldName}" joins on column "${column}" of ${isViewModelNode(model) ? 'view' : 'table'} "${sourceNameOf(model)}", which no field of model "${model.modelName}" maps. A relation joins on fields; declare a field for the column.`,
     {
       meta: {
         modelName: owner.modelName,
@@ -189,10 +257,11 @@ function joinFieldOf(
   );
 }
 
-/** Lowers a model's relations. `columnToField` maps the model's columns to the fields that hold them. */
+/** Lowers a model's relations. `columnToField` maps the model's columns to the fields that hold them, and `foreignKeys` are those the model declares. */
 export function lowerRelations(
   semanticModel: TableOrViewModelNode,
   columnToField: ReadonlyMap<string, string>,
+  foreignKeys: readonly ForeignKeyAuthoringInput[],
   lookups: ModelLookups,
 ): Record<string, ContractRelation> {
   const { defaultNamespaceId } = lookups;
@@ -213,7 +282,7 @@ export function lowerRelations(
           to: crossRef(relation.toModel, targetNamespaceId, relation.spaceId),
           // Cross-space belongsTo relations are always N:1 (the FK-owning side).
           cardinality: 'N:1',
-          nullable: toOneRelationNullable(semanticModel, relation),
+          nullable: toOneRelationNullable(semanticModel, relation, targetNamespaceId, foreignKeys),
           on: {
             localFields,
             // For cross-space targets the lowering carries field names directly
@@ -313,7 +382,7 @@ export function lowerRelations(
         {
           to,
           cardinality: relation.cardinality,
-          nullable: toOneRelationNullable(semanticModel, relation),
+          nullable: toOneRelationNullable(semanticModel, relation, to.namespace, foreignKeys),
           on,
         },
         relationSite,

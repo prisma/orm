@@ -44,6 +44,7 @@ export {
   onlyModelSourceNamed,
 } from '../model-source';
 export { normalizeSqlDomain } from '../normal-form';
+export { joinsSameColumns } from '../relation-storage';
 export {
   findSqlDataTypeCollision,
   sameSqlColumnType,
