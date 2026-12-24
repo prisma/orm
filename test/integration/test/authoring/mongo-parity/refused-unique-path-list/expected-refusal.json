@@ -1,0 +1,13 @@
+{
+  "ts": {
+    "code": "CONTRACT.INDEX_INVALID",
+    "message": "Model \"Shop\" index {\"fields\":{\"items.sku\":1},\"options\":{\"unique\":true}} is unique on \"items.sku\", but \"items\" is a list, which may be empty. MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. Choose which documents the index covers with partialFilterExpression or sparse: true."
+  },
+  "psl": [
+    {
+      "code": "PSL_INVALID_INDEX",
+      "message": "Unique index field \"items.sku\" on model \"Shop\": \"items\" is a list, which may be empty. MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. Choose which documents the index covers with `filter` or `sparse: true`.",
+      "spanText": "items.sku"
+    }
+  ]
+}

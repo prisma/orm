@@ -1,0 +1,13 @@
+{
+  "ts": {
+    "code": "CONTRACT.FIELD_UNKNOWN",
+    "message": "Model \"Shop\" index {\"fields\":{\"address.town\":1}} references unknown field \"address.town\": \"Address\" has no field \"town\"."
+  },
+  "psl": [
+    {
+      "code": "PSL_INDEX_FIELD_NOT_FOUND",
+      "message": "Index on model \"Shop\" references unknown field \"address.town\": \"Address\" has no field \"town\"",
+      "spanText": "address.town"
+    }
+  ]
+}

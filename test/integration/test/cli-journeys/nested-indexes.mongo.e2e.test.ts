@@ -182,7 +182,8 @@ describe('Journeys (MongoDB): indexes on fields inside embedded documents', {
   it('N6: warns about a new required list under a unique index on a field inside it, and does not fill it', async () => {
     const journey = start('nested_indexes_n6');
     await begin(journey, 'migration plan', shops('', { items: '' }), 'N6');
-    await insertShops(journey);
+    const { items: _, ...withoutItems } = shop('a', 'Rome');
+    await journey.db.collection('shops').insertOne(withoutItems);
     await useSchema(journey, shops('@@unique([items.sku], sparse: true)'), 'N6');
     const planned = await runMigrationPlan(journey.ctx, [
       ...(journey.origin === undefined ? [] : ['--from', journey.origin]),
