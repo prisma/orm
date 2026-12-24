@@ -12,7 +12,7 @@ changes:
         - '\bfield\.(?!scalar\(\s*type\.ObjectId\b)(?:(?!\bfield\.)[\s\S])*?\.mongo\(\s*\{\s*field:\s*[''"]_id[''"]'
   - id: mongo-document-id-on-variant
     summary: |
-      `prisma contract emit` and `defineContract` refuse a MongoDB variant that declares the field stored as `_id` when its base model declares none: `PSL_MONGO_ID_INVALID` in a Prisma schema, `CONTRACT.COLLECTION_INVALID` with `reason: 'document-id-on-variant'` in TypeScript. Declare the id on the base model. A variant that repeats its base's id exactly is still accepted.
+      `prisma contract emit` and `defineContract` refuse a MongoDB variant that declares the field stored as `_id` when its base model declares none: `PSL_MONGO_ID_INVALID` in a Prisma schema, `CONTRACT.COLLECTION_INVALID` with `reason: 'document-id-on-variant'` in TypeScript. Declare the id on the base model and leave it out of the variants. A variant that repeats its base's id field, without `@onCreate`, is still accepted.
     detection:
       glob: "**/*.{prisma,ts,mts,cts}"
       matches:
