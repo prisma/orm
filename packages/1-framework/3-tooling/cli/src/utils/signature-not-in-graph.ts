@@ -257,7 +257,7 @@ function mergeThenPlanAgain(
   const pointTheRef =
     refToMove === undefined
       ? undefined
-      : `point the ref at the new migration with \`${refSetToNewMigration(invocation, refToMove)}\``;
+      : `if \`${refToMove}\` deploys to this database, point it at the new migration with \`${refSetToNewMigration(invocation, refToMove)}\``;
   const moveAnyRef =
     targetRefName === undefined
       ? [`${MOVE_THE_DEPLOYED_REF} with \`${refSetToNewMigration(invocation)}\``]

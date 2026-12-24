@@ -348,7 +348,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
   const EMIT = 'Then run `{bin} contract emit`';
   const COPY = 'copy your data changes into its migration.ts';
   const REF_SET =
-    'point the ref at the new migration with `{bin} migration ref set production <new migration>`';
+    'if `production` deploys to this database, point it at the new migration with `{bin} migration ref set production <new migration>`';
   const PLAN_ON_TOP = `Plan your change again on top, from ${MISSING} or the last migration the merge brought after it`;
   const MERGE_MOVED = mergeKeeping(MISSING, '');
   const MERGE_MOVED_STEP = { kind: 'user-choice', label: `${MERGE_MOVED} ${EMIT}` };
@@ -435,7 +435,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     expect(envelope.meta?.['missingMigrations']).toEqual(names);
   });
 
-  it('says to point the ref the command was given at the new migration', () => {
+  it('says to point the ref the command was given at the new migration, if it deploys to this database', () => {
     expect(mismatch(ledger, { targetRefName: 'production' }).nextActions?.slice(2, 4)).toEqual([
       MERGE_STEP,
       planStep(`. Before you deploy, ${COPY}, run that file, and ${REF_SET}`),
