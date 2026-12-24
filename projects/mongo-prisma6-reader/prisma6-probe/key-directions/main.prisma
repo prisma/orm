@@ -1,0 +1,65 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model TextOwner {
+  id     String      @id @map("_id")
+  things TextThing[]
+}
+
+model TextThing {
+  id      Int        @id @map("_id")
+  ownerId String?    @db.ObjectId
+  owner   TextOwner? @relation(fields: [ownerId], references: [id])
+}
+
+model BytesOwner {
+  id     Bytes        @id @map("_id")
+  things BytesThing[]
+}
+
+model BytesThing {
+  id      Int         @id @map("_id")
+  ownerId Bytes?      @db.ObjectId
+  owner   BytesOwner? @relation(fields: [ownerId], references: [id])
+}
+
+model Level {
+  id    String @id @default(auto()) @map("_id") @db.ObjectId
+  name  String
+  games Game[]
+}
+
+model Game {
+  id      Int     @id @map("_id")
+  levelId String?
+  level   Level?  @relation(fields: [levelId], references: [id])
+}
+
+model Room {
+  id    Int    @id @map("_id")
+  desks Desk[] @ignore
+}
+
+model Desk {
+  id     Int   @id @map("_id")
+  roomId Int?
+  room   Room? @relation(fields: [roomId], references: [id])
+}
+
+model Post {
+  id     Int   @id @map("_id")
+  tagIDs Int[] @map("tag_ids")
+  tags   Tag[] @relation(fields: [tagIDs], references: [id])
+}
+
+model Tag {
+  id      Int    @id @map("_id")
+  postIDs Int[]
+  posts   Post[] @relation(fields: [postIDs], references: [id]) @ignore
+}

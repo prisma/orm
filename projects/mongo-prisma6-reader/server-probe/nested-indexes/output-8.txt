@@ -85,3 +85,22 @@ hashed tags, {} | {"tags":null} | {"tags":[]} | {"tags":["a"]}: ["stored","store
 hashed items.sku, {} | {"items":null} | {"items":[]} | {"items":[{"sku":"a"}]}: ["stored","stored","refused 16766","refused 16766"]
 hashed address.tags, {"address":null} | {"address":{"tags":[]}}: ["stored","refused 16766"]
 hashed tags with a filter that leaves the document out: ["stored","refused 16766"]
+-- a unique sparse index on a path through a list with a null element
+sparse items.sku, {"items":[null]} | {"items":[null]}: ["stored","stored"]
+sparse items.sku, {"items":[{"sku":"a"},null]} | {"items":[{"sku":"b"},null]}: ["stored","stored"]
+-- filters that leave out a document without a value: two without one, two with the same, and equality
+text, $gte "": ["stored","stored","stored","refused 11000","index"]
+boolean, $gte false: ["stored","stored","stored","refused 11000","index"]
+int, $gte -1e308: ["stored","stored","stored","refused 11000","index"]
+long, $gte -1e308: ["stored","stored","stored","refused 11000","index"]
+double, $gte -1e308: ["stored","stored","stored","refused 11000","index"]
+decimal, $gte -1e308: ["stored","stored","stored","refused 11000","index"]
+date, $type date: ["stored","stored","stored","refused 11000","whole collection"]
+ObjectId, $type objectId: ["stored","stored","stored","refused 11000","whole collection"]
+text at the end of a path to a list, $gte "": two empty lists, two with one element: ["stored","stored","stored","refused 11000"]
+-- a unique sparse index on a path with a gap below a list: one element with a value, one without
+sparse items.detail.code, [{},{"detail":{"code":"a"}}] and the same with another value: ["stored","stored"]
+sparse items.detail.code, [{"detail":null},{"detail":{"code":"a"}}] and the same with another value: ["stored","stored"]
+sparse items.parts.code, [{"parts":[]},{"parts":[{"code":"a"}]}] and the same with another value: ["stored","stored"]
+sparse items.parts.code, [{"parts":[{"code":"a"},null]}] and the same with another value: ["stored","stored"]
+sparse items.sku, [{"sku":"a"},{"sku":null}] and the same with another value: ["stored","refused 11000"]

@@ -254,3 +254,68 @@ step('hashed tags with a filter that leaves the document out', () => {
     { kind: 'a', tags: [] },
   ]);
 });
+
+print('-- a unique sparse index on a path through a list with a null element');
+for (const docs of [
+  [{ items: [null] }, { items: [null] }],
+  [{ items: [{ sku: 'a' }, null] }, { items: [{ sku: 'b' }, null] }],
+]) {
+  step(`sparse items.sku, ${docs.map((doc) => EJSON.stringify(doc)).join(' | ')}`, () => {
+    fresh({ 'items.sku': 1 }, { unique: true, sparse: true });
+    return insertAll(docs.map((doc) => ({ ...doc })));
+  });
+}
+
+print(
+  '-- filters that leave out a document without a value: two without one, two with the same, and equality',
+);
+const filters = {
+  'text, $gte ""': [{ $gte: '' }, 'x'],
+  'boolean, $gte false': [{ $gte: false }, true],
+  'int, $gte -1e308': [{ $gte: -1e308 }, NumberInt(5)],
+  'long, $gte -1e308': [{ $gte: -1e308 }, NumberLong('9007199254740993')],
+  'double, $gte -1e308': [{ $gte: -1e308 }, 1.5],
+  'decimal, $gte -1e308': [{ $gte: -1e308 }, NumberDecimal('1.5')],
+  'date, $type date': [{ $type: 'date' }, new Date(0)],
+  'ObjectId, $type objectId': [{ $type: 'objectId' }, new ObjectId('6500000000000000000000aa')],
+};
+for (const [label, [filter, value]] of Object.entries(filters)) {
+  step(label, () => {
+    fresh({ 'a.b': 1 }, { unique: true, partialFilterExpression: { 'a.b': filter } });
+    const stored = insertAll([
+      { a: { b: null } },
+      { a: { b: null } },
+      { a: { b: value } },
+      { a: { b: value } },
+    ]);
+    return [...stored, plan({ 'a.b': value })];
+  });
+}
+step('text at the end of a path to a list, $gte "": two empty lists, two with one element', () => {
+  fresh({ 'a.b': 1 }, { unique: true, partialFilterExpression: { 'a.b': { $gte: '' } } });
+  return insertAll([{ a: { b: [] } }, { a: { b: [] } }, { a: { b: ['x'] } }, { a: { b: ['x'] } }]);
+});
+
+print(
+  '-- a unique sparse index on a path with a gap below a list: one element with a value, one without',
+);
+const gaps = {
+  'items.detail.code': [
+    [{}, { detail: { code: 'a' } }],
+    [{ detail: null }, { detail: { code: 'a' } }],
+  ],
+  'items.parts.code': [
+    [{ parts: [] }, { parts: [{ code: 'a' }] }],
+    [{ parts: [{ code: 'a' }, null] }],
+  ],
+  'items.sku': [[{ sku: 'a' }, { sku: null }]],
+};
+for (const [path, cases] of Object.entries(gaps)) {
+  for (const items of cases) {
+    step(`sparse ${path}, ${EJSON.stringify(items)} and the same with another value`, () => {
+      fresh({ [path]: 1 }, { unique: true, sparse: true });
+      const other = JSON.parse(JSON.stringify(items).replace('"a"', '"b"'));
+      return insertAll([{ items }, { items: other }]);
+    });
+  }
+}

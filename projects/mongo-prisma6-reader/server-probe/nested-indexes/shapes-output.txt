@@ -1,0 +1,45 @@
+MongoDB 7.0.50
+sparse and a filter: refused 67 Error in specification { sparse: true, partialFilterExpression: { kind: "bug" }, name: "a_1", key: { a: 1 }, v: 2 } :: caused by :: cannot mix "partialFilterExp
+sparse: false and a filter: created a_1
+unique, sparse and a filter: refused 67 Error in specification { unique: true, sparse: true, partialFilterExpression: { kind: "bug" }, name: "a.b_1", key: { a.b: 1 }, v: 2 } :: caused by :: cannot mix
+unique hashed: refused 16764 Currently hashed indexes cannot guarantee uniqueness. Use a regular index.
+unique text: created a_text
+unique 2dsphere: created a_2dsphere
+unique 2d: created a_2d
+expireAfterSeconds on two fields: refused 67 TTL indexes are single-field indexes, compound indexes do not support TTL. Index spec: { expireAfterSeconds: 10, name: "a_1_b_1", key: { a: 1, b: 1 } }
+expireAfterSeconds on _id: refused 67 TTL indexes are single-field indexes, compound indexes do not support TTL. Index spec: { expireAfterSeconds: 10, name: "_id_1_a_1", key: { _id: 1, a: 1 } }
+hashed with a collation: created a_hashed
+text with a collation: refused 67 Error in specification { name: "a_text", key: { a: "text" }, v: 2, collation: { locale: "en", caseLevel: false, caseFirst: "off", strength: 3, numericOrdering: 
+text with the collation simple: created a_text
+text without a collation in a collection with one: refused 67 Error in specification { name: "a_text", key: { a: "text" }, v: 2, collation: { locale: "en", caseLevel: false, caseFirst: "off", strength: 3, numericOrdering: 
+text with simple in a collection with one: created a_text
+MongoDB 8.3.18
+sparse and a filter: refused 67 Error in specification { sparse: true, partialFilterExpression: { kind: "bug" }, name: "a_1", key: { a: 1 }, v: 2 } :: caused by :: cannot mix "partialFilterExp
+sparse: false and a filter: created a_1
+unique, sparse and a filter: refused 67 Error in specification { unique: true, sparse: true, partialFilterExpression: { kind: "bug" }, name: "a.b_1", key: { a.b: 1 }, v: 2 } :: caused by :: cannot mix
+unique hashed: refused 16764 Currently hashed indexes cannot guarantee uniqueness. Use a regular index.
+unique text: created a_text
+unique 2dsphere: created a_2dsphere
+unique 2d: created a_2d
+expireAfterSeconds on two fields: refused 67 TTL indexes are single-field indexes, compound indexes do not support TTL. Index spec: { expireAfterSeconds: 10, name: "a_1_b_1", key: { a: 1, b: 1 } }
+expireAfterSeconds on _id: refused 67 TTL indexes are single-field indexes, compound indexes do not support TTL. Index spec: { expireAfterSeconds: 10, name: "_id_1_a_1", key: { _id: 1, a: 1 } }
+hashed with a collation: created a_hashed
+text with a collation: refused 67 Error in specification { name: "a_text", key: { a: "text" }, v: 2, collation: { locale: "en", caseLevel: false, caseFirst: "off", strength: 3, numericOrdering: 
+text with the collation simple: created a_text
+text without a collation in a collection with one: refused 67 Error in specification { name: "a_text", key: { a: "text" }, v: 2, collation: { locale: "en", caseLevel: false, caseFirst: "off", strength: 3, numericOrdering: 
+text with simple in a collection with one: created a_text
+MongoDB 9.0.9
+sparse and a filter: refused 67 Error in specification { sparse: true, partialFilterExpression: { kind: "bug" }, name: "a_1", key: { a: 1 }, v: 2 } :: caused by :: cannot mix "partialFilterExp
+sparse: false and a filter: created a_1
+unique, sparse and a filter: refused 67 Error in specification { unique: true, sparse: true, partialFilterExpression: { kind: "bug" }, name: "a.b_1", key: { a.b: 1 }, v: 2 } :: caused by :: cannot mix
+unique hashed: refused 16764 Currently hashed indexes cannot guarantee uniqueness. Use a regular index.
+unique text: created a_text
+unique 2dsphere: created a_2dsphere
+unique 2d: created a_2d
+expireAfterSeconds on two fields: refused 67 TTL indexes are single-field indexes, compound indexes do not support TTL. Index spec: { expireAfterSeconds: 10, name: "a_1_b_1", key: { a: 1, b: 1 } }
+expireAfterSeconds on _id: refused 67 TTL indexes are single-field indexes, compound indexes do not support TTL. Index spec: { expireAfterSeconds: 10, name: "_id_1_a_1", key: { _id: 1, a: 1 } }
+hashed with a collation: created a_hashed
+text with a collation: refused 67 Error in specification { name: "a_text", key: { a: "text" }, v: 2, collation: { locale: "en", caseLevel: false, caseFirst: "off", strength: 3, numericOrdering: 
+text with the collation simple: created a_text
+text without a collation in a collection with one: refused 67 Error in specification { name: "a_text", key: { a: "text" }, v: 2, collation: { locale: "en", caseLevel: false, caseFirst: "off", strength: 3, numericOrdering: 
+text with simple in a collection with one: created a_text
