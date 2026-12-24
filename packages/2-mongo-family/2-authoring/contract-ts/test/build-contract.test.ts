@@ -874,7 +874,13 @@ describe('stored fields that no model maps', () => {
 
   it('are left out when the model maps the name, or its base holds the same field', () => {
     const models = [
-      { ...task, unmappedFields: [{ ...legacy, storedName: 't' }] },
+      {
+        ...task,
+        unmappedFields: [
+          { ...legacy, storedName: 't' },
+          { ...plain, storedName: '_id', many: { elementNullable: false } },
+        ],
+      },
       {
         ...bug,
         unmappedFields: [{ ...plain, storedName: 't' }, documentId],
