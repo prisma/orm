@@ -83,7 +83,7 @@ A contract written in Prisma 8 PSL and one built with the TypeScript builder get
 
 MongoDB stores binary data with a subtype: 0 is plain bytes and 4 is a UUID. MongoDB compares the subtype too, so the same 16 bytes with subtype 0 and with subtype 4 are different values.
 
-- **`Uuid`** holds a UUID as MongoDB drivers store it, subtype 4. It reads lower-case text with hyphens. A write and an ORM filter take that text in either case, with or without hyphens, or, at run time, the driver's `UUID`; the TypeScript type is `string`. Any UUID version is accepted. It can be an `_id`. `create()` must then be given the value, because the driver fills a missing `_id` with an `ObjectId`, which the collection validator refuses.
+- **`Uuid`** holds a UUID as MongoDB drivers store it, subtype 4. It reads lower-case text with hyphens. A write and an ORM filter take that text in either case, with or without hyphens, or, at run time, the driver's `UUID`; the TypeScript type is `string`. Any UUID version is accepted. It can be an `_id`. A create must then give the value, because MongoDB fills a missing `_id` with an `ObjectId`: without it the call doesn't compile, and throws `ORM.FIELD_REQUIRED`.
 - **`Bytes`** (`Binary`) holds plain bytes, subtype 0.
 - **`Bson`** holds any subtype and reads it back as the driver's `Binary`. A field stored as `_id` cannot be `Bson`.
 

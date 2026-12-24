@@ -245,6 +245,15 @@ describe.each<[string, MongoClientOptions]>([
         expect((await one.updateFirst({ badge: cid }))?.badge).toBe(cid);
       }));
 
+    it('refuses to create a document without its Uuid id', () =>
+      withClient(options, async ({ orm }, mongoDb) => {
+        // @ts-expect-error the id is missing
+        const created = orm.posts.create({ title: 'one', ownerId: ada });
+
+        await expect(created).rejects.toMatchObject({ code: 'ORM.FIELD_REQUIRED' });
+        expect(await mongoDb.collection('posts').countDocuments()).toBe(0);
+      }));
+
     it('refuses text that is not a UUID, naming the field', () =>
       withClient(options, async ({ orm }) => {
         const refusal = {
