@@ -1,0 +1,45 @@
++ prisma 6.19.3 (8.0.1 is available)
+
+Done in 6.9s using pnpm v10.27.0
+=== main.prisma
+The schema at main.prisma is valid 🚀
+=== typemix.prisma
+Prisma schema warning:
+- Warning validating field `b` in model `A`: Field A.bs and B.id must have the same native type for MongoDB to join those collections correctly. Consider either removing B.id's native type attribute or adding '@db.ObjectId' to A.bs. Beware that this will become an error in the future.
+Error: Prisma schema validation - (validate wasm)
+Error code: P1012
+error: Error parsing attribute "@relation": The scalar field defined in `fields` argument must be an array of the same type defined in `references`
+  -->  typemix.prisma:11
+   | 
+10 |   bs String[]
+11 |   b B[] @relation(fields: [bs], references: [id])
+   | 
+Validation Error Count: 1
+[Context: validate]
+Prisma CLI Version : 6.19.3
+=== PUSH
+Prisma schema loaded from main.prisma
+Datasource "db": MongoDB database "r6" at "127.0.0.1:27017"
+Applying the following changes:
+
+[+] Collection `D`
+[+] Collection `U`
+[+] Unique index `U_u_key` on ({"u":1})
+
+
+🚀  Your database indexes are now in sync with your Prisma schema. Done in 28ms
+
+Running generate... (Use --skip-generate to skip the generators)
+Running generate... - Prisma Client
+✔ Generated Prisma Client (v6.19.3) to ./node_modules/.pnpm/@prisma+client@6.19
+.3_prisma@6.19.3/node_modules/@prisma/client in 19ms
+
+createMany now id P2002 nvocation in
+/w/run.js:3:11
+
+  1 const {PrismaClient}=require('@prisma/client');
+  2 (async()=>{const p=new PrismaClient();
+→ 3 await p.d.createMany(
+Unique constraint failed on the constraint: `_id_`
+upsert by id { id: '9114cfd5-ef0f-4d5b-9520-2b3dc2b4fd40', v: null, u: 'a' }
+upsert differing { id: 'z', v: null, u: 'b' }
