@@ -23,7 +23,11 @@ import type {
 import { deepEqual, MongoSchemaCollection, MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { ifDefined } from '@internal/utils/defined';
 import { collectionHasOptions, writesCollectionCreate } from './mongo-collection-creates';
-import { type CollectionControl, collectionControlOf } from './mongo-control-policy';
+import {
+  type CollectionControl,
+  collectionControlOf,
+  declaredCollection,
+} from './mongo-control-policy';
 import type { MongoPlannerConflict } from './mongo-planner-conflict';
 import type { OpFactoryCall } from './op-factory-call';
 import {
@@ -136,10 +140,10 @@ function validatorUpdateLabel(
     : `Update validator on ${collName} (${parts.join('; ')})`;
 }
 
-type FilledIn = (value: unknown, fromDatabase: boolean) => boolean;
+type FilledIn = (value: unknown, mayBeDefault: boolean) => boolean;
 
 const never: FilledIn = () => false;
-const byLocale: FilledIn = (_value, fromDatabase) => fromDatabase;
+const byLocale: FilledIn = (_value, mayBeDefault) => mayBeDefault;
 const is =
   (filledIn: unknown): FilledIn =>
   (value) =>
@@ -150,7 +154,7 @@ const is =
  * value that means the same as leaving the key out. MongoDB reports more keys than these, and newer
  * versions add to them; none of those is a change the user made. MongoDB's default for four fields
  * of a collation depends on the locale, so a value the database reports for them may be that
- * default, and one a contract states may not:
+ * default, unless the contract the database was signed with states it:
  * https://www.mongodb.com/docs/manual/reference/collation-locales-defaults/
  */
 const COMPARED_KEYS = {
@@ -195,7 +199,7 @@ function comparableOption(
   option: ComparedOption,
   value: unknown,
   other: unknown,
-  fromDatabase: boolean,
+  mayBeDefault: (key: string) => boolean = () => false,
 ): unknown {
   if (!isPlainObject(value)) return value;
   const keys: Readonly<Record<string, FilledIn>> = COMPARED_KEYS[option];
@@ -203,9 +207,17 @@ function comparableOption(
     Object.entries(value).filter(
       ([key, given]) =>
         Object.hasOwn(keys, key) &&
-        ((isPlainObject(other) && Object.hasOwn(other, key)) || !keys[key]?.(given, fromDatabase)),
+        ((isPlainObject(other) && Object.hasOwn(other, key)) ||
+          !keys[key]?.(given, mayBeDefault(key))),
     ),
   );
+}
+
+/** Where the options a plan starts from come from. */
+interface OriginSource {
+  readonly fromDatabase: boolean;
+  /** The keys of the collection's collation that the contract the database was signed with states; none when that contract is not known. */
+  readonly statedCollationKeys: readonly string[];
 }
 
 interface ImmutableOptionChange {
@@ -217,7 +229,7 @@ interface ImmutableOptionChange {
 function immutableOptionChange(
   originOptions: MongoSchemaCollectionOptions | undefined,
   destOptions: MongoSchemaCollectionOptions | undefined,
-  fromDatabase: boolean,
+  source: OriginSource,
 ): ImmutableOptionChange | undefined {
   const origin = reportedOptions(originOptions);
   const dest = reportedOptions(destOptions);
@@ -225,10 +237,17 @@ function immutableOptionChange(
     { option: 'capped', from: origin.capped, to: dest.capped },
     ...COMPARED_OPTIONS.map((option) => ({
       option,
-      from: comparableOption(option, origin[option], dest[option], fromDatabase),
-      to: fromDatabase
-        ? comparableOption(option, dest[option], dest[option], false)
-        : comparableOption(option, dest[option], origin[option], false),
+      from: comparableOption(
+        option,
+        origin[option],
+        dest[option],
+        (key) => source.fromDatabase && !source.statedCollationKeys.includes(key),
+      ),
+      to: comparableOption(
+        option,
+        dest[option],
+        source.fromDatabase ? dest[option] : origin[option],
+      ),
     })),
   ];
   return changes.find(({ from, to }) => canonicalize(from) !== canonicalize(to));
@@ -272,7 +291,7 @@ function planCollectionDiff(
   originColl: MongoSchemaCollection | undefined,
   destColl: MongoSchemaCollection | undefined,
   writtenDestColl: MongoSchemaCollection | undefined,
-  fromDatabase: boolean,
+  source: OriginSource,
 ): CollectionDiff {
   const collCreates: OpFactoryCall[] = [];
   const drops: OpFactoryCall[] = [];
@@ -305,11 +324,7 @@ function planCollectionDiff(
   } else if (!destColl) {
     collDrops.push(new DropCollectionCall(collName));
   } else {
-    const immutableChange = immutableOptionChange(
-      originColl.options,
-      destColl.options,
-      fromDatabase,
-    );
+    const immutableChange = immutableOptionChange(originColl.options, destColl.options, source);
     if (immutableChange) {
       conflicts.push({
         kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
@@ -494,10 +509,28 @@ export type CollectionPlan =
       readonly control: CollectionControl;
     };
 
+/** The contracts a plan goes between, and the collections it finds under a new name. */
+export interface PlanContracts {
+  readonly contract: MongoContract;
+  readonly fromContract: Contract | null;
+  /** The new name of each collection of `fromContract` that the plan renames or that was renamed by hand, by its old name. */
+  readonly renamedCollections: ReadonlyMap<string, string>;
+}
+
+function statedCollationKeysOf(
+  collection: string,
+  { fromContract, renamedCollections }: PlanContracts,
+): readonly string[] {
+  if (fromContract === null) return [];
+  const [oldName = collection] =
+    [...renamedCollections].find(([, newName]) => newName === collection) ?? [];
+  return Object.keys(declaredCollection(fromContract, oldName)?.options?.collation ?? {});
+}
+
 export function collectionPlanOf(
   collection: string,
   schemas: CollectionPlanSchemas,
-  contracts: { readonly contract: MongoContract; readonly fromContract: Contract | null },
+  contracts: PlanContracts,
 ): CollectionPlan {
   const origin = schemas.origin.collection(collection);
   const diff = planCollectionDiff(
@@ -505,7 +538,10 @@ export function collectionPlanOf(
     origin,
     schemas.destination.collection(collection),
     schemas.writtenDestination.collection(collection),
-    schemas.origin.fromDatabase,
+    {
+      fromDatabase: schemas.origin.fromDatabase,
+      statedCollationKeys: statedCollationKeysOf(collection, contracts),
+    },
   );
   const control = collectionControlOf(contracts.contract, contracts.fromContract, collection);
   return plansChangesTo(control.policy, origin !== undefined)
