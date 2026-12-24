@@ -1,3 +1,4 @@
+import { storedIndexFilter } from '@internal/mongo-contract/index-filter';
 import { extendedJsonKeyOf } from '@internal/mongo-value/stored-values';
 import { storedNameOf } from './build-models';
 import type { BuildRefusal } from './build-refusals';
@@ -95,9 +96,7 @@ function misnamedKeysIn(value: unknown, members: readonly Member[], at: string):
     return value.flatMap((entry, index) => misnamedKeysIn(entry, members, placeOf(index)));
   }
   if (typeof value !== 'object' || value === null) return [];
-  const prototype: unknown = Object.getPrototypeOf(value);
-  const isDocument = prototype === Object.prototype || prototype === null;
-  if (!isDocument || extendedJsonKeyOf(value) !== undefined) return [];
+  if (extendedJsonKeyOf(value) !== undefined) return [];
   return Object.entries(value).flatMap(([key, entry]) => {
     if (key.startsWith('$')) return misnamedKeysIn(entry, members, placeOf(key));
     const followed = followPath(key, members);
@@ -109,7 +108,7 @@ function misnamedKeysIn(value: unknown, members: readonly Member[], at: string):
 }
 
 /**
- * Refuses an index's filter that names a field as the schema does where documents store it under another name: MongoDB would look for a field no document has, and the index would hold nothing. A name that any model of the collection stores a field under is right, and so is one the schema does not know.
+ * Refuses an index's filter that names a field as the schema does where documents store it under another name: MongoDB would look for a field no document has, and the index would hold the wrong documents: none, or, for a comparison with `null`, every one. A name that any model of the collection stores a field under is right, and so is one the schema does not know.
  */
 export function checkIndexFilterNames(input: {
   readonly models: readonly ModelNode[];
@@ -125,19 +124,22 @@ export function checkIndexFilterNames(input: {
     for (const [position, index] of (model.indexes ?? []).entries()) {
       const filter = index.options?.partialFilterExpression;
       if (filter === undefined || model.collection === undefined) continue;
+      // The builder has refused a filter that cannot be stored, such as one that contains itself.
+      const stored = storedIndexFilter(filter);
+      if (!stored.ok) continue;
       const others = models.filter(
         (other) => other !== model && other.collection === model.collection,
       );
       // The model's own members come first, so that its stored name is the one to write.
       const members = [model, ...others].flatMap((each) => modelMembers(each, definitions));
-      for (const { at, key, stored } of misnamedKeysIn(filter, members, '')) {
+      for (const { at, key, stored: name } of misnamedKeysIn(stored.value, members, '')) {
         refusals.push({
           kind: 'indexFilter',
           key: { kind: 'index', model: model.modelName, position },
           refusal: {
             path: at,
-            found: `the name "${key}", which documents store as "${stored}"`,
-            fix: `write "${stored}" instead`,
+            found: `the name "${key}", which documents store as "${name}"`,
+            fix: `write "${name}" instead`,
           },
           signature: JSON.stringify({ fields: index.fields }),
         });

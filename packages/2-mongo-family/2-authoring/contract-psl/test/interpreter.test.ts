@@ -2059,6 +2059,43 @@ model Item {
       expect(indexes![0]!['wildcardProjection']).toEqual({ metadata: 1, 'nested.path': 1 });
     });
 
+    it.each([
+      [
+        '{\\"total\\": {\\"$gt\\": 9007199254740993}}',
+        '9007199254740993, which would be rounded to 9007199254740992',
+        'write {\\"$numberLong\\":\\"9007199254740993\\"} instead',
+      ],
+      [
+        '{\\"total\\": {\\"$gt\\": 1e400}}',
+        '1e400, which would be rounded to Infinity',
+        'write {\\"$numberDecimal\\":\\"1E+400\\"} instead',
+      ],
+    ])('refuses a number in a filter that would be rounded: %s', (filter, found, fix) => {
+      const result = interpret(`
+        model Events {
+          id    ObjectId @id @map("_id")
+          total BigInt
+          @@index([total], filter: "${filter}")
+        }
+      `);
+      const messages = result.ok ? [] : result.failure.diagnostics.map(({ message }) => message);
+      expect(messages).toEqual([expect.stringContaining(found)]);
+      expect(messages[0]).toContain(fix);
+    });
+
+    it('takes a number in a filter that a JavaScript number keeps', () => {
+      const ir = interpretOk(`
+        model Events {
+          id    ObjectId @id @map("_id")
+          total Float
+          @@index([total], filter: "{\\"total\\": {\\"$gt\\": 0.10}}")
+        }
+      `);
+      expect(getIndexes(ir, 'Events')![0]!['partialFilterExpression']).toEqual({
+        total: { $gt: 0.1 },
+      });
+    });
+
     it.each(['include', 'exclude'])('refuses an %s path named __proto__', (option) => {
       const result = interpret(`
         model Events {

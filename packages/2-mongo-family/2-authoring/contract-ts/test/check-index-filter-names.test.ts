@@ -127,4 +127,10 @@ describe('checkIndexFilterNames', () => {
   ])('accepts %s', (_, filter) => {
     expect(misnamed(filter)).toEqual([]);
   });
+
+  it('leaves a filter that contains itself to the check of its values', () => {
+    const circular: Record<string, unknown> = { authorId: 'a' };
+    circular['self'] = circular;
+    expect(misnamed(circular as MongoIndexFilter)).toEqual([]);
+  });
 });
