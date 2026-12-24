@@ -44,6 +44,8 @@ Dates from MongoDB's [lifecycle schedule](https://www.mongodb.com/legal/support-
 
 890 tests against a real server: 658 in `test/integration/test/mongo`, and 232 in the adapter, driver, facade and ORM packages.
 
+The driver is 7.5.0, from the lockfile, or 8.0.0.
+
 | Server | Driver 7 | Driver 8 |
 | --- | --- | --- |
 | 7.0.50 | all pass | not run |
@@ -52,7 +54,7 @@ Dates from MongoDB's [lifecycle schedule](https://www.mongodb.com/legal/support-
 
 - **Driver 8 at run time.** The build made with driver 7 passed unchanged with `mongodb` and `bson` 8.0.0 installed.
 - **Driver 8 in type checking.** Two errors: `CreateIndexCommand` (`ddl-commands.ts`) and `CreateIndexWireCommand` (`wire-commands.ts`) implement the driver's `CreateIndexOptions`, which no longer holds index options. The other 17 MongoDB packages check clean.
-- **`bson`.** Drivers 7.10.1 and 8.0.0 each refuse an `ObjectId` made by the other. Both drivers export every BSON class our target imports from `bson`, so the target could take them from `mongodb` and an application would need only one copy.
+- **`bson`.** Drivers 7.10.1 and 8.0.0 each refuse an `ObjectId` made by the other. Both drivers export every BSON class our target imports from `bson`, and `EJSON` as `BSON.EJSON`. Importing them from `mongodb` would load the whole driver: 159 files and about 115 ms, against 2 files and 12 to 19 ms for `bson`.
 - **Server 9.0, a real defect.** 9.0 reports a new `fixedBucketing` value for a time-series collection. Our planner reads it as a change to an option that cannot change, and refuses to plan, even when nothing changed. It accounts for most of the failures.
 - **Server 9.0, other failures.** Dropping an index that does not exist succeeds, where 8.0 refuses it. One test expects a different document id in a validation failure; not looked into yet.
 - **Test library.** `mongodb-memory-server` 11.2.0 cannot start a 9.0 replica set; 12.1.0 can.

@@ -31,29 +31,39 @@ Agreed on 2026-12-24. Each decision is open to evidence.
 
 **Signing, verifying and migrating refuse an older server**, as on every SQL database (ADR 335), in the words the framework already has.
 
+**The runtime and command-line entry points give the target its BSON classes.** Our target builds `ObjectId`, `Long` and other BSON values with its own copy of `bson`, which would clash with a driver of another major. It cannot import them from `mongodb` instead: 13 entry points would then load the driver, among them `./static` and `./contract-builder`, and ADR 274 keeps the static entry free of it. So the entry points that load the driver hand its classes to the target, the way `setFallbackTemporal` hands over a date library today. If that fails on something that needs BSON values without a driver, we come back to this decision, because the alternative reverses ADR 274.
+
+**`prisma orm init` asks for the whole range,** so a new project gets the newest driver. Driver 8 states Node.js 22.24, and we support 22.18, so slice 3 checks what each package manager does there and the documentation says how to stay on 7.
+
 ## Requirements
 
-1. An application with driver 7 and one with driver 8 each install, type-check and run, with every package manager we support. Each ends up with one `mongodb` and one `bson`.
-2. An application can pass one driver connection to both Prisma and Mongoose 9.
-3. If two copies of the driver or of `bson` meet anyway, the error says so and says what to do.
-4. No type of our own has another shape under one driver than under the other. The classes that `@prisma/orm-mongo/bson` passes on from the driver are the exception: they are the installed driver's, so they change when the user changes the driver. ADR 219 says so.
-5. ADR 219 states the rule for every driver: what we do when a driver publishes a major while its database package is GA. It shows that adding a major later breaks nobody.
-6. `db sign`, `db verify`, `db init`, `db update` and `db migrate` refuse a server older than 7.0, and one whose version cannot be read, before they change anything.
+1. An application that lists `mongodb` itself, at 7 or at 8, installs, type-checks and runs. It ends up with one `mongodb` and one `bson`. This holds for npm, pnpm, Yarn with `node_modules` and with Plug'n'Play, and Bun, hoisted and isolated, as ADR 329 lists them. A script checks it from packed packages, so that it can be run again when a driver major is added.
+2. An application can pass one driver connection to both Prisma and Mongoose 9, with the `mongodb` line our documentation gives. Mongoose fixes a narrow range (`~7.9` today), so our range alone does not give one copy.
+3. A client from another driver major than the one our packages load is refused when it is given to us, before any query. The error has a code, names both versions, and says what to do. Two copies of the same major keep working. The existing error for a BSON value of another major also says what to do.
+4. No published type of ours is built from a driver type, except where it takes or returns the driver's own `MongoClient`, `Db`, `Document` or a class from `@prisma/orm-mongo/bson`. Those are the installed driver's, and ADR 219 lists the places. A small application type-checks against the packed packages with `skipLibCheck: false` on both majors.
+5. ADR 219 states the rule for every driver. A minor release may add a driver major when one unchanged build type-checks and passes its tests on every major we accept, and no published type is built from a driver type. When one build cannot, the new major waits for the next major of Prisma. An accepted major is dropped only there. The rule also fits a driver whose types come from a package of their own, as `pg` does.
+6. `db sign`, `db verify`, `db init`, `db update` and `db migrate` refuse a server older than 7.0, and one whose version cannot be read, before they change anything, Prisma's own collections included. Commands that only read a schema are not refused. `db verify --signature-only` reads no schema and does not refuse, which is accepted.
 7. An audit says which features our documentation offers that 7.0 lacks, as ADR 248 did for PostgreSQL 15. Where there is one, the documentation says which version it needs.
 8. The MongoDB tests pass on 9.0. A time-series collection that has not changed plans nothing there, and no error message states what is untrue on 9.0.
-9. Every pull request runs the MongoDB tests on server 7.0 and on 9.0, and on driver 7.6.0 and driver 8. A failure blocks the merge.
+9. Before every merge, CI runs the MongoDB tests on two pairs: server 7.0 with driver 7.6.0, and server 9.0 with driver 8. Each job prints the driver our packages resolve and fails if it is another one. The other two pairs are run once by hand.
 10. The supported versions page gives the driver range, the oldest server, and 31 August 2027 as the end of MongoDB's support for 7.0.
+11. `./static` and `./contract-builder` load no driver.
+
+## Before GA
+
+Requirements 3, 4 and 6 break users if they come later, so they land before the release that makes MongoDB GA.
 
 ## Not in this project
 
 - **A check that the server is a replica set.** Nothing in a contract needs one today, and it would need a new kind of refusal in the framework. The transactions project raises it if it needs it.
 - **A warning when an application connects to an old server (TML-2320).** ADR 335 rejected reading the database at connect time, because it costs a query at every start. The ticket gets that answer.
-- **Atlas, sharded clusters, and services that imitate MongoDB.** The proof project tries the deployments we claim. One that reports a version below 7.0 will be refused.
+- **Atlas, sharded clusters, and services that imitate MongoDB.** The proof project tries the deployments we claim. One that reports a version below 7.0 will be refused; slice 4 lists those we know of.
 - **Bun's minimum version**, the other half of TML-4018. That half moves to its own ticket.
+- **The `mariadb` driver**, an exact ordinary dependency whose type we publish. It departs from ADR 219 already and belongs to the work on MariaDB.
 - Any change in `packages/1-framework` beyond the driver range that `prisma orm init` installs, which is an existing list.
 
 ## Assumptions to test early
 
-- Our target can take every BSON class from `mongodb` in place of its own `bson` dependency, without pulling the driver into code that must run without it.
-- Every package manager gives one copy with a peer range of two majors.
+- The target can take its BSON classes from whoever loads the driver, and nothing needs them without a driver.
+- Something public on a client tells its driver major.
 - Every feature we document works on 7.0.
