@@ -28,7 +28,7 @@ export class MongoSchemaIndex extends MongoSchemaIRNode {
   readonly keys: ReadonlyArray<MongoIndexKey>;
   /** True while MongoDB is still building the index, which can still fail. Absent when the build has ended. */
   readonly building?: boolean | undefined;
-  /** The shards that hold documents of the collection and lack the index, when other shards have it and none is building it. A build that failed on some shards leaves this. */
+  /** The shards that hold part of the collection and lack the index, when other shards have it and none is building it. A build that failed on some shards leaves this. */
   readonly missingOnShards?: readonly string[] | undefined;
   readonly unique: boolean;
   readonly sparse?: boolean | undefined;

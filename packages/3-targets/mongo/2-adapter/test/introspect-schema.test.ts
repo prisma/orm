@@ -417,7 +417,7 @@ describe('introspectSchema', () => {
       });
     });
 
-    it('reads the statistics of the primary as they are now, whatever the connection URL says', async () => {
+    it('reads the statistics of each shard from its primary as they are now, a missing field as empty', async () => {
       const aggregate = vi.fn((_pipeline: unknown, _options: unknown) => ({
         toArray: async () => [{ indexBuilds: [], indexSizes: { email_1: 4096 } }],
       }));
@@ -429,8 +429,21 @@ describe('introspectSchema', () => {
         }),
       } as unknown as Db);
 
-      expect(aggregate.mock.calls.map(([, options]) => options)).toEqual([
-        { readPreference: 'primary', readConcern: { level: 'local' } },
+      expect(aggregate.mock.calls).toEqual([
+        [
+          [
+            { $collStats: { storageStats: {} } },
+            {
+              $project: {
+                _id: 0,
+                shard: 1,
+                indexBuilds: { $ifNull: ['$storageStats.indexBuilds', []] },
+                indexSizes: { $ifNull: ['$storageStats.indexSizes', {}] },
+              },
+            },
+          ],
+          { readPreference: 'primary', readConcern: { level: 'local' } },
+        ],
       ]);
     });
 

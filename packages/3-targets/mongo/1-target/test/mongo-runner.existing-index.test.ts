@@ -183,15 +183,38 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
       });
     });
 
-    it('stops when the index is gone, because its build failed after the list was read', async () => {
-      const harness = harnessWithIndex({ ddlError: unauthorized });
+    const gone =
+      'Its build failed, or somebody dropped it. If the build failed because documents hold the same value, repair them first.';
 
-      const result = await execute(harness, [createEmailIndex]);
+    it.each([
+      {
+        refused: conflict,
+        why: `${gone} Then run the command again, which creates the index; operations that already ran are skipped. ${unchanged}`,
+      },
+      {
+        refused: unauthorized,
+        why: `${gone} ${noRight} So have somebody else create the index again, ${runAgain} ${unchanged}`,
+      },
+    ])(
+      'stops when the index is gone since the list was read ($refused.codeName)',
+      async ({ refused, why }) => {
+        const result = await execute(harnessWithIndex({ ddlError: refused }), [createEmailIndex]);
 
-      expect(result.assertNotOk().message).toBe(
-        'Operation index.users.create(email_1) stopped: MongoDB has not finished building index email_1 on collection users',
-      );
-    });
+        expect(failureFields(result.assertNotOk())).toEqual({
+          code: 'MIGRATION.EXECUTION_FAILED',
+          message:
+            'Operation index.users.create(email_1) stopped: index email_1 on collection users is no longer there',
+          why,
+          meta: {
+            operationId: 'index.users.create(email_1)',
+            mongoCode: refused.code,
+            index: 'email_1',
+            collection: 'users',
+            databaseUnchanged: true,
+          },
+        });
+      },
+    );
   });
 
   it('fails as a first run does when the build it waited for failed on repeated values', async () => {

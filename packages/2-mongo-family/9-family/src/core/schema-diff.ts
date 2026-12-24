@@ -139,7 +139,7 @@ function missingOnShardsText(
   const update =
     controlPolicy === 'managed' ? 'run db update, or, in a project that uses migrations, ' : '';
   return {
-    text: `In the sharded cluster, ${shardsText(shards)} ${hold} documents of this collection and ${do_} not have this index, so it has no effect for them. If its build failed because documents hold the same value, repair them first. Then ${update}create the same index in mongosh, connected to mongos.`,
+    text: `In the sharded cluster, ${shardsText(shards)} ${hold} part of this collection and ${do_} not have this index, so it has no effect there. If its build failed because documents hold the same value, repair them first. Then ${update}create the same index in mongosh, connected to mongos.`,
     cause: 'differs',
   };
 }

@@ -1656,39 +1656,53 @@ function isDuplicateKeyError(error: unknown): error is object {
 }
 
 /**
- * The failure when an after-check found an index in the list, the index is not finished, and MongoDB refuses the command that would finish it: `refusal` is a missing right or a conflict.
+ * The failure when an after-check found an index in the list, the index is not finished, and MongoDB refuses the command that would finish it: `refusal` is a missing right or a conflict, and `found` the index as the schema has it now, if it still does.
  */
 function unfinishedIndexFailure(
   op: MongoMigrationPlanOperation,
   command: CreateIndexCommand,
   refusal: object,
-  missingOnShards: readonly string[] | undefined,
+  found: MongoSchemaIndex | undefined,
   before: Ran,
 ): MongoMigrationRunnerResult {
-  const index = indexNameOf(command);
-  const reason = isUnauthorizedError(refusal)
+  const index = `index ${indexNameOf(command)} on collection ${command.collection}`;
+  const missingOnShards = found?.missingOnShards;
+  const lacksRight = isUnauthorizedError(refusal)
     ? `The user lacks the createIndex right on ${refusedDatabase(refusal)}, which the built-in role readWrite includes.`
-    : 'MongoDB has the index with other options than this operation gives it.';
-  const [state, why] =
-    missingOnShards === undefined
-      ? [
-          `MongoDB has not finished building index ${index} on collection ${command.collection}`,
-          `The build can still fail, and MongoDB then removes the index. ${reason} So the run cannot wait for the build. ${rerunText('Run the command again when the build has ended', before)}`,
-        ]
-      : [
-          `index ${index} on collection ${command.collection} is missing on ${missingOnShards.length === 1 ? 'shard' : 'shards'} ${missingOnShards.join(', ')}`,
-          `${reason} So the run cannot create it there. ${rerunText('Create the index there in mongosh, connected to mongos, with the options it has on the other shards, then run the command again', before)}`,
-        ];
-  return runnerFailure('MIGRATION.EXECUTION_FAILED', `Operation ${op.id} stopped: ${state}`, {
-    why,
-    meta: {
-      operationId: op.id,
-      mongoCode: Reflect.get(refusal, 'code'),
-      index,
-      collection: command.collection,
-      ...ifDefined('missingOnShards', missingOnShards),
-    },
-  });
+    : undefined;
+  const reason =
+    lacksRight ?? 'MongoDB has the index with other options than this operation gives it.';
+  const stopped = (state: string, why: string) =>
+    runnerFailure('MIGRATION.EXECUTION_FAILED', `Operation ${op.id} stopped: ${state}`, {
+      why,
+      meta: {
+        operationId: op.id,
+        mongoCode: Reflect.get(refusal, 'code'),
+        index: indexNameOf(command),
+        collection: command.collection,
+        ...ifDefined('missingOnShards', missingOnShards),
+      },
+    });
+  if (found === undefined) {
+    const again =
+      lacksRight === undefined
+        ? 'Then run the command again, which creates the index'
+        : `${lacksRight} So have somebody else create the index again, then run the command again`;
+    return stopped(
+      `${index} is no longer there`,
+      `Its build failed, or somebody dropped it. If the build failed because documents hold the same value, repair them first. ${rerunText(again, before)}`,
+    );
+  }
+  if (missingOnShards !== undefined) {
+    return stopped(
+      `${index} is missing on ${missingOnShards.length === 1 ? 'shard' : 'shards'} ${missingOnShards.join(', ')}`,
+      `${reason} So the run cannot create it there. ${rerunText('Create the index there in mongosh, connected to mongos, with the options it has on the other shards, then run the command again', before)}`,
+    );
+  }
+  return stopped(
+    `MongoDB has not finished building ${index}`,
+    `The build can still fail, and MongoDB then removes the index. ${reason} So the run cannot wait for the build. ${rerunText('Run the command again when the build has ended', before)}`,
+  );
 }
 
 /** Whether an after-check of `operation` requires an index in the list of `collection`. */
@@ -2619,7 +2633,7 @@ export class MongoMigrationRunner {
         if (!isIndexConflictError(error) && !isUnauthorizedError(error)) throw error;
         const index = await this.indexAsRead(command);
         if (index === undefined || index.building || index.missingOnShards) {
-          return unfinishedIndexFailure(operation, command, error, index?.missingOnShards, before);
+          return unfinishedIndexFailure(operation, command, error, index, before);
         }
       }
     }

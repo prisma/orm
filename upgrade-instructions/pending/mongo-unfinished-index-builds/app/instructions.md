@@ -13,7 +13,7 @@ changes:
 
 This applies only to MongoDB, and only when Prisma's commands run as a database user with a **custom role**. With a built-in role such as `read`, `readWrite`, `dbAdmin`, `dbOwner` or `root`, there is nothing to do. If you don't know the role, step 1 shows it. The running application is not affected, only Prisma's commands.
 
-MongoDB lists an index from the moment its build starts, and the build can still fail. Prisma now checks that an index is finished before it treats it as existing. For that the user needs the `collStats` right on the application's database. Without it `prisma db verify`, `db sign`, `db schema`, `db init`, `db update` and `db migrate` stop with `CONTRACT.INDEX_BUILDS_READ_FAILED`. `db migrate` stops before it changes anything.
+MongoDB lists an index from the moment its build starts, and the build can still fail. Prisma now checks that an index is finished before it treats it as existing. For that the user needs the `collStats` right on the application's database. Without it `prisma db verify`, `db sign`, `db schema`, `db init`, `db update` and `db migrate` stop with `CONTRACT.INDEX_BUILDS_READ_FAILED`. `db migrate` stops before it applies any of your migrations.
 
 **1. Check the right** on every database Prisma's commands run against, production above all, because a restricted role is most likely there. Connect with `mongosh` to each as the user that runs the commands there, with the application's database in the URL, and run:
 

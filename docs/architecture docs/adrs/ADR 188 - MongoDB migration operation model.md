@@ -156,7 +156,7 @@ The checks in `ops.json` are unchanged, so migrations written earlier are covere
 
 #### Commands that read the schema
 
-`db verify`, `db sign`, `db schema`, the check after a migration, and the planning of `db init` and `db update` read the whole schema, and create no index while they read. So for each collection with more than the index on `_id`, introspection reads `listIndexes`, then the aggregation stage `$collStats` with `storageStats`. Each shard that holds documents of the collection answers with `indexBuilds`, the indexes it is building, and `indexSizes`, every index it has, finished or not. An index is finished when every one of them has it and none is building it. Otherwise:
+`db verify`, `db sign`, `db schema`, the check after a migration, and the planning of `db init` and `db update` read the whole schema, and create no index while they read. So for each collection with more than the index on `_id`, introspection reads `listIndexes`, then the aggregation stage `$collStats` with `storageStats`. Each shard that holds chunks of the collection answers with `indexBuilds`, the indexes it is building, and `indexSizes`, every index it has, finished or not. An index is finished when every one of them has it and none is building it. Otherwise:
 
 | Answer | In the schema | Example |
 | --- | --- | --- |
@@ -164,14 +164,14 @@ The checks in `ops.json` are unchanged, so migrations written earlier are covere
 | No shard has it | left out, so it is missing | Its build failed after `listIndexes` was read |
 | Some shards lack it, none is building it | `missingOnShards: ['s2']` | A unique index was built on `s1` and failed on `s2`, which has repeated values |
 
-The last state does not pass by itself, and `listIndexes` through `mongos` can still list the index, because one shard answers it.
+The last state does not pass by itself. Introspection sees it when the shard that answers `listIndexes` through `mongos` has the index. When that shard lacks it, the index is not listed: it is reported as missing if the contract has it, and is not seen at all if the contract does not.
 
 What the commands do with an index that is `building` or has `missingOnShards`:
 
 - **The contract has it.** A schema check reports it and says why, so `db sign` does not sign. `db init` and `db update` plan a `createIndex`. Its postcheck already holds, so the runner sends the step again, which waits for the build or creates the index on the shards that lack it. The general advice for a schema that differs still follows the report. Running `db update` is right, but changing the contract is not.
 - **The contract does not have it.** It is an extra index like any other: a failure only with `--strict`. `db update` drops it from a collection Prisma manages, which ends a build, and `db init` refuses that, as it refuses every drop.
 
-This read needs the `collStats` right. Without it every command that reads the schema stops with `CONTRACT.INDEX_BUILDS_READ_FAILED`, also when nothing is being built, because it cannot know that. `db migrate` asks before its first operation, so that it changes nothing. The built-in roles `read` and `readWrite` include the right.
+This read needs the `collStats` right. Without it every command that reads the schema stops with `CONTRACT.INDEX_BUILDS_READ_FAILED`, also when nothing is being built, because it cannot know that. `db migrate` asks before it applies any of the user's migrations. The built-in roles `read` and `readWrite` include the right.
 
 **Rejected: `listIndexes` with `includeBuildUUIDs`.** It marks an unfinished index in the list itself and needs no further right. But through `mongos` only one shard answers: with a build running on the other of two shards, it reported the index as finished (MongoDB 8.0.40 and 9.0.9), and `db sign` would have signed. It also marks nothing on a standalone server, and MongoDB's manual does not document it.
 

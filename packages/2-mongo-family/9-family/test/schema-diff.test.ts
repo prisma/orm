@@ -154,12 +154,12 @@ describe('diffMongoSchemas', () => {
       {
         controlPolicy: 'managed' as const,
         shards: ['s2'],
-        text: 'In the sharded cluster, shard s2 holds documents of this collection and does not have this index, so it has no effect for them. If its build failed because documents hold the same value, repair them first. Then run db update, or, in a project that uses migrations, create the same index in mongosh, connected to mongos.',
+        text: 'In the sharded cluster, shard s2 holds part of this collection and does not have this index, so it has no effect there. If its build failed because documents hold the same value, repair them first. Then run db update, or, in a project that uses migrations, create the same index in mongosh, connected to mongos.',
       },
       {
         controlPolicy: 'external' as const,
         shards: ['s2', 's3'],
-        text: 'In the sharded cluster, shards s2, s3 hold documents of this collection and do not have this index, so it has no effect for them. If its build failed because documents hold the same value, repair them first. Then create the same index in mongosh, connected to mongos.',
+        text: 'In the sharded cluster, shards s2, s3 hold part of this collection and do not have this index, so it has no effect there. If its build failed because documents hold the same value, repair them first. Then create the same index in mongosh, connected to mongos.',
       },
     ])(
       'fails on an index of a $controlPolicy collection that $shards lack, and says how to create it there',

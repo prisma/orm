@@ -92,7 +92,7 @@ export async function assertIndexBuildsReadable(db: Db): Promise<void> {
 type IndexState = Pick<MongoSchemaIndexOptions, 'building' | 'missingOnShards'>;
 
 /**
- * The indexes of a collection, each with what `listIndexes` does not say: whether MongoDB is still building it, and which shards lack it. See ADR 188, "An index that is still being built". Only shards that hold documents of the collection answer the statistics. The list is read first, so an index whose build ends in between counts as finished. One whose build fails in between is on no shard, so it is left out.
+ * The indexes of a collection, each with what `listIndexes` does not say: whether MongoDB is still building it, and which shards lack it. See ADR 188, "An index that is still being built". Only shards that hold part of the collection answer the statistics. The list is read first, so an index whose build ends in between counts as finished. One whose build fails in between is on no shard, so it is left out.
  */
 async function readIndexes(
   db: Db,

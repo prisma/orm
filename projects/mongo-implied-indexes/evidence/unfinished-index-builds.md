@@ -32,6 +32,8 @@ Two equal values on the second shard, a unique index created through `mongos` (8
 | `listIndexes` | lists the index, which `s1` has kept |
 | `$collStats` | `s1` has the index in `indexSizes`, `s2` does not; nobody has it in `indexBuilds` |
 
+After the equal values were repaired, `createIndexes` sent again created the index on `s2`, once through `prisma db update` and once in mongosh through `mongos`. `$collStats` then showed it on both shards, and `prisma db verify` passed (8.0.40).
+
 With the equal values on `s1`, `s2` keeps the index and `listIndexes` does not list it.
 
 Which shards answer `$collStats`: with all chunks on `s1`, only `s1`, also when `s2` held a chunk before; with all chunks on `s2` and none on the primary shard, only `s2`. `createIndexes` goes to the same shards. A collection that does not exist gives error 26.
