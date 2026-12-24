@@ -1,0 +1,22 @@
+read active [{"active":false}]
+read count [{"count":7}]
+read name [{"name":"anon"}]
+read role ERROR undefined Value 'USER' not found in enum 'Role'
+read role2 [{"role2":"ADMIN"}]
+read opt [{"opt":null}]
+read nul [{"nul":null}]
+read tags [{"tags":[]}]
+read plain [{"plain":[]}]
+read set [{"set":{"dark":true,"size":1,"theme":null}}]
+select active [{"active":false}]
+where active=false []
+where active=true []
+where not active=true []
+where tags has a []
+groupBy active ERROR P2032 Error converting field "active" of expected non-nullable type "Boolean", found incompatible value of "null".
+uuid default ERROR P2032 Error converting field "u" of expected non-nullable type "String", found incompatible value of "null".
+now default ERROR P2032 Error converting field "at" of expected non-nullable type "DateTime", found incompatible value of "null".
+no default ERROR P2032 Error converting field "b" of expected non-nullable type "Boolean", found incompatible value of "null".
+stored after reads {"_id":1,"nul":null,"at":"1970-01-01T00:00:00.000Z","set":{"size":1}}
+
+Prisma 8 at a992a9c81c, the same document: { active: undefined, count: undefined, opt: null, tags: undefined, id: 1 }
