@@ -128,10 +128,14 @@ describe('the fix a refused callback names', () => {
     },
   );
 
-  it('keeps the insert of an upsert()', async () => {
-    const fix = await fixOf('upsert', (u) => [u.tags.push('a'), u.tags.push('b')]);
-    expect(fix).toContain('then call create() if it returned no document');
-    expect(fix).toContain('an ObjectId field needs an ObjectId, not its text');
+  it('keeps the insert of an upsert(), whatever the operators', async () => {
+    const fixes = [
+      await fixOf('upsert', (u) => [u.tags.push('a'), u.tags.push('b')]),
+      await fixOf('upsert', (u) => [u.loginCount.inc(1), u.loginCount.mul(2)]),
+    ];
+    const fix =
+      'Update the document first, with findOneAndUpdate of the query builder (db.query). Only if it returned none, call create() with the values of create and of where. "One operation per field" in the MongoDB queries guide of the prisma-8 skill has an example and the differences from the ORM.';
+    expect(fixes).toEqual([fix, fix]);
   });
 
   it('combines other operations into one', async () => {
