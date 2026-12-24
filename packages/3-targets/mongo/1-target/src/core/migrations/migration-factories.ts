@@ -49,9 +49,8 @@ import {
 } from '@internal/mongo-query-ast/execution';
 import { createFieldAccessor } from '@internal/mongo-query-builder';
 import { collection } from '@internal/mongo-query-builder/contract-free';
-import type { BsonInputValue, Document, MongoValue } from '@internal/mongo-value';
+import type { BsonInputValue, Document, MongoCollation, MongoValue } from '@internal/mongo-value';
 import { mongoshText } from '@internal/mongo-value/extended-json';
-import type { CollationOptions } from '@internal/mongo-value/mongodb-types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { mongoTargetError } from '../mongo-target-errors';
@@ -660,7 +659,7 @@ function noDocumentMatches(
   collectionName: string,
   match: Document,
   description: string,
-  collation?: CollationOptions,
+  collation?: MongoCollation,
 ): MongoDmlCheck {
   return {
     description,
@@ -1140,7 +1139,7 @@ export interface DeleteDocumentsOptions {
   readonly collection: string;
   readonly filter: Document;
   /** The collation the delete and its check select with, in place of the collection's own. */
-  readonly collation?: CollationOptions;
+  readonly collation?: MongoCollation;
 }
 
 /** Deletes the documents of a collection that `filter` selects, as a variant's documents are deleted. */

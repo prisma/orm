@@ -4,7 +4,6 @@ import {
   DropIndexCommand,
   type MongoMigrationPlanOperation,
 } from '@internal/mongo-query-ast/control';
-import { ObjectId } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import { mongoFamilyDescriptor } from '../src/core/control-descriptor';
 import { encodeBsonValues } from '../src/core/stored-operation';
@@ -59,7 +58,7 @@ describe('MongoControlFamilyInstance OperationPreviewCapable', () => {
           command: new CreateIndexCommand('users', [{ field: 'email', direction: 1 }], {
             partialFilterExpression: {
               at: { $gt: new Date(0) },
-              org: new ObjectId('64b000000000000000000001'),
+              total: 5n,
             },
           }),
         },
@@ -68,7 +67,7 @@ describe('MongoControlFamilyInstance OperationPreviewCapable', () => {
     });
     expect(instantiate().toOperationPreview([op]).statements).toEqual([
       {
-        text: 'db.getCollection("users").createIndex({ "email": 1 }, { partialFilterExpression: {"at":{"$gt":ISODate("1970-01-01T00:00:00.000Z")},"org":ObjectId("64b000000000000000000001")} })',
+        text: 'db.getCollection("users").createIndex({ "email": 1 }, { partialFilterExpression: {"at":{"$gt":ISODate("1970-01-01T00:00:00.000Z")},"total":Long("5")} })',
         language: 'mongodb-shell',
       },
     ]);

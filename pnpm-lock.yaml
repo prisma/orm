@@ -2195,9 +2195,6 @@ importers:
       arktype:
         specifier: 'catalog:'
         version: 2.2.10
-      mongodb:
-        specifier: 'catalog:'
-        version: 7.5.0(socks@2.8.9)
     devDependencies:
       '@repo/test-utils':
         specifier: workspace:8.0.1
@@ -2208,6 +2205,9 @@ importers:
       '@repo/tsdown':
         specifier: workspace:8.0.1
         version: link:../../../0-config/tsdown
+      bson:
+        specifier: 'catalog:'
+        version: 7.3.4
       tsdown:
         specifier: 'catalog:'
         version: 0.22.14(tsx@4.23.15)(typescript@5.9.3)
@@ -2223,12 +2223,6 @@ importers:
       '@internal/utils':
         specifier: workspace:8.0.1
         version: link:../../../1-framework/0-foundation/utils
-      bson:
-        specifier: 'catalog:'
-        version: 7.3.4
-      mongodb:
-        specifier: 'catalog:'
-        version: 7.5.0(socks@2.8.9)
     devDependencies:
       '@repo/tsconfig':
         specifier: workspace:8.0.1
@@ -2236,6 +2230,9 @@ importers:
       '@repo/tsdown':
         specifier: workspace:8.0.1
         version: link:../../../0-config/tsdown
+      bson:
+        specifier: 'catalog:'
+        version: 7.3.4
       tsdown:
         specifier: 'catalog:'
         version: 0.22.14(tsx@4.23.15)(typescript@5.9.3)
@@ -2342,9 +2339,6 @@ importers:
       '@internal/utils':
         specifier: workspace:8.0.1
         version: link:../../../1-framework/0-foundation/utils
-      mongodb:
-        specifier: 'catalog:'
-        version: 7.5.0(socks@2.8.9)
       pathe:
         specifier: ^2.0.3
         version: 2.0.3
@@ -2474,9 +2468,6 @@ importers:
       '@internal/mongo-value':
         specifier: workspace:8.0.1
         version: link:../../1-foundation/mongo-value
-      mongodb:
-        specifier: 'catalog:'
-        version: 7.5.0(socks@2.8.9)
     devDependencies:
       '@repo/test-utils':
         specifier: workspace:8.0.1
@@ -2517,9 +2508,6 @@ importers:
       '@internal/utils':
         specifier: workspace:8.0.1
         version: link:../../../1-framework/0-foundation/utils
-      mongodb:
-        specifier: 'catalog:'
-        version: 7.5.0(socks@2.8.9)
     devDependencies:
       '@repo/test-utils':
         specifier: workspace:8.0.1
@@ -2656,9 +2644,6 @@ importers:
       '@repo/tsdown':
         specifier: workspace:8.0.1
         version: link:../../../0-config/tsdown
-      mongodb:
-        specifier: 'catalog:'
-        version: 7.5.0(socks@2.8.9)
       tsdown:
         specifier: 'catalog:'
         version: 0.22.14(tsx@4.23.15)(typescript@5.9.3)
@@ -2802,9 +2787,6 @@ importers:
       arktype:
         specifier: 'catalog:'
         version: 2.2.10
-      mongodb:
-        specifier: 'catalog:'
-        version: 7.5.0(socks@2.8.9)
       pathe:
         specifier: ^2.0.3
         version: 2.0.3
@@ -6594,12 +6576,6 @@ importers:
       bignumber.js:
         specifier: 11.1.5
         version: 11.1.5
-      bson:
-        specifier: 'catalog:'
-        version: 7.3.4
-      mongodb:
-        specifier: 'catalog:'
-        version: 7.5.0(socks@2.8.9)
       pathe:
         specifier: ^2.0.3
         version: 2.0.3

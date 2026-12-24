@@ -1,3 +1,4 @@
+import * as bson from 'bson';
 import {
   Binary,
   BSON,
@@ -19,7 +20,9 @@ import { describe, expect, it } from 'vitest';
 import { mongoshText, typescriptScalarText } from '../src/bson-text';
 import { toExtendedJson } from '../src/extended-json';
 import { checkExtendedJson } from '../src/extended-json-form';
-import { fromExtendedJson } from '../src/read-extended-json';
+import { fromExtendedJson as readWith } from '../src/read-extended-json';
+
+const fromExtendedJson = (json: unknown) => readWith(json, bson);
 
 const id = '64b000000000000000000001';
 

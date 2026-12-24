@@ -50,11 +50,12 @@ import {
   RawUpdateOneCommand,
 } from '@internal/mongo-query-ast/execution';
 import { bsonClassTag } from '@internal/mongo-value';
-import { fromExtendedJson } from '@internal/mongo-value/extended-json-reader';
+import { fromExtendedJson } from '@internal/mongo-value/extended-json';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { isStructuredError, type StructuredError } from '@internal/utils/structured-error';
 import { type } from 'arktype';
+import { Binary, Code, EJSON, UUID } from 'bson';
 import { mongoTargetError } from '../mongo-target-errors';
 
 const IndexKeyDirection = type('1 | -1 | "text" | "2dsphere" | "2d" | "hashed"');
@@ -942,7 +943,9 @@ function deserializeDmlOp(json: unknown): MongoDmlOperation {
 }
 
 export function deserializeMongoOp(json: unknown): AnyMongoMigrationOperation {
-  const operation = decodeBsonValues(json, fromExtendedJson);
+  const operation = decodeBsonValues(json, (stored) =>
+    fromExtendedJson(stored, { Binary, Code, EJSON, UUID }),
+  );
   return isDmlOperationJson(operation) ? deserializeDmlOp(operation) : deserializeDdlOp(operation);
 }
 

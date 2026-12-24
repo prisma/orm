@@ -20,13 +20,13 @@
     "@internal/framework-components": "workspace:8.0.1",
     "@internal/mongo-value": "workspace:8.0.1",
     "@internal/utils": "workspace:8.0.1",
-    "arktype": "catalog:",
-    "mongodb": "catalog:"
+    "arktype": "catalog:"
   },
   "devDependencies": {
     "@repo/test-utils": "workspace:8.0.1",
     "@repo/tsconfig": "workspace:8.0.1",
     "@repo/tsdown": "workspace:8.0.1",
+    "bson": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

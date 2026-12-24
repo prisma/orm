@@ -16,13 +16,12 @@
     "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output"
   },
   "dependencies": {
-    "@internal/utils": "workspace:8.0.1",
-    "bson": "catalog:",
-    "mongodb": "catalog:"
+    "@internal/utils": "workspace:8.0.1"
   },
   "devDependencies": {
     "@repo/tsconfig": "workspace:8.0.1",
     "@repo/tsdown": "workspace:8.0.1",
+    "bson": "catalog:",
     "tsdown": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
@@ -43,8 +42,6 @@
   "exports": {
     ".": "./dist/index.mjs",
     "./extended-json": "./dist/extended-json.mjs",
-    "./extended-json-reader": "./dist/extended-json-reader.mjs",
-    "./mongodb-types": "./dist/mongodb-types.mjs",
     "./package.json": "./package.json"
   },
   "engines": {

@@ -1,3 +1,4 @@
+import * as bson from 'bson';
 import {
   Binary,
   BSON,
@@ -16,7 +17,9 @@ import {
 } from 'bson';
 import { describe, expect, it } from 'vitest';
 import { toExtendedJson } from '../src/extended-json';
-import { fromExtendedJson } from '../src/read-extended-json';
+import { fromExtendedJson as readWith } from '../src/read-extended-json';
+
+const fromExtendedJson = (json: unknown) => readWith(json, bson);
 
 const id = '64b000000000000000000001';
 const uuid = '00112233-4455-6677-8899-aabbccddeeff';
