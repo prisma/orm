@@ -1,6 +1,6 @@
 # Plan: MongoDB driver and server versions
 
-The spec is [spec.md](spec.md). Each slice is one pull request. Each is a draft until both review passes, manual QA and CI cover its last commit, and the coordinator of the MongoDB GA work has judged it. Will approves it, and its implementer merges it.
+The spec is [spec.md](spec.md). Nothing merges until the coordinator of the MongoDB GA work and the product manager have approved the design as a whole. Each slice is one pull request. Each is a draft until both review passes, manual QA and CI cover its last commit, and the coordinator of the MongoDB GA work has judged it. Will approves it, and its implementer merges it.
 
 | # | Slice | Outcome | Depends on | State |
 | --- | --- | --- | --- | --- |
