@@ -447,6 +447,33 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
       );
     });
 
+    it.each([
+      ['prints the query for a $jsonSchema validator', '$jsonSchema', `${FIND} `],
+      ['prints no query for a validator of query operators', '$eq', ''],
+    ])('%s', async (_name, operatorName, find) => {
+      const harness = makeHarness();
+      harness.driver.failAggregateWith(
+        new MongoServerError({
+          ok: 0,
+          code: 121,
+          codeName: 'DocumentValidationFailure',
+          errmsg:
+            'PlanExecutor error during aggregation :: caused by :: Document failed validation',
+          errInfo: { failingDocumentId: id, details: { operatorName } },
+        }),
+      );
+
+      const result = await execute(harness, [
+        dataTransform('move User to members', {
+          run: () => rawAggregate('users', [{ $unset: '_id' }, { $out: 'members' }]),
+        }),
+      ]);
+
+      expect(failureFields(result.assertNotOk()).why).toContain(
+        `Document failed validation. ${find}Collection members is as it was`,
+      );
+    });
+
     it("runs the query with the copy's collation when it has one", async () => {
       const harness = makeHarness();
       failWithId(harness);

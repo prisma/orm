@@ -216,7 +216,7 @@ function comparableOption(
 /** Where the options a plan starts from come from. */
 interface OriginSource {
   readonly fromDatabase: boolean;
-  /** The keys of the collection's collation that the contract the database was signed with states; none when that contract is not known. */
+  /** The keys of the collection's collation whose value in the database is the one that the contract the database was signed with states; none when that contract is not known. */
   readonly statedCollationKeys: readonly string[];
 }
 
@@ -516,14 +516,23 @@ export interface PlanContracts {
   readonly renamedCollections: ReadonlyMap<string, string>;
 }
 
+/** A value that differs from the signed contract's, or that belongs to another locale, is there because the collection was created again, so it may be MongoDB's default. */
 function statedCollationKeysOf(
   collection: string,
+  origin: MongoSchemaIR,
   { fromContract, renamedCollections }: PlanContracts,
 ): readonly string[] {
   if (fromContract === null) return [];
   const [oldName = collection] =
     [...renamedCollections].find(([, newName]) => newName === collection) ?? [];
-  return Object.keys(declaredCollection(fromContract, oldName)?.options?.collation ?? {});
+  const stated = declaredCollection(fromContract, oldName)?.options?.collation;
+  const reported = origin.collection(collection)?.options?.collation;
+  if (stated === undefined || reported === undefined || stated.locale !== reported.locale) {
+    return [];
+  }
+  return Object.entries(stated)
+    .filter(([key, value]) => Reflect.get(reported, key) === value)
+    .map(([key]) => key);
 }
 
 export function collectionPlanOf(
@@ -539,7 +548,7 @@ export function collectionPlanOf(
     schemas.writtenDestination.collection(collection),
     {
       fromDatabase: schemas.origin.fromDatabase,
-      statedCollationKeys: statedCollationKeysOf(collection, contracts),
+      statedCollationKeys: statedCollationKeysOf(collection, schemas.origin, contracts),
     },
   );
   const control = collectionControlOf(contracts.contract, contracts.fromContract, collection);

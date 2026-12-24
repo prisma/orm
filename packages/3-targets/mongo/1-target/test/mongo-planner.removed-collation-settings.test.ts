@@ -76,6 +76,26 @@ describe('MongoMigrationPlanner, a collation setting whose default depends on th
     expect(planned(result).labels).toEqual([]);
   });
 
+  it.each<[string, MongoCollationOptionsInput, MongoCollationOptionsInput]>([
+    ['without the setting', { locale: 'en', alternate: 'shifted' }, { locale: 'en' }],
+    [
+      'with another locale, whose default is the stated value',
+      { locale: 'en', normalization: true },
+      { locale: 'vi', normalization: true },
+    ],
+  ])(
+    'plans nothing when the user recreated the collection %s, as the new contract says',
+    (_name, before, recreated) => {
+      const result = plan({
+        from: words('from', before),
+        to: words('to', { locale: recreated.locale }),
+        schema: [live(recreated)],
+        fromDatabase: true,
+      });
+      expect(planned(result).labels).toEqual([]);
+    },
+  );
+
   it('plans nothing when both contracts state the setting', () => {
     const shifted: MongoCollationOptionsInput = { locale: 'en', alternate: 'shifted' };
     const result = plan({
