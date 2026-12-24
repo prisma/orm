@@ -206,6 +206,8 @@
 (not exported) type HandleName<Handle> = Handle extends EnumTypeHandle<infer Name> ? Name : never
 (not exported) type IncludeRelationRowType<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>, ModelName extends string & keyof MongoModelsMap<TContract>, RelKey extends keyof ModelRelations<TContract, ModelName>> = ModelRelations<TContract, ModelName>[RelKey] extends ContractReferenceRelation ? ModelRelations<TContract, ModelName>[RelKey] extends (infer R) ? R extends { readonly cardinality: infer C; } ? RelationTargetModel<TContract, R> extends (infer To extends string & keyof MongoModelsMap<TContract>) ? C extends '1:1' | 'N:1' ? R extends { readonly nullable: false; } ? InferFullRow<TContract, To> : InferFullRow<TContract, To> | null : InferFullRow<TContract, To>[] : never : never : never : never
 (not exported) type IndexKey = Extract<RefusalKey, { readonly kind: 'index'; }>
+(not exported) type InsertDocument = Readonly<Record<string, InsertValue>>
+(not exported) type InsertValue = BsonInputValue | MongoValue | ReadonlyArray<InsertValue> | { readonly [key: string]: InsertValue; }
 (not exported) type IsConcreteContract<TContract> = [ExtractMongoTypeMaps<TContract>] extends [never] ? false : true
 (not exported) type KeysThatMayBeUndefined<Given> = Given extends unknown ? { [K in keyof Given]-?: Record<never, never> extends Pick<Given, K> ? never : [Given[K]] extends [NonNullable<unknown> | null] ? never : K; }[keyof Given] : never
 (not exported) type LeadingMatch = 'leading' | 'past-leading'
@@ -1162,8 +1164,8 @@
 ./family/migration: class Migration, readonly required property get startContract(): MongoContractView<Start> | null
 ./family/migration: class Migration, readonly required property targetId: "mongo"
 ./family/migration: function createDocumentEncoder(owner: string): DocumentEncoder
-./family/migration: function decodeBsonValues<T>(operation: T, decode: (stored: unknown) => Result<unknown, ExtendedJsonRefusal>): T
-./family/migration: function encodeBsonValues<T extends AnyMongoMigrationOperation>(operation: T): T
+./family/migration: function decodeBsonValues<T>(operation: T, bson: BsonLibrary): T
+./family/migration: function encodeBsonValues<T extends AnyMongoMigrationOperation>(operation: T): Promise<T>
 ./family/migration: interface DocumentEncoder
 ./family/migration: interface DocumentEncoder, required method encode<T>(place: string, document: T): T
 ./family/migration: interface DocumentEncoder, required method finish<T extends AnyMongoMigrationOperation>(operation: T): T
@@ -1224,9 +1226,9 @@
 ./family: function contractToMongoSchemaIR(contract: MongoContract | null): MongoSchemaIR
 ./family: function createDocumentEncoder(owner: string): DocumentEncoder
 ./family: function createMongoFamilyInstance(controlStack: ControlStack): MongoControlFamilyInstance
-./family: function decodeBsonValues<T>(operation: T, decode: (stored: unknown) => Result<unknown, ExtendedJsonRefusal>): T
+./family: function decodeBsonValues<T>(operation: T, bson: BsonLibrary): T
 ./family: function diffMongoSchemas(live: MongoSchemaIR, expected: MongoSchemaIR, strict: boolean, collectionControlPolicy: (collectionName: string) => ControlPolicy): MongoSchemaDiff
-./family: function encodeBsonValues<T extends AnyMongoMigrationOperation>(operation: T): T
+./family: function encodeBsonValues<T extends AnyMongoMigrationOperation>(operation: T): Promise<T>
 ./family: function errorPrismaCollectionsAtEarlierContract(locations: PrismaCollectionsLocations): CliStructuredError
 ./family: function errorPrismaCollectionsMissing(options: PrismaCollectionsMissing): CliStructuredError
 ./family: function fieldRewriteOf(operation: MigrationPlanOperation): FieldRewrite | undefined
@@ -2106,14 +2108,14 @@
 ./query-ast/execution: class RawUpdateManyCommand extends MongoAstNode
 ./query-ast/execution: class RawUpdateManyCommand, constructor(collection: string, filter: Document, update: Document | ReadonlyArray<Document>, options?: RawUpdateManyOptions)
 ./query-ast/execution: class RawUpdateManyCommand, readonly optional property bypassDocumentValidation?: boolean
-./query-ast/execution: class RawUpdateManyCommand, readonly optional property upsert?: boolean
+./query-ast/execution: class RawUpdateManyCommand, readonly optional property upsert?: true
 ./query-ast/execution: class RawUpdateManyCommand, readonly required property collection: string
 ./query-ast/execution: class RawUpdateManyCommand, readonly required property filter: Document
 ./query-ast/execution: class RawUpdateManyCommand, readonly required property kind: "rawUpdateMany"
 ./query-ast/execution: class RawUpdateManyCommand, readonly required property update: Document | ReadonlyArray<Document>
 ./query-ast/execution: class RawUpdateOneCommand extends MongoAstNode
 ./query-ast/execution: class RawUpdateOneCommand, constructor(collection: string, filter: Document, update: Document | ReadonlyArray<Document>, options?: RawUpdateOneOptions)
-./query-ast/execution: class RawUpdateOneCommand, readonly optional property upsert?: boolean
+./query-ast/execution: class RawUpdateOneCommand, readonly optional property upsert?: true
 ./query-ast/execution: class RawUpdateOneCommand, readonly required property collection: string
 ./query-ast/execution: class RawUpdateOneCommand, readonly required property filter: Document
 ./query-ast/execution: class RawUpdateOneCommand, readonly required property kind: "rawUpdateOne"
@@ -2793,14 +2795,14 @@
 ./query-ast: class RawUpdateManyCommand extends MongoAstNode
 ./query-ast: class RawUpdateManyCommand, constructor(collection: string, filter: Document, update: Document | ReadonlyArray<Document>, options?: RawUpdateManyOptions)
 ./query-ast: class RawUpdateManyCommand, readonly optional property bypassDocumentValidation?: boolean
-./query-ast: class RawUpdateManyCommand, readonly optional property upsert?: boolean
+./query-ast: class RawUpdateManyCommand, readonly optional property upsert?: true
 ./query-ast: class RawUpdateManyCommand, readonly required property collection: string
 ./query-ast: class RawUpdateManyCommand, readonly required property filter: Document
 ./query-ast: class RawUpdateManyCommand, readonly required property kind: "rawUpdateMany"
 ./query-ast: class RawUpdateManyCommand, readonly required property update: Document | ReadonlyArray<Document>
 ./query-ast: class RawUpdateOneCommand extends MongoAstNode
 ./query-ast: class RawUpdateOneCommand, constructor(collection: string, filter: Document, update: Document | ReadonlyArray<Document>, options?: RawUpdateOneOptions)
-./query-ast: class RawUpdateOneCommand, readonly optional property upsert?: boolean
+./query-ast: class RawUpdateOneCommand, readonly optional property upsert?: true
 ./query-ast: class RawUpdateOneCommand, readonly required property collection: string
 ./query-ast: class RawUpdateOneCommand, readonly required property filter: Document
 ./query-ast: class RawUpdateOneCommand, readonly required property kind: "rawUpdateOne"
@@ -3063,8 +3065,8 @@
 ./query-builder: class CollectionHandle, constructor(ctx: BindingContext<TContract>, modelName: ModelName)
 ./query-builder: class CollectionHandle, readonly required property get _modelName(): ModelName
 ./query-builder: class CollectionHandle, required method deleteAll(): MongoQueryPlan<DeleteResult, DeleteManyCommand>
-./query-builder: class CollectionHandle, required method insertMany(documents: ReadonlyArray<Record<string, MongoValue>>): MongoQueryPlan<InsertManyResult, InsertManyCommand>
-./query-builder: class CollectionHandle, required method insertOne(document: Record<string, MongoValue>): MongoQueryPlan<InsertOneResult, InsertOneCommand>
+./query-builder: class CollectionHandle, required method insertMany(documents: ReadonlyArray<InsertDocument>): MongoQueryPlan<InsertManyResult, InsertManyCommand>
+./query-builder: class CollectionHandle, required method insertOne(document: InsertDocument): MongoQueryPlan<InsertOneResult, InsertOneCommand>
 ./query-builder: class CollectionHandle, required method match(filter: MongoFilterExpr): FilteredCollection<TContract, ModelName>
 ./query-builder: class CollectionHandle, required method match(fn: (fields: FieldAccessor<ModelToDocShape<TContract, ModelName>, ModelNestedShape<TContract, ModelName>>) => MongoFilterExpr): FilteredCollection<TContract, ModelName>
 ./query-builder: class CollectionHandle, required method updateAll(updaterFn: (fields: FieldAccessor<ModelToDocShape<TContract, ModelName>, ModelNestedShape<TContract, ModelName>>) => UpdaterResult): MongoQueryPlan<UpdateResult, UpdateManyCommand>
