@@ -23,8 +23,8 @@ describe('the id lists of a Prisma 6 schema', () => {
         severity: 'warning',
         message: [
           'Each side of these many-to-many relations stores a list of ids. The Prisma 6 client updates both lists when it connects or disconnects two documents. Prisma 8 updates only the list you write, and nothing fails when the other one differs: a query from the other side then misses the link, or still finds one you removed. When you move such a write to Prisma 8, write both lists. Relations:',
-          '  Post.tagIDs (tags) and Tag.postIDs (posts)',
-          '  Person.followingIDs (following) and Person.followerIDs (followers)',
+          '  Post.tags (Tag) with Post.tagIDs and Tag.posts (Post) with Tag.postIDs',
+          '  Person.following (Person) with Person.followingIDs and Person.followers (Person) with Person.followerIDs',
         ].join('\n'),
         sourceId: 'id-lists/schema.prisma',
         span: startingAt(9),
@@ -45,10 +45,10 @@ describe('the relations of a Prisma 6 schema whose two fields never match', () =
       severity: 'warning',
       message: [
         'The contract leaves these relations out, on both sides, because each joins two fields stored as different BSON types. MongoDB never matches those, so an include in Prisma 8 would find nothing. The Prisma 6 client goes on loading them, because it compares the values as text. The fields themselves are in the contract. In Prisma 8, replace each include with the query below it. Do not convert the stored values while Prisma 6 still writes them. Relations:',
-        '  Session.user and User.sessions: Session.userId is string, User.id is objectId',
+        '  Session.user (User) and User.sessions (Session): Session.userId is string, User.id is objectId',
         '    Session.user: db.orm.users.where({ id: session.userId }).first()',
         '    User.sessions: db.orm["auth-sessions"].where({ userId: user.id }).all()',
-        '  Profile.user and User.profile: Profile.userId is string, User.id is objectId',
+        '  Profile.user (User) and User.profile (Profile): Profile.userId is string, User.id is objectId',
         '    Profile.user: db.orm.users.where({ id: profile.userId }).first()',
         '    User.profile: db.orm.Profile.where({ userId: user.id }).first()',
       ].join('\n'),
@@ -60,8 +60,8 @@ describe('the relations of a Prisma 6 schema whose two fields never match', () =
   it('still have their referential actions listed, which Prisma 6 performs', async () => {
     const [, actions] = await warningsOf('relation-types-differ');
     expect(actions?.message.split('\n').slice(1)).toEqual([
-      '  onDelete: Cascade: Session.user',
-      '  onDelete: Restrict (the Prisma 6 default): Profile.user, Post.author',
+      '  onDelete: Cascade: Session.user (User)',
+      '  onDelete: Restrict (the Prisma 6 default): Profile.user (User), Post.author (User)',
     ]);
   });
 
@@ -87,7 +87,7 @@ model Game {
     );
     expect(result.ok).toBe(true);
     expect(warnings[0]?.message.split('\n').slice(1)).toEqual([
-      '  Game.level: Game.levelId is string, Level.id is objectId',
+      '  Game.level (Level): Game.levelId is string, Level.id is objectId',
       '    Game.level: db.orm.Level.where({ id: game.levelId }).first()',
     ]);
   });

@@ -57,14 +57,14 @@ describe('referential actions of a Prisma 6 schema', () => {
         severity: 'warning',
         message: [
           intro,
-          '  onDelete: Cascade: Post.author, Mention.user',
-          '  onDelete: SetNull: Comment.author',
-          '  onDelete: Restrict: Profile.user',
-          '  onDelete: NoAction: Draft.user',
-          '  onUpdate: Restrict: Login.user',
-          '  onDelete: SetNull (the Prisma 6 default): Reaction.user',
-          '  onDelete: Restrict (the Prisma 6 default): Like.user, Login.user',
-          '  onUpdate: Cascade (the Prisma 6 default): Mention.user',
+          '  onDelete: Cascade: Post.author (User), Mention.user (User)',
+          '  onDelete: SetNull: Comment.author (User)',
+          '  onDelete: Restrict: Profile.user (User)',
+          '  onDelete: NoAction: Draft.user (User)',
+          '  onUpdate: Restrict: Login.user (User.email)',
+          '  onDelete: SetNull (the Prisma 6 default): Reaction.user (User)',
+          '  onDelete: Restrict (the Prisma 6 default): Like.user (User), Login.user (User), Shipment.address (Address)',
+          '  onUpdate: Cascade (the Prisma 6 default): Mention.user (User.handle), Shipment.address (Address.street, Address.city)',
         ].join('\n'),
         sourceId: 'referential-actions/schema.prisma',
         span: expect.objectContaining({ start: expect.objectContaining({ line: 23, column: 3 }) }),
@@ -74,15 +74,16 @@ describe('referential actions of a Prisma 6 schema', () => {
 
   it('include NoAction, for which Prisma 6 refuses the delete on MongoDB', async () => {
     expect(relationsListed(await warningsOfFixture('self-relations'))).toEqual([
-      '  onDelete: Restrict: Page.previous',
-      '  onDelete: NoAction: Employee.boss',
+      '  onDelete: Restrict: Page.previous (Page)',
+      '  onDelete: NoAction: Employee.boss (Employee)',
     ]);
   });
 
   it('include an ignored to-one relation field and an ignored model, and no many-to-many relation', async () => {
     expect(relationsListed(await warningsOfFixture('ignored-relations'))).toEqual([
-      '  onDelete: Cascade: Audit.post',
-      '  onDelete: SetNull (the Prisma 6 default): Note.post',
+      '  onDelete: Cascade: Audit.post (Post), AuditFile.line (AuditLine)',
+      '  onDelete: Restrict: AuditLine.audit (Audit)',
+      '  onDelete: SetNull (the Prisma 6 default): Note.post (Post)',
     ]);
   });
 
@@ -109,8 +110,8 @@ describe('referential actions of a Prisma 6 schema', () => {
     );
     expect(result.ok).toBe(true);
     expect(relationsListed(warnings)).toEqual([
-      `  onDelete: ${onDelete} (the Prisma 6 default): Post.user`,
-      '  onUpdate: Cascade (the Prisma 6 default): Post.user',
+      `  onDelete: ${onDelete} (the Prisma 6 default): Post.user (User)`,
+      '  onUpdate: Cascade (the Prisma 6 default): Post.user (User.email, User.region)',
     ]);
   });
 

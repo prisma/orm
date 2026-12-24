@@ -20,13 +20,15 @@ interface ActionInEffect {
 /** A relation field that holds a key, and what the Prisma 6 client does for it. */
 export interface RelationActions {
   readonly relationField: string;
+  readonly target: string;
+  readonly references: readonly string[];
   readonly actions: readonly ActionInEffect[];
   readonly sourceId: string;
   readonly span: PslSpan;
 }
 
 /**
- * What the Prisma 6 client does for a relation. It applies `onDelete: Restrict` when nothing is written and any key field is required, `SetNull` when all are optional, and `onUpdate: Cascade`. On MongoDB it refuses under `NoAction` as it does under `Restrict`. A relation has no `onUpdate` when none of the values it refers to can change: MongoDB never changes an `_id`, and the Prisma 6 client cannot write an ignored field.
+ * What the Prisma 6 client does for a relation. It applies `onDelete: Restrict` when nothing is written and any key field is required, `SetNull` when all are optional, and `onUpdate: Cascade`. On MongoDB it refuses under `NoAction` as it does under `Restrict`. A relation has no `onUpdate` when it refers only to the `_id`, which MongoDB never changes.
  */
 export function actionsInEffect(relation: {
   readonly onDelete: ReferentialAction | undefined;
@@ -45,6 +47,16 @@ export function actionsInEffect(relation: {
     deletion,
     { event: 'onUpdate', action: onUpdate ?? 'Cascade', written: onUpdate !== undefined },
   ];
+}
+
+/** The relation field, and what the action answers to: the model whose document is deleted, or the fields whose value changes. */
+function describeRelation(
+  { relationField, target, references }: RelationActions,
+  event: ActionInEffect['event'],
+): string {
+  const cause =
+    event === 'onDelete' ? target : references.map((name) => `${target}.${name}`).join(', ');
+  return `${relationField} (${cause})`;
 }
 
 /** The warning that lists the referential actions only the Prisma 6 client performs, or `undefined` when there are none. */
@@ -67,7 +79,7 @@ export function referentialActionsNotApplied(
         if (listed.length === 0) continue;
         first ??= listed[0];
         lines.push(
-          `${event}: ${action}${written ? '' : ' (the Prisma 6 default)'}: ${listed.map(({ relationField }) => relationField).join(', ')}`,
+          `${event}: ${action}${written ? '' : ' (the Prisma 6 default)'}: ${listed.map((relation) => describeRelation(relation, event)).join(', ')}`,
         );
       }
     }

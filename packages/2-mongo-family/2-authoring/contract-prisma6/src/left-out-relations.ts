@@ -45,7 +45,7 @@ function linesOf(relation: LeftOutRelation): string[] {
     return `{ ${keys.map((key) => `${key[side]}: ${variableOf(document)}.${key[other]}`).join(', ')} }`;
   };
   return [
-    `${model}.${field}${back === undefined ? '' : ` and ${targetModel}.${back.field}`}: ${types.join('; ')}`,
+    `${model}.${field} (${targetModel})${back === undefined ? '' : ` and ${targetModel}.${back.field} (${model})`}: ${types.join('; ')}`,
     `  ${model}.${field}: ${rootAccessor(relation.targetCollection)}.where(${filter(model, 'target')}).first()`,
     ...(back === undefined
       ? []

@@ -1,0 +1,107 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model Top {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  mids Mid[] @ignore
+}
+
+model Mid {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  k String @db.ObjectId
+  top Top @relation(fields: [k], references: [id], onDelete: Cascade)
+  lowRestricts LowRestrict[]
+  lowCascades LowCascade[]
+
+  @@ignore
+}
+
+model LowRestrict {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  k String @db.ObjectId
+  mid Mid @relation(fields: [k], references: [id], onDelete: Restrict)
+
+  @@ignore
+}
+
+model LowCascade {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  k String @db.ObjectId
+  mid Mid @relation(fields: [k], references: [id], onDelete: Cascade)
+
+  @@ignore
+}
+
+model Person {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  commentR CommentR?
+  commentC CommentC?
+}
+
+model CommentR {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  authorId String? @unique @db.ObjectId
+  author Person? @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  notes NoteR[]
+}
+
+model NoteR {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  k String? @db.ObjectId
+  comment CommentR? @relation(fields: [k], references: [authorId], onUpdate: Restrict)
+}
+
+model CommentC {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  authorId String? @unique @db.ObjectId
+  author Person? @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  notes NoteC[]
+}
+
+model NoteC {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  k String? @db.ObjectId
+  comment CommentC? @relation(fields: [k], references: [authorId], onUpdate: Cascade)
+}
+
+model Project {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  tasksN TaskN[]
+  tasksR TaskR[]
+}
+
+model TaskN {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  projectId String @db.ObjectId
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  parentId String? @db.ObjectId
+  parent TaskN? @relation("treeN", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  children TaskN[] @relation("treeN")
+}
+
+model TaskR {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  projectId String @db.ObjectId
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  parentId String? @db.ObjectId
+  parent TaskR? @relation("treeR", fields: [parentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  children TaskR[] @relation("treeR")
+}
+
+model Account {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  email String @unique
+  logins Login[]
+}
+
+model Login {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  accountEmail String
+  account Account @relation(fields: [accountEmail], references: [email], onDelete: Cascade, onUpdate: Cascade)
+}

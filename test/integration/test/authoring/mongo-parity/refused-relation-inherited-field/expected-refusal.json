@@ -1,1 +1,18 @@
-{}
+{
+  "ts": {
+    "code": "CONTRACT.RELATION_INVALID",
+    "message": "Relation \"Post.tags\" joins on \"Post.tagIDs\", which \"Post\" only inherits from its base \"Doc\". Repeat the field in \"Post\", exactly as the base declares it."
+  },
+  "psl": [
+    {
+      "code": "PSL_UNRESOLVED_REFERENCE",
+      "message": "Cannot find field \"tagIDs\" on \"Post\"",
+      "spanText": "tagIDs"
+    },
+    {
+      "code": "PSL_INVALID_RELATION_ATTRIBUTE",
+      "message": "Relation field \"Post.tags\" joins on \"Post.tagIDs\", which \"Post\" only inherits from its base \"Doc\". Repeat the field in \"Post\", exactly as the base declares it.",
+      "spanText": "tags Tag[] @relation(fields: [tagIDs], references: [id])"
+    }
+  ]
+}

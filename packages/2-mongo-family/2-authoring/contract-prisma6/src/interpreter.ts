@@ -503,7 +503,7 @@ export function interpretPrisma6Documents(
   }
   for (const warning of [
     relationsLeftOut(leftOut),
-    referentialActionsNotApplied(readRelationActions(allModels, builds)),
+    referentialActionsNotApplied(readRelationActions(allModels)),
     idListsNotSynced(idLists),
   ]) {
     if (warning !== undefined) input.reportWarning?.(warning);
@@ -1864,15 +1864,13 @@ function readIdLists(builds: Iterable<ModelBuild>): IdListRelation[] {
   );
 }
 
-/** What the Prisma 6 client does for each relation to a model of the contract. It also acts for a relation field or model marked `@ignore`, which the contract leaves out. */
-function readRelationActions(
-  models: readonly Located<ModelSymbol>[],
-  builds: ReadonlyMap<string, ModelBuild>,
-): RelationActions[] {
+/** What the Prisma 6 client does for each relation that holds a key. It also acts for a relation field or model marked `@ignore`, which the contract leaves out, and a cascade reaches the relations behind an ignored model. */
+function readRelationActions(models: readonly Located<ModelSymbol>[]): RelationActions[] {
+  const modelNamed = new Map(models.map(({ symbol }) => [symbol.name, symbol]));
   const relations: RelationActions[] = [];
   for (const { symbol, sourceId } of models) {
     for (const field of Object.values(symbol.fields)) {
-      const target = builds.get(field.typeName);
+      const target = modelNamed.get(field.typeName);
       const relation = field.attributes.find((attribute) => attribute.name === 'relation');
       if (target === undefined || relation === undefined || field.list) continue;
       const relationField = `${symbol.name}.${field.name}`;
@@ -1880,12 +1878,14 @@ function readRelationActions(
       if (args?.fields === undefined || args.references === undefined) continue;
       relations.push({
         relationField,
+        target: target.name,
+        references: args.references,
         actions: actionsInEffect({
           onDelete: args.onDelete,
           onUpdate: args.onUpdate,
           keyIsOptional: args.fields.every((name) => symbol.fields[name]?.optional === true),
-          referencedValueCanChange: args.references.some(
-            (name) => !target.ignoredFields.has(name) && target.storedNames.get(name) !== '_id',
+          referencedValueCanChange: args.references.some((name) =>
+            valueCanChange(target.fields[name]),
           ),
         }),
         sourceId,
@@ -1894,6 +1894,12 @@ function readRelationActions(
     }
   }
   return relations;
+}
+
+function valueCanChange(field: FieldSymbol | undefined): boolean {
+  if (field === undefined) return false;
+  const map = field.attributes.find((attribute) => attribute.name === 'map');
+  return ((map === undefined ? undefined : stringArgument(map)) ?? field.name) !== '_id';
 }
 
 /**

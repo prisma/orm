@@ -34,7 +34,12 @@ export function idListsNotSynced(
     intro:
       'Each side of these many-to-many relations stores a list of ids. The Prisma 6 client updates both lists when it connects or disconnects two documents. Prisma 8 updates only the list you write, and nothing fails when the other one differs: a query from the other side then misses the link, or still finds one you removed. When you move such a write to Prisma 8, write both lists.',
     lines: pairs.map((pair) =>
-      pair.map(({ model, field, idList }) => `${model}.${idList} (${field})`).join(' and '),
+      pair
+        .map(
+          ({ model, field, targetModel, idList }) =>
+            `${model}.${field} (${targetModel}) with ${model}.${idList}`,
+        )
+        .join(' and '),
     ),
     first: pairs[0]?.[0],
   });
