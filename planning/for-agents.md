@@ -105,6 +105,7 @@ Read its evidence critically; the verdict is yours. Write each verdict beside wh
 | prisma/orm#31622 unchanged collations, and CI on 9.0 | Send back once: removing a collation setting would pass in silence though the signed contract shows it, and "supports 9.0" leaves out a known failure | |
 | prisma/orm#31632 a `Uuid` type, and `Bytes` refuses UUIDs | Send back once: a team that can't stop its programs doesn't find the way out where it meets the error | |
 | prisma/orm#31637 indexes on a collection with a default collation | Send back once: `db update` can drop a unique index and fail to build the new one, and neither the description nor the instructions say so | |
+| prisma/orm#31624 BSON values in migration files | Send back once: the new rule for file formats below GA was worded so that this change breaks it | |
  Problems go back to the session. When it passes, the session marks it ready, and you give Will the link, what changes for a user, the trade-offs and what can't be undone. Will approves on GitHub, and the session merges. Don't approve, push or merge for a session.
 
 If you notice that you pass things on without judging them, start a separate review coordinator.
