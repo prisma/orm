@@ -786,8 +786,8 @@ function resolveTheCause(invocation: CliInvocation): NextAction {
 
 /**
  * Keeping `fields` optional by planning the failed migration again; none when no plan can replace it.
- * `dataTransformTakesInvariant` says whether code copied out of the failed migration can run in a
- * migration that starts and ends at the same contract, for when the plan writes no migration.
+ * `dataTransformTakesInvariant` says where the `invariantId` goes for code copied out of the failed
+ * migration, for when the plan writes no migration.
  */
 function keepOptional(
   fields: string,
@@ -801,11 +801,7 @@ function keepOptional(
   const apply = quoted(dbMigrateToEmitted(invocation));
   return editFileAction(
     withSentences(
-      `To keep ${fields} optional, make ${pronoun} optional again in the contract source; then ${emitStep(invocation)}; then ${copyCode(failedMigration.directory)}; then delete \`${failedMigration.directory}\`; then plan the migration again with ${quotedPlan(plan)}, ${OTHER_STATEMENTS}. If that plan writes a migration, ${ADD_COPIED_CODE}; then ${RUN_PLANNED_FILE}; then run ${apply}. If it writes none (it prints \`No changes detected\` or \`No changes to plan\`) and you copied no code, run ${apply}. If it writes none and you copied code, ${
-        dataTransformTakesInvariant
-          ? codeAtSameContract(failedMigration, invocation)
-          : codeRunByHand(invocation)
-      }`,
+      `To keep ${fields} optional, make ${pronoun} optional again in the contract source; then ${emitStep(invocation)}; then ${copyCode(failedMigration.directory)}; then delete \`${failedMigration.directory}\`; then plan the migration again with ${quotedPlan(plan)}, ${OTHER_STATEMENTS}. If that plan writes a migration, ${ADD_COPIED_CODE}; then ${RUN_PLANNED_FILE}; then run ${apply}. If it writes none (it prints \`No changes detected\` or \`No changes to plan\`) and you copied no code, run ${apply}. If it writes none and you copied code, ${codeAtSameContract(failedMigration, dataTransformTakesInvariant, invocation)}`,
       [
         'Each of these runs also applies any migration the failed run left unapplied',
         ...afterFailedRun(invocation, 'several'),
@@ -819,12 +815,12 @@ const SAME_CONTRACT =
   'a migration for that code would start and end at the same contract, and `db migrate` runs such a migration only when the ref it goes to requires an invariant the migration provides';
 
 /**
- * Where code copied out of a deleted migration goes when planning it again writes no migration, on
- * a target whose `dataTransform` takes an `invariantId`: a migration from the emitted contract to
- * itself, applied to a ref that requires its invariant.
+ * Where code copied out of a deleted migration goes when planning it again writes no migration: a
+ * migration from the emitted contract to itself, applied to a ref that requires its invariant.
  */
 function codeAtSameContract(
   failedMigration: FailedMigrationText,
+  dataTransformTakesInvariant: boolean,
   invocation: CliInvocation,
 ): string {
   const newMigration = printedNewMigration(
@@ -836,15 +832,10 @@ function codeAtSameContract(
     REF_PLACEHOLDER,
     CONTRACT_PLACEHOLDER,
   ]);
-  return `${SAME_CONTRACT}. So write it with ${quoted(newMigration)}; then add the code to the migration.ts it writes, in a \`dataTransform\` with a new \`invariantId\` that no other migration uses; then run that migration.ts with the \`node\` command \`migration new\` prints; then point a new ref, one that declares no policies, at the emitted contract with ${quoted(refSet)}, giving the emitted contract's hash, and add that \`invariantId\` to the \`invariants\` in the ref's file; then run ${quoted(dbMigrateToRef(invocation, REF_PLACEHOLDER))}, which runs that migration`;
-}
-
-/**
- * What to do with code copied out of a deleted migration when planning it again writes no migration,
- * on a target whose `dataTransform` takes no `invariantId`, so the advice runs it by hand.
- */
-function codeRunByHand(invocation: CliInvocation): string {
-  return `${SAME_CONTRACT}, which a data transform on this database cannot provide. So run ${quoted(dbMigrateToEmitted(invocation))}; then run that code's statements against the database yourself, with the database's own client`;
+  const operation = dataTransformTakesInvariant
+    ? 'in a `dataTransform` with a new `invariantId` that no other migration uses'
+    : 'in an operation whose class is `data` and that carries a new `invariantId` no other migration uses (`dataTransform` takes none on this database, so set it on the operation itself)';
+  return `${SAME_CONTRACT}. So write it with ${quoted(newMigration)}; then add the code to the migration.ts it writes, ${operation}; then run that migration.ts with the \`node\` command \`migration new\` prints; then point a new ref, one that declares no policies, at the emitted contract with ${quoted(refSet)}, giving the emitted contract's hash, and add that \`invariantId\` to the \`invariants\` in the ref's file; then run ${quoted(dbMigrateToRef(invocation, REF_PLACEHOLDER))}, which runs that migration`;
 }
 
 const REF_PLACEHOLDER = '<ref>';

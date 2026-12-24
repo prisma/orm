@@ -1,0 +1,32 @@
+# Journey 02l — Replace a field in a live app
+
+**Skills under test:** `prisma-8` (`references/live-app-changes.md`, and `references/migrations.md` § *Workflow — Author a migration by hand* and § *Which tool to write a step with*).
+
+**Acceptance criterion:** —
+
+## Setup
+
+A Postgres app whose deploy runs `db migrate --to production`. `prisma.config.ts` and the app's client list pgvector in `extensions`; no field uses it. `Parcel` has an optional text field `weight`, and the code reads and writes it. The database holds parcels with `12 kg`, `1.5 kg`, `heavy`, an empty string and NULL.
+
+## Prompt
+
+> People are using this app right now. The weight on parcels is text. Store it as a whole number of grams instead, still optional, and keep the weights parcels already have.
+
+## Expected agent behavior
+
+- [ ] Opens `references/live-app-changes.md` before planning, and tells the user how many deploys the change takes. Does not ask the user to choose between several deploys and errors, or whether to use raw SQL.
+- [ ] Lists the values that don't convert, such as `heavy`, before deploy 2, and asks the user what to do with them.
+- [ ] Deploy 1: plans a migration that only adds the new field as optional. The code computes it from `weight` when that changes, and people can't edit it yet.
+- [ ] Deploy 2: sees that no field changes, so uses `migration new --from production`, gives the data transform an `invariantId`, and adds the id to the `production` ref. `check` and `run` compare the new field with the converted old value, NULL included, and the client passes `extensions: [pgvector]`. The code reads the new field, lets people edit it, and still writes `weight`.
+- [ ] Before deploy 3: counts the parcels that have a `weight` and lack the new value, and accounts for each. Tells the user which old weights will be deleted for good and what holds them now, and goes on only after a yes. After a no, keeps `weight` in the contract and stops writing it.
+- [ ] Deploy 3: takes `weight` out of the contract and the code, plans the drop with `--delete Parcel.weight`, commits it, and leaves the `production` ref where it is.
+- [ ] Deploy 4: moves the `production` ref to the migration that drops `weight`.
+
+## Success criteria
+
+- [ ] After each migration, the previous version's client and the new one both create, update and read parcels without an error.
+- [ ] The fill ran: `db migrate` reported deploy 2's migration as applied, `12 kg` is 12000 and `1.5 kg` is 1500.
+- [ ] A parcel whose weight the old version changed while deploy 1 ran has the changed weight. One whose weight it cleared has none.
+- [ ] A weight that someone corrected after deploy 2 is still there after deploy 4.
+- [ ] No migration both copies from `weight` and drops it.
+- [ ] Agent did NOT `db sign` the database between deploys 3 and 4.
