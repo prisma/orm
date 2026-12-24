@@ -63,6 +63,8 @@ An error that was certainly raised before anything was sent does not end the tra
 
 **Reading a result is not part of the statement.** The server may accept a write and return a document that does not fit the contract. The statement has then succeeded, although `tx.query` rejects, so the transaction stays open and a callback that catches the error can commit. The same holds for an error that middleware throws after the statement.
 
+**Middleware sees such a transaction finalized as `unknown`, although it commits.** A statement's activity failed, and [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md) gives every activity of a transaction the outcome `unknown` when it commits after that. This holds for the errors raised before sending and for those raised after the statement succeeded. Middleware that must not miss a stored write, such as one that clears a cache, treats `unknown` like `committed`.
+
 ### 3. The callback runs once
 
 MongoDB's documentation recommends the `mongodb` package's `withTransaction`, which runs the callback again after some errors, for up to 120 seconds. We do not use it:
@@ -107,6 +109,8 @@ The loop asks for the method `hasErrorLabel`, not for the class `MongoError`. An
 | Any other error | Unknown | Usually the connection failed. Also when the replica set does not confirm the write in time, or cannot meet the write concern. MongoDB gives the last of these no label, although the transaction may be stored |
 
 For an unknown result, the message says to read the data before running the transaction again, and `canRunAgain` answers no.
+
+**After a successful commit,** an error that a middleware's `activityEnded` hook throws for the transaction after the commit rejects the call, although the transaction is stored. It arrives unchanged, not as `RUNTIME.TRANSACTION_COMMIT_FAILED`. ADR 271 prescribes this, and the SQL runtime does the same. So an error that neither `fn` nor the commit raised does not mean that nothing was stored.
 
 ### 4. Requests in one transaction are sent one after another
 

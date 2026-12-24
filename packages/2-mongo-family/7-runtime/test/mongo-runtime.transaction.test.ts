@@ -129,6 +129,20 @@ describe('MongoRuntime.transaction', () => {
     });
   });
 
+  it('rejects with an activityEnded error after a commit, although the transaction is stored', async () => {
+    const hookError = new Error('hook');
+    const { runtime, calls } = setUp({
+      middleware: {
+        name: 'thrower',
+        activityEnded: async (activity) => {
+          if (activity.kind === 'transaction') throw hookError;
+        },
+      },
+    });
+    await expect(runtime.transaction((tx) => tx.execute(createPlan()))).rejects.toBe(hookError);
+    expect(calls).toEqual(['begin', 'execute', 'commit']);
+  });
+
   it('refuses a statement whose middleware is still running when the callback returns', async () => {
     let finishHook = () => {};
     const hookFinished = new Promise<void>((resolve) => {

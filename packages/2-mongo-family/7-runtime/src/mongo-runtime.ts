@@ -165,12 +165,18 @@ export interface MongoRuntime extends MongoQueryExecutor {
    *
    * A statement that fails after it was sent ends the transaction, also when `fn` catches the error. The call then rejects with `RUNTIME.TRANSACTION_COMMIT_FAILED`, whose `cause` has the code `DRIVER.TRANSACTION_ROLLED_BACK` when nothing was stored; with any other `cause` the transaction may have been stored.
    *
+   * An error that a middleware's `activityEnded` hook throws for the transaction after the commit rejects the call unchanged, although the transaction is stored.
+   *
    * A transaction has one level. Calling this inside `fn` runs a second, independent transaction.
    */
   transaction<R>(fn: (tx: MongoRuntimeTransactionContext) => PromiseLike<R>): Promise<R>;
   /** Always `false`; on a transaction's context it is `true`. */
   inTransaction(): boolean;
-  /** Refuses new work, waits for the transactions that are open to end, then closes the driver. */
+  /**
+   * Refuses new work, waits for the transactions that are open to end, then closes the driver.
+   *
+   * It does not wait for a statement outside a transaction: one that is still pending fails with the driver's error. A transaction's callback that awaits `close()` never ends.
+   */
   close(): Promise<void>;
 }
 

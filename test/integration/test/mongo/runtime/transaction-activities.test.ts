@@ -109,6 +109,29 @@ describe('middleware', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
     ]);
   });
 
+  it('sees an unknown outcome when a commit succeeds after a caught failure that was not sent', async () => {
+    const circular: Record<string, unknown> = {};
+    circular['self'] = circular;
+
+    await observed.runtime.transaction(async (tx) => {
+      await tx.query(insert(1));
+      const refused = observed.db.raw.collection('movements').insertOne(circular).build();
+      await expect(tx.query(refused).toArray()).rejects.toThrow(/circular/);
+    });
+
+    expect(events).toEqual([
+      transactionStarted,
+      ...statement('succeeded'),
+      ...statement('failed'),
+      'transaction succeeded',
+      'statement finalized unknown',
+      'statement finalized unknown',
+      'transaction finalized unknown',
+    ]);
+    const movements = observed.mongoClient.db(dbName).collection('movements');
+    expect(await movements.countDocuments()).toBe(1);
+  });
+
   it('sees a rejected commit', async () => {
     const other = await connectObserved(`${replSet.getUri()}&w=2&wtimeoutMS=500`, [recorder]);
     try {

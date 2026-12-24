@@ -209,7 +209,7 @@ What `mongoOrm` takes as its `runtime` gets a required member `inTransaction(): 
 
 | Layer | Has |
 | --- | --- |
-| Driver | `beginTransaction()` on `MongoDriver`, which gives a `MongoTransaction` with `execute`, `commit` and `rollback`. It owns the session, the order of requests, the first failure and the two `DRIVER.*` errors. `rollback()` after a commit attempt or an abort does nothing, because the `mongodb` package throws then |
+| Driver | `beginTransaction()` on `MongoDriver`, which gives a `MongoTransaction` with `execute`, `commit` and `rollback`. It owns the session, the order of requests, the first failure and the two `DRIVER.*` errors. Used directly, it also refuses work after the end, with `RUNTIME.TRANSACTION_CLOSED`. `rollback()` after a commit attempt or an abort does nothing, because the `mongodb` package throws then |
 | Runtime | `MongoRuntime.transaction(fn)`, whose callback gets a `MongoRuntimeTransactionContext`. It owns the activity, the guard on ended transactions, and the two `RUNTIME.*` errors. `RUNTIME.TRANSACTION_ROLLBACK_FAILED` does not occur: an abort that cannot be sent is not an error, since the server then ends the transaction itself |
 | Client | `db.transaction(fn)`, which adds the client's members to the runtime's context |
 
