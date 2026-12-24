@@ -64,6 +64,14 @@ export function numericKey(value: unknown): string | undefined {
   return keyOfNumeric(numericOf(value));
 }
 
+/** The whole number that decimal text spells, also as `72e3` or `5.0`, or `undefined` for any other and for one of more than 20 digits, which 64 bits do not hold. */
+export function wholeNumberOfText(text: string): bigint | undefined {
+  const numeric = numericOfDecimalText(text);
+  if (numeric === undefined || typeof numeric === 'string') return undefined;
+  const { digits, exponent } = numeric;
+  return exponent >= 0 && exponent <= 20 ? digits * 10n ** BigInt(exponent) : undefined;
+}
+
 /** The `numericKey` of the number that decimal text spells. */
 export function numericKeyOfText(text: string): string | undefined {
   return keyOfNumeric(numericOfDecimalText(text));

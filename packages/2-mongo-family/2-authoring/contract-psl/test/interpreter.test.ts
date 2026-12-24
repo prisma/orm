@@ -2066,6 +2066,11 @@ model Item {
         'write {\\"$numberLong\\":\\"9007199254740993\\"} instead',
       ],
       [
+        '{\\"total\\": {\\"$gt\\": 72057594037927940}}',
+        '72057594037927940, which would be rounded to 72057594037927936',
+        'write {\\"$numberLong\\":\\"72057594037927940\\"} instead',
+      ],
+      [
         '{\\"total\\": {\\"$gt\\": 1e400}}',
         '1e400, which would be rounded to Infinity',
         'write {\\"$numberDecimal\\":\\"1E+400\\"} instead',

@@ -47,7 +47,7 @@ import {
   type RemovedIndex,
   type ValueObjectNode,
 } from '@internal/mongo-contract-ts/contract-builder';
-import { exactNumberForm } from '@internal/mongo-value/stored-values';
+import { type RoundedNumber, roundedNumberOf } from '@internal/mongo-value/stored-values';
 import type {
   AttributeSpecContext,
   Binder,
@@ -673,7 +673,7 @@ function collectIndexes(
     if (rounded !== undefined) {
       diagnostics.push({
         code: 'PSL_INVALID_INDEX',
-        message: `The filter of an index on model "${pslModel.name}" holds the number ${rounded.text}, which would be rounded to ${Number(rounded.text)}. In the filter, ${roundedNumberFix(rounded.form)}.`,
+        message: `The filter of an index on model "${pslModel.name}" holds the number ${rounded.text}, which would be rounded to ${rounded.rounded}. In the filter, ${roundedNumberFix(rounded.form)}.`,
         ...source.at(nodePslSpan(rounded.syntax, sources)),
       });
       continue;
@@ -707,26 +707,23 @@ function argumentSpan(
   return value === undefined ? undefined : nodePslSpan(value.syntax, sources);
 }
 
-interface RoundedNumber {
+interface RoundedNumberInFilter extends RoundedNumber {
   readonly text: string;
-  /** The Extended JSON that keeps the number, when a BSON type does. */
-  readonly form: object | undefined;
   readonly syntax: SyntaxNode;
 }
 
 /** The first number in a filter's JSON that a JavaScript number does not hold as written. */
-function roundedNumberIn(value: ExpressionAst | undefined): RoundedNumber | undefined {
-  if (!(value instanceof StringLiteralExprAst)) return undefined;
-  const json = value.value();
-  if (json === undefined) return undefined;
-  let rounded: RoundedNumber | undefined;
+function roundedNumberIn(value: ExpressionAst | undefined): RoundedNumberInFilter | undefined {
+  const json = value && StringLiteralExprAst.cast(value.syntax)?.value();
+  if (value === undefined || json === undefined) return undefined;
+  let rounded: RoundedNumberInFilter | undefined;
   // The third argument, which TypeScript's types leave out, holds the text of each number.
   JSON.parse(json, (_key, entry: unknown, ...[context]: readonly unknown[]) => {
     const text: unknown =
       typeof context === 'object' && context !== null ? Reflect.get(context, 'source') : undefined;
     if (rounded === undefined && typeof entry === 'number' && typeof text === 'string') {
-      const exact = exactNumberForm(text);
-      if (exact !== undefined) rounded = { text, form: exact.form, syntax: value.syntax };
+      const found = roundedNumberOf(text);
+      if (found !== undefined) rounded = { ...found, text, syntax: value.syntax };
     }
     return entry;
   });
