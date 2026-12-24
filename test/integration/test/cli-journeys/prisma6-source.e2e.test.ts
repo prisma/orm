@@ -299,6 +299,9 @@ withTempDir(({ createTempDir }) => {
         for (const [collection, stored] of Object.entries(documents)) {
           await db().collection(collection).insertMany(stored);
         }
+        await db()
+          .collection('Session')
+          .createIndex({ token: 1 }, { name: 'Session_token_key', unique: true });
       });
 
       it('contract emit, db sign, and db verify --strict succeed with no findings', async () => {

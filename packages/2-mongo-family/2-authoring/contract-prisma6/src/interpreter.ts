@@ -936,12 +936,14 @@ function readCompositeFields(
   return fields;
 }
 
-const PRISMA6_FIELD_NAME = /^[A-Za-z][A-Za-z0-9_-]*$/;
+/** The field names Prisma 6 and Prisma 8 both accept. Prisma 6 also accepts one that starts with a digit. */
+const SHARED_FIELD_NAME = /^[A-Za-z][A-Za-z0-9_-]*$/;
 
 function compositeMapEdit(fieldName: string, storedName: string): string {
-  return PRISMA6_FIELD_NAME.test(storedName)
+  const refusedBy = /^[0-9]/.test(storedName) ? 'Prisma 8' : 'Prisma 6';
+  return SHARED_FIELD_NAME.test(storedName)
     ? `Rename the field to "${storedName}", the name it is stored under, and remove @map. The Prisma 6 client then names the field "${storedName}" too, so change the Prisma 6 code that uses "${fieldName}". Stored documents stay as they are.`
-    : `Prisma 6 accepts no field named "${storedName}", so remove @map and rename "${storedName}" to "${fieldName}" in every stored document. The Prisma 6 client reads and writes "${fieldName}" from then on, so rename the stored keys when you deploy that change.`;
+    : `${refusedBy} accepts no field named "${storedName}", so remove @map and rename "${storedName}" to "${fieldName}" in every stored document. The Prisma 6 client reads and writes "${fieldName}" from then on, so rename the stored keys when you deploy that change.`;
 }
 
 /** What the Prisma 6 app loses when the Prisma 6 client stops filling a default. */
@@ -1052,9 +1054,19 @@ function readModel(
 /** Prisma 6 accepts `@@id` on MongoDB for one field, where it means the same as `@id`, and refuses it for several. */
 function blockIdProblem(attribute: ResolvedAttribute): string {
   const argument = attribute.args.find((arg) => arg.kind === 'positional' || arg.name === 'fields');
-  const fields = argument === undefined ? undefined : identifierList(argument);
-  return fields?.length === 1
-    ? `@@id is not supported. Write @id on the field "${fields[0]}" and remove @@id([${fields[0]}]); Prisma 6 reads both the same way, so nothing changes there.`
+  const array =
+    argument?.expression === undefined
+      ? undefined
+      : ArrayLiteralAst.cast(argument.expression.syntax);
+  const elements = array === undefined ? [] : Array.from(array.elements());
+  const [first] = elements;
+  if (first === undefined) {
+    return '@@id is not supported. Mark the field stored as "_id" with @id, and remove @@id.';
+  }
+  const name =
+    IdentifierAst.cast(first.syntax)?.name() ?? FunctionCallAst.cast(first.syntax)?.path()?.[0];
+  return elements.length === 1
+    ? `@@id is not supported. Write @id on the field "${name ?? ''}" and remove @@id; Prisma 6 reads both the same way, so nothing changes there.`
     : '@@id on several fields is not supported, and Prisma 6 refuses it on MongoDB too: a document is identified by its "_id" field. Mark the field stored as "_id" with @id, and give the other fields an @@unique if they are unique together.';
 }
 
@@ -1119,6 +1131,7 @@ function readModelField(
         break;
       case 'id':
         idAttribute = attribute;
+        build.hasId = true;
         break;
       case 'default':
         defaultAttribute = attribute;
@@ -1159,12 +1172,7 @@ function readModelField(
     defaultAttribute !== undefined &&
     defaultKind(defaultAttribute) === 'auto';
   if (idAttribute !== undefined) {
-    build.hasId = true;
-    const problem = prisma6IdProblem({
-      field,
-      storedName,
-      isAutoWithoutObjectId: isAutoId && nativeType?.name !== 'db.ObjectId',
-    });
+    const problem = prisma6IdProblem(field, storedName);
     if (problem !== undefined) {
       diagnostics.push(idInvalid(label, problem, sourceId, idAttribute.span));
       return;
@@ -1206,39 +1214,45 @@ function readModelField(
 }
 
 /** Why Prisma 6 refuses a model's `@id`, and the edit it accepts, or `undefined` when it accepts the id. */
-function prisma6IdProblem(id: {
-  readonly field: FieldSymbol;
-  readonly storedName: string;
-  readonly isAutoWithoutObjectId: boolean;
-}): string | undefined {
-  if (id.storedName !== '_id') {
+function prisma6IdProblem(field: FieldSymbol, storedName: string): string | undefined {
+  if (storedName !== '_id') {
     return 'it is not stored as "_id", the field that identifies a MongoDB document. Prisma 6 refuses this too. Add @map("_id").';
   }
-  if (id.field.typeConstructor !== undefined) {
+  if (field.typeConstructor !== undefined) {
     return 'its type is Unsupported("..."). Prisma 6 refuses this too. Declare the id with the type its stored values have.';
   }
-  if (id.field.list) {
+  if (field.list) {
     return 'it is a list. Prisma 6 refuses this too, and MongoDB stores no array as "_id". Remove "[]".';
   }
-  if (id.field.optional) {
+  if (field.optional) {
     return 'it is optional. Prisma 6 refuses this too, because every document has an "_id". Remove "?".';
   }
-  if (id.isAutoWithoutObjectId) {
-    return 'it has @default(auto()) without @db.ObjectId. Prisma 6 refuses this too, because auto() stands for the ObjectId MongoDB generates. Add @db.ObjectId if the stored ids are ObjectIds, or remove @default(auto()).';
+  const isAuto = field.attributes.some(
+    (attribute) => attribute.name === 'default' && defaultKind(attribute) === 'auto',
+  );
+  if (isAuto && !isStoredAsObjectId(field)) {
+    const edit =
+      field.typeName === 'String' || field.typeName === 'Bytes'
+        ? 'Add @db.ObjectId'
+        : 'Declare the id as String @db.ObjectId';
+    return `it has @default(auto()) without @db.ObjectId. Prisma 6 refuses this too, because auto() stands for the ObjectId MongoDB generates. ${edit} if the stored ids are ObjectIds, or remove @default(auto()).`;
   }
   return undefined;
+}
+
+function isStoredAsObjectId(field: FieldSymbol): boolean {
+  return field.attributes.some((attribute) => attribute.name === 'db.ObjectId');
 }
 
 /** An ignored ObjectId id leaves the contract's model without an id field, and MongoDB fills its `_id`. */
 function ignoredIdProblem(field: FieldSymbol): string | undefined {
   const map = field.attributes.find((attribute) => attribute.name === 'map');
-  const problem = prisma6IdProblem({
+  const problem = prisma6IdProblem(
     field,
-    storedName: (map === undefined ? undefined : stringArgument(map)) ?? field.name,
-    isAutoWithoutObjectId: false,
-  });
+    (map === undefined ? undefined : stringArgument(map)) ?? field.name,
+  );
   if (problem !== undefined) return problem;
-  if (field.attributes.some((attribute) => attribute.name === 'db.ObjectId')) return undefined;
+  if (isStoredAsObjectId(field)) return undefined;
   return `it is marked @ignore and is not an ObjectId. The contract would not have it, so Prisma 8 would create documents with an ObjectId "_id". Remove @ignore, which adds the field to the Prisma 6 client: every Prisma 6 create call must then pass "${field.name}", unless it has a default.`;
 }
 

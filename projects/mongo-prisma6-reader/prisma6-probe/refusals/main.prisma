@@ -118,3 +118,8 @@ model PlainStamp {
   id String   @id @default(auto()) @map("_id") @db.ObjectId
   at DateTime
 }
+
+model Session {
+  id    String @id @default(auto()) @map("_id") @ignore @db.ObjectId
+  token String @unique
+}

@@ -82,3 +82,8 @@ model Event {
   parts     Unsupported("anything")[]
   reading   Reading?
 }
+
+model Session {
+  id    String @id @default(auto()) @map("_id") @ignore @db.ObjectId
+  token String @unique
+}

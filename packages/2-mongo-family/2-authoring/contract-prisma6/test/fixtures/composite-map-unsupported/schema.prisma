@@ -11,4 +11,5 @@ model Post {
 type Address {
   street String @map("street_name")
   zip    String @map("_zip")
+  floor  String @map("2nd")
 }

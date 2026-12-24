@@ -15,3 +15,9 @@ model Country {
 
   @@id([code])
 }
+
+model Region {
+  code String @map("_id")
+
+  @@id([code(sort: Desc)])
+}

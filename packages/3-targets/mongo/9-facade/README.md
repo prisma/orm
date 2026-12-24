@@ -133,7 +133,7 @@ During the transition Prisma 6 keeps owning the database: Prisma 6's `db push` c
 
 Code that moves from the Prisma 6 client to the Prisma 8 client reads the same documents with these differences:
 
-- **The id keeps its name and its type.** `id String @id @default(auto()) @map("_id") @db.ObjectId` is `id` in Prisma 8 too, a hex string. An id of another type, such as `id Int @id @map("_id")`, is read and written as that type, and must be passed to `create`, as in Prisma 6. An id with `@default(now())` can be left out.
+- **The id keeps its name and its type.** `id String @id @default(auto()) @map("_id") @db.ObjectId` is `id` in Prisma 8 too, a hex string. An id of another type, such as `id Int @id @map("_id")`, is read and written as that type, and must be passed to `create`, as in Prisma 6. An id with `@default(now())` can be left out. Write the keys of an id with a composite type in the order the documents store them: MongoDB compares objects with their key order, so another order finds nothing, and in `create` it makes a different id.
 - **`Unsupported("...")` fields are visible.** The Prisma 6 client hides such a field; the Prisma 8 client types it as `BsonValue`, any BSON value. A `create` must pass a required one. Leave it out of updates unless you mean to change it: a stored 64-bit integer or whole double reads as a plain number, and writing that number back stores a 32-bit integer.
 - **Models are reached by collection name.** `model User { @@map("users") }` is `db.orm.users`, where Prisma 6 has `prisma.user`.
 - **Enum values are the stored values.** A member with `@map` is read and written as its stored value: `ADMIN @map("admin")` is `'admin'` in Prisma 8, where the Prisma 6 client exposes `'ADMIN'`.
