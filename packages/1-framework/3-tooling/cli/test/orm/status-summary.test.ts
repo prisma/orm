@@ -115,7 +115,7 @@ describe('buildNoPathSummary when the database and the target each have migratio
         },
       }),
     ).toBe(
-      "No migration path from the database state (aaaaaaaaaaaa) to the target (bbbbbbbbbbbb via `prod`). The database and the target each have migrations the other lacks. Put both sides' changes in the contract source, run `{bin} contract emit`, then plan again with `{bin} migration plan --from aaaa --name <name>`, and point the ref at it with `{bin} migration ref set prod <new migration>`, or pass `--to <contract>` to pick a reachable target.",
+      "No migration path from the database state (aaaaaaaaaaaa) to the target (bbbbbbbbbbbb via `prod`). The database and the target each have migrations the other lacks. If `prod` does not deploy to this database, change nothing, and check `--db`. If it does: put both sides' changes in the contract source, run `{bin} contract emit`, then plan again with `{bin} migration plan --from aaaa --name <name>`, and point the ref at it with `{bin} migration ref set prod <new migration>`, or pass `--to <contract>` to pick a reachable target.",
     );
   });
 });

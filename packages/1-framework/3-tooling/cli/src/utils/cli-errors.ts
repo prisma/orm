@@ -1559,23 +1559,22 @@ export function planAgainThenApply(
   const ref = plans.refName === DATABASE_REF ? undefined : plans.refName;
   const toTarget =
     plans.toTarget === undefined ? undefined : printedPlan(invocation, plans.toTarget, []);
-  const passedRef = plans.reason === 'passed' ? ref : undefined;
   const noChanges =
-    passedRef !== undefined
+    plans.reason === 'passed' && ref !== undefined
       ? '. If the plan finds no changes, go on to the ref. Plan again'
       : plans.toEmitted.startsAfterUnapplied === true
         ? '. If the plan finds no changes, the migration is already on disk, so use the newest one. Plan again'
         : '';
   const nextActions = [
-    ...(passedRef === undefined
+    ...(ref === undefined
       ? []
       : [
           chooseAction(
-            `If \`${passedRef}\` does not deploy to this database, change nothing: another environment's database may be ahead of it. Check \`--db\``,
+            `If \`${ref}\` does not deploy to this database, change nothing: this may be another environment's database. Check \`--db\``,
           ),
         ]),
     planAction(
-      `${plans.reason === 'separate' ? "Put both sides' changes" : `${passedRef === undefined ? 'Put' : 'If it does: put'} what you want to deploy`} in the contract source, run \`${cliCommand(invocation, 'contract emit')}\`, and plan again from the database's contract${noChanges}`,
+      `${ref === undefined ? 'Put' : 'If it does: put'} ${plans.reason === 'separate' ? "both sides' changes" : 'what you want to deploy'} in the contract source, run \`${cliCommand(invocation, 'contract emit')}\`, and plan again from the database's contract${noChanges}`,
       printedPlan(invocation, plans.toEmitted, ['--name', '<name>']),
     ),
     runCommandAction(

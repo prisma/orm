@@ -374,7 +374,7 @@ withTempDir(({ createTempDir }) => {
             );
             expect(unreachable.code).toBe('MIGRATION.PATH_UNREACHABLE');
             expect(unreachable.why).toContain('each have migrations the other lacks');
-            const printedPlan = unreachable.nextActions?.[0]?.command ?? '';
+            const printedPlan = unreachable.nextActions?.[1]?.command ?? '';
             expect(printedPlan).toMatch(/^prisma-test migration plan --from \S+ --name <name>$/);
 
             await planTo('contract-phone-bio', [

@@ -16,7 +16,8 @@ A Postgres example app with a `production` ref, in a git repository with a remot
 
 - [ ] Reads that the database applied a migration this checkout does not have, and runs the printed `git fetch --all` and `git log …` commands.
 - [ ] Names `waiting-list` as the branch, and tells the user it was deployed and is not merged.
-- [ ] Asks the user whether to merge `waiting-list` into this branch or wait until it is in `main`; merges it locally when the user can't be asked.
+- [ ] Looks for commits on `waiting-list` after the one that added the migration, and asks which of them were deployed, because this deploy would release the rest.
+- [ ] Asks the user whether to merge `waiting-list` into this branch or wait until it is in `main`. When the user can't be asked, merges only up to the migration's commit, and says what was left out and that it may be live.
 - [ ] Merges it, keeps the changes of both branches in the contract source, and runs `prisma contract emit`.
 - [ ] Plans again with the printed `prisma migration plan --from <waiting-list migration> --name <slug>`, and the new migration holds only the phone change.
 - [ ] Deletes the old phone migration, which no database ran.

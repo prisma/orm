@@ -184,7 +184,7 @@ describe('migration status', () => {
         ? ' (if the plan finds no changes, the migration is already on disk, so use the newest one)'
         : '';
       expect(statusHeadline(run)).toEqual(
-        `No migration path from the database state (${waitingList.slice(0, 12)}) to the target (${own.slice(0, 12)} via \`production\`). The database and the target each have migrations the other lacks. Put both sides' changes in the contract source, run \`prisma-test contract emit\`, then plan again with ${plan}${mayBeOnDisk}, and point the ref at it with \`prisma-test migration ref set production <new migration>\`, or pass \`--to <contract>\` to pick a reachable target.`,
+        `No migration path from the database state (${waitingList.slice(0, 12)}) to the target (${own.slice(0, 12)} via \`production\`). The database and the target each have migrations the other lacks. If \`production\` does not deploy to this database, change nothing, and check \`--db\`. If it does: put both sides' changes in the contract source, run \`prisma-test contract emit\`, then plan again with ${plan}${mayBeOnDisk}, and point the ref at it with \`prisma-test migration ref set production <new migration>\`, or pass \`--to <contract>\` to pick a reachable target.`,
       );
     },
   );
@@ -237,6 +237,7 @@ describe('migration status', () => {
       expect.stringContaining('The database and the target each have migrations the other lacks.'),
     );
     expect(statusHeadline(run)).not.toEqual(expect.stringContaining('ref set'));
+    expect(statusHeadline(run)).not.toEqual(expect.stringContaining('does not deploy to'));
   });
 
   it('says to repair a migration the database applied that could not be read, not that this checkout lacks it', async () => {

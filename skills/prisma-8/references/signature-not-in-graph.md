@@ -20,20 +20,23 @@ Look at the error's title and `why` first (`--json` has the same in `meta`). If 
 1. **Find the branch.** Run the two `git` commands the error prints.
    - The search names another branch: that is the one to merge.
    - It names the user's own branch: the checkout may only be behind, so pull.
-   - It finds nothing: ask the user who deployed the migration. The branch may not be pushed, or this clone may not fetch it. When nobody can say, stop, and run no recovery.
-2. **Merge it**, or `main` once the branch is merged there. Keep both sides' changes in the contract source, then run `prisma contract emit`. If the branch is not in `main` yet, ask the user which of the two to do. When you can't ask, merge the branch locally: that loses nothing and can be undone.
+   - It finds nothing: **stop, and run no recovery on this page**, because each one would drop or bypass that work. The migration may never have been committed, and exist only in the folder of whoever deployed it. Ask the user who that was, and have them commit and push it. Then start again from here.
+2. **Merge it**, or `main` once the branch is merged there. Keep both sides' changes in the contract source, then run `prisma contract emit`, which writes `contract.json` and `contract.d.ts` again, so conflicts in those two need no care.
+   - Look for later work on the branch: `git log --oneline <commit>..<branch>`, with the commit the search found. Your deploy releases everything you merge, and the database doesn't record which commits were deployed. If there are any, ask the branch's owner, through the user, which were.
+   - If the branch is not in `main` yet, ask the user whether to merge it or wait.
+   - When you can't ask, merge only up to the migration's commit: `git merge <commit>`. It has everything the database needs. Tell the user which commits you left out, and that some of them may be live, so your deploy could take them away.
 3. **Plan your change again on top.** Skip this step when the error says the database is already at the target.
    - `prisma migration plan --from <missing migration> --name <name>`, as the error prints it. If the merge brought migrations after that one, start from the last of them, or the deploy skips them.
    - Pass the statements your old plan had, such as `--backfill`. Use another name than your old migration's, or the plan can fail with `MIGRATION.DIR_EXISTS`.
    - Copy the data changes from your old `migration.ts` into the new one, then run `node <migration dir>/migration.ts`. A deploy reads what that writes, not the file.
    - If the deploy goes to a ref other than `db`, point it at the new migration: `prisma migration ref set <ref> <migration dir>`. The merge can leave the ref at your old migration, at the other branch's contract or at the one before both. Without this step, a deploy to the ref is refused, or succeeds without your change.
-   - If the deploy names no ref, `db` or a contract hash, deploy without `--to`, and leave it out of the check below.
+   - If the deploy has no `--to`, or its `--to` is `db` or a contract hash, deploy without `--to`, and leave it out of the check below.
    - Check the route: `prisma db migrate --to <ref> --dry-run --db <url>` lists only the migrations the merge brought and yours.
    - Conflicts in the ref files, and your old migration: `references/migration-review.md` § *Workflow — bring `main` into your branch*.
 4. **Commit, then deploy.** If it is refused again, follow that error. A database whose policy permits only `db update` gets `prisma db update --to <ref> --dry-run --db <url>` in place of the route check and the deploy: run it without `--dry-run` only if it drops nothing anybody needs, and make your data changes by hand, because it runs none.
 5. **Push the branch** if you may, otherwise ask the user to. Tell them to get both branches into `main` soon: until then every other checkout meets the same refusal.
 
-**The exception: the migration's directory is still absent after the merge.** Then it was planned again under another name, or deleted on purpose, on the branch that had it or on yours. Do step 3 all the same, but plan from the newest migration on disk that the merge brought, because the missing one is not there, so that the target has both sides' changes. Then use one of the recoveries below.
+**The exception, only after you found the branch and merged it: the migration's directory is still absent.** Then it was planned again under another name, or deleted on purpose, on the branch that had it or on yours. Do step 3 all the same, but plan from the newest migration on disk that the merge brought, because the missing one is not there, so that the target has both sides' changes. If the merge brought no migration, skip the plan: yours on disk already has the changes. Then use one of the recoveries below.
 
 ## When no migration is missing
 

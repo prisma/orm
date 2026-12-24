@@ -750,6 +750,7 @@ describe('executeMigrate with no path to the target', () => {
 
     const PLAN =
       "Put both sides' changes in the contract source, run `{bin} contract emit`, and plan again from the database's contract";
+    const PLAN_FOR_REF = PLAN.replace('Put', 'If it does: put');
     const STRAIGHT =
       'Only if the database may lose what the target does not have: plan straight to the target';
 
@@ -764,8 +765,13 @@ describe('executeMigrate with no path to the target', () => {
       );
       expect(envelope.nextActions).toEqual([
         {
+          kind: 'user-choice',
+          label:
+            "If `production` does not deploy to this database, change nothing: this may be another environment's database. Check `--db`",
+        },
+        {
           kind: 'run-command',
-          label: PLAN,
+          label: PLAN_FOR_REF,
           command: `{bin} migration plan --from ${WAITING_LIST} --name <name>`,
         },
         {
@@ -790,7 +796,7 @@ describe('executeMigrate with no path to the target', () => {
         },
       ]);
       expect(envelope.fix).toContain(
-        `${PLAN}:\n  {bin} migration plan --from ${WAITING_LIST} --name <name>`,
+        `${PLAN_FOR_REF}:\n  {bin} migration plan --from ${WAITING_LIST} --name <name>`,
       );
     });
 
@@ -825,8 +831,8 @@ describe('executeMigrate with no path to the target', () => {
         { packages: [...twoBranches, edge('20260104T0000_later', WAITING_LIST, LATER)] },
       );
 
-      expect(envelope.nextActions?.[0]).toMatchObject({
-        label: `${PLAN}. If the plan finds no changes, the migration is already on disk, so use the newest one. Plan again`,
+      expect(envelope.nextActions?.[1]).toMatchObject({
+        label: `${PLAN_FOR_REF}. If the plan finds no changes, the migration is already on disk, so use the newest one. Plan again`,
         command: `{bin} migration plan --from ${LATER} --name <name>`,
       });
     });
@@ -834,7 +840,7 @@ describe('executeMigrate with no path to the target', () => {
     it('applies to the ref when the run did not say with which flags', () => {
       const envelope = envelopeOf({ kind: 'ref', ref: production });
 
-      expect(envelope.nextActions?.[3]).toMatchObject({
+      expect(envelope.nextActions?.[4]).toMatchObject({
         command: '{bin} db migrate --to production --db <url>',
       });
     });
@@ -848,6 +854,7 @@ describe('executeMigrate with no path to the target', () => {
         command: '{bin} db migrate --db <url>',
       });
       expect(JSON.stringify(envelope)).not.toContain('ref set');
+      expect(JSON.stringify(envelope)).not.toContain('does not deploy to');
     });
 
     it('keeps the plan to the target when the database is at the empty contract, where a history starts', () => {
@@ -879,7 +886,7 @@ describe('executeMigrate with no path to the target', () => {
         {
           kind: 'user-choice',
           label:
-            "If `production` does not deploy to this database, change nothing: another environment's database may be ahead of it. Check `--db`",
+            "If `production` does not deploy to this database, change nothing: this may be another environment's database. Check `--db`",
         },
         {
           kind: 'run-command',

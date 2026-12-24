@@ -308,23 +308,25 @@ function authorText(target: Extract<StatusTarget, { readonly kind: 'app' }>): st
   const { plan, planOnTop } = target;
   if (planOnTop !== undefined && plan.kind !== 'none') {
     const ref = planOnTop.refSetCommand === undefined ? undefined : target.refName;
-    const lead =
+    const state =
       planOnTop.reason === 'separate'
         ? 'The database and the target each have migrations the other lacks.'
         : ref === undefined
           ? PLAN_ON_TOP_WHY.passed
-          : `The database has already passed the target. If \`${ref}\` does not deploy to this database, change nothing, and check \`--db\`. If it does:`;
+          : 'The database has already passed the target.';
     const put =
-      planOnTop.reason === 'separate'
-        ? "Put both sides' changes"
-        : `${ref === undefined ? 'Put' : 'put'} what you want to deploy`;
+      ref === undefined
+        ? 'Put'
+        : `If \`${ref}\` does not deploy to this database, change nothing, and check \`--db\`. If it does: put`;
+    const changes =
+      planOnTop.reason === 'separate' ? "both sides' changes" : 'what you want to deploy';
     const noChanges =
       planOnTop.reason === 'passed' && ref !== undefined
         ? ' (if the plan finds no changes, go on to the ref)'
         : planOnTop.mayBePlanned
           ? ' (if the plan finds no changes, the migration is already on disk, so use the newest one)'
           : '';
-    return `${lead} ${put} in the contract source, run \`${planOnTop.emitCommand}\`, then plan again with ${quotedPlan(plan)}${noChanges}${planOnTop.refSetCommand === undefined ? '' : `, and point the ref at it${planOnTop.reason === 'passed' ? ', or at a later migration that is already on disk,' : ''} with \`${planOnTop.refSetCommand}\``}`;
+    return `${state} ${put} ${changes} in the contract source, run \`${planOnTop.emitCommand}\`, then plan again with ${quotedPlan(plan)}${noChanges}${planOnTop.refSetCommand === undefined ? '' : `, and point the ref at it${planOnTop.reason === 'passed' ? ', or at a later migration that is already on disk,' : ''} with \`${planOnTop.refSetCommand}\``}`;
   }
   switch (plan.kind) {
     case 'runs':
