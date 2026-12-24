@@ -1,0 +1,15 @@
+const N=60000,s=i=>'v'+String(i).padStart(8,'0');print('SERVER',db.version());
+const build=(n,opts,opt2)=>{const c=db.getCollection(n);c.drop();for(let b=0;b<N;b+=20000)c.insertMany([...Array(20000).keys()].map(i=>({v:s(b+i),o:1})),{ordered:false});if(opts)c.createIndex(opt2??{v:1},opts);return c};
+const run=(p,n,lk)=>{const pipe=[{$lookup:{from:n,localField:'k',foreignField:'v',as:'r',...lk}}];const e=JSON.stringify(p.explain('executionStats').aggregate(pipe),(k,v)=>v&&v.constructor&&v.constructor.name==='Long'?Number(v):v);const t=Date.now();for(let i=0;i<3;i++)p.aggregate(pipe).toArray();const ms=(Date.now()-t)/3;return `docs ${Math.max(...[...e.matchAll(/"totalDocsExamined":(\d+)/g)].map(m=>+m[1]))} strategy ${[...new Set([...e.matchAll(/"strategy":"(\w+)"/g)].map(m=>m[1]))]} ix ${(e.match(/"indexesUsed":(\[[^\]]*\])/)||[])[1]} ${ms.toFixed(0)}ms`};
+const p=db.par;p.drop();p.insertMany([...Array(20).keys()].map(i=>({k:s(i*100)})));p.insertOne({k:null});p.insertOne({});
+build('none');build('full',{unique:true});build('part',{unique:true,partialFilterExpression:{v:{$gte:''}}});build('sparse',{unique:true,sparse:true});
+for(const n of ['none','full','part','sparse'])for(const [f,l] of Object.entries({plain:{},pipe:{pipeline:[{$limit:1}]}}))if(n!='none'||f=='plain')print('lookup',n,f,run(p,n,l));
+const ex=(n,f,srt)=>{const e=JSON.stringify(db[n].find(f).sort(srt||{}).explain().queryPlanner.winningPlan);return (e.match(/"indexName":"([^"]+)"/)||[,'COLLSCAN'])[1]};
+const tryIns=(c,d)=>{try{c.insertOne(d);return 'ok'}catch(e){return e.code}};
+let c=db.comp;c.drop();c.createIndex({a:1,b:1},{unique:true,name:'ab',partialFilterExpression:{b:{$gte:''}}});for(let i=0;i<50;i++)c.insertOne({a:s(i),b:s(i)});
+print('compound: nulls',tryIns(c,{a:'x',b:null}),tryIns(c,{a:'x',b:null}),tryIns(c,{a:'x'}),'dup',tryIns(c,{a:s(1),b:s(1)}),'| a+b',ex('comp',{a:s(1),b:s(1)}),'| a only',ex('comp',{a:s(1)}));
+c=db.num;c.drop();c.createIndex({v:1},{unique:true,name:'v',partialFilterExpression:{v:{$gte:-Infinity}}});
+print('numbers: NaN twice',tryIns(c,{v:NaN}),tryIns(c,{v:NaN}),'-Inf twice',tryIns(c,{v:-Infinity}),tryIns(c,{v:-Infinity}),'decimal -9E6144 twice',tryIns(c,{v:NumberDecimal('-9E6144')}),tryIns(c,{v:NumberDecimal('-9E6144')}),'eq NaN',ex('num',{v:NaN}));
+c=db.num2;c.drop();c.createIndex({v:1},{unique:true,name:'v',partialFilterExpression:{v:{$gte:NaN}}});print('numbers gte NaN: NaN twice',tryIns(c,{v:NaN}),tryIns(c,{v:NaN}),'5 twice',tryIns(c,{v:5}),tryIns(c,{v:5}),'null twice',tryIns(c,{v:null}),tryIns(c,{v:null}),'eq 5',ex('num2',{v:5}));
+c=db.list;c.drop();c.createIndex({v:1},{unique:true,name:'v',partialFilterExpression:{v:{$gte:''}}});print('list: [] twice',tryIns(c,{v:[]}),tryIns(c,{v:[]}),'[a] twice',tryIns(c,{v:['a']}),tryIns(c,{v:['a','b']}));
+c=db.variant;c.drop();c.createIndex({v:1},{unique:true,name:'v',partialFilterExpression:{v:{$gte:''},kind:'A'}});print('variant scope: eq',ex('variant',{v:'a',kind:'A'}),'without kind',ex('variant',{v:'a'}));
