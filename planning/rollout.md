@@ -44,6 +44,9 @@ First version 2026-12-24, from the PostgreSQL checklist (`planning/rollout-8.0.m
 | 29 | The release notes say that drivers 7.0 to 7.5 are no longer accepted, and that signing and migrating refuse a server older than 7.0 | Whoever writes the notes, from the upgrade instructions of 1.8 | The published notes have both |
 | 30 | An error about a result that couldn't be read says `in-transaction`, not `applied`, for a write inside `db.transaction` | Whichever of 1.6 and 3.1 merges second | A test in that pull request |
 | 31 | The filter of an optional `@unique` ships in the same release as the new contract format, with the value converter of 1.2. An older release would misread an `ObjectId` or a date in it | 1.11, after 1.1 and 1.2; the coordinator lines them up | All three are in one release |
+| 32 | The pipeline builder encodes values by field. Until then a typed data transform with an id as text matches nothing and reports success | 1.3 | A transform with a text id changes the documents it names |
+| 33 | One guide gives the whole move from Prisma 6 in order. Every design says "the guide says so", and the steps depend on each other | 2.1 keeps the list; 2.3 follows it | The trial upgrade used only that list |
+| 34 | One upgrade text for the release that changes the contract format lists every operation a user will see: validators, relation indexes, replaced unique indexes | 1.1 and 1.11 together | An upgrade from `8.0.1-ea.0` shows only what the text says |
 
 ## 2. The release
 
@@ -73,6 +76,8 @@ These report three problems that Prisma 8 still had on 2026-12-24. Asks (https:/
 | A relation has no index, so an include reads the whole collection. The issues report slow queries that Prisma 6 caused in another way, with `$expr`. Prisma 8 doesn't send it (read in the code) | TML-4459, and item 21 | to be linked | #16916, #14871, #22878, #29000 |
 | `@unique` on an optional field allows only one document without a value | TML-4460 | to be linked | #3419, #13444, #17689, #20217 |
 | A relation between text and an `ObjectId` finds nothing, with no error | TML-4458 | to be linked | #15702, #18489, #19172, #12608 |
+
+A relation between text and an `ObjectId` works in both directions in Prisma 6.19.3 (run by 2.1), so some of the third group may be fixed in Prisma 6 already. The defect in Prisma 8 is real either way.
 
 Before closing, check these on the release, because the ticket alone may not settle them:
 
