@@ -2366,6 +2366,7 @@
 ./family/control: function contractTableNames(contract: unknown): ReadonlySet<string>
 ./family/control: function contractTableNamesByNamespace(contract: unknown): ReadonlyMap<string, readonly string[]>
 ./family/control: function contractToSchemaIR(contract: Contract<SqlStorage> | null, options: ContractToSchemaIROptions): SqlSchemaIR
+./family/control: function contractViewNamesByNamespace(contract: unknown): ReadonlyMap<string, readonly string[]>
 ./family/control: function convertedColumnMeta(table: string, column: string, by: ConvertedColumn['by']): { readonly convertedColumn: ConvertedColumn; }
 ./family/control: function convertedColumnOf(step: SqlMigrationPlanOperationStep): ConvertedColumn | undefined
 ./family/control: function createSqlOperationsReader<TTargetDetails>(format: SqlTargetOperationsFormat): SqlOperationsReader<TTargetDetails>
@@ -2735,6 +2736,7 @@
 ./family/control: interface SqlQuote, readonly required property doubledCloseEscapes: boolean
 ./family/control: interface SqlQuote, readonly required property open: string
 ./family/control: interface SqlSchemaDiffInput
+./family/control: interface SqlSchemaDiffInput, readonly optional property pslContext?: SqlPslBuildContext | undefined
 ./family/control: interface SqlSchemaDiffInput, readonly required property contract: Contract<SqlStorage>
 ./family/control: interface SqlSchemaDiffInput, readonly required property frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'sql', string>>
 ./family/control: interface SqlSchemaDiffInput, readonly required property schema: SqlSchemaIRNode
@@ -2908,6 +2910,7 @@
 ./family/diff: function verifySqlSchemaByDiff(input: VerifySqlSchemaByDiffInput): VerifyDatabaseSchemaResult
 ./family/diff: interface VerifySqlSchemaByDiffInput
 ./family/diff: interface VerifySqlSchemaByDiffInput, readonly optional property databaseCapabilitiesNotProvided?: SqlDatabaseCapabilitiesNotProvidedFn | undefined
+./family/diff: interface VerifySqlSchemaByDiffInput, readonly optional property pslContext?: SqlPslBuildContext | undefined
 ./family/diff: interface VerifySqlSchemaByDiffInput, readonly required property contract: Contract<SqlStorage>
 ./family/diff: interface VerifySqlSchemaByDiffInput, readonly required property diffSchema: SqlSchemaDiffFn
 ./family/diff: interface VerifySqlSchemaByDiffInput, readonly required property frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'sql', string>>
@@ -2947,6 +2950,7 @@
 ./family/psl-build: function inferColumnTypes(input: { readonly tables: readonly IntrospectedTable[]; readonly constructors: InferredTypeConstructors; readonly authoringTypes: AuthoringTypeNamespace; readonly dataTypes: DataTypeSupport; readonly isEnumColumn: (column: SqlColumnIR) => boolean; readonly readsDefault: ColumnTypeReadsDefault | undefined; }): Promise<ColumnTypeOf>
 ./family/psl-build: function inferredTypeConstructors(input: { readonly authoringTypes: AuthoringTypeNamespace; readonly codecLookup: Pick<CodecLookupWithDescriptors, 'descriptorFor'>; readonly dataTypeLookup: DataTypeLookup; }): InferredTypeConstructors
 ./family/psl-build: function mapDefault(columnDefault: ColumnDefault, options?: DefaultMappingOptions): DefaultMappingResult | undefined
+./family/psl-build: function pslTypeOfReported(reported: ReportedSqlType, context: Pick<SqlPslBuildContext, 'authoringContributions' | 'codecLookup' | 'dataTypes'>): PslTypeCall | undefined
 ./family/psl-build: function toEnumMemberName(value: string): string
 ./family/psl-build: function writtenTypeChoiceCall(input: { readonly authoringTypes: AuthoringTypeNamespace; readonly call: AuthoringTypeConstructorCall; readonly dataTypes: DataTypeSupport; readonly sameOutput: ((produced: AuthoringTypeConstructorOutput, wanted: AuthoringTypeConstructorOutput) => boolean) | undefined; }): WrittenTypeChoiceCall | undefined
 ./family/psl-build: interface DefaultMappingOptions
@@ -5371,6 +5375,7 @@
 ./schema-ir/types: class SqlSchemaIR, constructor(input: SqlSchemaIRInput)
 ./schema-ir/types: class SqlSchemaIR, readonly optional property annotations?: SqlAnnotations
 ./schema-ir/types: class SqlSchemaIR, readonly optional property databaseVersionText?: string | undefined
+./schema-ir/types: class SqlSchemaIR, readonly optional property views?: Readonly<Record<string, SqlViewIR>>
 ./schema-ir/types: class SqlSchemaIR, readonly required property get id(): string
 ./schema-ir/types: class SqlSchemaIR, readonly required property nodeKind: "sql-schema"
 ./schema-ir/types: class SqlSchemaIR, readonly required property tables: Readonly<Record<string, SqlTableIR>>
@@ -5404,7 +5409,34 @@
 ./schema-ir/types: class SqlUniqueIR, required method children(): readonly DiffableNode[]
 ./schema-ir/types: class SqlUniqueIR, required method isEqualTo(other: DiffableNode): boolean
 ./schema-ir/types: class SqlUniqueIR, static required method is(node: SqlSchemaIRNode): node is SqlUniqueIR
-./schema-ir/types: const RelationalSchemaNodeKind: { readonly schema: "sql-schema"; readonly table: "sql-table"; readonly column: "sql-column"; readonly columnDefault: "sql-column-default"; readonly primaryKey: "sql-primary-key"; readonly foreignKey: "sql-foreign-key"; readonly unique: "sql-unique"; readonly index: "sql-index"; readonly check: "sql-check-constraint"; }
+./schema-ir/types: class SqlViewColumnIR extends SqlSchemaIRNode implements DiffableNode
+./schema-ir/types: class SqlViewColumnIR, constructor(input: SqlViewColumnIRInput)
+./schema-ir/types: class SqlViewColumnIR, readonly optional property catalogText?: string
+./schema-ir/types: class SqlViewColumnIR, readonly optional property codecRef?: CodecRef
+./schema-ir/types: class SqlViewColumnIR, readonly optional property many?: boolean
+./schema-ir/types: class SqlViewColumnIR, readonly optional property reportedType?: ReportedSqlType
+./schema-ir/types: class SqlViewColumnIR, readonly optional property storedType?: DataType
+./schema-ir/types: class SqlViewColumnIR, readonly optional property storedTypeParams?: DataTypeParams
+./schema-ir/types: class SqlViewColumnIR, readonly required property get id(): string
+./schema-ir/types: class SqlViewColumnIR, readonly required property name: string
+./schema-ir/types: class SqlViewColumnIR, readonly required property nodeKind: "sql-view-column"
+./schema-ir/types: class SqlViewColumnIR, readonly required property typeText: string
+./schema-ir/types: class SqlViewColumnIR, required method children(): readonly DiffableNode[]
+./schema-ir/types: class SqlViewColumnIR, required method explainMismatch(other: DiffableNode | undefined): NodeMismatchExplanation | undefined
+./schema-ir/types: class SqlViewColumnIR, required method isEqualTo(other: DiffableNode): boolean
+./schema-ir/types: class SqlViewColumnIR, static required method is(node: SqlSchemaIRNode): node is SqlViewColumnIR
+./schema-ir/types: class SqlViewIR extends SqlSchemaIRNode implements DiffableNode
+./schema-ir/types: class SqlViewIR, constructor(input: SqlViewIRInput)
+./schema-ir/types: class SqlViewIR, readonly optional property occupiedBy?: string
+./schema-ir/types: class SqlViewIR, readonly required property columns: Readonly<Record<string, SqlViewColumnIR>>
+./schema-ir/types: class SqlViewIR, readonly required property get id(): string
+./schema-ir/types: class SqlViewIR, readonly required property name: string
+./schema-ir/types: class SqlViewIR, readonly required property nodeKind: "sql-view"
+./schema-ir/types: class SqlViewIR, required method children(): readonly DiffableNode[]
+./schema-ir/types: class SqlViewIR, required method explainMismatch(other: DiffableNode | undefined): NodeMismatchExplanation | undefined
+./schema-ir/types: class SqlViewIR, required method isEqualTo(other: DiffableNode): boolean
+./schema-ir/types: class SqlViewIR, static required method is(node: SqlSchemaIRNode): node is SqlViewIR
+./schema-ir/types: const RelationalSchemaNodeKind: { readonly schema: "sql-schema"; readonly table: "sql-table"; readonly view: "sql-view"; readonly viewColumn: "sql-view-column"; readonly column: "sql-column"; readonly columnDefault: "sql-column-default"; readonly primaryKey: "sql-primary-key"; readonly foreignKey: "sql-foreign-key"; readonly unique: "sql-unique"; readonly index: "sql-index"; readonly check: "sql-check-constraint"; }
 ./schema-ir/types: function assertNode<T extends SqlSchemaIRNode>(node: SqlSchemaIRNode | undefined, className: string, predicate: (node: SqlSchemaIRNode) => node is T): asserts node is T
 ./schema-ir/types: function defineNonEnumerable<T extends object>(target: T, key: string, value: unknown): void
 ./schema-ir/types: function relationalNodeEntityKind(nodeKind: string): string | undefined
@@ -5466,6 +5498,7 @@
 ./schema-ir/types: interface SqlSchemaIRInput
 ./schema-ir/types: interface SqlSchemaIRInput, readonly optional property annotations?: SqlAnnotations
 ./schema-ir/types: interface SqlSchemaIRInput, readonly optional property databaseVersionText?: string | undefined
+./schema-ir/types: interface SqlSchemaIRInput, readonly optional property views?: Readonly<Record<string, SqlViewIR | SqlViewIRInput>>
 ./schema-ir/types: interface SqlSchemaIRInput, readonly required property tables: Record<string, SqlTableIR | SqlTableIRInput>
 ./schema-ir/types: interface SqlTableIRInput
 ./schema-ir/types: interface SqlTableIRInput, readonly optional property annotations?: SqlAnnotations
@@ -5481,6 +5514,12 @@
 ./schema-ir/types: interface SqlUniqueIRInput, readonly optional property dependsOn?: readonly SchemaNodeRef[]
 ./schema-ir/types: interface SqlUniqueIRInput, readonly optional property name?: string
 ./schema-ir/types: interface SqlUniqueIRInput, readonly required property columns: readonly string[]
+./schema-ir/types: interface SqlViewColumnIRInput extends Pick<SqlColumnIRInput, 'catalogText' | 'codecRef' | 'many' | 'name' | 'reportedType' | 'storedType' | 'typeText'>
+./schema-ir/types: interface SqlViewColumnIRInput, readonly optional property storedTypeParams?: DataTypeParams
+./schema-ir/types: interface SqlViewIRInput
+./schema-ir/types: interface SqlViewIRInput, readonly optional property occupiedBy?: string
+./schema-ir/types: interface SqlViewIRInput, readonly required property columns: Readonly<Record<string, SqlViewColumnIR | SqlViewColumnIRInput>>
+./schema-ir/types: interface SqlViewIRInput, readonly required property name: string
 ./schema-ir/types: type RelationalSchemaNodeKind = NonExhaustive<(typeof RelationalSchemaNodeKind)[keyof typeof RelationalSchemaNodeKind]>
 ./schema-ir/types: type SqlAnnotations = { readonly [namespace: string]: unknown; }
 ./schema-ir/types: type SqlColumnType = Pick<SqlColumnIR, 'catalogText' | 'many' | 'reportedType' | 'storedType' | 'storedTypeParams'>

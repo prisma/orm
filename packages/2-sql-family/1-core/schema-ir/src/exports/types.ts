@@ -13,6 +13,8 @@ export type {
   SqlSchemaIRInput,
   SqlTableIRInput,
   SqlUniqueIRInput,
+  SqlViewColumnIRInput,
+  SqlViewIRInput,
 } from '../types';
 
 export {
@@ -32,5 +34,7 @@ export {
   SqlSchemaIRNode,
   SqlTableIR,
   SqlUniqueIR,
+  SqlViewColumnIR,
+  SqlViewIR,
   sqlColumnTypesEqual,
 } from '../types';

@@ -29,7 +29,6 @@ export default defineConfig({
     'src/exports/full-text.ts',
     'src/exports/full-text-index-authoring.ts',
     'src/exports/issue-planner.ts',
-    'src/exports/refuse-views.ts',
     'src/exports/signature-lock.ts',
     'src/exports/migration.ts',
     'src/exports/native-type-normalizer.ts',

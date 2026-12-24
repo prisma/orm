@@ -325,7 +325,9 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     // control-policy partition below suppresses them to zero ops on its own,
     // before `mapNodeIssueToCall` ever sees them — no separate exclusion
     // needed here.
-    const relationalDiffIssues = rawIssues.filter((issue) => !isPolicyDiffIssue(issue));
+    const relationalDiffIssues = rawIssues.filter(
+      (issue) => !isPolicyDiffIssue(issue) && !isUndeclaredTableUnderViewName(issue, options),
+    );
 
     // The generic differ is total and un-gated: strict-mode extras filtering
     // (dropping `not-expected` findings outside strict mode, mirroring the
@@ -1185,6 +1187,53 @@ function policyCanBlock(call: PostgresOpFactoryCall): boolean {
  * coordinate (a namespace, or a deeper column/constraint drift on an owned
  * table) is this space's own and is always kept. No oracle ⇒ keep everything.
  */
+/**
+ * Whether an issue is about a table, or a part of one, that no contract declares and that has the name of a view this one declares. The plan leaves such a table alone: someone put it where the author expects a view, and dropping it would lose its rows. Verification reports it. A table the origin contract declares became a view, and is dropped as any table the contract no longer declares.
+ */
+function isUndeclaredTableUnderViewName(
+  issue: SchemaDiffIssue<SqlSchemaDiffNode>,
+  options: SqlMigrationPlannerPlanOptions,
+): boolean {
+  const [, schemaName, name] = issue.path;
+  const isWholeEntity = issue.path.length === 3;
+  if (isWholeEntity && issueNode(issue)?.nodeKind !== PostgresSchemaNodeKind.table) return false;
+  if (issueOutcome(issue) !== 'not-expected' || schemaName === undefined || name === undefined) {
+    return false;
+  }
+  const originSchemaName = schemaNameBeforeRenames(schemaName, options.statements);
+  return (
+    entriesInSchema(options.contract, schemaName).some(
+      ({ view }) => ownEntry(view, name) !== undefined,
+    ) &&
+    !entriesInSchema(options.fromContract, originSchemaName).some(
+      ({ table }) => ownEntry(table, name) !== undefined,
+    )
+  );
+}
+
+/** The entries of every namespace of a contract that stands for a schema. Two can stand for `public`: `public` and the unbound one. */
+function entriesInSchema(contract: Contract<SqlStorage> | null, schemaName: string) {
+  if (contract === null) return [];
+  const { storage } = contract;
+  return Object.entries(storage.namespaces)
+    .filter(([id]) => resolveDdlSchemaForNamespaceStorage(storage, id) === schemaName)
+    .map(([, namespace]) => namespace.entries);
+}
+
+/** The name a schema had before the namespace renames of the plan. */
+function schemaNameBeforeRenames(
+  schemaName: string,
+  statements: readonly ResolvedMigrationStatement[],
+): string {
+  return statements.reduceRight(
+    (name, statement) =>
+      statement.kind === 'rename' && statement.entity === 'namespace' && statement.to === name
+        ? statement.from
+        : name,
+    schemaName,
+  );
+}
+
 /**
  * The namespace a live schema stands for: the destination's, or, for a schema only the origin
  * declares, such as one the destination removed, the origin's.

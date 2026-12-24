@@ -308,7 +308,7 @@ function comparedText(column: SqlColumnType, other: SqlColumnType): string | und
 }
 
 /** The two texts a pair of columns compares by, when either carries a catalog text. A side with no text to compare gives the empty text, which no catalog text equals. */
-function catalogTexts(
+export function catalogTexts(
   expected: SqlColumnType,
   actual: SqlColumnType,
 ): { readonly expected: string; readonly actual: string } | undefined {
@@ -320,7 +320,7 @@ function catalogTexts(
 }
 
 /** The column's type as the contract writes it, or as introspection gives it, with `[]` for a list, in double quotes unless the text has double quotes of its own, as `"char"` does. */
-function shownTypeOf(column: SqlColumnIR): string {
+export function shownTypeOf(column: Pick<SqlColumnIR, 'typeText' | 'many'>): string {
   const text = `${column.typeText}${column.many === true ? '[]' : ''}`;
   return text.includes('"') ? text : `"${text}"`;
 }

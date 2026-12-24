@@ -12,6 +12,8 @@ import type { NonExhaustive } from '@internal/utils/types';
 export const RelationalSchemaNodeKind = {
   schema: 'sql-schema',
   table: 'sql-table',
+  view: 'sql-view',
+  viewColumn: 'sql-view-column',
   column: 'sql-column',
   columnDefault: 'sql-column-default',
   primaryKey: 'sql-primary-key',
@@ -40,6 +42,8 @@ const RELATIONAL_NODE_GRANULARITY: Readonly<
 > = {
   [RelationalSchemaNodeKind.schema]: 'structural',
   [RelationalSchemaNodeKind.table]: 'entity',
+  [RelationalSchemaNodeKind.view]: 'entity',
+  [RelationalSchemaNodeKind.viewColumn]: 'field',
   [RelationalSchemaNodeKind.column]: 'field',
   [RelationalSchemaNodeKind.columnDefault]: 'auxiliary',
   [RelationalSchemaNodeKind.primaryKey]: 'auxiliary',
@@ -74,12 +78,13 @@ export function relationalNodeGranularity(nodeKind: string): DiffSubjectGranular
 /**
  * The one real map from a relational `nodeKind` to its storage `entityKind`
  * — the same vocabulary the contract storage's `entries` dictionary keys use
- * (`elementCoordinates` walks it). Only the whole-table kind has an entity of
- * its own; every other relational node (a column, an index, …) is nested
+ * (`elementCoordinates` walks it). Only a table and a view have an entity of
+ * their own; every other relational node (a column, an index, …) is nested
  * under one and maps to nothing here.
  */
 const RELATIONAL_NODE_ENTITY_KIND: Partial<Readonly<Record<RelationalSchemaNodeKind, string>>> = {
   [RelationalSchemaNodeKind.table]: 'table',
+  [RelationalSchemaNodeKind.view]: 'view',
 };
 
 /**

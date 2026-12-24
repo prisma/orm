@@ -3,6 +3,7 @@ import type { TargetBoundComponentDescriptor } from '@internal/framework-compone
 import type { SchemaDiffIssue } from '@internal/framework-components/control';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
+import type { SqlPslBuildContext } from '../psl-build/psl-build-context';
 
 /**
  * The full-tree node diff a SQL target produces for the family verify
@@ -36,6 +37,8 @@ export interface SqlSchemaDiffInput {
   readonly contract: Contract<SqlStorage>;
   readonly schema: SqlSchemaIRNode;
   readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'sql', string>>;
+  /** The parts of the stack that write a type as PSL, with which the diff names the field type that would match the database. */
+  readonly pslContext?: SqlPslBuildContext | undefined;
 }
 
 export type SqlSchemaDiffFn = (input: SqlSchemaDiffInput) => SqlSchemaDiffResult;

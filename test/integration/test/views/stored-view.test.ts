@@ -4,6 +4,7 @@ import { contractFromJson } from '@internal/postgres/static';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { describe, expect, it } from 'vitest';
+import { timeouts, withPushedContractRuntime } from '../sql-orm-client/integration-helpers';
 import { contract as built } from './fixtures/view/contract';
 import type { Contract } from './fixtures/view/generated/contract';
 import contractJson from './fixtures/view/generated/contract.json' with { type: 'json' };
@@ -54,4 +55,14 @@ describe('a contract with a view on PostgreSQL', () => {
       }),
     );
   });
+
+  it(
+    'is not signed on a database without the view, and Prisma does not create it',
+    async () => {
+      await expect(withPushedContractRuntime(built, async () => {})).rejects.toThrow(
+        'The database has no view \\"customer_totals\\". Prisma never creates a view',
+      );
+    },
+    timeouts.spinUpPpgDev,
+  );
 });

@@ -12,8 +12,8 @@ Spec: [spec.md](spec.md). Coordinator: isabella-33.
 | 1 | Contract format version 2 | – | Merged, #31638 |
 | 2a | The stored view | 0, 1 | Merged, #31654 |
 | 2b | The client reads a view | 2a | In progress |
-| 3a | PostgreSQL verifies a view | 2a | In progress |
-| 3b | PostgreSQL plans around a view | 3a | Not started |
+| 3a | PostgreSQL verifies a view | 2a | Merged, #31662 |
+| 3b | PostgreSQL plans around a view | 3a | In progress |
 | 3c | TypeScript declares a view | 2b, 3b | Not started |
 | 4 | `@@view` in a Prisma 8 schema, and `contract print` | 3c | Not started |
 | 5 | The Prisma 7 reader reads `view` blocks | 4, TML-4404 | Not started |
@@ -85,15 +85,17 @@ Remove the sentence in "1. Data Contract.md" that these commands refuse a view o
 
 ## 3b. PostgreSQL plans around a view
 
-**Outcome.** `migration plan` leaves a named step for each view, `db init` and `db update` refuse before changing anything, and no plan drops a view, or an undeclared table that stands in a view's place.
+**Outcome.** `migration plan` leaves a named step for each view, `db init` and `db update` refuse before changing anything, and no plan drops a view.
 
-**Work.** A planner call that renders one SQL text to fill in, with its comment and no postcheck, placed after foreign keys, and the method a user's `migration.ts` contains; the comparison before `db init` and `db update`, returned as a planner conflict; a schema value that says whether it came from a database or a contract; moves between a table and a view; a refusal of renames that name a view; the advice for a table change under a declared view, written by the target's runner.
+**Work.** A planner call that renders one SQL text to fill in, with its comment and no postcheck, placed after foreign keys. It is written into `migration.ts` as the documented `rawSql`, because that publishes no new method and stores nothing new, and SQLite and MySQL have it too; the comparison before `db init` and `db update`, returned as a planner conflict; a schema value that says whether it came from a database or a contract; moves between a table and a view; a refusal of renames that name a view; the advice for a table change under a declared view, written by the target's runner.
 
-**Watch.** A view just removed from the contract is still introspected, because the origin contract declares it, so the diff must drop every unexpected view itself. A table that has the name of an `observed` view would be planned for dropping today. A schema that leaves the contract while a view stays in it can't be dropped, so no `DROP SCHEMA` is planned for it.
+**Watch.** A view just removed from the contract is still introspected, because the origin contract declares it, so the diff must drop every unexpected view itself. 3a already leaves an undeclared table alone that has the name of a declared view, but a table that the origin contract declares is still dropped, because then the model moved to a view. A schema that leaves the contract while a view stays in it can't be dropped, so no `DROP SCHEMA` is planned for it.
 
-A native enum declared in a schema that has only views is compared by nothing, because a schema without tables is pruned. A database whose enum has other members is signed today. Verification and planning both have to compare it, and nothing else in that schema may count as Prisma's.
+A native enum declared in a schema that has only views is compared by nothing, because a schema without tables is pruned. A database whose enum has other members is signed today. Verification and planning both have to compare it, and nothing else in that schema may count as Prisma's. TML-4103 is the same fault without views.
 
-After a difference in a view, `db verify` suggests `db update`, which can't fix a view, and the dry runs of `db init` and `db update` don't mention a missing one. The first text is in the framework: find a way without changing it, or ask the coordinator.
+After a difference in a view, `db verify` suggests `db update`, which can't fix a view, and the dry runs of `db init` and `db update` don't mention a missing one. The first text is in the framework and stays. The finding itself says that `db update` doesn't create or change a view, and `db update` refuses with a way that works.
+
+From the final review of 3a, about the filter that leaves alone a table with the name of a declared view: if a table it keeps uses an enum type nobody declares, the plan still drops the type, PostgreSQL refuses, and the run rolls back. If it has a foreign key to a table whose primary key changes, the plan is refused with the wrong reason. No test shows yet that `db migrate` succeeds with a view; this slice adds one.
 
 **Criteria.** 6 and 7.
 
@@ -107,6 +109,10 @@ The TypeScript project in the stored samples, which 2a adds for optional relatio
 
 A many-to-many relation to a view states the view's columns it joins on (`targetColumns` beside `through`'s other columns in the definition), and the builder never takes them from the order of a unique key. 2a refuses such a relation unless the view has exactly one unique key, on one column.
 
+The contract check of `@prisma/orm-better-auth` (`src/contract/compare.ts`) says when one of its models is read from a view, because it writes to them all.
+
+The docs on declaring a view say that a wrongly stated unique key can attach children to the wrong parent.
+
 **Criteria.** 10 in TypeScript, and 14 again on a large contract that isn't emitted.
 
 ## 4. `@@view` in a Prisma 8 schema, and `contract print`
@@ -117,7 +123,11 @@ A many-to-many relation to a view states the view's columns it joins on (`target
 
 The stored form sorts a view's unique keys and the columns within each, so a many-to-many relation to a view states its columns, and `contract print` writes them. A test prints and emits again such a relation to a view with a compound key.
 
-**An extension's own `@@view` keeps working.** ADR 342 promises that a name we add gives way to one an extension already has. An extension's `@@view` that stores an entry falls under the exception for kinds of storage entry and is refused since 2a. One that adds an index has to win over ours. Today two attributes with one name stop every command (`assembleAttributeSpecs` in the framework). The SQL family can meet this without a change to the framework: `defineConfig` knows the extensions, and passes a family descriptor without our `view` when one of them claims it, and the interpreter looks for a contributed attribute before its own. The control client of each database package composes the same components and makes the same choice. Tests cover both. This misses a configuration composed by hand from the family package, which would still stop, and ADR 342 allows no such case. So before slice 4 starts, the coordinator decides between an optional member on the framework's `AuthoringAttributeSpecContributions`, which marks an attribute that gives way, and a sentence in ADR 342 that allows the gap.
+**An extension's own `@@view` keeps working.** ADR 342 promises that a name we add gives way to one an extension already has. An extension's `@@view` that stores an entry falls under the exception for kinds of storage entry and is refused since 2a. One that adds an index has to win over ours. Today two attributes with one name stop every command (`assembleAttributeSpecs` in the framework). The SQL family can meet this without a change to the framework: `defineConfig` knows the extensions, and passes a family descriptor without our `view` when one of them claims it, and the interpreter looks for a contributed attribute before its own. The control client of each database package composes the same components and makes the same choice. Tests cover both. This misses only a configuration composed by hand from the family package, and one sentence in ADR 342 allows that gap. The alternative was an optional member on a public framework type, which would stay for the whole major version for this one case. If a second name needs the same, the registries get a general solution. Three conditions:
+
+- The sentence in ADR 342 comes with this slice, and its pull request names it as something to accept, because it narrows a promise.
+- The error for a configuration composed by hand names both packages and says what to do. Today it comes from the framework (`assembleAttributeSpecs`) and names neither. If the family can't raise its own first, ask the coordinator.
+- The docs say that an application whose extension has its own `@@view` can't declare a view in a Prisma schema, and a test shows that a schema that tries gets an error that makes sense.
 
 **Criteria.** 10 in PSL.
 
@@ -126,6 +136,8 @@ The stored form sorts a view's unique keys and the columns within each, so a man
 **Outcome.** The schema in prisma/orm#31367 emits, signs and reads. TML-3269 is done.
 
 **Work.** Lower a `view` block as a view; extend TML-4404's condition for relations without a foreign key; keep an optional relation without one optional, for `relationMode = "prisma"` as well, where TML-4404 (#31640) refuses it until then with `PSL.PRISMA7_RELATION_MODE_UNSUPPORTED` and has a fixture to turn round, `relation-mode-optional-over-required`; leave out default type parameters; raise `PSL.PRISMA7_VIEW_UNSUPPORTED` only for a target that doesn't support views yet, and update the error reference and both READMEs; `orm init` stops refusing such schemas; ADR 252; the upgrade guide.
+
+From 3a: `db verify` tells the author which Prisma 7 type states what a view returns. So `@db.Char` and `@db.Bit` without a length stay without one on a view, and criterion 5 shows with Prisma 7 itself that the edits it names are valid.
 
 **Criteria.** 1, 2, 5, 8 and 12.
 
@@ -136,6 +148,12 @@ The stored form sorts a view's unique keys and the columns within each, so a man
 **The error codes.** Two refusals go away in this project: `PSL.PRISMA7_RELATION_MODE_UNSUPPORTED` in slice 5, and `PSL.PRISMA7_VIEW_UNSUPPORTED` in the last of 5, 6a and 6b to merge. For each, that slice checks whether every input that raised the code in 8.0.1 is now accepted. If some are still refused, the code stays for them. If none are, the slice proves it, removes the code and records it in `packages/9-public/removed-error-codes.json`, starts its entry in the error reference with "Retired.", and adds a line for the release notes to TML-4382. The first slice to do so also adds this case to "Public API Compatibility" and ADR 239: a code may go when every input that raised it in the last release is now accepted, and no other code is raised for it.
 
 From the review of 2a: the `SqliteDatabase` and `MysqlDatabase` classes turn only tables into class instances, and MySQL's filling of type parameters turns a `StorageView` into a plain object. Both must construct views once the refusal goes.
+
+From the review of 2b: these databases load includes with one query per relation and match the rows by the parent's identity, which for a view is its stated unique key. A stated key that isn't unique attaches children to the wrong parent without an error, and one that is null fails with an error that doesn't mention the view. Weigh matching by the relation's own columns instead, which needs no key.
+
+From the review of 3a: `resolveControlPolicy` in the SQLite and MySQL targets looks up only tables, so under an `observed` default a missing `external` view would only warn and the database would be signed. Both read the view's own policy. SQLite reports no type for a computed column, so the family needs a rule for comparing one.
+
+`contractToSchemaIR` fills `SqlSchemaIR.views` since 3a, so each planner leaves view issues out, as PostgreSQL's does. SQLite also rebuilds its tree in two places that copy only tables: `mapTables` in `working-schema.ts` and `withRecordKeyNames` in `diff-database-schema.ts`.
 
 **Criteria.** 13, 6 and 7 on each database.
 

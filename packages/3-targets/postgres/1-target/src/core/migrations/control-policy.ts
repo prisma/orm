@@ -7,7 +7,8 @@ import type {
 import type { SchemaDiffIssue } from '@internal/framework-components/control';
 import { issueOutcome } from '@internal/framework-components/control';
 import { entityAt } from '@internal/framework-components/ir';
-import type { SqlStorage, StorageTable } from '@internal/sql-contract/types';
+import type { SqlStorage, StorageTable, StorageView } from '@internal/sql-contract/types';
+import { SqlViewColumnIR } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { type PostgresRole, ROLE_DEFAULT_CONTROL_POLICY } from '../postgres-role';
@@ -285,7 +286,7 @@ export function resolvePostgresNodeIssueCreationFactoryName(
  * Resolves the control-policy subject for a node-typed {@link SchemaDiffIssue}
  * (the issue-side mirror of `resolvePostgresCallControlPolicySubject`).
  * Storage entities resolve off their node coordinate; a sub-entity issue
- * resolves off the enclosing table read from the issue path; an unclaimed
+ * resolves off the enclosing table or view read from the issue path; an unclaimed
  * extra falls back to the unbound coordinate. A role always resolves
  * `'external'` — roles are referenced, never owned.
  */
@@ -344,22 +345,20 @@ export function resolvePostgresNodeIssueControlPolicySubject(
     };
   }
 
-  const tableName = issue.path[2];
-  if (tableName === undefined) return undefined;
-  const ddlSchemaName = issue.path[1];
-  const namespaceId = resolveNamespaceIdForTable(contract, tableName, ddlSchemaName);
-  const table = entityAt<StorageTable>(contract.storage, {
+  const entityName = issue.path[2];
+  if (entityName === undefined) return undefined;
+  const enclosing = { entityKind: SqlViewColumnIR.is(node) ? 'view' : 'table', entityName };
+  const namespaceId = resolveNamespaceIdForEntity(contract, enclosing, issue.path[1]);
+  const entity = entityAt<StorageTable | StorageView>(contract.storage, {
     namespaceId,
-    entityKind: 'table',
-    entityName: tableName,
+    ...enclosing,
   });
 
   return {
     namespaceId,
-    entityKind: 'table',
-    entityName: tableName,
+    ...enclosing,
     ...ifDefined('column', issueColumnName(issue)),
-    ...ifDefined('explicitNodeControlPolicy', table?.control),
+    ...ifDefined('explicitNodeControlPolicy', entity?.control),
     createsNewObject: resolvePostgresNodeIssueCreationFactoryName(issue) !== undefined,
   };
 }

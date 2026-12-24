@@ -78,7 +78,6 @@ import { holdingStoredValue } from './operations/stored-values';
 import { qualifyTableName, variantRowsCondition } from './planner-sql-checks';
 import type { PostgresPlanTargetDetails } from './planner-target-details';
 import { readPostgresOperations } from './read-operations';
-import { refuseContractWithView } from './refuse-views';
 import { POSTGRES_RESERVED_SCHEMAS } from './reserved-schemas';
 import { CHECK_VIOLATION, rowsFailingCheckOf } from './rows-failing-check';
 import {
@@ -205,7 +204,6 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
   async executeOnConnection(
     options: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>,
   ): Promise<SqlMigrationRunnerResult> {
-    refuseContractWithView(options.destinationContract);
     const driver = options.driver;
     if (options.space !== undefined && options.space !== options.plan.spaceId) {
       throw postgresError(
@@ -327,9 +325,6 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
 
     if (perSpaceOptions.length === 0) {
       return ok({ perSpaceResults: [] });
-    }
-    for (const { destinationContract } of perSpaceOptions) {
-      refuseContractWithView(destinationContract);
     }
 
     await this.beginTransaction(driver);

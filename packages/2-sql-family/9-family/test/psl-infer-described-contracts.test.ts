@@ -20,11 +20,9 @@ import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../1-core/contract/test/test-support';
 import { createSqlFamilyInstance } from '../src/core/control-instance';
-import type {
-  SqlDescribedContractSpace,
-  SqlPslBuildContext,
-} from '../src/core/control-target-descriptor';
+import type { SqlDescribedContractSpace } from '../src/core/control-target-descriptor';
 import type { SqlControlExtensionDescriptor } from '../src/core/migrations/types';
+import type { SqlPslBuildContext } from '../src/core/psl-build/psl-build-context';
 
 const TARGET = 'postgres' as const;
 const TARGET_FAMILY = 'sql' as const;

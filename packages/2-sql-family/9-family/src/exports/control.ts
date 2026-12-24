@@ -12,7 +12,6 @@ export type { SqlControlFamilyInstance } from '../core/control-instance';
 export type {
   SqlControlTargetDescriptor,
   SqlDescribedContractSpace,
-  SqlPslBuildContext,
 } from '../core/control-target-descriptor';
 export type { SqlDefaultFunctionName } from '../core/default-functions';
 export { sqlDefaultFunctions } from '../core/default-functions';
@@ -256,8 +255,10 @@ export {
 export {
   contractTableNames,
   contractTableNamesByNamespace,
+  contractViewNamesByNamespace,
   isUndeclaredOtherMigrationToolTable,
 } from '../core/other-migration-tool-tables';
+export type { SqlPslBuildContext } from '../core/psl-build/psl-build-context';
 export type {
   ContractColumn,
   ContractColumns,

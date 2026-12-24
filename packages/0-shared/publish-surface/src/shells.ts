@@ -877,7 +877,6 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
             'planner-produced-postgres-migration': 'only tests import it',
             'planner-schema-lookup': 'only tests import it',
             'planner-sql-checks': 'only tests import it',
-            'refuse-views': 'only other packages of the PostgreSQL target import it',
             registry: 'only other packages of the PostgreSQL target import it',
             'render-ops': 'only tests import it',
             'render-typescript': 'only tests import it',

@@ -1,4 +1,6 @@
-import { qualifiedEnumName } from './data-types';
+import type { SqlDataType } from '@internal/sql-contract/data-type';
+import type { ReportedSqlType } from '@internal/sql-schema-ir/types';
+import { pgBit, pgChar, qualifiedEnumName } from './data-types';
 
 /**
  * The type columns introspection reads for one column: `format_type(atttypid, atttypmod)` and the
@@ -54,4 +56,17 @@ function reportedTypeText(column: CatalogColumnType): string {
       : column.informationSchemaType;
   }
   return column.udtName || column.informationSchemaType;
+}
+
+/** What PostgreSQL prints for `character` and `bit` without a length, which only an expression has: the result of `max()` over a `character(3)` column is a `bpchar`. */
+const TYPES_WITHOUT_LENGTH: ReadonlyMap<string, SqlDataType> = new Map<string, SqlDataType>([
+  ['bpchar', pgChar],
+  ['"bit"', pgBit],
+]);
+
+/** The data type of a view's column that has no length, although the type has a length on every table's column. `undefined` for any other column. */
+export function dataTypeWithoutLength(
+  reported: Pick<ReportedSqlType, 'text' | 'schema'>,
+): SqlDataType | undefined {
+  return reported.schema === 'pg_catalog' ? TYPES_WITHOUT_LENGTH.get(reported.text) : undefined;
 }

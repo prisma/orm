@@ -1,6 +1,6 @@
 import type { DiffableNode } from '@internal/framework-components/control';
 import { freezeNode } from '@internal/framework-components/ir';
-import { assertNode, SqlSchemaIRNode } from '@internal/sql-schema-ir/types';
+import { assertNode, SqlSchemaIRNode, type SqlViewIR } from '@internal/sql-schema-ir/types';
 import type { PostgresNativeEnumSchemaNode } from './postgres-native-enum-schema-node';
 import type { PostgresTableSchemaNode } from './postgres-table-schema-node';
 import { PostgresSchemaNodeKind } from './schema-node-kinds';
@@ -15,6 +15,8 @@ export interface PostgresNamespaceSchemaNodeInput {
    * entity's grade); introspection builds nodes with no `control`.
    */
   readonly nativeEnums?: readonly PostgresNativeEnumSchemaNode[];
+  /** The views the contract declares here. Introspection holds no others, so a live view nobody declared is in neither tree. */
+  readonly views?: Readonly<Record<string, SqlViewIR>>;
 }
 
 /**
@@ -26,7 +28,7 @@ export interface PostgresNamespaceSchemaNodeInput {
  * (`postgres-namespace`), distinct from `SqlSchemaIR`'s own (`sql-schema`).
  *
  * `id` is the schema name; `isEqualTo` is identity on it; `children()` returns
- * the table nodes plus `nativeEnums`.
+ * the table nodes plus `views` and `nativeEnums`.
  *
  * `nativeEnums` is the diff-tree representation of native enum types the
  * differ pairs — the sole enum carrier, built directly by both sides: the
@@ -39,12 +41,17 @@ export class PostgresNamespaceSchemaNode extends SqlSchemaIRNode implements Diff
   readonly schemaName: string;
   readonly tables: Readonly<Record<string, PostgresTableSchemaNode>>;
   readonly nativeEnums: readonly PostgresNativeEnumSchemaNode[];
+  /** Absent when the contract declares no view here. */
+  declare readonly views?: Readonly<Record<string, SqlViewIR>>;
 
   constructor(input: PostgresNamespaceSchemaNodeInput) {
     super();
     this.schemaName = input.schemaName;
     this.tables = Object.freeze({ ...input.tables });
     this.nativeEnums = Object.freeze([...(input.nativeEnums ?? [])]);
+    if (input.views !== undefined && Object.keys(input.views).length > 0) {
+      this.views = Object.freeze({ ...input.views });
+    }
     freezeNode(this);
   }
 
@@ -57,7 +64,7 @@ export class PostgresNamespaceSchemaNode extends SqlSchemaIRNode implements Diff
   }
 
   children(): readonly DiffableNode[] {
-    return [...Object.values(this.tables), ...this.nativeEnums];
+    return [...Object.values(this.tables), ...Object.values(this.views ?? {}), ...this.nativeEnums];
   }
 
   static is(node: SqlSchemaIRNode): node is PostgresNamespaceSchemaNode {

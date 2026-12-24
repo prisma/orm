@@ -26,6 +26,7 @@ import {
   type SqlStorage,
   type StorageColumn,
   StorageTable,
+  type StorageView,
   type UniqueConstraint,
 } from '@internal/sql-contract/types';
 import { indexColumnName, namingOf } from '@internal/sql-schema-ir/naming';
@@ -39,6 +40,8 @@ import {
   SqlSchemaIR,
   SqlTableIR,
   type SqlUniqueIRInput,
+  type SqlViewColumnIRInput,
+  SqlViewIR,
 } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
@@ -60,16 +63,38 @@ export interface DefaultResolverColumn {
 
 type DefaultHooks = Pick<ContractToSchemaIROptions, 'resolveDefault'>;
 
+/** The type of a column as the contract declares it. */
+function convertColumnType(column: StorageColumn, types: TypeLookups) {
+  const dataType = sqlDataTypeOfCodec(column.codecId, types);
+  const storage = sqlStorageType(dataType, types.dataTypeLookup);
+  const typeText = schemaTypeText(storage, column.typeParams);
+  const many = column.many !== undefined && column.many !== false;
+  return {
+    dataType,
+    many,
+    type: {
+      typeText,
+      ...ifDefined('many', many ? true : undefined),
+      // The column's codec identity, carried the same way the query AST
+      // carries `CodecRef` (TML-2456) — the migration planner's op-builders
+      // resolve DDL rendering from this at plan time (Decision 5), instead of
+      // reading a derivation-precomputed render payload.
+      codecRef: buildColumnCodecRef(column, many ? true : undefined),
+      storedType: storage,
+      storedTypeParams: storage.sql.normalize(dataTypeParams(storage, column.typeParams)),
+      ...ifDefined('catalogText', nameIsCatalogText(storage) ? typeText : undefined),
+    },
+  };
+}
+
 function convertColumn(
   name: string,
   column: StorageColumn,
   types: TypeLookups,
   hooks: DefaultHooks,
 ): SqlColumnIRInput {
-  const dataType = sqlDataTypeOfCodec(column.codecId, types);
-  const storage = sqlStorageType(dataType, types.dataTypeLookup);
-  const typeText = schemaTypeText(storage, column.typeParams);
-  const many = column.many !== undefined && column.many !== false;
+  const { dataType, many, type } = convertColumnType(column, types);
+  const { typeText } = type;
   const rawColumnDefault = column.default ?? undefined;
   const resolvedColumnDefault =
     rawColumnDefault !== undefined && hooks.resolveDefault
@@ -77,21 +102,12 @@ function convertColumn(
       : rawColumnDefault;
   return {
     name,
-    typeText,
+    ...type,
     nullable: column.nullable,
-    ...ifDefined('many', many ? true : undefined),
     // The contract's default after the target's `resolveDefault` hook, so a
     // default the target's introspection names differently compares equal.
     ...ifDefined('resolvedDefault', resolvedColumnDefault),
     ...ifDefined('authoredDefault', rawColumnDefault),
-    // The column's codec identity, carried the same way the query AST
-    // carries `CodecRef` (TML-2456) — the migration planner's op-builders
-    // resolve DDL rendering from this at plan time (Decision 5), instead of
-    // reading a derivation-precomputed render payload.
-    codecRef: buildColumnCodecRef(column, many ? true : undefined),
-    storedType: storage,
-    storedTypeParams: storage.sql.normalize(dataTypeParams(storage, column.typeParams)),
-    ...ifDefined('catalogText', nameIsCatalogText(storage) ? typeText : undefined),
     ...ifDefined(
       'defaultValue',
       rawColumnDefault?.kind === 'literal' && rawColumnDefault.value instanceof Date
@@ -397,6 +413,41 @@ function convertTable(
   });
 }
 
+/** A view's column, with the type parameters its author states and no others, also in its text: a view may return any precision or length the contract doesn't name. */
+function convertViewColumn(
+  name: string,
+  column: StorageColumn,
+  types: TypeLookups,
+): SqlViewColumnIRInput {
+  const { storedTypeParams, ...type } = convertColumnType(column, types).type;
+  if (Object.keys(dataTypeParams(type.storedType, column.typeParams)).length === 0) {
+    return { name, ...type, typeText: renderSqlTypeName(type.storedType, {}) };
+  }
+  return { name, ...type, storedTypeParams };
+}
+
+function convertViews(
+  views: Readonly<Record<string, StorageView>> | undefined,
+  types: TypeLookups,
+): Readonly<Record<string, SqlViewIR>> {
+  return Object.fromEntries(
+    Object.entries(views ?? {}).map(([name, view]) => [
+      name,
+      new SqlViewIR({
+        name,
+        columns: Object.fromEntries(
+          Object.entries(view.columns).map(([columnName, column]) => [
+            columnName,
+            withColumnInErrors(name, columnName, () =>
+              convertViewColumn(columnName, column, types),
+            ),
+          ]),
+        ),
+      }),
+    ]),
+  );
+}
+
 /** Each column's type is written from the data type its codec represents, found through the lookups. */
 export interface ContractToSchemaIROptions extends TypeLookups {
   readonly annotationNamespace: string;
@@ -404,8 +455,8 @@ export interface ContractToSchemaIROptions extends TypeLookups {
 }
 
 /**
- * Converts the tables of a single namespace into a `SqlSchemaIR`, keyed by
- * table name within that namespace. Unlike {@link contractToSchemaIR}, which
+ * Converts the tables and views of a single namespace into a `SqlSchemaIR`, keyed by
+ * name within that namespace. Unlike {@link contractToSchemaIR}, which
  * flattens every namespace's tables into one bare-keyed record (and throws on a
  * cross-namespace name collision), this scopes the table iteration to one
  * namespace so the same table name can exist in two schemas.
@@ -447,13 +498,13 @@ export function contractNamespaceToSchemaIR(
       configurable: true,
     });
   }
-  return new SqlSchemaIR({ tables });
+  return new SqlSchemaIR({ tables, views: convertViews(namespace.entries.view, options) });
 }
 
 /**
  * Converts a `Contract` to `SqlSchemaIR`.
  *
- * Reads `contract.storage` for tables.
+ * Reads `contract.storage` for tables and views.
  *
  * Drops codec metadata (`codecId`) since the schema IR only represents
  * structural information. Each column's type is written from the data type its codec
@@ -508,5 +559,23 @@ export function contractToSchemaIR(
     }
   }
 
-  return new SqlSchemaIR({ tables });
+  const views = Object.values(storage.namespaces).flatMap((ns) =>
+    Object.entries(convertViews(ns.entries.view, options)),
+  );
+  const viewNames = new Set<string>();
+  for (const [view] of views) {
+    if (viewNames.has(view)) {
+      throw sqlFamilyError(
+        'CONTRACT.TABLE_AMBIGUOUS',
+        `contractToSchemaIR: duplicate SQL view name "${view}" across namespaces (ambiguous for flat SqlSchemaIR.views).`,
+        {
+          why: 'Two namespaces declare a view with the same name, which is ambiguous for the flat schema-IR view map.',
+          fix: 'Rename one of the views so every view name is unique across namespaces.',
+          meta: { view },
+        },
+      );
+    }
+    viewNames.add(view);
+  }
+  return new SqlSchemaIR({ tables, views: Object.fromEntries(views) });
 }

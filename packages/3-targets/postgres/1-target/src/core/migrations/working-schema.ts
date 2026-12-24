@@ -326,6 +326,7 @@ function mapTables(
         new PostgresNamespaceSchemaNode({
           schemaName: namespace.schemaName,
           nativeEnums: namespace.nativeEnums,
+          ...ifDefined('views', namespace.views),
           tables: Object.fromEntries(
             Object.values(namespace.tables).map((table) => {
               const edit = editFor(namespace.schemaName, table) ?? unchangedEdit(table);
@@ -440,6 +441,7 @@ export function moveTableInPostgresSchema(
       [from]: new PostgresNamespaceSchemaNode({
         schemaName: source.schemaName,
         nativeEnums: source.nativeEnums,
+        ...ifDefined('views', source.views),
         tables: Object.fromEntries(
           Object.entries(source.tables).filter(([name]) => name !== tableName),
         ),
@@ -447,6 +449,7 @@ export function moveTableInPostgresSchema(
       [to]: new PostgresNamespaceSchemaNode({
         schemaName: to,
         nativeEnums: destination?.nativeEnums ?? [],
+        ...ifDefined('views', destination?.views),
         tables: { ...destination?.tables, [tableName]: moved },
       }),
     },
@@ -501,6 +504,7 @@ export function renameSchemaInPostgresSchema(
                 new PostgresNamespaceSchemaNode({
                   schemaName: to,
                   nativeEnums: namespace.nativeEnums,
+                  ...ifDefined('views', namespace.views),
                   tables: namespace.tables,
                 }),
               ]

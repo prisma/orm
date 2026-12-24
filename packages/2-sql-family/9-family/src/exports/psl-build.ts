@@ -10,6 +10,7 @@ export {
   type IntrospectedTable,
   inferColumnTypes,
   type PslTypeCall,
+  pslTypeOfReported,
 } from '../core/psl-build/column-types';
 export type {
   DefaultMappingOptions,

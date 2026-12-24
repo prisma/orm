@@ -38,6 +38,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { extractCodecControlHooks } from '../assembly';
 import type { SqlSchemaDiffFn } from '../migrations/schema-differ';
 import type { CodecControlHooks } from '../migrations/types';
+import type { SqlPslBuildContext } from '../psl-build/psl-build-context';
 import {
   DATABASE_CAPABILITIES_NODE_KIND,
   DatabaseCapabilitiesNode,
@@ -45,6 +46,7 @@ import {
   VERIFY_CODE_DATABASE_CAPABILITIES_NOT_PROVIDED,
 } from './database-capabilities-not-provided';
 import { verifierDisposition } from './verifier-disposition';
+import { withoutUnreportedViewIssues } from './view-issues';
 
 // ============================================================================
 // Subject-granularity classification — nodeKind → framework-neutral granularity
@@ -277,6 +279,8 @@ export interface VerifySqlSchemaByDiffInput {
   readonly granularityOf: (nodeKind: string) => DiffSubjectGranularity;
   /** The target's check of the database's capabilities (`databaseCapabilitiesNotProvided` descriptor hook), when it has one. */
   readonly databaseCapabilitiesNotProvided?: SqlDatabaseCapabilitiesNotProvidedFn | undefined;
+  /** The stack's parts that write PSL. See `SqlSchemaDiffInput.pslContext`. */
+  readonly pslContext?: SqlPslBuildContext | undefined;
 }
 
 function verdictOf(
@@ -311,9 +315,10 @@ export function verifySqlSchemaByDiff(
     contract: input.contract,
     schema: input.schema,
     frameworkComponents: input.frameworkComponents,
+    pslContext: input.pslContext,
   });
   const diffVerdict = computeSqlDiffVerdict({
-    issues: verdictDiff.issues,
+    issues: withoutUnreportedViewIssues(verdictDiff.issues),
     resolveControlPolicy: verdictDiff.resolveControlPolicy,
     strict: input.strict,
     defaultControlPolicy: input.contract.defaultControlPolicy,
