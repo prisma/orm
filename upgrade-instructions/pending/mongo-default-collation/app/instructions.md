@@ -50,9 +50,9 @@ In a Prisma schema:
 @@textIndex([bio], collationLocale: "simple")
 ```
 
-Then run `contract emit`. An index that somebody created by hand with the `simple` collation stays as it is in what follows.
+Then run `contract emit`.
 
-**Without migrations,** run `db update`. If it refuses because the collection has a default collation that the contract does not set, run `db sign`, which records the new contract.
+**Without migrations,** run `db update`. It creates the index, or leaves one alone that somebody created by hand with the `simple` collation. If it refuses because the collection has a default collation that the contract does not set, run `db sign`, which records the new contract.
 
 **With migrations,** first run `migration status --db <url>` for every database of the application. The migration that creates the index is either pending in all of them or applied in some.
 
