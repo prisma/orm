@@ -6,7 +6,7 @@ Merge policy: the MongoDB GA coordinator checks each pull request after its revi
 
 | # | Slice | Depends on | Spec | State |
 | --- | --- | --- | --- | --- |
-| 1 | A relation gets an index (TML-4459) | TML-4378 (ORM wrong data) | Section 1; criteria 1, 2, 3, 8, 11, 12 | Not started |
+| 1 | A relation gets an index (TML-4459) | TML-4378 (ORM wrong data) | Section 1; criteria 1, 2, 3, 8, 11, 12 | In progress. It is built before TML-4378 merges, and merges after it |
 | 2 | `@unique` on an optional field ignores documents without a value (TML-4460) | 1; the converter from migration-values slice 1; ships with contract-fields group B | Section 2; criteria 4 to 9, 11, 12 | Not started |
 | 3 | A one-to-one relation needs a unique key (TML-4385) | 2 | Section 3; criteria 10, 11, 12 | Not started |
 
