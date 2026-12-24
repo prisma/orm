@@ -18,6 +18,7 @@ import { writeRef } from '@internal/migration-tools/refs';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok } from '@internal/utils/result';
 import type { EngineEvent, Envelope } from '@prisma/cli-engine';
+import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { join } from 'pathe';
 import stripAnsi from 'strip-ansi';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -257,137 +258,39 @@ describe('migrate', () => {
     });
   });
 
-  describe('with a data-only migration on disk', () => {
-    /** Adds a migration from `hash` to itself that provides `values-filled`. */
-    async function projectWithFill(hash: string): Promise<string> {
-      const cwd = await buildProject();
-      const ops: MigrationPlanOperation[] = [
-        { id: 'data.fill', label: 'Fill', operationClass: 'data', invariantId: 'values-filled' },
-      ];
-      const base = {
-        from: hash,
-        to: hash,
-        providedInvariants: ['values-filled'],
-        createdAt: '2026-01-01T10:02:00.000Z',
-      };
-      await writeMigrationPackage(
-        join(cwd, 'migrations', 'app', '20260101T1000_fill'),
-        { ...base, migrationHash: computeMigrationHash(base, ops) },
-        ops,
-      );
-      return cwd;
-    }
-
-    async function skippedIn(cwd: string, argv: readonly string[] = []) {
-      const run = await harness(ormConfig(cwd)).run(
-        ['db', 'migrate', '--no-advance-ref', ...argv, '--json'],
-        { cwd },
-      );
-      expect(run.exitCode, run.stdout).toBe(0);
-      return run.envelope?.diagnostics ?? [];
-    }
-
-    function databaseAt(storageHash: string, invariants: readonly string[] = []) {
-      mocks.readAllSignatures.mockResolvedValue(
-        new Map([['app', { storageHash, invariants, meta: {} }]]),
-      );
-    }
-
-    function applies(...applied: { from: string; to: string; migrationHash: string }[]) {
-      mocks.migrate.mockResolvedValue(
-        ok({
-          ...appliedSuccess(),
-          applied: applied.map((edge) => ({
-            spaceId: 'app',
-            dirName: 'applied',
-            operationsExecuted: 1,
-            ...edge,
-          })),
-        }),
-      );
-    }
-
-    it('names one at the target that it did not run, until a ref requires it', async () => {
-      const cwd = await projectWithFill(C2);
-      databaseAt(C2);
-      applies();
-
-      expect(await skippedIn(cwd)).toMatchObject([
-        {
-          code: 'MIGRATION.DATA_CHANGE_NOT_RUN',
-          severity: 'warn',
-          summary: 'This deploy did not run migration 20260101T1000_fill',
-        },
-      ]);
-
-      await writeRef(refsDirOf(cwd), 'production', { hash: C2, invariants: ['values-filled'] });
-      expect(await skippedIn(cwd)).toEqual([]);
-    });
-
-    it('says nothing about one the database records', async () => {
-      const cwd = await projectWithFill(C2);
-      databaseAt(C2, ['values-filled']);
-      applies();
-
-      expect(await skippedIn(cwd)).toEqual([]);
-    });
-
-    it('says nothing about one it just ran', async () => {
-      const cwd = await projectWithFill(C2);
-      databaseAt(C2);
-      const metadata = JSON.parse(
-        await readFile(
-          join(cwd, 'migrations', 'app', '20260101T1000_fill', 'migration.json'),
-          'utf-8',
-        ),
-      );
-      applies({ from: C2, to: C2, migrationHash: metadata.migrationHash });
-
-      expect(await skippedIn(cwd)).toEqual([]);
-    });
-
-    it('says to write one again at the contract the database is at once it has left its own', async () => {
-      const cwd = await projectWithFill(C1);
-      await storeSnapshot(cwd, C2);
-      await writeRef(refsDirOf(cwd), 'production', { hash: C2, invariants: [] });
-      databaseAt(C1);
-      applies({ from: C1, to: C2, migrationHash: 'second' });
-
-      const [warning, ...others] = await skippedIn(cwd, ['--to', 'production']);
-
-      expect(others).toEqual([]);
-      expect(warning?.why).toContain('The database has now left that contract');
-      expect(warning?.nextActions.map(({ kind }) => kind)).toEqual(['user-choice', 'user-choice']);
-      expect(warning?.nextActions[0]?.label).toBe(
-        'If the data change is still needed and the data it reads is still there, write it again, with the same `invariantId`, in a new migration at the contract the database is at now',
-      );
-    });
-  });
-
-  it('warns, in the result, about a migration it applied whose contract snapshot it could not read', async () => {
+  it('prints the diagnostics of the result once each, those about the ref after an unread snapshot', async () => {
     const cwd = await buildProject();
+    const snapshot = {
+      spaceId: 'app',
+      dirName: '20260101T0000_init',
+      path: join(cwd, 'migrations', 'snapshots', C1, 'contract.json'),
+      reason: 'not JSON',
+    };
+    const diagnostic = (code: `${string}.${string}`): Diagnostic => ({
+      code,
+      severity: 'warn',
+      summary: `Reported by the result: ${code}`,
+      nextActions: [],
+    });
+    const unread = diagnostic('MIGRATION.SNAPSHOT_UNRECORDED');
+    const skipped = diagnostic('MIGRATION.DATA_CHANGE_NOT_RUN');
     mocks.migrate.mockImplementation(async (options: MigrateOptions) => {
-      options.onUnrecordedSnapshot?.({
-        spaceId: 'app',
-        dirName: '20260101T0000_init',
-        path: join(cwd, 'migrations', 'snapshots', C1, 'contract.json'),
-        reason: 'not JSON',
-      });
-      return ok(appliedSuccess());
+      options.onUnrecordedSnapshot?.(snapshot);
+      return ok({ ...appliedSuccess(), diagnostics: [unread, skipped] });
     });
 
-    const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], { cwd });
-
-    expect(run.envelope).toMatchObject({
-      diagnostics: [
-        expect.objectContaining({
-          code: 'MIGRATION.SNAPSHOT_UNRECORDED',
-          severity: 'warn',
-          summary: `Could not read the contract snapshot migrations/snapshots/${C1}/contract.json, where the migration app/20260101T0000_init ends`,
-          why: 'not JSON. When db migrate applies that migration, the database records no contract for it, unless it already holds one for the same contract, for example from an earlier migration that reached it; without one, Prisma Studio and the Console cannot show the schema it leads to, nor what the next migration changes. Restoring the snapshot repairs only the file: it does not record the contract for a migration already applied.',
-        }),
-      ],
+    const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--json'], {
+      cwd,
+      env: { CI: 'true' },
     });
+
+    expect(run.exitCode).toBe(0);
+    expect(run.envelope?.diagnostics).toEqual([
+      unread,
+      expect.objectContaining({ code: 'MIGRATION.REF_NOT_ADVANCED_IN_CI' }),
+      skipped,
+    ]);
+    expect(run.presented?.data).not.toHaveProperty('diagnostics');
   });
 
   describe('the db ref', () => {

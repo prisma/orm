@@ -25,6 +25,7 @@ import {
   cliInvocation,
   rerunFlags,
 } from '../../utils/printed-command';
+import { unrecordedSnapshotWarning } from '../../utils/unrecorded-snapshot-warning';
 import { defineOrmCommand } from '../define-command';
 import { advanceRefFlag, dbFlag, noAdvanceRefFlag, REF_ADVANCEMENT_HELP } from '../flags';
 import { normalizeError } from '../normalize-error';
@@ -43,7 +44,6 @@ import {
   refAdvancementRefusal,
 } from './ref-advancement';
 import { createRunRecord } from './run-record';
-import { unrecordedSnapshotWarning } from './unrecorded-snapshots';
 
 function initPresentations(inputs: {
   readonly document: MigrationCommandResult;

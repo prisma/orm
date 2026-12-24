@@ -77,7 +77,9 @@ import {
   cliInvocation,
   rerunFlags,
 } from '../utils/printed-command';
+import { skippedDataMigrationDiagnostics } from '../utils/skipped-data-migration';
 import { snapshotVerifierFor } from '../utils/snapshot-content-verification';
+import { unrecordedSnapshotWarning } from '../utils/unrecorded-snapshot-warning';
 import { leftoverSignatureBlocks, perSpaceBlocks } from './db/migration-blocks';
 import { prepareMigrationRun, readRunContract, refuseTargetWithoutMigrations } from './db/prepare';
 import {
@@ -89,7 +91,6 @@ import {
   refAdvancementRefusal,
 } from './db/ref-advancement';
 import { createRunRecord } from './db/run-record';
-import { unrecordedSnapshotWarning } from './db/unrecorded-snapshots';
 import { defineOrmCommand } from './define-command';
 import {
   advanceRefFlag,
@@ -99,7 +100,6 @@ import {
   REF_ADVANCEMENT_HELP,
 } from './flags';
 import { displayPath, migrationsDirFor } from './migration/paths';
-import { skippedDataMigrationDiagnostics } from './migration/skipped-data-migration';
 import { normalizeError } from './normalize-error';
 import { type DbMigrateOutput, dbMigrateApplyOutputOf, dbMigrateOutputOf } from './output/db';
 import { outputSchemaSpecifier } from './output/schema-files';
@@ -252,6 +252,10 @@ function refNotAdvancedToEmptyDiagnostic(invocation: CliInvocation, refHash: str
       ),
     ],
   };
+}
+
+function isUnrecordedSnapshot({ code }: Diagnostic): boolean {
+  return code === 'MIGRATION.SNAPSHOT_UNRECORDED';
 }
 
 function fromField(from: string): string | undefined {
@@ -837,8 +841,9 @@ export function createMigrateCommand(
         if (!applied.ok) {
           return notOk(run.failure(normalizeError(applied.failure)));
         }
-        diagnostics.push(...run.diagnostics());
         const { value } = applied;
+        const reported = value.diagnostics ?? [];
+        diagnostics.push(...reported.filter(isUnrecordedSnapshot));
 
         const invocation = cliInvocation(ctx, args.flags.db);
         const refAfterChange = await advanceRefAfterChange({
@@ -864,22 +869,7 @@ export function createMigrateCommand(
           diagnostics.push(refNotAdvancedToEmptyDiagnostic(invocation, staleDbRef.hash));
         }
 
-        diagnostics.push(
-          ...skippedDataMigrationDiagnostics(
-            skippedDataMigrations(aggregate.app, {
-              databaseHash: appSignature?.storageHash,
-              targetHash,
-              refName: target.refName,
-              recorded: appSignature?.invariants ?? [],
-              migrations: value.applied.filter(({ spaceId }) => spaceId === aggregate.app.spaceId),
-            }),
-            {
-              refName: target.refName,
-              invocation,
-              deploy: 'applied',
-            },
-          ),
-        );
+        diagnostics.push(...reported.filter((each) => !isUnrecordedSnapshot(each)));
 
         document = { success: value, advancedRef };
       } catch (error) {

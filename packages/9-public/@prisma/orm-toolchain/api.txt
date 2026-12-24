@@ -62,6 +62,7 @@
 (not exported) interface MigrateRanEntry, readonly required property to: string
 (not exported) interface MigrateSuccess
 (not exported) interface MigrateSuccess, readonly optional property databasePoliciesUpdated?: readonly DatabasePolicyDifference[]
+(not exported) interface MigrateSuccess, readonly optional property diagnostics?: readonly Diagnostic[]
 (not exported) interface MigrateSuccess, readonly optional property pathDecision?: MigratePathDecision
 (not exported) interface MigrateSuccess, readonly optional property removedSignatures?: readonly LeftoverSignature[]
 (not exported) interface MigrateSuccess, readonly optional property signaturesNotRemoved?: readonly SignatureNotRemovedReport[]
