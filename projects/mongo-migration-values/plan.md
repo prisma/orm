@@ -7,7 +7,7 @@ Merge policy: the MongoDB GA coordinator checks each pull request after its revi
 | # | Slice | Ticket | Depends on | State |
 | --- | --- | --- | --- | --- |
 | 1 | BSON values in `ops.json` | TML-4140 | – | In progress |
-| 2 | Each migration is recorded when it has finished | TML-4477 | – | Not started |
+| 2 | Each migration is recorded when it has finished | TML-4477 | – | In progress |
 | 3 | Transforms from the typed builder | TML-2506 | 1 | Not started |
 | 4 | The whole validator | TML-4138, TML-4478 | 1 (comparison) | Not started |
 
