@@ -581,10 +581,6 @@ export function refuseUnderivedChecks(
   }
 }
 
-/**
- * Refuses index options PSL cannot write: `options:` takes string values under identifier keys,
- * and requires a `type`.
- */
 /** Refuses the indexes with an operator class on a column, all at once: Prisma 8 PSL cannot declare one yet, so only a contract read from a Prisma 7 schema has them. */
 export function refuseOperatorClasses(contract: Contract<SqlStorage>): void {
   const indexes = Object.entries(contract.storage.namespaces).flatMap(([namespaceId, namespace]) =>
@@ -606,6 +602,10 @@ export function refuseOperatorClasses(contract: Contract<SqlStorage>): void {
   );
 }
 
+/**
+ * Refuses index options PSL cannot write: `options:` takes string values under identifier keys,
+ * and requires a `type`.
+ */
 export function refuseUnwritableIndexOptions(entry: ModelWithTable, index: Index): void {
   const meta = { namespaceId: entry.namespaceId, table: entry.tableName, index: index.name };
   if (index.options !== undefined && index.type === undefined) {
