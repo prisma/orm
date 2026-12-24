@@ -111,7 +111,7 @@ The differ calls `expected.isEqualTo(actual)`, so the expected node's own proper
 | Wire-named policy | wire name | nothing: id equality is content equality, because the hash covers the full tuple | bodies |
 | Exact-named policy | verbatim name | `operation`, `permissive`, sorted `roles`, `using ?? ''`, `withCheck ?? ''` byte-for-byte | — |
 
-Wire-named nodes still compare structured attributes, so out-of-band structured drift such as `ALTER INDEX … SET (fillfactor=…)` surfaces as `not-equal`; only reprinted bodies are exempt. Exact-mode byte comparison is deliberately un-normalized: both sides are reprints in the supported flow, and normalizing would only mask real drift.
+Wire-named nodes still compare structured attributes, so out-of-band structured drift such as `ALTER INDEX … SET (fillfactor=…)` surfaces as `not-equal`; only reprinted bodies are exempt. Exact-mode byte comparison is deliberately un-normalized: both sides are reprints in the supported flow, and normalizing would only mask real drift. When the `where` of an exact-named index differs, `db verify` shows both texts.
 
 ## Planner semantics
 
@@ -140,7 +140,7 @@ Re-detection insists on the hash recompute rather than the name shape alone. Int
 
 The acceptance bar is literal: infer, then emit, then verify reports zero issues and plan reports zero operations, on a database this toolchain has never seen.
 
-Hand-authoring a body under `map:` is allowed but produces false drift — authored text against a reprint — and draws an emit-time warning directing the user to `name:`.
+Hand-authoring a body under `map:` is allowed but produces false drift — authored text against a reprint — and draws an emit-time warning directing the user to `name:`, the remedy in a Prisma 8 schema. A source that can only give exact names, such as a Prisma 7 schema, raises no such warning for its indexes, because its author cannot write `name:`. The remedy there is to write the stored text, which `db verify` shows beside the authored one.
 
 ## Consequences
 

@@ -8,6 +8,7 @@ const attribute = (directions: readonly ('asc' | 'desc' | undefined)[]) => ({
   directions,
   map: undefined,
   type: undefined,
+  where: undefined,
   span: { start: { offset: 0, line: 1, column: 1 }, end: { offset: 0, line: 1, column: 1 } },
 });
 

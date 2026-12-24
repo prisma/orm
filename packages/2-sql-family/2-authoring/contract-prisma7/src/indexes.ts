@@ -2,10 +2,13 @@ import type { ContractSourceDiagnostic } from '@internal/config/config-types';
 import type { PslSpan, ResolvedAttribute } from '@internal/psl-parser';
 import {
   ArrayLiteralAst,
+  BooleanLiteralExprAst,
   type ExpressionAst,
   FieldAttributeAst,
   FunctionCallAst,
   IdentifierAst,
+  NumberLiteralExprAst,
+  ObjectLiteralExprAst,
   PathExprAst,
   StringLiteralExprAst,
 } from '@internal/psl-parser/syntax';
@@ -13,9 +16,20 @@ import type { IndexColumn } from '@internal/sql-contract/index-naming';
 import type { IndexNode } from '@internal/sql-contract-ts/contract-builder';
 import { clipToUtf8Bytes, utf8ByteLength } from '@internal/utils/text';
 import { prisma7Diagnostic } from './diagnostics';
-import type { Prisma7TargetBinding } from './target-binding';
+import type { Prisma7IndexValue, Prisma7TargetBinding } from './target-binding';
 
 export type IndexDirection = 'asc' | 'desc';
+
+export interface IndexWhereEntry {
+  readonly field: string;
+  /** Whether the value is written as `{ not: value }`. */
+  readonly not: boolean;
+  readonly value: Prisma7IndexValue;
+}
+
+export type IndexWhereClause =
+  | { readonly kind: 'raw'; readonly sql: string }
+  | { readonly kind: 'fields'; readonly entries: readonly IndexWhereEntry[] };
 
 /** `@@index([...])`, `@@unique([...])`, `@unique`, `@@id([...])`, `@id` as Prisma 7 spells them. */
 export interface IndexAttribute {
@@ -23,6 +37,7 @@ export interface IndexAttribute {
   readonly directions: readonly (IndexDirection | undefined)[];
   readonly map: string | undefined;
   readonly type: string | undefined;
+  readonly where: IndexWhereClause | undefined;
   readonly span: PslSpan;
 }
 
@@ -52,6 +67,7 @@ export function parseIndexAttribute(
   let map: string | undefined;
   let type: string | undefined;
   let typeToken: string | undefined;
+  let where: IndexWhereClause | undefined;
   for (const arg of attribute.args) {
     const key = arg.kind === 'positional' ? 'fields' : arg.name;
     const expression = arg.expression;
@@ -141,6 +157,20 @@ export function parseIndexAttribute(
         }
         break;
       }
+      case 'where': {
+        if (primaryKey) {
+          return unsupported('argument "where" is not supported on a primary key.', arg.span);
+        }
+        const parsedWhere = parseWhereClause(expression);
+        if (parsedWhere === undefined) {
+          return unsupported(
+            'argument "where" must be raw("...") or a non-empty object that gives each field true, false, null, a number, a string (for an enum, the value as the database has it), or { not: ... } with one of these.',
+            arg.span,
+          );
+        }
+        where = parsedWhere;
+        break;
+      }
       default:
         return unsupported(`argument "${key ?? ''}" is not supported.`, arg.span);
     }
@@ -154,7 +184,61 @@ export function parseIndexAttribute(
       );
     }
   }
-  return { fields, directions, map, type, span: attribute.span };
+  return {
+    fields,
+    directions,
+    map,
+    type,
+    where,
+    span: attribute.span,
+  };
+}
+
+function parseWhereClause(expression: ExpressionAst | undefined): IndexWhereClause | undefined {
+  if (expression === undefined) return undefined;
+  const call = FunctionCallAst.cast(expression.syntax);
+  if (call !== undefined) {
+    const path = call.path();
+    const args = [...call.args()];
+    if (path.length !== 1 || path[0] !== 'raw' || args.length !== 1) return undefined;
+    const [rawArg] = args;
+    if (rawArg === undefined || rawArg.name() !== undefined) return undefined;
+    const rawValue = rawArg.value();
+    const sql =
+      rawValue === undefined ? undefined : StringLiteralExprAst.cast(rawValue.syntax)?.value();
+    if (sql === undefined || sql.trim().length === 0) return undefined;
+    return { kind: 'raw', sql };
+  }
+  const object = ObjectLiteralExprAst.cast(expression.syntax);
+  if (object === undefined) return undefined;
+  const entries: IndexWhereEntry[] = [];
+  for (const entry of object.fields()) {
+    const field = entry.keyName();
+    const negated = negatedValue(entry.value());
+    const value = parseWhereValue(negated ?? entry.value());
+    if (field === undefined || value === undefined) return undefined;
+    entries.push({ field, not: negated !== undefined, value });
+  }
+  return entries.length === 0 ? undefined : { kind: 'fields', entries };
+}
+
+function negatedValue(expression: ExpressionAst | undefined): ExpressionAst | undefined {
+  if (expression === undefined) return undefined;
+  const fields = [...(ObjectLiteralExprAst.cast(expression.syntax)?.fields() ?? [])];
+  return fields.length === 1 && fields[0]?.keyName() === 'not' ? fields[0].value() : undefined;
+}
+
+function parseWhereValue(expression: ExpressionAst | undefined): Prisma7IndexValue | undefined {
+  if (expression === undefined) return undefined;
+  const boolValue = BooleanLiteralExprAst.cast(expression.syntax)?.value();
+  if (boolValue !== undefined) return { kind: 'boolean', value: boolValue };
+  const numText = NumberLiteralExprAst.cast(expression.syntax)?.token()?.text;
+  if (numText !== undefined) return { kind: 'number', value: numText };
+  const strValue = StringLiteralExprAst.cast(expression.syntax)?.value();
+  if (strValue !== undefined) return { kind: 'string', value: strValue };
+  const ident = IdentifierAst.cast(expression.syntax)?.name();
+  if (ident === 'null') return { kind: 'null' };
+  return undefined;
 }
 
 function directionOf(expression: ExpressionAst | undefined): IndexDirection | undefined {
@@ -220,6 +304,7 @@ export function indexNode(
   attribute: IndexAttribute,
   unique: boolean,
   maxBytes: number,
+  where?: string,
 ): IndexNode {
   const indexColumns: readonly IndexColumn[] = columns.map((name, position) => {
     const direction = attribute.directions[position];
@@ -230,7 +315,7 @@ export function indexNode(
     ...(attribute.type === undefined
       ? { type: undefined, options: undefined }
       : { type: attribute.type, options: {} }),
-    where: undefined,
+    where,
     unique: unique ? true : undefined,
     map: attribute.map ?? defaultIndexName(tableName, columns, unique, maxBytes),
     name: undefined,

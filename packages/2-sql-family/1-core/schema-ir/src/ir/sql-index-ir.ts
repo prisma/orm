@@ -1,4 +1,8 @@
-import type { DiffableNode, SchemaNodeRef } from '@internal/framework-components/control';
+import type {
+  DiffableNode,
+  NodeMismatchExplanation,
+  SchemaNodeRef,
+} from '@internal/framework-components/control';
 import { freezeNode } from '@internal/framework-components/ir';
 import { blindCast } from '@internal/utils/casts';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -173,6 +177,26 @@ export class SqlIndexIR extends SqlSchemaIRNode implements DiffableNode {
     });
   }
 
+  /** For an exact-named index whose predicate differs, the predicate each side holds. Optional, as on `DiffableNode`, so that the published class gains no required member. */
+  explainMismatch?(actual: DiffableNode | undefined): NodeMismatchExplanation | undefined {
+    if (!(actual instanceof SqlIndexIR) || this.prefix !== undefined) return undefined;
+    if ((this.where ?? '') === (actual.where ?? '')) return undefined;
+    const shown = `The contract's index has ${shownPredicate(this)}, and the database's index has ${shownPredicate(actual)}.`;
+    const predicates = shown.includes('\\')
+      ? `${shown} Each text is shown as a JSON string, so \\" stands for a double quote, \\\\ for a backslash and \\n for a line break.`
+      : shown;
+    const onlyPredicateTextDiffers =
+      this.where !== undefined &&
+      actual.where !== undefined &&
+      (this.expression ?? '') === (actual.expression ?? '') &&
+      this.contentEquals(actual, { columnPresence: 'when-both-defined', bodies: 'ignored' });
+    if (!onlyPredicateTextDiffers) return { text: predicates, cause: 'differs' };
+    return {
+      text: `${predicates} The two are compared exactly, and the database may store a predicate in a form of its own, so they can mean the same. If they do, write the predicate in the contract source as the database stores it.`,
+      cause: 'possibly-equivalent',
+    };
+  }
+
   /**
    * The single index content-equality relation — every comparer (the differ
    * via {@link isEqualTo}, the planner's rename content-pairing) calls this
@@ -217,6 +241,10 @@ export class SqlIndexIR extends SqlSchemaIRNode implements DiffableNode {
       (this.where ?? '') === (other.where ?? '')
     );
   }
+}
+
+function shownPredicate({ where }: SqlIndexIR): string {
+  return where === undefined ? 'no predicate' : `the predicate ${JSON.stringify(where)}`;
 }
 
 function indexColumnsEqual(a: readonly IndexColumn[], b: readonly IndexColumn[]): boolean {

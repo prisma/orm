@@ -84,6 +84,7 @@ export function loadFixtureSchema(caseName: string, contextFor = postgresSourceC
 interface SerializedTable {
   readonly columns: Record<string, Record<string, unknown>>;
   readonly foreignKeys: readonly Record<string, unknown>[];
+  readonly indexes?: readonly Record<string, unknown>[];
 }
 
 /** One table of the loaded fixture's `contract.json` storage, or a thrown error naming what failed. */

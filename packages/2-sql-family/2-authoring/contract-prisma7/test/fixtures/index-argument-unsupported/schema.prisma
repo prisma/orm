@@ -6,6 +6,7 @@ model Post {
   id    Int    @id
   title String
   body  String
+  score Float
 
   @@index([body(length: 10)])
   @@index([title(ops: raw("text_pattern_ops"))])
@@ -19,6 +20,10 @@ model Post {
   @@index([title(sort: Desc)], type: Hash)
   @@index([title(sort: Desc), body], type: Gin)
   @@index([body(sort: Asc)], type: Brin)
+  @@index([id], where: {})
+  @@index([id], where: { missing: null })
+  @@index([id], where: { title: { gt: "a" } })
+  @@index([id], where: { score: 1.5 })
 }
 
 model Hashed {
