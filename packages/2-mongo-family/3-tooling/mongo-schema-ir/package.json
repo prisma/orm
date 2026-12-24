@@ -46,6 +46,10 @@
       "types": "./dist/exports/index.d.mts",
       "import": "./dist/exports/index.mjs"
     },
+    "./index-filter": {
+      "types": "./dist/exports/index-filter.d.mts",
+      "import": "./dist/exports/index-filter.mjs"
+    },
     "./package.json": "./package.json"
   },
   "engines": {

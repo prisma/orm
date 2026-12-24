@@ -38,23 +38,33 @@ function schemaValue(value: unknown, objectsAreLiteral: boolean): unknown {
   return hasExtendedJsonKey || hasOnlyLiteralKey(document) ? { [LITERAL]: document } : document;
 }
 
-/**
- * For the MongoDB packages of Prisma: an index's filter as the schema IR holds it, so that a filter of the contract and one of the database can be compared: a BSON value as Extended JSON, and an ordinary object that looks like Extended JSON as `{ $literal: … }`. The filter holds one kind of the two: `objects: 'literal'` is for a filter read from the server, whose BSON values are instances of their classes, and for a contract whose objects 8.0.1 sent as they are; `objects: 'extendedJson'` is for any other contract. A value Extended JSON does not hold, such as a date outside the range of JavaScript, stays as it is.
- */
-export function schemaIndexFilter(
+function schemaFilter(
   filter: Readonly<Record<string, unknown>>,
-  options: { readonly objects: 'literal' | 'extendedJson' },
+  objectsAreLiteral: boolean,
 ): Record<string, unknown> {
   return Object.fromEntries(
-    documentEntries(filter).map(([key, value]) => [
-      key,
-      schemaValue(value, options.objects === 'literal'),
-    ]),
+    documentEntries(filter).map(([key, value]) => [key, schemaValue(value, objectsAreLiteral)]),
   );
 }
 
 /**
- * For the MongoDB packages of Prisma: the filter as MongoDB takes it, from the form `schemaIndexFilter` gives it: with its BSON values, and with each `{ $literal: … }` as the ordinary object it stands for. The caller passes the BSON library that builds the values, as for `fromExtendedJson`.
+ * The filter of an index that the server returned, in the form a `MongoSchemaIndex` holds, so that it can be compared with a contract's: a BSON value as Extended JSON, and an ordinary object that looks like Extended JSON as `{ $literal: … }`. A value Extended JSON does not hold, such as a date outside the range of JavaScript, stays as it is.
+ */
+export function schemaIndexFilter(
+  filter: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  return schemaFilter(filter, true);
+}
+
+/** The filter of an index in a contract whose filters hold BSON values, in the form a `MongoSchemaIndex` holds. */
+export function schemaIndexFilterOfContract(
+  filter: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
+  return schemaFilter(filter, false);
+}
+
+/**
+ * The filter of a `MongoSchemaIndex` as MongoDB takes it: with its BSON values, and with each `{ $literal: … }` as the ordinary object it stands for. The caller passes the BSON library that builds the values, as for `fromExtendedJson`.
  */
 export function indexFilterValues(
   filter: Readonly<Record<string, unknown>>,

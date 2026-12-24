@@ -13,7 +13,7 @@
  *   minimal.
  */
 
-import { Decimal128, Long, ObjectId, UUID } from 'bson';
+import { Code, Decimal128, Long, ObjectId, UUID } from 'bson';
 import { describe, expect, it } from 'vitest';
 import { FilterEvaluator } from '../src/core/migrations/filter-evaluator';
 import {
@@ -96,6 +96,35 @@ describe('Mongo call classes', () => {
             total: { $in: [new Long(5), new Decimal128('1.50'), 7] },
             id: new UUID('00112233-4455-6677-8899-aabbccddeeff'),
             low: { $gte: Number.NEGATIVE_INFINITY },
+          },
+        }),
+      );
+    });
+
+    it('DropIndexCall prints and imports the BSON values of its filter, also those in the scope of a Code', () => {
+      const keys = [{ field: 'by', direction: 1 as const }];
+      const call = new DropIndexCall('events', keys, {
+        name: 'by_1',
+        partialFilterExpression: {
+          by: { $gte: { $oid: '64b000000000000000000001' } },
+          f: { $eq: { $code: 'f()', $scope: { n: { $numberLong: '5' } } } },
+        },
+      });
+      const source = call.renderTypeScript();
+      expect(source).toContain('new ObjectId("64b000000000000000000001")');
+      expect(source).toContain('new Code("f()", {"n":Long.fromString("5")})');
+      expect(
+        call
+          .importRequirements()
+          .filter(({ moduleSpecifier }) => moduleSpecifier === '@prisma/orm-mongo/bson')
+          .map(({ symbol }) => symbol),
+      ).toEqual(['ObjectId', 'Code', 'Long']);
+      expect(call.toOp()).toEqual(
+        dropIndex('events', keys, {
+          name: 'by_1',
+          partialFilterExpression: {
+            by: { $gte: new ObjectId('64b000000000000000000001') },
+            f: { $eq: new Code('f()', { n: new Long(5) }) },
           },
         }),
       );

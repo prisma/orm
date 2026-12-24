@@ -14,11 +14,10 @@ import {
   MongoSchemaValidator,
   schemaIndexFilter,
 } from '@internal/mongo-schema-ir';
+import { schemaIndexFilterOfContract } from '@internal/mongo-schema-ir/index-filter';
 import { ifDefined } from '@internal/utils/defined';
 
-type FilterObjects = Parameters<typeof schemaIndexFilter>[1]['objects'];
-
-function convertIndex(index: MongoIndex, filterObjects: FilterObjects): MongoSchemaIndex {
+function convertIndex(index: MongoIndex, holdsBsonValues: boolean): MongoSchemaIndex {
   const filter = index.partialFilterExpression;
   return new MongoSchemaIndex({
     name: index.name,
@@ -26,7 +25,9 @@ function convertIndex(index: MongoIndex, filterObjects: FilterObjects): MongoSch
     unique: index.unique,
     sparse: index.sparse,
     expireAfterSeconds: index.expireAfterSeconds,
-    partialFilterExpression: filter && schemaIndexFilter(filter, { objects: filterObjects }),
+    // 8.0.1 sent the filter to MongoDB as it is, so its contract reads like what the server returns.
+    partialFilterExpression:
+      filter && (holdsBsonValues ? schemaIndexFilterOfContract(filter) : schemaIndexFilter(filter)),
     wildcardProjection: index.wildcardProjection,
     collation: index.collation,
     weights: index.weights,
@@ -88,9 +89,9 @@ function convertOptions(o: MongoCollectionOptions): MongoSchemaCollectionOptions
 function convertCollection(
   name: string,
   def: MongoCollection,
-  filterObjects: FilterObjects,
+  holdsBsonValues: boolean,
 ): MongoSchemaCollection {
-  const indexes = (def.indexes ?? []).map((index) => convertIndex(index, filterObjects));
+  const indexes = (def.indexes ?? []).map((index) => convertIndex(index, holdsBsonValues));
   return new MongoSchemaCollection({
     name,
     indexes,
@@ -104,11 +105,11 @@ export function contractToMongoSchemaIR(contract: MongoContract | null): MongoSc
     return new MongoSchemaIR([], { fromDatabase: false });
   }
 
-  const filterObjects = filtersHoldBsonValues(contract) ? 'extendedJson' : 'literal';
+  const holdsBsonValues = filtersHoldBsonValues(contract);
   const collections: MongoSchemaCollection[] = [];
   for (const ns of Object.values(contract.storage.namespaces)) {
     for (const [name, def] of Object.entries(ns.entries.collection ?? {})) {
-      collections.push(convertCollection(name, def, filterObjects));
+      collections.push(convertCollection(name, def, holdsBsonValues));
     }
   }
 

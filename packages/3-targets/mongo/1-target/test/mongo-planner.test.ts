@@ -300,10 +300,7 @@ describe('MongoMigrationPlanner', () => {
           new MongoSchemaIndex({
             name: 'by_1',
             keys: [{ field: 'by', direction: 1 }],
-            partialFilterExpression: schemaIndexFilter(
-              { by: { $gte: by } },
-              { objects: 'literal' },
-            ),
+            partialFilterExpression: schemaIndexFilter({ by: { $gte: by } }),
           }),
         ]);
 

@@ -797,6 +797,10 @@ export const publicShells: ReadonlyMap<ShellName, ShellDefinition> = new Map<
           dir: 'packages/2-mongo-family/3-tooling/mongo-schema-ir',
           name: '@internal/mongo-schema-ir',
           entry: 'schema-ir',
+          subpaths: ['.'],
+          unpublished: {
+            'index-filter': "only the family's schema reader converts the filter of a contract",
+          },
         },
         {
           dir: 'packages/2-mongo-family/4-query/query-ast',

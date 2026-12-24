@@ -3399,7 +3399,7 @@
 ./schema-ir: class MongoSchemaValidator, required method accept<R>(visitor: MongoSchemaVisitor<R>): R
 ./schema-ir: function deepEqual(a: unknown, b: unknown): boolean
 ./schema-ir: function indexFilterValues(filter: Readonly<Record<string, unknown>>, bson: BsonLibrary): Record<string, unknown>
-./schema-ir: function schemaIndexFilter(filter: Readonly<Record<string, unknown>>, options: { readonly objects: 'extendedJson' | 'literal'; }): Record<string, unknown>
+./schema-ir: function schemaIndexFilter(filter: Readonly<Record<string, unknown>>): Record<string, unknown>
 ./schema-ir: interface MongoSchemaCollectionCtorOptions
 ./schema-ir: interface MongoSchemaCollectionCtorOptions, readonly optional property indexes?: ReadonlyArray<MongoSchemaIndex>
 ./schema-ir: interface MongoSchemaCollectionCtorOptions, readonly optional property options?: MongoSchemaCollectionOptions
@@ -3445,7 +3445,6 @@
 ./value/extended-json: interface BsonLibrary, readonly required property EJSON: { deserialize(json: Record<string, unknown>, options: { readonly relaxed: false; }): unknown; }
 ./value/extended-json: interface BsonLibrary, readonly required property UUID: new (bytes: Uint8Array) => object
 ./value/extended-json: interface ExtendedJsonRefusal
-./value/extended-json: interface ExtendedJsonRefusal, readonly optional property document?: object
 ./value/extended-json: interface ExtendedJsonRefusal, readonly required property fix: string
 ./value/extended-json: interface ExtendedJsonRefusal, readonly required property found: string
 ./value/extended-json: interface ExtendedJsonRefusal, readonly required property kind: ExtendedJsonRefusalKind

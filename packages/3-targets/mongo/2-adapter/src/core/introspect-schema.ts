@@ -56,7 +56,7 @@ function parseIndex(doc: Document): MongoSchemaIndex {
     unique: doc['unique'] as boolean | undefined,
     sparse: doc['sparse'] as boolean | undefined,
     expireAfterSeconds: doc['expireAfterSeconds'] as number | undefined,
-    partialFilterExpression: filter && schemaIndexFilter(filter, { objects: 'literal' }),
+    partialFilterExpression: filter && schemaIndexFilter(filter),
     wildcardProjection: doc['wildcardProjection'] as Record<string, 0 | 1> | undefined,
     collation: doc['collation']
       ? blindCast<MongoCollation, 'collation from mongodb listIndexes result has locale'>(

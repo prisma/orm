@@ -296,7 +296,7 @@ function planCollectionDiff(
         conflicts.push({
           kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
           summary: `Cannot create index ${idx.name} on ${collName} from a contract that release 8.0.1 wrote`,
-          why: 'Its filter names a value in Extended JSON, such as { "$oid": "…" }, which 8.0.1 sent to MongoDB as an ordinary object, so the index would hold no document. Run `prisma contract emit` to write the contract again, and then this command.',
+          why: 'Its filter names a value in Extended JSON, such as { "$oid": "…" }, which 8.0.1 sent to MongoDB as an ordinary object, so the index would hold the wrong documents. Run `prisma contract emit` to write the contract again, and then this command.',
         });
         continue;
       }

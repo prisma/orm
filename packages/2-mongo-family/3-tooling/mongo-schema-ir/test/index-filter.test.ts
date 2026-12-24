@@ -2,15 +2,17 @@ import { indexLookupKey } from '@internal/mongo-contract';
 import { mongoshText } from '@internal/mongo-value/extended-json';
 import * as bson from 'bson';
 import { describe, expect, it } from 'vitest';
-import { indexFilterValues, schemaIndexFilter } from '../src/index-filter';
+import {
+  indexFilterValues,
+  schemaIndexFilter,
+  schemaIndexFilterOfContract,
+} from '../src/index-filter';
 
 const { BSONRegExp, DBRef, Long, ObjectId } = bson;
 
 const oid = '64b000000000000000000001';
-const fromServer = (filter: Record<string, unknown>) =>
-  schemaIndexFilter(filter, { objects: 'literal' });
-const fromContract = (filter: Record<string, unknown>) =>
-  schemaIndexFilter(filter, { objects: 'extendedJson' });
+const fromServer = schemaIndexFilter;
+const fromContract = schemaIndexFilterOfContract;
 const lookupKey = (partialFilterExpression: Record<string, unknown>) =>
   indexLookupKey({ keys: [{ field: 'a', direction: 1 }], partialFilterExpression });
 
