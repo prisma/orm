@@ -40,6 +40,7 @@ import type {
   MongoSchemaValidator,
 } from '@internal/mongo-schema-ir';
 import type { Document } from '@internal/mongo-value';
+import { bsonScalarText } from '@internal/mongo-value/extended-json';
 import {
   type ImportRequirement,
   jsonToTsSource,
@@ -551,6 +552,8 @@ export function callInSentence(call: RemoveStoredValueCall | ReplaceStoredValueC
 }
 
 function sourceOnOneLine(value: unknown): string {
+  const scalar = bsonScalarText(value, 'typescript');
+  if (scalar !== undefined) return scalar;
   if (Array.isArray(value)) {
     return `[${value.map(sourceOnOneLine).join(', ')}]`;
   }

@@ -1,7 +1,28 @@
 import { Migration, MigrationContractViews } from '@internal/migration-tools/migration';
 import type { MongoContract } from '@internal/mongo-contract';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
+import { isThenable } from '@internal/utils/promise';
 import { MongoContractView } from './ir/mongo-contract-view';
+import { assertStoredOperation } from './stored-operation';
+
+type Operations = Migration<AnyMongoMigrationOperation>['operations'];
+
+function checkedOperations(operations: Operations): Operations {
+  if (!Array.isArray(operations)) return operations;
+  for (const entry of operations) if (isThenable(entry)) entry.then(undefined, () => undefined);
+  return operations.map((entry, position) => {
+    if (!isThenable(entry)) {
+      assertStoredOperation(entry, position);
+      return entry;
+    }
+    const checked = entry.then((operation) => {
+      assertStoredOperation(operation, position);
+      return operation;
+    });
+    checked.then(undefined, () => undefined);
+    return checked;
+  });
+}
 
 /**
  * Family-owned base class for Mongo migrations.
@@ -41,6 +62,26 @@ export abstract class MongoMigration<
     'MongoMigration',
     (json) => MongoContractView.fromJson<Start>(json),
   );
+
+  /** The `operations` the migration itself has as an own property, while the checked list stands in its place. */
+  #replaced: { readonly own: PropertyDescriptor | undefined } | undefined;
+
+  /**
+   * Refuses an operation that holds a value `ops.json` would lose, which an operation assembled by hand or changed after a factory made it can. The operations are read once, here, and the checked list takes the place of `operations`: a second read would make new promises and leave the first ones with no one to handle a rejection.
+   */
+  protected override beginOperationsRead(): void {
+    if (this.#replaced !== undefined) {
+      Reflect.deleteProperty(this, 'operations');
+      if (this.#replaced.own !== undefined) {
+        Object.defineProperty(this, 'operations', this.#replaced.own);
+      }
+    }
+    this.#replaced = { own: Object.getOwnPropertyDescriptor(this, 'operations') };
+    Object.defineProperty(this, 'operations', {
+      value: checkedOperations(this.operations),
+      configurable: true,
+    });
+  }
 
   /**
    * The typed, namespace-unwrapped view over this migration's end-state

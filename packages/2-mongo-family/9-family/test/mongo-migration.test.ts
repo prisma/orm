@@ -1,6 +1,12 @@
 import type { MigrationToolsError } from '@internal/migration-tools/errors';
+import { Migration } from '@internal/migration-tools/migration';
+import { buildMigrationArtifacts } from '@internal/migration-tools/migration-writing';
+import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
+import { RawDeleteManyCommand } from '@internal/mongo-query-ast/execution';
+import type { Document } from '@internal/mongo-value';
 import { describe, expect, it } from 'vitest';
 import { MongoMigration } from '../src/core/mongo-migration';
+import { storeBsonValues } from '../src/core/stored-operation';
 import type { Contract } from './fixtures/migration-contract.d';
 import contractJson from './fixtures/migration-contract.json' with { type: 'json' };
 
@@ -74,5 +80,139 @@ describe('MongoMigration view getters', () => {
         code: 'MIGRATION.CONTRACT_VIEW_MISSING',
       }) as unknown as MigrationToolsError,
     );
+  });
+});
+
+describe('the operations a migration.ts gives', () => {
+  type Operations = readonly (AnyMongoMigrationOperation | Promise<AnyMongoMigrationOperation>)[];
+
+  function deleting(filter: Document): AnyMongoMigrationOperation {
+    return {
+      id: 'delete',
+      label: 'Delete',
+      operationClass: 'destructive',
+      name: 'delete',
+      precheck: [],
+      run: [
+        {
+          collection: 'users',
+          command: new RawDeleteManyCommand('users', filter),
+          meta: { target: 'mongo', storageHash: '', lane: 'mongo-raw' },
+        },
+      ],
+      postcheck: [],
+    };
+  }
+
+  function migrationOf(operations: () => Operations) {
+    let reads = 0;
+    class Authored extends MongoMigration<Contract, Contract> {
+      override readonly endContractJson = contractJson;
+      override get operations() {
+        reads += 1;
+        return operations();
+      }
+    }
+    return { migration: new Authored(), reads: () => reads };
+  }
+
+  /** Runs `run` and fails when a promise it leaves is rejected with no one to handle it. */
+  async function withoutUnhandledRejections(run: () => Promise<void>): Promise<void> {
+    const unhandled: unknown[] = [];
+    const record = (reason: unknown) => unhandled.push(reason);
+    process.on('unhandledRejection', record);
+    try {
+      await run();
+      await new Promise((resolve) => setImmediate(resolve));
+    } finally {
+      process.off('unhandledRejection', record);
+    }
+    expect(unhandled).toEqual([]);
+  }
+
+  it.each([
+    ['given as it is', (operation: AnyMongoMigrationOperation) => operation],
+    ['given as a promise', (operation: AnyMongoMigrationOperation) => Promise.resolve(operation)],
+  ])('refuses a value ops.json would lose, %s', async (_name, give) => {
+    await withoutUnhandledRejections(async () => {
+      const { migration } = migrationOf(() => [
+        give(deleting({ a: 1 })),
+        give(deleting({ name: /^a/ })),
+      ]);
+      await expect(buildMigrationArtifacts(migration, null)).rejects.toMatchObject({
+        code: 'MIGRATION.INVALID_OPERATION_ENTRY',
+        message:
+          'Operation "delete" (number 2 of the migration) holds a value JSON cannot hold at run[0].command.filter.name, so ops.json would lose it.',
+        fix: expect.stringContaining('storeBsonValues(…)'),
+      });
+    });
+  });
+
+  it('refuses undefined and a stored document without the marker', async () => {
+    const lost = migrationOf(() => [deleting({ _id: undefined })]);
+    await expect(buildMigrationArtifacts(lost.migration, null)).rejects.toMatchObject({
+      message: expect.stringContaining('holds undefined at run[0].command.filter._id'),
+    });
+    const copied = migrationOf(() => [deleting({ at: { $date: '2020-01-01T00:00:00Z' } })]);
+    await expect(buildMigrationArtifacts(copied.migration, null)).rejects.toMatchObject({
+      message: expect.stringContaining('holds a document with the key "$date"'),
+      fix: expect.stringContaining('copy that operation\'s "values" field too'),
+    });
+  });
+
+  it('writes an operation storeBsonValues converted', async () => {
+    const { migration, reads } = migrationOf(() => [storeBsonValues(deleting({ name: /^a/ }))]);
+    const { opsJson } = await buildMigrationArtifacts(migration, null);
+    expect(JSON.parse(opsJson)).toMatchObject([
+      {
+        values: 'extendedJson',
+        run: [{ command: { filter: { name: { $regularExpression: { pattern: '^a' } } } } }],
+      },
+    ]);
+    expect(reads()).toBe(1);
+  });
+
+  it('reads them again on every read of the migration', () => {
+    const { migration, reads } = migrationOf(() => [deleting({ a: 1 })]);
+    const first = Migration.readOperations(migration);
+    expect(Migration.readOperations(migration)).toEqual(first);
+    expect(reads()).toBe(2);
+  });
+
+  it('reads operations set as a class field, more than once', () => {
+    class WithField extends MongoMigration<Contract, Contract> {
+      override readonly endContractJson = contractJson;
+      override readonly operations = [deleting({ a: 1 })];
+    }
+    const migration = new WithField();
+    expect(Migration.readOperations(migration)).toEqual([deleting({ a: 1 })]);
+    expect(Migration.readOperations(migration)).toEqual([deleting({ a: 1 })]);
+  });
+
+  it('gives one error when several operations are rejected', async () => {
+    await withoutUnhandledRejections(async () => {
+      const { migration } = migrationOf(() => [
+        Promise.reject(new Error('first')),
+        Promise.reject(new Error('second')),
+      ]);
+      await expect(buildMigrationArtifacts(migration, null)).rejects.toThrow('first');
+    });
+  });
+
+  it('handles a rejected operation beside one the check refuses', async () => {
+    await withoutUnhandledRejections(async () => {
+      const { migration } = migrationOf(() => [
+        deleting({ name: /^a/ }),
+        Promise.reject(new Error('later')),
+      ]);
+      await expect(buildMigrationArtifacts(migration, null)).rejects.toThrow(/JSON cannot hold/);
+    });
+  });
+
+  it('leaves operations that are not an array to the framework', async () => {
+    const { migration } = migrationOf(() => 'none' as unknown as Operations);
+    await expect(buildMigrationArtifacts(migration, null)).rejects.toMatchObject({
+      code: 'MIGRATION.PLAN_NOT_ARRAY',
+    });
   });
 });

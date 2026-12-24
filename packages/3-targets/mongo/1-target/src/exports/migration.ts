@@ -11,7 +11,7 @@ export { placeholder } from '@internal/errors/migration';
 // The user-facing Mongo migration base lives in the family package rather
 // than here, because the family owns `targetId` and the contract views. It
 // is forwarded so the scaffold names one package instead of two.
-export { Migration } from '@internal/family-mongo/migration';
+export { Migration, storeBsonValues } from '@internal/family-mongo/migration';
 export {
   castField,
   collMod,

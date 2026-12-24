@@ -55,4 +55,35 @@ describe('the Mongo target runner across spaces', () => {
       databaseUnchanged: true,
     });
   });
+
+  it('refuses an operation of a later space before the first space runs', async () => {
+    const runner = mongoTargetDescriptor.migrations.createRunner(family);
+    const started: string[] = [];
+    const [operation] = plan.operations;
+    const spaceWith = (space: string, operations: readonly unknown[]) =>
+      ({
+        space,
+        plan: { ...plan, spaceId: space, operations },
+        driver: {},
+        destinationContract: { storage: { storageHash: 'dest', namespaces: {} } },
+        policy: { allowedOperationClasses: ['additive'] },
+        frameworkComponents: [],
+        migrationEdges: [],
+        callbacks: { onOperationStart: () => started.push(space) },
+      }) as unknown as MigrationRunnerPerSpaceOptions<'mongo', 'mongo'>;
+
+    await expect(
+      runner.execute({
+        driver: {} as never,
+        perSpaceOptions: [
+          spaceWith('audit', [operation]),
+          spaceWith('app', [{ ...operation, values: 'unknown' }]),
+        ],
+      }),
+    ).rejects.toMatchObject({
+      code: 'MIGRATION.INVALID_OPERATION_ENTRY',
+      meta: { operationId: 'collection.orders.create', path: 'values' },
+    });
+    expect(started).toEqual([]);
+  });
 });

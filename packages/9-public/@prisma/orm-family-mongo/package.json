@@ -16,6 +16,7 @@
   "dependencies": {
     "arktype": "catalog:",
     "bignumber.js": "11.1.5",
+    "bson": "catalog:",
     "mongodb": "catalog:",
     "pathe": "^2.0.3",
     "temporal-spec": "1.0.1"
@@ -84,6 +85,7 @@
     "./runtime": "./dist/runtime.mjs",
     "./schema-ir": "./dist/schema-ir.mjs",
     "./value": "./dist/value.mjs",
+    "./value/extended-json": "./dist/value__extended-json.mjs",
     "./value/mongodb-types": "./dist/value__mongodb-types.mjs",
     "./wire": "./dist/wire.mjs",
     "./package.json": "./package.json"

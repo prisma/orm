@@ -9,7 +9,7 @@ import type {
   MongoOrExpr,
 } from '@internal/mongo-query-ast/control';
 import { deepEqual } from '@internal/mongo-schema-ir';
-import type { MongoValue } from '@internal/mongo-value';
+import { compareNumeric, type MongoValue } from '@internal/mongo-value';
 import { blindCast } from '@internal/utils/casts';
 import { mongoTargetError } from '../mongo-target-errors';
 
@@ -66,6 +66,18 @@ function unsupportedOperator(op: string) {
   );
 }
 
+/** Which of two values comes first, or `undefined` for two that have no order. BSON numbers are ordered by their numeric value, and other values of one JavaScript type as JavaScript orders them. */
+function orderOf(actual: unknown, expected: unknown): -1 | 0 | 1 | undefined {
+  const numeric = compareNumeric(actual, expected);
+  if (numeric !== undefined) return numeric;
+  if (typeof actual !== typeof expected) return undefined;
+  const left = blindCast<number, 'relational operators take any two values'>(actual);
+  const right = blindCast<number, 'relational operators take any two values'>(expected);
+  if (left < right) return -1;
+  if (left > right) return 1;
+  return left >= right ? 0 : undefined;
+}
+
 function evaluateFieldOp(op: string, actual: unknown, expected: MongoValue): boolean {
   switch (op) {
     case '$eq':
@@ -73,53 +85,13 @@ function evaluateFieldOp(op: string, actual: unknown, expected: MongoValue): boo
     case '$ne':
       return !deepEqual(actual, expected);
     case '$gt':
-      return (
-        typeof actual === typeof expected &&
-        blindCast<
-          number,
-          'Mongo comparison operands keep existing JavaScript relational semantics'
-        >(actual) >
-          blindCast<
-            number,
-            'Mongo comparison operands keep existing JavaScript relational semantics'
-          >(expected)
-      );
+      return orderOf(actual, expected) === 1;
     case '$gte':
-      return (
-        typeof actual === typeof expected &&
-        blindCast<
-          number,
-          'Mongo comparison operands keep existing JavaScript relational semantics'
-        >(actual) >=
-          blindCast<
-            number,
-            'Mongo comparison operands keep existing JavaScript relational semantics'
-          >(expected)
-      );
+      return (orderOf(actual, expected) ?? -1) >= 0;
     case '$lt':
-      return (
-        typeof actual === typeof expected &&
-        blindCast<
-          number,
-          'Mongo comparison operands keep existing JavaScript relational semantics'
-        >(actual) <
-          blindCast<
-            number,
-            'Mongo comparison operands keep existing JavaScript relational semantics'
-          >(expected)
-      );
+      return orderOf(actual, expected) === -1;
     case '$lte':
-      return (
-        typeof actual === typeof expected &&
-        blindCast<
-          number,
-          'Mongo comparison operands keep existing JavaScript relational semantics'
-        >(actual) <=
-          blindCast<
-            number,
-            'Mongo comparison operands keep existing JavaScript relational semantics'
-          >(expected)
-      );
+      return (orderOf(actual, expected) ?? 1) <= 0;
     case '$in':
       return Array.isArray(expected) && expected.some((v) => deepEqual(actual, v));
     default:

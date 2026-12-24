@@ -1,3 +1,4 @@
+import { storeBsonValues } from '@internal/family-mongo/migration';
 import type { MigrationPlanOperation, OpFactoryCall } from '@internal/framework-components/control';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
 import { isThenable } from '@internal/utils/promise';
@@ -16,7 +17,7 @@ function isMongoOperation(op: MigrationPlanOperation): op is AnyMongoMigrationOp
 }
 
 function checkedMongoOperation(op: MigrationPlanOperation, factoryName: string) {
-  if (isMongoOperation(op)) return op;
+  if (isMongoOperation(op)) return storeBsonValues(op);
   throw mongoTargetError(
     'MIGRATION.INVALID_OPERATION_ENTRY',
     `The call "${factoryName}" lowered to the operation "${op.id}", which is not a MongoDB operation.`,
@@ -24,7 +25,7 @@ function checkedMongoOperation(op: MigrationPlanOperation, factoryName: string) 
   );
 }
 
-/** The operations `calls` lower to. A call that is not one of this target's is lowered through its own `toOp()`, and its operation must be a MongoDB one. */
+/** The operations `calls` lower to. A call that is not one of this target's is lowered through its own `toOp()`, and its operation must be a MongoDB one, whose BSON values are then put in stored form. */
 export function renderOps(
   calls: ReadonlyArray<OpFactoryCall>,
 ): (AnyMongoMigrationOperation | Promise<AnyMongoMigrationOperation>)[] {

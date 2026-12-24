@@ -253,6 +253,37 @@ const savePostgresDbUpdate = (destination: Destination) =>
     }),
   );
 
+/** An operation that names a value of each BSON type JSON cannot hold, and changes nothing. */
+const EVERY_BSON_VALUE = `dataTransform('every-bson-value', {
+        run: () =>
+          rawUpdateMany(
+            'users',
+            {
+              plan: {
+                $in: [
+                  new ObjectId('65f0000000000000000000ff'),
+                  new Date('2027-01-02T03:04:05.678Z'),
+                  new Date('1969-07-20T20:17:40Z'),
+                  Long.fromString('9007199254740993'),
+                  new Int32(5),
+                  new Double(5),
+                  new Decimal128('1.50'),
+                  Number.NaN,
+                  new Binary(new Uint8Array([1, 2]), 5),
+                  new Timestamp({ t: 1, i: 2 }),
+                  /^nobody@/i,
+                  new BSONRegExp('a b', 'x'),
+                  new Code('f()', { scope: new Date('2027-01-02T03:04:05Z') }),
+                  new BSONSymbol('symbol'),
+                  new MinKey(),
+                  new MaxKey(),
+                ],
+              },
+            },
+            { $set: { nicknames: [] } },
+          ),
+      }),`;
+
 async function recordedByMongo(db: Db): Promise<string> {
   const collections: Document[] = [];
   const listed = await db.listCollections({}, { nameOnly: true }).toArray();
@@ -297,7 +328,11 @@ async function saveMongo(destination: Destination): Promise<void> {
           [
             [
               "dataTransform('User.plan', {",
-              `dataTransform('User.plan', {\n        invariantId: '${INVARIANT}',`,
+              `${EVERY_BSON_VALUE}\n      dataTransform('User.plan', {\n        invariantId: '${INVARIANT}',`,
+            ],
+            [
+              "from '@prisma/orm-mongo/migration';\n",
+              "from '@prisma/orm-mongo/migration';\nimport {\n  Binary,\n  BSONRegExp,\n  BSONSymbol,\n  Code,\n  Decimal128,\n  Double,\n  Int32,\n  Long,\n  MaxKey,\n  MinKey,\n  ObjectId,\n  Timestamp,\n} from '@prisma/orm-mongo/bson';\n",
             ],
             ["placeholder('User.plan:update')", "{ $set: { plan: 'free' } }"],
             ['  placeholder,\n', ''],

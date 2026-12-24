@@ -2217,6 +2217,12 @@ importers:
 
   packages/2-mongo-family/1-foundation/mongo-value:
     dependencies:
+      '@internal/utils':
+        specifier: workspace:8.0.1
+        version: link:../../../1-framework/0-foundation/utils
+      bson:
+        specifier: 'catalog:'
+        version: 7.3.4
       mongodb:
         specifier: 'catalog:'
         version: 7.5.0(socks@2.8.9)
@@ -6585,6 +6591,9 @@ importers:
       bignumber.js:
         specifier: 11.1.5
         version: 11.1.5
+      bson:
+        specifier: 'catalog:'
+        version: 7.3.4
       mongodb:
         specifier: 'catalog:'
         version: 7.5.0(socks@2.8.9)

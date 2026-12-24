@@ -4,8 +4,10 @@ import {
   DropIndexCommand,
   type MongoMigrationPlanOperation,
 } from '@internal/mongo-query-ast/control';
+import { ObjectId } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import { mongoFamilyDescriptor } from '../src/core/control-descriptor';
+import { storeBsonValues } from '../src/core/stored-operation';
 import { stubMongoTargetDescriptor } from './test-target-descriptor';
 
 function instantiate() {
@@ -40,6 +42,33 @@ describe('MongoControlFamilyInstance OperationPreviewCapable', () => {
     expect(preview.statements).toEqual([
       {
         text: 'db.getCollection("users").createIndex({ "email": 1 }, { unique: true, name: "email_1" })',
+        language: 'mongodb-shell',
+      },
+    ]);
+  });
+
+  it('prints the BSON values of a stored operation as mongosh takes them', () => {
+    const op = storeBsonValues<MongoMigrationPlanOperation>({
+      id: 'index.users.create(email:1)',
+      label: 'Create index',
+      operationClass: 'additive',
+      precheck: [],
+      execute: [
+        {
+          description: 'create index',
+          command: new CreateIndexCommand('users', [{ field: 'email', direction: 1 }], {
+            partialFilterExpression: {
+              at: { $gt: new Date(0) },
+              org: new ObjectId('64b000000000000000000001'),
+            },
+          }),
+        },
+      ],
+      postcheck: [],
+    });
+    expect(instantiate().toOperationPreview([op]).statements).toEqual([
+      {
+        text: 'db.getCollection("users").createIndex({ "email": 1 }, { partialFilterExpression: {"at":{"$gt":ISODate("1970-01-01T00:00:00.000Z")},"org":ObjectId("64b000000000000000000001")} })',
         language: 'mongodb-shell',
       },
     ]);

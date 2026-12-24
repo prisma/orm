@@ -16,6 +16,8 @@
     "clean": "rm -rf dist dist-tsc dist-tsc-prod coverage .tmp-output"
   },
   "dependencies": {
+    "@internal/utils": "workspace:8.0.1",
+    "bson": "catalog:",
     "mongodb": "catalog:"
   },
   "devDependencies": {
@@ -40,6 +42,7 @@
   "types": "./dist/index.d.mts",
   "exports": {
     ".": "./dist/index.mjs",
+    "./extended-json": "./dist/extended-json.mjs",
     "./mongodb-types": "./dist/mongodb-types.mjs",
     "./package.json": "./package.json"
   },

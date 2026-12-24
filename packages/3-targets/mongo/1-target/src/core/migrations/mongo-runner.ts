@@ -85,6 +85,7 @@ import {
   RawDeleteManyCommand,
   RawUpdateManyCommand,
 } from '@internal/mongo-query-ast/execution';
+import { mongoshText } from '@internal/mongo-value/extended-json';
 import type { CollationOptions } from '@internal/mongo-value/mongodb-types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
@@ -472,7 +473,7 @@ function precheckFind(op: MongoDmlOperation, collection: string): string {
     source instanceof RawAggregateCommand
       ? Reflect.get(source.pipeline[0] ?? {}, '$match')
       : undefined;
-  return `db.getCollection(${JSON.stringify(collection)}).find(${JSON.stringify(match ?? {})})`;
+  return `db.getCollection(${JSON.stringify(collection)}).find(${mongoshText(match ?? {})})`;
 }
 
 /**
@@ -933,7 +934,7 @@ function problemsAgainst(
       allowed.some((member) => canonicalize(member) === canonicalize(value))
       ? []
       : [
-          `holds ${mongoshValue(value)} in ${named(field)}, a value the new validator does not allow there`,
+          `holds ${mongoshText(value)} in ${named(field)}, a value the new validator does not allow there`,
         ];
   });
   const undeclared = shape.closed
@@ -1186,39 +1187,6 @@ function byHandAdvice(collection: string, source: OperationSource): string {
       ? "with a dataTransform in the migration's migration.ts, or in mongosh"
       : 'in mongosh';
   return `The old validator may reject a document changed to the new shape, so the update that fixes one can skip document validation: change them ${ways} with an update command that sets bypassDocumentValidation: true, such as db.runCommand({ update: ${JSON.stringify(collection)}, updates: [{ q: { _id: <id> }, u: { $set: { <field>: <value> } } }], bypassDocumentValidation: true }).`;
-}
-
-function bsonTypeOf(value: object): unknown {
-  return Reflect.get(value, '_bsontype');
-}
-
-function uuidText(bytes: Uint8Array): string {
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
-  return [
-    hex.slice(0, 8),
-    hex.slice(8, 12),
-    hex.slice(12, 16),
-    hex.slice(16, 20),
-    hex.slice(20),
-  ].join('-');
-}
-
-/** A value as `mongosh` writes it: `ObjectId("…")`, `ISODate("…")`, `UUID("…")`, anything else as JSON. */
-function mongoshValue(value: unknown): string {
-  if (value instanceof Date) return `ISODate(${JSON.stringify(value.toISOString())})`;
-  if (typeof value === 'object' && value !== null) {
-    if (bsonTypeOf(value) === 'ObjectId') return `ObjectId(${JSON.stringify(String(value))})`;
-    const bytes: unknown = Reflect.get(value, 'buffer');
-    if (
-      bsonTypeOf(value) === 'Binary' &&
-      Reflect.get(value, 'sub_type') === 4 &&
-      bytes instanceof Uint8Array &&
-      bytes.length === 16
-    ) {
-      return `UUID(${JSON.stringify(uuidText(bytes))})`;
-    }
-  }
-  return JSON.stringify(value) ?? String(value);
 }
 
 const ANY_VALUE = canonicalize({});
@@ -1775,7 +1743,7 @@ function rejectedDocumentOf(
   const id: unknown =
     typeof info === 'object' && info !== null ? Reflect.get(info, 'failingDocumentId') : undefined;
   if (id === undefined) return { text: '', findable: false };
-  const value = mongoshValue(id);
+  const value = mongoshText(id);
   const merge = command.pipeline.find((stage) => Object.hasOwn(stage, '$merge'));
   if (merge !== undefined && !mergesById(merge['$merge'])) {
     const name =
@@ -2059,6 +2027,28 @@ function isCollation(value: unknown): value is CollationOptions {
   );
 }
 
+/** Plans produced by the contract-space-aware planner carry `spaceId`; a plan without one is the application's. */
+function spaceOfPlan(plan: MigrationPlan): string {
+  return plan.spaceId ?? APP_SPACE_ID;
+}
+
+/** Reads every operation of a space's plan, and throws a refusal that names the operation and its migration. */
+export function readPlanOperations({
+  plan,
+  migrationEdges,
+}: Pick<
+  MigrationRunnerPerSpaceOptions,
+  'plan' | 'migrationEdges'
+>): readonly AnyMongoMigrationOperation[] {
+  return deserializeMongoOps(
+    blindCast<
+      readonly unknown[],
+      'framework migration plans serialize operations as a readonly JSON entry array'
+    >(plan.operations),
+    { space: spaceOfPlan(plan), migrations: migrationEdges },
+  );
+}
+
 export class MongoMigrationRunner {
   constructor(private readonly deps: MongoRunnerDependencies) {}
 
@@ -2133,17 +2123,8 @@ export class MongoMigrationRunner {
     progress: ApplyProgress,
   ): Promise<Result<MigrationRunnerPerSpaceSuccessValue, MongoMigrationRunnerFailure>> {
     const { inspectionExecutor, adapter, driver, executeDdl, prismaCollectionOps } = this.deps;
-    // Plans produced by the contract-space-aware planner stamp `spaceId`
-    // onto the plan; plans without one fall through to the application's
-    // well-known space.
-    const space = options.plan.spaceId ?? APP_SPACE_ID;
-    const operations = deserializeMongoOps(
-      blindCast<
-        readonly unknown[],
-        'framework migration plans serialize operations as a readonly JSON entry array'
-      >(options.plan.operations),
-      { space, migrations: options.migrationEdges },
-    );
+    const space = spaceOfPlan(options.plan);
+    const operations = readPlanOperations(options);
     progress.operations = operations;
 
     const policyCheck = this.enforcePolicyCompatibility(options.policy, operations);
@@ -2691,7 +2672,7 @@ export class MongoMigrationRunner {
       path === undefined
         ? `in field ${field}`
         : `at path ${JSON.stringify(path)} in field ${field}`;
-    const query = `db.getCollection(${JSON.stringify(collection)}).find(${JSON.stringify(match)})`;
+    const query = `db.getCollection(${JSON.stringify(collection)}).find(${mongoshText(match)})`;
     const coordinate =
       enumValue === undefined
         ? undefined
@@ -2714,7 +2695,7 @@ export class MongoMigrationRunner {
       `Operation ${op.id} stopped: ${documents} ${one ? 'document' : 'documents'} in collection ${collection} ${one ? 'holds' : 'hold'} value ${JSON.stringify(value)} ${place}, which is required`,
       {
         why: [
-          `${one ? 'It has' : 'One of them has'} _id ${mongoshValue(counted?.['documentId'])}. Find them all with ${query} in mongosh.`,
+          `${one ? 'It has' : 'One of them has'} _id ${mongoshText(counted?.['documentId'])}. Find them all with ${query} in mongosh.`,
           `To keep them, add a new member to the enum and rename ${named} to it instead of removing it, or change those documents to another value first.`,
           rerunText('Once the documents are fixed, run the command again', ranBefore(position)),
         ].join(' '),
@@ -2778,8 +2759,8 @@ export class MongoMigrationRunner {
     });
     const documents = Number(counted?.['documents'] ?? 0);
     if (documents === 0) return undefined;
-    const documentId = mongoshValue(counted?.['documentId']);
-    const query = `db.getCollection(${JSON.stringify(collection)}).find(${JSON.stringify(failing)})`;
+    const documentId = mongoshText(counted?.['documentId']);
+    const query = `db.getCollection(${JSON.stringify(collection)}).find(${mongoshText(failing)})`;
     const inPlace = await this.collectionInPlace(collection);
     const validatorBefore = inPlace.validator;
     const touched = fieldsTouched(
@@ -2918,8 +2899,8 @@ export class MongoMigrationRunner {
     const documents = Number(counted?.['documents'] ?? 0);
     if (documents === 0) return undefined;
     const one = documents === 1;
-    const documentId = mongoshValue(counted?.['documentId']);
-    const query = `db.getCollection(${JSON.stringify(command.collection)}).find(${JSON.stringify(match)})`;
+    const documentId = mongoshText(counted?.['documentId']);
+    const query = `db.getCollection(${JSON.stringify(command.collection)}).find(${mongoshText(match)})`;
     return runnerFailure(
       'MIGRATION.POSTCHECK_FAILED',
       `Operation ${op.id} failed: after its update, ${documents} ${one ? 'document' : 'documents'} in collection ${command.collection} still ${one ? 'matches' : 'match'} its check`,

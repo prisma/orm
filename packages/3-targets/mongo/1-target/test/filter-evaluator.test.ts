@@ -7,6 +7,7 @@ import {
 } from '@internal/mongo-query-ast/control';
 import { MongoAggLiteral } from '@internal/mongo-query-ast/execution';
 import { isStructuredError } from '@internal/utils/structured-error';
+import { Decimal128, Long } from 'bson';
 import { describe, expect, it } from 'vitest';
 import { FilterEvaluator } from '../src/core/migrations/filter-evaluator';
 
@@ -17,7 +18,31 @@ function evaluate(
   return new FilterEvaluator().evaluate(filter, doc);
 }
 
+function comparing(field: string, op: string, value: unknown): MongoFieldFilter {
+  return MongoFieldFilter.of(field, op, value as never);
+}
+
 describe('FilterEvaluator', () => {
+  describe('BSON values', () => {
+    it('are equal by value, and numbers by their numeric value', () => {
+      const at = { $gt: new Date(1) };
+      expect(evaluate(MongoFieldFilter.eq('at', at), { at: { $gt: new Date(1) } })).toBe(true);
+      expect(evaluate(MongoFieldFilter.eq('at', at), { at: { $gt: new Date(2) } })).toBe(false);
+      expect(evaluate(comparing('n', '$eq', new Long(5)), { n: 5 })).toBe(true);
+      expect(evaluate(comparing('n', '$in', [new Decimal128('5.0')]), { n: 5 })).toBe(true);
+      expect(evaluate(comparing('n', '$ne', new Long(5)), { n: 6 })).toBe(true);
+    });
+
+    it('are ordered, and numbers by their numeric value', () => {
+      expect(evaluate(comparing('n', '$gt', new Long(5)), { n: 6 })).toBe(true);
+      expect(evaluate(comparing('n', '$gt', new Long(5)), { n: 5 })).toBe(false);
+      expect(evaluate(comparing('n', '$gte', new Long(5)), { n: 5 })).toBe(true);
+      expect(evaluate(comparing('n', '$lt', 5), { n: new Decimal128('4.9') })).toBe(true);
+      expect(evaluate(comparing('at', '$lte', new Date(1)), { at: new Date(1) })).toBe(true);
+      expect(evaluate(comparing('at', '$lte', new Date(1)), { at: new Date(2) })).toBe(false);
+    });
+  });
+
   describe('$eq', () => {
     it('matches equal primitive string', () => {
       expect(evaluate(MongoFieldFilter.eq('name', 'alice'), { name: 'alice' })).toBe(true);

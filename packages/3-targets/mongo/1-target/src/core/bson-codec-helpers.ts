@@ -2,9 +2,6 @@ import { isDeepStrictEqual } from 'node:util';
 import type { JsonValue } from '@internal/contract/types';
 import { INT32_RANGE, refuseJsonValue } from '@internal/framework-components/codec';
 import type { BsonInputValue, BsonValue } from '@internal/mongo-value';
-import { isDate } from '@internal/type-implementations/date';
-import { blindCast } from '@internal/utils/casts';
-import { Binary, Code, type Document, Double, EJSON } from 'bson';
 import {
   BSON_MAJOR,
   bsonClassTag,
@@ -16,7 +13,10 @@ import {
   isPlainArray,
   isPlainObject,
   where,
-} from './bson-walk';
+} from '@internal/mongo-value/extended-json';
+import { isDate } from '@internal/type-implementations/date';
+import { blindCast } from '@internal/utils/casts';
+import { Binary, Code, type Document, Double, EJSON } from 'bson';
 import { MONGO_BSON_CODEC_ID } from './codec-ids';
 import { mongoTargetError } from './mongo-target-errors';
 

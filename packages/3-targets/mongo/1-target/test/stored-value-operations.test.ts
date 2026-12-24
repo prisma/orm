@@ -144,7 +144,7 @@ describe('stored value refusals', () => {
         to: 'b',
       }),
     ).toThrow(
-      'replaceStoredValue cannot match value {"a":1} in field status of collection users: it compares only strings, numbers and booleans.',
+      'replaceStoredValue cannot match value {"a":1} in field status of collection users: it compares only strings, booleans, and numbers other than NaN, the infinities and -0.',
     );
   });
 

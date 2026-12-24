@@ -1,6 +1,4 @@
 import type { JsonValue } from '@internal/contract/types';
-import { findNonJsonValue } from '@internal/type-implementations/json';
-import { blindCast } from '@internal/utils/casts';
 import {
   bsonClassTag,
   bsonTypeTag,
@@ -9,7 +7,9 @@ import {
   dbRefEntries,
   isPlainObject,
   where,
-} from './bson-walk';
+} from '@internal/mongo-value/extended-json';
+import { findNonJsonValue } from '@internal/type-implementations/json';
+import { blindCast } from '@internal/utils/casts';
 import { MONGO_JSON_CODEC_ID } from './codec-ids';
 import { mongoTargetError } from './mongo-target-errors';
 

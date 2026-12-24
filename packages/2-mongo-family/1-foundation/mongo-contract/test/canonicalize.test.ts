@@ -1,3 +1,4 @@
+import { DBRef, ObjectId } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import { canonicalize } from '../src/canonicalize';
 
@@ -34,5 +35,22 @@ describe('canonicalize', () => {
     const a = { z: [1, { y: 2, x: 3 }], a: { c: 1, b: 2 } };
     const b = { a: { b: 2, c: 1 }, z: [1, { x: 3, y: 2 }] };
     expect(canonicalize(a)).toBe(canonicalize(b));
+  });
+
+  it('tells two dates apart', () => {
+    expect(canonicalize({ at: new Date(1) })).not.toBe(canonicalize({ at: new Date(2) }));
+    expect(canonicalize({ at: new Date(1) })).toBe(canonicalize({ at: new Date(1) }));
+  });
+
+  it('takes a DBRef for the document the driver read it from', () => {
+    expect(canonicalize(new DBRef('users', new ObjectId('64b000000000000000000001')))).toBe(
+      canonicalize({ $ref: 'users', $id: new ObjectId('64b000000000000000000001') }),
+    );
+  });
+
+  it('writes plain JSON with its keys sorted', () => {
+    expect(canonicalize({ b: [1.5, null, 'x"'], a: { d: true, c: -1e21 } })).toBe(
+      '{"a":{"c":-1e+21,"d":true},"b":[1.5,null,"x\\""]}',
+    );
   });
 });

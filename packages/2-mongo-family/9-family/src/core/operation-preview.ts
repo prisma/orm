@@ -14,7 +14,9 @@ import type {
   RenameCollectionCommand,
 } from '@internal/mongo-query-ast/control';
 import type { RawUpdateManyCommand } from '@internal/mongo-query-ast/execution';
+import { mongoshText } from '@internal/mongo-value/extended-json';
 import { fieldRewriteOf } from './field-rewrite';
+import { readBsonValues } from './stored-operation';
 
 function formatKeySpec(keys: ReadonlyArray<MongoIndexKey>): string {
   const entries = keys.map((k) => `${JSON.stringify(k.field)}: ${JSON.stringify(k.direction)}`);
@@ -26,7 +28,7 @@ const COMMAND_META_KEYS = new Set(['kind', 'collection', 'keys']);
 function formatOptionEntries(cmd: object): string | undefined {
   const parts = Object.entries(cmd)
     .filter(([key, value]) => !COMMAND_META_KEYS.has(key) && value !== undefined)
-    .map(([key, value]) => `${key}: ${JSON.stringify(value)}`);
+    .map(([key, value]) => `${key}: ${mongoshText(value)}`);
   if (parts.length === 0) return undefined;
   return `{ ${parts.join(', ')} }`;
 }
@@ -75,7 +77,7 @@ class MongoDdlCommandFormatter implements MongoDdlCommandVisitor<string> {
     const parts: string[] = [`collMod: ${JSON.stringify(cmd.collection)}`];
     for (const [key, value] of Object.entries(cmd)) {
       if (!COMMAND_META_KEYS.has(key) && value !== undefined)
-        parts.push(`${key}: ${JSON.stringify(value)}`);
+        parts.push(`${key}: ${mongoshText(value)}`);
     }
     return `db.runCommand({ ${parts.join(', ')} })`;
   }
@@ -84,7 +86,7 @@ class MongoDdlCommandFormatter implements MongoDdlCommandVisitor<string> {
 const formatter = new MongoDdlCommandFormatter();
 
 function formatUpdateMany(cmd: RawUpdateManyCommand): string {
-  const args = [JSON.stringify(cmd.filter), JSON.stringify(cmd.update)];
+  const args = [mongoshText(cmd.filter), mongoshText(cmd.update)];
   if (cmd.bypassDocumentValidation) args.push('{ bypassDocumentValidation: true }');
   return `${collectionRef(cmd.collection)}.updateMany(${args.join(', ')})`;
 }
@@ -106,7 +108,8 @@ function isDdlCommand(value: object | undefined): value is AnyMongoDdlCommand {
 
 export function formatMongoOperations(operations: readonly MigrationPlanOperation[]): string[] {
   const statements: string[] = [];
-  for (const operation of operations) {
+  for (const stored of operations) {
+    const operation = readBsonValues(stored);
     for (const step of arrayAt(operation, 'execute')) {
       const command = objectAt(step, 'command');
       if (isDdlCommand(command)) statements.push(command.accept(formatter));

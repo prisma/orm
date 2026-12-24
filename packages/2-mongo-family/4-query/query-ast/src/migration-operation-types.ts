@@ -99,7 +99,13 @@ export interface MongoOperationMeta {
   readonly rewrite?: MongoFieldRewriteMeta;
 }
 
+/**
+ * Says that the documents of an operation hold values JSON cannot, written as MongoDB Extended JSON. An operation without it has documents that go to MongoDB as they are.
+ */
+export type MongoStoredValues = 'extendedJson';
+
 export interface MongoMigrationPlanOperation extends MigrationPlanOperation {
+  readonly values?: MongoStoredValues;
   readonly meta?: MongoOperationMeta;
   readonly precheck: readonly MongoMigrationCheck[];
   readonly execute: readonly MongoMigrationStep[];
@@ -120,6 +126,7 @@ export interface MongoDmlCheck {
  */
 export interface MongoDmlOperation extends MigrationPlanOperation {
   readonly operationClass: MigrationOperationClass;
+  readonly values?: MongoStoredValues;
   readonly name: string;
   /**
    * Optional opt-in routing identity. Presence opts the operation into
