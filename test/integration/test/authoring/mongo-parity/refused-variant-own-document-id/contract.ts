@@ -13,7 +13,10 @@ export function buildContract() {
     return {
       models: {
         Task,
-        Bug: model('Bug', { base: Task, fields: { key: field.scalar(type.String()).mongo({ field: '_id' }) } }),
+        Bug: model('Bug', {
+          base: Task,
+          fields: { key: field.scalar(type.String()).mongo({ field: '_id' }) },
+        }),
       },
     };
   });

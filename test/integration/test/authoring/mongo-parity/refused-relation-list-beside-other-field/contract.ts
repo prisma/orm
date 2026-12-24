@@ -7,10 +7,17 @@ export function buildContract() {
     models: {
       Post: model('Post', {
         collection: 'posts',
-        fields: { id: id(), org: field.scalar(type.String()), tagIDs: field.scalar(type.ObjectId()).many() },
+        fields: {
+          id: id(),
+          org: field.scalar(type.String()),
+          tagIDs: field.scalar(type.ObjectId()).many(),
+        },
         relations: { tags: rel.hasMany('Tag', { from: ['org', 'tagIDs'], to: ['org', 'id'] }) },
       }),
-      Tag: model('Tag', { collection: 'tags', fields: { id: id(), org: field.scalar(type.String()) } }),
+      Tag: model('Tag', {
+        collection: 'tags',
+        fields: { id: id(), org: field.scalar(type.String()) },
+      }),
     },
   });
 }

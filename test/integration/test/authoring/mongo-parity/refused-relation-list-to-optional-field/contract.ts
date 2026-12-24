@@ -10,7 +10,10 @@ export function buildContract() {
         fields: { id: id(), tagIDs: field.scalar(type.ObjectId()).many() },
         relations: { tags: rel.hasMany('Tag', { from: 'tagIDs', to: 'code' }) },
       }),
-      Tag: model('Tag', { collection: 'tags', fields: { id: id(), code: field.scalar(type.ObjectId()).optional() } }),
+      Tag: model('Tag', {
+        collection: 'tags',
+        fields: { id: id(), code: field.scalar(type.ObjectId()).optional() },
+      }),
     },
   });
 }

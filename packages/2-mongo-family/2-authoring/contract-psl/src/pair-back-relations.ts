@@ -10,8 +10,8 @@ import type { PslSources } from '@internal/psl-parser/syntax';
 
 /** A relation field that states its keys with `fields` and `references`. */
 export interface MongoForeignKeyRelation {
-  /** `1:N` when the local field is a list of ids. */
-  readonly cardinality: 'N:1' | '1:N';
+  /** Whether the local field is a list of ids, so that several documents can refer to one. */
+  readonly holdsIdList?: boolean;
   readonly declaringModel: string;
   readonly targetModel: string;
   readonly relationName?: string;
@@ -85,7 +85,7 @@ export function pairMongoBackRelations(input: {
       continue;
     }
 
-    if (candidate.cardinality === '1:1' && fk.cardinality === '1:N') {
+    if (candidate.cardinality === '1:1' && fk.holdsIdList) {
       diagnostics.push({
         code: 'PSL_NON_UNIQUE_BACKRELATION',
         message: `Backrelation field "${modelName}.${field.name}" is singular, but the matching relation on "${targetModelName}" stores a list of ids (${fk.localFields.map((name) => `"${targetModelName}.${name}"`).join(', ')}), so several documents can refer to one "${modelName}". Make it a list: "${field.name} ${targetModelName}[]".`,

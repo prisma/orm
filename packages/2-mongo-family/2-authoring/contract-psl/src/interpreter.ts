@@ -1332,7 +1332,7 @@ export function interpretPslDocumentToMongoContract(
         const related = { relationName: field.name, toModel: target.name, on };
         if (field.list) {
           relations.push({ ...related, cardinality: '1:N', nullable: undefined });
-          allFkRelations.push({ ...foreignKey, cardinality: '1:N' });
+          allFkRelations.push({ ...foreignKey, holdsIdList: true });
           continue;
         }
         relations.push({ ...related, cardinality: 'N:1', nullable: field.optional });
@@ -1350,7 +1350,7 @@ export function interpretPslDocumentToMongoContract(
           });
           continue;
         }
-        allFkRelations.push({ ...foreignKey, cardinality: 'N:1' });
+        allFkRelations.push(foreignKey);
         continue;
       }
 

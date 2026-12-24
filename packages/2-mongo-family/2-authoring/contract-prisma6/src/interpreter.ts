@@ -1727,7 +1727,6 @@ function readRelationFields(
       on,
     });
     out.foreignKeys.push({
-      cardinality: 'N:1',
       declaringModel: symbol.name,
       targetModel: field.typeName,
       ...ifDefined('relationName', args?.name),
