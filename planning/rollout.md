@@ -47,6 +47,7 @@ First version 2026-12-24, from the PostgreSQL checklist (`planning/rollout-8.0.m
 | 32 | The pipeline builder encodes values by field. Until then a typed data transform with an id as text matches nothing and reports success | 1.3 | A transform with a text id changes the documents it names |
 | 33 | One guide gives the whole move from Prisma 6 in order. Every design says "the guide says so", and the steps depend on each other | 2.1 keeps the list, `projects/mongo-prisma6-reader/upgrade-order.md` on its branch; 2.3 follows it | The trial upgrade used only that list |
 | 34 | One upgrade text for the release that changes the contract format lists every operation a user will see: validators, relation indexes, replaced unique indexes | 1.1 and 1.11 together | An upgrade from `8.0.1-ea.0` shows only what the text says |
+| 35 | The published pages set up a replica set of one member, not a standalone server, where a user's first transaction fails | 4.1 | Someone followed the page and ran a transaction |
 
 ## 2. The release
 
