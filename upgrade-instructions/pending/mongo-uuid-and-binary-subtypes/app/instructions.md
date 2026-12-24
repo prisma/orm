@@ -53,7 +53,7 @@ A filter gives no error, before or after the upgrade: a `Bytes` field doesn't fi
 - **Other programs that use the field** have to read a UUID of subtype 4.
 - **The database user needs the right to bypass document validation**, which the role `dbAdmin` has and `readWrite` doesn't.
 
-It changes one document at a time. If it stops halfway, no document is half changed; run it again and it does the rest. It exits with 1 when it left something as it was, and says what:
+It changes one document at a time. If it stops halfway, no document is half changed; run it again and it does the rest. It exits with 1 when it refused to rewrite, or left a UUID as it was, and says why. Values that are no UUID in an old form, such as other text or bytes of another length, also stay as they are, but they don't change the exit code. So run `count` after each `rewrite`. These it names:
 
 - **A UUID stored in two documents**, in different forms, in an `_id` or another unique field. `count` lists these too, and `rewrite` then writes nothing. Two cases are found only while it rewrites, one document at a time: text in another spelling, such as upper case, and an index with a `partialFilterExpression`. The user has to decide which document to keep, and which one the references belong to. Do that before you rewrite any reference, because afterwards nothing tells the two apart.
 - **A document whose `_id` it can't replace**, because a value in it can't be copied by JavaScript unchanged, such as a date after the year 275760 or text that isn't valid UTF-8.
@@ -74,7 +74,7 @@ Prisma wrote the values of subtype 0. They have to become subtype 4.
 
 A field that is not `_id` can be changed without stopping the application:
 
-1. With the upgrade, declare the field `Bson`, which reads every subtype. Emit and migrate. The application reads the driver's `Binary`, writes a `UUID`, and asks for both forms:
+1. With the upgrade, declare the field `Bson`, which reads every subtype. Emit and migrate. The application reads the driver's `Binary`, asks for both forms, and still writes plain bytes, because an old version that is still running finds nothing else:
 
    ```ts
    import { UUID } from '@prisma/orm-mongo/bson';
@@ -82,7 +82,7 @@ A field that is not `_id` can be changed without stopping the application:
    import { MongoParamRef } from '@prisma/orm-mongo/value';
 
    const deviceId = new UUID('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11');
-   await db.orm.users.create({ name: 'Ada', deviceId });
+   await db.orm.users.create({ name: 'Ada', deviceId: deviceId.buffer });
    const user = await db.orm.users
      .where(
        MongoFieldFilter.in('deviceId', [
@@ -93,13 +93,14 @@ A field that is not `_id` can be changed without stopping the application:
      .first();
    ```
 
-2. When no old version of the application runs any more, rewrite the old values, and check that `count` shows only UUIDs:
+2. When no old version of the application runs any more, deploy one that writes the UUID, `deviceId` in place of `deviceId.buffer`, and still asks for both forms.
+3. When only that version runs, rewrite the old values, and check that `count` shows only UUIDs:
 
    ```bash
    node "$SCRIPT" rewrite users deviceId && node "$SCRIPT" count users deviceId
    ```
 
-3. Declare the field `Uuid` and emit. `prisma db update` refuses this change, so plan it: `prisma migration plan --name device-id-uuid --convert User.deviceId`, with `--from` if the project has no `db` ref. The values are already rewritten, so delete the whole `dataTransform('User.deviceId', …)` call from the new `migration.ts`, run that file with `node`, then run `prisma db migrate`. **The migration doesn't notice plain bytes that nobody rewrote:** its validator accepts any binary data, and the new version then fails to read them. So run step 2 against each database, production included, before you migrate it. Replace the code of step 1 with the text.
+4. Declare the field `Uuid` and emit. `prisma db update` refuses this change, so plan it: `prisma migration plan --name device-id-uuid --convert User.deviceId`, with `--from` if the project has no `db` ref. The values are already rewritten, so delete the whole `dataTransform('User.deviceId', …)` call from the new `migration.ts`, run that file with `node`, then run `prisma db migrate`. **The migration doesn't notice plain bytes that nobody rewrote:** its validator accepts any binary data, and the new version then fails to read them. So run step 3 against each database, production included, before you migrate it. Replace the code of steps 1 and 2 with the text.
 
    For a field inside an embedded document, such as `device.serial`, leave out `--convert`, which is refused there. The plan warns with `MIGRATION.DOCUMENTS_NOT_REWRITTEN` and asks for a `dataTransform`. You don't need one when `count` shows only UUIDs.
 

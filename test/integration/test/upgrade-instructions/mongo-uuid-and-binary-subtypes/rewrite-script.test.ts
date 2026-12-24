@@ -62,6 +62,22 @@ describe('the script mongo-uuids.mjs', {
     });
   });
 
+  it('two documents are told apart by _ids that JavaScript would round to one number', async () => {
+    const { run, mongoDb } = project();
+    const users = mongoDb.collection<{ _id: Long; deviceId: Binary }>('users');
+    await users.createIndex({ deviceId: 1 }, { unique: true });
+    await users.insertMany([
+      { _id: Long.fromString('9007199254740992'), deviceId: new UUID(ada) },
+      { _id: Long.fromString('9007199254740993'), deviceId: plain(ada) },
+    ]);
+
+    const lines = run('rewrite users deviceId', 1);
+
+    expect(lines.at(-2)).toContain('stored in two documents');
+    expect(lines.at(-1)).toContain('9007199254740992');
+    expect(lines.at(-1)).toContain('9007199254740993');
+  });
+
   it('a partial unique index allows both forms, unless both documents are in it', async () => {
     const { run, mongoDb } = project();
     const partial = mongoDb.collection('partial');
@@ -239,6 +255,44 @@ describe('the script mongo-uuids.mjs', {
       const rows = await many.find().sort({ n: 1 }).toArray();
       expect(rows.map((row) => String(row[path]))).toEqual(uuids);
       expect(await rewritten()).toBe(3000);
+    },
+  );
+
+  it.each<[string, (uuid: string) => Document, Document]>([
+    ['the field', (uuid) => ({ deviceId: uuid }), { deviceId: [ada, bob] }],
+    ['an embedded document', (uuid) => ({ deviceId: { id: uuid } }), { deviceId: [{ id: ada }] }],
+  ])(
+    'a value is left alone when %s became a list after it was read',
+    async (_name, document, list) => {
+      const { run, env, mongoDb } = project();
+      const path = 'id' in Object(document(ada)['deviceId']) ? 'deviceId.id' : 'deviceId';
+      const users = mongoDb.collection('users');
+      const last = 999;
+      await users.insertMany(
+        Array.from({ length: last + 1 }, (_, n) => ({
+          n,
+          ...document(n === last ? ada : randomUUID()),
+        })),
+      );
+      const child = spawn(process.execPath, [script, 'rewrite', 'users', path], {
+        cwd: integrationPackage,
+        env,
+      });
+      const status = new Promise((resolve) => child.on('close', resolve));
+      let output = '';
+      child.stdout.on('data', (chunk) => {
+        output += chunk;
+      });
+      const rewritten = () => users.countDocuments({ [path]: { $type: 'binData' } });
+      await expect.poll(rewritten, { timeout: 30_000, interval: 5 }).toBeGreaterThan(0);
+      child.kill('SIGSTOP');
+      await users.updateOne({ n: last, [path]: ada }, { $set: list });
+      child.kill('SIGCONT');
+
+      expect(await status).toBe(1);
+      expect(output).toContain('Left as they are: 1 documents that changed while this ran');
+      expect(await users.findOne({ n: last })).toMatchObject(list);
+      expect(run(`count users ${path}`).slice(0, 1)[0]).toContain('Read 1000 documents');
     },
   );
 

@@ -7,7 +7,7 @@
  *
  * Older drivers wrote a UUID's bytes in an order of their own, as subtype 3, and copies of those bytes have the same order. For such a field add --byte-order python, csharp or java, which is used for every value of subtype 0 and 3. Without it, `rewrite` refuses a field that holds subtype 3, or plain bytes that give a UUID without a valid version and variant.
  *
- * Reads the database from DATABASE_URL, which must name it: mongodb://host/database. Run it in the folder of a package that has `mongodb` installed. <path> uses stored names, with dots into embedded documents: `deviceId`, `device.serial`. Lists on the way are searched. `rewrite` changes one document at a time, and nothing but UUIDs. It cannot be undone. The script exits with 1 when it left something as it was, or found no value.
+ * Reads the database from DATABASE_URL, which must name it: mongodb://host/database. Run it in the folder of a package that has `mongodb` installed. <path> uses stored names, with dots into embedded documents: `deviceId`, `device.serial`. Lists on the way are searched. `rewrite` changes one document at a time, and nothing but UUIDs. It cannot be undone. The script exits with 1 when it left a UUID as it was, or found no value. Values that are no UUID in an old form, such as other text, stay as they are, and only the counts show them.
  */
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -100,7 +100,7 @@ const database = client.db();
 const collection = database.collection(collectionName);
 const projection = path === '_id' ? { _id: 1 } : { [path]: 1 };
 
-const shown = (_id) => BSON.EJSON.stringify(_id);
+const shown = (_id) => BSON.EJSON.stringify(_id, { relaxed: false });
 
 /** Not for a partial index, which may allow both forms. A document it does refuse is reported during the rewrite. */
 async function isUnique() {
@@ -191,9 +191,24 @@ function replaceId(session, _id, id) {
   });
 }
 
+/** The parts of a path that held no list when it was read. A filter on a value also matches a list with that value in it, which another program may have stored since. */
+function notLists(changes) {
+  const paths = changes.flatMap(({ at }) => {
+    const keys = at.split('.');
+    return keys.flatMap((_, i) =>
+      /^\d+$/.test(keys[i + 1] ?? '') ? [] : [keys.slice(0, i + 1).join('.')],
+    );
+  });
+  return [...new Set(paths)].map((part) => ({ [part]: { $type: 'array' } }));
+}
+
 async function setValues(_id, changes) {
   const { matchedCount } = await collection.updateOne(
-    { ...Object.fromEntries(changes.map(({ at, value }) => [at, value])), _id },
+    {
+      ...Object.fromEntries(changes.map(({ at, value }) => [at, value])),
+      _id,
+      $nor: notLists(changes),
+    },
     { $set: Object.fromEntries(changes.map(({ at, uuid }) => [at, uuid])) },
     { bypassDocumentValidation: true },
   );

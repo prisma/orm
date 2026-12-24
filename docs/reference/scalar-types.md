@@ -87,7 +87,7 @@ MongoDB stores binary data with a subtype: 0 is plain bytes and 4 is a UUID. Mon
 - **`Bytes`** (`Binary`) holds plain bytes, subtype 0.
 - **`Bson`** holds any subtype and reads it back as the driver's `Binary`. A field stored as `_id` cannot be `Bson`.
 
-`Uuid` and `Bytes` refuse to read any other subtype, with `RUNTIME.DECODE_FAILED` naming the field and the document, because the value they return could not be written back as it was. This holds for the ORM and for the documents the query builder returns. Three things to know:
+`Uuid` and `Bytes` refuse to read any other subtype, with `RUNTIME.DECODE_FAILED` naming the field and the document, because the value they return could not be written back as it was. This holds for the ORM, and for query builder rows whose fields are read by their types. Rows of `db.raw`, and of the query builder after a stage such as `group` or `lookup`, are not read by types: they hold the driver's `Binary`, with its subtype, and nothing is refused. Three things to know:
 
 - **A filter gives no error.** It sends the subtype of the field's type, so on a `Bytes` field it doesn't find a stored UUID, and on a `Uuid` field it doesn't find 16 plain bytes. An `upsert` then inserts a second document. When other programs write a field too, check what it holds with the query below.
 - **A write can fail after it was applied.** `updateFirst`, `updateAll`, `upsert` and `deleteFirst` return the document, and read it after the change. `deleteAll` reads the documents first, so when it fails, nothing was deleted. `select` without the field avoids the error.

@@ -148,24 +148,27 @@ describe('the steps of mongo-bytes-reads-plain-bytes-only', {
     await migrateTo(contractOf('Bson'));
     const { orm } = connect();
     const deviceId = new UUID(ada);
-    await orm.users.create({ name: 'new', deviceId });
+    await orm.users.create({ name: 'step 1', deviceId: deviceId.buffer });
+    expect(await users.countDocuments({ deviceId: plain(ada) })).toBe(2);
+    await orm.users.create({ name: 'step 2', deviceId });
     const both = MongoFieldFilter.in('deviceId', [
       new MongoParamRef(deviceId),
       new MongoParamRef(deviceId.buffer),
     ]);
     const names = (rows: Row[]) => rows.map(({ name }) => name).sort();
-    expect(names(await orm.users.where(both).all())).toEqual(['four', 'new', 'zero']);
-    expect(await users.countDocuments({ deviceId: NOT_A_UUID })).toBe(2);
+    expect(names(await orm.users.where(both).all())).toEqual(['four', 'step 1', 'step 2', 'zero']);
+    expect(await users.countDocuments({ deviceId: NOT_A_UUID })).toBe(3);
 
     expect(run('rewrite users deviceId')).toEqual([
-      `Read 4 documents of users in database ${dbName}.`,
+      `Read 5 documents of users in database ${dbName}.`,
       'users.deviceId held before the rewrite:',
       '  2 × binary data of subtype 4 (UUID)',
-      '  2 × binary data of subtype 0, 16 bytes',
-      'Subtype 0 read in the usual byte order: 2 of 2 have a valid UUID version and variant. The first:',
+      '  3 × binary data of subtype 0, 16 bytes',
+      'Subtype 0 read in the usual byte order: 3 of 3 have a valid UUID version and variant. The first:',
       `  ${ada}`,
       `  ${bob}`,
-      'Rewrote 2 documents.',
+      `  ${ada}`,
+      'Rewrote 3 documents.',
     ]);
     expect(await users.countDocuments({ deviceId: NOT_A_UUID })).toBe(0);
 
@@ -173,7 +176,8 @@ describe('the steps of mongo-bytes-reads-plain-bytes-only', {
     await verify();
     expect(names(await connect().orm.users.where({ deviceId: ada }).all())).toEqual([
       'four',
-      'new',
+      'step 1',
+      'step 2',
       'zero',
     ]);
   });
