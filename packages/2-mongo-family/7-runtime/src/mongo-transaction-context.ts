@@ -5,7 +5,10 @@ import {
   type RuntimeStatementStats,
   runtimeError,
 } from '@internal/framework-components/runtime';
+import type { MongoLoweredDraft } from '@internal/mongo-lowering';
 import type { MongoQueryExecutor, MongoQueryPlan } from '@internal/mongo-query-ast/execution';
+import type { AnyMongoDmlWireCommand } from '@internal/mongo-wire';
+import { assertNever } from '@internal/utils/invariant-error';
 import { isStructuredError } from '@internal/utils/structured-error';
 import {
   type MongoPreparedBridge,
@@ -26,6 +29,9 @@ export interface MongoRuntimeTransactionContext extends MongoQueryExecutor {
 
 export type TransactionStatements = Pick<MongoRuntimeTransactionContext, 'query' | 'execute'> &
   MongoPreparedBridge;
+
+/** An ad-hoc plan and a prepared statement have a draft's kind, a command that is ready to send a wire command's. */
+type CommandKind = MongoLoweredDraft['kind'] | AnyMongoDmlWireCommand['kind'];
 
 export interface TransactionGuard {
   readonly closed: boolean;
@@ -54,14 +60,38 @@ export async function* pullWhileOpen<Row>(
 }
 
 /** Whether the command only reads. An aggregate that writes, with `$out` or `$merge`, is refused by the server in a transaction. */
-export function isReadCommand(kind: string): boolean {
-  return kind === 'aggregate' || kind === 'rawAggregate';
+export function isReadCommand(kind: CommandKind): boolean {
+  switch (kind) {
+    case 'aggregate':
+    case 'rawAggregate':
+      return true;
+    case 'insertOne':
+    case 'insertMany':
+    case 'updateOne':
+    case 'updateMany':
+    case 'deleteOne':
+    case 'deleteMany':
+    case 'findOneAndUpdate':
+    case 'findOneAndDelete':
+    case 'rawInsertOne':
+    case 'rawInsertMany':
+    case 'rawUpdateOne':
+    case 'rawUpdateMany':
+    case 'rawDeleteOne':
+    case 'rawDeleteMany':
+    case 'rawFindOneAndUpdate':
+    case 'rawFindOneAndDelete':
+      return false;
+    // v8 ignore next 2
+    default:
+      return assertNever(kind, `Unknown command kind: ${kind}`);
+  }
 }
 
 /** The rows of a read end with the transaction. The result of a write that was sent is handed out also after the end, because a refusal would say that the write was not sent. */
 async function* readWhileOpen<Row>(
   guard: TransactionGuard,
-  commandKind: string,
+  commandKind: CommandKind,
   rows: () => AsyncIterable<Row>,
 ): AsyncGenerator<Row, void, unknown> {
   if (!isReadCommand(commandKind)) {

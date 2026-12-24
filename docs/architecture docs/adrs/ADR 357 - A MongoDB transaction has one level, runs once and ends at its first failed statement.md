@@ -118,7 +118,7 @@ The driver sends the requests of one transaction in the order they reach it, so 
 
 A request holds its place until it is answered, not until a whole row stream is read. So a loop can read a stream from `tx` and write on `tx` in its body.
 
-A commit takes its place in the same order. A statement that reached the driver before it is sent first, and if it fails, the commit fails. A statement that has not reached the driver by then is refused with `RUNTIME.TRANSACTION_CLOSED`. A row stream of a read is refused with the same code from the end of the transaction on, by [ADR 187](ADR%20187%20-%20Transaction-scoped%20streams%20use%20invalidation%20not%20buffering.md). A write that was sent before the commit still resolves with its result after the end, because the refusal would say that it was not sent.
+A commit takes its place in the same order. A statement that reached the driver before it is sent first, and if it fails, the commit fails. A statement that has not reached the driver by then is refused with `RUNTIME.TRANSACTION_CLOSED`. A row stream of a read is refused with the same code from the end of the transaction on, by [ADR 187](ADR%20187%20-%20Transaction-scoped%20streams%20use%20invalidation%20not%20buffering.md). A write departs from ADR 187 and from the SQL runtime, which refuses the rows of a write too: one that was sent before the commit still resolves with its result after the end. Its result is one answer and not a stream that is read bit by bit, and the refusal would say that the write was not sent, which invites sending it again.
 
 ADR 326 rejects making sibling savepoints wait for each other, because one could undo the other's work. Plain statements have no such problem.
 
