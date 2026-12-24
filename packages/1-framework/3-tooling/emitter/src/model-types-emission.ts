@@ -31,6 +31,58 @@ type MemberLines = {
 
 const TYPESCRIPT_IDENTIFIER = /^[$A-Z_a-z][$\w]*$/;
 
+// Some keywords (e.g. `type`) are legal aliases. Keep the compiler in the test
+// so emitting a contract does not require TypeScript to be installed.
+const RESERVED_ALIAS_NAMES = new Set([
+  'any',
+  'as',
+  'bigint',
+  'boolean',
+  'break',
+  'case',
+  'catch',
+  'class',
+  'const',
+  'continue',
+  'debugger',
+  'default',
+  'delete',
+  'do',
+  'else',
+  'enum',
+  'export',
+  'extends',
+  'false',
+  'finally',
+  'for',
+  'function',
+  'if',
+  'import',
+  'in',
+  'instanceof',
+  'never',
+  'new',
+  'null',
+  'number',
+  'object',
+  'return',
+  'string',
+  'super',
+  'switch',
+  'symbol',
+  'this',
+  'throw',
+  'true',
+  'try',
+  'typeof',
+  'undefined',
+  'unknown',
+  'var',
+  'void',
+  'while',
+  'with',
+]);
+
 type MemberNamer = (namespaceId: string, modelName: string) => string;
 
 type ModelIndex = {
@@ -47,13 +99,18 @@ function bareMemberName(_namespaceId: string, modelName: string): string {
 }
 
 function claimMemberName(claims: Map<string, string>, memberName: string, source: string): void {
-  if (!TYPESCRIPT_IDENTIFIER.test(memberName)) {
+  const reserved = RESERVED_ALIAS_NAMES.has(memberName);
+  if (reserved || !TYPESCRIPT_IDENTIFIER.test(memberName)) {
     throw emitterError(
       'CONTRACT.MODEL_TYPE_NAME_INVALID',
-      `Emitted model type name "${memberName}" (from ${source}) is not a TypeScript identifier`,
+      `Cannot emit model "${source}" as "Models.${memberName}"`,
       {
-        why: 'Every entry in the emitted Models namespace is declared as `export type <name>`, so the name must be a TypeScript identifier.',
-        fix: 'Rename the namespace or model so that <namespace>_<Model> contains only letters, digits, `$`, and `_`, and does not start with a digit.',
+        why: reserved
+          ? `TypeScript does not allow "${memberName}" as the name of an exported type alias.`
+          : `"${memberName}" is not a valid TypeScript identifier.`,
+        fix: reserved
+          ? `Choose a distinct model name such as "${memberName}Model". For existing data, preserve the original storage name.`
+          : 'Rename the namespace or model so that the emitted name contains only letters, digits, `$`, and `_`, and does not start with a digit.',
         meta: { memberName, source },
       },
     );

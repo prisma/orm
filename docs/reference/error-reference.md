@@ -742,7 +742,7 @@ Two models produce the same emitted type name in the `Models` namespace of `cont
 
 ### CONTRACT.MODEL_TYPE_NAME_INVALID
 
-An emitted model type name, formed as `<namespace>_<Model>`, is not a TypeScript identifier, for example because the namespace contains a hyphen. Raised while emitting `contract.d.ts`. Payload: `memberName`, `source`.
+The model type name in `contract.d.ts` cannot be used as a TypeScript type alias. For example, a namespace containing a hyphen produces an invalid identifier. On SQLite, MySQL and MariaDB, the alias is the model name itself, so names such as `string` and `class` fail. On PostgreSQL, `public_string` is valid. The payload gives the emitted name in `memberName` and its origin in `source`.
 
 ### CONTRACT.MODEL_UNKNOWN
 
