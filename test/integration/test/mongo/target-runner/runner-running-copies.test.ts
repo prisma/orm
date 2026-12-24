@@ -20,23 +20,47 @@ const policy: MigrationOperationPolicy = { allowedOperationClasses: ['data'] };
 const from = contract('from', items, { items: new MongoCollection({}) });
 const to = contract('to', items, { items: new MongoCollection({}) });
 
-const copyInto = (into: string | { readonly db: string; readonly coll: string }) =>
+type Into = string | { readonly db: string; readonly coll: string };
+
+const copyInto = (into: Into) =>
   dataTransform('copy the items', {
     run: () =>
       rawAggregate('items', [{ $merge: { into, whenMatched: [{ $set: { copied: true } }] } }]),
   });
 
+/** The pipeline `migration plan` prints for a move into a collection that is not time-series. */
+const plannedMove = dataTransform('move the items', {
+  run: () =>
+    rawAggregate('items', [
+      { $match: {} },
+      { $set: { copied: true } },
+      { $merge: { into: 'items_copy' } },
+    ]),
+});
+
 describe('MongoMigrationRunner - a $merge whose connection drops while it runs', () => {
   it.each([
-    { where: 'the same database', into: 'items_copy', database: DATABASE },
     {
-      where: 'another database',
-      into: { db: OTHER_DATABASE, coll: 'items_copy' },
+      copy: 'a copy into the same database',
+      operation: copyInto('items_copy'),
+      database: DATABASE,
+      hidden: true,
+    },
+    {
+      copy: 'a copy into another database',
+      operation: copyInto({ db: OTHER_DATABASE, coll: 'items_copy' }),
       database: OTHER_DATABASE,
+      hidden: true,
+    },
+    {
+      copy: 'a move the planner prints',
+      operation: plannedMove,
+      database: DATABASE,
+      hidden: false,
     },
   ])(
-    'prints a query that lists the copy into $where in every poll until it ends',
-    async ({ into, database }) => {
+    'prints a query that lists $copy in every poll until it ends, after which the run succeeds',
+    async ({ operation, database, hidden }) => {
       const admin = live.db().admin();
       const target = live.db().client.db(database).collection('items_copy');
       await live.initSignature(from);
@@ -81,7 +105,7 @@ describe('MongoMigrationRunner - a $merge whose connection drops while it runs',
       };
       try {
         const result = await live
-          .runOperations([copyInto(into)], from, to, { policy, client: proxy.client })
+          .runOperations([operation], from, to, { policy, client: proxy.client })
           .finally(() => proxy.close());
         printed = printedQueryOf(result.ok ? undefined : result.failure.why);
         for (let polls = 0; polls < POLLS_WHILE_HELD; polls += 1) {
@@ -94,21 +118,28 @@ describe('MongoMigrationRunner - a $merge whose connection drops while it runs',
       while ((await poll()).length > 0);
 
       const copied = await target.countDocuments({ copied: true });
+      const again = await live.runOperations([operation], from, to, { policy });
 
       expect({
         options: printed.options,
-        held: held.map(({ op, command }) => ({ op, pipeline: command.pipeline })),
+        held: held.length,
+        shownAsAggregate: held.some(({ command }) => command.pipeline !== undefined),
         listedWhileHeld,
         missed,
         listedOnceEnded: await list(printed),
         copied,
+        again: again.ok ? 'applied' : again.failure,
+        documents: await target.countDocuments(),
       }).toEqual({
         options: { readPreference: 'primary' },
-        held: [{ op: 'update', pipeline: undefined }],
+        held: 1,
+        shownAsAggregate: hidden ? false : expect.any(Boolean),
         listedWhileHeld: POLLS_WHILE_HELD,
         missed: 0,
         listedOnceEnded: [],
         copied: DOCUMENTS,
+        again: 'applied',
+        documents: DOCUMENTS,
       });
     },
     timeouts.spinUpMongoMemoryServer,

@@ -78,7 +78,7 @@ const STOPPED_EVENTS = `${WRITES_STOPPED_EVENTS} ${UNSURE('events')}`;
 const STOPPED_READINGS = `${WRITES_STOPPED_READINGS} ${UNSURE('readings')}`;
 const UNCHANGED = 'nothing wrote to or deleted from either collection since the apply started';
 const copyEnded = (stage: string, shownAs: string, databases = '"app"') =>
-  `check that it is no longer running: MongoDB can keep running an aggregate that ends in ${stage} after the connection that sent it drops. Stop the application's writes until the command has succeeded. In mongosh, connected to the primary, run db.getSiblingDB("admin").aggregate([{ $currentOp: { allUsers: true } }, { $match: { active: true, $or: [{ ns: { $in: ["", null] }, lsid: { $exists: true } }, { $expr: { $in: [{ $first: { $split: ["$ns", "."] } }, [${databases}]] }, op: { $ne: "query" }, "command.count": { $exists: false }, "command.distinct": { $exists: false }, $nor: [{ "command.pipeline": { $exists: true }, "command.pipeline.$out": { $exists: false }, "command.pipeline.$merge": { $exists: false } }, { "cursor.originatingCommand": { $exists: true }, "cursor.originatingCommand.pipeline.$out": { $exists: false }, "cursor.originatingCommand.pipeline.$merge": { $exists: false } }] }] } }], { readPreference: "primary" }). It lists the copy while it runs, at times as ${shownAs}. When it lists nothing, run it again after a few seconds: if it still lists nothing, the copy has most likely ended. To compare the documents, to end the copy instead of waiting, or if the server refuses the query, follow "Checking that a MongoDB copy has ended" in the error reference for MIGRATION.PRECHECK_FAILED.`;
+  `check that it is no longer running: MongoDB can keep running an aggregate that ends in ${stage} after the connection that sent it drops. Stop the application's writes until the command has succeeded. In mongosh, connected to the primary, run db.getSiblingDB("admin").aggregate([{ $currentOp: { allUsers: true } }, { $match: { active: true, $or: [{ ns: { $in: ["", null] }, lsid: { $exists: true } }, { $expr: { $in: [{ $first: { $split: ["$ns", "."] } }, [${databases}]] }, op: { $ne: "query" }, "command.count": { $exists: false }, "command.distinct": { $exists: false }, $nor: [{ "command.pipeline": { $exists: true }, "command.pipeline.$out": { $exists: false }, "command.pipeline.$merge": { $exists: false } }, { "cursor.originatingCommand": { $exists: true }, "cursor.originatingCommand.pipeline.$out": { $exists: false }, "cursor.originatingCommand.pipeline.$merge": { $exists: false } }] }] } }], { readPreference: "primary" }). It lists the copy while it runs, at times as ${shownAs}. When it lists nothing, run it again after a few seconds: if it still lists nothing, the copy has most likely ended. To compare the documents, to end the copy instead of waiting, or if the server refuses the query, follow "Checking that a MongoDB copy has ended" in the error reference for MIGRATION.EXECUTION_FAILED.`;
 const NEVER_EMPTY = (onlyWhen: string) =>
   `Never empty a collection the copy reads because the query lists nothing: do that only when ${onlyWhen}.`;
 const TEMPORARY = 'a write to a temporary collection';
@@ -747,7 +747,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
       options: { bypassDocumentValidation: true },
     },
   ])(
-    'passes on what a move the planner prints into a collection that is not time-series throws, since its merge stage matches by _id and a re-run is safe: $shape',
+    'says to check that the copy has ended before running again when a move the planner prints into a collection that is not time-series loses its connection: $shape',
     async ({ pipeline, options }) => {
       const copy = dataTransform('move Member to members', {
         run: () => rawAggregate('events', pipeline, options),
@@ -755,9 +755,31 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
       const harness = makeHarness();
       harness.driver.failAggregateWith(LOST);
 
-      await expect(execute(harness, [copy, deletion])).rejects.toBe(LOST);
+      const result = await execute(harness, [copy, deletion]);
+
+      const ended = copyEnded('$merge', 'an update of collection members').replace(
+        'To compare the documents, to end',
+        'To end',
+      );
+      expect(failureFields(result.assertNotOk())).toEqual({
+        code: 'MIGRATION.EXECUTION_FAILED',
+        message: `Operation ${copy.id} failed: connection 3 to 127.0.0.1:27017 closed`,
+        why: `Operation ${copy.id} copies documents into collection members with an aggregate that ends in $merge, and the error does not show whether it finished. Before you run the command again, ${ended} Then run the command again: the copy matches documents by _id, so it adds none a second time. The operations that ran before the failure stay applied.`,
+        meta: { operationId: copy.id, databaseUnchanged: false },
+      });
     },
   );
+
+  it('passes on the error with which the server refuses such a move, since that copy has ended', async () => {
+    const copy = dataTransform('move Member to members', {
+      run: () => rawAggregate('events', [{ $match: FILTER }, { $merge: { into: 'members' } }]),
+    });
+    const harness = makeHarness();
+    const refused = new MongoServerError({ message: 'operation was interrupted', code: 11601 });
+    harness.driver.failAggregateWith(refused);
+
+    await expect(execute(harness, [copy, deletion])).rejects.toBe(refused);
+  });
 
   it('treats a write-concern error on the copy as a copy that may have finished', async () => {
     const harness = makeHarness();

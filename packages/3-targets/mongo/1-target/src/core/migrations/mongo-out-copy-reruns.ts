@@ -195,10 +195,11 @@ function copyEndedText(
   into: string,
   databases: readonly string[],
   stage: '$out' | '$merge' = '$out',
+  compares = true,
 ): string {
   const shownAs =
     stage === '$merge' ? `an update of collection ${into}` : 'a write to a temporary collection';
-  return `check that it is no longer running: MongoDB can keep running an aggregate that ends in ${stage} after the connection that sent it drops. Stop the application's writes until the command has succeeded. In mongosh, connected to the primary, run ${runningCopyQuery(databases)}. It lists the copy while it runs, at times as ${shownAs}. When it lists nothing, run it again after a few seconds: if it still lists nothing, the copy has most likely ended. To compare the documents, to end the copy instead of waiting, or if the server refuses the query, follow "Checking that a MongoDB copy has ended" in the error reference for MIGRATION.PRECHECK_FAILED.`;
+  return `check that it is no longer running: MongoDB can keep running an aggregate that ends in ${stage} after the connection that sent it drops. Stop the application's writes until the command has succeeded. In mongosh, connected to the primary, run ${runningCopyQuery(databases)}. It lists the copy while it runs, at times as ${shownAs}. When it lists nothing, run it again after a few seconds: if it still lists nothing, the copy has most likely ended. ${compares ? 'To compare the documents, to end' : 'To end'} the copy instead of waiting, or if the server refuses the query, follow "Checking that a MongoDB copy has ended" in the error reference for MIGRATION.EXECUTION_FAILED.`;
 }
 
 /** Why an empty list does not allow the source to be emptied, for a text that does not say it otherwise. */
@@ -276,6 +277,15 @@ export function unrecognisedCopyText(
     ? "unless the operation's check shows it already ran, the run copies the documents again"
     : 'the run would copy the documents again';
   return `Operation ${id} writes into collection ${into} with an aggregate that ends in ${stage}, and the error does not show whether it finished. Before you do anything else, ${copyEndedText(into, databases, stage)} Then compare the documents of collection ${into}, not their number, with those of the collections the operation reads, and settle which each should keep. ${neverEmptyText(`the comparison shows that collection ${into} holds every document it should`)} Do not run the command again until you have settled that: ${rerun}.`;
+}
+
+/**
+ * The advice for the move the planner prints into a collection that is not time-series, when the
+ * server never answered: its `$merge` matches by `_id`, so a run after the first copy has ended is
+ * safe, but a first copy that ends later can undo what was written since.
+ */
+export function interruptedMergeMoveText(id: string, into: string, databaseName: string): string {
+  return `Operation ${id} copies documents into collection ${into} with an aggregate that ends in $merge, and the error does not show whether it finished. Before you run the command again, ${copyEndedText(into, [databaseName], '$merge', false)} Then run the command again: the copy matches documents by _id, so it adds none a second time.`;
 }
 
 /**

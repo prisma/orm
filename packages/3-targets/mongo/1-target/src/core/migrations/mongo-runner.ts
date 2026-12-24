@@ -113,6 +113,7 @@ import {
 } from './mongo-apply-progress';
 import { deserializeMongoOps } from './mongo-ops-serializer';
 import {
+  interruptedMergeMoveText,
   outCopyRerunText,
   type UnionCopy,
   unionCopyOf,
@@ -340,48 +341,61 @@ function prismaContractSpaceThrownFailure(
   );
 }
 
-/**
- * The failure for an error thrown while a data transform that copies with `$out` or `$merge` ran,
- * when the runner does not recognise the copy: it may have finished, and a re-run copies again
- * unless `skips` and the operation's check shows it ran.
- */
+/** The failure for an error thrown while a data transform that copies with `$out` or `$merge` ran. */
 function thrownCopyFailure(
   operation: AnyMongoMigrationOperation,
   error: unknown,
-  copy: CopyTarget,
-  skips: boolean,
-  databaseName: string,
+  why: string,
 ): MongoMigrationRunnerFailure {
   const reason = error instanceof Error ? error.message : String(error);
-  const name =
-    copy.database === undefined ? copy.collection : `${copy.database}.${copy.collection}`;
   return migrationRunnerFailure(
     'MIGRATION.EXECUTION_FAILED',
     `Operation ${operation.id} failed: ${reason}`,
-    {
-      why: unrecognisedCopyText(
-        operation.id,
-        { ...copy, name },
-        skips && hasCheck(operation),
-        databaseName,
-      ),
-      meta: { operationId: operation.id },
-      cause: error,
-    },
+    { why, meta: { operationId: operation.id }, cause: error },
   );
 }
 
 /**
- * Where a data transform's aggregate copies to with `$out` or `$merge`, if it does. `undefined`
- * for the move the planner prints into a collection that is not time-series, which a re-run can
- * repeat safely: its `$merge` matches each document by `_id`.
+ * What to do before a re-run when `error` was thrown while `operation` ran and it copies with
+ * `$out` or `$merge`. The move the planner prints into a collection that is not time-series can run
+ * again once the first copy has ended, which it has when the server answered with the error.
  */
-function copyTargetOfTransform(operation: AnyMongoMigrationOperation): CopyTarget | undefined {
+function thrownCopyText(
+  operation: AnyMongoMigrationOperation,
+  error: unknown,
+  skips: boolean,
+  databaseName: string,
+): string | undefined {
+  const copy = copyTargetOfTransform(operation);
+  if (copy === undefined) return undefined;
+  const { stage, collection, database, plannerMove } = copy;
+  if (plannerMove) {
+    return refusedByServer(error)
+      ? undefined
+      : interruptedMergeMoveText(operation.id, collection, databaseName);
+  }
+  return unrecognisedCopyText(
+    operation.id,
+    { stage, database, name: database === undefined ? collection : `${database}.${collection}` },
+    skips && hasCheck(operation),
+    databaseName,
+  );
+}
+
+/**
+ * Where a data transform's aggregate copies to with `$out` or `$merge`, if it does, and whether it
+ * is the move the planner prints into a collection that is not time-series, whose `$merge` matches
+ * each document by `_id`.
+ */
+function copyTargetOfTransform(
+  operation: AnyMongoMigrationOperation,
+): (CopyTarget & { readonly plannerMove: boolean }) | undefined {
   if (!isMongoDmlOperation(operation) || operation.operationClass !== 'data') return undefined;
-  if (isPlannerMergeMove(operation.run)) return undefined;
   for (const plan of operation.run) {
     const target = copyTargetOf(plan);
-    if (target !== undefined) return target;
+    if (target !== undefined) {
+      return { ...target, plannerMove: isPlannerMergeMove(operation.run) };
+    }
   }
   return undefined;
 }
@@ -2245,18 +2259,17 @@ export class MongoMigrationRunner {
           (await this.releaseCandidateCollectionExists()) === false;
         result = notOk(prismaContractSpaceThrownFailure(stopped, error, removedDuringRun));
       } else if (text === undefined) {
-        const copy =
-          inFlight && !isStructuredError(error) ? copyTargetOfTransform(stopped) : undefined;
-        if (copy === undefined) throw error;
-        result = notOk(
-          thrownCopyFailure(
-            stopped,
-            error,
-            copy,
-            runSkips(options.executionChecks),
-            this.deps.databaseName,
-          ),
-        );
+        const why =
+          inFlight && !isStructuredError(error)
+            ? thrownCopyText(
+                stopped,
+                error,
+                runSkips(options.executionChecks),
+                this.deps.databaseName,
+              )
+            : undefined;
+        if (why === undefined) throw error;
+        result = notOk(thrownCopyFailure(stopped, error, why));
       } else if (isStructuredError(error)) {
         throw withStructuredAdvice(error, text);
       } else {
