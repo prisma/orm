@@ -40,7 +40,7 @@ export interface ContractSignatureOutsideGraph {
   readonly invocation: CliInvocation;
   /** The database's change policy in force, which decides the recoveries the advice may give, with `declaredChange`; undefined when the policies cannot be read, and the advice then recommends no command that changes the database. */
   readonly change: readonly ChangeStrategy[] | undefined;
-  /** The change policy somebody declared for the database: the one it records, else the one the command's ref declares. Undefined when neither does, and the ledger then decides whether the advice offers `db update`. */
+  /** The change policy somebody declared for the database: the one it records when that names one way, else the one the command's ref declares. Undefined when neither does, and the ledger then decides whether the advice offers `db update`. */
   readonly declaredChange: readonly ChangeStrategy[] | undefined;
   /** The ref the command was given as the application space's target, which the advice names in place of its hash. */
   readonly targetRefName: string | undefined;
@@ -315,28 +315,33 @@ function missingMigrationsAdvice(
   };
 }
 
+const UNLESS_DISPOSABLE_HISTORY =
+  'Unless its history does not need to be kept, as for a preview database, author';
+
 /**
- * Why the advice moves the database only by migrations, or undefined when it offers `db update`: by
+ * How the advice to author migrations begins, or undefined when it offers `db update` instead: by
  * the policy declared for the database, or, when there is none, by what changed it last. A ledger row
  * without a migration name is a `db update` or `db init`.
  */
-function whyOnlyMigrations(
+function authorMigrationsLead(
   { declaredChange, ledger, targetRefName }: ContractSignatureOutsideGraph,
   change: readonly ChangeStrategy[],
 ): string | undefined {
   if (!change.includes('reconcile')) {
-    return "This database's change policy permits only migrations.";
+    return "This database's change policy permits only migrations. Author";
   }
   if (declaredChange !== undefined) {
     return declaredChange.includes('reconcile')
       ? undefined
-      : `${targetRefName ?? 'The ref'} declares that its database changes only through migrations.`;
+      : `${targetRefName ?? 'The ref'} declares that its database changes only through migrations. Author`;
   }
   const last = ledger?.at(-1);
   if (last === undefined) {
-    return 'Nothing this database records shows how it is changed, so change it with migrations.';
+    return `Nothing this database records shows how it is changed. ${UNLESS_DISPOSABLE_HISTORY}`;
   }
-  return last.migrationName === '' ? undefined : 'This database has been changed by migrations.';
+  return last.migrationName === ''
+    ? undefined
+    : `This database has been changed by migrations. ${UNLESS_DISPOSABLE_HISTORY}`;
 }
 
 /** How a database gets back onto the graph without the missing migrations, if any, by its change policy or, when none is declared, by how it has been changed. */
@@ -367,11 +372,11 @@ function applicationAdvice(
       text: `The database is already at the target, but no migration ends there. Author a migration from ${from} to ${found.targetHash}, commit it, and deploy again.`,
     };
   }
-  const onlyMigrations = whyOnlyMigrations(found, found.change);
-  if (onlyMigrations !== undefined) {
+  const lead = authorMigrationsLead(found, found.change);
+  if (lead !== undefined) {
     return {
       kind: 'author',
-      text: `${onlyMigrations} Author migrations that bring it back onto the graph: one from ${from} to its current contract, then one from there to ${found.targetHash}. Commit them and deploy again.`,
+      text: `${lead} migrations that bring it back onto the graph: one from ${from} to its current contract, then one from there to ${found.targetHash}. Commit them and deploy again.`,
     };
   }
   const toTarget = reconcileArgs(found, owner);

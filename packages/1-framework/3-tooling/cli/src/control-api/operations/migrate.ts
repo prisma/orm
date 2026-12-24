@@ -1030,7 +1030,7 @@ export async function planEverySpace(
     readonly readLedger: (spaceId: string) => Promise<readonly LedgerEntryRecord[]>;
     /** The database's change policy in force, which decides the recoveries a mismatch gives. */
     readonly change: readonly ChangeStrategy[];
-    /** The change policy the database records, else the one the target ref declares. */
+    /** The change policy somebody declared, as `declaredChangeOf` finds it. */
     readonly declaredChange: readonly ChangeStrategy[] | undefined;
   },
 ): Promise<Result<ReadonlyMap<string, PlannedSpaceOutcome>, CliStructuredError>> {

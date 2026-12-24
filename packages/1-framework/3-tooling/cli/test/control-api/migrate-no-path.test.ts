@@ -95,6 +95,7 @@ function applied(migrationName: string, from: string | null, to: string): Ledger
 function fakeFamily(args: {
   readonly signatures: ReadonlyMap<string, ContractSignatureRecord>;
   readonly ledger: readonly LedgerEntryRecord[];
+  readonly policies: unknown;
 }): ControlFamilyInstance<'sql', unknown> {
   const used: Pick<
     ControlFamilyInstance<'sql', unknown>,
@@ -104,7 +105,7 @@ function fakeFamily(args: {
     deserializeContract: (json) =>
       blindCast<Contract, 'the snapshots in this test are written from Contract values'>(json),
     readAllSignatures: async () => args.signatures,
-    readDatabaseConfig: async () => databaseConfig(),
+    readDatabaseConfig: async () => databaseConfig(args.policies),
     readLedger: async ({ space }) => args.ledger.filter((entry) => entry.space === space),
   };
   return blindCast<
@@ -123,6 +124,7 @@ function migrate(args: {
   readonly ledger?: readonly LedgerEntryRecord[];
   readonly refHash?: string;
   readonly ref?: NamedRef;
+  readonly policies?: unknown;
 }) {
   return executeMigrate({
     driver: blindCast<
@@ -130,7 +132,11 @@ function migrate(args: {
       'no path is found, so nothing reaches the driver'
     >({ familyId: 'sql', targetId: 'postgres', close: async () => {} }),
     invocation: invocationIn(args.projectDir),
-    familyInstance: fakeFamily({ signatures: args.signatures, ledger: args.ledger ?? [] }),
+    familyInstance: fakeFamily({
+      signatures: args.signatures,
+      ledger: args.ledger ?? [],
+      policies: args.policies,
+    }),
     contract: APP_CONTRACT,
     migrations: blindCast<
       TargetMigrationsCapability<'sql', 'postgres', ControlFamilyInstance<'sql', unknown>>,
@@ -182,7 +188,7 @@ describe('executeMigrate with no path to the target', () => {
         {
           kind: 'user-choice',
           label: expect.stringContaining(
-            'this database has been changed by migrations. Author migrations',
+            'this database has been changed by migrations. Unless its history does not need to be kept, as for a preview database, author migrations',
           ),
         },
       ],
@@ -225,7 +231,7 @@ describe('executeMigrate with no path to the target', () => {
         {
           kind: 'user-choice',
           label: expect.stringContaining(
-            'this database has been changed by migrations. Author migrations',
+            'this database has been changed by migrations. Unless its history does not need to be kept, as for a preview database, author migrations',
           ),
         },
       ],
@@ -237,6 +243,27 @@ describe('executeMigrate with no path to the target', () => {
         missingMigrations: ['20260101T0000_initial'],
       },
     });
+  });
+
+  it('offers no db update for a database changed by migrations that records both ways only as the default', async () => {
+    const projectDir = await projectWithOneAppEdge();
+
+    const result = await migrate({
+      projectDir,
+      signatures: new Map([['app', signatureAt(DELETED)]]),
+      ledger: [applied('20261013T0910_waiting_list', null, DELETED)],
+      policies: {
+        change: ['migrate', 'reconcile'],
+        dataProtection: {
+          dataLoss: 'data-loss-forbidden',
+          accessWidening: 'access-widening-with-consent',
+        },
+      },
+    });
+
+    const envelope = result.ok ? undefined : result.failure.toEnvelope();
+    expect(envelope?.code).toBe('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
+    expect(JSON.stringify(envelope)).not.toContain('db update');
   });
 
   it('offers db update for a database changed by migrations when the ref it goes to declares that way', async () => {

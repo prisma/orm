@@ -89,6 +89,45 @@ describe('db migrate --dry-run, a ref that declares policies', () => {
   });
 });
 
+describe('db migrate --dry-run on a database outside the graph', () => {
+  it('offers no db update when both ways are recorded, which may be the default, and a migration changed it last', async () => {
+    const cwd = await buildProject();
+    const elsewhere = 'e'.repeat(64);
+    mocks.readAllSignatures.mockResolvedValue(
+      new Map([['app', { storageHash: elsewhere, invariants: [], meta: {} }]]),
+    );
+    mocks.readLedger.mockResolvedValue([
+      {
+        space: 'app',
+        migrationName: '20261013T0910_waiting_list',
+        migrationHash: 'sha256:waiting_list',
+        from: null,
+        to: elsewhere,
+        appliedAt: new Date(0),
+        operationCount: 1,
+      },
+    ]);
+    mocks.readDatabaseConfig.mockResolvedValue({
+      policies: {
+        change: ['migrate', 'reconcile'],
+        dataProtection: {
+          dataLoss: 'data-loss-forbidden',
+          accessWidening: 'access-widening-with-consent',
+        },
+      },
+    });
+
+    const run = await harness(ormConfig(cwd)).run(['db', 'migrate', '--dry-run', '--json'], {
+      cwd,
+    });
+
+    expect(run.envelope).toMatchObject({
+      error: { code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH' },
+    });
+    expect(JSON.stringify(run.envelope)).not.toContain('db update');
+  });
+});
+
 describe('db migrate --dry-run with no path to the target', () => {
   it('advises applying with the flags of the run', async () => {
     const cwd = await buildProject();

@@ -1,6 +1,6 @@
 # ADR 307 — No recovery resets or drops a database
 
-**Status:** Accepted. Which of the two ways below applies to a database is its change policy, or, when nobody declared one, how it has been changed so far; the off-graph error advises only that way. When the database applied a migration this checkout lacks, the error first says how to get that migration back. See [ADR 320](ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md).
+**Status:** Accepted. Which of the two ways below applies to a database follows from the change policy declared for it, or, when nobody declared one, from how it has been changed so far; the off-graph error advises only that way. When the database applied a migration this checkout lacks, the error first says how to get that migration back. See [ADR 320](ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md).
 **Date:** 2026-10-23
 
 ## Decision
@@ -14,19 +14,19 @@ Otherwise the database can always be moved, in one of two ways:
 - **`db update`**, which plans the operations that make the live database satisfy a target contract, runs them, and signs the database. It is for a database whose migration history does not need to be kept: a local, development, staging or preview database, shared or not.
 - **Authored migrations**, for a database that changes only through migrations, such as production.
 
-The error for a database whose signature names a contract outside the migration graph follows that order. Here a staging database ran another branch's migration:
+The error for a database whose signature names a contract outside the migration graph follows that order. Here a production database, for which nobody declared a change policy, ran another branch's migration:
 
 ```text
 ✘ [MIGRATION.SIGNATURE_NOT_IN_GRAPH] The database has a migration that this checkout does not have
   why: The database applied 20261013T0910_waiting_list, which is not in this checkout. Its contract signature names 267755c4…, which no migration in migrations/app starts or ends at. The last contract it reached that is in the migration graph here is 9f1e02ab….
 → 20261013T0910_waiting_list is probably from another branch that was deployed and is not merged here. If git finds nothing, ask whoever deployed it. If it names your own branch, pull it, unless 20261013T0910_waiting_list was planned again or deleted there. Find the branch: git fetch --all && git log --all --source --oneline -- migrations/app/20261013T0910_waiting_list
-→ Merge that branch, or `main` once it is merged there, and keep both sides' changes in the contract source, so nothing 20261013T0910_waiting_list added is lost. Then run `prisma contract emit` and plan your change again with `prisma migration plan --from 20261013T0910_waiting_list --name <name>`, or from the last migration after 20261013T0910_waiting_list if the merge brought any. Copy your own data changes into its migration.ts, run that with `node <migration directory>/migration.ts`, point the ref at the new migration with `prisma migration ref set staging <new migration>`, and deploy again.
-→ Only if 20261013T0910_waiting_list was planned again under another name, or deleted on purpose: this database has been changed by migrations. Author migrations that bring it back onto the graph: one from 9f1e02ab… to its current contract, then one from there to 4b1c…e09a. Commit them and deploy again.
+→ Merge that branch, or `main` once it is merged there, and keep both sides' changes in the contract source, so nothing 20261013T0910_waiting_list added is lost. Then run `prisma contract emit` and plan your change again with `prisma migration plan --from 20261013T0910_waiting_list --name <name>`, or from the last migration after 20261013T0910_waiting_list if the merge brought any. Copy your own data changes into its migration.ts, run that with `node <migration directory>/migration.ts`, point the ref at the new migration with `prisma migration ref set production <new migration>`, and deploy again.
+→ Only if 20261013T0910_waiting_list was planned again under another name, or deleted on purpose: this database has been changed by migrations. Unless its history does not need to be kept, as for a preview database, author migrations that bring it back onto the graph: one from 9f1e02ab… to its current contract, then one from there to 4b1c…e09a. Commit them and deploy again.
 ```
 
 The two ways to move the database come last because both take it to a contract without the other branch's work: `db update` drops that work, and so would a migration authored to the target. They are for a migration that no branch has any more, because it was planned again under another name or deleted on purpose.
 
-The last action here is to author migrations, because nobody declared a change policy for this database and a migration changed it last. It is a preview of `db update` instead when the policy the database records, or else the ref declares, permits `db update`, or when nobody declared one and `db update` changed the database last. That is advice, not a refusal: a database with no recorded policy still permits `db update` ([ADR 320](ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)).
+The last action here is to author migrations, because nobody declared a change policy for this database and a migration changed it last. It is a preview of `db update` instead when `db update` is what was declared for the database, or when nothing was declared and `db update` changed it last. This is advice, not a refusal: such a database still permits `db update`, and somebody who knows that its history does not need to be kept can use it ([ADR 320](ADR%20320%20-%20Databases%20record%20a%20change%20policy%20and%20a%20data%20protection%20policy.md)).
 
 ## Why
 

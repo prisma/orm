@@ -129,7 +129,7 @@ async function incidentDatabase(ctx: JourneyContext): Promise<Incident> {
 }
 
 const AUTHOR_MIGRATIONS = (migration: string, from: string, target: string) =>
-  `Only if ${migration} was planned again under another name, or deleted on purpose: this database has been changed by migrations. Author migrations that bring it back onto the graph: one from ${from} to its current contract, then one from there to ${target}. Commit them and deploy again.`;
+  `Only if ${migration} was planned again under another name, or deleted on purpose: this database has been changed by migrations. Unless its history does not need to be kept, as for a preview database, author migrations that bring it back onto the graph: one from ${from} to its current contract, then one from there to ${target}. Commit them and deploy again.`;
 
 const NOT_ON_A_BRANCH = (migration: string) =>
   `Only if ${migration} was planned again under another name, or deleted on purpose: db update moves the database to the target, and drops everything the target contract does not have, with its rows. Preview the changes`;
@@ -182,7 +182,9 @@ withTempDir(({ createTempDir }) => {
               missingMigrations: [missing],
             });
             expect(err.meta?.lastGraphHash).toBeUndefined();
-            expect(remediation(err)).toMatch(/has been changed by migrations\. Author migrations/);
+            expect(remediation(err)).toMatch(
+              /has been changed by migrations\. Unless .* author migrations/,
+            );
             expect(remediation(err)).not.toMatch(/db update|ref set db/);
           });
         });

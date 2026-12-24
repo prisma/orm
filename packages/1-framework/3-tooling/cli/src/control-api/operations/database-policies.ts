@@ -52,14 +52,19 @@ export function databasePoliciesInForce(
   return inForce.value;
 }
 
-/** The change policy somebody declared for a database: the one it records, else the one `ref` declares, or undefined when neither does and the default is in force. */
+/**
+ * The change policy somebody declared for a database: the one it records when that names one way,
+ * else the one `ref` declares, or undefined when neither does. A record that names both ways may be
+ * only the default: recording any setting of a ref's policies fills in the others.
+ */
 export function declaredChangeOf(
   config: DatabaseConfigRecord,
   ref: Pick<NamedRef, 'policies'> | undefined,
 ): readonly ChangeStrategy[] | undefined {
   const recorded =
     config.policies === undefined ? undefined : parseDeclaredDatabasePolicies(config.policies);
-  return (recorded?.ok ? recorded.value.change : undefined) ?? ref?.policies?.change;
+  const change = recorded?.ok ? recorded.value.change : undefined;
+  return change !== undefined && new Set(change).size === 1 ? change : ref?.policies?.change;
 }
 
 /** The policies a run records: the ref's declarations laid over those in force, and what changed. */

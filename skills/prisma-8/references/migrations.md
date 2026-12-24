@@ -578,7 +578,7 @@ Every database records two policies, and every command that changes a database o
 | `migrate` | Walk the migration graph, running recorded migrations | `db migrate`, a Composer deploy |
 | `reconcile` | Plan and apply the difference to a contract, then sign | `db init`, `db update`, `db sign` |
 
-A database that records nothing permits both. Production records `["migrate"]`, so `db init`, `db update` and `db sign` refuse it with `MIGRATION.CHANGE_POLICY_FORBIDS`, in a dry run too. The off-graph error (`MIGRATION.SIGNATURE_NOT_IN_GRAPH`) advises only one of `db update` and authored migrations: by the recorded policy, else the ref's, else by what changed the database last.
+A database that records nothing permits both. Production records `["migrate"]`, so `db init`, `db update` and `db sign` refuse it with `MIGRATION.CHANGE_POLICY_FORBIDS`, in a dry run too. The off-graph error (`MIGRATION.SIGNATURE_NOT_IN_GRAPH`) advises only one of `db update` and authored migrations: by the recorded policy when it names one way, else the ref's, else by what changed the database last.
 
 **Data protection policy.** `dataLoss` and `accessWidening`, each `data-loss-forbidden` / `data-loss-with-consent` / `data-loss-permitted` (and the `access-widening-` forms). `with-consent` is the default and is today's behaviour: `db update` asks, and a migration carries the consent given when it was planned. Every command that changes a database except `db init` enforces them before it runs anything:
 
@@ -672,7 +672,7 @@ When the error names an extension's contract space (`meta.spaceId` is not `app`)
 
 **The usual cause.** The database applied a migration this checkout does not have. Most often another branch was deployed and is not merged here; the migration may also have been planned again (a branch deployed, then rebased) or deleted. The error's `why` names the applied migrations that are not in this checkout (`meta.missingMigrations`) and the last contract in the graph the database applied (`meta.lastGraphHash`).
 
-**Never reset or drop the database.** It can always be moved. When `meta.missingMigrations` names a migration, start with the next subsection. Of the two after it, the error advises one: `db update` when the change policy the database records, else the one its ref declares, includes `reconcile`, otherwise the migration route. When neither declares one, it goes by what changed the database last: `db update` after a `db update` or `db init`, otherwise migrations. If you know the database changes only through migrations, take the migration route and declare that in its ref.
+**Never reset or drop the database.** It can always be moved. When `meta.missingMigrations` names a migration, start with the next subsection. Of the two after it, the error advises one: by the change policy the database records when that names one way, else by the one its ref declares, else by what changed the database last: `db update` after a `db update` or `db init`, otherwise migrations. You may know better: if the database changes only through migrations, take the migration route and declare that in its ref; if the user says its history does not need to be kept, take the `db update` route. When you don't know, ask.
 
 ### When the migration is on another branch
 

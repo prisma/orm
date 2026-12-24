@@ -338,7 +338,7 @@ describe('migration status on a signature outside the migration graph', () => {
           {
             kind: 'user-choice',
             label: expect.stringMatching(
-              /^Nothing this database records shows how it is changed, so change it with migrations\. Author migrations/,
+              /^Nothing this database records shows how it is changed\. Unless its history does not need to be kept, as for a preview database, author migrations/,
             ),
           },
         ],
@@ -346,8 +346,8 @@ describe('migration status on a signature outside the migration graph', () => {
     ]);
   });
 
-  it('advises previewing and running db update when the recorded change policy permits reconciling, as db migrate does', async () => {
-    const run = await offGraphStatus({ change: ['migrate', 'reconcile'] });
+  it('advises previewing and running db update when the recorded change policy permits only that, as db migrate does', async () => {
+    const run = await offGraphStatus({ change: ['reconcile'] });
 
     expect(run.presented?.diagnostics).toMatchObject([
       {

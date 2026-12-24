@@ -6,7 +6,10 @@ import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { MigrationGraph } from '@internal/migration-tools/graph';
 import type { NamedRef } from '@internal/migration-tools/refs';
 import { describe, expect, it } from 'vitest';
-import { checkRunPolicies } from '../../src/control-api/operations/database-policies';
+import {
+  checkRunPolicies,
+  declaredChangeOf,
+} from '../../src/control-api/operations/database-policies';
 import { buildGraph, entry } from '../utils/graph-helpers';
 
 const ORIGIN = 'a'.repeat(64);
@@ -54,6 +57,53 @@ function check(args: {
 function recoveryOf(result: ReturnType<typeof check>): string | undefined {
   return result.ok ? undefined : result.failure.toEnvelope().fix;
 }
+
+describe('declaredChangeOf', () => {
+  const recorded = (change: readonly string[]) => ({
+    policies: {
+      change,
+      dataProtection: {
+        dataLoss: 'data-loss-forbidden',
+        accessWidening: 'access-widening-with-consent',
+      },
+    },
+  });
+  const nothing = { policies: undefined };
+  const both = ['migrate', 'reconcile'] as const;
+
+  it.each([
+    { case: 'nothing is declared', config: nothing, ref: undefined, declared: undefined },
+    {
+      case: 'both ways are recorded, which may be the default',
+      config: recorded(both),
+      ref: undefined,
+      declared: undefined,
+    },
+    {
+      case: 'the recorded way comes before the ref',
+      config: recorded(['reconcile']),
+      ref: ['migrate'] as const,
+      declared: ['reconcile'],
+    },
+    {
+      case: 'the ref comes before a record of both ways',
+      config: recorded(both),
+      ref: ['migrate'] as const,
+      declared: ['migrate'],
+    },
+    { case: 'the ref declares both ways', config: nothing, ref: both, declared: both },
+  ])('gives $declared when $case', ({ config, ref, declared }) => {
+    expect(
+      declaredChangeOf(config, ref === undefined ? undefined : { policies: { change: ref } }),
+    ).toEqual(declared);
+  });
+
+  it('gives nothing for a ref that declares only a data protection policy', () => {
+    const ref = { policies: { dataProtection: { dataLoss: 'data-loss-forbidden' } } } as const;
+
+    expect(declaredChangeOf(recorded(both), ref)).toBeUndefined();
+  });
+});
 
 describe('checkRunPolicies', () => {
   it.each(['db update', 'db sign'] as const)(

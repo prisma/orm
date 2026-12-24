@@ -665,15 +665,16 @@ describe('errorSignatureOutsideGraph on a database with no recorded change polic
   ];
   const author = (reason: string, from = HASH_A) => ({
     kind: 'user-choice',
-    label: `${reason} Author migrations that bring it back onto the graph: one from ${from} to its current contract, then one from there to ${HASH_B}. Commit them and deploy again.`,
+    label: `${reason} migrations that bring it back onto the graph: one from ${from} to its current contract, then one from there to ${HASH_B}. Commit them and deploy again.`,
   });
   const DB_UPDATE = [
     { kind: 'run-command', label: PREVIEW, command: DRY_RUN },
     { kind: 'run-command', label: RECONCILE_LABEL, command: RECONCILE },
   ];
-  const BY_MIGRATIONS = 'This database has been changed by migrations.';
+  const BY_MIGRATIONS =
+    'This database has been changed by migrations. Unless its history does not need to be kept, as for a preview database, author';
   const NOTHING_SHOWS =
-    'Nothing this database records shows how it is changed, so change it with migrations.';
+    'Nothing this database records shows how it is changed. Unless its history does not need to be kept, as for a preview database, author';
   const undeclared = (
     ledger: readonly LedgerEntryRecord[] | undefined,
     overrides: Partial<ContractSignatureOutsideGraph> = {},
@@ -715,7 +716,7 @@ describe('errorSignatureOutsideGraph on a database with no recorded change polic
     expect(envelope.nextActions).toHaveLength(3);
     expect(envelope.nextActions?.[2]).toEqual(
       author(
-        'Only if 20261013T0910_waiting_list was planned again under another name, or deleted on purpose: this database has been changed by migrations.',
+        'Only if 20261013T0910_waiting_list was planned again under another name, or deleted on purpose: this database has been changed by migrations. Unless its history does not need to be kept, as for a preview database, author',
       ),
     );
     expect(JSON.stringify(envelope)).not.toContain('db update');
@@ -734,7 +735,7 @@ describe('errorSignatureOutsideGraph on a database with no recorded change polic
     });
 
     expect(envelope.nextActions).toEqual([
-      author('production declares that its database changes only through migrations.'),
+      author('production declares that its database changes only through migrations. Author'),
     ]);
   });
 });
