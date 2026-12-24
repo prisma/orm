@@ -15,6 +15,7 @@ import {
   cliCommand,
   printedPath,
   refSetToNewMigration,
+  writtenMigrationRunCommand,
 } from './printed-command';
 
 /** Who ships a space's migrations: the project, or an extension package. */
@@ -227,14 +228,21 @@ function mergeTheBranch(
   const planAgain = endsAtNewest
     ? `with \`${plan}\`, or from the last migration after ${newest} if the merge brought any`
     : 'on top of it';
-  const copy = 'Copy your own data changes into the new migration';
+  const copy = `Copy your own data changes into its migration.ts, run that with \`${writtenMigrationRunCommand(invocation)}\``;
   const deploy =
     targetRefName === undefined || targetRefName === DATABASE_REF
-      ? `${copy} and deploy again.`
+      ? `${copy}, and deploy again.`
       : `${copy}, point the ref at it with \`${refSetToNewMigration(invocation, targetRefName)}\`, and deploy again.`;
+  const merge = `Merge that branch, or \`main\` once it is merged there, and keep both sides' changes in the contract source, so nothing ${names.length === 1 ? newest : 'the missing migrations'} added is lost.`;
+  if (found.change?.includes('migrate') === false) {
+    const preview = cliCommand(invocation, 'db update', ['--dry-run']);
+    return chooseAction(
+      `${merge} Then ${emit} and preview \`${preview}\`, since this database's change policy permits only db update. Run it without --dry-run only if the preview drops nothing you or another branch needs.`,
+    );
+  }
   return chooseAction(
     [
-      `Merge that branch, or \`main\` once it is merged there, and keep both sides' changes in the contract source, so nothing ${names.length === 1 ? newest : 'the missing migrations'} added is lost.`,
+      merge,
       atTarget
         ? `Then ${emit} and deploy again.`
         : `Then ${emit} and plan your change again ${planAgain}. ${deploy}`,

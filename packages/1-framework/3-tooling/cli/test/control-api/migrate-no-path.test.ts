@@ -703,7 +703,12 @@ describe('executeMigrate with no path to the target', () => {
         },
         {
           kind: 'run-command',
-          label: 'Copy your own data changes into the new migration, then point the ref at it',
+          label: 'Copy your own data changes into its migration.ts, then run that file',
+          command: 'node <migration directory>/migration.ts',
+        },
+        {
+          kind: 'run-command',
+          label: 'Point the ref at the new migration',
           command: '{bin} migration ref set production <new migration>',
         },
         {
@@ -729,6 +734,7 @@ describe('executeMigrate with no path to the target', () => {
         envelope.nextActions?.map((action) => ('command' in action ? action.command : '')),
       ).toEqual([
         `{bin} migration plan --from ${WAITING_LIST} --name <name>`,
+        'node <migration directory>/migration.ts',
         '{bin} db migrate --db <url>',
         `{bin} migration plan --from ${WAITING_LIST} --to ${OWN}`,
       ]);
@@ -741,6 +747,7 @@ describe('executeMigrate with no path to the target', () => {
         envelope.nextActions?.map((action) => ('command' in action ? action.command : '')),
       ).toEqual([
         `{bin} migration plan --from ${WAITING_LIST} --name <name>`,
+        'node <migration directory>/migration.ts',
         '{bin} db migrate --db <url>',
       ]);
     });
@@ -760,7 +767,7 @@ describe('executeMigrate with no path to the target', () => {
     it('applies to the ref when the run did not say with which flags', () => {
       const envelope = envelopeOf({ kind: 'ref', ref: production });
 
-      expect(envelope.nextActions?.[2]).toMatchObject({
+      expect(envelope.nextActions?.[3]).toMatchObject({
         command: '{bin} db migrate --to production --db <url>',
       });
     });
@@ -768,9 +775,9 @@ describe('executeMigrate with no path to the target', () => {
     it('does not say to point the db ref, which records where the database is, at the new migration', () => {
       const envelope = envelopeOf({ kind: 'ref', ref: { ...production, name: 'db' } });
 
-      expect(envelope.nextActions?.[1]).toEqual({
+      expect(envelope.nextActions?.[2]).toEqual({
         kind: 'run-command',
-        label: 'Copy your own data changes into the new migration, then apply it',
+        label: 'Apply it',
         command: '{bin} db migrate --db <url>',
       });
       expect(JSON.stringify(envelope)).not.toContain('ref set');

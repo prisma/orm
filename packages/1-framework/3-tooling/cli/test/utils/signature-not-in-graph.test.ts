@@ -336,7 +336,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
   const mergeKeeping = (added: string) =>
     `Merge that branch, or \`main\` once it is merged there, and keep both sides' changes in the contract source, so nothing ${added} added is lost.`;
   const MERGE = mergeKeeping(MISSING);
-  const PLAN_AGAIN = `${MERGE} Then run \`{bin} contract emit\` and plan your change again with \`{bin} migration plan --from ${MISSING} --name <name>\`, or from the last migration after ${MISSING} if the merge brought any. Copy your own data changes into the new migration and deploy again.`;
+  const PLAN_AGAIN = `${MERGE} Then run \`{bin} contract emit\` and plan your change again with \`{bin} migration plan --from ${MISSING} --name <name>\`, or from the last migration after ${MISSING} if the merge brought any. Copy your own data changes into its migration.ts, run that with \`node <migration directory>/migration.ts\`, and deploy again.`;
   const MOVED_SINCE =
     'The database was moved again after that migration, so the deploy may still refuse it. The error then says what is left to do.';
   const NOT_ON_A_BRANCH = `Only if ${MISSING} was planned again under another name, or deleted on purpose`;
@@ -410,7 +410,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     expect(envelope.nextActions).toEqual([
       FIND,
       choice(
-        `${MERGE} Then run \`{bin} contract emit\` and plan your change again with \`{bin} migration plan --from ${MISSING} --name <name>\`, or from the last migration after ${MISSING} if the merge brought any. Copy your own data changes into the new migration, point the ref at it with \`{bin} migration ref set production <new migration>\`, and deploy again.`,
+        `${MERGE} Then run \`{bin} contract emit\` and plan your change again with \`{bin} migration plan --from ${MISSING} --name <name>\`, or from the last migration after ${MISSING} if the merge brought any. Copy your own data changes into its migration.ts, run that with \`node <migration directory>/migration.ts\`, point the ref at it with \`{bin} migration ref set production <new migration>\`, and deploy again.`,
       ),
       { ...PREVIEW_DROP, command: '{bin} db update --to production --dry-run --db <url>' },
     ]);
@@ -457,7 +457,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     expect(envelope.nextActions?.slice(0, 2)).toEqual([
       FIND,
       choice(
-        `${MERGE} Then run \`{bin} contract emit\` and plan your change again on top of it. Copy your own data changes into the new migration, point the ref at it with \`{bin} migration ref set production <new migration>\`, and deploy again. ${MOVED_SINCE}`,
+        `${MERGE} Then run \`{bin} contract emit\` and plan your change again on top of it. Copy your own data changes into its migration.ts, run that with \`node <migration directory>/migration.ts\`, point the ref at it with \`{bin} migration ref set production <new migration>\`, and deploy again. ${MOVED_SINCE}`,
       ),
     ]);
   });
@@ -528,6 +528,16 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
       choice(`${NOT_ON_A_BRANCH}: this ${migrationsOnlyPolicy(HASH_A).slice('This '.length)}`),
     ]);
     expect(JSON.stringify(envelope)).not.toContain('db update');
+  });
+
+  it('says to preview db update after the merge when the change policy permits only db update', () => {
+    const envelope = mismatch(ledger, { change: ['reconcile'], targetRefName: 'production' });
+
+    expect(envelope.nextActions?.[1]).toEqual(
+      choice(
+        `${MERGE} Then run \`{bin} contract emit\` and preview \`{bin} db update --dry-run --db <url>\`, since this database's change policy permits only db update. Run it without --dry-run only if the preview drops nothing you or another branch needs.`,
+      ),
+    );
   });
 
   it('gives the authored migrations last when db update cannot reach the target', () => {

@@ -68,6 +68,7 @@ import {
   refSetToNewMigration,
   selfEmitCommand,
   withoutStatements,
+  writtenMigrationRunCommand,
 } from './printed-command';
 
 export {
@@ -1541,16 +1542,15 @@ export function planAgainThenApply(
       `Put both sides' changes in the contract source, run \`${cliCommand(invocation, 'contract emit')}\`, and plan again from the database's contract${plans.toEmitted.startsAfterUnapplied === true ? '. If the plan finds no changes, the migration is already on disk, so use the newest one. Plan again' : ''}`,
       printedPlan(invocation, plans.toEmitted, ['--name', '<name>']),
     ),
+    runCommandAction(
+      'Copy your own data changes into its migration.ts, then run that file',
+      writtenMigrationRunCommand(invocation),
+    ),
     ...(ref === undefined
-      ? [
-          runCommandAction(
-            'Copy your own data changes into the new migration, then apply it',
-            dbMigrateToEmitted(invocation),
-          ),
-        ]
+      ? [runCommandAction('Apply it', dbMigrateToEmitted(invocation))]
       : [
           runCommandAction(
-            'Copy your own data changes into the new migration, then point the ref at it',
+            'Point the ref at the new migration',
             refSetToNewMigration(invocation, ref),
           ),
           runCommandAction(
