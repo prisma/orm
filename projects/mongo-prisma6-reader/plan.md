@@ -49,6 +49,7 @@ Every slice updates the documents its own change makes untrue: the package READM
 ### 5. `id-generators`
 
 - **Criteria:** spec 1, 2, 4, 5 and 6 for generated ids. This is the generator half of TML-4182, so the pull request must not close the ticket while the literal half is open.
+- **First,** the values of `$all` in a filter: they are not encoded, unlike those of `$eq` and `$in`. An upsert whose filter fixes the id with a one-value `$all` counts as giving the id, and MongoDB copies that value into the new document. With `uuid()` on the `Uuid` type it would store text instead of the binary value. Encode them as `$in` does, with a test that reads the stored id back (found by reading in slice 1's design review, not yet run).
 
 ### 6. `nested-indexes` and 7. `literal-defaults`
 
