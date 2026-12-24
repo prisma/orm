@@ -197,8 +197,20 @@ function refuseOperators(method: string, field: string, value: MongoValue): void
   }
 }
 
+/** A JavaScript `RegExp` or the `BSONRegExp` of the `bson` package, recognised by its tag because the driver loads its own copy of `bson`. A plain object with a `_bsontype` key is a document. */
+function isRegularExpression(value: unknown): boolean {
+  return (
+    value instanceof RegExp ||
+    (typeof value === 'object' &&
+      value !== null &&
+      !isPlainDocument(value) &&
+      '_bsontype' in value &&
+      value._bsontype === 'BSONRegExp')
+  );
+}
+
 function refusePattern(field: string, value: MongoValue): void {
-  if (plainValueOf(value) instanceof RegExp) {
+  if (isRegularExpression(plainValueOf(value))) {
     refuseOperand('pull', field, 'it cannot match a regular expression');
   }
 }

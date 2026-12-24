@@ -84,6 +84,7 @@ describe('simultaneous Mongo upserts', { timeout: timeouts.spinUpMongoMemoryServ
   it('middleware sees each refused insert as a statement of its own', async () => {
     const { outcomes } = await race(server.client, cases['_id'] ?? expect.unreachable());
     const refused = outcomes.filter((outcome) => outcome === 'failed').length;
+    // Of 800 such calls, 586 were refused when this was measured, so none of these 200 being refused means the race did not happen.
     expect(refused).toBeGreaterThan(0);
     expect(outcomes).toHaveLength(ROUNDS * SIMULTANEOUS + refused);
   });

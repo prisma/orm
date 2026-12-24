@@ -5,7 +5,22 @@ import {
   MongoOrExpr,
 } from '@internal/mongo-query-ast/execution';
 import { timeouts } from '@repo/test-utils';
-import { BSON, Decimal128, type Document, Double, Int32, Long, ObjectId } from 'mongodb';
+import {
+  Binary,
+  BSON,
+  BSONRegExp,
+  BSONSymbol,
+  Code,
+  Decimal128,
+  type Document,
+  Double,
+  Int32,
+  Long,
+  MaxKey,
+  MinKey,
+  ObjectId,
+  Timestamp,
+} from 'mongodb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createCollections, ormOver, startServer, type UpsertServer } from './setup';
 
@@ -474,6 +489,54 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
         orm.docs.where({ id }).upsert({ create: { ...create, id, key: id }, update }),
       ),
     ).toEqual(unchanged);
+  });
+
+  describe('pull from a list of BSON values', () => {
+    const kinds: Record<string, unknown> = {
+      text: 'apple',
+      Int32: new Int32(1),
+      Long: long(2n),
+      Double: new Double(1.5),
+      NaN: new Double(Number.NaN),
+      Decimal128: Decimal128.fromString('2.5'),
+      boolean: true,
+      Date: new Date(5),
+      ObjectId: new ObjectId(),
+      Binary: new Binary(Buffer.from('x')),
+      Uint8Array: new Uint8Array([121]),
+      Timestamp: new Timestamp({ t: 1, i: 1 }),
+      Code: new Code('f()'),
+      'Code with a scope': new Code('f()', { a: 1 }),
+      MinKey: new MinKey(),
+      MaxKey: new MaxKey(),
+      BSONSymbol: new BSONSymbol('pear'),
+      list: ['apple'],
+    };
+    const document = { anything: [...Object.values(kinds), 'other'] };
+    const upsertWith = (update: DocUpdate) => (orm: Orm, id: string) =>
+      orm.docs.where({ id }).upsert({ create: { ...create, id, key: id }, update });
+
+    it.each(Object.entries(kinds))(
+      'removes what updateFirst removes, for a %s',
+      async (_, value) => {
+        const update: DocUpdate = (u) => [u.anything.pull(value as never)];
+        const expected = await resultOf('plain', document, (orm, id) =>
+          orm.docs.where({ id }).updateFirst(update),
+        );
+        expect(expected.stored).not.toEqual(text(document));
+        expect(await resultOf('plain', document, upsertWith(update))).toEqual(expected);
+      },
+    );
+
+    it.each([
+      ['RegExp', /^a/],
+      ['BSONRegExp', new BSONRegExp('^a')],
+    ])('refuses a %s, which MongoDB reads as a pattern', async (_, pattern) => {
+      const { orm } = setup('plain');
+      await expect(
+        upsertWith((u) => [u.anything.pull(pattern as never)])(orm, uniqueId()),
+      ).rejects.toMatchObject({ code: 'ORM.OPERATION_UNSUPPORTED' });
+    });
   });
 
   it('says what went out of range', async () => {
