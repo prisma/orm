@@ -129,9 +129,9 @@ describe('the fix a refused callback names', () => {
   );
 
   it('keeps the insert of an upsert()', async () => {
-    expect(await fixOf('upsert', (u) => [u.tags.push('a'), u.tags.push('b')])).toBe(
-      'Keep one operation on tags in the upsert and add the other items in a second update, which is a separate write, or set the whole list.',
-    );
+    const fix = await fixOf('upsert', (u) => [u.tags.push('a'), u.tags.push('b')]);
+    expect(fix).toContain('then call create() if it returned no document');
+    expect(fix).toContain('an ObjectId field needs an ObjectId, not its text');
   });
 
   it('combines other operations into one', async () => {
