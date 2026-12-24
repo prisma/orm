@@ -154,7 +154,7 @@ One document that does not fit fails the whole read, as in Prisma 6, and the err
 
 It stays finite plain JSON. A position that needs none of these stays byte for byte as it is.
 
-The migration writer stores the shape of a hand-written transform's query in `ops.json`, where nothing reads it. The additions must not reach it, or running an unchanged `migration.ts` again would give a new hash. The migration-values project owns that file and decides whether the writer strips them or stops storing the shape.
+The migration writer stores the shape of a hand-written transform's query in `ops.json`, where nothing reads it. With the additions, running an unchanged `migration.ts` again would give a new hash after every change on the read side. The migration-values project therefore stops storing the shape. No release may contain the additions without that change.
 
 A dotted key in a builder's `addFields` or `project`, such as `'address.label'`, is recorded today as a field of that literal name. MongoDB writes a nested field, so a correct document would fail. The first segment becomes unknown instead.
 
@@ -198,7 +198,7 @@ Integration tests run against a real server. Documents are written with the plai
 6. A value object that contains itself decodes four levels deep.
 7. `include` of a required relation whose document is gone fails and names it; of an optional one, over a required or an optional key, reads `null`. PSL, TypeScript and the Prisma 6 reader accept `author User?` over a required key with the same contract; SQL still refuses it.
 8. A literal default is read as Prisma 6 reads it, for each type a literal can have, for a missing key and for `null`.
-9. The migration files in the repository's stored-format tests keep their bytes and hashes, and running an unchanged `migration.ts` whose transform reads an enum and a list gives the same `ops.json`.
+9. The migration files in the repository's stored-format tests keep their bytes and hashes.
 10. Each new refusal's test fails when the check is removed.
 11. Two models share a collection: reading one fails on the other's document with the message above, and a filter that separates them reads correctly.
 12. With `promoteValues: false`, `promoteLongs: false` and `useBigInt64: true`, the values of criterion 1 are accepted and refused alike.
