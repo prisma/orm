@@ -2,6 +2,7 @@ import mongoRuntimeAdapter from '@internal/adapter-mongo/runtime';
 import mongoRuntimeDriver, { type MongoBinding } from '@internal/driver-mongo/runtime';
 import {
   AsyncIterableResult,
+  checkAborted,
   type RuntimeExecuteOptions,
   type RuntimeLog,
   type RuntimeMode,
@@ -180,6 +181,7 @@ export default function mongo<
     options?: RuntimeExecuteOptions,
   ): AsyncIterableResult<Row> {
     async function* iterate(): AsyncGenerator<Row, void, unknown> {
+      checkAborted(ifDefined('signal', options?.signal), 'stream');
       const runtime = await getRuntime();
       yield* runtime.query(plan, options);
     }
@@ -187,6 +189,7 @@ export default function mongo<
   }
 
   async function execute(plan: MongoQueryPlan, options?: RuntimeExecuteOptions) {
+    checkAborted(ifDefined('signal', options?.signal), 'stream');
     const runtime = await getRuntime();
     return runtime.execute(plan, options);
   }

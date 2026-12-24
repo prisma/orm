@@ -64,8 +64,8 @@ No package is at Preview or Release Candidate yet. Each package's README states 
 A GA package can contain a function that is not finished. Its name starts with its level, so you can see it where you call it:
 
 ```ts
-db.orm.User.where({ email }).first()   // GA
-db.orm.User.preview_search('ada')      // Preview: may still change
+db.orm.public.User.where({ email }).first()   // GA
+db.orm.public.User.preview_search('ada')      // Preview: may still change
 ```
 
 The level words are `ea_`, `preview_` and `rc_`, capitalised for a type or a class (`Preview_Search`). When such a function moves up a level, it gets a new name and the old name keeps working, deprecated, until the next major version, unless the promotion also changes its parameters or what it returns: then the same release removes the old name. The policy's section on [maturity levels](https://www.prisma.io/docs/versioning-and-support#maturity-levels) has the rules.

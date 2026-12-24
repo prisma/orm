@@ -95,9 +95,9 @@ export function createClient({ url, dbName }: { url: string; dbName?: string }) 
 
 The returned `MongoClient` exposes:
 
-- `db.orm` — one collection for each model (`db.orm.User`, `db.orm.Post`).
+- `db.orm` — one collection for each root model (`db.orm.User`, `db.orm.Post`). A variant is reached through its base: `db.orm.Post.variant('article')`.
 - `db.mql` — the pipeline DSL entry point (`db.mql.from('posts')...`). It takes collection names, as MongoDB does.
-- `db.query(plan)` and `db.execute(plan)` — run a plan, for its rows or for the number of documents an update or delete matched.
+- `db.query(plan)` and `db.execute(plan)` — run a plan, for its rows or, for an update or delete, for `{ affectedRows }`.
 - `db.runtime()` — lazily materialises the underlying runtime (a `Promise<MongoRuntime>`) on first use.
 - `db.close()` — releases the driver and any in-flight runtime.
 

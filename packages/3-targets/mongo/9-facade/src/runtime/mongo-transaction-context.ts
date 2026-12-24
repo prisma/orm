@@ -25,7 +25,7 @@ export interface MongoQueryMembers<
   readonly enums: MongoStaticContext<TContract>['enums'];
   /** Runs a plan from `mql` or `raw` and returns its rows. */
   query<Row>(plan: MongoQueryPlan<Row>, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>;
-  /** Runs an update or delete plan and resolves the number of documents it matched or deleted. */
+  /** Runs an update or delete plan and resolves `affectedRows`: the documents an update matched, plus one it inserted with `upsert: true`, or the documents a delete removed. */
   execute(plan: MongoQueryPlan, options?: RuntimeExecuteOptions): Promise<RuntimeStatementStats>;
 }
 

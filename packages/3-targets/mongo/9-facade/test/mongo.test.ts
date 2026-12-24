@@ -485,6 +485,18 @@ describe('mongo() facade', () => {
       expect(mocks.driverConnect).toHaveBeenCalledTimes(1);
     });
 
+    it.each(['query', 'execute'] as const)(
+      'db.%s with a signal that is already aborted rejects without connecting',
+      async (member) => {
+        const db = mongo({ contract: fakeContract, url: 'mongodb://localhost:27017/mydb' });
+
+        await expect(
+          Promise.resolve(db[member]({} as never, { signal: AbortSignal.abort() })),
+        ).rejects.toMatchObject({ code: 'RUNTIME.ABORTED' });
+        expect(mocks.driverConnect).not.toHaveBeenCalled();
+      },
+    );
+
     it('rejects runtime access after close()', async () => {
       const db = mongo({ contract: fakeContract, url: 'mongodb://localhost:27017/mydb' });
       await db.close();
