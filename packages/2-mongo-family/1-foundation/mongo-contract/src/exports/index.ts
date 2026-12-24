@@ -143,7 +143,6 @@ export { modelKey, recursiveGroupsOf, valueObjectKey } from '../recursive-groups
 export type { MongoToOneRelationFields } from '../relation-fields';
 export { isEmbedRelation, resolveMongoToOneRelationFields } from '../relation-fields';
 export type { StoredDocument, TypedStoredValue } from '../stored-document';
-export { storedDocumentOf } from '../stored-document';
 export {
   DOCUMENT_ID,
   hasOwnFieldStoredAs,

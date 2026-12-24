@@ -14,9 +14,9 @@ The coordinator of the MongoDB GA work and the product manager approved the desi
 | # | Slice | Ticket | Builds on | State |
 | --- | --- | --- | --- | --- |
 | 0 | [Reproductions](spikes/2026-12-24-reproductions.md) and the riskiest assumptions | | | Done |
-| A1 | An embedded model belongs to the model that embeds it | TML-4391 | | In review, #31628 |
-| A2 | A collection's documents are derived in one place | TML-2961 | A1 | In review, #31626 |
-| A3 | Two validators are compared by shape, not by position | TML-4155 | A2 | In review, #31652 |
+| A1 | An embedded model belongs to the model that embeds it | TML-4391 | | Merged, #31628 |
+| A2 | A collection's documents are derived in one place | TML-2961 | A1 | Merged, #31626 |
+| A3 | Two validators are compared by shape, not by position | TML-4155 | A2 | Merged, #31652 |
 | A4 | Moving from Prisma 6 fills missing lists and announces the first validator | TML-4392 | | Not started |
 | A5 | A field whose data type changes is a retyped field | TML-4396 | | Not started |
 | A6 | A validator too large for MongoDB is refused at emit | TML-3597 | | Not started |

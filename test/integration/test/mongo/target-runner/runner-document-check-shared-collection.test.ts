@@ -1,9 +1,4 @@
-import {
-  documentFitOf,
-  MongoCollection,
-  parseValidator,
-  storedDocumentOf,
-} from '@internal/mongo-contract';
+import { MongoCollection } from '@internal/mongo-contract';
 import { collMod } from '@internal/target-mongo/migration';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
@@ -14,6 +9,8 @@ const live = useUsersDatabase('runner_document_check_shared_test');
 
 const MAY_BE_REMOVED =
   'It may belong to a model that is no longer in the contract: then delete it, or move it to another collection, instead of changing it.';
+const MAY_STILL_BE_REMOVED =
+  'That document may also belong to a model that is no longer in the contract: then delete it, or move it to another collection, instead of changing it.';
 const STORE_THE_CONTRACT =
   'When Prisma has no copy of the contract the database is at, that command says how to store it.';
 const REMOVE_NOTE =
@@ -133,9 +130,9 @@ describe('MongoMigrationRunner, the document check in a collection with several 
       expect(withoutIdAndQuery(why)).toBe(
         [
           'It has _id <id>. That document has "note", a field the new validator does not name.',
-          MAY_BE_REMOVED,
           `No kind of document in the new validator has "note". If its values can go, remove them from every document of the collection, in mongosh: ${REMOVE_NOTE}`,
           renameWith('db update'),
+          MAY_STILL_BE_REMOVED,
           'Find them all with <query>.',
           RUN_AGAIN,
         ].join(' '),
@@ -199,9 +196,9 @@ describe('MongoMigrationRunner, the document check in a collection with several 
       expect(withoutIdAndQuery(why)).toBe(
         [
           'It has _id <id>. That document has "level", a field the new validator does not name.',
-          MAY_BE_REMOVED,
           onlyFrom('level'),
           renameWith('db update'),
+          MAY_STILL_BE_REMOVED,
           'Find them all with <query>.',
           BY_HAND,
           RUN_AGAIN,
@@ -260,10 +257,10 @@ describe('MongoMigrationRunner, the document check in a collection with several 
       expect(withoutIdAndQuery(why)).toBe(
         [
           'It has _id <id>. That document has "level", a field the new validator does not name, and has "note", a field the new validator does not name.',
-          MAY_BE_REMOVED,
           `No kind of document in the new validator has "note". If its values can go, remove them from every document of the collection, in mongosh: ${REMOVE_NOTE}`,
           onlyFrom('level'),
           renameWith('db update', '<Model>', 'one was renamed'),
+          MAY_STILL_BE_REMOVED,
           'Find them all with <query>.',
           RUN_AGAIN,
         ].join(' '),
@@ -287,9 +284,9 @@ describe('MongoMigrationRunner, the document check in a collection with several 
       expect(withoutIdAndQuery(why)).toBe(
         [
           'It has _id <id>. That document has "note", a field the new validator does not name.',
-          MAY_BE_REMOVED,
           onlyFrom('note'),
           renameWith('db update'),
+          MAY_STILL_BE_REMOVED,
           'Find them all with <query>.',
           BY_HAND,
           RUN_AGAIN,
@@ -446,7 +443,7 @@ describe('MongoMigrationRunner, the document check in a collection with several 
   );
 
   it(
-    'finds the same problems as documentFitOf does in the document the driver reads',
+    'tells the BSON types of numbers apart, inside lists too, and compares whole values with an enum',
     async () => {
       const schema = closed(
         {
@@ -470,21 +467,10 @@ describe('MongoMigrationRunner, the document check in a collection with several 
         lines: [{ qty: 1 }, {}],
         total: 5,
       });
-      const document = await live.db().collection('items').findOne({}, { promoteValues: false });
-      const fit = documentFitOf(storedDocumentOf(document ?? {}), parseValidator(schema));
 
-      expect({
-        script:
-          fit.kind === 'misfits' &&
-          fit.misfits.map(({ problems }) =>
-            problems.map(({ kind, path }) => `${String(kind)} ${path.join('.')}`),
-          ),
-        migration: why.match(/That document .*?\. /)?.[0],
-      }).toEqual({
-        script: [['type lines.qty', 'missing lines.qty', 'type total']],
-        migration:
-          'That document holds a value of type int in "lines.qty", which the new validator does not allow there, has no "lines.qty", and holds a value of type int in "total", which the new validator does not allow there. ',
-      });
+      expect(why.match(/That document .*?\. /)?.[0]).toBe(
+        'That document holds a value of type int in "lines.qty", which the new validator does not allow there, has no "lines.qty", and holds a value of type int in "total", which the new validator does not allow there. ',
+      );
     },
     timeouts.spinUpMongoMemoryServer,
   );

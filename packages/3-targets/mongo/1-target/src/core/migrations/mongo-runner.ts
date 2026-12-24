@@ -2862,14 +2862,14 @@ export class MongoMigrationRunner {
       ...(fit === undefined
         ? []
         : misfitSentences(fit, () => kindNamesOf(contract, collection, after))),
-      ...(kindsBefore.some((shape) => pairing.unpairedBefore.includes(shape))
-        ? [
-            'It may belong to a model that is no longer in the contract: then delete it, or move it to another collection, instead of changing it.',
-          ]
-        : []),
       ...(unknownFields === undefined
         ? []
         : unknownFieldsAdvice(collection, unknownFields, source)),
+      ...(kindsBefore.some((shape) => pairing.unpairedBefore.includes(shape))
+        ? [
+            `${unknownFields === undefined ? 'It may' : 'That document may also'} belong to a model that is no longer in the contract: then delete it, or move it to another collection, instead of changing it.`,
+          ]
+        : []),
       `Find them all with ${query} in mongosh.`,
     ];
     const uncheckable =
