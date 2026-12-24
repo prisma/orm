@@ -184,7 +184,7 @@ function collectStorageNamespaceCoordinateIds(definition: ContractDefinition): S
   const declared = [
     ...(definition.namespaces ?? []),
     ...definition.models.map((model) => model.namespaceId),
-    ...(definition.views ?? []).map((view) => view.namespaceId),
+    ...(definition.viewModels ?? []).map((view) => view.namespaceId),
     ...(definition.tables ?? []).map((table) => table.namespaceId),
     ...Object.keys(definition.attachedEntities ?? {}),
   ];
@@ -694,7 +694,7 @@ export function buildSqlContractFromDefinition(
     );
   }
   assertVariantTablesJoinTheirBase(definition, tablesByNamespace);
-  const views = (definition.views ?? []).map((view) =>
+  const views = (definition.viewModels ?? []).map((view) =>
     describeView(view, modelDescriptionContext, tableLoweringContext),
   );
   assertViewModelNamesAreFree(components, views);

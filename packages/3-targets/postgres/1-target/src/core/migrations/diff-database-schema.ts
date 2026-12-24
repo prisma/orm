@@ -17,6 +17,7 @@ import { PostgresPolicySchemaNode } from '../schema-ir/postgres-policy-schema-no
 import type { SqlSchemaDiffNode } from '../schema-ir/schema-node-kinds';
 import { contractToPostgresDatabaseSchemaNode } from './contract-to-postgres-database-schema-node';
 import { resolvePostgresNodeIssueControlPolicySubject } from './control-policy';
+import { refuseContractWithView } from './refuse-views';
 
 /**
  * Whether a diff issue's subject node is cluster-scoped — it carries its own
@@ -144,6 +145,7 @@ export function diffPostgresSchema(input: {
   readonly schema: SqlSchemaIRNode;
   readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'sql', string>>;
 }): SqlSchemaDiffResult {
+  refuseContractWithView(input.contract);
   const postgresContract = blindCast<
     PostgresContract,
     'diffPostgresSchema is only called with a postgres contract'

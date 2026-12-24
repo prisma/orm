@@ -34,6 +34,41 @@ function acrossSpaces() {
   return contract;
 }
 
+/** `Employee`, whose required `managerId` holds the optional relation `manager` to `Employee`. */
+function withSelfRelation(foreignKeys: readonly unknown[] = []) {
+  const contract = contractWithAuthor({ nullable: false });
+  contract.domain.namespaces.public.models.Employee = {
+    fields: {
+      id: { nullable: false, type: { kind: 'scalar', codecId: 'pg/int4@1' } },
+      managerId: { nullable: false, type: { kind: 'scalar', codecId: 'pg/int4@1' } },
+    },
+    relations: {
+      manager: {
+        to: crossRef('Employee', 'public'),
+        cardinality: 'N:1',
+        nullable: true,
+        on: { localFields: ['managerId'], targetFields: ['id'] },
+      },
+    },
+    storage: {
+      table: 'employee',
+      namespaceId: 'public',
+      fields: { id: { column: 'id' }, managerId: { column: 'manager_id' } },
+    },
+  };
+  contract.storage.namespaces.public.entries.table.employee = {
+    ...tableOf({ id: int4, manager_id: int4 }, { foreignKeys }),
+    primaryKey: { columns: ['id'] },
+  };
+  return contract;
+}
+
+const employeeColumn = (column: string) => ({
+  namespaceId: 'public',
+  tableName: 'employee',
+  columns: [column],
+});
+
 describe('the content that needs format version 2', () => {
   it.each([
     ['a view', contractWithView(), 'the view "public.stock_metadata"'],
@@ -41,6 +76,16 @@ describe('the content that needs format version 2', () => {
       'an optional relation over required fields without a foreign key',
       contractWithAuthor({ nullable: true }),
       'the optional relation "author" of model "public:Post", whose fields are all required',
+    ],
+    [
+      'an optional relation of a model to itself, over a required field without a foreign key',
+      withSelfRelation(),
+      'the optional relation "manager" of model "public:Employee", whose fields are all required',
+    ],
+    [
+      'the same relation when the only foreign key runs the other way',
+      withSelfRelation([{ source: employeeColumn('id'), target: employeeColumn('manager_id') }]),
+      'the optional relation "manager" of model "public:Employee", whose fields are all required',
     ],
   ])('is %s: written as version 2, and refused in a version 1 file', (_, contract, named) => {
     expect(sqlContractFormatVersion(contract)).toBe(2);
@@ -102,6 +147,15 @@ describe('a relation whose nullability does not follow its fields', () => {
     const contract = contractWithAuthor({ nullable: true, foreignKey: authorForeignKey });
     expect(() => validateSqlContractFully({ formatVersion: 1, ...contract })).toThrow(
       'Relation "author" on model "public:Post" is nullable but every local FK column is NOT NULL (columns "author_id"), and its foreign key guarantees the related row',
+    );
+  });
+
+  it('is refused when it is optional over a required field and has a foreign key to its own table', () => {
+    const contract = withSelfRelation([
+      { source: employeeColumn('manager_id'), target: employeeColumn('id') },
+    ]);
+    expect(() => validateSqlContractFully({ formatVersion: 1, ...contract })).toThrow(
+      'Relation "manager" on model "public:Employee" is nullable but every local FK column is NOT NULL',
     );
   });
 

@@ -50,7 +50,7 @@ Looking up a model's columns in a table or a view changes conditional types that
 - **Optional relations.** A relation without a foreign key may be optional over required fields; a required one stays required. The rule is "this relation has no foreign key", not "a side is a view", because TML-4404 needs it too. ADR 250 states the old rule. `resolveToOneRelationNullable` in the framework stays as it is: the exception goes into the SQL family's validator and its builder (`contract-ts/src/model-relations.ts`, and `belongsToNullable` in `contract-lowering.ts`, which refuses first). Release 8.0.x refuses such a contract, so it is a second thing that needs version 2, also without a view.
 - The new ADR and the records it changes, except ADR 252. It also records two gaps: a name shared by a table and a view in two contract spaces, and a view that only an extension declares, which `db verify` checks but `db init` and `db update` don't compare beforehand.
 - Run `pnpm api:compat` as soon as the types stand. The operator-class work had to change its stored shape because the first one broke published types.
-- Upgrade notes for the public types that change. The pull request says that a contract built from a definition can be signed on PostgreSQL without its view being checked until 3a.
+- Upgrade notes for the public types that change. `db verify` and every command that signs a database refuse a view on PostgreSQL until 3a; emitting, reading and the client don't.
 - Fixtures whose source is `typescriptContract(buildSqlContractFromDefinition(…))`, so that `contract emit` writes them and `fixtures:check` covers them.
 
 **Criteria.** The last sentence of 9.
@@ -75,7 +75,11 @@ From the review of 2a: the startup checks and the codec registry in `5-runtime/s
 
 **Watch.** Verification and planning build their trees with the same code, and the planner throws on a node it doesn't know, so this slice leaves views out of the plan diff until 3b. `pruneTableLessNamespaces` removes a schema without tables, so views in a schema of their own would never be checked. Such a schema must be compared without counting as Prisma's to clean up.
 
-Remove the sentence in "1. Data Contract.md" that PostgreSQL accepts a view without verifying it.
+A view's policy is the one stored on it. Don't resolve it with `governingControlPolicy`, which returns `external` under an `external` default (ADR 360); 3b must not either. Each slice tests an `observed` view under an `external` default.
+
+Remove the sentence in "1. Data Contract.md" that these commands refuse a view on PostgreSQL, and the same note in ADR 360.
+
+**Remove the refusal of 2a.** Until this slice merges, PostgreSQL's `db verify` and every command that signs a database refuse a contract with a view, because development builds are published from every push to main and a stable release may be cut at any time. If a stable release reads a stored view before the client and PostgreSQL have used that form, a later change to it needs format version 3.
 
 **Criteria.** 4.
 
@@ -97,7 +101,7 @@ Remove the sentence in "1. Data Contract.md" that PostgreSQL accepts a view with
 
 The TypeScript project in the stored samples, which 2a adds for optional relations, gets a view.
 
-The builder pairs a many-to-many relation's junction columns with the columns of a view's unique key by position, in the order the author wrote them. The inferred types follow that order too.
+A many-to-many relation to a view states the view's columns it joins on (`targetColumns` beside `through`'s other columns in the definition), and the builder never takes them from the order of a unique key. 2a refuses such a relation unless the view has exactly one unique key, on one column.
 
 **Criteria.** 10 in TypeScript, and 14 again on a large contract that isn't emitted.
 
@@ -107,7 +111,7 @@ The builder pairs a many-to-many relation's junction columns with the columns of
 
 **Work.** `@@view` as a family attribute beside `@@control`; the allow-list; relations without a foreign key and with the author's nullability; printing; the language server's completion and documentation of the attribute; the skill's contract reference, tried by a fresh agent.
 
-The stored form sorts a view's unique keys and the columns within each, and the builder pairs a many-to-many relation with the key by position. So what `contract print` writes must not rely on the stored order, or the relation joins the wrong columns without an error. A test prints and emits again such a relation to a view with a compound key.
+The stored form sorts a view's unique keys and the columns within each, so a many-to-many relation to a view states its columns, and `contract print` writes them. A test prints and emits again such a relation to a view with a compound key.
 
 **Criteria.** 10 in PSL.
 

@@ -1,5 +1,5 @@
-import { type StorageColumn, StorageView } from '@internal/sql-contract/types';
-import type { ViewFieldNode, ViewNode, ViewValueObjectFieldNode } from './contract-definition';
+import { type StorageColumn, StorageView, type ViewUniqueKey } from '@internal/sql-contract/types';
+import type { ViewFieldNode, ViewModelNode, ViewValueObjectFieldNode } from './contract-definition';
 import { contractError } from './contract-errors';
 import {
   describeFieldColumn,
@@ -13,7 +13,7 @@ import { lowerRelations } from './model-relations';
 import { writeNamedEntry } from './named-entries';
 
 /** Everything a view may state. A property left out of these lists is refused, so a new one is refused until someone adds it here. */
-const viewProperties: Readonly<Record<keyof ViewNode, true>> = {
+const viewProperties: Readonly<Record<keyof ViewModelNode, true>> = {
   modelName: true,
   viewName: true,
   namespaceId: true,
@@ -35,6 +35,8 @@ const viewFieldProperties: Readonly<
   valueObjectName: true,
 };
 
+const viewUniqueKeyProperties: Readonly<Record<keyof ViewUniqueKey, true>> = { columns: true };
+
 function propertyNotIn(
   allowed: Readonly<Record<string, true>>,
   stated: object,
@@ -44,7 +46,7 @@ function propertyNotIn(
   )?.[0];
 }
 
-function refuseOnView(view: ViewNode, subject: string, property: string, why: string): never {
+function refuseOnView(view: ViewModelNode, subject: string, property: string, why: string): never {
   throw contractError(
     'CONTRACT.ARGUMENT_INVALID',
     `${subject} states "${property}", but model "${view.modelName}" is read from view "${view.viewName}". ${why}`,
@@ -59,7 +61,33 @@ function refuseOnView(view: ViewNode, subject: string, property: string, why: st
   );
 }
 
-function assertOnlyWhatAViewMayState(view: ViewNode): void {
+function assertUniqueKey(view: ViewModelNode, key: ViewUniqueKey): void {
+  const subject = `A unique key of model "${view.modelName}"`;
+  const property = propertyNotIn(viewUniqueKeyProperties, key);
+  if (property !== undefined) {
+    refuseOnView(view, subject, property, 'Such a key is only the columns that identify a row.');
+  }
+  const meta = { modelName: view.modelName, view: view.viewName };
+  if (key.columns.length === 0) {
+    throw contractError(
+      'CONTRACT.ARGUMENT_INVALID',
+      `${subject} has no columns. Name the columns of view "${view.viewName}" that identify a row, or leave the key out.`,
+      { meta: { ...meta, reason: 'view-unique-key-empty' } },
+    );
+  }
+  const unknown = key.columns.find((column) =>
+    view.fields.every(({ columnName }) => columnName !== column),
+  );
+  if (unknown !== undefined) {
+    throw contractError(
+      'CONTRACT.ARGUMENT_INVALID',
+      `${subject} names column "${unknown}" of view "${view.viewName}", which no field of the model maps. Declare a field for the column, or correct the name.`,
+      { meta: { ...meta, column: unknown, reason: 'view-unique-key-column-unknown' } },
+    );
+  }
+}
+
+function assertOnlyWhatAViewMayState(view: ViewModelNode): void {
   const property = propertyNotIn(viewProperties, view);
   if (property !== undefined) {
     refuseOnView(
@@ -81,6 +109,7 @@ function assertOnlyWhatAViewMayState(view: ViewNode): void {
       'A view states nothing Prisma would create, enforce or write.',
     );
   }
+  for (const key of view.uniqueKeys ?? []) assertUniqueKey(view, key);
   if (view.control !== undefined && view.control !== 'external' && view.control !== 'observed') {
     throw contractError(
       'CONTRACT.ARGUMENT_INVALID',
@@ -106,7 +135,7 @@ export interface ViewDescription {
 
 /** Converts a model read from a view into the view's storage entry and its domain model. */
 export function describeView(
-  view: ViewNode,
+  view: ViewModelNode,
   context: ModelDescriptionContext,
   columnContext: ColumnLoweringContext,
 ): ViewDescription {

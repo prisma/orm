@@ -29,7 +29,7 @@ export const contractWithView = (
       createNamespace,
       enums: { Region },
       models: [],
-      views: [
+      viewModels: [
         {
           modelName: 'Totals',
           viewName: 'customer_totals',

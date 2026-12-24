@@ -344,7 +344,7 @@ export type ViewValueObjectFieldNode = Pick<
 /**
  * A model read from a view that someone else creates, plain or materialized. It states nothing Prisma would create, enforce or write.
  */
-export interface ViewNode {
+export interface ViewModelNode {
   readonly modelName: string;
   readonly viewName: string;
   /** Namespace coordinate of the view. Omitted or empty means the target's default namespace. */
@@ -401,7 +401,7 @@ export interface ContractDefinition {
   readonly createNamespace: (input: SqlNamespaceInput) => SqlNamespaceBase;
   readonly models: readonly ModelNode[];
   /** Models read from a view. */
-  readonly views?: readonly ViewNode[];
+  readonly viewModels?: readonly ViewModelNode[];
   /** Storage no model maps: columns added to a model's table, and tables with no model. */
   readonly tables?: readonly TableNode[];
   readonly valueObjects?: readonly ValueObjectNode[];

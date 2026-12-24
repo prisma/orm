@@ -4,7 +4,6 @@ import { contractFromJson } from '@internal/postgres/static';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
 import { describe, expect, it } from 'vitest';
-import { timeouts, withPushedContractRuntime } from '../sql-orm-client/integration-helpers';
 import { contract as built } from './fixtures/view/contract';
 import type { Contract } from './fixtures/view/generated/contract';
 import contractJson from './fixtures/view/generated/contract.json' with { type: 'json' };
@@ -55,17 +54,4 @@ describe('a contract with a view on PostgreSQL', () => {
       }),
     );
   });
-
-  it(
-    'creates its tables and no view',
-    async () => {
-      await withPushedContractRuntime(built, async (runtime) => {
-        const created = await runtime.query(
-          "select relname, relkind from pg_class where relname in ('customer', 'customer_totals')",
-        );
-        expect(created).toEqual([{ relname: 'customer', relkind: 'r' }]);
-      });
-    },
-    timeouts.spinUpPpgDev,
-  );
 });

@@ -14,7 +14,7 @@ import {
 import { contractError } from './contract-errors';
 import { describeColumn } from './describe-column';
 import { buildDomainField, valueObjectReference } from './domain-fields';
-import { isViewNode, modelNamespaceId } from './model-references';
+import { isViewModelNode, modelNamespaceId } from './model-references';
 import { lowerRelations } from './model-relations';
 import { type NameSite, writeNamedEntry } from './named-entries';
 import { type ForeignKeyResolutionContext, resolveForeignKey } from './resolve-foreign-key';
@@ -113,7 +113,7 @@ function foreignKeysOfTableOwner(
   const namespaceId = modelNamespaceId(model, context.defaultNamespaceId);
   for (const candidate of context.modelsByCoordinate.values()) {
     if (
-      !isViewNode(candidate) &&
+      !isViewModelNode(candidate) &&
       candidate.sharesBaseTable !== true &&
       candidate.tableName === model.tableName &&
       modelNamespaceId(candidate, context.defaultNamespaceId) === namespaceId

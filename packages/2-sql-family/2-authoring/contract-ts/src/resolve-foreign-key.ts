@@ -3,7 +3,7 @@ import type { ForeignKeyDefaultsState } from '@internal/contract-authoring';
 import type { ForeignKeyAuthoringInput } from '@internal/sql-contract/family-wiring';
 import { applyFkDefaults } from '@internal/sql-contract/types';
 import { ifDefined } from '@internal/utils/defined';
-import type { ForeignKeyNode, ViewNode } from './contract-definition';
+import type { ForeignKeyNode, ViewModelNode } from './contract-definition';
 import { contractError } from './contract-errors';
 import {
   type ReferenceOwner,
@@ -13,7 +13,7 @@ import {
 import {
   assertKnownTargetModel,
   assertTargetTableMatches,
-  isViewNode,
+  isViewModelNode,
   type ModelLookups,
   modelNamespaceId,
 } from './model-references';
@@ -33,7 +33,7 @@ export interface ForeignKeyResolutionContext extends ModelLookups {
   readonly declaredTables: ReadonlySet<string>;
 }
 
-function refuseReferenceToView(owner: ReferenceOwner, target: ViewNode): never {
+function refuseReferenceToView(owner: ReferenceOwner, target: ViewModelNode): never {
   throw contractError(
     'CONTRACT.FOREIGN_KEY_INVALID',
     `Foreign key on ${referenceOwnerSubject(owner)} references model "${target.modelName}", which is read from view "${target.viewName}". A foreign key can only reference a table; remove it and keep the relation.`,
@@ -89,7 +89,7 @@ export function resolveForeignKey(
     const namespaceId = namespaceIdOrDefault(references.namespaceId, context.defaultNamespaceId);
     if (!context.declaredTables.has(tableKey(namespaceId, references.table))) {
       const view = [...context.modelsByCoordinate.values()]
-        .filter(isViewNode)
+        .filter(isViewModelNode)
         .find(
           (candidate) =>
             candidate.viewName === references.table &&
@@ -130,7 +130,7 @@ export function resolveForeignKey(
     'Foreign key',
   );
   assertTargetTableMatches(sourceTable.owner, targetModel, fk.references.table, 'Foreign key');
-  if (options.constraint && isViewNode(targetModel)) {
+  if (options.constraint && isViewModelNode(targetModel)) {
     refuseReferenceToView(sourceTable.owner, targetModel);
   }
   return {

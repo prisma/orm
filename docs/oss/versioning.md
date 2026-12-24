@@ -211,6 +211,8 @@ With a caret, your extension keeps working when an application moves to a later 
 
 For release 8.0, write `^8.0.1` and `~8.0.1-ea.0`, never `8.0.0`. No package is published at `8.0.0`, and `~8.0.0-ea.0` would accept the old release candidates, because `rc` sorts after `ea`.
 
+**Prefix the names your extension adds, because a later release of Prisma may use any name without a prefix:** a kind of storage entry, the keyword of a block and a model attribute as in `acme-sequence`, a query operation as in `acmeDistance`, and a type inside a namespace of your own, as in `acme.Money`.
+
 Version your own package as you see fit. We recommend taking the major and minor of the first Prisma release it works with, and using the same level suffixes. [ADR 330](../architecture%20docs/adrs/ADR%20330%20-%20A%20maturity%20level%20is%20written%20in%20a%20package's%20version%20and%20an%20API's%20name.md#packages-maintained-outside-this-repository) has the full convention, and the [extension-upgrade reference](../../skills/prisma-8/references/upgrade-extension.md) has the steps.
 
 ## Reporting a regression

@@ -59,7 +59,7 @@ export const contract = buildSqlContractFromDefinition(
         ],
       },
     ],
-    views: [
+    viewModels: [
       {
         modelName: 'Totals',
         viewName: 'customer_totals',

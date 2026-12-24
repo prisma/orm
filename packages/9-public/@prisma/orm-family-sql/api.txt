@@ -1363,7 +1363,7 @@
 ./contract-ts/contract-builder: interface ContractDefinition, readonly optional property storageHash?: string
 ./contract-ts/contract-builder: interface ContractDefinition, readonly optional property tables?: readonly TableNode[]
 ./contract-ts/contract-builder: interface ContractDefinition, readonly optional property valueObjects?: readonly ValueObjectNode[]
-./contract-ts/contract-builder: interface ContractDefinition, readonly optional property views?: readonly ViewNode[]
+./contract-ts/contract-builder: interface ContractDefinition, readonly optional property viewModels?: readonly ViewModelNode[]
 ./contract-ts/contract-builder: interface ContractDefinition, readonly required property createNamespace: (input: SqlNamespaceInput) => SqlNamespaceBase
 ./contract-ts/contract-builder: interface ContractDefinition, readonly required property models: readonly ModelNode[]
 ./contract-ts/contract-builder: interface ContractDefinition, readonly required property target: TargetPackRef<'sql', string>
@@ -1450,14 +1450,14 @@
 ./contract-ts/contract-builder: interface ValueObjectNode
 ./contract-ts/contract-builder: interface ValueObjectNode, readonly required property fields: readonly (ScalarMemberNode | ValueObjectMemberNode)[]
 ./contract-ts/contract-builder: interface ValueObjectNode, readonly required property name: string
-./contract-ts/contract-builder: interface ViewNode
-./contract-ts/contract-builder: interface ViewNode, readonly optional property control?: ViewControlPolicy
-./contract-ts/contract-builder: interface ViewNode, readonly optional property namespaceId?: string
-./contract-ts/contract-builder: interface ViewNode, readonly optional property relations?: readonly RelationNode[]
-./contract-ts/contract-builder: interface ViewNode, readonly optional property uniqueKeys?: readonly ViewUniqueKey[]
-./contract-ts/contract-builder: interface ViewNode, readonly required property fields: readonly (ViewFieldNode | ViewValueObjectFieldNode)[]
-./contract-ts/contract-builder: interface ViewNode, readonly required property modelName: string
-./contract-ts/contract-builder: interface ViewNode, readonly required property viewName: string
+./contract-ts/contract-builder: interface ViewModelNode
+./contract-ts/contract-builder: interface ViewModelNode, readonly optional property control?: ViewControlPolicy
+./contract-ts/contract-builder: interface ViewModelNode, readonly optional property namespaceId?: string
+./contract-ts/contract-builder: interface ViewModelNode, readonly optional property relations?: readonly RelationNode[]
+./contract-ts/contract-builder: interface ViewModelNode, readonly optional property uniqueKeys?: readonly ViewUniqueKey[]
+./contract-ts/contract-builder: interface ViewModelNode, readonly required property fields: readonly (ViewFieldNode | ViewValueObjectFieldNode)[]
+./contract-ts/contract-builder: interface ViewModelNode, readonly required property modelName: string
+./contract-ts/contract-builder: interface ViewModelNode, readonly required property viewName: string
 ./contract-ts/contract-builder: type AdapterContractContributions = { readonly types?: ComponentMetadata['types']; }
 ./contract-ts/contract-builder: type AttachedEntities = Readonly<Record<string, Readonly<Record<string, Readonly<Record<string, unknown>>>>>>
 ./contract-ts/contract-builder: type AuthoredColumnDefault = ColumnDefault | { readonly kind: 'literal'; readonly value: AuthoredColumnDefaultLiteralValue; readonly inStoredForm?: boolean; }

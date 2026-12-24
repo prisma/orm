@@ -39,4 +39,6 @@ A view is never written: don't offer writes for such a model, and don't plan cha
 
 ## `entity-kind-view-taken`
 
-Prisma now reads what a contract has under `entries.view` as database views. If your extension contributes an entity kind named `view`, the TypeScript builder refuses to attach one with `CONTRACT.ENTITY_KIND_INVALID`, and a contract that already has one fails validation when it is read. Give the kind another name, and emit the contracts that use it again.
+Prisma now reads what a contract has under `entries.view` as database views. If your extension contributes an entity kind named `view`, the TypeScript builder refuses to attach one with `CONTRACT.ENTITY_KIND_INVALID`, a contract serializer that you create with the kind refuses it with `CONTRACT.PACK_CONTRIBUTION_INVALID`, and a contract that already has such an entity fails validation when it is read.
+
+Give the kind another name, with a prefix of your own, as in `acme-view`: a later release may use any name without one. The kind is part of a contract's storage hash. So emit the contracts that use it again, and sign the databases that were signed with them again.

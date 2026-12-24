@@ -51,13 +51,14 @@ const supabasePack: ExtensionPackRef<'sql', 'postgres'> = {
 };
 
 /** Synthetic supabase AuthUser handle for in-test use. */
-function buildSyntheticSupabaseAuthUser() {
+function buildSyntheticSupabaseAuthUser(idColumn?: string) {
+  const id = field.column(int4Column).id();
   return new ContractModelBuilder(
     {
       modelName: 'User' as const,
       namespace: 'auth',
       fields: {
-        id: field.column(int4Column).id(),
+        id: idColumn === undefined ? id : id.column(idColumn),
         email: field.column(textColumn),
       },
       relations: {},
@@ -333,6 +334,42 @@ describe('F-lazy: lazy cross-space belongsTo handle carries the brand', () => {
 // ---------------------------------------------------------------------------
 // F-relfk — cross-space belongsTo with .sql({ fk }) lowers to cross-space FK
 // ---------------------------------------------------------------------------
+
+describe('an optional belongsTo over a required field to another contract space', () => {
+  const build = (options: { readonly idColumn?: string; readonly withForeignKey: boolean }) => {
+    const ExtUser = buildSyntheticSupabaseAuthUser(options.idColumn);
+    const Profile = model('Profile', {
+      fields: { id: field.column(int4Column).id(), userId: field.column(int4Column) },
+    })
+      .relations({ user: rel.belongsTo(ExtUser, { from: 'userId', to: 'id', optional: true }) })
+      .sql(({ cols, constraints }) => ({
+        foreignKeys: options.withForeignKey
+          ? [constraints.foreignKey(cols.userId, ExtUser.refs.id)]
+          : [],
+      }));
+    return defineContract({
+      ...testTypeLookups,
+      family: bareFamilyPack,
+      target: postgresTargetPack,
+      createNamespace: createTestSqlNamespace,
+      extensions: { supabase: supabasePack },
+      models: { Profile },
+    });
+  };
+
+  it.each([
+    ['named as its field', undefined],
+    ['with a name of its own', 'user_id'],
+  ])('is refused with a foreign key to a column %s', (_, idColumn) => {
+    expect(() =>
+      build({ withForeignKey: true, ...(idColumn === undefined ? {} : { idColumn }) }),
+    ).toThrow('Relation "Profile.user" is optional but every local field it joins on is required');
+  });
+
+  it('is accepted without a foreign key', () => {
+    expect(() => build({ withForeignKey: false, idColumn: 'user_id' })).not.toThrow();
+  });
+});
 
 describe('F-relfk: cross-space belongsTo().sql({ fk }) produces a cross-space FK in storage', () => {
   it('relation-derived FK carries spaceId when the belongsTo target is cross-space', () => {
