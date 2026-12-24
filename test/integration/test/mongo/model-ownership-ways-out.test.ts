@@ -209,14 +209,17 @@ const cases: readonly {
   {
     reason: 'root-without-collection',
     refused: () =>
-      defineContract({ models: { Comment: CommentUnowned }, roots: { comments: CommentUnowned } }),
+      defineContract({}, () => ({
+        models: { Comment: CommentUnowned },
+        roots: { comments: 'Comment' },
+      })),
     waysOut: {
       'remove the root': () => defineContract({ models: { Comment: CommentUnowned } }),
       'store the model in a collection': () =>
-        defineContract({
+        defineContract({}, () => ({
           models: { Comment: CommentStored },
-          roots: { comments: CommentStored },
-        }),
+          roots: { comments: 'Comment' },
+        })),
     },
   },
   {
