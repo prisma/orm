@@ -45,6 +45,7 @@ import {
   NOOP_SIGNATURE_OPS,
   PLAN_META,
   RUN_COLLECTION,
+  rememberingSignatureOps,
   StubInspectionExecutor,
   StubMongoAdapter,
   StubMongoDriver,
@@ -419,15 +420,7 @@ function makeLedgerHarness(): {
 } {
   const ledgerEntries: LedgerEntryPayload[] = [];
   const prismaCollectionOps: PrismaCollectionOperations = {
-    signatureLocation: 'prisma_signatures',
-    databaseConfigLocation: 'the collection prisma_config',
-    missingPrismaCollections: async () => [],
-    readSignature: async () => null,
-    readDatabaseConfig: async () => ({ policies: undefined }),
-    initSignature: async () => true,
-    updateSignature: async () => true,
-    deleteSignature: async () => false,
-    recordDatabasePolicies: async () => true,
+    ...rememberingSignatureOps(),
     writeLedgerEntries: async (_space, _startedFrom, entries) => {
       ledgerEntries.push(...entries);
     },

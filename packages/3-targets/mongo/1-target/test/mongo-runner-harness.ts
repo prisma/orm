@@ -64,6 +64,28 @@ export const NOOP_SIGNATURE_OPS: PrismaCollectionOperations = {
   writeLedgerEntries: async () => {},
 };
 
+/** The signature operations of a database that keeps what the runner writes. */
+export function rememberingSignatureOps(): PrismaCollectionOperations {
+  let signature: Awaited<ReturnType<PrismaCollectionOperations['readSignature']>> = null;
+  const write = async (
+    destination: Parameters<PrismaCollectionOperations['initSignature']>[1],
+  ): Promise<boolean> => {
+    signature = {
+      storageHash: destination.storageHash,
+      profileHash: destination.profileHash,
+      invariants: destination.invariants ?? [],
+      updatedAt: new Date(0),
+    };
+    return true;
+  };
+  return {
+    ...NOOP_SIGNATURE_OPS,
+    readSignature: async () => signature,
+    initSignature: (_space, destination) => write(destination),
+    updateSignature: (_space, _expected, destination) => write(destination),
+  };
+}
+
 export class EventLog {
   readonly entries: string[] = [];
   record(entry: string): void {
@@ -310,7 +332,7 @@ export function makeHarness(
       log.record(`ddl:${command.kind}:${command.collection}`);
       if (options.ddlError !== undefined) throw options.ddlError;
     },
-    prismaCollectionOps: options.prismaCollectionOps ?? NOOP_SIGNATURE_OPS,
+    prismaCollectionOps: options.prismaCollectionOps ?? rememberingSignatureOps(),
     introspectSchema: async () => new MongoSchemaIR([], { fromDatabase: false }),
   };
   return {

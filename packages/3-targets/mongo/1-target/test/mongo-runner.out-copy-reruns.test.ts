@@ -1,3 +1,4 @@
+import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { ListCollectionsCommand } from '@internal/mongo-query-ast/control';
 import { MongoFieldFilter } from '@internal/mongo-query-ast/execution';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -160,7 +161,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
       prismaCollectionOps: {
         ...NOOP_SIGNATURE_OPS,
         readSignature: async () => ({
-          storageHash: 'origin',
+          storageHash: EMPTY_CONTRACT_HASH,
           profileHash: 'origin',
           updatedAt: new Date(0),
           invariants: [],

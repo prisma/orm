@@ -33,7 +33,9 @@ describe('the Mongo target runner across spaces', () => {
       destinationContract: { storage: { storageHash: 'dest', namespaces: {} } },
       policy: { allowedOperationClasses: ['widening'] },
       frameworkComponents: [],
-      migrationEdges: [],
+      migrationEdges: [
+        { dirName: '', migrationHash: 'dest', from: '', to: 'dest', operationCount: 1 },
+      ],
     } as unknown as MigrationRunnerPerSpaceOptions<'mongo', 'mongo'>;
 
     const result = await runner.execute({

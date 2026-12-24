@@ -2117,7 +2117,10 @@ export class MongoMigrationRunner {
     } catch (error) {
       if (isInvariantError(error)) throw error;
       const copyText = outCopyRerunText(progress);
-      const text = joinedSentences([copyText, recordedMigrationsText(progress, space, undefined)]);
+      const text =
+        copyText === undefined && progress.recorded.length === 0
+          ? undefined
+          : joinedSentences([copyText, recordedMigrationsText(progress, space, undefined)]);
       const { operations, finished, inFlight } = progress;
       const stopped = operations[inFlight ? finished : finished - 1];
       if (stopped === undefined) throw error;
