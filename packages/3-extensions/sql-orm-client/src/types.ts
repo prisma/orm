@@ -2184,10 +2184,14 @@ export type SourceKindOf<
     ? 'table'
     : ModelName extends unknown
       ? IsReadFromView<ModelDef<TContract, ModelName, ConcreteNsId<NsId>>> extends true
-        ? 'view'
+        ? ReadFromView<ModelName & string>
         : 'table'
       : never
   : never;
+
+/** What the compile error of a write to a model read from a view prints. */
+type ReadFromView<ModelName extends string> =
+  `${ModelName} is read from a database view, and nothing writes to a view`;
 
 type FieldColumnName<
   TContract extends Contract<SqlStorage>,
@@ -2222,15 +2226,11 @@ type ResolvedStorageColumn<
   FieldName extends string,
   NsId extends string = never,
 > =
-  ModelTableName<TContract, ModelName, NsId> extends infer TableName extends string
-    ? FieldColumnName<TContract, ModelName, FieldName, NsId> extends infer ColName extends string
-      ? NamespaceTableDef<TContract, TableName, ResolvedNsId<TContract, ModelName, NsId>> extends {
-          readonly columns: infer Columns;
-        }
-        ? ColName extends keyof Columns
-          ? Columns[ColName] extends StorageColumn
-            ? Columns[ColName]
-            : never
+  ModelStorageTableDef<TContract, ModelName, NsId> extends { readonly columns: infer Columns }
+    ? FieldColumnName<TContract, ModelName, FieldName, NsId> extends infer ColName
+      ? ColName extends keyof Columns
+        ? Columns[ColName] extends StorageColumn
+          ? Columns[ColName]
           : never
         : never
       : never
@@ -3832,12 +3832,14 @@ type RelationMutationFields<
     RelationTargetNamespaceKey<TContract, ModelName, K, ConcreteNsId<NsId>>
   > extends VariantModelNamed<RelatedModelName<TContract, ModelName, K, ConcreteNsId<NsId>>>
     ? VariantRelationMutationCallback<TContract, ModelName, K, Context, ConcreteNsId<NsId>>
-    : NamespaceModelsOf<
-          TContract,
-          RelationTargetNamespaceKey<TContract, ModelName, K, ConcreteNsId<NsId>>
-        > extends ViewModelNamed<RelatedModelName<TContract, ModelName, K, ConcreteNsId<NsId>>>
-      ? NestedWriteToViewRefused<K, RelatedModelName<TContract, ModelName, K, ConcreteNsId<NsId>>>
-      : RelationMutationCallback<TContract, ModelName, K, Context, ConcreteNsId<NsId>>;
+    : [HasView<TContract>] extends [never]
+      ? RelationMutationCallback<TContract, ModelName, K, Context, ConcreteNsId<NsId>>
+      : NamespaceModelsOf<
+            TContract,
+            RelationTargetNamespaceKey<TContract, ModelName, K, ConcreteNsId<NsId>>
+          > extends ViewModelNamed<RelatedModelName<TContract, ModelName, K, ConcreteNsId<NsId>>>
+        ? NestedWriteToViewRefused<K, RelatedModelName<TContract, ModelName, K, ConcreteNsId<NsId>>>
+        : RelationMutationCallback<TContract, ModelName, K, Context, ConcreteNsId<NsId>>;
 }>;
 
 type ViewModelNamed<ModelName> = {

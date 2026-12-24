@@ -385,7 +385,7 @@ export class CollectionBase<
 {
   declare readonly [TypeState]: State;
   declare readonly [RowType]: Row;
-  declare readonly [SourceKind]: SourceKindOf<TContract, ModelName, State['nsId']>;
+  declare readonly [SourceKind]?: SourceKindOf<TContract, ModelName, State['nsId']>;
   declare readonly _row?: CollectionRowOf<this>;
   /** @internal */
   readonly ctx: CollectionContext<TContract>;

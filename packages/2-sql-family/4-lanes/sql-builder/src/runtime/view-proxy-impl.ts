@@ -1,32 +1,18 @@
 import type { StorageView } from '@internal/sql-contract/types';
 import type { AnyFromSource, TableSource } from '@internal/sql-relational-core/ast';
-import { blindCast } from '@internal/utils/casts';
 import { structuredError } from '@internal/utils/structured-error';
-import type { JoinOuterScope, JoinSource, QueryContext, RebindScope, Scope } from '../scope';
-import type { TableProxyContract } from '../types/db';
-import type { ViewProxy, ViewScopeTable } from '../types/view-proxy';
+import type { QueryContext, Scope } from '../scope';
 import { type BuilderContext, emptyState, tableToScope } from './builder-base';
 import { columnRefsOf } from './column-refs';
 import { JoinedTablesImpl } from './joined-tables-impl';
 import { tableSourceForProxy } from './table-source-for-proxy';
 
-/** A view of the contract: what a table offers for reading. The methods that write exist only to say why they refuse, because the types offer none. */
-export class ViewProxyImpl<
-    C extends TableProxyContract,
-    Name extends string,
-    Alias extends string,
-    AvailableScope extends Scope,
-    QC extends QueryContext & { readonly capabilities: C['requiredCapabilities'] },
-    NsId extends string = string,
-  >
-  extends JoinedTablesImpl<QC, AvailableScope>
-  implements ViewProxy<C, NsId, Name, Alias, AvailableScope, QC>
-{
-  declare readonly [JoinOuterScope]: JoinSource<
-    ViewScopeTable<C, NsId, Name>,
-    Alias
-  >[typeof JoinOuterScope];
-
+/**
+ * The run-time value behind `ViewProxy`: what a table offers for reading. The methods that write exist only to say why they refuse, because the types offer none.
+ *
+ * It takes no contract type, because `sql()` hands it out through a proxy that types it as `ViewProxy`, and checking a generic class against that interface is costly.
+ */
+export class ViewProxyImpl extends JoinedTablesImpl<QueryContext, Scope> {
   readonly #viewName: string;
   readonly #view: StorageView;
   readonly #namespaceId: string;
@@ -54,11 +40,8 @@ export class ViewProxyImpl<
     this.#scope = scope;
   }
 
-  get columns(): ViewProxy<C, NsId, Name, Alias, AvailableScope, QC>['columns'] {
-    return blindCast<
-      ViewProxy<C, NsId, Name, Alias, AvailableScope, QC>['columns'],
-      "the view states each column's codec and nullability at runtime; the declared type is the contract's own statement about the same columns, which a runtime value cannot carry"
-    >(columnRefsOf(this.#view.columns, this.#scope));
+  get columns(): Readonly<Record<string, unknown>> {
+    return columnRefsOf(this.#view.columns, this.#scope);
   }
 
   getJoinOuterScope(): Scope {
@@ -69,17 +52,8 @@ export class ViewProxyImpl<
     return this.#fromSource;
   }
 
-  as<NewAlias extends string>(
-    newAlias: NewAlias,
-  ): ViewProxy<C, NsId, Name, NewAlias, RebindScope<AvailableScope, Alias, NewAlias>, QC> {
-    return new ViewProxyImpl<
-      C,
-      Name,
-      NewAlias,
-      RebindScope<AvailableScope, Alias, NewAlias>,
-      QC,
-      NsId
-    >(this.#viewName, this.#view, newAlias, this.ctx, this.#namespaceId);
+  as(newAlias: string): ViewProxyImpl {
+    return new ViewProxyImpl(this.#viewName, this.#view, newAlias, this.ctx, this.#namespaceId);
   }
 
   insert(): never {

@@ -33,7 +33,7 @@ export declare const SourceKind: unique symbol;
 
 /** What a method that writes needs: a model that is not read from a database view. Its name is what the compile error prints on a model that is. */
 export interface ModelNotReadFromAView {
-  readonly [SourceKind]?: 'table';
+  readonly [SourceKind]?: 'table' | undefined;
 }
 
 export declare const UniqueFilter: unique symbol;

@@ -6,6 +6,7 @@ import pgvector from '@internal/extension-pgvector/runtime';
 import postgres from '@internal/postgres/runtime';
 import { contractFromJson } from '@internal/postgres/static';
 import type { SqlStorage } from '@internal/sql-contract/types';
+import { all, type Collection, type CollectionTypeState } from '@internal/sql-orm-client';
 import { createDevDatabase, type DevDatabase, timeouts } from '@repo/test-utils';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -272,6 +273,26 @@ describe('querying a view', () => {
   });
 });
 
+/** The write methods as a helper calls them that is generic over the model, so the types can't tell that the model is read from a view. */
+function writesOf<Model extends string>(
+  collection: Collection<Contract, Model, unknown, CollectionTypeState>,
+) {
+  const rows = collection.where(all());
+  const row = {} as never;
+  return {
+    create: () => collection.create(row),
+    createAll: () => collection.createAll([row]),
+    createAndCount: () => collection.createAndCount([row]),
+    upsert: () => collection.upsert({ create: row, update: row }),
+    updateFirst: () => rows.updateFirst(row),
+    updateAll: () => rows.updateAll(row),
+    updateAndCount: () => rows.updateAndCount(row),
+    deleteFirst: () => rows.deleteFirst(),
+    deleteAll: () => rows.deleteAll(),
+    deleteAndCount: () => rows.deleteAndCount(),
+  };
+}
+
 describe('a write that gets past the types', () => {
   interface Writer {
     [method: string]: (...args: unknown[]) => unknown;
@@ -279,25 +300,39 @@ describe('a write that gets past the types', () => {
 
   const view = { view: 'stock_metadata', reason: 'view' };
 
-  it.each([
-    ['create', [{ stockId: 'x', delivered: true }]],
-    ['createAll', [[{ stockId: 'x', delivered: true }]]],
-    ['createAndCount', [[]]],
-    ['upsert', [{ create: {}, update: {} }]],
-    ['updateFirst', [{ delivered: true }]],
-    ['updateAll', [{ delivered: true }]],
-    ['updateAndCount', [{ delivered: true }]],
-    ['deleteFirst', []],
-    ['deleteAll', []],
-    ['deleteAndCount', []],
-  ])('is refused by %s() of the ORM client, naming the view', async (method, args) => {
-    await using(contract, async (db) => {
-      const collection = db.orm.public.StockMetadata as unknown as Writer;
-      await expect(async () => collection[method]?.(...args)).rejects.toMatchObject({
+  /** A client whose database can't be reached, so a write that is sent fails to connect. */
+  const unreachable = () =>
+    postgres({
+      contract,
+      url: 'postgres://nobody@127.0.0.1:1/none',
+      extensions: [pgvector],
+      verifyContractSignature: false,
+    });
+
+  const methods = Object.keys(writesOf(unreachable().orm.public.Stock)) as (keyof ReturnType<
+    typeof writesOf
+  >)[];
+
+  it('covers every write method', () => {
+    expect(methods).toHaveLength(10);
+  });
+
+  it.each(methods)(
+    'is refused by %s() before anything is sent, naming the view',
+    async (method) => {
+      const writes = writesOf(unreachable().orm.public.StockMetadata);
+      await expect(async () => writes[method]()).rejects.toMatchObject({
         code: 'ORM.OPERATION_UNSUPPORTED',
         message: `${method}() cannot write to model "StockMetadata": it is read from the view "stock_metadata"`,
         meta: { method, model: 'StockMetadata', ...view },
       });
+    },
+  );
+
+  it('would reach the database on a model stored in a table', async () => {
+    const writes = writesOf(unreachable().orm.public.Stock);
+    await expect(async () => writes.deleteAll()).rejects.not.toMatchObject({
+      code: 'ORM.OPERATION_UNSUPPORTED',
     });
   });
 
