@@ -7,6 +7,13 @@ export const contract = contractFromJson<Contract>(contractJson);
 
 export type TelemetryDb = ReturnType<typeof postgres<Contract>>;
 
+// Compute pauses the service about 5 seconds after its last request, and connections still open then die unnoticed.
+const CLOSE_IDLE_CONNECTIONS_AFTER_MS = 1_000;
+
 export function createTelemetryDb(url: string): TelemetryDb {
-  return postgres({ contract, url });
+  return postgres({
+    contract,
+    url,
+    poolOptions: { idleTimeoutMillis: CLOSE_IDLE_CONNECTIONS_AFTER_MS },
+  });
 }
