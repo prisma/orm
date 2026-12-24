@@ -6,8 +6,8 @@ Merge policy: the MongoDB GA coordinator checks each pull request after its revi
 
 | # | Slice | Depends on | Spec | State |
 | --- | --- | --- | --- | --- |
-| 1 | A relation gets an index | – | Section 1; criteria 1, 2, 3, 9 | Not started |
-| 2 | `@unique` on an optional field ignores documents without a value | 1; the converter from migration-values slice 1; ships with contract-fields group B | Section 2; criteria 4, 5, 6, 7 | Not started |
+| 1 | A relation gets an index (TML-4459) | – | Section 1; criteria 1, 2, 3, 9 | Not started |
+| 2 | `@unique` on an optional field ignores documents without a value (TML-4460) | 1; the converter from migration-values slice 1; ships with contract-fields group B | Section 2; criteria 4, 5, 6, 7 | Not started |
 | 3 | A one-to-one relation needs a unique key (TML-4385) | 2 | Section 3; criterion 8 | Not started |
 
 Validation in every slice: the test files it touches, `typecheck` and `lint` for each touched package, `lint:deps` when imports change. CI runs whole suites and `fixtures:check`.

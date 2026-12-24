@@ -28,13 +28,13 @@ For each relation written with `fields:` on a model that has a collection, a Pri
 
 - The relation says `index: false`.
 - The relation's only local field is stored as `_id`, which MongoDB always indexes.
-- Another index already serves it: its first keys are the relation's fields, in any order and in either direction, and it holds every document the include can look for. So it has no filter, isn't sparse and has no collation of its own. A unique index with the filter of section 2 counts when that filter is only on the relation's own fields, because an include looks up a value that is there. `@@unique([authorId, slug])` with an optional `slug` doesn't count: it leaves out documents with an `authorId` and no `slug`.
+- Another index already serves it: its first keys are the relation's fields, in any order and in either direction, and it holds every document the include can look for. So it has no filter, isn't sparse and has no collation of its own. A unique index with the filter of section 2 counts when that filter is only on the relation's own fields, because an include looks up a value that is there. The exception is a relation to an optional field, such as `references: [email]`: for each parent without a value, MongoDB reads the collection and finds nothing. We accept that, because the relation's own index would need another name than the unique one. `@@unique([authorId, slug])` with an optional `slug` doesn't count: it leaves out documents with an `authorId` and no `slug`.
 
 PostgreSQL drops its own index only when another one is on exactly the same columns, and otherwise lets the relation name the index that serves it. On MongoDB the relation has no foreign key entry in which to record a name, and MongoDB's own advice is to drop an index that is the beginning of another. So a longer index is enough here. If the user later removes the longer index, the next plan creates the relation's own.
 
 **`index:` on a relation** takes `true` or `false`. A name, which SQL accepts, is refused with a message that says why: the contract has no place for it, and an index that serves the relation is found without it. It is refused on the side without `fields:`, as on SQL. TypeScript writes the same option on `belongsTo`.
 
-**A variant's relation** gets an index over the whole collection, not one limited to the variant. MongoDB doesn't use the limited one for an include, because the include doesn't name the variant (run on 7.0 and 9.0). Two variants that store a relation under one name share the index.
+**A variant's relation** gets an index over the whole collection, as on SQL, where it goes on the base table. An index a variant writes itself is limited to the variant's documents. If the relation's were too, two variants with a relation on `authorId` would give two different indexes named `authorId_1`, and the schema would be refused over indexes nobody wrote. Covering the collection, they share one. An index the variant writes itself does serve that variant's relation, because an include names the variant once TML-4378 is in (run with the include as that fix sends it, on 7.0 and 9.0).
 
 **A list of ids** (`tagIds`, once the Prisma 6 reader project's relation over a list is in) gets the same index. MongoDB indexes each element and an include uses it.
 
@@ -82,7 +82,7 @@ A one-to-one relation is refused unless its key on the other model is `_id` or h
 - Indexes on fields inside embedded documents (project 2.1).
 - An `index: "<name>"` that is checked but not stored.
 - Relation indexes for the Prisma 6 reader.
-- Two null keys that join each other in an include. MongoDB matches a missing key with every document whose key is null (run on both versions), and PostgreSQL never does. It is wrong data in the ORM, not an index, and gets its own ticket.
+- Two null keys that join each other in an include. The ORM wrong-data project fixes it (TML-4378).
 - Any change in `packages/1-framework`.
 
 ## Acceptance criteria
