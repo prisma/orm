@@ -108,7 +108,7 @@ Nothing moves into the framework. TML-2213 proposes a shared base class there; t
 
 - **Filters.** In the object form of `where`, a field that holds an embedded document or a union takes the field's own type, not `unknown`. A list of embedded documents takes the whole list or one element, as a list of scalars does. `null` is accepted where the field is nullable.
 - **An embedded document is matched whole, as today.** MongoDB compares the entire object, so a partial one does not compile, except that a nullable member may be left out as in `create`. Two traps are documented with the dot-path filter as the way out: the order of members counts, and a member that was left out is not equal to one stored as `null`. Changing how such a filter matches belongs to typed filters, which must settle it before GA.
-- **Writes.** Updates and creates through a variant take a field's input type, as `create` does. Today they take its output type (TML-2229), so a field whose two types differ cannot be written with the value `create` accepts.
+- **Writes.** Updates and creates through a variant take a field's input type, as `create` does. Today they take its output type (a TODO in the ORM's `types.ts` says so, under the number of a finished SQL ticket), so a field whose two types differ cannot be written with the value `create` accepts.
 
 - **A model with no fields** takes no key in `where`. Today it takes any key there, though its rows and writes already refuse one (TML-3573).
 
