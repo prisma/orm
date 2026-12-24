@@ -31,7 +31,8 @@ For each relation written with `fields:` (`belongsTo` in TypeScript) on a model 
 - The relation says `index: false`.
 - Its only local field is stored as `_id`, which MongoDB always indexes.
 - The collection is `external` or `observed`, unless the relation says `index: true`. See "Collections Prisma doesn't manage".
-- Another index already serves it. That is an index whose first keys are the relation's fields in the same order, and whose keys are all ascending or descending, or a hashed index on the relation's one field. Text, `2dsphere` and wildcard indexes don't serve an include. It also holds every document the include can look for. So it isn't sparse, has no collation of its own, and has no filter. Two filters are allowed: the one of section 2, when it is only on the relation's own fields and the fields it references are required; and a variant's own condition, for a relation of that variant.
+- Another index already serves it. That is an index whose first keys are the relation's fields in the same order, and whose keys are all ascending or descending, or a hashed index on the relation's one field. Text, `2dsphere` and wildcard indexes don't serve an include. It also holds every document the include can look for: it isn't sparse, has no filter, and has no collation other than the collection's own (`simple` counts as none). One filter is allowed, a variant's own condition for a relation of that variant.
+- More than one of its fields is a list. MongoDB can't index two lists of one document, so the index would make writes fail.
 
 This departs from ADR 161, which adds the index unless another one is on exactly the same columns, and otherwise lets the relation name the index that serves it. On MongoDB the relation has no foreign key entry in which to record a name, and MongoDB advises dropping an index that is the beginning of another. If the user later removes the longer index, the next plan creates the relation's own.
 
@@ -71,16 +72,18 @@ A unique index over one or more optional fields gets a filter: each optional fie
 | `{ $exists: true }` | refused when they hold `null` | yes |
 | `{ $gte: '' }` | allowed | yes |
 
-The last form behaved the same for text, `int`, `long`, `double`, `decimal`, ObjectId, date, UUID and bool, and on a collection with a default collation. MongoDB uses the index for equality, `in`, `>`, `upsert`, update, delete and an include.
+The last form behaved the same for text, `int`, `long`, `double`, `decimal`, ObjectId, date, UUID and bool, and on a collection with a default collation. MongoDB uses the index for equality, `in`, `>`, `upsert`, update and delete, on 7.0, 8.0, 8.3 and 9.0.
+
+**It doesn't serve a relation.** With the plain `$lookup` the ORM sends for an include, MongoDB 8.0 and 8.3 don't use an index with a filter and read the whole collection for each parent. 7.0 and 9.0 use it (run on all four; the first version of this spec rested on 7.0 and 9.0 only). So an optional one-to-one gets an ordinary index for its relation, `userId_1`, beside `userId_1_not_null`. That also serves the queries listed next.
 
 **What the index no longer serves,** and a plain unique one did:
 
-- a sort by the field, `<`, "is not null", `where({ email: null })`, and `in` with a `null` in it;
+- a sort by the field, `<`, "is not null", `where({ email: null })`, `in` with a `null` in it, and a plain `$lookup` on the field;
 - for `@@unique([orgId, email])` with an optional `email`: `where({ orgId })`.
 
 Who needs these writes `@@index([email])` or `@@index([orgId])` beside it. A relation on `orgId` gets its own index anyway.
 
-**Its name** ends in `_not_null` when the user gives none. It would otherwise be `email_1`, and three things would go wrong. `@unique` beside `@@index([email])` would be refused for one name. A relation on the field that needs its own index would be refused too. And the old index would have to be dropped before the new one is built. ADR 317 rejects invented names because they "would depend on the order the indexes are written in, or change when another index appears". This one depends only on the index's own fields.
+**Its name** ends in `_not_null` when the user gives none. It would otherwise be `email_1`, and three things would go wrong. `@unique` beside `@@index([email])` would be refused for one name. A relation on the field, which needs its own index, would be refused too. And the old index would have to be dropped before the new one is built. ADR 317 rejects invented names because they "would depend on the order the indexes are written in, or change when another index appears". This one depends only on the index's own fields.
 
 **Replacing one unique index by another.** MongoDB can't change an index in place, but it holds both at once when their names differ (run). So when a plan replaces a unique index with another unique one on the same keys, and both the name and the options differ, it creates the new one first and drops the old one after. The order in a plan is given below. A plain index that takes the old one's name comes last, as `@@index([email])` beside `email String? @unique` does with `email_1`. Uniqueness doesn't lapse. If two documents have the same value, the create fails and the old index is still there. This happens at the upgrade, and later whenever an optional field becomes required or the other way round. Otherwise the drop has to come first, and the plan warns that nothing enforces the uniqueness in between. That happens when both have one name: the user wrote `map:`, an optional unique field changes its type, or another field of a compound index becomes the optional one. It also happens when only the name changes, such as `User_email_key` to `email_1` on a required field, because MongoDB refuses two indexes with one content, and when the new name is still held by another index that waits to be replaced. ADR 317 says drops always run first, because MongoDB refuses an index with the content of one it already holds. Here the contents differ, so the reason doesn't apply, and the ADR gets this exception.
 
@@ -167,7 +170,7 @@ The release has one upgrade text, written with the contract-fields project, whos
 1. A relation in PSL and the same one in TypeScript give byte-identical contracts with the index `authorId_1`. `index: false` leaves it out in both.
 2. No index is added for each case under "When none is added". One is added beside a named index that is filtered, sparse, has its own collation, or has the relation's field as a later key. For each of these without a name, and for another variant's index, the schema is refused at the relation with the message described.
 3. On a real server, `include` of a to-many relation, of a relation on a variant and of an optional one-to-one uses an index, shown by `explain`.
-4. For each supported type, an optional unique field accepts several documents with `null` and several without the field, refuses a repeated value, and `where` by equality, `in` and `upsert` use the index. Tested on the oldest and newest server CI runs, and on a collection with a default collation.
+4. For each supported type, an optional unique field accepts several documents with `null` and several without the field, refuses a repeated value, and `where` by equality, `in` and `upsert` use the index. Tested on 7.0, 8.x and 9.0, and on a collection with a default collation.
 5. The same for a compound unique index with one optional field, and for a variant's.
 6. For every type in criterion 4: `db init`, `db verify --strict` and a second plan report no difference; a live index with another bound, or with the literal object `{ $oid: … }` as its bound, is reported; the generated `migration.ts` gives the planner's `ops.json`; and the lowest value is pinned by a test that writes it out.
 7. Replacing a plain unique index creates the new one before it drops the old. With a repeated value in the collection the migration fails and the old index is still there. With one name for both, the plan warns and says to remove or change `map:` when that is the cause; tested with `map:` and with a changed type. It also warns when only the name changes. With a new plain index that takes the old name, the steps run in the order given. A plan that also writes a default, writes `[]` or removes an enum value applies to the documents described under "The order of a plan".
@@ -183,7 +186,7 @@ The release has one upgrade text, written with the contract-fields project, whos
 
 - Constraint: no change to the framework.
 - Constraint: section 1 needs TML-4378, which makes an include name the variant. Section 2 needs the migration-values project's converter and ships with the contract-fields project's format change. Section 3 comes after section 2.
-- Riskiest assumption: MongoDB goes on using a `$gte` filter for equality. It follows from the documented rule that a partial index is used when the query selects a subset of what the filter selects. A test with `explain` in CI, on the oldest and newest server, guards it.
+- Riskiest assumption: MongoDB goes on using a `$gte` filter for equality. It follows from the documented rule that a partial index is used when the query selects a subset of what the filter selects. A test with `explain` in CI guards it, on 7.0, 8.x and 9.0: the versions between the oldest and the newest behave differently.
 
 ## Alternatives rejected
 
