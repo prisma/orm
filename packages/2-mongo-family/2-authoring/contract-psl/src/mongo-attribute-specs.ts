@@ -451,11 +451,13 @@ function buildIndexModelSpec(name: 'index' | 'unique') {
       },
       include: {
         type: optional(list(str())),
-        documentation: 'Document paths included in the wildcard index projection.',
+        documentation:
+          'Document paths included in the wildcard index projection, named as MongoDB stores them.',
       },
       exclude: {
         type: optional(list(str())),
-        documentation: 'Document paths excluded from the wildcard index projection.',
+        documentation:
+          'Document paths excluded from the wildcard index projection, named as MongoDB stores them.',
       },
       default_language: {
         type: optional(str()),
@@ -491,7 +493,8 @@ function buildTextIndexModelSpec() {
       },
       weights: {
         type: optional(record(int({ min: 1, max: 99_999 }))),
-        documentation: 'Relative text-search weights by field, each from `1` through `99999`.',
+        documentation:
+          'Relative text-search weights by field, each from `1` through `99999`. Fields are named as MongoDB stores them, by their `@map` name.',
       },
       language: {
         type: optional(str()),

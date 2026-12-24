@@ -1014,6 +1014,23 @@ function withoutMergedIndexSites(
   );
 }
 
+/** The refusal of an index path that starts at a relation field the builder does not know, because PSL refused the relation: the field exists, and what it leads to is stored in another collection. */
+function pathIntoRelation(
+  refusal: BuildRefusal,
+  models: readonly ModelSymbol[],
+  binder: Binder,
+): BuildRefusal | undefined {
+  if (refusal.kind !== 'indexFieldUnknown' || refusal.owner.kind !== 'model') return undefined;
+  const { key, path, owner, fieldName, signature } = refusal;
+  if (path === fieldName) return undefined;
+  const model = models.find(({ name }) => name === owner.name);
+  const field = Object.values(model?.fields ?? {}).find(({ name }) => name === fieldName);
+  const target = field === undefined ? undefined : fieldTypeResolution(field, binder);
+  if (target?.kind !== 'model') return undefined;
+  const obstacle = { kind: 'otherCollection', model: target.symbol.name } as const;
+  return { kind: 'indexPathBlocked', key, path, partPath: fieldName, obstacle, signature };
+}
+
 /** Whether PSL already reported the cause of a refusal, so the builder's refusal would repeat it. */
 function alreadyReported(
   refusal: BuildRefusal,
@@ -1502,7 +1519,8 @@ export function interpretPslDocumentToMongoContract(
     valueObjects: valueObjectSites,
   };
   const built = buildMongoContractFromDefinition(definition, codecLookup, input.dataTypes);
-  for (const refusal of built.ok ? [] : built.failure.refusals) {
+  for (const builderRefusal of built.ok ? [] : built.failure.refusals) {
+    const refusal = pathIntoRelation(builderRefusal, allModels, binder) ?? builderRefusal;
     if (alreadyReported(refusal, droppedFields, polymorphism.reported)) continue;
     const diagnostic = refusalDiagnostic(refusal, sites);
     if ('range' in diagnostic) diagnostics.push(diagnostic);

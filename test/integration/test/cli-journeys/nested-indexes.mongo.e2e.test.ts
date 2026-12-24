@@ -1,7 +1,7 @@
 /**
  * Indexes on fields inside embedded documents, on MongoDB collections that hold documents.
  *
- * N1 applies each form an index can take, and N2 the same on an embedded model from TypeScript: `db verify --strict` finds nothing, a second plan is empty, and a query on the nested field uses the index. N3 renames a nested field and N4 removes one: the plan replaces or drops its index. N5 adopts an index made by hand. N6 adds a required list under a unique index on a field inside it: the plan warns, and does not fill it with one value for every document.
+ * N1 applies each form an index can take, and N2 the same on an embedded model from TypeScript: `db verify --strict` finds nothing, a second plan is empty, and a query on the nested field uses the index. N3 renames a nested field and N4 removes one: the plan replaces or drops its index. N5 adopts an index made by hand. N6 adds a required list under a unique index on a field inside it: the plan warns, and does not fill it with one value for every document. N7 applies indexes on a path of a variant. N8 applies a text index with the `simple` collation in a collection with another one.
  */
 
 import { timeouts } from '@repo/test-utils';
@@ -50,14 +50,19 @@ model Shop {
 `;
 }
 
+const ALL_FIELDS = `city   String
+  street String
+  zip    String
+  code   String`;
+
 const ALL_FORMS = `@@index([address.city])
-  @@index([sort(address.city, Desc), name])
+  @@index([sort(address.street, Desc), name])
   @@index([address.geo.lat])
   @@index([address.geo])
   @@index([items.sku])
-  @@index([second.city], type: "hashed")
+  @@index([address.code], type: "hashed")
   @@index([wildcard(address.meta)])
-  @@unique([address.city, name])
+  @@unique([address.zip])
   @@unique([second.city], sparse: true)
   @@textIndex([name, address.city])
   @@index([id, name])`;
@@ -100,32 +105,45 @@ describe('Journeys (MongoDB): indexes on fields inside embedded documents', {
 
   it('N1: creates each form, verifies it, and queries use it', async () => {
     const journey = start('nested_indexes_n1');
-    await begin(journey, 'migration plan', shops(''), 'N1');
-    await insertShops(journey);
-    await useSchema(journey, shops(ALL_FORMS), 'N1');
+    await begin(journey, 'migration plan', shops('', { address: ALL_FIELDS }), 'N1');
+    await journey.db.collection('shops').insertMany(
+      ['a', 'b'].map((name) => {
+        const { addr, ...rest } = shop(name, 'Rome');
+        return { ...rest, addr: { ...addr, street: `street ${name}`, zip: name, code: name } };
+      }),
+    );
+    await useSchema(journey, shops(ALL_FORMS, { address: ALL_FIELDS }), 'N1');
     await apply(journey, 'migration plan', [], 'N1 indexes');
 
     expect(await indexNames(journey)).toEqual([
       '_id_1_name_1',
-      'addr.city_-1_name_1',
       'addr.city_1',
-      'addr.city_1_name_1',
+      'addr.code_hashed',
       'addr.geo.lat_1',
       'addr.geo_1',
       'addr.meta.$**_1',
+      'addr.street_-1_name_1',
+      'addr.zip_1',
       'items.sku_1',
       'name_text_addr.city_text',
       'second.city_1',
-      'second.city_hashed',
     ]);
     expect({
       nested: await usedIndexes(journey, 'shops', { 'addr.geo.lat': 1.5 }),
       list: await usedIndexes(journey, 'shops', { 'items.sku': 'a-1' }),
       wildcard: await usedIndexes(journey, 'shops', { 'addr.meta.floor': 2 }),
+      compound: await usedIndexes(journey, 'shops', { 'addr.street': 'street a', name: 'a' }),
+      unique: await usedIndexes(journey, 'shops', { 'addr.zip': 'a' }),
+      hashed: await usedIndexes(journey, 'shops', { 'addr.code': 'a' }),
+      text: await usedIndexes(journey, 'shops', { $text: { $search: 'rome' } }),
     }).toEqual({
       nested: ['addr.geo.lat_1'],
       list: ['items.sku_1'],
       wildcard: ['addr.meta.$**_1'],
+      compound: ['addr.street_-1_name_1'],
+      unique: ['addr.zip_1'],
+      hashed: ['addr.code_hashed'],
+      text: ['name_text_addr.city_text'],
     });
     await expectVerified(journey, 'N1');
   });
@@ -194,5 +212,65 @@ describe('Journeys (MongoDB): indexes on fields inside embedded documents', {
     expect(operationLabels(planned).filter((label) => /fill/i.test(label))).toEqual([]);
     expect(planned.stdout).toContain('MIGRATION.REQUIRED_FIELD_NOT_FILLED');
     expect(planned.stdout).toContain('Shop.items');
+  });
+
+  it('N7: creates indexes on a path of a variant, and queries on the variant use them', async () => {
+    const journey = start('nested_indexes_n7');
+    const variants = (indexes: string) => `// use prisma-8
+
+type Spot {
+  city String
+  code String
+}
+
+model Place {
+  id   ObjectId @id @map("_id")
+  kind String
+
+  @@discriminator(kind)
+  @@map("places")
+}
+
+model Kiosk {
+  spot Spot @map("sp")
+
+  @@base(Place, "kiosk")
+  ${indexes}
+}
+
+model Office {
+  floor Int
+
+  @@base(Place, "office")
+}
+`;
+    await begin(journey, 'migration plan', variants(''), 'N7');
+    const places = journey.db.collection('places');
+    await places.insertMany([
+      { kind: 'kiosk', sp: { city: 'Rome', code: 'a' } },
+      { kind: 'office', floor: 1 },
+      { kind: 'office', floor: 2 },
+    ]);
+    await useSchema(journey, variants('@@index([spot.city])\n  @@unique([spot.code])'), 'N7');
+    await apply(journey, 'migration plan', [], 'N7 indexes');
+
+    expect(await indexNames(journey, 'places')).toEqual(['sp.city_1', 'sp.code_1']);
+    expect({
+      plain: await usedIndexes(journey, 'places', { kind: 'kiosk', 'sp.city': 'Rome' }),
+      unique: await usedIndexes(journey, 'places', { kind: 'kiosk', 'sp.code': 'a' }),
+    }).toEqual({ plain: ['sp.city_1'], unique: ['sp.code_1'] });
+    await expect(
+      places.insertOne({ kind: 'kiosk', sp: { city: 'Oslo', code: 'a' } }),
+    ).rejects.toMatchObject({ code: 11000 });
+    await expectVerified(journey, 'N7');
+  });
+
+  it('N8: creates a text index with the simple collation in a collection with another one', async () => {
+    const journey = start('nested_indexes_n8');
+    await useFixture(journey, 'contract-notes-collated.ts', 'N8');
+    await apply(journey, 'migration plan', [], 'N8 start');
+
+    expect(await indexNames(journey, 'notes')).toEqual(['body.text_text']);
+    await expectVerified(journey, 'N8');
   });
 });

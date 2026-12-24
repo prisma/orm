@@ -27,7 +27,8 @@ type Address {
 }
 
 type Item {
-  sku String
+  sku  String
+  note String?
 }
 
 model User {
@@ -171,6 +172,18 @@ describe('a PSL index on a path into a composite type', () => {
       'items.sku',
     ],
     [
+      '@@unique([items.note])',
+      'PSL_INVALID_INDEX',
+      'Unique index field "items.note" on model "Shop": "items.note" is optional. So one element of a list can have a value and another none, and MongoDB refuses the next document like that, with a filter too. Make "items.note" required.',
+      'items.note',
+    ],
+    [
+      '@@index([name], sparse: true, filter: "{}")',
+      'PSL_INVALID_INDEX',
+      'Index on model "Shop" combines `sparse: true` with a filter, which MongoDB does not allow. The index of a variant always has a filter, the condition of the variant. Remove `sparse`, and say in `filter` which documents the index covers.',
+      '@@index([name], sparse: true, filter: "{}")',
+    ],
+    [
       '@@unique([items.sku])',
       'PSL_INVALID_INDEX',
       'Unique index field "items.sku" on model "Shop": "items" is a list, which may be empty. MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. Choose which documents the index covers with `filter`, which names fields as MongoDB stores them, here "items.sku", or with `sparse: true`.',
@@ -186,6 +199,21 @@ describe('a PSL index on a path into a composite type', () => {
         code: 'PSL_UNRESOLVED_REFERENCE',
         message: 'Cannot find field "nmae" on "Shop"',
         at: 'nmae',
+      },
+    ]);
+  });
+
+  it('says a path into a relation that does not pair leads to another collection', () => {
+    const schema = shop('').replace(
+      '  shops Shop[]\n',
+      '  shops Shop[] @relation(name: "none")\n  @@index([shops.name])\n',
+    );
+    expect(refusalsOf(schema).filter(({ at }) => at === 'shops.name')).toEqual([
+      {
+        code: 'PSL_INVALID_INDEX',
+        message:
+          'Index field "shops.name" on model "User": "shops" is stored in another collection. Put the index on model "Shop".',
+        at: 'shops.name',
       },
     ]);
   });

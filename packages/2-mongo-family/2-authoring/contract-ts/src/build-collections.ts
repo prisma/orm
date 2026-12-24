@@ -159,10 +159,14 @@ function indexPathRefusal(
   return undefined;
 }
 
-function isTimeSeries(collection: string | undefined, scope: IndexPathScope): boolean {
-  return [...scope.models.values()].some(
-    (model) => model.collection === collection && model.collectionOptions?.timeseries !== undefined,
-  );
+/** The options of the model's collection, which one of the models stored in it declares. */
+function collectionOptionsOf(
+  { collection }: ModelNode,
+  scope: IndexPathScope,
+): MongoCollectionOptionsAuthoringInput | undefined {
+  return [...scope.models.values()].find(
+    (model) => model.collection === collection && model.collectionOptions !== undefined,
+  )?.collectionOptions;
 }
 
 /**
@@ -174,7 +178,7 @@ function isUnsupportedIdIndex(index: IndexNode, model: ModelNode, scope: IndexPa
   const [key, direction] = first;
   if (direction !== 1 && direction !== -1) return false;
   if (storedIndexKey(key, model.modelName, scope) !== DOCUMENT_ID) return false;
-  return direction === 1 || !isTimeSeries(model.collection, scope);
+  return direction === 1 || collectionOptionsOf(model, scope)?.timeseries === undefined;
 }
 
 function isTextIndex(index: IndexNode): boolean {
@@ -212,6 +216,7 @@ function indexShapeProblem(
     return 'wildcard-with-type';
   }
   if (directions.includes('hashed') && keys.length > 1) return 'hashed-several-fields';
+  if (directions.includes('hashed') && options.unique) return 'unique-hashed';
   if (
     directions.includes('hashed') &&
     keys.some(([key]) => leadsThroughList(key, model.modelName, input))
@@ -219,11 +224,16 @@ function indexShapeProblem(
     return 'hashed-list';
   }
   if (hasWildcard && options.expireAfterSeconds !== undefined) return 'ttl-with-wildcard';
+  if (keys.length > 1 && options.expireAfterSeconds !== undefined) return 'ttl-several-fields';
   if (!hasWildcard && options.wildcardProjection !== undefined) {
     return 'projection-without-wildcard';
   }
   if (options.collation !== undefined && !options.collation.locale)
     return 'collation-without-locale';
+  const collation = options.collation ?? collectionOptionsOf(model, input.scope)?.collation;
+  if (isTextIndex(index) && collation !== undefined && collation.locale !== 'simple') {
+    return 'text-with-collation';
+  }
   return undefined;
 }
 
@@ -283,6 +293,12 @@ export function checkModelIndexes(
       return {
         kind: 'refused',
         refusal: { kind: 'indexScopeConflict', key, reason: scoped.reason, signature },
+      };
+    }
+    if (scoped.index.sparse === true && scoped.index.partialFilterExpression !== undefined) {
+      return {
+        kind: 'refused',
+        refusal: { kind: 'indexShape', key, rule: 'sparse-with-filter', signature },
       };
     }
     return { kind: 'accepted', written, index: scoped.index };

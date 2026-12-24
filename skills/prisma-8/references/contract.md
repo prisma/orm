@@ -304,7 +304,9 @@ Mongo timestamps the ORM fills: in PSL, write `createdAt DateTime @onCreate(now(
 
 ## Workflow — Add an index (MongoDB)
 
-An index lists fields of the model, or paths to fields inside its embedded documents. A path uses the schema's field names; a list on the way needs no extra syntax.
+Start from the slow query. Index the fields it compares with `=` or `in`, then the field it sorts by, then those it compares with a range. After migrating, check it in `mongosh` with stored names: `db.shops.find({ "addr.city": "Rome" }).explain()` must name the index in its `winningPlan`; `COLLSCAN` there means that MongoDB still reads the whole collection.
+
+An index lists fields of the model, or paths to fields inside its embedded documents, named as in the schema. A list on the way needs no extra syntax.
 
 ```prisma
 type Address {
@@ -313,7 +315,8 @@ type Address {
 }
 
 type Item {
-  sku String
+  sku  String
+  note String?
 }
 
 model Shop {
@@ -323,22 +326,28 @@ model Shop {
   items   Item[]
 
   @@index([address.city])
-  @@index([sort(address.street, Desc), name])
+  @@index([address.city, sort(name, Desc)])
   @@index([items.sku])
   @@textIndex([name, address.city])
 }
 ```
 
-In TypeScript, in the model's `indexes`: `index({ 'address.city': 1 })`, `index({ 'address.street': -1, name: 1 })`, `index({ name: 'text', 'address.city': 'text' })`.
+In TypeScript, in the model's `indexes`: `index({ 'address.city': 1 })`, `index({ 'address.city': 1, name: -1 })`, `index({ name: 'text', 'address.city': 'text' })`.
 
-- **A path into a `Json` or `Bson` field is refused,** because nothing can check it. Declare a `type` for what the field holds, or index everything inside it with `@@index([wildcard(address.meta)])`, in TypeScript `index({ 'address.meta.$**': 1 })`.
-- **A path can't lead into a related model.** `author.name` is stored in the collection of the author's model, so put the index there.
-- **A unique index covers documents, not one list.** With `@@unique([items.sku], sparse: true)` no two shops share a `sku`, but one shop may hold the same `sku` twice.
-- **A unique index on a path needs each part to be required.** An optional part or a list is refused, unless the index says which documents it covers. `sparse: true` does that for an index on one path whose last part is required, such as `items.sku`: it leaves out a document without items or with an empty list. It does not help when the last part is optional or a list, because a stored `null` or empty list there counts as a value, nor in an index on several fields. Write a filter there, with the lowest value of the type: `@@unique([address.street], filter: "{\"addr.street\": {\"$gte\": \"\"}}")`.
-- **A filter names fields as MongoDB stores them,** `addr.street` above, while the index names them as the schema does. Nothing checks a filter: with the schema's name it matches no document, and the unique index enforces nothing.
-- **Do not index the id alone.** MongoDB has its own index on `_id`, so `@@index([id])`, `@@unique([id])` and `@unique` on the id are refused. A hashed index on the id, or one with more fields, is accepted.
-- **Index at most one list per index.** MongoDB refuses to store a document that has values in two lists of one index, such as `@@index([items.sku, tags])`. Two fields of the same list are fine. A hashed index can't be on a list at all, nor on a field inside one, and is refused.
+**Other kinds.** `@@textIndex` serves `$text` search. `type: "2dsphere"` serves queries by distance or area on GeoJSON points. `type: "hashed"` serves equality only, mostly as a shard key; it can't be on a list, on several fields, or unique. `wildcard(address.meta)`, in TypeScript the key `'address.meta.$**'`, indexes everything inside a `Json` or `Bson` field, which a path can't lead into.
+
+**A unique index on a path.** It keeps two documents from sharing a value; one document may still hold the same value twice in its own list. Which case is it?
+
+- **Every part is required and none is a list:** `@@unique([address.city])`.
+- **A list or an optional document on the way, and a required last part:** `@@unique([items.sku], sparse: true)`. It leaves out what has no value. This works for a single field only, and not on a variant.
+- **The last part is optional, or there are several fields, or the model is a variant:** a filter, `@@unique([address.street], filter: "{\"addr.street\": {\"$gte\": \"\"}}")`, in TypeScript `index({ 'address.street': 1 }, { unique: true, partialFilterExpression: { 'addr.street': { $gte: '' } } })`. Compare with `""` for text, `false` for a boolean, and `-1e308` for a number. A date or an ObjectId can't be written there yet: use `{"$type": "date"}` or `{"$type": "objectId"}`. Uniqueness holds, but no equality query uses that index, so add `@@index` on the same path with a `map:` of its own.
+- **Something inside a list is optional, such as `items.note`:** no filter works. Make it required.
+
+**A filter, `weights`, `include` and `exclude` name fields as MongoDB stores them:** `addr.street`, not `address.street`. Nothing checks them. With the schema's name a filter matches no document, and a unique index with it enforces nothing.
+
 - Without `map:` (`name` in TypeScript), an index is named after its stored keys, such as `addr.city_1`. An index created by hand under that name is adopted as it is.
+- Index at most one list per index. MongoDB refuses a document that has values in two lists of one index. Two fields of the same list are fine.
+- MongoDB has its own index on the id, so an index on the id alone is refused.
 
 ## Workflow — Add an extension-typed scalar (pgvector)
 

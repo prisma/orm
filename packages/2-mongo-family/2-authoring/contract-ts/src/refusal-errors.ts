@@ -147,6 +147,13 @@ const INDEX_SHAPE_MESSAGES: Readonly<Record<IndexShapeRule, string>> = {
   'hashed-several-fields': 'is hashed on several fields; a hashed index has exactly one field.',
   'hashed-list':
     'is hashed on a list, or on a field inside one. MongoDB refuses every document that holds a list there, an empty one too. Use 1 or -1, which index each element.',
+  'unique-hashed': 'is unique and hashed; MongoDB allows a unique index only with 1 or -1.',
+  'ttl-several-fields':
+    'sets expireAfterSeconds on several fields; MongoDB removes documents by an index on one field.',
+  'text-with-collation':
+    "is a text index with a collation, its own or its collection's. MongoDB allows only the collation { locale: 'simple' } on a text index, so set that one.",
+  'sparse-with-filter':
+    'combines sparse: true with a filter, which MongoDB does not allow. The index of a variant always has a filter, the condition of the variant. Remove sparse, and say in partialFilterExpression which documents the index covers.',
   'ttl-with-wildcard': 'sets expireAfterSeconds on a wildcard index, which MongoDB does not allow.',
   'projection-without-wildcard':
     'sets wildcardProjection but has no wildcard key; a wildcard projection needs a wildcard index.',
@@ -200,6 +207,8 @@ function valuelessPartWording(cause: ValuelessPart): string {
       return 'is optional';
     case 'list':
       return 'is a list, which may be empty';
+    case 'nullableElements':
+      return 'is a list whose elements may be null';
     case 'embeddedModel':
       return 'is an embedded model, which a contract cannot say is required';
     default:
@@ -207,13 +216,33 @@ function valuelessPartWording(cause: ValuelessPart): string {
   }
 }
 
+/** What a unique index on a path that may have no value does, and what to write instead. */
+function uniquePathAdvice(refusal: OptionalUniquePathRefusal): string {
+  const { storedPath, partPath, cause, filterFits, sparseFits } = refusal;
+  const required =
+    cause === 'optional'
+      ? `Make "${partPath}" required`
+      : cause === 'nullableElements'
+        ? `Make the elements of "${partPath}" required`
+        : undefined;
+  if (filterFits) {
+    return `MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. ${required === undefined ? 'Choose' : `${required}, or choose`} which documents the index covers with partialFilterExpression, which names fields as MongoDB stores them, here "${storedPath}"${sparseFits ? ', or with sparse: true' : ''}.`;
+  }
+  const problem =
+    'So one element of a list can have a value and another none, and MongoDB refuses the next document like that, with a filter too.';
+  const sparse = 'leave out what has no value with sparse: true';
+  if (required !== undefined) return `${problem} ${required}${sparseFits ? `, or ${sparse}` : ''}.`;
+  return sparseFits
+    ? `${problem} ${sparse.replace('leave', 'Leave')}.`
+    : `${problem} No unique index can do this yet, so remove it.`;
+}
+
 /** The error `defineContract` throws for a unique index on a path that may have no value. */
 export function optionalUniquePathError(refusal: OptionalUniquePathRefusal): StructuredError {
-  const { key, path, storedPath, partPath, cause, sparseFits, signature } = refusal;
-  const required = cause === 'optional' ? `Make "${partPath}" required, or choose` : 'Choose';
+  const { key, path, partPath, cause, signature } = refusal;
   return contractError(
     'CONTRACT.INDEX_INVALID',
-    `Model "${key.model}" index ${signature} is unique on "${path}", but "${partPath}" ${valuelessPartWording(cause)}. MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. ${required} which documents the index covers with partialFilterExpression, which names fields as MongoDB stores them, here "${storedPath}"${sparseFits ? ', or with sparse: true' : ''}.`,
+    `Model "${key.model}" index ${signature} is unique on "${path}", but "${partPath}" ${valuelessPartWording(cause)}. ${uniquePathAdvice(refusal)}`,
     {
       meta: {
         modelName: key.model,

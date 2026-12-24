@@ -183,6 +183,14 @@ const INDEX_SHAPE_MESSAGES: Readonly<
   'hashed-several-fields': () => 'Hashed indexes must have exactly one field',
   'hashed-list': () =>
     'A hashed index cannot be on a list, or on a field inside one: MongoDB refuses every document that holds a list there, an empty one too. Leave out `type: "hashed"`; an ordinary index covers each element.',
+  'unique-hashed': () =>
+    'A hashed index cannot be unique. Leave out `type: "hashed"`; an ordinary index can be unique.',
+  'ttl-several-fields': () =>
+    'expireAfterSeconds needs an index on exactly one field; MongoDB does not remove documents by an index on several',
+  'text-with-collation': () =>
+    'A text index cannot have a collation other than `collationLocale: "simple"`',
+  'sparse-with-filter': (model: string) =>
+    `Index on model "${model}" combines \`sparse: true\` with a filter, which MongoDB does not allow. The index of a variant always has a filter, the condition of the variant. Remove \`sparse\`, and say in \`filter\` which documents the index covers.`,
   'ttl-with-wildcard': () => 'expireAfterSeconds cannot be combined with wildcard() fields',
   'projection-without-wildcard': () =>
     'include/exclude options are only valid when the index contains a wildcard() field',
@@ -239,9 +247,32 @@ function valuelessPartWording(cause: ValuelessPart): string {
       return 'is optional';
     case 'list':
       return 'is a list, which may be empty';
+    case 'nullableElements':
+      return 'is a list whose elements may be null';
     default:
       return 'may have no value';
   }
+}
+
+/** What a unique index on a path that may have no value does, and what to write instead. */
+function uniquePathAdvice(refusal: OptionalUniquePathRefusal): string {
+  const { storedPath, partPath, cause, filterFits, sparseFits } = refusal;
+  const required =
+    cause === 'optional'
+      ? `Make "${partPath}" required`
+      : cause === 'nullableElements'
+        ? `Make the elements of "${partPath}" required`
+        : undefined;
+  if (filterFits) {
+    return `MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. ${required === undefined ? 'Choose' : `${required}, or choose`} which documents the index covers with \`filter\`, which names fields as MongoDB stores them, here "${storedPath}"${sparseFits ? ', or with `sparse: true`' : ''}.`;
+  }
+  const problem =
+    'So one element of a list can have a value and another none, and MongoDB refuses the next document like that, with a filter too.';
+  const sparse = 'leave out what has no value with `sparse: true`';
+  if (required !== undefined) return `${problem} ${required}${sparseFits ? `, or ${sparse}` : ''}.`;
+  return sparseFits
+    ? `${problem} ${sparse.replace('leave', 'Leave')}.`
+    : `${problem} No unique index can do this yet, so remove it.`;
 }
 
 /** The diagnostic for a unique index on a path that may have no value. */
@@ -249,15 +280,14 @@ export function optionalUniquePathDiagnostic(
   refusal: OptionalUniquePathRefusal,
   models: ReadonlyMap<string, ModelSites>,
 ): PslDiagnostic {
-  const { key, path, storedPath, partPath, cause, sparseFits } = refusal;
+  const { key, path, partPath, cause } = refusal;
   const site = models.get(key.model)?.indexes[key.position];
   if (site === undefined) throw new InvariantError(`A refused index of "${key.model}" has a site.`);
-  const required = cause === 'optional' ? `Make "${partPath}" required, or choose` : 'Choose';
   return atPath(
     site,
     path,
     'PSL_INVALID_INDEX',
-    `Unique index field "${path}" on model "${key.model}": "${partPath}" ${valuelessPartWording(cause)}. MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. ${required} which documents the index covers with \`filter\`, which names fields as MongoDB stores them, here "${storedPath}"${sparseFits ? ', or with `sparse: true`' : ''}.`,
+    `Unique index field "${path}" on model "${key.model}": "${partPath}" ${valuelessPartWording(cause)}. ${uniquePathAdvice(refusal)}`,
   );
 }
 

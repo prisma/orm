@@ -59,6 +59,12 @@ export type IndexShapeRule = NonExhaustive<
   | 'hashed-several-fields'
   /** Hashed, on a list or on a path through one. */
   | 'hashed-list'
+  | 'unique-hashed'
+  | 'ttl-several-fields'
+  /** A text index whose own collation, or without one its collection's, is not `simple`. */
+  | 'text-with-collation'
+  /** `sparse: true` beside a filter, the condition of a variant included. */
+  | 'sparse-with-filter'
   | 'ttl-with-wildcard'
   | 'projection-without-wildcard'
   | 'collation-without-locale'

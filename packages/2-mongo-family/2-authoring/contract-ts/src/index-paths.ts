@@ -89,12 +89,17 @@ function isEmbed(relation: RelationNode): relation is EmbedRelationNode {
 }
 
 function partIn(owner: FieldOwner, name: string, scope: IndexPathScope): IndexPathPart | undefined {
-  const model = owner.kind === 'model' ? scope.models.get(owner.name) : undefined;
-  const fields = (model ?? scope.valueObjects.get(owner.name))?.fields ?? [];
-  const field = fields.find(({ fieldName }) => fieldName === name);
+  if (owner.kind === 'valueObject') {
+    const valueObject = scope.valueObjects.get(owner.name);
+    const member = valueObject?.fields.find(({ fieldName }) => fieldName === name);
+    return member === undefined ? undefined : fieldPart(member);
+  }
+  const model = scope.models.get(owner.name);
+  if (model === undefined) return undefined;
+  const field = model.fields.find(({ fieldName }) => fieldName === name);
   if (field !== undefined) return fieldPart(field);
-  const embed = model?.relations?.filter(isEmbed).find(({ relationName }) => relationName === name);
-  return model === undefined || embed === undefined ? undefined : embedPart(embed, model);
+  const embed = model.relations?.filter(isEmbed).find(({ relationName }) => relationName === name);
+  return embed === undefined ? undefined : embedPart(embed, model);
 }
 
 /**

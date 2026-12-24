@@ -18,7 +18,16 @@ const Address = valueObject('Address', {
     tags: string().many(),
   },
 });
-const Item = valueObject('Item', { fields: { _id: string(), sku: string() } });
+const Part = valueObject('Part', { fields: { code: string() } });
+const Item = valueObject('Item', {
+  fields: {
+    _id: string(),
+    sku: string(),
+    note: string().optional(),
+    parts: field.valueObject(Part).many(),
+    detail: field.valueObject(Part).optional(),
+  },
+});
 const Key = valueObject('Key', { fields: { region: string() } });
 
 function build(indexes: Indexes, kioskIndexes: Indexes = []) {
@@ -39,6 +48,7 @@ function build(indexes: Indexes, kioskIndexes: Indexes = []) {
       second: field.valueObject(Address).optional(),
       items: field.valueObject(Item).many(),
       tags: string().many(),
+      loose: field.valueObject(Item).many({ elementsNullable: true }),
       vector: field.scalar(type.Vector()),
     },
     relations: {
@@ -51,7 +61,7 @@ function build(indexes: Indexes, kioskIndexes: Indexes = []) {
   });
   const Kiosk = model('Kiosk', {
     base: Shop,
-    fields: { spot: field.valueObject(Address) },
+    fields: { spot: field.valueObject(Address), extras: field.valueObject(Item).many() },
     indexes: kioskIndexes,
   });
   const Region = model('Region', {
@@ -63,7 +73,7 @@ function build(indexes: Indexes, kioskIndexes: Indexes = []) {
     family: mongoFamilyPack,
     target: mongoTargetPack,
     models: { User, Cover, Shop, Kiosk, Region },
-    valueObjects: { Address, Geo, Item, Key },
+    valueObjects: { Address, Geo, Item, Key, Part },
   });
 }
 
@@ -313,6 +323,38 @@ describe('a unique index on a path', () => {
     },
   );
 
+  it.each([
+    [{ 'items.note': 1 }, 'items.note', 'Make "items.note" required.'],
+    [
+      { 'items.detail.code': 1 },
+      'items.detail',
+      'Make "items.detail" required, or leave out what has no value with sparse: true.',
+    ],
+    [{ 'items.parts.code': 1 }, 'items.parts', 'Leave out what has no value with sparse: true.'],
+    [
+      { 'loose.sku': 1 },
+      'loose',
+      'Make the elements of "loose" required, or leave out what has no value with sparse: true.',
+    ],
+    [
+      { name: 1, 'items.parts.code': 1 },
+      'items.parts',
+      'No unique index can do this yet, so remove it.',
+    ],
+    [{ 'second.city': 1, 'items.note': 1 }, 'items.note', 'Make "items.note" required.'],
+  ] as const)('does not offer a filter for %j, where it cannot help', (fields, part, advice) => {
+    const { message, meta } = refusalOf([index(fields, { unique: true })]);
+    expect(meta).toMatchObject({ partPath: part });
+    expect(message.endsWith(advice)).toBe(true);
+    expect(message).toContain('with a filter too');
+  });
+
+  it('does not offer sparse on a variant, whose index has a filter', () => {
+    const { message } = refusalOf([], [index({ 'extras.sku': 1 }, { unique: true })]);
+    expect(message).toContain('"extras" is a list');
+    expect(message).not.toContain('sparse');
+  });
+
   it('accepts one whose parts are all required, and one that says which documents it covers', () => {
     const indexes = [
       index({ 'address.city': 1 }, { unique: true }),
@@ -331,6 +373,54 @@ describe('a unique index on a path', () => {
         partialFilterExpression: { 'items.sku': { $gte: '' } },
       }),
     ]);
+  });
+});
+
+describe('a combination MongoDB always refuses', () => {
+  const filter = { partialFilterExpression: { name: 'a' } };
+
+  it.each([
+    ['unique-hashed', index({ name: 'hashed' }, { unique: true })],
+    ['ttl-several-fields', index({ name: 1, kind: 1 }, { expireAfterSeconds: 60 })],
+    ['text-with-collation', index({ name: 'text' }, { collation: { locale: 'en' } })],
+    ['sparse-with-filter', index({ name: 1 }, { sparse: true, ...filter })],
+  ])('refuses %s', (reason, refused) => {
+    expect(refusalOf([refused])).toMatchObject({
+      code: 'CONTRACT.INDEX_INVALID',
+      meta: { reason },
+    });
+  });
+
+  it('refuses sparse on a variant, whose index has the condition of the variant', () => {
+    expect(refusalOf([], [index({ 'spot.city': 1 }, { sparse: true })])).toMatchObject({
+      meta: { modelName: 'Kiosk', reason: 'sparse-with-filter' },
+    });
+  });
+
+  it('accepts a text index with the simple collation, and sparse: false beside a filter', () => {
+    const indexes = [
+      index({ name: 'text' }, { collation: { locale: 'simple' } }),
+      index({ kind: 1 }, { sparse: false, ...filter }),
+    ];
+    expect(storedIndexes('shops', build(indexes))).toHaveLength(2);
+  });
+
+  it('needs the simple collation for a text index in a collection with a collation', () => {
+    const notes = (collation?: { readonly locale: string }) => () =>
+      defineContract({
+        family: mongoFamilyPack,
+        target: mongoTargetPack,
+        models: {
+          Note: model('Note', {
+            collection: 'notes',
+            fields: { _id: field.scalar(type.ObjectId()), text: string() },
+            collectionOptions: { collation: { locale: 'en' } },
+            indexes: [index({ text: 'text' }, collation === undefined ? {} : { collation })],
+          }),
+        },
+      });
+    expect(notes()).toThrow('MongoDB allows only the collation');
+    expect(notes({ locale: 'simple' })).not.toThrow();
   });
 });
 

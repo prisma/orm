@@ -19,6 +19,17 @@ changes:
       matches:
         - '@@index\([^\n]*type:\s*"hashed"'
         - '\bindex\(\s*\{[^}]*:\s*[''"]hashed[''"]'
+  - id: mongo-index-options-never-created
+    summary: |
+      `prisma contract emit` and `defineContract` refuse four more MongoDB indexes that the server never creates: a unique hashed index, `expireAfterSeconds` on several fields, a text index with a collation other than `simple`, and `sparse: true` beside a filter. The index of a variant always has a filter. In a Prisma schema the code is `PSL_INVALID_INDEX`; in TypeScript it is `CONTRACT.INDEX_INVALID` with `reason` `unique-hashed`, `ttl-several-fields`, `text-with-collation` or `sparse-with-filter`.
+    detection:
+      glob: "**/*.{prisma,ts,mts,cts}"
+      matches:
+        - '@@unique\([^\n]*type:\s*"hashed"'
+        - '@@(?:index|unique)\(\[[^\]\n]*,[^\]\n]*\][^\n]*expireAfterSeconds:'
+        - '@@textIndex\([^\n]*collationLocale:\s*"(?!simple")'
+        - '@@(?:index|unique)\([^\n]*sparse:\s*true'
+        - '\bindex\(\s*\{[^}]*\}\s*,\s*\{[\s\S]*?\b(?:sparse:\s*true|expireAfterSeconds:|collation:|unique:\s*true)'
   - id: prisma6-mongo-composite-index-path
     summary: |
       `prisma6Schema()` reads an index on a field inside a composite type, such as `@@index([address.city])`, and leaves out `@@index([id])`, which no database holds. The error code `PSL.PRISMA6_MONGO_COMPOSITE_INDEX_PATH_UNSUPPORTED` is gone.
@@ -58,6 +69,17 @@ In TypeScript, remove `index({ id: 1 })` from the model's `indexes`.
 ## `mongo-hashed-index-on-list`
 
 This applies only to a hashed index on a list, such as `tags String[]` with `@@index([tags], type: "hashed")`. Emit the contract: each one is reported. Every create that stored a list there failed, an empty list too. Remove `type: "hashed"`, or write `1` for `'hashed'` in TypeScript. An ordinary index covers each element of the list. Then emit the contract again and migrate the database.
+
+## `mongo-index-options-never-created`
+
+Emit the contract: each such index is reported. A migration that creates one always failed, so no database has it.
+
+- **A unique hashed index:** remove `type: "hashed"`.
+- **`expireAfterSeconds` on several fields:** keep it on an index on the date field alone, and put the other fields in an index of their own.
+- **A text index with a collation:** remove the collation, or write `collationLocale: "simple"`. In a collection with a default collation, the text index has to say `simple`: `{ collation: { locale: 'simple' } }`.
+- **`sparse: true` beside a filter, or on a variant:** remove `sparse`. To leave out documents without the field, say so in the filter, with the field's stored name: `{"nickname": {"$exists": true}}`.
+
+If a folder in the migrations directory creates such an index, delete it and those of any later migrations, which no database has applied either. Then emit the contract again and plan again with `prisma migration plan`.
 
 ## `prisma6-mongo-composite-index-path`
 

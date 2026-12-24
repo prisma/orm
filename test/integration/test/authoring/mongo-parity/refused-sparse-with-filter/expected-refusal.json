@@ -1,0 +1,13 @@
+{
+  "ts": {
+    "code": "CONTRACT.INDEX_INVALID",
+    "message": "Model \"Shop\" index {\"fields\":{\"address.street\":1},\"options\":{\"partialFilterExpression\":{\"address.street\":{\"$gte\":\"\"}},\"sparse\":true,\"unique\":true}} combines sparse: true with a filter, which MongoDB does not allow. The index of a variant always has a filter, the condition of the variant. Remove sparse, and say in partialFilterExpression which documents the index covers."
+  },
+  "psl": [
+    {
+      "code": "PSL_INVALID_INDEX",
+      "message": "Index on model \"Shop\" combines `sparse: true` with a filter, which MongoDB does not allow. The index of a variant always has a filter, the condition of the variant. Remove `sparse`, and say in `filter` which documents the index covers.",
+      "spanText": "@@unique([address.street], sparse: true, filter: \"{\\\"address.street\\\": {\\\"$gte\\\": \\\"\\\"}}\")"
+    }
+  ]
+}

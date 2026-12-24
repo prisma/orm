@@ -1,0 +1,13 @@
+{
+  "ts": {
+    "code": "CONTRACT.INDEX_INVALID",
+    "message": "Model \"Shop\" index {\"fields\":{\"address.city\":\"text\"},\"options\":{\"collation\":{\"locale\":\"en\"}}} is a text index with a collation, its own or its collection's. MongoDB allows only the collation { locale: 'simple' } on a text index, so set that one."
+  },
+  "psl": [
+    {
+      "code": "PSL_INVALID_INDEX",
+      "message": "A text index cannot have a collation other than `collationLocale: \"simple\"`",
+      "spanText": "@@textIndex([address.city], collationLocale: \"en\")"
+    }
+  ]
+}
