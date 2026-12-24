@@ -37,23 +37,37 @@ These come before MongoDB is Generally Available because they change what `ops.j
 A value JSON holds exactly is written as JSON, as today. Any other BSON value is written as MongoDB Extended JSON v2:
 
 ```json
+"values": "extendedJson",
 "filter": { "_id": { "$oid": "64b000000000000000000001" } },
 "update": { "$set": { "at": { "$date": "2020-01-01T00:00:00Z" }, "n": { "$numberLong": "5" }, "tries": 3 } }
 ```
 
-- **Numbers.** A JavaScript number stays a JSON number, because the MongoDB driver chooses the same BSON type for it before and after. `NaN`, the infinities and `-0`, which JSON loses, are written as `$numberDouble`. `Int32`, `Double`, `Long` and `Decimal128` instances and `bigint` are written with their type. So no migration file that exists today gets another content or hash.
+- **Numbers.** A JavaScript number stays a JSON number, because the MongoDB driver chooses the same BSON type for it before and after. `NaN`, the infinities and `-0`, which JSON loses, are written as `$numberDouble`. `Int32`, `Double`, `Long` and `Decimal128` instances and `bigint` are written with their type.
 - **Dates** use the readable form Extended JSON has for the years 1970 to 9999, and `{ "$date": { "$numberLong": "…" } }` outside them. ADR 192 wants a reviewer to see in `ops.json` what will happen, and milliseconds since 1970 don't show that.
-- **Every other type** has its canonical form: `$oid`, `$binary` (a `Uint8Array` too), `$timestamp`, `$regularExpression` (a JavaScript `RegExp` too), `$code`, `$symbol`, `$minKey`, `$maxKey`.
-- **An operation that holds such a value says so** with the field `"values": "extendedJson"`. An operation without it means what it means today: its documents go to MongoDB as they are. 8.0.1 refuses an operation with a field it does not know, before it runs anything, instead of storing `{ "$date": … }` as a subdocument, which MongoDB accepts in a `$set` (run on 8.3.18). The format version stays 1: see Decision records.
-- **What cannot be stored is refused when `migration.ts` runs,** with `MIGRATION.INVALID_OPERATION_ENTRY`, the operation and the path of the value: `undefined`, a function, a class instance that is not a BSON value, and a circular reference.
-- **A plain object that looks like Extended JSON,** such as `{ $date: 'x' }`, keeps its meaning in an operation without the field: it is sent as it is. In an operation that also holds a BSON value it could be read either way, so it is refused in the same way. No key Extended JSON reserves is a MongoDB operator (checked for all thirteen on 8.3.18: MongoDB refuses each as a query operator and as an expression).
-- **The reader accepts only the form the writer writes,** and refuses anything else by its path. The `bson` library also reads looser forms, some silently wrong: `{ "$numberInt": "abc" }` reads as 0.
+- **Every other type** has its canonical form: `$oid`, `$binary` (a `Uint8Array` too), `$timestamp`, `$regularExpression` (a JavaScript `RegExp` too), `$code` with `$scope`, `$symbol`, `$minKey`, `$maxKey`.
+- **This is not the form `mongo/bson@1` has in `contract.json`,** which is canonical for every value, numbers and dates too. Here plain numbers keep existing hashes, and a person reviews the file. Both are valid Extended JSON.
 
-**Where it happens.** An operation holds its documents in this stored form from the moment a factory (`dataTransform`, `deleteDocuments`, `createIndex`, `collMod` and the others) returns it. The runner already reads every operation through one deserializer, whether it comes from a file or straight from the planner, and that deserializer turns the values back. This needs no change in the framework, which hashes and writes the operations it is given: they are already plain JSON, so the hash is right.
+**The marker.** An operation that holds such a value has the field `"values": "extendedJson"`. An operation without it means what it means today: its documents go to MongoDB as they are, also when one has a `$date` key. 8.0.1 refuses an operation with a field it does not know, instead of storing `{ "$date": … }` as a subdocument, which MongoDB accepts in a `$set` (run on 8.3.18).
 
-Comparing a check with what the database reports has to compare BSON values by value, for a partial index or a validator that holds one.
+**What is refused** when `migration.ts` runs, with `MIGRATION.INVALID_OPERATION_ENTRY`, the operation, the path of the value and what to write instead:
 
-**Statement previews** (`migration show`, `migration plan`) print these values as mongosh takes them: `ObjectId("…")`, `ISODate("…")`.
+- `undefined`, a function, a symbol, a circular reference, a sparse array, an invalid date, and a `bigint` outside 64 bits;
+- a class instance that is not a BSON value, or one from another major version of `bson`; the message names the import to use, `@prisma/orm-mongo/bson`;
+- a JavaScript regular expression with a flag other than `i`, `m` and `s`, which MongoDB has no option for;
+- a `DBRef`, with the advice to write `{ $ref, $id }`;
+- a plain object with one of the keys `$oid`, `$date`, `$numberInt`, `$numberLong`, `$numberDouble`, `$numberDecimal`, `$binary`, `$timestamp`, `$regularExpression`, `$code`, `$symbol`, `$minKey`, `$maxKey`. People copy this form from Compass or `mongoexport`, and MongoDB would store it as a subdocument. The message says to write `new Date(…)` and so on. None of these keys is a MongoDB operator: 8.3.18 refuses each in a query and in an expression. So no working migration needs one.
+
+`$regex` with `$options`, and `$ref` with `$id`, are ordinary keys, written and read as they are. The reader accepts only the form the writer writes. We walk the documents ourselves in both directions, because the `bson` library turns `{ $regex }` into a regular expression and `{ $ref, $id }` into a `DBRef`, and reads `{ "$numberInt": "abc" }` as 0.
+
+**Where it happens.** A factory (`dataTransform`, `deleteDocuments`, `createIndex`, `collMod` and the others) converts the documents it is given first, and builds the operation, its id, its label and its descriptions from the result. So the operation still holds instances of our command classes, but the documents inside are in stored form. The framework then hashes and writes what it is given, unchanged. The places that hold documents are: the filter, update, document and pipeline of a raw command, `partialFilterExpression`, `validator`, the value of a field filter in a check, and `meta.rewrite.filter` and `.value`. The runner reads every operation through one deserializer, from a file or straight from the planner, and that turns the values back.
+
+- An operation that comes from another package's `OpFactoryCall` is converted in `renderOps`.
+- An operation assembled by hand, or changed after a factory made it, is checked by `MongoMigration` before the operations are read, through the hook `beginOperationsRead` that the framework already has. One that holds an unconverted value is refused, with the name of the exported function that converts it.
+- The converter, the reader, the key list and a printer for mongosh are one module in the MongoDB family's foundation layer, because the target, the family's previews and later `contract.json` need them.
+
+**Comparing.** A check compares BSON values by value, and numbers by their numeric value, because the driver reads a `long` back as a JavaScript number.
+
+**What we print.** Statement previews, and the queries the runner tells a user to run in mongosh, print these values as mongosh takes them: `ObjectId("…")`, `ISODate("…")`, `UUID("…")`.
 
 ### 2. Transforms from the typed builder
 
@@ -61,23 +75,44 @@ Comparing a check with what the database reports has to compare BSON values by v
 
 - This is what ADR 192 asks for: `ops.json` carries the form after lowering, and applying it compiles nothing.
 - It covers every stage and expression the builder has or gets later, without a new shape in the format.
-- The raw update commands gain an optional `upsert`, since the typed ones have it.
-- The code that turns the syntax tree into documents needs no codec and moves from the adapter to the family's `mongo-lowering` package, where the target can use it. The adapter uses it from there.
-- The reader keeps the typed `aggregate` command, because 8.0.1 wrote it. Nothing writes it any more. Running an existing `migration.ts` that has a typed check again therefore writes other content and another hash. Files that are not written again don't change.
-- A value that still waits for its field's codec (`MongoParamRef`) is refused when the file runs. The builder makes none today. The project that makes it encode values by field has to resolve them here.
+- The raw update commands gain an optional `upsert`, since the typed ones have it. 8.0.1 refuses that field too.
+- The code that turns the syntax tree into documents needs no codec and moves from the adapter to the family's `mongo-lowering` package, with the mapping of each command. The adapter uses it from there.
+- The stored plan keeps its collection, command and `meta`, and drops `resultShape`, which nothing reads.
+- The reader keeps the typed `aggregate` command, because 8.0.1 wrote it. Nothing writes it any more.
+- A value that still waits for its field's codec (`MongoParamRef`) is refused when the file runs. The builder makes none today. Project 1.3, which makes it encode values by field, adds that step between lowering and converting. Encoding is asynchronous, so `dataTransform` will then return a promise. The framework already awaits operations, so a normal `migration.ts` keeps compiling.
 
 ### 3. Default collations
 
-An index without a collation means "the collection's". So:
+An index without a collation means "the collection's". MongoDB reports the collation an index ended up with, and none for `simple`. With C the collection's default and D another collation:
 
-- **The runner** compares an after-check or before-check on `listIndexes` with that meaning. An index whose collation is the collection's own also matches a check that says "no collation", and one that differs doesn't. An index MongoDB reports without a collation, on a collection that has one, uses the `simple` collation, and matches a check for `simple` only. The checks stored in `ops.json` stay as they are, so a migration 8.0.1 wrote now applies.
-- **The verifier and the planner** give an index without a collation its collection's before they compare.
+| Collection's default | Index has | MongoDB reports | We compare as | A check for "no collation" | A check for `simple` |
+| --- | --- | --- | --- | --- | --- |
+| none or `simple` | none or `simple` | none | none | matches | matches |
+| none or `simple` | D | D | D | no | no |
+| C | none given, or C | C | none | matches | no |
+| C | `simple` | none | `simple` | no | matches |
+| C | D | D | D | no | no |
+
+A check that names a collation matches when what MongoDB reports has the fields it names.
+
+- **The runner** answers a condition on `collation` by this table, for checks whose source is `listIndexes`. It does so at the condition itself, so `not` and both expectations work without a rule of their own. The checks stored in `ops.json` stay as they are, so a migration 8.0.1 wrote now applies.
+- **The verifier and the planner** bring both sides to the fourth column before they compare or write a drop.
+- **Text and `2d` indexes** support only `simple`: MongoDB refuses to create one that would inherit another collation (run on 8.3.18). The contract builder refuses such an index unless it says `collation: { locale: 'simple' }`, and says to add that. It never worked, so no one loses anything.
 
 ### 4. The whole validator
 
-- Introspection keeps everything in a validator, not only its `$jsonSchema`. Verify reports a validator with an extra or different condition as different from the contract's, in both modes, as it does a `$jsonSchema` that differs. A validator on a collection whose contract has none is reported as an extra.
-- `db update` plans the validator change, and says in its label that it removes a condition the contract does not have.
-- The after-check of `collMod` compares the whole validator, as the one of `createCollection` does. This changes the hash of newly written migrations only.
+- Introspection keeps everything in a validator: the `$jsonSchema`, now optional, and the remaining conditions in a second field, so that the compiler lists every reader.
+- A condition the contract does not have is something only the database has, like an extra index. `db verify --strict` fails on it and `db verify` warns, as for those. That holds beside our `$jsonSchema`, and for a validator with no `$jsonSchema` on a collection whose contract has none.
+- `db update` plans the validator change, and says in its label that it removes a condition the contract does not have. It does that today with a `$jsonSchema` the contract does not have. Someone who wants to keep a rule of their own gives the collection another control policy than `managed`; a contract cannot hold the rule.
+- The after-check of `collMod` compares the whole validator, as ADR 188 says the one of `createCollection` does. A `collMod` that 8.0.1 wrote keeps its own check.
+
+### What a user has to know
+
+Files that are not written again keep their content and their hash. Running an unchanged `migration.ts` again gives another hash in two cases: a `collMod` with a `$jsonSchema`, and a check from the typed builder. ADR 331 tells people to repair a lost `migration.json` that way, so it gets this exception. The upgrade instructions say:
+
+- upgrade the whole team and the deploy first: 8.0.1 refuses the new files with "this is a bug in Prisma: please report it", and running `migration.ts` with 8.0.1 writes the old form again;
+- how to find values the old release lost (`ObjectId`, `Date`, regular expressions, `Long`, `undefined` in a filter), to run the file again when no database has applied it, and what to check in the data when one has;
+- do not run the `migration.ts` of an applied migration again.
 
 ## Alternatives rejected
 
@@ -90,24 +125,27 @@ An index without a collation means "the collection's". So:
 
 ## Non-goals
 
-- BSON values in `contract.json` (a partial filter with a date, enum members of type long or ObjectId, TML-3470). Project 1.1 owns that format, and can use the same form.
-- Encoding builder operands by field (project 1.3). Here a value is stored as the builder was given it.
-- A collation setting removed from the contract (TML-3795).
+- BSON values in `contract.json` (a partial filter with a date, enum members of type long or ObjectId, TML-3470). Project 1.1 owns that format.
+- Encoding builder operands by field (project 1.3). Here a value is stored as the builder was given it, so a hex string still matches no ObjectId.
+- A collation setting removed from the contract (TML-3795). It needs a table of each locale's defaults, which can change with the server's version. It can be fixed after GA as a defect.
 - Transactions for data transforms (TML-2282).
+- Statements in `migration show`, which prints none for MongoDB today, and previews of hand-written transforms.
 
 ## Acceptance criteria
 
-1. For each BSON type, a transform with that value in its filter and in its update, written with `migration.ts` and applied with `db migrate`, matches and stores a value of that type on a real server. The same for the four rows of the table in Problem: the first three apply correctly, `undefined` is refused when the file runs.
-2. A check and a partial index that hold a date or an ObjectId pass their before- and after-checks, and a second run skips them.
-3. Refusals when writing and when reading name the operation and the path.
-4. Each of the eight typed write commands, and a pipeline with a stage the old reader did not know, applies from `ops.json` with the effect it has when run through the client.
-5. A collection with a default collation and an index passes `db init`, `db migrate`, `db verify --strict` and a second run. So does one with a `simple` index and one with an index that names another collation. An index whose collation differs from what the contract means is reported.
-6. The migration 8.0.1 writes for criterion 5 applies unchanged.
-7. `db verify`, with and without `--strict`, reports a validator that has an extra condition, and one with no `$jsonSchema`; `db update` restores the contract's and says what it removes; a `collMod` is not skipped over such a validator.
-8. The stored samples of 8.0.1 and the fixed migrations in `migration-format-1.test.ts` pass unchanged.
-9. The published 8.0.1 packages (`8.0.1-ea.0` for MongoDB), given a file with the new field, refuse it and leave the database unchanged.
-10. An operation without the field keeps its hash and its meaning, also when one of its documents has a `$date` or `$oid` key.
-11. No file in `packages/1-framework` changes.
+1. For each BSON type, a transform with that value in its filter and in its update, written with `migration.ts` and applied with `db migrate`, matches and stores a value of that type on a real server. A filter with `$regex`, `$options` and a date works too.
+2. Every refusal listed above happens when the file runs, writes no `ops.json`, and names the operation, the path and what to write.
+3. A check, a partial index and a validator that hold a date, an ObjectId, a `Long`, a `Decimal128` or a regular expression pass their checks, and a second run skips them. A check for another date does not match.
+4. Two `deleteDocuments` that differ only in a regular expression have different ids.
+5. A transform stopped half way finishes on the next `db migrate`.
+6. Each of the eight typed write commands, and a pipeline with a stage the old reader did not know, applies from `ops.json` with the effect it has when run through the client.
+7. A test covers each row of the collation table, for `exists`, `notExists` and `not`. A collection with a default collation and an index passes `db init`, `db migrate`, `db verify --strict` and a second run; so does one with a `simple` index and one with an index that names another collation. A live index whose collation differs from the contract's meaning is reported, and `db update` replaces it.
+8. The migration 8.0.1 writes for criterion 7 applies unchanged, also on a database where 8.0.1 stopped at it.
+9. `db verify` warns and `db verify --strict` fails on a validator with an extra condition, with or without a `$jsonSchema`; `db update` restores the contract's validator, or removes it when the contract has none, and says so; a new `collMod` is not skipped over such a validator.
+10. The stored samples of 8.0.1 and the fixed migrations in `migration-format-1.test.ts` pass unchanged. An operation without the marker keeps its hash and its meaning, also when one of its documents has a `$date` or `$oid` key.
+11. The published 8.0.1 packages (`8.0.1-ea.0` for MongoDB) refuse a file with the marker, and one with `upsert`, before they run any operation of the application. Tested on a database already set up and on a new one, where 8.0.1 creates Prisma's own collections first.
+12. This release reads the operations of every contract space before it runs the first.
+13. No file in `packages/1-framework` changes.
 
 ## Adapter impact
 
@@ -115,11 +153,11 @@ MongoDB only: `2-adapter` (introspection, lowering moves out, the inspection the
 
 ## Decision records and docs
 
-Amend ADR 188 (serialization, checks, DML operations), ADR 192 (what MongoDB's `ops.json` carries) and ADR 331. ADR 331 gets a rule about maturity: what only a family or target below GA writes inside a format becomes final when that family or target is GA, and what the framework or a GA family writes is final since 8.0.0. Until then such a change keeps the format version, but an earlier release must still refuse the file rather than misread it. This follows from the compatibility policy, which covers only what is GA, and from the reason ADR 331 gives for raising a version, that "an earlier reader would not notice the entry". Raising the version instead would need a new hook between the framework's migration writer and the family, for people whose packages are pinned to one minor release. Update "10. MongoDB Family", "7. Migration System", the Prisma 8 skill's migration pages and the upgrade instructions, which name the message 8.0.1 gives for the new file ("report a bug") and say to upgrade. Extend the stored samples' `mongo` project.
+Amend ADR 188 (serialization, checks, DML operations), ADR 192 (what MongoDB's `ops.json` carries) and ADR 331. ADR 331 gets a rule about maturity: what only a family or target below GA writes inside a format becomes final when that family or target is GA, and what the framework or a GA family writes is final since 8.0.0. Until then such a change keeps the format version, but an earlier release must still refuse the file rather than misread it. This follows from the compatibility policy, which covers only what is GA, and from the reason ADR 331 gives for raising a version, that "an earlier reader would not notice the entry". It narrows two sentences of ADR 331: "a release cannot add a field to a format without raising its version" and "From `8.0.0`, a change to a format is a new format version". Raising the version instead would need a new hook between the framework's migration writer and the family, for people whose packages are pinned to one minor release. Update "10. MongoDB Family", "7. Migration System", the Prisma 8 skill's migration pages and the upgrade instructions, which name the message 8.0.1 gives for the new file ("report a bug") and say to upgrade. Extend the stored samples' `mongo` project.
 
 ## Failure state
 
-The writer refuses before `ops.json` is written. The reader refuses before the first operation runs, since it reads all of them first.
+The writer refuses before `ops.json` is written. The reader refuses before the first operation of any contract space runs. A run that stops part way leaves its earlier operations applied, as ADR 188 describes, and the next run finishes it.
 
 ## Assumptions
 
