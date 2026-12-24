@@ -15,7 +15,7 @@
 
 This is a one-safe-path case: another order breaks the app or loses values.
 
-**Does anyone use the app?** Nobody does if the project has no deploy command, no ref a deploy uses, and only a local database. Then one deploy is enough, and copying values is simplest as two migrations: one that fills, and a later one that drops. If you can't tell, assume people do.
+**Does anyone use the app?** The project alone can't show that nobody does, because a host's dashboard can hold the deploy command and the database address. If the user says that nobody uses it yet, or has just created the project with you, one deploy is enough, and copying values is simplest as two migrations: one that fills, and a later one that drops. Otherwise assume people do.
 
 **Where does the deploy go?** Read its `db migrate` command, or Composer's `targetRef`.
 
