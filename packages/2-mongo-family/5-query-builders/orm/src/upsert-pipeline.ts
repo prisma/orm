@@ -1,4 +1,5 @@
-import { DOCUMENT_ID, UPSERT_INSERTING_FIELD } from '@internal/mongo-contract';
+import { DOCUMENT_ID } from '@internal/mongo-contract';
+import { UPSERT_INSERTING_FIELD } from '@internal/mongo-contract/reserved-names';
 import {
   MongoAddFieldsStage,
   MongoAggArrayFilter,
@@ -193,7 +194,11 @@ function pullMatch(field: string, item: MongoAggExpr, value: MongoValue): MongoA
   refusePattern(field, value);
   if (!isPlainDocument(plainValueOf(value))) return equal(item, MongoAggLiteral.of(value));
   if (!isPlainDocument(value)) {
-    return refuseOperand('pull', field, 'it cannot match a document in a list of JSON or BSON values');
+    return refuseOperand(
+      'pull',
+      field,
+      'it cannot match a document in a list of JSON or BSON values',
+    );
   }
   return both(
     hasType(item, 'object'),

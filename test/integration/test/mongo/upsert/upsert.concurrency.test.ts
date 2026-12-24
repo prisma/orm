@@ -13,29 +13,31 @@ const values = { int32: 0, int64: 0n, double: 0, decimal: '0', tags: [], items: 
 const upsertDoc = (docs: Orm['docs'], id: string) =>
   docs.upsert({ create: { ...values, id, key: id }, update: (u) => [u.int32.inc(1)] });
 
-const cases: Record<string, { collection: string; write: (orm: Orm, id: string) => Promise<unknown> }> =
-  {
-    _id: { collection: 'docs', write: ({ docs }, id) => upsertDoc(docs.where({ id }), id) },
-    'a unique field': {
-      collection: 'docs',
-      write: ({ docs }, id) => upsertDoc(docs.where({ key: id }), id),
-    },
-    'a unique field and another condition': {
-      collection: 'docs',
-      write: ({ docs }, id) => upsertDoc(docs.where({ key: id }).where({ double: 0 }), id),
-    },
-    'a unique field through variant()': {
-      collection: 'tasks',
-      write: ({ tasks }, code) =>
-        tasks
-          .variant('bug')
-          .where({ code })
-          .upsert({
-            create: { code, count: 0, severity: 'low' } as never,
-            update: (u) => [u.count.inc(1)],
-          }),
-    },
-  };
+const cases: Record<
+  string,
+  { collection: string; write: (orm: Orm, id: string) => Promise<unknown> }
+> = {
+  _id: { collection: 'docs', write: ({ docs }, id) => upsertDoc(docs.where({ id }), id) },
+  'a unique field': {
+    collection: 'docs',
+    write: ({ docs }, id) => upsertDoc(docs.where({ key: id }), id),
+  },
+  'a unique field and another condition': {
+    collection: 'docs',
+    write: ({ docs }, id) => upsertDoc(docs.where({ key: id }).where({ double: 0 }), id),
+  },
+  'a unique field through variant()': {
+    collection: 'tasks',
+    write: ({ tasks }, code) =>
+      tasks
+        .variant('bug')
+        .where({ code })
+        .upsert({
+          create: { code, count: 0, severity: 'low' } as never,
+          update: (u) => [u.count.inc(1)],
+        }),
+  },
+};
 
 describe('simultaneous Mongo upserts', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
   let server: UpsertServer;

@@ -117,7 +117,10 @@ describe('an operation an upsert refuses', () => {
   type Update = Parameters<ReturnType<typeof usersOver>['upsert']>[0]['update'];
 
   it.each<[string, Update]>([
-    ['cannot apply two operations to "loginCount"', (u) => [u.loginCount.inc(1), u.loginCount.mul(2)]],
+    [
+      'cannot apply two operations to "loginCount"',
+      (u) => [u.loginCount.inc(1), u.loginCount.mul(2)],
+    ],
     ['cannot apply push to "tags"', (u) => [u.tags.push({ $each: ['a'] } as never)]],
     ['cannot apply addToSet to "tags"', (u) => [u.tags.addToSet({ $each: ['a'] } as never)]],
     ['cannot apply pull to "tags"', (u) => [u.tags.pull({ $in: ['a'] } as never)]],

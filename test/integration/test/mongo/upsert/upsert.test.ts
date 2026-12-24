@@ -1,5 +1,11 @@
+import {
+  MongoAndExpr,
+  MongoFieldFilter,
+  type MongoFilterExpr,
+  MongoOrExpr,
+} from '@internal/mongo-query-ast/execution';
 import { timeouts } from '@repo/test-utils';
-import { Decimal128, type Document, Double, EJSON, Int32, Long, ObjectId } from 'bson';
+import { BSON, Decimal128, type Document, Double, Int32, Long, ObjectId } from 'mongodb';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createCollections, ormOver, startServer, type UpsertServer } from './setup';
 
@@ -18,7 +24,7 @@ const create = {
   double: 3.5,
   decimal: '4.50',
   tags: ['created'],
-  items: [{ label: 'created', marks: [] }],
+  items: [{ label: 'created', size: null, marks: [] }],
 } satisfies Omit<DocCreate, 'id' | 'key'>;
 
 const inserted = {
@@ -27,7 +33,7 @@ const inserted = {
   double: new Double(3.5),
   decimal: Decimal128.fromString('4.50'),
   tags: ['created'],
-  items: [{ label: 'created', marks: [] }],
+  items: [{ label: 'created', size: null, marks: [] }],
 };
 
 const stored = {
@@ -38,7 +44,7 @@ const stored = {
   tags: ['a', 'b', 'a'],
   items: [
     { label: 'x', size: new Int32(1), marks: ['m', 'n'] },
-    { label: 'x', marks: [] },
+    { label: 'x', size: null, marks: [] },
     { size: new Int32(1), marks: ['m'] },
     { marks: ['n', 'm'] },
   ],
@@ -49,10 +55,13 @@ const stored = {
 const { note: _note, place: _place, ...withoutOptional } = stored;
 
 const operations: Record<string, DocUpdate> = {
-  'plain values': { int32: 7, note: 'updated', place: { city: 'Rome' }, items: [] },
-  'a string that looks like a field path': { note: '$key', tags: ['$$ROOT', '$tags'] },
-  'null values': { note: null, place: null },
-  set: (u) => [u.int64.set(5n), u.place.set({ city: 'Oslo' })],
+  'set several fields': (u) => [u.int32.set(7), u.note.set('updated'), u.items.set([])],
+  'set a string that looks like a field path': (u) => [
+    u.note.set('$key'),
+    u.tags.set(['$$ROOT', '$tags']),
+  ],
+  'set null': (u) => [u.note.set(null), u.place.set(null)],
+  'set an int64 and a document': (u) => [u.int64.set(5n), u.place.set({ city: 'Oslo', zip: null })],
   unset: (u) => [u.note.unset(), u.place.unset()],
   'inc int32': (u) => [u.int32.inc(5)],
   'inc int32 past the 32-bit range': (u) => [u.int32.inc(2147483647)],
@@ -69,11 +78,13 @@ const operations: Record<string, DocUpdate> = {
   'mul double': (u) => [u.double.mul(-2)],
   'mul decimal': (u) => [u.decimal.mul('2.20')],
   'push a value': (u) => [u.tags.push('c')],
-  'push a document': (u) => [u.items.push({ label: 'pushed', marks: ['$key'] })],
+  'push a document': (u) => [u.items.push({ label: 'pushed', size: null, marks: ['$key'] })],
   'addToSet a new value': (u) => [u.tags.addToSet('c')],
   'addToSet a value that is there': (u) => [u.tags.addToSet('b')],
-  'addToSet a document that is there': (u) => [u.items.addToSet({ label: 'x', marks: [] })],
-  'addToSet a new document': (u) => [u.items.addToSet({ label: 'new', marks: [] })],
+  'addToSet a document that is there': (u) => [
+    u.items.addToSet({ label: 'x', size: null, marks: [] }),
+  ],
+  'addToSet a new document': (u) => [u.items.addToSet({ label: 'new', size: null, marks: [] })],
   'pop the last': (u) => [u.tags.pop(1)],
   'pop the first': (u) => [u.tags.pop(-1)],
   'pull a value': (u) => [u.tags.pull('a')],
@@ -94,7 +105,7 @@ const storedDocuments: Record<string, Document> = {
   'empty lists': { ...stored, tags: [], items: [] },
 };
 
-const text = (value: unknown) => EJSON.stringify(value, { relaxed: false });
+const text = (value: unknown) => BSON.EJSON.stringify(value, { relaxed: false });
 
 describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
   let server: UpsertServer;
@@ -166,10 +177,9 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
       await orm.docs
         .where({ key: byKey })
         .upsert({ create: { ...create, id: byKey, key: byKey }, update });
-      expect([JSON.parse((await read(byId)) ?? ''), JSON.parse((await read(byKey)) ?? '')]).toEqual([
-        JSON.parse(text(inserted)),
-        JSON.parse(text(inserted)),
-      ]);
+      expect([JSON.parse((await read(byId)) ?? ''), JSON.parse((await read(byKey)) ?? '')]).toEqual(
+        [JSON.parse(text(inserted)), JSON.parse(text(inserted))],
+      );
     });
 
     it('returns the inserted and the updated document as a read returns them', async () => {
@@ -210,6 +220,74 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
         count: 0,
         severity: 'low',
       });
+    });
+  });
+
+  it.each<[string, (id: string) => MongoFilterExpr]>([
+    ['$in with one value', (id) => MongoFieldFilter.in('id', [id])],
+    ['$in with two values', (id) => MongoFieldFilter.in('id', [id, `${id}-other`])],
+    ['$or with one branch', (id) => MongoOrExpr.of([MongoFieldFilter.eq('id', id)])],
+    [
+      'a nested $or with one branch',
+      (id) => MongoOrExpr.of([MongoAndExpr.of([MongoFieldFilter.in('id', [id])])]),
+    ],
+  ])('tells an insert from a match when the filter gives _id by %s', async (_, filterOn) => {
+    const { orm } = setup('plain');
+    const id = uniqueId();
+    const upsert = () =>
+      orm.docs.where(filterOn(id)).upsert({
+        create: { ...create, id, key: id },
+        update: { int32: 7, note: 'updated' },
+      });
+    const first = await upsert();
+    expect(first).toMatchObject({ id, key: id, int32: 1, note: null });
+    expect(await upsert()).toEqual({ ...first, int32: 7, note: 'updated' });
+  });
+
+  it.each([['note'], ['key']] as const)(
+    'returns the document when update changes the field the filter names, %s',
+    async (field) => {
+      const { orm } = setup('plain');
+      const [id, old, renamed] = [uniqueId(), uniqueId(), uniqueId()];
+      const upsert = {
+        create: { ...create, id, key: id, [field]: old },
+        update: { [field]: renamed },
+      };
+      const filtered = orm.docs.where({ [field]: old });
+
+      const first = await filtered.upsert(upsert);
+      expect(first).toMatchObject({ id, [field]: old });
+      expect(first).toEqual(await orm.docs.where({ id }).first());
+
+      expect(await filtered.select('id', field).upsert(upsert)).toEqual({ id, [field]: renamed });
+
+      await orm.docs.where({ id }).updateFirst({ [field]: old });
+      expect(await filtered.upsert(upsert)).toEqual({ ...first, [field]: renamed });
+      expect(await orm.docs.where({ id }).first()).toEqual({ ...first, [field]: renamed });
+    },
+  );
+
+  it('returns the document when update changes the field the filter names, through variant()', async () => {
+    const { orm } = setup('plain');
+    const [old, renamed] = [uniqueId(), uniqueId()];
+    const bugs = orm.tasks.variant('bug');
+    const upsert = {
+      create: { code: old, count: 0, severity: 'low' } as never,
+      update: { code: renamed },
+    };
+    const first = await bugs.where({ code: old }).upsert(upsert);
+    expect(first).toEqual({
+      id: expect.any(String),
+      kind: 'bug',
+      code: old,
+      count: 0,
+      severity: 'low',
+    });
+    expect(await bugs.where({ code: old }).upsert(upsert)).toEqual({ ...first, code: renamed });
+    await bugs.where({ code: renamed }).updateFirst({ code: old });
+    expect(await bugs.where({ code: old }).select('id', 'code').upsert(upsert)).toEqual({
+      id: first.id,
+      code: renamed,
     });
   });
 
@@ -256,12 +334,19 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
   );
 
   it('reads a stored null as absent for inc, mul, push and addToSet, and leaves it for pull and pop', async () => {
-    const nulls = { int32: null, int64: null, double: null, decimal: null, tags: null, items: null };
+    const nulls = {
+      int32: null,
+      int64: null,
+      double: null,
+      decimal: null,
+      tags: null,
+      items: null,
+    };
     const update: DocUpdate = (u) => [
       u.int32.inc(5),
       u.int64.mul(3n),
       u.tags.push('a'),
-      u.items.addToSet({ label: 'x', marks: [] }),
+      u.items.addToSet({ label: 'x', size: null, marks: [] }),
     ];
     const removing: DocUpdate = (u) => [u.tags.pull('a'), u.items.pop(1)];
     const upsertWith = (change: DocUpdate) =>
@@ -275,7 +360,7 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
         int32: new Int32(5),
         int64: long(0n),
         tags: ['a'],
-        items: [{ label: 'x', marks: [] }],
+        items: [{ label: 'x', size: null, marks: [] }],
       }),
     });
     expect(await upsertWith(removing)).toEqual({ failed: false, stored: text(nulls) });

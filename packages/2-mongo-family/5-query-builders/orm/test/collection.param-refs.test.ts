@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 import type { Contract } from '../../../1-foundation/mongo-contract/test/fixtures/orm-contract';
 import ormContractJson from '../../../1-foundation/mongo-contract/test/fixtures/orm-contract.json';
 import { createMongoCollection } from '../src/collection';
+import type { FieldAccessor } from '../src/field-accessor';
 import { collectionContext } from './collection-context';
 
 const contract = ormContractJson as unknown as Contract;
@@ -106,7 +107,10 @@ describe('parameters the Mongo ORM builds', () => {
     const { executor, plans } = recordingExecutor();
     await createMongoCollection(collectionContext(contract, executor), 'User')
       .where({ email: 'a@b.c' })
-      .upsert({ create: user, update: (u) => [u.name.set('Bob'), u.tags.addToSet('y')] });
+      .upsert({
+        create: user,
+        update: (u: FieldAccessor<Contract, 'User'>) => [u.name.set('Bob'), u.tags.addToSet('y')],
+      });
 
     expect(labels(plans)).toEqual([
       { name: 'email', collection: 'users', codecId: string },
