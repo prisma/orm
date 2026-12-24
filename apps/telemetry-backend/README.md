@@ -123,7 +123,7 @@ On every push to `main` that touches this folder, [`deploy-telemetry-backend.yml
 | `TELEMETRY_DEPLOY_SERVICE_TOKEN` | Prisma service token for the workspace "ORM Telemetry". |
 | `TELEMETRY_DEPLOY_PROJECT_ID` | The project `prisma-next-telemetry`, which holds both services. |
 | `TELEMETRY_DEPLOY_SERVICE_ID` | The service whose address released CLIs use. |
-| `TELEMETRY_DATABASE_URL` | Connection string of the database `prisma deploy` created. Create a connection only for this in the Prisma Console after the first deploy, then run the workflow again. When you rotate it, update the secret and run the workflow. |
+| `TELEMETRY_DATABASE_URL` | Direct connection string of the database `prisma deploy` created. Create a connection only for this in the Prisma Console after the first deploy, then run the workflow again. When you rotate it, update the secret and run the workflow. |
 
 **These changes lose stored events:** removing or renaming the `database` entry in `prisma.config.ts`, or changing `PRISMA_REGION` in the workflow, makes the next deploy replace the database with an empty one. Deleting the project also deletes the service that released CLIs use, and its address cannot be created again.
 

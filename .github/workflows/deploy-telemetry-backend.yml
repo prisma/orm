@@ -55,7 +55,13 @@ jobs:
         env:
           PRISMA_SERVICE_TOKEN: ${{ secrets.TELEMETRY_DEPLOY_SERVICE_TOKEN }}
           PROJECT_ID: ${{ secrets.TELEMETRY_DEPLOY_PROJECT_ID }}
-        run: pnpm exec prisma project show "$PROJECT_ID" --json | jq -e '[.. | .name? // empty] | index("prisma-next-telemetry") != null'
+        run: |
+          answer="$(pnpm exec prisma project show "proj_${PROJECT_ID#proj_}" --json || true)"
+          if [ "$(jq -r '.result.project.name' <<< "$answer")" != prisma-next-telemetry ]; then
+            jq '.error' <<< "$answer"
+            echo "::error::TELEMETRY_DEPLOY_SERVICE_TOKEN does not reach the project prisma-next-telemetry."
+            exit 1
+          fi
 
       - name: Migrate and deploy with Prisma Composer
         working-directory: apps/telemetry-backend
