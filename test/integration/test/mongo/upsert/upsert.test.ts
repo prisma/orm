@@ -309,6 +309,20 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
     );
   });
 
+  it.each<[string, DocUpdate]>([
+    ['with fields', { int32: 7 }],
+    ['that is empty', {}],
+  ])('refuses a create whose _id differs from the filter, with an update %s', async (_, update) => {
+    const { docs, orm } = setup('plain');
+    const [filtered, given] = [uniqueId(), uniqueId()];
+    await expect(
+      orm.docs
+        .where({ id: filtered })
+        .upsert({ create: { ...create, id: given, key: given }, update }),
+    ).rejects.toMatchObject({ code: 66 });
+    expect(await docs.find({ _id: { $in: [filtered, given] } }).toArray()).toEqual([]);
+  });
+
   describe.each<[string, DocUpdate]>([
     ['with fields', { int32: 7, place: { city: 'Oslo', zip: '2' } }],
     ['that is empty', {}],

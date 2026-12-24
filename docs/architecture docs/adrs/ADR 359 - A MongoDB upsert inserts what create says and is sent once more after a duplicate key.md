@@ -18,38 +18,72 @@ The first call stores `visits: 0`. The second makes it `1`. Four simultaneous fi
 
 ## Decision
 
-**What is stored.** When no document matches the `where`, `upsert` inserts the `create` values, the generated create values, and the equality values of the `where`, which MongoDB copies into a document it inserts. Nothing comes from `update`. When a document matches, `upsert` applies `update` and the generated update values, and nothing from `create`.
+**What is stored.** Generated values are those the contract's `@onCreate` and `@onUpdate` give, such as a creation time.
 
-**One command.** `upsert` sends one `findAndModify` with an update pipeline that chooses between `create` and `update` for each field. An `update` that changes nothing is sent as `$setOnInsert`.
+| | Stored |
+| --- | --- |
+| No document matches | The `create` values, the generated create values, and the equality values of the `where`, which MongoDB copies into a document it inserts. Nothing from `update` |
+| A document matches | The document with `update` and the generated update values applied. Nothing from `create` |
 
-**An insert is recognised by what MongoDB does, not by what the document holds.** While MongoDB inserts, the document has no `_id` yet, unless the filter supplied one. When the filter names `_id`, `upsert` adds the condition `_prisma_upsert_inserting: null`. MongoDB copies that field into the document only when it inserts. The pipeline reads it and removes it, so it is never stored. A contract that stores a field under that name is refused.
+When `create` and the `where` give one field different values, the document gets the value in `create`. `where({ key: 'home' })` with `create: { key: 'start' }` stores `start`, so the same call does not find that document the next time. For `_id`, MongoDB refuses the insert.
 
-**One second attempt.** When the server refuses the command with a duplicate-key error (11000), the ORM sends the same command, with the same generated values, once more. A second refusal, and any other error, reaches the caller. A duplicate-key error that middleware throws also reaches the caller, because the document may be stored by then. The runtime records which errors the driver raised for which plan, and the ORM asks for its own plan only. Middleware sees two statements.
+**One command.** `upsert` sends one `findAndModify` with an update pipeline: an update written as aggregation stages, which can compute each field. Without the wrappers that keep values from being read as expressions, and the check for integer overflow, the example sends:
+
+```js
+{
+  findAndModify: 'pages',
+  query: { key: 'home' },
+  update: [{ $addFields: {
+    key: { $cond: [inserting, 'home', '$key'] },
+    visits: { $cond: [inserting, 0, { $add: [{ $ifNull: ['$visits', 0] }, 1] }] },
+  } }],
+  upsert: true,
+  new: true,
+}
+// inserting: { $eq: [{ $type: '$_id' }, 'missing'] }
+```
+
+An empty `update` has a second form, `{ $setOnInsert: create }`. That operator writes only on an insert, so there is nothing to choose per field and no insert to recognise. No generated update values are added, as an empty update gets none elsewhere, and the filter is sent as it is.
+
+**An insert is recognised by what MongoDB does, not by what the document holds.** The pipeline runs in both cases. While MongoDB inserts, the document has no `_id` yet, so a missing `_id` means an insert. When the filter names `_id`, MongoDB has already copied it, and that sign is gone. Then `upsert` adds a condition on a reserved field:
+
+```js
+query: { $and: [{ _id: id }, { _prisma_upsert_inserting: null }] }
+// inserting: { $ne: [{ $type: '$_prisma_upsert_inserting' }, 'missing'] }
+```
+
+A condition of `null` also matches a document without the field, so every stored document still matches. When none does, MongoDB copies the `null` into the document it inserts, so the field is present only on an insert. The pipeline removes it, and it is never stored. A contract that stores a field under that name is refused when it is emitted, built in TypeScript or loaded.
+
+**One second attempt.**
+
+| Error | What happens |
+| --- | --- |
+| The server refuses the command with a duplicate-key error (11000) | The ORM sends the same command, with the same generated values, once more. Middleware sees two statements |
+| The server refuses the second attempt | The error reaches the caller. With 11000, another document usually holds the value of another unique field |
+| Middleware throws an 11000 itself, for example from an insert into an audit collection | The error reaches the caller. The document may already be stored, and a second attempt would apply the update twice |
+| Any other error | It reaches the caller |
+
+To tell the first case from the third, our runtime records each error that the MongoDB driver raises for the ORM's command, and the ORM sends again only after an error recorded for the command it sent.
 
 ## Why
 
-**`create` means create.** Our SQL client and Prisma 6 insert `create`. MongoDB's update operators cannot leave a field out of an insert: `$set` writes it either way. An `upsert` built from them stores 1 for the example above, with no error, and the parameter's name says otherwise.
+**`create` means create.** Our SQL client inserts `create`, and so does Prisma 6, as [its own test](../../../test/integration/test/ports/prisma/functional/methods-upsert-native-atomic/methods-upsert-native-atomic.test.ts), which we ported, asserts. MongoDB's update operators cannot leave a field out of an insert. In the example, `$inc` starts from 0 on a missing field and stores 1, and `$setOnInsert` cannot add the 0 from `create`, because MongoDB refuses two operators on one field. The 0 would be lost with no error.
 
-**A stored document can look like a new one.** A document that holds only the filter's fields is legitimate. Taking it for an insert would write `create` over it.
+**Simultaneous first calls are the normal case for `upsert`.** MongoDB retries a refused insert itself, but [only when](https://www.mongodb.com/docs/manual/reference/command/findAndModify/#upsert-with-unique-index) the filter is nothing but equality on the fields of the unique index. The reserved field switches that off, and so does any other condition, such as the one on the discriminator that `variant(...)` adds to choose one variant of a polymorphic model. Measured on MongoDB 8.2.6, with four simultaneous upserts on each of 200 new keys and no second attempt of ours: with a filter on a uniquely indexed field alone, none of the 800 calls failed; by `_id` with the reserved field, 586 did.
 
-**Simultaneous first calls are the normal case for `upsert`.** MongoDB retries a refused insert itself, but only when the filter is nothing but equality on the unique key. The reserved field, `variant(...)` and any further condition switch that off. Without a second attempt, most simultaneous calls by `_id` fail.
-
-**The second attempt is an exception to "no hidden extra round-trips", for one reason: the server has answered, and stored nothing.** The first command was refused as a whole, so sending it again cannot apply the update twice. ADR 337 covers the opposite case, a connection that fails after a statement was sent, where nobody knows whether it ran; there a driver does not send it again. The extra round trip happens only after a refused insert, and middleware sees it.
+**The second attempt is an exception to "no hidden extra round-trips", for one reason: the server has answered, and stored nothing.** The first command was refused as a whole, so sending it again cannot apply the update twice. That also holds when a document matched and `update` set another unique field to a value that is taken: the command is sent again, and the second refusal reaches the caller. ADR 337 covers the opposite case, a connection that fails after a statement was sent, where nobody knows whether it ran; there a driver does not send it again. The extra round trip happens only after a refusal, and middleware sees it.
 
 ## Alternatives considered
 
 - **Two commands, a find and then an insert or an update.** They are not atomic.
-- **Update operators, with the result documented.** The names of the parameters say otherwise, and code moved from Prisma 6 or from our SQL client stores other data with no error.
-- **Comparing the document's field names with the filter's.** It needs no reserved field and no second attempt, but takes a stored document with only the filter's fields for a new one and overwrites it.
+- **Update operators, with the result documented.** A parameter called `create` promises that its values are what is inserted, and code moved from Prisma 6 or from our SQL client stores other data with no error.
+- **Recognising an insert by comparing the document's field names with the filter's.** It needs no reserved field, and so no second attempt for a filter that is nothing but equality on the unique key. But a stored document may hold only the filter's fields, and this takes it for a new one and writes `create` over it.
 - **Leaving the retry to the caller.** Every `upsert` by `_id` would need one. A caller sees code 11000 and cannot tell a lost race from a value that another document really holds.
-- **Sending the command again after any error with code 11000.** Middleware runs after the document is stored and can fail with that code itself, for example on an audit collection. The update would then be applied twice.
+- **Sending the command again after any error with code 11000.** That includes an error of middleware, and could apply the update twice.
 
 ## Consequences
 
 - Without a unique index on the filter's fields, two simultaneous upserts can both insert. That is how MongoDB works, and the method's documentation says so.
-- An error ends a MongoDB transaction, so inside one a second attempt cannot succeed. Support for transactions has to let the first error through.
-- A `create` value that differs from the `where` on the same field stores a document that the filter does not find. For `_id`, MongoDB refuses it.
-- A value that both `create` and `update` give is sent twice, which counts towards MongoDB's limit on the size of a command.
-- An executor other than our runtime does not record driver errors, so an `upsert` through it gets no second attempt.
-
-No revisit-if condition is recorded.
+- After an error in one operation, a MongoDB transaction [has to be aborted and run again](https://www.mongodb.com/docs/manual/core/transactions-production-consideration/). When the client gets transactions, `upsert` must not make the second attempt inside one.
+- A value that both `create` and `update` give is sent twice, so a document of about half [MongoDB's size limit of 16 MiB](https://www.mongodb.com/docs/manual/reference/limits/#bson-documents) can make the command too large.
+- An executor that is not our runtime records no driver errors, so an `upsert` through it gets no second attempt, and the caller sees the 11000. One that wraps our runtime keeps it by passing on the same plan object, not a copy.

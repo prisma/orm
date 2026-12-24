@@ -23,32 +23,33 @@ await db.orm.counters.where({ key: 'visits' }).upsert({
 // No document yet. Before: { key, count: 1, lastVisit: now }. Now: { key, count: 0 }.
 ```
 
-When a document matches, the result is the same as before, apart from stored `null` values (see below).
+When a document matches, the result is the same as before, apart from the changes listed under [Other changes to `upsert`](#other-changes-to-upsert).
 
 ### Check fields with `@onUpdate` and no `@onCreate`
 
 Such a field is filled without appearing in the call, so comparing `create` with `update` does not show it. Before, `upsert` gave it a value in a new document too. Now it does so only when a document matches, and a new document has no such field unless `create` gives it.
 
-Search the contract for `@onUpdate(` in PSL and `.onUpdate(` in TypeScript, and look for fields without `@onCreate` or `.onCreate`. `temporal.UpdatedAt` has both, so it is not affected. For each field you find, check every `upsert` of its model whose `create` leaves it out. To keep the old result, give the field in `create`. Adding `@onCreate(now())` to the field works too, but then every other create fills it as well.
+Search the contract for `@onUpdate(` in PSL and `.onUpdate(` in TypeScript, and look for fields without `@onCreate` or `.onCreate`. If you find it on a type alias in a `types` block, check every field of that type. `temporal.UpdatedAt` has both, so it is not affected. For each field you find, check every `upsert` of its model whose `create` leaves it out. To keep the old result, give the field in `create`, with `new Date()` for `@onUpdate(now())`. A match still gets its generated value from `@onUpdate`, also when `create` gives the field. Adding `@onCreate(now())` to the field works too, but then every other create fills it as well.
 
 ### Check every call
 
 Search for `.upsert(`, also where the arguments come from a variable or a helper. For each call, compare `create` with `update`, field by field:
 
+- **Neither gives it, and the contract fills it with `@onUpdate` only:** see above. This can apply to a call whose other fields need no change.
 - **Both give the field the same value:** nothing to do.
 - **Both give it, with different values:** the new document now gets the value in `create`. If the code relied on the old result, put that value in `create`. In the example, write `count: 1` to count the first visit.
 - **Only `update` gives it:** the new document no longer has the field. Add it to `create` if it should: `lastVisit: now`.
-- **`update` removes from the field, or multiplies it:** before, `unset`, `pop` and `pull` left the field out of the new document, and `mul` stored 0. Now it has the value in `create`, which is most likely what the code meant.
+- **`update` removes from the field, or multiplies it:** before, `unset`, `pop` and `pull` left the field out of the new document, and `mul` stored 0. Now it has the value in `create`, which is most likely what the code meant. To keep the old result, leave the field out of `create`, which works for an optional field only, or for `mul` write 0.
 
-Update tests that check a document right after the first `upsert`.
+A test that checks a document right after the first `upsert` shows the difference. Change what it expects only where you chose the new result; otherwise fix `create`.
 
-**Documents stored earlier are not corrected.** If the application relied on `create`, documents that `upsert` inserted before this upgrade can hold wrong values, such as a counter that is one too high. Nothing marks them. Tell the user which collections and fields are affected, and let them decide whether to correct them.
+**Documents stored earlier are not corrected.** If you expected the values in `create` to be stored, documents that `upsert` inserted before this upgrade can hold wrong values, such as a counter that is one too high. Nothing marks them. Tell the user which collections and fields are affected, and let them decide whether to correct them.
 
 ### Other changes to `upsert`
 
 - Where the stored value is `null`, `inc`, `mul`, `push` and `addToSet` in an `upsert` start from 0 or an empty list, and `pull` and `pop` leave it `null`. Before, the call failed. `updateFirst` still fails.
-- When several calls insert the same unique key at once, the ones that lose are sent once more and update the document. Before, they could fail with a duplicate-key error (code 11000). A retry you wrote for that is no longer needed.
-- Two operations on one field, such as `[u.tags.push('a'), u.tags.push('b')]`, now fail with `ORM.ARGUMENT_INVALID`. Before, only the last of two equal operations was applied, with no error. Combine them into one.
-- These now fail with `ORM.OPERATION_UNSUPPORTED`: a `push`, `addToSet` or `pull` whose value has a key that starts with `$`, such as `{ $each: [...] }`; and `pull` with a document from a list of JSON or BSON values. Use `updateFirst`, or set the whole field.
+- When several calls insert the same unique key at once, the ones that lose are sent once more and update the document. Before, they could fail with a duplicate-key error (code 11000). A retry you wrote for that is no longer needed, and does no harm if it stays.
+- Two operations on one field, such as `[u.tags.push('a'), u.tags.push('b')]`, now fail with `ORM.ARGUMENT_INVALID`. Before, of two operations with the same operator only the last was applied, with no error. Combine them into one.
+- These now fail with `ORM.OPERATION_UNSUPPORTED`: a `push`, `addToSet` or `pull` whose value has a key that starts with `$`, such as `{ $each: [...] }`; `pull` with a regular expression, or with a document that names a member by a dot path; and `pull` with a document from a list of JSON or BSON values. Use `updateFirst`, or set the whole field.
 - A value that both `create` and `update` give is now sent twice in one command. An `upsert` of a document over about 8 MB can therefore exceed MongoDB's limit of about 16 MB for a command, and fails. Use `updateFirst`, and `create` when it returns `null`.
 - A field can no longer be stored under the name `_prisma_upsert_inserting`.
