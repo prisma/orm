@@ -57,15 +57,26 @@ function readme(input: ReadmeInput): string {
   return contribution.readme(input);
 }
 
-function sampleFields(sample: string): string[] {
-  return [...sample.matchAll(/^\s+(\w+)(?::\s+field\.|\s+(?:Int|String|ObjectId)\b)/gm)].map(
-    (match) => match[1] ?? '',
+interface Field {
+  readonly name: string;
+  readonly nullable: boolean;
+}
+
+function sampleFields(sample: string): Field[] {
+  return [...sample.matchAll(/^\s+(\w+)(?::\s+field\.|\s+(?:Int|String|ObjectId)\b)(.*)$/gm)].map(
+    ([, name = '', rest = '']) => ({
+      name,
+      nullable: rest.startsWith('?') || rest.includes('.optional()'),
+    }),
   );
 }
 
-function resultFields(reference: string): string[] {
+function resultFields(reference: string): Field[] {
   const type = reference.match(/^\/\/ \{ (.*) \} \| null$/m)?.[1] ?? '';
-  return [...type.matchAll(/(\w+): /g)].map((match) => match[1] ?? '');
+  return type.split('; ').map((field) => ({
+    name: field.split(':')[0] ?? '',
+    nullable: field.endsWith(' | null'),
+  }));
 }
 
 describe('templates', () => {
@@ -222,7 +233,12 @@ describe('templates', () => {
       });
 
       it('gives the query result the fields of the example model', () => {
-        expect(resultFields(reference)).toEqual(['id', 'email', 'username', 'name']);
+        expect(resultFields(reference)).toEqual([
+          { name: 'id', nullable: false },
+          { name: 'email', nullable: false },
+          { name: 'username', nullable: true },
+          { name: 'name', nullable: true },
+        ]);
         if (mode === 'typescript') {
           expect(reference).toContain('return it in `models`');
         }
@@ -309,11 +325,13 @@ describe('templates', () => {
       expect(reference).toContain('unless `output` in `prisma.config.ts` names another folder');
     });
 
-    it('sends coding agents to the skill before the first section', () => {
+    it('tells coding agents that Prisma 7 owns the migrations, and sends them to the skill for queries', () => {
       const start = reference?.slice(0, reference.indexOf('\n## '));
 
-      expect(start).toContain('**Coding agents:** start at the `SKILL.md` of the `prisma-8` skill');
-      expect(start).toContain('here or at the workspace root');
+      expect(start).toContain('Prisma 7 owns the schema and the migrations');
+      expect(start).toContain('never with `db update` or `db migrate`');
+      expect(start).toContain('For Prisma 8 queries, use the `prisma-8` skill');
+      expect(start).toContain('is about projects without Prisma 8');
       expect(start).toContain('`pnpm prisma skills sync` installs it');
     });
   });

@@ -36,15 +36,26 @@ function readme(input: ReadmeInput): string {
   return contribution.readme(input);
 }
 
-function sampleFields(sample: string): string[] {
-  return [...sample.matchAll(/^\s+(\w+)(?::\s+field\.|\s+(?:Int|String|ObjectId)\b)/gm)].map(
-    (match) => match[1] ?? '',
+interface Field {
+  readonly name: string;
+  readonly nullable: boolean;
+}
+
+function sampleFields(sample: string): Field[] {
+  return [...sample.matchAll(/^\s+(\w+)(?::\s+field\.|\s+(?:Int|String|ObjectId)\b)(.*)$/gm)].map(
+    ([, name = '', rest = '']) => ({
+      name,
+      nullable: rest.startsWith('?') || rest.includes('.optional()'),
+    }),
   );
 }
 
-function resultFields(reference: string): string[] {
+function resultFields(reference: string): Field[] {
   const type = reference.match(/^\/\/ \{ (.*) \} \| null$/m)?.[1] ?? '';
-  return [...type.matchAll(/(\w+): /g)].map((match) => match[1] ?? '');
+  return type.split('; ').map((field) => ({
+    name: field.split(':')[0] ?? '',
+    nullable: field.endsWith(' | null'),
+  }));
 }
 
 describe('templates', () => {
@@ -241,7 +252,12 @@ describe('templates', () => {
       });
 
       it('gives the query result the fields of the example model', () => {
-        expect(resultFields(reference)).toEqual(['id', 'email', 'username', 'name']);
+        expect(resultFields(reference)).toEqual([
+          { name: 'id', nullable: false },
+          { name: 'email', nullable: false },
+          { name: 'username', nullable: true },
+          { name: 'name', nullable: true },
+        ]);
         expect(sampleFields(contribution.contractSample(mode))).toEqual(resultFields(reference));
         expect(reference).toContain(`// { id: ${idType}; email: string;`);
       });

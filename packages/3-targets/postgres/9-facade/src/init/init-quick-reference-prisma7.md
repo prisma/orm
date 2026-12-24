@@ -2,7 +2,7 @@
 
 Prisma ORM lets you query your database in simple, easy-to-read TypeScript. This project keeps its Prisma 7 schema and migrations, and Prisma 8 reads that schema as its contract source, so both run side by side while you move your code over.
 
-**Coding agents:** start at the `SKILL.md` of the `prisma-8` skill, which leads to the page for each task. Look for it in your skills folder, such as `.agents/skills/prisma-8/`, here or at the workspace root. If it is missing, `{{pkgRun}} skills sync` installs it.
+**Coding agents:** Prisma 7 and Prisma 8 run side by side here. Prisma 7 owns the schema and the migrations: change the database only as [The transition loop](#the-transition-loop) says, never with `db update` or `db migrate`. For Prisma 8 queries, use the `prisma-8` skill; its check for Prisma 7 projects is about projects without Prisma 8. Look for the skill in your skills folder, such as `.agents/skills/prisma-8/`, here or at the workspace root. If it is missing, `{{pkgRun}} skills sync` installs it.
 
 {{requirements}}
 

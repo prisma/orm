@@ -10,15 +10,26 @@ function moduleSpecifiers(source: string): string[] {
   );
 }
 
-function sampleFields(sample: string): string[] {
-  return [...sample.matchAll(/^\s+(\w+)(?::\s+field\.|\s+(?:Int|String|ObjectId)\b)/gm)].map(
-    (match) => match[1] ?? '',
+interface Field {
+  readonly name: string;
+  readonly nullable: boolean;
+}
+
+function sampleFields(sample: string): Field[] {
+  return [...sample.matchAll(/^\s+(\w+)(?::\s+field\.|\s+(?:Int|String|ObjectId)\b)(.*)$/gm)].map(
+    ([, name = '', rest = '']) => ({
+      name,
+      nullable: rest.startsWith('?') || rest.includes('.optional()'),
+    }),
   );
 }
 
-function resultFields(reference: string): string[] {
+function resultFields(reference: string): Field[] {
   const type = reference.match(/^\/\/ \{ (.*) \} \| null$/m)?.[1] ?? '';
-  return [...type.matchAll(/(\w+): /g)].map((match) => match[1] ?? '');
+  return type.split('; ').map((field) => ({
+    name: field.split(':')[0] ?? '',
+    nullable: field.endsWith(' | null'),
+  }));
 }
 
 describe('the MySQL init contribution', () => {
@@ -112,7 +123,12 @@ describe('the MySQL init contribution', () => {
       });
 
       it('gives the query result the fields of the example model', () => {
-        expect(resultFields(reference)).toEqual(['id', 'email', 'username', 'name']);
+        expect(resultFields(reference)).toEqual([
+          { name: 'id', nullable: false },
+          { name: 'email', nullable: false },
+          { name: 'username', nullable: true },
+          { name: 'name', nullable: true },
+        ]);
         if (mode === 'typescript') {
           expect(reference).toContain('return it in `models`');
         }
@@ -147,7 +163,7 @@ describe('the MySQL init contribution', () => {
       });
 
       it('names no skill, because `prisma skills sync` installs none for MySQL', () => {
-        expect(reference).not.toContain('SKILL.md');
+        expect(reference).not.toMatch(/skill/i);
       });
     },
   );
