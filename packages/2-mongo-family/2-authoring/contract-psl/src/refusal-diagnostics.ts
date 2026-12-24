@@ -592,6 +592,7 @@ export function refusalDiagnostic(
     case 'embeddedModelIsVariant':
     case 'embedRelationOnVariant':
     case 'storedNameSharedWithEmbed':
+    case 'storedNameSharedWithUnmapped':
     case 'embeddedListAsDocumentId':
     case 'variantCollectionWithoutBaseCollection':
     case 'collectionSettingWithoutCollection':

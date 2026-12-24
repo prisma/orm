@@ -870,6 +870,21 @@ describe('stored fields that no model maps', () => {
     expect(itemShape({ models })).toEqual(itemShape({}));
   });
 
+  it('are refused when a variant maps a name that its base keeps unmapped', () => {
+    const [field] = bug.fields;
+    const storedName = field?.storedName ?? field?.fieldName ?? '';
+    expect(
+      refusalsOf({ models: [{ ...task, unmappedFields: [{ ...legacy, storedName }] }, bug] }),
+    ).toEqual([
+      {
+        kind: 'storedNameSharedWithUnmapped',
+        key: modelField('Bug', field?.fieldName ?? ''),
+        storedName,
+        baseModel: 'Task',
+      },
+    ]);
+  });
+
   it('are refused under a stored name that is no key', () => {
     expect(
       refusalsOf({

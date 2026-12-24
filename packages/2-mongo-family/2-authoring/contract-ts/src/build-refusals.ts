@@ -110,6 +110,13 @@ export type BuildRefusal = NonExhaustive<
       readonly storedName: string;
       readonly other: FieldKey | RelationKey;
     }
+  /** A member of a variant stored under the name of a field in `unmappedFields` of its base. */
+  | {
+      readonly kind: 'storedNameSharedWithUnmapped';
+      readonly key: FieldKey | RelationKey;
+      readonly storedName: string;
+      readonly baseModel: string;
+    }
   /** A variant's own field stored as `_id`, which its base does not declare. */
   | { readonly kind: 'documentIdOnVariant'; readonly key: FieldKey; readonly baseModel: string }
   | {

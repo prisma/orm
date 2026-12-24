@@ -7,8 +7,9 @@ import { collectionRootModelsOf } from './collection-root-models';
 import type { MongoContract } from './contract-types';
 import type { MongoModelReference } from './model-collections';
 import { mongoModelsOf } from './mongo-models';
+import { possibleEntriesOf } from './possible-entries';
 import { DOCUMENT_ID } from './stored-names';
-import { documentsDeclaredBy, holdsDocuments } from './validate-document-shapes';
+import { documentsDeclaredBy } from './validate-document-shapes';
 
 type Models = Readonly<Record<string, DocumentModel>>;
 type UnmappedByModel = ReadonlyMap<string, ReadonlySet<string>>;
@@ -38,29 +39,6 @@ function beyondModels(
   return [[rootModel, namesBeyond(entry.fields, declared.fields)], ...variants];
 }
 
-/**
- * The entries that can be the documents of one root model. An entry with exactly its fields is the one. Without such an entry, it is one that holds them and more: not one that is exactly another model's, when there is a choice. Several can remain; then a field any of them holds counts, so that no plan removes it.
- */
-function entriesOf(
-  declared: MongoDocumentShape,
-  others: readonly MongoDocumentShape[],
-  entries: readonly MongoDocumentShape[],
-): readonly MongoDocumentShape[] {
-  const isExact = (entry: MongoDocumentShape, shape: MongoDocumentShape) =>
-    holdsDocuments(entry, shape) && holdsDocuments(shape, withDeclaredId(entry, shape));
-  if (entries.some((entry) => isExact(entry, declared))) return [];
-  const holding = entries.filter((entry) => holdsDocuments(entry, declared));
-  const free = holding.filter((entry) => !others.some((other) => isExact(entry, other)));
-  return free.length > 0 ? free : holding;
-}
-
-/** `entry` without the `_id` MongoDB adds, when the model that declares `shape` declares none. */
-function withDeclaredId(entry: MongoDocumentShape, shape: MongoDocumentShape): MongoDocumentShape {
-  if (Object.hasOwn(shape.fields, DOCUMENT_ID)) return entry;
-  const { [DOCUMENT_ID]: _, ...fields } = entry.fields;
-  return { ...entry, fields };
-}
-
 function unmappedIn(contract: MongoContract, namespaceId: string): UnmappedByModel {
   const models = mongoModelsOf(contract.domain, namespaceId);
   const collections = contract.storage.namespaces[namespaceId]?.entries.collection ?? {};
@@ -76,9 +54,9 @@ function unmappedIn(contract: MongoContract, namespaceId: string): UnmappedByMod
         return shape === undefined ? [] : [[name, shape] as const];
       }),
     );
+    const possible = possibleEntriesOf(declared, entries);
     for (const [name, shape] of declared) {
-      const others = [...declared].flatMap(([other, each]) => (other === name ? [] : [each]));
-      for (const entry of entriesOf(shape, others, entries)) {
+      for (const entry of possible.get(name) ?? []) {
         for (const [model, names] of beyondModels(name, models, shape, entry)) {
           unmapped.set(model, new Set([...(unmapped.get(model) ?? []), ...names]));
         }
@@ -91,7 +69,7 @@ function unmappedIn(contract: MongoContract, namespaceId: string): UnmappedByMod
 const unmappedOfContract = new WeakMap<MongoContract, Map<string, UnmappedByModel>>();
 
 /**
- * The stored names that the documents of a root model or a variant hold and no field of the model maps, such as a field that a Prisma 6 schema marks `@ignore` (ADR 267), read from the `documentShapes` of its collection. A variant's leave out its base's. Empty for a contract that records no `documentShapes`.
+ * The stored names that the documents of a root model or a variant hold and no field of the model maps, such as a field that a Prisma 6 schema marks `@ignore` (ADR 267), read from the `documentShapes` of its collection. A variant's leave out its base's. When the contract does not tell which of two root models of a collection holds a field, it counts for both, so that no plan removes it. Empty for a contract that records no `documentShapes`.
  */
 export function unmappedStoredNamesOf(
   contract: MongoContract,

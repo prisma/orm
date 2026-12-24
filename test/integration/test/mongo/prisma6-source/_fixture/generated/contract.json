@@ -8,6 +8,10 @@
       "model": "Counter",
       "namespace": "unbound"
     },
+    "Memo": {
+      "model": "Memo",
+      "namespace": "unbound"
+    },
     "Tally": {
       "model": "Tally",
       "namespace": "unbound"
@@ -73,6 +77,36 @@
                 },
                 "small": {
                   "field": "small"
+                }
+              }
+            }
+          },
+          "Memo": {
+            "fields": {
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/objectId@1",
+                  "kind": "scalar"
+                }
+              },
+              "title": {
+                "nullable": false,
+                "type": {
+                  "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {},
+            "storage": {
+              "collection": "Memo",
+              "fields": {
+                "id": {
+                  "field": "_id"
+                },
+                "title": {
+                  "field": "title"
                 }
               }
             }
@@ -202,6 +236,36 @@
               ],
               "kind": "mongo-collection"
             },
+            "Memo": {
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "title": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "views": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/int64Number@1",
+                        "kind": "scalar"
+                      }
+                    }
+                  }
+                }
+              ],
+              "kind": "mongo-collection"
+            },
             "Tally": {
               "documentShapes": [
                 {
@@ -277,7 +341,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "512d966256dd0417e727b28a3e2396d260d8e82d5c8414a33171f8af082d6e7e"
+    "storageHash": "626d031c2cf1a4f6fd0aab526da9efa9bc737d549ac215d88a802c2480aede1d"
   },
   "requiredCapabilities": [],
   "extensions": {},

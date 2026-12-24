@@ -314,6 +314,8 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
           },
         },
       );
+    case 'storedNameSharedWithUnmapped':
+      throw new InvariantError('defineContract gives no model unmapped fields.');
     case 'storedNameSharedWithEmbed':
     case 'embeddedListAsDocumentId':
     case 'valueObjectAsDocumentId':

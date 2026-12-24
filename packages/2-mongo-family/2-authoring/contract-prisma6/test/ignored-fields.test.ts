@@ -148,6 +148,36 @@ describe('a field a Prisma 6 schema marks @ignore', () => {
   });
 
   it.each([
+    ['String', 'mongo/string@1'],
+    ['String @db.String', 'mongo/string@1'],
+    ['String @db.ObjectId', 'mongo/objectId@1'],
+    ['Boolean', 'mongo/bool@1'],
+    ['Boolean @db.Bool', 'mongo/bool@1'],
+    ['Int', 'mongo/int64Number@1'],
+    ['Int @db.Int', 'mongo/int32@1'],
+    ['Int @db.Long', 'mongo/int64Number@1'],
+    ['BigInt', 'mongo/int64@1'],
+    ['BigInt @db.Long', 'mongo/int64@1'],
+    ['Float', 'mongo/double@1'],
+    ['Float @db.Double', 'mongo/double@1'],
+    ['DateTime', 'mongo/date@1'],
+    ['DateTime @db.Date', 'mongo/date@1'],
+    ['Bytes', 'mongo/binary@1'],
+    ['Bytes @db.BinData', 'mongo/binary@1'],
+    ['Bytes @db.ObjectId', 'mongo/objectId@1'],
+    ['Json', 'mongo/json@1'],
+    ['Json @db.Json', 'mongo/json@1'],
+    ['Decimal', 'mongo/decimal128-bignumber@1'],
+    ['DateTime @db.Timestamp', 'mongo/bson@1'],
+    ['Unsupported("Any")', 'mongo/bson@1'],
+  ])('is recorded as the same type in every release of Prisma 8: %s', async (type, codecId) => {
+    expect(shapesOf(await post(`legacy ${type} @ignore`))?.[0]?.fields['legacy']).toEqual({
+      nullable: false,
+      type: { kind: 'scalar', codecId },
+    });
+  });
+
+  it.each([
     ['a literal default', 'views Int @default(0)'],
     ['a generated default', 'at DateTime @default(now())'],
     ['@updatedAt', 'at DateTime @updatedAt'],
@@ -215,6 +245,47 @@ describe('a plan after @ignore was added', () => {
           await contractOf(models('views Int @ignore')),
         ),
       ).toEqual(NOTHING);
+    });
+
+    describe('touches no document when another model of the collection has exactly the mapped fields', () => {
+      it.each<[string, Models, Models]>([
+        [
+          'the field gets @ignore',
+          { Post: ['title String', 'views Int'], Note: ['title String'] },
+          { Post: ['title String', 'views Int @ignore'], Note: ['title String'] },
+        ],
+        [
+          'the other model drops the field that this one ignores',
+          { Post: ['title String', 'views Int @ignore'], Note: ['title String', 'views Int'] },
+          { Post: ['title String', 'views Int @ignore'], Note: ['title String'] },
+        ],
+        [
+          'the entry with exactly the mapped fields holds an ignored field of the other model',
+          { Post: ['title String', 'views Int'], Note: ['title String'] },
+          { Post: ['title String', 'views Int @ignore'], Note: ['title String @ignore'] },
+        ],
+      ])('%s', async (_case, before, after) => {
+        expect(await plan(asOrigin(await contractOf(before)), await contractOf(after))).toEqual(
+          NOTHING,
+        );
+      });
+
+      it.each([
+        ['renames the field', 'views Int @map("v")'],
+        ['changes its type', 'views String'],
+      ])('is refused when a third model %s', async (_case, views) => {
+        const models = (field: string): Models => ({
+          Post: ['title String', 'views Int @ignore'],
+          Note: ['title String'],
+          Page: ['title String', field],
+        });
+        expect(
+          await plan(
+            asOrigin(await contractOf(models('views Int'))),
+            await contractOf(models(views)),
+          ),
+        ).toEqual({ refused: [expect.stringContaining('"Post"')] });
+      });
     });
 
     it('is refused when one model loses a field that another ignores in the same collection', async () => {

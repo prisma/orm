@@ -147,8 +147,36 @@ describe('stored fields that no field of a model maps', () => {
       expect(unmappedOf({ Item, Wider }, {})).toEqual({ Item: [], Wider: [] });
     });
 
+    const Twin = model({ _id: objectId(), title: string() }, { storage: stored });
+
+    it('count for both models that declare the same documents, when one of them has them', () => {
+      expect(unmappedOf({ Item, Twin }, { Item: { legacy } })).toEqual({
+        Item: ['legacy'],
+        Twin: ['legacy'],
+      });
+    });
+
+    it('count beside a third model that maps them', () => {
+      expect(unmappedOf({ Item, Twin, Wider }, { Item: { legacy } })).toEqual({
+        Item: ['legacy'],
+        Twin: ['legacy'],
+        Wider: [],
+      });
+    });
+
+    it('are found when the entry with exactly the fields of the model is of another model', () => {
+      const Bare = model({ _id: objectId() }, { storage: stored });
+      const title = {
+        nullable: false,
+        type: { kind: 'scalar', codecId: 'mongo/string@1' },
+      } as const;
+      expect(unmappedOf({ Item, Bare }, { Item: { legacy }, Bare: { title } })).toEqual({
+        Item: ['legacy'],
+        Bare: ['title', 'legacy'],
+      });
+    });
+
     it('count for each model an entry can belong to', () => {
-      const Twin = model({ _id: objectId(), title: string() }, { storage: stored });
       expect(unmappedOf({ Item, Twin }, { Item: { legacy }, Twin: { older: legacy } })).toEqual({
         Item: ['legacy', 'older'],
         Twin: ['legacy', 'older'],
