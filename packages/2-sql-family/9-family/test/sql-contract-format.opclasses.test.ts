@@ -6,7 +6,7 @@ import { TestSqlContractSerializer } from './test-sql-contract-serializer';
 const serializer = new TestSqlContractSerializer();
 
 function written(index: object) {
-  const contract = serializer.deserializeContract({
+  const file = {
     formatVersion: 2,
     ...createSqlContract({
       tables: {
@@ -20,7 +20,8 @@ function written(index: object) {
         },
       },
     }),
-  });
+  };
+  const contract = serializer.deserializeContract(JSON.parse(JSON.stringify(file)));
   return JSON.parse(JSON.stringify(serializer.serializeContract(contract)));
 }
 
@@ -32,7 +33,16 @@ describe('the format version a contract with operator classes is written in', ()
     expect(() => serializer.deserializeContract(file)).not.toThrow();
   });
 
-  it('is 1 without one', () => {
-    expect(written({})).toMatchObject({ formatVersion: 1 });
+  it.each([
+    ['plain columns', {}],
+    ['a sorted column', { columns: [{ name: 'tags', direction: 'desc', nulls: 'last' }] }],
+    [
+      'an expression that names a class',
+      { columns: undefined, expression: '"tags" jsonb_path_ops', type: 'gin' },
+    ],
+  ])('is 1 for an index with %s, and the file is read back', (_, index) => {
+    const file = written(index);
+    expect(file).toMatchObject({ formatVersion: 1 });
+    expect(() => serializer.deserializeContract(file)).not.toThrow();
   });
 });
