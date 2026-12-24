@@ -13,7 +13,7 @@ import { withMongoPort } from '../../../_harness/mongo';
 import type { Contract } from './_fixture/generated/contract';
 import contractJson from './_fixture/generated/contract.json' with { type: 'json' };
 
-// These two functions are the examples of the `prisma-8` skill, `references/queries-mongo.md`, "Deleting a document that others refer to" and "Changing a value that others refer to". Change both together.
+// These two functions are the examples of the `prisma-8` skill, `references/queries-mongo.md`, "Deletes and key changes that other documents depend on". Change both together.
 
 async function deleteUser(db: MongoClient<Contract>, id: string): Promise<void> {
   if (!(await db.orm.User.where({ id }).first())) {

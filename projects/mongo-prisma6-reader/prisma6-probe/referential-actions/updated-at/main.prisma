@@ -1,0 +1,29 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id       String    @id @default(auto()) @map("_id") @db.ObjectId
+  email    String    @unique
+  comments Comment[]
+  logins   Login[]
+}
+
+model Comment {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  authorId  String?  @db.ObjectId
+  author    User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  updatedAt DateTime @updatedAt
+}
+
+model Login {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userEmail String?
+  user      User?    @relation(fields: [userEmail], references: [email], onDelete: SetNull, onUpdate: Cascade)
+  updatedAt DateTime @updatedAt
+}
