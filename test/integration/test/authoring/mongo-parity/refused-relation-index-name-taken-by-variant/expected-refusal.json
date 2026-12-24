@@ -1,0 +1,13 @@
+{
+  "ts": {
+    "code": "CONTRACT.NAME_DUPLICATE",
+    "message": "Relation \"Article.owner\" implies the index \"ownerId_1\" in collection \"posts\", but index 0 of model \"Video\" has that name and does not serve the relation. Give that index another name with the index option name, or pass index: false to the relation to do without its index."
+  },
+  "psl": [
+    {
+      "code": "PSL_INVALID_INDEX",
+      "message": "Relation field \"Article.owner\" implies the index \"ownerId_1\" in collection \"posts\", but @@index([ownerId]) on model \"Video\" has that name and does not serve the relation. Give that index another name with `map`, or add `index: false` to @relation to do without its index.",
+      "spanText": "owner   User     @relation(fields: [ownerId], references: [id])"
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+// use prisma-8
+
+model User {
+  id       ObjectId  @id @map("_id")
+  posts    Post[]    @relation("author")
+  reviewed Post[]    @relation("reviewer")
+  edited   Post[]    @relation("editor")
+  approved Post[]    @relation("approver")
+  drafts   Article[]
+  videos   Video[]
+
+  @@map("users")
+}
+
+model Post {
+  id         ObjectId  @id @map("_id")
+  kind       String
+  title      String
+  authorId   ObjectId  @map("author_id")
+  reviewerId ObjectId?
+  editorId   ObjectId
+  approverId ObjectId
+  author     User      @relation("author", fields: [authorId], references: [id])
+  reviewer   User?     @relation("reviewer", fields: [reviewerId], references: [id], index: true)
+  editor     User      @relation("editor", fields: [editorId], references: [id], index: false)
+  approver   User      @relation("approver", fields: [approverId], references: [id])
+
+  @@index([approverId, sort(title, Desc)])
+  @@index([authorId], sparse: true, map: "author_sparse")
+  @@discriminator(kind)
+  @@map("posts")
+}
+
+model Article {
+  ownerId ObjectId
+  owner   User     @relation(fields: [ownerId], references: [id])
+
+  @@base(Post, "article")
+}
+
+model Video {
+  ownerId ObjectId
+  owner   User     @relation(fields: [ownerId], references: [id])
+
+  @@base(Post, "video")
+}

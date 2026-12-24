@@ -1,0 +1,13 @@
+{
+  "ts": {
+    "code": "CONTRACT.NAME_DUPLICATE",
+    "message": "Relation \"Post.author\" implies the index \"authorId_1\" in collection \"posts\", but index 0 of model \"Post\" has that name and does not serve the relation. Give that index another name with the index option name, or pass index: false to the relation to do without its index."
+  },
+  "psl": [
+    {
+      "code": "PSL_INVALID_INDEX",
+      "message": "Relation field \"Post.author\" implies the index \"authorId_1\" in collection \"posts\", but @@index([authorId], sparse: true) on model \"Post\" has that name and does not serve the relation. Give that index another name with `map`, or add `index: false` to @relation to do without its index.",
+      "spanText": "author   User     @relation(fields: [authorId], references: [id])"
+    }
+  ]
+}
