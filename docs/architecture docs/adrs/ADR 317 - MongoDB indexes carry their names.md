@@ -70,8 +70,12 @@ flowchart LR
 ```
 
 1. `nameIndexes` gives every index written without a name its default name. Prisma 8 PSL and `defineContract` call it. The Prisma 6 reader names its indexes itself.
-2. `mergeRedundantIndexes` removes indexes another index makes unnecessary: the later of two identical indexes, or a plain index beside a unique index that is otherwise identical. It merges only indexes with the same name. Two identical indexes with different names are both kept, because the user named them apart.
-3. The builder takes each name from the definition. It refuses two identical indexes in one collection, because MongoDB cannot hold both, also when they only write the same collation in two ways, such as none and the collection's default, and two indexes with one name in one collection (`indexNameDuplicate`).
+2. `mergeRedundantIndexes` removes indexes another index makes unnecessary: the later of two identical indexes, or a plain index beside a unique index that is otherwise identical. It merges only indexes with the same name. It leaves two identical indexes with different names, because the user named them apart, and the builder then refuses them.
+3. The builder takes each name from the definition. In one collection it refuses:
+   - two indexes with one name (`indexNameDuplicate`);
+   - two identical indexes (`indexDuplicate`), because MongoDB cannot hold both.
+
+Steps 2 and 3 compare the collation MongoDB would give the index. An index without a collation has its collection's default one, and an index without a collation in a collection without a default is the same as a `simple` one. They do not fill in MongoDB's defaults for unwritten fields. So with the default `{ locale: 'en', strength: 2 }`, they accept an index without a collation beside one with `{ locale: 'en', strength: 2, caseLevel: false }`, although MongoDB takes the two for one.
 
 ## How the planner pairs indexes
 
@@ -85,13 +89,27 @@ A pair whose content matches but whose names differ is planned as a drop and the
 
 A database does not list every index as it was written. It lists a text index's keys as `_fts` and `_ftsx` and fills in weights, the default language and the language override. It fills in the unwritten fields of a collation. So a database's index must be rewritten into its written form before it can be paired with a contract's index.
 
-Every `MongoSchemaIR` states whether it was read from a database, in its `fromDatabase` field. When the starting state was read from a database, as in `db init` and `db update`, the planner first rewrites both sides with `canonicalizeSchemasForVerification`, the rewrite `db verify` uses before it compares. It strips the values the database filled in for fields the contract did not write. When several contract indexes share a database index's keys, it matches the one with the same name, and otherwise one whose collation the database's index has.
+Every `MongoSchemaIR` states whether it was read from a database, in its `fromDatabase` field. When the starting state was read from a database, as in `db init` and `db update`, the planner first rewrites both sides with `canonicalizeSchemasForVerification`, the rewrite `db verify` uses before it compares. It strips the values the database filled in for fields the contract did not write. When several contract indexes share a database index's keys, it matches the one with the same name. Without one, it matches a contract index that means the same collation.
 
-An index's collation depends on its collection. MongoDB gives an index created without one its collection's default collation and reports that, and it reports none for an index with the `simple` collation. The rewrite compares what the two mean, with the database's collection as the measure:
+An index's collation depends on its collection. An index created without a collation gets its collection's default collation, and MongoDB reports that collation for it. For an index with the `simple` collation it reports none. So the rewrite compares what the two indexes mean. It takes the default collation from the collection in the database, not from the contract, because MongoDB used that one. When the two defaults differ, that is a difference of its own.
 
-- A contract's index without a collation equals an index that has the collection's default.
-- A contract's index with a collation equals an index that has the fields it writes. So an index that writes out the collection's default is no difference either. `simple` equals an index reported without a collation.
+For a collection with the default `{ locale: 'en', strength: 2 }`:
+
+| The contract's index names | MongoDB reports | Equal |
+| --- | --- | --- |
+| No collation | `en`, strength 2 | Yes |
+| No collation | None | No |
+| `{ locale: 'en', strength: 2 }` | `en`, strength 2 | Yes |
+| `{ locale: 'simple' }` | None | Yes |
+| `{ locale: 'fr' }` | `fr`, strength 3 | Yes |
+
+The rules behind it:
+
+- A contract's index without a collation equals an index that has the collection's default, or one reported without a collation when the collection has no default.
+- A contract's index with a collation equals an index that has the fields it writes. `simple` equals an index reported without a collation.
 - An index of the database that equals no index of the contract is described as a contract would write it: without a collation when it has the collection's default, and with `{ locale: 'simple' }` when MongoDB reports none in a collection that has a default. A drop is written from this description.
+
+Two contracts are compared as written, without this step. So writing out the collection's default on an index makes `migration plan` drop and build it again, while `db update` finds nothing to do. Reading the collation by its meaning there would need MongoDB's defaults for each locale.
 
 The rewritten forms are used for pairing only. Each create is built from the contract's own index, so `db init` and `db update` create exactly what `migration plan` writes.
 
@@ -99,7 +117,7 @@ The rewritten forms are used for pairing only. Each create is built from the con
 
 `createIndex(collection, keys, options)` creates the index under `options.name`. Its prechecks require that the collection holds no index with that name and none with the same keys and options. Its postcheck requires an index with that name, those keys and those options.
 
-`dropIndex(collection, keys, options)` drops the index named `options.name`. `options` lists every option the index has. Its precheck requires an index with that name, those keys and exactly those options. Its postcheck requires that no index with that name is left.
+`dropIndex(collection, keys, options)` drops the index named `options.name`. `options` lists every option the index has. Its precheck requires an index with that name, those keys and exactly those options. Of a collation, both operations compare the fields that are written, and read a missing one as [ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#checks) describes. Its postcheck requires that no index with that name is left.
 
 The operation id is `index.<collection>.<create|drop>(<name>)`, such as `index.users.create(email_sparse)`.
 
@@ -115,7 +133,14 @@ Both factories accept a call without a name. Then the index is named after its k
 - A schema with two unnamed indexes on the same keys and different options is refused until one of them is named, unless one makes the other redundant and they merge. Naming one keeps both apart; the builder still refuses them if their content is identical.
 - The schema IR's index, `MongoSchemaIndex`, carries `name`, and its `id` is the name. Introspection reads it from `listIndexes`.
 - A collation field the contract does not write may hold any value in the database, because the rewrite compares only the written fields. Removing a field from a contract's collation, such as `strength`, is seen by `migration plan`, which compares two contracts, but not by `db update` or `db verify`.
-- An index must write each collation field in which it differs from another index on the same keys. Take a collection with the default `{ locale: 'en', strength: 2 }`, an index without a collation and one with `{ locale: 'en' }`. MongoDB tells them apart, because it gives the second one strength 3. But the check before `createIndex` compares only `locale`, finds the first index and stops with `MIGRATION.PRECHECK_FAILED`. A contract lists indexes by name, so this happens only when the name of the index without a collation comes first. With `{ locale: 'en', strength: 3 }` on the second, both are created in either order.
+- An index must write each collation field in which it differs from another index on the same keys. Take these two in a collection with the default `{ locale: 'en', strength: 2 }`:
+
+  ```ts
+  index({ email: 1 }, { name: 'any_case' })
+  index({ email: 1 }, { name: 'exact', collation: { locale: 'en' } }) // write strength: 3 too
+  ```
+
+  MongoDB gives the second one strength 3, so it holds both. But the check before `createIndex` compares only the written `locale`. When `any_case` exists, the check finds it and stops the create of `exact` with `MIGRATION.PRECHECK_FAILED`. When one plan creates both, that depends on their names, because a contract lists indexes by name. With `strength: 3` written, both are always created.
 - A MongoDB contract snapshot under `migrations/snapshots/` may hold a storage hash its content does not recompute to, because contract signatures, the ledger and every migration's `from` and `to` refer to that hash. A content check of MongoDB snapshots must allow this.
 
 ## Alternatives considered
