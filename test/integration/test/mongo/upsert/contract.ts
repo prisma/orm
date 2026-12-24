@@ -24,6 +24,8 @@ export const contract = defineContract({}, ({ field, index, model, type, valueOb
       items: field.valueObject(Item).many(),
       place: field.valueObject(Place).optional(),
       note: field.scalar(type.String()).optional(),
+      rating: field.scalar(type.Int32()).optional(),
+      labels: field.scalar(type.String()).optional().many(),
     },
     indexes: [index({ key: 1 }, { unique: true })],
   });

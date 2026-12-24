@@ -38,6 +38,7 @@ Search for `.upsert(`, also where the arguments come from a variable or a helper
 - **Neither gives it, and the contract fills it with `@onUpdate` only:** see above. This can apply to a call whose other fields need no change.
 - **Both give the field the same value:** nothing to do.
 - **Both give it, with different values:** the new document now gets the value in `create`. If the code relied on the old result, put that value in `create`. In the example, write `count: 1` to count the first visit.
+- **`create` gives `null`, and `update` uses `inc`, `mul`, `push`, `addToSet`, `pull` or `pop`:** before, the new document never got that `null`. Now it does, and the next `upsert` that matches it fails, because these operations fail on a stored `null`. Give 0 or an empty list in `create`, or leave the field out.
 - **Only `update` gives it:** the new document no longer has the field. Add it to `create` if it should: `lastVisit: now`.
 - **`update` removes from the field, or multiplies it:** before, `unset`, `pop` and `pull` left the field out of the new document, and `mul` stored 0. Now it has the value in `create`, which is most likely what the code meant. To keep the old result, leave the field out of `create`, which works for an optional field only, or for `mul` write 0.
 
@@ -47,7 +48,6 @@ A test that checks a document right after the first `upsert` shows the differenc
 
 ### Other changes to `upsert`
 
-- Where the stored value is `null`, `inc`, `mul`, `push` and `addToSet` in an `upsert` start from 0 or an empty list, and `pull` and `pop` leave it `null`. Before, the call failed. `updateFirst` still fails.
 - When several calls insert the same unique key at once, the ones that lose are sent once more and update the document. Before, they could fail with a duplicate-key error (code 11000). A retry you wrote for that is no longer needed, and does no harm if it stays.
 - Two operations on one field, such as `[u.tags.push('a'), u.tags.push('b')]`, now fail with `ORM.ARGUMENT_INVALID`. Before, of two operations with the same operator only the last was applied, with no error. Combine them into one.
 - These now fail with `ORM.OPERATION_UNSUPPORTED`: a `push`, `addToSet` or `pull` whose value has a key that starts with `$`, such as `{ $each: [...] }`; `pull` with a regular expression, or with a document that names a member by a dot path; and `pull` with a document from a list of JSON or BSON values. Use `updateFirst`, or set the whole field.

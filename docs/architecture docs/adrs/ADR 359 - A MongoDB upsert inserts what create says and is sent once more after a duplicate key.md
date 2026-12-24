@@ -3,7 +3,7 @@
 **Status:** Accepted
 **Date:** 2026-12-24
 **Domain:** MongoDB ORM
-**Related:** [ADR 337 — A SQL driver does not resend a statement after its connection fails](ADR%20337%20-%20A%20SQL%20driver%20does%20not%20resend%20a%20statement%20after%20its%20connection%20fails.md), [ADR 180 — Dot-path field accessor](ADR%20180%20-%20Dot-path%20field%20accessor.md) (update operations), [Project intent](../../design/00-purpose/project-intent.md) ("No hidden extra round-trips, fallbacks or guesses"), [MongoDB Family](../subsystems/10.%20MongoDB%20Family.md#upsert) (how it works today)
+**Related:** [ADR 337 — A SQL driver does not resend a statement after its connection fails](ADR%20337%20-%20A%20SQL%20driver%20does%20not%20resend%20a%20statement%20after%20its%20connection%20fails.md), [ADR 180 — Dot-path field accessor](ADR%20180%20-%20Dot-path%20field%20accessor.md) (update operations), [ADR 003 — One Query One Statement](ADR%20003%20-%20One%20Query%20One%20Statement.md), [ADR 164 — Repository Layer](ADR%20164%20-%20Repository%20Layer.md), [Project intent](../../design/00-purpose/project-intent.md) ("No hidden extra round-trips, fallbacks or guesses"), [MongoDB Family](../subsystems/10.%20MongoDB%20Family.md#upsert) (how it works today)
 
 ## At a glance
 
@@ -27,6 +27,8 @@ The first call stores `visits: 0`. The second makes it `1`. Four simultaneous fi
 
 When `create` and the `where` give one field different values, the document gets the value in `create`. `where({ key: 'home' })` with `create: { key: 'start' }` stores `start`, so the same call does not find that document the next time. For `_id`, MongoDB refuses the insert.
 
+On a match, each operation in `update` gives what `updateFirst` gives, and fails where `updateFirst` fails, such as `inc` or `push` on a stored `null`. Reading that `null` as 0 or as an empty list could not be taken back once applications rely on it, while a failure can be loosened later, for both methods together.
+
 **One command.** `upsert` sends one `findAndModify` with an update pipeline: an update written as aggregation stages, which can compute each field. Simplified, the example sends:
 
 ```js
@@ -43,7 +45,7 @@ When `create` and the `where` give one field different values, the document gets
 // inserting: { $eq: [{ $type: '$_id' }, 'missing'] }
 ```
 
-The listing leaves out two things that the real command has: a `$literal` around each value, so that MongoDB never reads a value as an expression, and a check that refuses an integer past the 64-bit range.
+The listing leaves out what the real command also has: a `$literal` around each value, so that MongoDB never reads a value as an expression, and checks that refuse a stored `null` and an integer past the 64-bit range.
 
 An empty `update` has a second form, `{ $setOnInsert: create }`. That operator writes only on an insert, so there is nothing to choose per field and no insert to recognise. No generated update values are added, as an empty update gets none elsewhere, and the filter is sent as it is.
 
@@ -80,6 +82,8 @@ To tell the first case from the third, our runtime records each error that the M
 | `_id` with the reserved field, one second attempt | 0, and every count was right |
 
 **The second attempt is an exception to "no hidden extra round-trips", for one reason: the server has answered, and stored nothing.** The first command was refused as a whole, so sending it again cannot apply the update twice. That also holds when a document matched and `update` set another unique field to a value that is taken: the command is sent again, and the second refusal reaches the caller. ADR 337 covers the opposite case, a connection that fails after a statement was sent, where nobody knows whether it ran; there a driver does not send it again. The extra round trip happens only after a refusal, and middleware sees it.
+
+**It keeps to one statement per plan.** [ADR 003](ADR%20003%20-%20One%20Query%20One%20Statement.md) says that a plan compiles to exactly one statement, and names multi-step upserts among what a plan may not hold. Each attempt is a plan's single statement, checked and seen by middleware on its own. The ORM, which sends the second, is the layer above plans that [ADR 164](ADR%20164%20-%20Repository%20Layer.md) allows to send several. That record also puts writes of several statements in a transaction; here at most one of the two stores anything, so there is nothing to undo.
 
 ## Alternatives considered
 
