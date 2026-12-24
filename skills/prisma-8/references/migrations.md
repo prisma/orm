@@ -417,7 +417,7 @@ To keep the rows, write the move in the planned `migration.ts` (with `db update`
 
 A bare `rawSql` step that changes rows has neither.
 
-**Don't copy from a column in the migration that drops it (Postgres).** The plan puts drops before data transforms, so there is nothing left to read, and a builder query can't name a column the end contract no longer has. Add and fill in one migration, and drop in a later one.
+**Don't copy from a column in the migration that drops it (Postgres).** A builder query can't name a column the end contract no longer has, and in the plan the drop may come before the transform. Add and fill in one migration, and drop in a later one.
 
 **What each target checks.**
 
@@ -431,7 +431,7 @@ Use the first of these that does the job, and go down the list yourself when it 
 
 1. **The CLI:** `migration plan`, with `--rename`, `--convert` or `--backfill` where they fit.
 2. **A migration operation**, added to the planned `migration.ts`. *Author a migration by hand* lists them.
-3. **An operation of your own**, for a step that no operation expresses and that later migrations will need again. *Write your own operation* shows one.
+3. **An operation of your own**, for a change to the schema or to rows that no operation expresses and that later migrations will need again. *Write your own operation* shows how.
 4. **The SQL query builder**, in a data transform.
 5. **Raw SQL**, when nothing above can say it. For rows it stays in a data transform with a `check`.
 
@@ -441,7 +441,7 @@ Use the first of these that does the job, and go down the list yourself when it 
 this.dataTransform(this.endContract, 'fill-product-width', {
   check: () => db.public.Product.select('id').where((f, fns) => fns.and(fns.ne(f.size, ''), fns.eq(f.width, null))).limit(1),
   run: () => db.public.Product.update((f, fns) => ({
-    width: fns.raw`substring(${f.size} from '^[0-9]+')::int4`.returns({ codecId: 'pg/int4@1', nullable: true }),
+    width: fns.raw`substring(${f.size} from '^([0-9]+)$')::int4`.returns({ codecId: 'pg/int4@1', nullable: true }),
   })).where((f, fns) => fns.eq(f.width, null)),
 }),
 ```
@@ -455,7 +455,7 @@ this.dataTransform(this.endContract, 'create-suppliers', {
 }),
 ```
 
-**Run it before you hand it over.** Nothing checks the raw text until a database runs it. Apply the migration to a local database holding awkward rows: empty, NULL, in an unexpected form, already changed. Then read the rows. A value the SQL can't convert either stops the migration or becomes NULL, so write `check` to find a row whose old value is there and whose new one is not, as above, where a `size` of `large` stops the migration.
+**Run it before you hand it over.** Nothing checks the raw text until a database runs it. Apply the migration to a local database holding awkward rows: empty, NULL, in an unexpected form, already changed. Then read the rows. A pattern must match the whole value: one that matches only the start turns `12.5` into 12, and no check notices. A value that doesn't convert becomes NULL or stops the migration, so write `check` to find a row whose old value is there and whose new one is not. Above, a `size` of `large` stops the migration. When the user has decided what to do with such values, name those values in `check`; don't loosen it for the rest.
 
 **Tell the user what will happen to their records**, in their words, and ask only what they can answer, such as what to do with the values that don't fit.
 
@@ -506,7 +506,7 @@ pnpm prisma migration new --name <snake_slug>
 1. `migration new` needs `--from <ref>` here, the ref your deploy goes to. Do it while the emitted contract is that ref's contract.
 2. Give the data transform an `invariantId`, a new name for this change: `this.dataTransform(this.endContract, 'fill-item-plan', { invariantId: 'item-plan-filled', check, run })`. Run `migration.ts` with `node`.
 3. `prisma migration ref invariant add <ref> <invariantId>`, for that ref. For a database no ref deploys to, write a new ref without policies first: `prisma migration ref set <ref> <contract>`.
-4. `prisma db migrate --to <ref>` must now report the migration as applied. Read the rows.
+4. `prisma db migrate --to <ref>` must now report the migration as applied. Read the rows. The deploy itself must also run it with `--to <ref>`: without `--to`, `db migrate` ignores the id and skips the migration.
 
 This works on PostgreSQL and MongoDB. On SQLite and MySQL nothing carries an `invariantId`: run that SQL against the database yourself. Without a data step, such a migration is refused with `MIGRATION.CONTRACT_SPACE_VIOLATION`, as is every later run, until you delete it or, if no database has applied it, add a data step and run its `migration.ts` again. When several refs deploy, `references/deployed-migrations.md` § *Workflow — Change what a deployed migration did* says which to plan from.
 
@@ -536,7 +536,7 @@ Self-emit (`node <package dir>/migration.ts`) after each edit.
 
 ### Write your own operation
 
-A function in your project that returns a step with its own checks. Keep it beside the migrations, and import it with its file extension, because Node runs `migration.ts` directly:
+For the schema, a function in your project that returns a `rawSql` step with its own checks. Keep it beside the migrations, and import it with its file extension, because Node runs `migration.ts` directly:
 
 ```typescript
 // migrations/operations.ts
@@ -557,7 +557,7 @@ export function addExclusionConstraint(options: { schema: string; table: string;
 }
 ```
 
-In `migration.ts`, import it from `'../../operations.ts'` and add `addExclusionConstraint({ … })` to the operations. An operation that changes rows does what a data transform does: class `data`, an `invariantId` where one is needed, a precheck that some row still needs the change (`SELECT EXISTS (…)`) and a postcheck that none does.
+In `migration.ts`, import it from `'../../operations.ts'` and add `addExclusionConstraint({ … })` to the operations. For a change to rows, write a function that takes the migration's `db` and returns the `check` and `run` for `this.dataTransform`, built with the query builder like any other.
 
 ## Workflow — Inspect the live schema
 
