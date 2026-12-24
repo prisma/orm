@@ -16,7 +16,7 @@ Each pull request stays a draft until both review passes are clean, manual QA is
 | 4 | `id-lists` | TML-4387 | 2 (same reader code) | The reader and MongoDB PSL read a to-many relation from an id list, and `include` loads it |
 | 5 | `id-generators` | TML-4182 | 1, 2 | MongoDB generates `uuid`, `cuid`, `ulid`, `nanoid` and `ksuid` values, and the reader reads the Prisma 6 defaults |
 | 6 | `nested-indexes` | TML-4397 | 2; its own spec and architect review | PSL, TypeScript and the reader describe an index on a field inside an embedded document |
-| 7 | `literal-defaults` | TML-4182 | 5; its syntax agreed with the coordinator | MongoDB fills a literal default on create, and the reader reads Prisma 6's |
+| 7 | `literal-defaults` | TML-4182 | 5; the read side, in the project on reads that differ from the contract, merges first | MongoDB fills a literal default on create, and the reader reads Prisma 6's |
 | 8 | `upgrade-guide` | TML-4388 | 1 to 7 released | The prisma/web guide says what changed |
 
 At most one implementer runs at a time. A slice that depends on an unmerged one is stacked on its branch.
@@ -43,7 +43,7 @@ Every slice updates the documents its own change makes untrue: the package READM
 ### 4. `id-lists`
 
 - **Criteria:** spec 1 to 3, 5 and 6 for id lists.
-- **Notes:** the new decision record, with links from ADR 174, 178 and 319. An upgrade instruction covers contracts the builder now refuses and PSL list relations whose `fields` was ignored until now.
+- **Notes:** the warning that lists id lists. The new decision record, with links from ADR 174, 178 and 319. An upgrade instruction covers contracts the builder now refuses and PSL list relations whose `fields` was ignored until now.
 
 ### 5. `id-generators`
 
@@ -51,7 +51,11 @@ Every slice updates the documents its own change makes untrue: the package READM
 
 ### 6. `nested-indexes` and 7. `literal-defaults`
 
-- Each starts with a slice spec: `nested-indexes` with an architect review, `literal-defaults` with its syntax agreed first. If `nested-indexes` needs more than two pull requests, the coordinator gives it a session of its own.
+- Each starts with a slice spec: `nested-indexes` with an architect review, `literal-defaults` with an architect review of `@onCreate(false)`, a schema form that stays for all of Prisma 8. If `nested-indexes` needs more than two pull requests, the coordinator gives it a session of its own.
+
+### After slice 7
+
+Run the reader over the 180 public schemas (spec 9) and send the coordinator the count and the reasons.
 
 ### 8. `upgrade-guide`
 
