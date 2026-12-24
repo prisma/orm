@@ -109,6 +109,7 @@ describe.each(samples)('what $release stored in the project $name', ({ dir }) =>
   const contracts = saved('**/contract.json');
   const migrations = saved('**/migration.json').map((file) => dirname(file));
   const deployed = migrations.filter((migration) => migration.startsWith(join(dir, 'migrations')));
+  const opsSources = saved('**/ops.source.json');
   const refs = saved('**/refs/*.json');
   const spaces = ['app', ...saved('migrations/*/refs/head.json').map(spaceOf)];
 
@@ -116,6 +117,7 @@ describe.each(samples)('what $release stored in the project $name', ({ dir }) =>
     expect({
       contracts: contracts.length,
       migrations: migrations.length,
+      ...(opsSources.length === 0 ? {} : { opsSources: opsSources.length }),
       refs: refs.length,
     }).toEqual(sample.holds);
   });
@@ -152,6 +154,16 @@ describe.each(samples)('what $release stored in the project $name', ({ dir }) =>
       expect(JSON.stringify(target.readsAgainAs(migration.ops))).toBe(
         JSON.stringify(json(join(migrationDir, 'ops.json'))),
       );
+    }
+  });
+
+  it('includes the migration.ts that each ops.json was written from, where the release saved it', () => {
+    for (const file of opsSources) {
+      expect(json(file)).toEqual({
+        formatVersion: 1,
+        migrationHash: json(join(dirname(file), 'migration.json')).migrationHash,
+        migrationTs: readFileSync(join(dirname(file), 'migration.ts'), 'utf8'),
+      });
     }
   });
 
