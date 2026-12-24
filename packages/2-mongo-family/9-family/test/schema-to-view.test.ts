@@ -94,4 +94,30 @@ describe('mongoSchemaToView indexes', () => {
       ['index-users-User_email_idx', 'User_email_idx'],
     ]);
   });
+
+  it('says that an index is still being built', () => {
+    const view = mongoSchemaToView(
+      new MongoSchemaIR(
+        [
+          new MongoSchemaCollection({
+            name: 'users',
+            indexes: [
+              new MongoSchemaIndex({
+                name: 'email_1',
+                keys: [{ field: 'email', direction: 1 }],
+                building: true,
+              }),
+            ],
+          }),
+        ],
+        { fromDatabase: true },
+      ),
+    );
+
+    const index = view.root.children?.[0]?.children?.[0];
+    expect({
+      label: index?.labelParts.map(({ text }) => text).join(''),
+      building: index?.meta?.['building'],
+    }).toEqual({ label: 'index (email) (still being built)', building: true });
+  });
 });

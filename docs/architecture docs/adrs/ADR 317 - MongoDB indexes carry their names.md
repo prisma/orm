@@ -91,7 +91,7 @@ The rewritten forms are used for pairing only. Each create is built from the con
 
 ## The operations
 
-`createIndex(collection, keys, options)` creates the index under `options.name`. Its prechecks require that the collection holds no index with that name and none with the same keys and options. Its postcheck requires an index with that name, those keys and those options.
+`createIndex(collection, keys, options)` creates the index under `options.name`. Its prechecks require that the collection holds no index with that name and none with the same keys and options. Its postcheck requires an index with that name, those keys and those options. When the second precheck finds the index under another name, the failure names it, and says how to keep it: write that name in the schema.
 
 `dropIndex(collection, keys, options)` drops the index named `options.name`. `options` lists every option the index has. Its precheck requires an index with that name, those keys and exactly those options. Its postcheck requires that no index with that name is left.
 
@@ -102,6 +102,8 @@ Both factories accept a call without a name. Then the index is named after its k
 ## `db verify`
 
 `db verify` pairs the contract's indexes with the database's indexes by content, after the rewrite described above. An index of the contract whose content the database holds under another name is a failure. The failure carries the contract's index as `expected` and the database's index as `actual`.
+
+An index that MongoDB is still building counts as missing, because the build can still fail. The failure carries only `expected`, with an explanation that says so. [ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#an-index-that-is-still-being-built) describes how the build is recognised, and that a standalone server does not report it.
 
 ## Consequences
 

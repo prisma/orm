@@ -286,7 +286,8 @@ function planCollectionDiff(
   }
 
   for (const [lookupKey, idx] of destLookup) {
-    if (originLookup.get(lookupKey)?.name !== idx.name) {
+    const existing = originLookup.get(lookupKey);
+    if (existing?.name !== idx.name || existing.building) {
       const asWritten =
         writtenDestColl?.indexes.find((written) => written.name === idx.name) ?? idx;
       creates.push(

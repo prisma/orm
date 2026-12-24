@@ -31,11 +31,29 @@ export function isDefaultIdIndex(doc: Document): boolean {
   return entries.length === 1 && entries[0]?.[0] === '_id' && entries[0]?.[1] === 1;
 }
 
-function parseIndex(doc: Document): MongoSchemaIndex {
+/**
+ * The indexes of a collection, each with whether MongoDB is still building it. `includeBuildUUIDs` makes a replica set or a sharded cluster report an unfinished index as `{ buildUUID, spec }`. MongoDB does not document the option, and a standalone server ignores it: see ADR 188, "An index that is still being built".
+ */
+async function listIndexesWithBuilds(
+  db: Db,
+  collection: string,
+): Promise<readonly { readonly spec: Document; readonly building: boolean }[]> {
+  const listed = await db
+    .runCursorCommand({ listIndexes: collection, cursor: {}, includeBuildUUIDs: true })
+    .toArray();
+  return listed.map((doc) =>
+    doc['buildUUID'] === undefined
+      ? { spec: doc, building: false }
+      : { spec: doc['spec'], building: true },
+  );
+}
+
+function parseIndex(doc: Document, building: boolean): MongoSchemaIndex {
   const keySpec = doc['key'] as Record<string, unknown>;
   return new MongoSchemaIndex({
     name: String(doc['name']),
     keys: parseIndexKeys(keySpec),
+    ...(building ? { building } : {}),
     unique: doc['unique'] as boolean | undefined,
     sparse: doc['sparse'] as boolean | undefined,
     expireAfterSeconds: doc['expireAfterSeconds'] as number | undefined,
@@ -112,8 +130,10 @@ export async function introspectSchema(db: Db): Promise<MongoSchemaIR> {
     if (name.startsWith('system.')) continue;
     if (type === 'view') continue;
 
-    const indexDocs = await db.collection(name).listIndexes().toArray();
-    const indexes = indexDocs.filter((doc) => !isDefaultIdIndex(doc)).map(parseIndex);
+    const listed = await listIndexesWithBuilds(db, name);
+    const indexes = listed
+      .filter(({ spec }) => !isDefaultIdIndex(spec))
+      .map(({ spec, building }) => parseIndex(spec, building));
 
     const infoOptions = 'options' in info ? (info['options'] as Record<string, unknown>) : {};
     const validator = parseValidator(infoOptions);

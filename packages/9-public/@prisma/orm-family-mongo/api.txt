@@ -3331,6 +3331,7 @@
 ./schema-ir: class MongoSchemaIRNode, required method isEqualTo(other: DiffableNode): boolean
 ./schema-ir: class MongoSchemaIndex extends MongoSchemaIRNode
 ./schema-ir: class MongoSchemaIndex, constructor(options: MongoSchemaIndexOptions)
+./schema-ir: class MongoSchemaIndex, readonly optional property building?: boolean | undefined
 ./schema-ir: class MongoSchemaIndex, readonly optional property collation?: CollationOptions | undefined
 ./schema-ir: class MongoSchemaIndex, readonly optional property default_language?: string | undefined
 ./schema-ir: class MongoSchemaIndex, readonly optional property expireAfterSeconds?: number | undefined
@@ -3366,6 +3367,7 @@
 ./schema-ir: interface MongoSchemaCollectionOptionsInput, readonly optional property collation?: CollationOptions
 ./schema-ir: interface MongoSchemaCollectionOptionsInput, readonly optional property timeseries?: { timeField: string; metaField?: string; granularity?: 'hours' | 'minutes' | 'seconds'; }
 ./schema-ir: interface MongoSchemaIndexOptions
+./schema-ir: interface MongoSchemaIndexOptions, readonly optional property building?: boolean | undefined
 ./schema-ir: interface MongoSchemaIndexOptions, readonly optional property collation?: CollationOptions | undefined
 ./schema-ir: interface MongoSchemaIndexOptions, readonly optional property default_language?: string | undefined
 ./schema-ir: interface MongoSchemaIndexOptions, readonly optional property expireAfterSeconds?: number | undefined

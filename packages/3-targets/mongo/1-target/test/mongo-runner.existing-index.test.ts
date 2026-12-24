@@ -1,0 +1,128 @@
+import { MongoServerError } from 'mongodb';
+import { describe, expect, it } from 'vitest';
+import { createIndex, dropIndex } from '../src/core/migrations/migration-factories';
+import {
+  execute,
+  executeFromMigrationDirectory,
+  failureFields,
+  makeHarness,
+} from './mongo-runner-harness';
+
+const createEmailIndex = createIndex('users', [{ field: 'email', direction: 1 }]);
+const mongoError = (code: number, codeName: string, errmsg = codeName) =>
+  new MongoServerError({ ok: 0, code, codeName, errmsg });
+
+describe('MongoMigrationRunner, a createIndex whose after-check already holds', () => {
+  function harnessWithIndex(options?: Parameters<typeof makeHarness>[0]) {
+    const harness = makeHarness(options);
+    harness.inspectionExecutor.indexes = [{ name: 'email_1', key: { email: 1 } }];
+    return harness;
+  }
+
+  it('sends only the createIndex step again, and counts the operation as run before', async () => {
+    const harness = harnessWithIndex();
+    const [dropStep] = dropIndex('users', [{ field: 'name', direction: 1 }]).execute;
+    if (dropStep === undefined) throw new Error('dropIndex has no step');
+
+    const result = await execute(harness, [
+      { ...createEmailIndex, execute: [dropStep, ...createEmailIndex.execute] },
+    ]);
+
+    expect({
+      ddl: harness.ddlCalls,
+      executed: result.assertOk().operationsExecuted,
+    }).toEqual({ ddl: ['ddl:createIndex:users'], executed: 0 });
+  });
+
+  it.each([
+    { code: 85, codeName: 'IndexOptionsConflict' },
+    { code: 86, codeName: 'IndexKeySpecsConflict' },
+  ])(
+    'skips the operation when the server calls the index different ($codeName)',
+    async ({ code, codeName }) => {
+      const harness = harnessWithIndex({ ddlError: mongoError(code, codeName) });
+
+      const result = await execute(harness, [createEmailIndex]);
+
+      expect(result.assertOk()).toMatchObject({ operationsPlanned: 1, operationsExecuted: 0 });
+    },
+  );
+
+  it('fails as a first run does when the build it waited for failed on repeated values', async () => {
+    const harness = harnessWithIndex({
+      ddlError: mongoError(
+        11000,
+        'DuplicateKey',
+        'Index build failed: 1caf16c5: Collection app.users ( 28998 ) :: caused by :: E11000 duplicate key error collection: app.users index: email_1 dup key: { email: "a" }',
+      ),
+    });
+
+    const result = await execute(harness, [createEmailIndex]);
+
+    expect(failureFields(result.assertNotOk())).toMatchObject({
+      code: 'MIGRATION.EXECUTION_FAILED',
+      message:
+        'Operation index.users.create(email_1) failed: the unique index email_1 cannot be built, because two documents in collection users hold the same value { email: "a" }',
+      meta: { operationId: 'index.users.create(email_1)', databaseUnchanged: true },
+    });
+  });
+
+  it('passes on any other error', async () => {
+    const refused = mongoError(13, 'Unauthorized');
+    const harness = harnessWithIndex({ ddlError: refused });
+
+    await expect(execute(harness, [createEmailIndex])).rejects.toBe(refused);
+  });
+});
+
+describe('MongoMigrationRunner, a createIndex whose index the database has under another name', () => {
+  function harnessWithOtherName() {
+    const harness = makeHarness();
+    harness.inspectionExecutor.indexes = [{ name: 'users_email', key: { email: 1 } }];
+    return harness;
+  }
+  const cannotHoldBoth =
+    'MongoDB cannot hold two indexes with the same keys and options, and cannot rename one.';
+  const giveItsName =
+    'To keep users_email, give the index the name users_email in the contract source, with map: "users_email" in a Prisma schema or name: "users_email" in TypeScript; then run `prisma contract emit`;';
+  const drop =
+    'drop users_email, then run the command again, which creates the index as email_1; operations that already ran are skipped. The failed apply changed nothing.';
+
+  it('names the index, and says to write its name in the schema and plan again', async () => {
+    const result = await executeFromMigrationDirectory(harnessWithOtherName(), [createEmailIndex], {
+      dirName: '20261224T0000_email',
+    });
+
+    expect(failureFields(result.assertNotOk())).toEqual({
+      code: 'MIGRATION.PRECHECK_FAILED',
+      message:
+        'Operation index.users.create(email_1) stopped: collection users already has this index, under the name users_email',
+      why: `${cannotHoldBoth} ${giveItsName} then, if no other database has applied this migration, delete it and plan again. Otherwise ${drop}`,
+      meta: {
+        operationId: 'index.users.create(email_1)',
+        collection: 'users',
+        index: 'users_email',
+        databaseUnchanged: true,
+      },
+    });
+  });
+
+  it('says to run the command again when db update planned the index', async () => {
+    const result = await execute(harnessWithOtherName(), [createEmailIndex]);
+
+    expect(result.assertNotOk().why).toBe(
+      `${cannotHoldBoth} ${giveItsName} then run the command again. Otherwise ${drop}`,
+    );
+  });
+
+  it("says that only the extension can change an extension's migration", async () => {
+    const result = await executeFromMigrationDirectory(harnessWithOtherName(), [createEmailIndex], {
+      dirName: '20261224T0000_email',
+      spaceId: 'audit',
+    });
+
+    expect(result.assertNotOk().why).toBe(
+      `${cannotHoldBoth} This migration belongs to an extension, so only a new version of the extension can change its operations. D${drop.slice(1)}`,
+    );
+  });
+});

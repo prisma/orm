@@ -1,5 +1,9 @@
 import type { ControlPolicy } from '@internal/contract/types';
-import type { SchemaDiffIssue, VerifierOutcome } from '@internal/framework-components/control';
+import type {
+  NodeMismatchExplanation,
+  SchemaDiffIssue,
+  VerifierOutcome,
+} from '@internal/framework-components/control';
 import { canonicalize, indexLookupKey } from '@internal/mongo-contract';
 import {
   deepEqual,
@@ -120,6 +124,11 @@ export function diffMongoSchemas(
   return { failures, warnings };
 }
 
+const UNFINISHED_BUILD: NodeMismatchExplanation = {
+  text: 'MongoDB is still building this index, and the build can still fail. Check again when it has ended.',
+  cause: 'differs',
+};
+
 function diffIndexes(
   collName: string,
   live: MongoSchemaCollection,
@@ -137,13 +146,14 @@ function diffIndexes(
 
   for (const [key, idx] of expectedLookup) {
     const liveIdx = liveLookup.get(key);
-    if (liveIdx === undefined || liveIdx.name !== idx.name) {
+    const building = liveIdx?.name === idx.name && liveIdx.building === true;
+    if (liveIdx?.name !== idx.name || building) {
       emitMongoIssueUnderControlPolicy(
         collectionControlPolicy,
         {
           path: [collName, `index:${idx.name}`],
           expected: idx,
-          ...ifDefined('actual', liveIdx),
+          ...(building ? { explanation: UNFINISHED_BUILD } : ifDefined('actual', liveIdx)),
         },
         'fail',
         failures,

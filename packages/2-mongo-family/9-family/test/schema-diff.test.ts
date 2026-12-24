@@ -126,6 +126,32 @@ describe('diffMongoSchemas', () => {
       ]);
     });
 
+    it('fails on an index that is still being built, and says so', () => {
+      const keys = [{ field: 'email', direction: 1 as const }];
+      const live = ir({
+        users: coll('users', {
+          indexes: [new MongoSchemaIndex({ name: 'email_1', keys, building: true })],
+        }),
+      });
+      const wanted = idx(keys);
+      const result = diffMongoSchemasManaged(
+        live,
+        ir({ users: coll('users', { indexes: [wanted] }) }),
+        false,
+      );
+
+      expect(result.failures).toEqual([
+        {
+          path: ['users', 'index:email_1'],
+          expected: wanted,
+          explanation: {
+            text: 'MongoDB is still building this index, and the build can still fail. Check again when it has ended.',
+            cause: 'differs',
+          },
+        },
+      ]);
+    });
+
     it('warns on extra index in non-strict mode', () => {
       const live = ir({
         users: coll('users', { indexes: [idx([{ field: 'email', direction: 1 }])] }),

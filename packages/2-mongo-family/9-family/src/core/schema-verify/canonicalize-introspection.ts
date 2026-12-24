@@ -202,6 +202,7 @@ function canonicalizeLiveIndex(
   return new MongoSchemaIndexCtor({
     name: liveIndex.name,
     keys: projectedKeys,
+    ...ifDefined('building', liveIndex.building),
     unique: liveIndex.unique,
     ...ifDefined('sparse', liveIndex.sparse),
     ...ifDefined('expireAfterSeconds', liveIndex.expireAfterSeconds),

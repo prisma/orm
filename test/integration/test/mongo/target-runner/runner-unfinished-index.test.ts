@@ -1,0 +1,338 @@
+import { introspectSchema, MongoControlAdapterImpl } from '@internal/adapter-mongo/control';
+import { MongoControlDriver } from '@internal/driver-mongo/control';
+import { verifyMongoSchema } from '@internal/family-mongo/schema-verify';
+import { type MigrationPlan, planOriginOf } from '@internal/framework-components/control';
+import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
+import type { MongoContract, MongoIndexInput } from '@internal/mongo-contract';
+import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
+import {
+  MongoMigrationPlanner,
+  MongoMigrationRunner,
+  serializeMongoOps,
+} from '@internal/target-mongo/control';
+import { createIndex, dropIndex } from '@internal/target-mongo/migration';
+import { timeouts } from '@repo/test-utils';
+import { type Db, MongoClient } from 'mongodb';
+import { MongoMemoryReplSet, MongoMemoryServer } from 'mongodb-memory-server';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { createPrismaCollections } from '../prisma-collections';
+
+const controlAdapter = new MongoControlAdapterImpl();
+const POLICY = {
+  allowedOperationClasses: ['additive', 'widening', 'destructive'],
+} as const;
+const HOLD_BUILDS = 'hangAfterStartingIndexBuild';
+const TEST_COMMANDS = ['--setParameter', 'enableTestCommands=1'];
+
+const slug = [{ field: 'slug', direction: 1 as const }];
+const newIndex = { name: 'slug_unique', unique: true };
+const newContractIndex: MongoIndexInput = { ...newIndex, keys: slug };
+
+function contractWith(indexes: readonly MongoIndexInput[]): MongoContract {
+  return {
+    storage: {
+      storageHash: 'dest',
+      namespaces: {
+        unbound: {
+          id: 'unbound',
+          kind: 'mongo-namespace',
+          entries: { collection: { posts: { indexes } } },
+        },
+      },
+    },
+  } as unknown as MongoContract;
+}
+
+interface Server {
+  readonly uri: string;
+  stop(): Promise<unknown>;
+}
+
+async function startReplicaSet(): Promise<Server> {
+  const replSet = await MongoMemoryReplSet.create({
+    replSet: { count: 1, storageEngine: 'wiredTiger', args: TEST_COMMANDS },
+  });
+  return { uri: replSet.getUri(), stop: () => replSet.stop() };
+}
+
+async function startStandalone(): Promise<Server> {
+  const server = await MongoMemoryServer.create({
+    instance: { storageEngine: 'wiredTiger', args: TEST_COMMANDS },
+  });
+  return { uri: server.getUri(), stop: () => server.stop() };
+}
+
+describe.each([
+  { topology: 'a replica set', start: startReplicaSet, marksUnfinished: true },
+  { topology: 'a standalone server', start: startStandalone, marksUnfinished: false },
+])(
+  'an index MongoDB is still building, on $topology',
+  {
+    timeout: timeouts.spinUpMongoMemoryServer,
+  },
+  ({ start, marksUnfinished }) => {
+    let server: Server;
+    let client: MongoClient;
+    let db: Db;
+
+    beforeAll(async () => {
+      server = await start();
+      client = new MongoClient(server.uri);
+      await client.connect();
+      db = client.db('runner_unfinished_index');
+    }, timeouts.spinUpMongoMemoryServer);
+
+    afterAll(async () => {
+      await client?.close();
+      await server?.stop();
+    }, timeouts.spinUpMongoMemoryServer);
+
+    beforeEach(async () => {
+      for (const { name } of await db.listCollections().toArray()) await db.dropCollection(name);
+      await createPrismaCollections(db);
+    });
+
+    afterEach(() => holdBuilds('off'));
+
+    async function holdBuilds(mode: 'alwaysOn' | 'off') {
+      await client.db('admin').command({ configureFailPoint: HOLD_BUILDS, mode });
+    }
+
+    async function indexNames(): Promise<string[]> {
+      const indexes = await db.collection('posts').listIndexes().toArray();
+      return indexes.map((index) => String(index['name'])).sort();
+    }
+
+    /** The `createIndexes` commands clients have sent and not been answered. */
+    async function waitingClients(): Promise<number> {
+      const operations = await client
+        .db('admin')
+        .aggregate([
+          { $currentOp: { allUsers: true } },
+          { $match: { 'command.createIndexes': 'posts', desc: /^conn/ } },
+        ])
+        .toArray();
+      return operations.length;
+    }
+
+    async function until(condition: () => Promise<boolean>) {
+      while (!(await condition())) await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+
+    /** Starts the build an interrupted run leaves behind, and holds it open; resolves to how it ended. */
+    async function leaveBuildRunning(slugs: readonly string[]) {
+      const posts = db.collection('posts');
+      await posts.insertMany(slugs.map((value) => ({ slug: value })));
+      await posts.createIndex({ slug: 1 });
+      await holdBuilds('alwaysOn');
+      const ended = posts.createIndex({ slug: 1 }, newIndex).then(
+        () => 'built',
+        () => 'failed',
+      );
+      await until(async () => (await indexNames()).includes(newIndex.name));
+      return { ended };
+    }
+
+    function run(operations: readonly AnyMongoMigrationOperation[], contract: MongoContract) {
+      const plan: MigrationPlan = {
+        targetId: 'mongo',
+        operations: JSON.parse(serializeMongoOps(operations)),
+        origin: null,
+        destination: { storageHash: 'dest' },
+      };
+      return new MongoMigrationRunner(
+        controlAdapter.createRunnerDependencies(new MongoControlDriver(db, client)),
+      ).execute({
+        plan,
+        migrationEdges: [
+          buildFabricatedMigrationEdge({
+            currentSignatureStorageHash: undefined,
+            destinationStorageHash: 'dest',
+            operationCount: operations.length,
+          }),
+        ],
+        destinationContract: contract,
+        policy: POLICY,
+        frameworkComponents: [],
+        strictVerification: false,
+      });
+    }
+
+    /** Runs the operations while the build is held, lets the build go on once the run waits for it or has ended, and says which it was. */
+    async function runDuringBuild(
+      operations: readonly AnyMongoMigrationOperation[],
+      contract: MongoContract,
+    ) {
+      let ended = false;
+      const running = run(operations, contract).finally(() => {
+        ended = true;
+      });
+      await until(async () => ended || (await waitingClients()) === 2);
+      const waited = !ended;
+      await holdBuilds('off');
+      return { waited, result: await running };
+    }
+
+    async function signed(): Promise<boolean> {
+      return (await db.collection('prisma_signatures').countDocuments()) > 0;
+    }
+
+    it('is waited for by a run that creates it, which then counts it as created before and signs', async () => {
+      const { ended } = await leaveBuildRunning(['a', 'b']);
+
+      const { waited, result } = await runDuringBuild(
+        [createIndex('posts', slug, newIndex)],
+        contractWith([newContractIndex]),
+      );
+
+      expect({
+        waited,
+        executed: result.assertOk().operationsExecuted,
+        firstBuild: await ended,
+        indexes: await indexNames(),
+        signed: await signed(),
+      }).toEqual({
+        waited: true,
+        executed: 0,
+        firstBuild: 'built',
+        indexes: ['_id_', 'slug_1', 'slug_unique'],
+        signed: true,
+      });
+    });
+
+    it('stops the run before the drop of the index it replaces, unsigned, when the build fails', async () => {
+      const { ended } = await leaveBuildRunning(['a', 'a']);
+
+      const { waited, result } = await runDuringBuild(
+        [createIndex('posts', slug, newIndex), dropIndex('posts', slug, {})],
+        contractWith([newContractIndex]),
+      );
+
+      const failure = result.assertNotOk();
+      expect({
+        waited,
+        code: failure.code,
+        message: failure.message,
+        databaseUnchanged: failure.meta.databaseUnchanged,
+        firstBuild: await ended,
+        indexes: await indexNames(),
+        signed: await signed(),
+      }).toEqual({
+        waited: true,
+        code: 'MIGRATION.EXECUTION_FAILED',
+        message:
+          'Operation index.posts.create(slug_unique) failed: the unique index slug_unique cannot be built, because two documents in collection posts hold the same value { slug: "a" }',
+        databaseUnchanged: true,
+        firstBuild: 'failed',
+        indexes: ['_id_', 'slug_1'],
+        signed: false,
+      });
+    });
+
+    it('drops the old index once the build has succeeded', async () => {
+      await leaveBuildRunning(['a', 'b']);
+
+      const { waited, result } = await runDuringBuild(
+        [createIndex('posts', slug, newIndex), dropIndex('posts', slug, {})],
+        contractWith([newContractIndex]),
+      );
+
+      expect({ waited, ok: result.ok, indexes: await indexNames() }).toEqual({
+        waited: true,
+        ok: true,
+        indexes: ['_id_', 'slug_unique'],
+      });
+    });
+
+    it('is marked in the introspected schema only where the server reports it', async () => {
+      await leaveBuildRunning(['a', 'b']);
+
+      const schema = await introspectSchema(db);
+
+      expect(
+        schema.collection('posts')?.indexes.map(({ name, building }) => ({ name, building })),
+      ).toEqual([
+        { name: 'slug_1', building: undefined },
+        { name: 'slug_unique', building: marksUnfinished ? true : undefined },
+      ]);
+    });
+
+    it.runIf(marksUnfinished)(
+      'fails a schema check, and is planned as a create that waits for the build',
+      async () => {
+        await leaveBuildRunning(['a', 'b']);
+        const contract = contractWith([{ name: 'slug_1', keys: slug }, newContractIndex]);
+        const schema = await introspectSchema(db);
+        const verify = verifyMongoSchema({
+          contract,
+          schema,
+          strict: true,
+          frameworkComponents: [],
+        });
+        const operations = planned(contract, schema);
+
+        const { waited, result } = await runDuringBuild(operations, contract);
+
+        expect({
+          issues: verify.schema.issues.map(({ path, explanation }) => ({ path, explanation })),
+          operations: operations.map(({ id }) => id),
+          waited,
+          ok: result.ok,
+        }).toEqual({
+          issues: [
+            {
+              path: ['posts', 'index:slug_unique'],
+              explanation: {
+                text: 'MongoDB is still building this index, and the build can still fail. Check again when it has ended.',
+                cause: 'differs',
+              },
+            },
+          ],
+          operations: ['index.posts.create(slug_unique)'],
+          waited: true,
+          ok: true,
+        });
+      },
+    );
+
+    it('is planned as a drop, which ends the build, when the contract does not have it', async () => {
+      const { ended } = await leaveBuildRunning(['a', 'b']);
+      const contract = contractWith([{ name: 'slug_1', keys: slug }]);
+      const operations = planned(contract, await introspectSchema(db));
+
+      const result = await run(operations, contract);
+      await holdBuilds('off');
+
+      expect({
+        operations: operations.map(({ id }) => id),
+        ok: result.ok,
+        build: await ended,
+        indexes: await indexNames(),
+      }).toEqual({
+        operations: ['index.posts.drop(slug_unique)'],
+        ok: true,
+        build: 'failed',
+        indexes: ['_id_', 'slug_1'],
+      });
+    });
+  },
+);
+
+function planned(
+  contract: MongoContract,
+  schema: Awaited<ReturnType<typeof introspectSchema>>,
+): readonly AnyMongoMigrationOperation[] {
+  const result = new MongoMigrationPlanner().plan({
+    spaceId: 'app',
+    contract,
+    schema,
+    policy: POLICY,
+    fromContract: null,
+    origin: planOriginOf(null),
+    statements: [],
+    frameworkComponents: [],
+    snapshotsImportPath: '../../snapshots',
+  });
+  if (result.kind !== 'success') throw new Error('Planner failed unexpectedly');
+  return result.plan.operations as readonly AnyMongoMigrationOperation[];
+}

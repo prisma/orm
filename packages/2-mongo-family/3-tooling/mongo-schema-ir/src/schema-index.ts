@@ -7,6 +7,8 @@ import type { MongoSchemaVisitor } from './visitor';
 export interface MongoSchemaIndexOptions {
   readonly name: string;
   readonly keys: ReadonlyArray<MongoIndexKey>;
+  /** Set on an index of a database whose build has not ended. It can still fail, and MongoDB then removes the index. A standalone server does not report it. */
+  readonly building?: boolean | undefined;
   readonly unique?: boolean | undefined;
   readonly sparse?: boolean | undefined;
   readonly expireAfterSeconds?: number | undefined;
@@ -24,6 +26,7 @@ export class MongoSchemaIndex extends MongoSchemaIRNode {
   readonly id: string;
   readonly name: string;
   readonly keys: ReadonlyArray<MongoIndexKey>;
+  readonly building?: boolean | undefined;
   readonly unique: boolean;
   readonly sparse?: boolean | undefined;
   readonly expireAfterSeconds?: number | undefined;
@@ -39,6 +42,7 @@ export class MongoSchemaIndex extends MongoSchemaIRNode {
     this.id = options.name;
     this.name = options.name;
     this.keys = options.keys;
+    this.building = options.building;
     this.unique = options.unique ?? false;
     this.sparse = options.sparse;
     this.expireAfterSeconds = options.expireAfterSeconds;
