@@ -161,6 +161,8 @@ const forms = [uuid, uuid.buffer].map((form) => new MongoParamRef(form)); // a U
 await db.orm.users.where(MongoFieldFilter.in('deviceId', forms)).first();
 ```
 
+This is for the usual byte order. Values from an older driver, and copies of them, have to be asked for in that driver's order; the instructions of `mongo-uuids.mjs` show how, under "Leave the field as it is".
+
 Write `uuid`, so that other programs find it, but `uuid.buffer`, plain bytes, as long as an old version of your application with a `Bytes` field runs. A unique index takes the two forms for two values, so look for both before you insert. An `include` finds only documents that hold the same form on both sides. An `_id` can't be `Bson`: read documents with such an `_id` with `db.raw`.
 
 ### Values through the Mongo ORM
