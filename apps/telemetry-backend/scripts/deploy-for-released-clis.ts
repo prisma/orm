@@ -31,11 +31,11 @@ const compute = new ComputeClient(api);
 const result = await compute.deploy({
   strategy: new BunBuild({
     appPath: fileURLToPath(new URL('..', import.meta.url)),
-    entrypoint: 'src/server.ts',
+    entrypoint: 'src/server-for-released-clis.ts',
   }),
   projectId,
   appId,
-  envVars: { DATABASE_URL: databaseUrl, TRUST_FORWARDED_FOR: '1' },
+  envVars: { TELEMETRY_DATABASE_URL: databaseUrl },
   progress: {
     onBuildStart() {
       console.log('Building application...');

@@ -3,15 +3,12 @@
   "compilerOptions": {
     "outDir": "dist",
     "lib": ["ES2022"],
-    "types": ["bun", "node"],
-    "allowImportingTsExtensions": true,
-    "noEmit": true
+    "types": ["bun", "node"]
   },
   "include": [
     "scripts/**/*.ts",
     "src/**/*.ts",
     "test/**/*.ts",
-    "migrate-command.ts",
     "prisma.config.ts",
     "vitest.config.ts"
   ],

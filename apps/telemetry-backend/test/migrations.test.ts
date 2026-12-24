@@ -3,7 +3,6 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { createDevDatabase, timeouts } from '@repo/test-utils';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { MIGRATE_COMMAND } from '../migrate-command';
 
 const run = promisify(execFile);
 const appDir = fileURLToPath(new URL('..', import.meta.url));
@@ -21,7 +20,7 @@ describe('production migrate script', () => {
 
   it('brings an empty database to the contract', async () => {
     const env = { ...process.env, DATABASE_URL: database.connectionString };
-    await run('sh', ['-c', MIGRATE_COMMAND], { cwd: appDir, env });
+    await run('pnpm', ['run', 'migrate'], { cwd: appDir, env });
     await expect(
       run('pnpm', ['exec', 'prisma', 'db', 'verify', '--db', database.connectionString], {
         cwd: appDir,

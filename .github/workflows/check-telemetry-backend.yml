@@ -12,30 +12,31 @@ on:
     types: [completed]
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
   check:
     name: Store an event
+    # A deploy that a newer one replaced ends as cancelled.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - name: Send an event and wait as long as a released CLI does
+        env:
+          # Compiled into every published CLI.
+          TELEMETRY_URL: https://cmpbfbsdp09hr3jf7pojjs5qs.ewr.prisma.build/events
+        run: |
+          answer="$(curl --silent --show-error --max-time 1.5 --output /dev/null --write-out '%{http_code} after %{time_total}s' \
+            -H 'content-type: application/json' "$TELEMETRY_URL" \
+            -d '{"installationId":"telemetry-check","version":"0.0.0","command":"telemetry-check","runtimeName":"node","runtimeVersion":"0","os":"linux","arch":"x64"}' || true)"
+          echo "The service answered $answer"
+          test "${answer%% *}" = 202
+
       - name: The last deploy succeeded
-        if: github.event_name == 'workflow_run'
+        if: always() && github.event_name == 'workflow_run'
         env:
           CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         run: test "$CONCLUSION" = success
-      - name: Send an event as a released CLI does
-        run: |
-          url="$(grep -oE 'https://[a-z0-9.]+prisma\.build' packages/1-framework/3-tooling/cli-telemetry/src/endpoint.ts)"
-          status="$(curl --silent --show-error --max-time 30 --output /dev/null --write-out '%{http_code}' \
-            -H 'content-type: application/json' "$url/events" \
-            -d '{"installationId":"telemetry-check","version":"0.0.0","command":"telemetry-check","runtimeName":"node","runtimeVersion":"0","os":"linux","arch":"x64"}')"
-          echo "The service answered $status"
-          test "$status" = 202
       - name: Report failure to Slack
         if: failure() && github.event_name != 'workflow_dispatch'
         env:

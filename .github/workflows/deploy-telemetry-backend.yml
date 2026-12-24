@@ -49,12 +49,31 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # `prisma deploy` creates a project when the token's workspace has none of that name.
+      - name: The token reaches the telemetry project
+        working-directory: apps/telemetry-backend
+        env:
+          PRISMA_SERVICE_TOKEN: ${{ secrets.TELEMETRY_DEPLOY_SERVICE_TOKEN }}
+          PROJECT_ID: ${{ secrets.TELEMETRY_DEPLOY_PROJECT_ID }}
+        run: pnpm exec prisma project show "$PROJECT_ID" --json | jq -e '[.. | .name? // empty] | index("prisma-next-telemetry") != null'
+
       - name: Migrate and deploy with Prisma Composer
         working-directory: apps/telemetry-backend
         env:
           PRISMA_SERVICE_TOKEN: ${{ secrets.TELEMETRY_DEPLOY_SERVICE_TOKEN }}
           PRISMA_REGION: us-east-1
         run: pnpm run deploy
+
+      - name: The database for released CLIs has the current schema
+        working-directory: apps/telemetry-backend
+        env:
+          TELEMETRY_DATABASE_URL: ${{ secrets.TELEMETRY_DATABASE_URL }}
+        run: |
+          if [ -z "$TELEMETRY_DATABASE_URL" ]; then
+            echo "::error::Set the secret TELEMETRY_DATABASE_URL, as apps/telemetry-backend/README.md describes."
+            exit 1
+          fi
+          pnpm exec prisma db verify --db "$TELEMETRY_DATABASE_URL"
 
       - name: Deploy to the address released CLIs send to
         working-directory: apps/telemetry-backend
@@ -63,4 +82,4 @@ jobs:
           TELEMETRY_DEPLOY_PROJECT_ID: ${{ secrets.TELEMETRY_DEPLOY_PROJECT_ID }}
           TELEMETRY_DEPLOY_SERVICE_ID: ${{ secrets.TELEMETRY_DEPLOY_SERVICE_ID }}
           TELEMETRY_DEPLOY_SERVICE_TOKEN: ${{ secrets.TELEMETRY_DEPLOY_SERVICE_TOKEN }}
-        run: pnpm run deploy:installed-clis
+        run: pnpm run deploy:for-released-clis

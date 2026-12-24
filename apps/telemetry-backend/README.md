@@ -113,18 +113,24 @@ Postgres on `localhost:5433` for local-dev use.
 
 The app is described in `prisma.config.ts` and deployed with Prisma Composer. It uses the published Prisma packages, not this workspace's, so a change to the ORM on `main` cannot break telemetry.
 
-On every push to `main` that touches this folder, [`deploy-telemetry-backend.yml`](../../.github/workflows/deploy-telemetry-backend.yml) deploys twice:
+On every push to `main` that touches this folder, [`deploy-telemetry-backend.yml`](../../.github/workflows/deploy-telemetry-backend.yml) deploys two services that run the same code and write to the same database:
 
-1. `prisma deploy` creates or updates the project `prisma-next-telemetry`: its database, the pending migrations, and the service `events`.
-2. `pnpm run deploy:installed-clis` deploys the same code to the service that released CLIs send to. Its address is compiled into every published CLI, and Composer cannot manage a service it did not create, so this stays until those versions are out of use. It writes to the same database.
+1. `prisma deploy` creates or updates the database, applies the pending migrations, and deploys the service `events`. No CLI sends to it yet. It is there for a later CLI release, which can then use a hostname of our own.
+2. `pnpm run deploy:for-released-clis` deploys to the service whose address is compiled into every published CLI. Composer cannot manage a service it did not create, so this stays until those versions are out of use.
 
 | Secret | Meaning |
 | --- | --- |
 | `TELEMETRY_DEPLOY_SERVICE_TOKEN` | Prisma service token for the workspace "ORM Telemetry". |
-| `TELEMETRY_DEPLOY_PROJECT_ID` | Project of the service that released CLIs send to. |
-| `TELEMETRY_DEPLOY_SERVICE_ID` | That service. |
-| `TELEMETRY_DATABASE_URL` | Direct connection string of the database `prisma deploy` created. Set it after the first deploy, then run the workflow again. |
+| `TELEMETRY_DEPLOY_PROJECT_ID` | The project `prisma-next-telemetry`, which holds both services. |
+| `TELEMETRY_DEPLOY_SERVICE_ID` | The service whose address released CLIs use. |
+| `TELEMETRY_DATABASE_URL` | Connection string of the database `prisma deploy` created. Create a connection only for this in the Prisma Console after the first deploy, then run the workflow again. When you rotate it, update the secret and run the workflow. |
+
+**These changes lose stored events:** removing or renaming the `database` entry in `prisma.config.ts`, or changing `PRISMA_REGION` in the workflow, makes the next deploy replace the database with an empty one. Deleting the project also deletes the service that released CLIs use, and its address cannot be created again.
+
+### Reading the events
+
+Events from before 4 June 2026 are in the project's old database, `telemetry-events`. Later ones are in the database Composer created, `database`. Leave out rows whose `installationId` is `telemetry-check`.
 
 ### Checking that events are stored
 
-The service answers `202` only after the event is in the database. [`check-telemetry-backend.yml`](../../.github/workflows/check-telemetry-backend.yml) sends an event to the address released CLIs use, after each deploy and every six hours, and posts to Slack when it is not stored. Leave its events out of usage numbers: their `installationId` is `telemetry-check`.
+The service answers `202` only after the event is in the database. [`check-telemetry-backend.yml`](../../.github/workflows/check-telemetry-backend.yml) sends an event to the address released CLIs use, after each deploy and every six hours. It waits as long as a CLI does, 1.5 seconds, and posts to Slack when the event was not stored in that time.

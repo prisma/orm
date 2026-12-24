@@ -1,12 +1,11 @@
 import { config, prismaPostgres, service } from '@prisma/composer-prisma-cloud/control';
 import { defineConfig as orm } from '@prisma/orm-postgres/config';
 import { definePrismaConfig } from 'prisma/config';
-import { MIGRATE_COMMAND } from './migrate-command.ts';
 
 export default definePrismaConfig({
   deploy: config('prisma-next-telemetry', {
     database: prismaPostgres({
-      migrate: MIGRATE_COMMAND,
+      migrate: 'pnpm run migrate',
     }),
     events: service({
       dir: '.',
