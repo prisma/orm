@@ -1,4 +1,4 @@
-import { Decimal128, Long, ObjectId } from 'bson';
+import { Code, Decimal128, Long, ObjectId } from 'bson';
 import { describe, expect, it } from 'vitest';
 import { storedIndexFilter } from '../src/index-filter';
 
@@ -46,6 +46,11 @@ describe('storedIndexFilter', () => {
       { $and: [{ a: { $oid: '64B00000000000000000000A' } }] },
       '{"$oid":"64b00000000000000000000a"}',
     ],
+    [{ a: { b: { c: 1 } }, 'a.b': { $oid: 'ann' } }, '{"$oid":"64b000000000000000000001"}'],
+    [
+      { a: { b: { $oid: '64b00000000000000000000f' } }, 'a.b': { $oid: 'ann' } },
+      '{"$oid":"64b000000000000000000001"}',
+    ],
   ])('finds the value to spell in %j', (filter, json) => {
     expect(storedIndexFilter(filter).assertNotOk().spelling?.json).toBe(json);
   });
@@ -56,6 +61,13 @@ describe('storedIndexFilter', () => {
       json: '{"$oid":"64b000000000000000000001"}',
       typescript: 'new ObjectId("64b000000000000000000001")',
     });
+  });
+
+  it('spells a value inside the scope of a Code', () => {
+    const scoped = { f: new Code('f()', { by: { $oid: '64B00000000000000000000A' } }) };
+    expect(storedIndexFilter(scoped).assertNotOk().spelling?.json).toBe(
+      '{"$oid":"64b00000000000000000000a"}',
+    );
   });
 
   it('refuses undefined, which would leave the condition out', () => {

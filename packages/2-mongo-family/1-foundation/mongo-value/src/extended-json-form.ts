@@ -3,7 +3,12 @@ import { isInt32 } from './bits';
 import { child, hasToJson, isPlainObject } from './bson-walk';
 import { bytesOfBase64 } from './bytes';
 import { isDecimal128Text } from './decimal128-form';
-import { type ExtendedJsonRefusal, refuse, resultOf } from './extended-json-refusal';
+import {
+  type ExtendedJsonRefusal,
+  refuse,
+  refuseMisspelled,
+  resultOf,
+} from './extended-json-refusal';
 
 interface KeyMeaning {
   readonly value: string;
@@ -236,11 +241,11 @@ export function isLeafForm(json: object, key: string): boolean {
 /** Refuses a document with an Extended JSON key that the writer does not write in this form. */
 export function checkLeaf(json: object, key: string, path: string): void {
   if (!isLeafForm(json, key)) {
-    refuse(
+    refuseMisspelled(
       path,
       `${JSON.stringify(json)}, which is not Extended JSON in the form Prisma writes`,
       `write ${codeInsteadOf(json, key)} instead`,
-      'extendedJsonKey',
+      json,
     );
   }
   if (Object.hasOwn(json, '$scope')) check(Reflect.get(json, '$scope'), child(path, '$scope'));
