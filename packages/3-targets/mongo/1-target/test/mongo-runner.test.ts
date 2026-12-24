@@ -294,6 +294,7 @@ describe('MongoMigrationRunner schema verification', () => {
       fromDatabase: false,
     });
     const deps: MongoRunnerDependencies = {
+      databaseName: 'app',
       inspectionExecutor,
       adapter,
       driver,
@@ -349,6 +350,7 @@ describe('MongoMigrationRunner schema verification', () => {
       fromDatabase: false,
     });
     const deps: MongoRunnerDependencies = {
+      databaseName: 'app',
       inspectionExecutor,
       adapter,
       driver,
@@ -433,6 +435,7 @@ function makeLedgerHarness(): {
     },
   };
   const deps: MongoRunnerDependencies = {
+    databaseName: 'app',
     inspectionExecutor: new StubInspectionExecutor(),
     adapter: new StubMongoAdapter(),
     driver: new StubMongoDriver(),

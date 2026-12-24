@@ -302,6 +302,7 @@ export function makeHarness(
   const inspectionExecutor = new StubInspectionExecutor();
   const ddlCalls: string[] = [];
   const deps: MongoRunnerDependencies = {
+    databaseName: 'app',
     inspectionExecutor,
     adapter,
     driver,

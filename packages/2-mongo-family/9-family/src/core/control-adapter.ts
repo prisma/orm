@@ -63,6 +63,7 @@ export interface PrismaCollectionOperations {
  * Everything the Mongo migration runner needs to talk to one database, bound to a single control driver. See ADR 198.
  */
 export interface MongoRunnerDependencies {
+  readonly databaseName: string;
   readonly inspectionExecutor: MongoInspectionCommandVisitor<Promise<Record<string, unknown>[]>>;
   readonly adapter: MongoAdapter;
   readonly driver: MongoQueryable;

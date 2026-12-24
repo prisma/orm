@@ -20,6 +20,12 @@ const policy: MigrationOperationPolicy = { allowedOperationClasses: ['data'] };
 const from = contract('from', items, { items: new MongoCollection({}) });
 const to = contract('to', items, { items: new MongoCollection({}) });
 
+const copyInto = (into: string | { readonly db: string; readonly coll: string }) =>
+  dataTransform('copy the items', {
+    run: () =>
+      rawAggregate('items', [{ $merge: { into, whenMatched: [{ $set: { copied: true } }] } }]),
+  });
+
 describe('MongoMigrationRunner - a $merge whose connection drops while it runs', () => {
   it.each([
     { where: 'the same database', into: 'items_copy', database: DATABASE },
@@ -37,10 +43,6 @@ describe('MongoMigrationRunner - a $merge whose connection drops while it runs',
       const documents = Array.from({ length: DOCUMENTS }, (_, name) => ({ name }));
       await live.db().collection('items').insertMany(documents);
       await target.insertMany(documents);
-      const copy = dataTransform('copy the items', {
-        run: () =>
-          rawAggregate('items', [{ $merge: { into, whenMatched: [{ $set: { copied: true } }] } }]),
-      });
       const list = async (pipeline: Document[]): Promise<Document[]> =>
         (await admin.command({ aggregate: 1, pipeline, cursor: {} }))['cursor'].firstBatch;
       const copies = () =>
@@ -55,52 +57,99 @@ describe('MongoMigrationRunner - a $merge whose connection drops while it runs',
           },
         ]);
 
-      let held = false;
+      let writesHeld = false;
       const holdWrites = async () => {
         await admin.command({ fsync: 1, lock: true });
-        held = true;
+        writesHeld = true;
       };
       const proxy = await outInterruptingClient(live.uri(), 'whileRunning', holdWrites);
       let printed: Document[] = [];
       let missed = 0;
       let listed = 0;
-      let shownAs: unknown[] = [];
+      let held: Document[] = [];
       const poll = async () => {
         const found = await list(printed);
         const running = await copies();
-        if (running.length > 0 && found.length === 0) missed += 1;
-        if (running.length > 0 && found.length > 0) listed += 1;
+        if (running.length === 0) return running;
+        if (running.every(({ opid }) => found.some((shown) => shown['opid'] === opid))) listed += 1;
+        else missed += 1;
         return running;
       };
       try {
         const result = await live
-          .runOperations([copy], from, to, { policy, client: proxy.client })
+          .runOperations([copyInto(into)], from, to, { policy, client: proxy.client })
           .finally(() => proxy.close());
-        printed = printedQueryOf(result.ok ? undefined : result.failure.why, DATABASE);
+        printed = printedQueryOf(result.ok ? undefined : result.failure.why);
         for (let polls = 0; polls < POLLS_WHILE_HELD; polls += 1) {
-          shownAs = (await poll()).map(({ op }) => op);
+          held = await poll();
         }
       } finally {
-        if (held) await admin.command({ fsyncUnlock: 1 });
+        if (writesHeld) await admin.command({ fsyncUnlock: 1 });
       }
       const listedWhileHeld = listed;
       while ((await poll()).length > 0);
 
+      const copied = await target.countDocuments({ copied: true });
+      if (database !== DATABASE) await target.drop();
+
       expect({
-        shownAs,
+        held: held.map(({ op, command }) => ({ op, pipeline: command.pipeline })),
         listedWhileHeld,
         missed,
         listedOnceEnded: await list(printed),
-        copied: await target.countDocuments({ copied: true }),
+        copied,
       }).toEqual({
-        shownAs: ['update'],
+        held: [{ op: 'update', pipeline: undefined }],
         listedWhileHeld: POLLS_WHILE_HELD,
         missed: 0,
         listedOnceEnded: [],
         copied: DOCUMENTS,
       });
-      if (database !== DATABASE) await target.drop();
     },
     timeouts.spinUpMongoMemoryServer,
   );
+
+  it('prints a query that leaves out only the operations it knows to be reads', async () => {
+    const lsid = { id: 1 };
+    const items = `${DATABASE}.items`;
+    const reading = { aggregate: 'items', pipeline: [{ $match: {} }] };
+    const copying = { aggregate: 'items', pipeline: [{ $match: {} }, { $out: 'items_copy' }] };
+    const getMore = { op: 'getmore', ns: items, lsid, command: { getMore: 1 } };
+    const shapes = {
+      aggregate: { op: 'command', ns: items, lsid, command: copying },
+      'write of a $merge': { op: 'update', ns: `${DATABASE}.items_copy`, lsid, command: { q: {} } },
+      'between two writes': { op: 'none', ns: '', lsid, command: {} },
+      'without a namespace': { op: 'command', lsid, command: {} },
+      'temporary collection': { op: 'insert', ns: `${DATABASE}.tmp.agg_out.1`, lsid, command: {} },
+      'getMore of a copy': { ...getMore, cursor: { originatingCommand: copying } },
+      'getMore of an unknown command': getMore,
+      'getMore of a read': { ...getMore, cursor: { originatingCommand: reading } },
+      find: { op: 'query', ns: items, lsid, command: { find: 'items' } },
+      count: { op: 'command', ns: items, lsid, command: { count: 'items' } },
+      distinct: { op: 'command', ns: items, lsid, command: { distinct: 'items' } },
+      'aggregate that reads': { op: 'command', ns: items, lsid, command: reading },
+      'write in another database': { op: 'update', ns: 'other.items', lsid, command: { q: {} } },
+    };
+    await live.initSignature(from);
+    const proxy = await outInterruptingClient(live.uri(), 'beforeCommit');
+    const result = await live
+      .runOperations([copyInto('items_copy')], from, to, { policy, client: proxy.client })
+      .finally(() => proxy.close());
+    const printed = printedQueryOf(result.ok ? undefined : result.failure.why);
+    const operations = live.db().collection<Document>('operations');
+    await operations.insertMany(
+      Object.entries(shapes).map(([shape, operation]) => ({ shape, active: true, ...operation })),
+    );
+    const listed = await operations.aggregate(printed.slice(1)).toArray();
+
+    expect(listed.map(({ shape }) => shape)).toEqual([
+      'aggregate',
+      'write of a $merge',
+      'between two writes',
+      'without a namespace',
+      'temporary collection',
+      'getMore of a copy',
+      'getMore of an unknown command',
+    ]);
+  });
 });

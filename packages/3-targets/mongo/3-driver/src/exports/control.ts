@@ -2,7 +2,7 @@ import { errorRuntime } from '@internal/errors/execution';
 import type { ControlDriverDescriptor } from '@internal/framework-components/control';
 import type { MongoControlDriverInstance } from '@internal/mongo-lowering';
 import { redactDatabaseUrl } from '@internal/utils/redact-db-url';
-import { type Db, MongoClient } from 'mongodb';
+import { type Db, MongoClient, ReadPreference } from 'mongodb';
 import { mongoDriverDescriptorMeta } from '../core/descriptor-meta';
 import { DRIVER_INFO } from '../core/driver-info';
 import { MongoDriverImpl } from '../mongo-driver';
@@ -33,7 +33,8 @@ const mongoControlDriverDescriptor: ControlDriverDescriptor<'mongo', 'mongo', Mo
       });
       try {
         await client.connect();
-        const db = client.db();
+        // A read preference in the URL would send checks, and a copy that ends in $out or $merge, to a secondary.
+        const db = client.db(undefined, { readPreference: ReadPreference.primary });
         return new MongoControlDriver(db, client);
       } catch (error) {
         try {

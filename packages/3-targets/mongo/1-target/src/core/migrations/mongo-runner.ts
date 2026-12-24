@@ -350,6 +350,7 @@ function thrownCopyFailure(
   error: unknown,
   copy: CopyTarget,
   skips: boolean,
+  databaseName: string,
 ): MongoMigrationRunnerFailure {
   const reason = error instanceof Error ? error.message : String(error);
   const name =
@@ -358,7 +359,12 @@ function thrownCopyFailure(
     'MIGRATION.EXECUTION_FAILED',
     `Operation ${operation.id} failed: ${reason}`,
     {
-      why: unrecognisedCopyText(operation.id, { ...copy, name }, skips && hasCheck(operation)),
+      why: unrecognisedCopyText(
+        operation.id,
+        { ...copy, name },
+        skips && hasCheck(operation),
+        databaseName,
+      ),
       meta: { operationId: operation.id },
       cause: error,
     },
@@ -2197,7 +2203,7 @@ export class MongoMigrationRunner {
       recordWriteUnresolved: false,
       copyCounts: undefined,
     };
-    const advice = () => outCopyRerunText(progress);
+    const advice = () => outCopyRerunText(progress, this.deps.databaseName);
     const prismaContractSpace = isPrismaContractSpace(options.plan.spaceId ?? APP_SPACE_ID);
     const releaseCandidateAtStart = prismaContractSpace
       ? await this.releaseCandidateCollectionExists()
@@ -2226,7 +2232,15 @@ export class MongoMigrationRunner {
         const copy =
           inFlight && !isStructuredError(error) ? copyTargetOfTransform(stopped) : undefined;
         if (copy === undefined) throw error;
-        result = notOk(thrownCopyFailure(stopped, error, copy, runSkips(options.executionChecks)));
+        result = notOk(
+          thrownCopyFailure(
+            stopped,
+            error,
+            copy,
+            runSkips(options.executionChecks),
+            this.deps.databaseName,
+          ),
+        );
       } else if (isStructuredError(error)) {
         throw withStructuredAdvice(error, text);
       } else {
