@@ -11,6 +11,7 @@ import type {
 import { blindCast } from '@internal/utils/casts';
 import type { MongoCollection } from './collection';
 import { buildEnumAccessors, MongoCollectionImpl } from './collection';
+import { refuseVariantRoots } from './refuse-variant-roots';
 
 export interface MongoOrmOptions<TContract extends MongoContract> {
   /** The validated contract, its codecs, and the execution defaults filled on writes. */
@@ -31,6 +32,7 @@ export function mongoOrm<
   TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>,
 >(options: MongoOrmOptions<TContract>): MongoOrmClient<TContract> {
   const { context, runtime } = options;
+  refuseVariantRoots(context.contract);
   const enums = buildEnumAccessors(context);
   const client = Object.fromEntries(
     Object.entries(context.contract.roots).map(([rootName, rootRef]) => [

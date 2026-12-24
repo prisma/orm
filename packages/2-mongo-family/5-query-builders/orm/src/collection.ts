@@ -171,7 +171,7 @@ export interface MongoCollection<
    *
    * An object's values are encoded through codecs. On a list field, one element matches lists containing it, a whole list matches exactly, and `null` matches a null or missing field. A value may not be `undefined`: leave the key out, or put an optional filter in `with()`.
    *
-   * An expression names fields as the model does, not their stored names: the ORM translates every field path, including field references inside `$expr`, to the names the documents store. A filter built for the pipeline builder (`db.query`) names stored names, so it is not passed here. Comparison and `$in`/`$nin` values on a scalar field are encoded through the field's codec.
+   * An expression names fields as the model does, not their stored names: the ORM translates every field path, including field references inside `$expr`, to the names the documents store. A filter built for the pipeline builder (`db.mql`) names stored names, so it is not passed here. Comparison and `$in`/`$nin` values on a scalar field are encoded through the field's codec.
    */
   where<Given>(
     filter: MongoFilterExpr | CheckedWhereFilter<Given, MongoWhereFilter<TContract, ModelName>>,
@@ -266,9 +266,9 @@ export interface MongoCollection<
   updateAll(
     callback: (u: UpdateFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[],
   ): AsyncIterableResult<SelectedRow<TContract, ModelName, TIncludes, TSelected>>;
-  /** Updates all matching documents and returns the number modified. Requires a `.where()` with a condition, or `.where(all())` for every document; throws `ORM.WHERE_MISSING` otherwise. */
+  /** Updates all matching documents and returns how many matched, whether or not the update changed them. Requires a `.where()` with a condition, or `.where(all())` for every document; throws `ORM.WHERE_MISSING` otherwise. */
   updateAndCount(data: UpdateInput<TContract, ModelName, TVariantValue>): Promise<number>;
-  /** Updates all matching documents using field operations and returns the number modified. Requires a `.where()` with a condition, or `.where(all())` for every document; throws `ORM.WHERE_MISSING` otherwise. */
+  /** Updates all matching documents using field operations and returns how many matched, whether or not the update changed them. Requires a `.where()` with a condition, or `.where(all())` for every document; throws `ORM.WHERE_MISSING` otherwise. */
   updateAndCount(
     callback: (u: UpdateFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[],
   ): Promise<number>;
@@ -314,13 +314,13 @@ function repeatedFieldOpsFix(
     operators.every((operator) => operator === adder),
   );
   if (method === 'upsert') {
-    const updateThenCreate = `Update the document first, with findOneAndUpdate of the query builder (db.query). Only if it returned none, call create() with the values of create and of where. Without a unique index on the fields of where, two callers at once can each create a document. ${guide} differences from the ORM.`;
+    const updateThenCreate = `Update the document first, with findOneAndUpdate of the query builder (db.mql). Only if it returned none, call create() with the values of create and of where. Without a unique index on the fields of where, two callers at once can each create a document. ${guide} differences from the ORM.`;
     return addsItems
       ? updateThenCreate
       : `${combine}. If the operations cannot be combined, replace the upsert. ${updateThenCreate}`;
   }
   return addsItems
-    ? `To add several items in one atomic command, use the query builder (db.query), whose push and addToSet take { $each: [...] }. It sends names and values as they are stored, so an ObjectId field needs an ObjectId, not its text. ${guide} other differences. Otherwise send a second update, which is a separate write.`
+    ? `To add several items in one atomic command, use the query builder (db.mql), whose push and addToSet take { $each: [...] }. It sends names and values as they are stored, so an ObjectId field needs an ObjectId, not its text. ${guide} other differences. Otherwise send a second update, which is a separate write.`
     : `${combine}, or set with the whole list. Otherwise send a second update, which is a separate write.`;
 }
 

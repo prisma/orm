@@ -1,5 +1,14 @@
 [
   {
+    "path": "./lowering",
+    "export": "MongoControlDriverInstance",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "ae596ce43479397c",
+    "reason": "`db` had a type of the `mongodb` driver, which the family package no longer names. Read the database with `extractDb` from `@prisma/orm-target-mongo/adapter/control`. See upgrade-instructions/pending/mongo-driver-types."
+  },
+  {
     "path": "./orm",
     "export": "compileMongoQuery",
     "test": "value",
@@ -14,8 +23,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "665cc385c46314c6",
-    "reason": "It holds `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch."
+    "fingerprint": "2b477deb5f2db20c",
+    "reason": "It holds `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch. The set also loses the subject `root`, which no contract can produce any more, because a contract no longer names its roots."
   },
   {
     "path": "./contract-ts",
@@ -23,17 +32,17 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "e5570269b370d3aa",
-    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; code that switches over it already needs a default branch."
+    "fingerprint": "14e57f225cf83b64",
+    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; code that switches over it already needs a default branch. The set also loses the subject `root`, which no contract can produce any more, because a contract no longer names its roots."
   },
   {
     "path": "./contract-ts",
     "export": "buildMongoContractFromDefinition",
     "test": "value",
-    "kind": "allowed",
+    "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "bbb76e2f0144faaf",
-    "reason": "It returns `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch."
+    "fingerprint": "62670f6d2bab7798",
+    "reason": "It returns `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch. The definition it takes has no `roots` any more, because a contract no longer names them: leave the field out. See upgrade-instructions/pending/mongo-client-names."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -41,8 +50,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "665cc385c46314c6",
-    "reason": "It holds `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch."
+    "fingerprint": "2b477deb5f2db20c",
+    "reason": "It holds `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch. The set also loses the subject `root`, which no contract can produce any more, because a contract no longer names its roots."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -50,35 +59,53 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "e5570269b370d3aa",
-    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; code that switches over it already needs a default branch."
+    "fingerprint": "14e57f225cf83b64",
+    "reason": "`BuildRefusal` is an open set, and gains `documentIdOnVariant` and `documentIdGeneratedOnUpdate`, the refusals of an id a variant declares and its base does not, and of an id generated on every update; code that switches over it already needs a default branch. The set also loses the subject `root`, which no contract can produce any more, because a contract no longer names its roots."
   },
   {
     "path": "./contract-ts/contract-builder",
     "export": "buildMongoContractFromDefinition",
     "test": "value",
-    "kind": "allowed",
-    "lastRelease": "8.0.1",
-    "fingerprint": "bbb76e2f0144faaf",
-    "reason": "It returns `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch."
-  },
-  {
-    "path": "./value/mongodb-types",
-    "export": "*",
-    "test": "path",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "e3b0c44298fc1c14",
-    "reason": "The path only forwarded four types of the `mongodb` driver, which change with the driver version an application installs. Use `MongoCollation` from `./value` for a collation, and import the others from `mongodb`. See upgrade-instructions/pending/mongo-driver-types."
+    "fingerprint": "62670f6d2bab7798",
+    "reason": "It returns `BuildRefusal`, an open set, which gains two kinds for the refusals of a document id; code that switches over it already needs a default branch. The definition it takes has no `roots` any more, because a contract no longer names them: leave the field out. See upgrade-instructions/pending/mongo-client-names."
   },
   {
-    "path": "./lowering",
-    "export": "MongoControlDriverInstance",
+    "path": "./orm",
+    "export": "mongoRaw",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "272b51785c7b81d4",
+    "reason": "`collection` takes the name of a collection of the contract, where it took a name from the contract's `roots`. The two were the same unless the author of the contract had set `roots`; then pass the collection's name. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "path": "./query-builder",
+    "export": "LookupBuilder",
     "test": "type",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "ae596ce43479397c",
-    "reason": "`db` had a type of the `mongodb` driver, which the family package no longer names. Read the database with `extractDb` from `@prisma/orm-target-mongo/adapter/control`. See upgrade-instructions/pending/mongo-driver-types."
+    "fingerprint": "31c7d0929582d1d5",
+    "reason": "`from` in a lookup takes a collection name, so the internal `_root` of the lookup it builds is `_collection`; code that only chains `from`, `on` and `as` changes nothing for this. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "path": "./query-builder",
+    "export": "LookupBuilderWithKey",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "8e75658cdbf6dc95",
+    "reason": "`from` in a lookup takes a collection name, so the internal `_root` of the lookup it builds is `_collection`; code that only chains `from`, `on` and `as` changes nothing for this. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "path": "./query-builder",
+    "export": "LookupResult",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "f8ba37aca832499e",
+    "reason": "`from` in a lookup takes a collection name, so its internal `_root` is `_collection`; code that only chains `from`, `on` and `as` changes nothing for this. See upgrade-instructions/pending/mongo-client-names."
   },
   {
     "path": "./runtime",
@@ -97,5 +124,14 @@
     "lastRelease": "8.0.1",
     "fingerprint": "c4afdbfeaa1d8207",
     "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
+  },
+  {
+    "path": "./value/mongodb-types",
+    "export": "*",
+    "test": "path",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "The path only forwarded four types of the `mongodb` driver, which change with the driver version an application installs. Use `MongoCollation` from `./value` for a collation, and import the others from `mongodb`. See upgrade-instructions/pending/mongo-driver-types."
   }
 ]

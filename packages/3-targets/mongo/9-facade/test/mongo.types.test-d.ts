@@ -1,6 +1,11 @@
 import type { ContractEnumAccessor } from '@internal/contract/enum-accessor';
 import type { ProfileHashBase, StorageHashBase } from '@internal/contract/types';
-import type { AsyncIterableResult, RuntimeLog } from '@internal/framework-components/runtime';
+import type {
+  AsyncIterableResult,
+  RuntimeExecuteOptions,
+  RuntimeLog,
+  RuntimeStatementStats,
+} from '@internal/framework-components/runtime';
 import type { MongoContractWithTypeMaps, MongoTypeMaps } from '@internal/mongo-contract';
 import type {
   CreateInput,
@@ -27,46 +32,46 @@ import type { MongoStaticContext } from '../src/static/mongo-static';
 type UserRow = IncludedRow<Contract, 'User', NoIncludes>;
 
 // Pin the type chain that `init`'s scaffold relies on. The headline trap was
-// `db.orm.X.where(...)` resolving to `never` against an emitted `Contract`
-// (lowercased plural roots). These tests fail loudly if a future emitter or
+// `db.orm.X.where(...)` resolving to `never` against an emitted `Contract`.
+// These tests fail loudly if a future emitter or
 // type-system change reintroduces that regression.
 
 type Db = MongoClient<Contract>;
 
 declare const db: Db;
 
-test('db.orm.users.where(...) returns a chainable collection (not never)', () => {
-  const chain = db.orm.users.where({ email: 'a@x' });
+test('db.orm.User.where(...) returns a chainable collection (not never)', () => {
+  const chain = db.orm.User.where({ email: 'a@x' });
   expectTypeOf(chain).not.toBeNever();
   expectTypeOf(chain.where({ name: 'A' })).not.toBeNever();
 });
 
-test('db.orm.users.where(...).first() resolves to Promise<row | null>', () => {
-  const promised = db.orm.users.where({ email: 'a@x' }).first();
+test('db.orm.User.where(...).first() resolves to Promise<row | null>', () => {
+  const promised = db.orm.User.where({ email: 'a@x' }).first();
   expectTypeOf(promised).not.toBeNever();
   expectTypeOf(promised).resolves.toEqualTypeOf<UserRow | null>();
 });
 
-test('db.orm.users.all() yields rows via AsyncIterableResult', () => {
-  const all = db.orm.users.all();
+test('db.orm.User.all() yields rows via AsyncIterableResult', () => {
+  const all = db.orm.User.all();
   expectTypeOf(all).not.toBeNever();
   expectTypeOf(all).toEqualTypeOf<AsyncIterableResult<UserRow>>();
 });
 
-test('db.orm.tasks.variant("bug").where(...) narrows to the variant', () => {
-  const bugChain = db.orm.tasks.variant('bug').where({ title: 'X' });
+test('db.orm.Task.variant("bug").where(...) narrows to the variant', () => {
+  const bugChain = db.orm.Task.variant('bug').where({ title: 'X' });
   expectTypeOf(bugChain).not.toBeNever();
   expectTypeOf(bugChain).toEqualTypeOf<MongoCollection<Contract, 'Task', NoIncludes, 'bug'>>();
 });
 
-test('db.orm.tasks.variant() rejects a variant model name', () => {
+test('db.orm.Task.variant() rejects a variant model name', () => {
   // @ts-expect-error variant() takes a discriminator value, not a model name
-  db.orm.tasks.variant('Bug');
+  db.orm.Task.variant('Bug');
 });
 
-test('db.orm key set matches the emitted roots (lowercased plurals only)', () => {
+test('db.orm has one entry per root model, under its name', () => {
   type OrmKeys = keyof Db['orm'];
-  expectTypeOf<OrmKeys>().toEqualTypeOf<'tasks' | 'users'>();
+  expectTypeOf<OrmKeys>().toEqualTypeOf<'Task' | 'User'>();
 });
 
 test('db.raw is MongoRawClient<Contract>', () => {
@@ -265,8 +270,12 @@ test('MongoStaticContext.context.contract is TContract (not unknown)', () => {
 type QueryRow = { id: string };
 declare const queryPlan: MongoQueryPlan<QueryRow>;
 
-test('MongoClient has no row execute facade', () => {
-  expectTypeOf<MongoClient<Contract>>().not.toHaveProperty('execute');
+test('db.query(plan) and db.execute(plan) are typed as the runtime types them', () => {
+  expectTypeOf(enumDb.query(queryPlan)).toEqualTypeOf<AsyncIterableResult<QueryRow>>();
+  expectTypeOf(enumDb.execute(queryPlan)).toEqualTypeOf<Promise<RuntimeStatementStats>>();
+  expectTypeOf<Parameters<typeof enumDb.query>[1]>().toEqualTypeOf<
+    RuntimeExecuteOptions | undefined
+  >();
 });
 
 test('db.runtime().query(plan) is typed AsyncIterableResult<Row>', async () => {
@@ -277,4 +286,34 @@ test('db.runtime().query(plan) is typed AsyncIterableResult<Row>', async () => {
 
 test('mongo() takes the same log as the SQL clients', () => {
   expectTypeOf<MongoOptions<Contract>['log']>().toEqualTypeOf<RuntimeLog | undefined>();
+});
+
+test('from() accepts collection names of type string, and leaves the check to run time', () => {
+  const prefix: string = 'app_';
+  const id = field.scalar(type.ObjectId());
+  const contract = defineContract({
+    models: {
+      Cat: model('Cat', { collection: prefix + 'cats', fields: { _id: id } }),
+      Dog: model('Dog', { collection: prefix + 'dogs', fields: { _id: id } }),
+    },
+  });
+  const computed = {} as MongoClient<typeof contract>;
+  computed.mql.from(prefix + 'cats');
+  computed.mql.from('app_cats');
+  computed.raw.collection(prefix + 'cats');
+});
+
+test('from() accepts collection names of a template literal type', () => {
+  const prefix: string = 'app_';
+  const id = field.scalar(type.ObjectId());
+  const contract = defineContract({
+    models: {
+      Cat: model('Cat', { collection: `${prefix}cats`, fields: { _id: id } }),
+      Dog: model('Dog', { collection: `${prefix}dogs`, fields: { _id: id } }),
+    },
+  });
+  const computed = {} as MongoClient<typeof contract>;
+  computed.mql.from(`${prefix}cats`);
+  computed.mql.from('app_cats');
+  computed.raw.collection(`${prefix}cats`);
 });

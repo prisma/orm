@@ -294,15 +294,14 @@ type ModelStorageRelationsSection<T> =
       ? EmptyObject
       : { readonly relations: ExtractModelStorageRelations<T> }
     : EmptyObject;
-type RootModelCollection<T> =
+type RootModelName<T> =
   ExtractModelCollection<T> extends string
     ? ExtractModelOwner<T> extends undefined
       ? ExtractModelBase<T> extends undefined
-        ? ExtractModelCollection<T>
+        ? ExtractModelName<T>
         : never
       : never
     : never;
-type RootModelName<T> = RootModelCollection<T> extends never ? never : ExtractModelName<T>;
 type CollectionName<T> =
   ExtractModelCollection<T> extends string ? ExtractModelCollection<T> : never;
 
@@ -508,17 +507,11 @@ type ContractModelsFromRecord<Models extends Record<string, AnyModelBuilder>> = 
 type CrossRefFor<M extends string> = CrossReference & { readonly model: M };
 
 type DerivedRootModels<Models extends Record<string, AnyModelBuilder>> = Simplify<{
-  readonly [K in keyof Models as RootModelCollection<Models[K]>]: CrossRefFor<
-    RootModelName<Models[K]>
-  >;
+  readonly [K in keyof Models as RootModelName<Models[K]>]: CrossRefFor<RootModelName<Models[K]>>;
 }>;
 
 type StorageCollectionsFromModels<Models extends Record<string, AnyModelBuilder>> = Simplify<{
   readonly [K in keyof Models as CollectionName<Models[K]>]: MongoCollection;
-}>;
-
-type NormalizeRoots<Roots extends Record<string, ModelNameInput>> = Simplify<{
-  readonly [K in keyof Roots]: CrossRefFor<NormalizeModelName<Roots[K]>>;
 }>;
 
 type DefinitionModels<Definition> = Definition extends {
@@ -542,12 +535,6 @@ type DefinitionEnums<Definition> = Definition extends {
       : Present<E>
     : Record<never, never>
   : Record<never, never>;
-
-type DefinitionRoots<Definition> = Definition extends {
-  readonly roots?: infer Roots extends Record<string, ModelNameInput>;
-}
-  ? NormalizeRoots<Roots>
-  : DerivedRootModels<DefinitionModels<Definition>>;
 
 type DefinitionExtensions<Definition> = Definition extends {
   readonly extensions?: infer Extensions extends Record<string, ExtensionPackRef<string, string>>;
@@ -657,7 +644,7 @@ type MongoDomainNamespaceFromDefinition<Definition> = Simplify<
 type MongoContractBaseFromDefinition<Definition> = Simplify<{
   readonly target: DefinitionTargetId<Definition>;
   readonly targetFamily: DefinitionFamilyId<Definition>;
-  readonly roots: DefinitionRoots<Definition>;
+  readonly roots: DerivedRootModels<DefinitionModels<Definition>>;
   readonly domain: {
     readonly namespaces: {
       readonly [K in typeof UNBOUND_NAMESPACE_ID]: MongoDomainNamespaceFromDefinition<Definition>;
@@ -940,16 +927,18 @@ export function createContractAuthoringHelpers<
   );
 }
 
+/** `db.orm` has one entry for each root model, under the model's name, so a contract does not name them. */
+type RootsAreNotAuthored = never;
+
 export type ContractScaffold<
   Family extends FamilyPackRef<string>,
   Target extends TargetPackRef<string, string>,
   Extensions extends Record<string, ExtensionPackRef<string, string>> | undefined = undefined,
-  Roots extends Record<string, ModelNameInput> | undefined = undefined,
 > = {
   readonly family: Family;
   readonly target: Target;
   readonly extensions?: Extensions;
-  readonly roots?: Roots;
+  readonly roots?: RootsAreNotAuthored;
   readonly defaultControlPolicy?: ControlPolicy;
 };
 
@@ -959,8 +948,7 @@ export type ContractInput<
   Models extends Record<string, AnyModelBuilder> = Record<never, never>,
   ValueObjects extends Record<string, AnyValueObjectBuilder> = Record<never, never>,
   Extensions extends Record<string, ExtensionPackRef<string, string>> | undefined = undefined,
-  Roots extends Record<string, ModelNameInput> | undefined = undefined,
-> = ContractScaffold<Family, Target, Extensions, Roots> & {
+> = ContractScaffold<Family, Target, Extensions> & {
   readonly models?: Models;
   readonly valueObjects?: ValueObjects;
   readonly enums?: Record<string, EnumTypeHandle>;
@@ -969,14 +957,13 @@ export type ContractInput<
 export type ContractFactory<
   Models extends Record<string, AnyModelBuilder> = Record<never, never>,
   ValueObjects extends Record<string, AnyValueObjectBuilder> = Record<never, never>,
-  Roots extends Record<string, ModelNameInput> | undefined = undefined,
   Family extends FamilyPackRef<string> = FamilyPackRef<string>,
   Target extends TargetPackRef<string, string> = TargetPackRef<string, string>,
   Extensions extends Record<string, ExtensionPackRef<string, string>> | undefined = undefined,
 > = (helpers: ContractAuthoringHelpers<Family, Target, Extensions>) => {
   readonly models?: Models;
   readonly valueObjects?: ValueObjects;
-  readonly roots?: Roots;
+  readonly roots?: RootsAreNotAuthored;
 };
 
 type FieldBuilderSpec<
@@ -1625,8 +1612,7 @@ function isContractScaffold(
 ): value is ContractScaffold<
   FamilyPackRef<string>,
   TargetPackRef<string, string>,
-  Record<string, ExtensionPackRef<string, string>> | undefined,
-  Record<string, ModelNameInput> | undefined
+  Record<string, ExtensionPackRef<string, string>> | undefined
 > {
   if (typeof value !== 'object' || value === null) {
     return false;
@@ -1664,10 +1650,9 @@ type BoundDefinitionInput<
   Models extends Record<string, AnyModelBuilder> = Record<never, never>,
   ValueObjects extends Record<string, AnyValueObjectBuilder> = Record<never, never>,
   Extensions extends Record<string, ExtensionPackRef<string, string>> | undefined = undefined,
-  Roots extends Record<string, ModelNameInput> | undefined = undefined,
 > = {
   readonly extensions?: Extensions;
-  readonly roots?: Roots;
+  readonly roots?: RootsAreNotAuthored;
   readonly defaultControlPolicy?: ControlPolicy;
   readonly models?: Models;
   readonly valueObjects?: ValueObjects;
@@ -1695,8 +1680,7 @@ export function buildBoundContract<
   const Definition extends BoundDefinitionInput<
     Record<string, AnyModelBuilder>,
     Record<string, AnyValueObjectBuilder>,
-    Record<string, ExtensionPackRef<string, string>> | undefined,
-    Record<string, ModelNameInput> | undefined
+    Record<string, ExtensionPackRef<string, string>> | undefined
   >,
 >(
   family: F,
@@ -1713,13 +1697,12 @@ export function buildBoundContract<
   const Definition extends BoundDefinitionInput<
     Record<string, AnyModelBuilder>,
     Record<string, AnyValueObjectBuilder>,
-    Record<string, ExtensionPackRef<string, string>> | undefined,
-    Record<string, ModelNameInput> | undefined
+    Record<string, ExtensionPackRef<string, string>> | undefined
   >,
   const Built extends {
     readonly models?: Record<string, AnyModelBuilder>;
     readonly valueObjects?: Record<string, AnyValueObjectBuilder>;
-    readonly roots?: Record<string, ModelNameInput> | undefined;
+    readonly roots?: RootsAreNotAuthored;
   },
 >(
   family: F,
@@ -1736,13 +1719,12 @@ export function buildBoundContract<
   const Definition extends BoundDefinitionInput<
     Record<string, AnyModelBuilder>,
     Record<string, AnyValueObjectBuilder>,
-    Record<string, ExtensionPackRef<string, string>> | undefined,
-    Record<string, ModelNameInput> | undefined
+    Record<string, ExtensionPackRef<string, string>> | undefined
   >,
   const Built extends {
     readonly models?: Record<string, AnyModelBuilder>;
     readonly valueObjects?: Record<string, AnyValueObjectBuilder>;
-    readonly roots?: Record<string, ModelNameInput> | undefined;
+    readonly roots?: RootsAreNotAuthored;
   },
 >(
   family: F,
@@ -1783,21 +1765,19 @@ export function defineContract<
     TargetPackRef<string, string>,
     Record<string, AnyModelBuilder>,
     Record<string, AnyValueObjectBuilder>,
-    Record<string, ExtensionPackRef<string, string>> | undefined,
-    Record<string, ModelNameInput> | undefined
+    Record<string, ExtensionPackRef<string, string>> | undefined
   >,
 >(definition: Definition): MongoContractResult<Definition>;
 export function defineContract<
   const Definition extends ContractScaffold<
     FamilyPackRef<string>,
     TargetPackRef<string, string>,
-    Record<string, ExtensionPackRef<string, string>> | undefined,
-    Record<string, ModelNameInput> | undefined
+    Record<string, ExtensionPackRef<string, string>> | undefined
   >,
   const Built extends {
     readonly models?: Record<string, AnyModelBuilder>;
     readonly valueObjects?: Record<string, AnyValueObjectBuilder>;
-    readonly roots?: Record<string, ModelNameInput> | undefined;
+    readonly roots?: RootsAreNotAuthored;
   },
 >(
   definition: Definition,
@@ -1813,14 +1793,9 @@ export function defineContract(
   definition: ContractScaffold<
     FamilyPackRef<string>,
     TargetPackRef<string, string>,
-    Record<string, ExtensionPackRef<string, string>> | undefined,
-    Record<string, ModelNameInput> | undefined
+    Record<string, ExtensionPackRef<string, string>> | undefined
   >,
-  factory?: ContractFactory<
-    Record<string, AnyModelBuilder>,
-    Record<string, AnyValueObjectBuilder>,
-    Record<string, ModelNameInput> | undefined
-  >,
+  factory?: ContractFactory<Record<string, AnyModelBuilder>, Record<string, AnyValueObjectBuilder>>,
 ) {
   if (!isContractScaffold(definition)) {
     throw contractError(

@@ -25,7 +25,7 @@ describe('order lifecycle (integration)', { timeout: timeouts.spinUpMongoMemoryS
   const ctx = setupTestDb('order_lifecycle_test');
 
   it('creates an order from cart items and clears the cart', async () => {
-    const user = await ctx.db.orm.users.create({
+    const user = await ctx.db.orm.User.create({
       name: 'Alice',
       email: 'alice@example.com',
       address: null,
@@ -53,7 +53,7 @@ describe('order lifecycle (integration)', { timeout: timeouts.spinUpMongoMemoryS
   });
 
   it('tracks order status through placed → shipped → delivered', async () => {
-    const user = await ctx.db.orm.users.create({
+    const user = await ctx.db.orm.User.create({
       name: 'Bob',
       email: 'bob@example.com',
       address: null,
@@ -96,7 +96,7 @@ describe('order lifecycle (integration)', { timeout: timeouts.spinUpMongoMemoryS
   });
 
   it('retrieves order with user relation', async () => {
-    const user = await ctx.db.orm.users.create({
+    const user = await ctx.db.orm.User.create({
       name: 'Carol',
       email: 'carol@example.com',
       address: { streetAndNumber: '789 Elm', city: 'TestCity', postalCode: '12345', country: 'US' },
@@ -116,7 +116,7 @@ describe('order lifecycle (integration)', { timeout: timeouts.spinUpMongoMemoryS
   });
 
   it('getUserOrders returns all orders for a user', async () => {
-    const user = await ctx.db.orm.users.create({
+    const user = await ctx.db.orm.User.create({
       name: 'Dave',
       email: 'dave@example.com',
       address: null,
@@ -142,7 +142,7 @@ describe('order lifecycle (integration)', { timeout: timeouts.spinUpMongoMemoryS
   });
 
   it('deleteOrder removes the order', async () => {
-    const user = await ctx.db.orm.users.create({
+    const user = await ctx.db.orm.User.create({
       name: 'Eve',
       email: 'eve@example.com',
       address: null,

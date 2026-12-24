@@ -11,12 +11,12 @@ changes:
 
 ## `mongo-upsert-stores-create`
 
-This applies only to a project that uses `@prisma/orm-mongo`, and there to every `upsert` of `db.orm`. **The code still compiles and stores different data, so the type checker finds nothing.** `upsertOne` of `db.query` and `upsert` on other databases do not change.
+This applies only to a project that uses `@prisma/orm-mongo`, and there to every `upsert` of `db.orm`. **The code still compiles and stores different data, so the type checker finds nothing.** `upsertOne` of the query builder (`db.mql`, before `db.query`) and `upsert` on other databases do not change.
 
 When no document matches the `where`, `upsert` now inserts the values of `create` and nothing from `update`. Before, a field in both got its value from `update`, and a field only in `update` was stored too:
 
 ```ts
-await db.orm.counters.where({ key: 'visits' }).upsert({
+await db.orm.Counter.where({ key: 'visits' }).upsert({
   create: { key: 'visits', count: 0 },
   update: (u) => [u.count.inc(1), u.lastVisit.set(now)],
 });
@@ -60,7 +60,7 @@ A test that checks a document right after the first `upsert` shows the differenc
 
 ### Replacing an `upsert`
 
-1. Send the change with `updateFirst`. For two operations on one field, which `updateFirst` refuses too, use `findOneAndUpdate` of the query builder (`db.query`) instead. Two that cannot share one update, such as `inc` and `mul`, need a second update: filter it on the `id`, and send it only when the first one found a document.
+1. Send the change with `updateFirst`. For two operations on one field, which `updateFirst` refuses too, use `findOneAndUpdate` of the query builder (`db.mql`) instead. Two that cannot share one update, such as `inc` and `mul`, need a second update: filter it on the `id`, and send it only when the first one found a document.
 2. Only if it returned no document, call `create`. Give it the values of the `where` too, because only an `upsert` adds them by itself.
 
 For the query builder, the entry `mongo-one-operation-per-field` has an example and says how it differs from the ORM: among other things, it takes names and values as they are stored, fills no generated fields and knows no variants.

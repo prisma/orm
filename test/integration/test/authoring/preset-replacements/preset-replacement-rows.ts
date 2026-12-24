@@ -26,7 +26,6 @@ export type MongoHelpers = Parameters<
   ContractFactory<
     Record<never, never>,
     Record<never, never>,
-    undefined,
     typeof mongoFamilyPack,
     typeof mongoTargetPack,
     undefined

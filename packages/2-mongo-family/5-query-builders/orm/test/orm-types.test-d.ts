@@ -35,14 +35,14 @@ import type {
 
 test('ORM client has root accessors matching roots section', () => {
   type Client = MongoOrmClient<Contract>;
-  expectTypeOf<Client>().toHaveProperty('tasks');
-  expectTypeOf<Client>().toHaveProperty('users');
+  expectTypeOf<Client>().toHaveProperty('Task');
+  expectTypeOf<Client>().toHaveProperty('User');
 });
 
 test('root accessors are MongoCollection instances', () => {
   type Client = MongoOrmClient<Contract>;
-  expectTypeOf<Client['tasks']>().toExtend<MongoCollection<Contract, 'Task'>>();
-  expectTypeOf<Client['users']>().toExtend<MongoCollection<Contract, 'User'>>();
+  expectTypeOf<Client['Task']>().toExtend<MongoCollection<Contract, 'Task'>>();
+  expectTypeOf<Client['User']>().toExtend<MongoCollection<Contract, 'User'>>();
 });
 
 // --- Default row includes embedded fields ---

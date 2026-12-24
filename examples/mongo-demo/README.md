@@ -105,7 +105,7 @@ The Mongo query builder doesn't yet expose a chainable `.annotate(...)` surface 
 `src/db.ts` validates the emitted `contract.json` and types it with `Contract` from `src/contract.d.ts` through `contractFromJson<Contract>(contractJson)` from `@prisma/orm-mongo/static`. It then creates the client with `mongo({ contract, url, dbName, middleware })` from `@prisma/orm-mongo/runtime`, which:
 
 1. Builds the execution stack from the Mongo target, adapter and driver, and the runtime that executes queries (with the cache middleware)
-2. Exposes the ORM with typed collection accessors (`db.orm.users`, `db.orm.posts`), the query builder (`db.query`) and the enums (`db.enums`)
+2. Exposes the ORM with one collection for each root model (`db.orm.User`, `db.orm.Post`), the query builder (`db.mql`) and the enums (`db.enums`), and runs a plan with `db.query(plan)`
 
 `mongo()` also fills generated fields such as `temporal.CreatedAt` on write. If you build the ORM yourself with `mongoOrm()` rather than through `mongo()`, pass the execution context and the runtime, as with the SQL `orm()`: `mongoOrm({ context, runtime })`. The ORM fills generated fields such as `temporal.CreatedAt` through the context, and checks a written enum value against the contract's enums.
 

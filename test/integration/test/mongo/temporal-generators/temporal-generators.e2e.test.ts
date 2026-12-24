@@ -20,7 +20,7 @@ describe('Mongo date generators end to end', () => {
     'creates without timestamps; both fields are stored and read back as one Date',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
-        const created = await db.posts.create({ title: 'a', touchedAt });
+        const created = await db.Post.create({ title: 'a', touchedAt });
         expect(created.createdAt).toBeInstanceOf(Date);
         expect(created.updatedAt).toEqual(created.createdAt);
 
@@ -28,7 +28,7 @@ describe('Mongo date generators end to end', () => {
         expect(stored?.['createdAt']).toBeInstanceOf(Date);
         expect(stored?.['updated_at']).toEqual(stored?.['createdAt']);
 
-        const read = await db.posts.where({ title: 'a' }).first();
+        const read = await db.Post.where({ title: 'a' }).first();
         expect(read?.createdAt).toEqual(created.createdAt);
         expect(read?.updatedAt).toBeInstanceOf(Date);
       }),
@@ -39,12 +39,10 @@ describe('Mongo date generators end to end', () => {
     'createAll shares one timestamp across documents',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db }) => {
-        const rows = await db.posts
-          .createAll([
-            { title: 'a', touchedAt },
-            { title: 'b', touchedAt },
-          ])
-          .toArray();
+        const rows = await db.Post.createAll([
+          { title: 'a', touchedAt },
+          { title: 'b', touchedAt },
+        ]).toArray();
         expect(rows[1]?.createdAt).toEqual(rows[0]?.createdAt);
         expect(rows[1]?.updatedAt).toEqual(rows[0]?.createdAt);
       }),
@@ -55,9 +53,9 @@ describe('Mongo date generators end to end', () => {
     'update with a payload advances updatedAt and touchedAt but not createdAt',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db }) => {
-        const created = await db.posts.create({ title: 'a', touchedAt });
+        const created = await db.Post.create({ title: 'a', touchedAt });
         await tick();
-        const updated = await db.posts.where({ title: 'a' }).updateFirst({ title: 'b' });
+        const updated = await db.Post.where({ title: 'a' }).updateFirst({ title: 'b' });
         expect(updated?.createdAt).toEqual(created.createdAt);
         expect(updated?.updatedAt.getTime()).toBeGreaterThan(created.updatedAt.getTime());
         expect(updated?.touchedAt.getTime()).toBeGreaterThan(touchedAt.getTime());
@@ -69,9 +67,9 @@ describe('Mongo date generators end to end', () => {
     'update with an empty payload advances nothing',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db }) => {
-        const created = await db.posts.create({ title: 'a', touchedAt });
+        const created = await db.Post.create({ title: 'a', touchedAt });
         await tick();
-        const updated = await db.posts.where({ title: 'a' }).updateFirst({});
+        const updated = await db.Post.where({ title: 'a' }).updateFirst({});
         expect(updated?.updatedAt).toEqual(created.updatedAt);
         expect(updated?.touchedAt).toEqual(touchedAt);
       }),
@@ -83,7 +81,7 @@ describe('Mongo date generators end to end', () => {
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
         const explicit = new Date('2021-06-01T00:00:00Z');
-        await db.posts.create({ title: 'a', touchedAt, updatedAt: explicit });
+        await db.Post.create({ title: 'a', touchedAt, updatedAt: explicit });
         const stored = await mongoDb.collection('posts').findOne({ title: 'a' });
         expect(stored?.['updated_at']).toEqual(explicit);
         expect(stored?.['createdAt']).toBeInstanceOf(Date);
@@ -95,15 +93,17 @@ describe('Mongo date generators end to end', () => {
     'upsert fills the insert half, then advances only updatedAt on the update half',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db }) => {
-        const inserted = await db.posts
-          .where({ title: 'a' })
-          .upsert({ create: { title: 'a', touchedAt }, update: {} });
+        const inserted = await db.Post.where({ title: 'a' }).upsert({
+          create: { title: 'a', touchedAt },
+          update: {},
+        });
         expect(inserted.createdAt).toBeInstanceOf(Date);
         expect(inserted.updatedAt).toEqual(inserted.createdAt);
         await tick();
-        const updated = await db.posts
-          .where({ title: 'a' })
-          .upsert({ create: { title: 'a', touchedAt }, update: { title: 'a' } });
+        const updated = await db.Post.where({ title: 'a' }).upsert({
+          create: { title: 'a', touchedAt },
+          update: { title: 'a' },
+        });
         expect(updated.createdAt).toEqual(inserted.createdAt);
         expect(updated.updatedAt.getTime()).toBeGreaterThan(inserted.updatedAt.getTime());
       }),
@@ -117,18 +117,20 @@ describe('Mongo date generators end to end', () => {
         const y2k = new Date('2000-01-01T00:00:00Z');
         const create = { title: 'b', touchedAt, createdAt: y2k, updatedAt: y2k };
 
-        const inserted = await db.posts
-          .where({ title: 'b' })
-          .upsert({ create, update: { title: 'b' } });
+        const inserted = await db.Post.where({ title: 'b' }).upsert({
+          create,
+          update: { title: 'b' },
+        });
         expect({
           createdAt: inserted.createdAt,
           updatedAt: inserted.updatedAt,
           touchedAt: inserted.touchedAt,
         }).toEqual({ createdAt: y2k, updatedAt: y2k, touchedAt });
 
-        const updated = await db.posts
-          .where({ title: 'b' })
-          .upsert({ create, update: { title: 'b' } });
+        const updated = await db.Post.where({ title: 'b' }).upsert({
+          create,
+          update: { title: 'b' },
+        });
         expect(updated.createdAt).toEqual(y2k);
         expect(updated.updatedAt.getTime()).toBeGreaterThan(y2k.getTime());
         expect(updated.touchedAt.getTime()).toBeGreaterThan(touchedAt.getTime());
@@ -144,7 +146,7 @@ describe('Mongo date generators end to end', () => {
         const y2k = new Date('2000-01-01T00:00:00Z');
         const id = '65f0000000000000000000f1';
         const upsert = () =>
-          db.counters.where({ id }).upsert({
+          db.Counter.where({ id }).upsert({
             create: {
               id,
               key: '$literal-looking',
@@ -184,7 +186,7 @@ describe('Mongo date generators end to end', () => {
           const key = `race-${round}`;
           const results = await Promise.all(
             Array.from({ length: 6 }, () =>
-              db.counters.where({ key }).upsert({
+              db.Counter.where({ key }).upsert({
                 create: { key, tags: [], scores: [], factor: 1, hits: 0, updatedAt: y2k },
                 update: (u) => [u.hits.inc(1)],
               }),
@@ -210,7 +212,7 @@ describe('Mongo date generators end to end', () => {
           dbName: mongoDb.databaseName,
         });
         try {
-          const created = await facade.orm.posts.create({ title: 'a', touchedAt });
+          const created = await facade.orm.Post.create({ title: 'a', touchedAt });
           expect(created.createdAt).toBeInstanceOf(Date);
         } finally {
           await facade.close();
@@ -223,8 +225,8 @@ describe('Mongo date generators end to end', () => {
     'a generator on a polymorphic base model fills every variant create',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
-        const click = await db.events.variant('click').create({ url: '/a' });
-        const view = await db.events.variant('view').create({ path: '/b' });
+        const click = await db.Event.variant('click').create({ url: '/a' });
+        const view = await db.Event.variant('view').create({ path: '/b' });
         expect(click.createdAt).toBeInstanceOf(Date);
         expect(view.createdAt).toBeInstanceOf(Date);
 

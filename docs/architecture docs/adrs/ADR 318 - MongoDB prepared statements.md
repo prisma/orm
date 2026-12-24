@@ -14,7 +14,7 @@ const db = mongo({ contract, url: process.env['MONGODB_URL']! });
 const byStatus = await db.prepare(
   { status: 'mongo/string@1', skip: 'mongo/int32@1', take: 'mongo/int32@1' },
   (p) =>
-    db.query
+    db.mql
       .from('accounts')
       .match((f) => f.status.eq(p.status))
       .sort({ email: 1 })
@@ -27,7 +27,7 @@ const runtime = await db.runtime();
 const page = await byStatus.query(runtime, { status: 'active', skip: 0, take: 20 }).toArray();
 
 const promote = await db.prepare({ from: 'mongo/string@1', to: 'mongo/string@1' }, (p) =>
-  db.query
+  db.mql
     .from('accounts')
     .match((f) => f.status.eq(p.from))
     .updateMany((f) => [f.status.set(p.to)]),
@@ -35,7 +35,7 @@ const promote = await db.prepare({ from: 'mongo/string@1', to: 'mongo/string@1' 
 const { affectedRows } = await promote.execute(runtime, { from: 'new', to: 'active' });
 
 const byEmail = await db.prepare({ email: 'mongo/string@1' }, (p) =>
-  db.orm.accounts.where({ email: p.email }).prepared.first(),
+  db.orm.Account.where({ email: p.email }).prepared.first(),
 );
 const account = await byEmail.query(runtime, { email: 'alice@example.com' });
 ```
@@ -136,7 +136,7 @@ ORM writes run at once, so they cannot take a placeholder. `ormParam`, which eve
 
 Handles type `target` as `MongoQueryExecutor { query(plan); execute(plan) }`, which `@internal/mongo-query-ast/execution` declares beside `MongoQueryPlan`. SQL types its target the same way, as `RuntimeScope`. `MongoRuntime` extends it. At run time the handle looks for an internal bridge symbol on the target; `MongoRuntimeImpl` installs it, and no public entry point exports it. A target without it throws an invariant error that names what to pass: "A prepared statement runs against a MongoRuntime, such as `await db.runtime()`. The target passed to query() is not one: it has no prepared statement query bridge." (`execute` for the other face).
 
-The MongoDB runtime has no connections or transactions to run a handle on, so its only target is the runtime. The `mongo()` client is not a target: `db.query` is the query builder, so the client has no `query(plan)`.
+The MongoDB runtime has no connections or transactions to run a handle on, so its only target is the runtime. The `mongo()` client is not a target, as no SQL client is one. `db.query(plan)` and `db.execute(plan)` run plans on the client, so passing `db` to a handle compiles, but the client has no bridge symbol and the handle throws the error above.
 
 ## Declaration types
 
@@ -188,7 +188,7 @@ SQL raises `RUNTIME.CODEC_DESCRIPTOR_MISSING` at the first run. MongoDB raises i
 ## Alternatives considered
 
 - **A `MongoParamRef` without a value instead of a new class.** It would reuse every walker unchanged, but each walker would have to tell a missing value from an `undefined` one, and a forgotten case would send `undefined`. A separate class is explicit, and the walkers that must refuse or wrap it are listed above and tested.
-- **The client as a target.** `db.query` is the query builder, so the client cannot have `query(plan)` without a rename, and no other family's client is a target.
+- **The client as a target.** No other family's client is a target, and one family should not decide this alone.
 - **One handle class with both methods for every plan.** `execute` on a read or an insert would fail at run time with `RUNTIME.MONGO_STATISTICS_UNSUPPORTED`. Two classes make the unusable method absent.
 - **Skipping the codec for every `null`, as SQL does.** This would let a `null` element through to a list whose elements are not nullable.
 - **Checking codec ids at the first run, as SQL does.** MongoDB would send the raw value instead of failing.

@@ -60,12 +60,6 @@ describe('a "__proto__" key written in an object literal the Mongo builder reads
       refused('The enums of the contract', { kind: 'enum' }),
     ],
     [
-      'the roots of a contract',
-      () =>
-        defineContract({ ...scaffold, models: { Plain }, roots: { __proto__: Plain } as never }),
-      refused('The roots of the contract', { kind: 'root' }),
-    ],
-    [
       'the extensions of a contract',
       () =>
         defineContract({

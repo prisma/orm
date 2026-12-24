@@ -18,7 +18,6 @@ type MongoHelpers<Extensions extends ExtensionsConstraint> = Parameters<
   ContractFactory<
     Record<never, never>,
     Record<never, never>,
-    undefined,
     MongoFamilyPack,
     MongoTargetPack,
     Extensions
@@ -67,7 +66,7 @@ export function defineContract<
   const Built extends {
     readonly models?: Record<string, unknown>;
     readonly valueObjects?: Record<string, unknown>;
-    readonly roots?: Record<string, string>;
+    readonly roots?: never;
   },
 >(
   scaffold: Scaffold & { readonly extensions?: Extensions },
@@ -84,7 +83,6 @@ export function defineContract(
   factory?: ContractFactory<
     Record<string, never>,
     Record<string, never>,
-    undefined,
     MongoFamilyPack,
     MongoTargetPack,
     MongoExtensionPacks

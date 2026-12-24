@@ -75,8 +75,7 @@ describe('db.prepare with ORM reads through mongo()', {
     const page = await db.prepare(
       { tag: 'mongo/string@1', skip: 'mongo/int32@1', take: 'mongo/int32@1' },
       (p) =>
-        db.orm.members
-          .where({ tags: p.tag })
+        db.orm.Member.where({ tags: p.tag })
           .select('name')
           .orderBy({ name: 1 })
           .offset(p.skip)
@@ -102,7 +101,7 @@ describe('db.prepare with ORM reads through mongo()', {
   it('runs first() as one row or null', async () => {
     const db = connectDb();
     const byName = await db.prepare({ name: 'mongo/string@1' }, (p) =>
-      db.orm.members.where({ name: p.name }).select('name', 'tags').prepared.first(),
+      db.orm.Member.where({ name: p.name }).select('name', 'tags').prepared.first(),
     );
     const runtime = await db.runtime();
 
@@ -116,7 +115,7 @@ describe('db.prepare with ORM reads through mongo()', {
   it('runs firstOrThrow() as one row, rejecting when nothing matches', async () => {
     const db = connectDb();
     const byName = await db.prepare({ name: 'mongo/string@1' }, (p) =>
-      db.orm.members.where({ name: p.name }).select('name').prepared.firstOrThrow(),
+      db.orm.Member.where({ name: p.name }).select('name').prepared.firstOrThrow(),
     );
     const runtime = await db.runtime();
 
@@ -132,8 +131,7 @@ describe('db.prepare with ORM reads through mongo()', {
     const byNickname = await db.prepare(
       { nickname: { codecId: 'mongo/string@1', nullable: true } },
       (p) =>
-        db.orm.members
-          .where({ nickname: p.nickname })
+        db.orm.Member.where({ nickname: p.nickname })
           .select('name')
           .orderBy({ name: 1 })
           .prepared.all(),
@@ -150,11 +148,10 @@ describe('db.prepare with ORM reads through mongo()', {
   it('encodes each value with the declared codec', async () => {
     const db = connectDb();
     const byId = await db.prepare({ id: 'mongo/objectId@1' }, (p) =>
-      db.orm.members.where({ _id: p.id }).select('name').prepared.first(),
+      db.orm.Member.where({ _id: p.id }).select('name').prepared.first(),
     );
     const byTeam = await db.prepare({ teamId: 'mongo/objectId@1' }, (p) =>
-      db.orm.members
-        .where(MongoFieldFilter.eq('teamId', p.teamId))
+      db.orm.Member.where(MongoFieldFilter.eq('teamId', p.teamId))
         .select('name')
         .orderBy({ name: 1 })
         .prepared.all(),
@@ -171,7 +168,7 @@ describe('db.prepare with ORM reads through mongo()', {
   it('runs a read with an include', async () => {
     const db = connectDb();
     const withTeam = await db.prepare({ name: 'mongo/string@1' }, (p) =>
-      db.orm.members.where({ name: p.name }).include('team').prepared.firstOrThrow(),
+      db.orm.Member.where({ name: p.name }).include('team').prepared.firstOrThrow(),
     );
     const runtime = await db.runtime();
 
@@ -190,7 +187,7 @@ describe('db.prepare with ORM reads through mongo()', {
     const db = connectDb();
 
     await expect(
-      db.prepare({ take: 'mongo/int32@1' }, (p) => db.orm.members.limit(p.take).prepared.first()),
+      db.prepare({ take: 'mongo/int32@1' }, (p) => db.orm.Member.limit(p.take).prepared.first()),
     ).rejects.toMatchObject({
       code: 'RUNTIME.PREPARE_UNUSED_PARAM',
       details: { unused: ['take'] },
@@ -203,7 +200,7 @@ describe('db.prepare with ORM reads through mongo()', {
 
     await expect(
       db.prepare({ name: 'mongo/string@1' }, (p) =>
-        db.orm.members.where(MongoFieldFilter.eq('teamId', p.name)).prepared.all(),
+        db.orm.Member.where(MongoFieldFilter.eq('teamId', p.name)).prepared.all(),
       ),
     ).rejects.toMatchObject({
       code: 'ORM.ARGUMENT_INVALID',
@@ -223,7 +220,7 @@ describe('db.prepare with ORM reads through mongo()', {
 
     await expect(
       db.prepare({ name: 'mongo/string@1' }, (p) =>
-        db.orm.members.where({ name: p.name }).prepared.all(),
+        db.orm.Member.where({ name: p.name }).prepared.all(),
       ),
     ).rejects.toMatchObject({ code: 'DRIVER.NOT_CONNECTED', message: 'Mongo client is closed' });
   });

@@ -2,7 +2,7 @@
 
 A focused MongoDB example for Prisma 8 that demonstrates the **typed aggregation pipeline DSL** end-to-end against a discriminated post collection.
 
-The headline query ranks authors by post count, attaches the most recent post date, and embeds the author document via `$lookup` — all behind a single typed builder chain that terminates in `.build()` and runs through the canonical `mongo()` runtime facade.
+The headline query ranks authors by post count, attaches the most recent post date, and embeds the author document via `$lookup` — all behind a single typed builder chain that terminates in `.build()` and runs through the canonical `mongo()` client.
 
 ## Schema
 
@@ -42,9 +42,8 @@ import { acc } from '@prisma/orm-mongo/query-builder';
 import { createClient } from './src/db';
 
 const db = createClient({ url: process.env.MONGODB_URL!, dbName: 'blog' });
-const runtime = await db.runtime();
 
-const leaderboard = db.query
+const leaderboard = db.mql
   .from('posts')
   .group((f) => ({
     _id: f.authorId,
@@ -64,16 +63,16 @@ const leaderboard = db.query
   // type: { _id: ObjectId, postCount: number, latestPost: Date | null, author: User[] }
   .build();
 
-const results = await runtime.query(leaderboard);
+const results = await db.query(leaderboard);
 ```
 
 Each link in the chain produces a precise downstream row type:
 
-- `.from('posts')` enters the `posts` root with the `Post` document shape.
+- `.from('posts')` starts on the `posts` collection with the `Post` document shape.
 - `.group(...)` rewrites the document to the grouped shape — `_id` is whatever expression was returned (here `f.authorId`), and the named fields (`postCount`, `latestPost`) take the type of the accumulator that produced them.
 - `.sort({ postCount: -1 })` is keyed by the grouped shape; the type system rejects sorts on fields that no longer exist after the group.
 - `.lookup((from) => from('users').on((local, foreign) => ({...})).as('author'))` adds an `author: User[]` array to the row. `local.<field>` and `foreign.<field>` are property-access errors when the field does not exist on the local pipeline shape or the foreign model. The chained inner shape is what makes `foreign` resolve to the foreign model's `FieldAccessor` narrowly — see the package README's [Typed `lookup`](../../packages/2-mongo-family/5-query-builders/query-builder/README.md) section for the API reference.
-- `.build()` materialises the chain as a `MongoQueryPlan`; `runtime.query(...)` returns an `AsyncIterableResult` that resolves to `Row[]` when awaited.
+- `.build()` materialises the chain as a `MongoQueryPlan`; `db.query(...)` returns an `AsyncIterableResult` that resolves to `Row[]` when awaited.
 
 ## How the runtime is composed
 
@@ -96,8 +95,9 @@ export function createClient({ url, dbName }: { url: string; dbName?: string }) 
 
 The returned `MongoClient` exposes:
 
-- `db.orm` — typed collection accessors (`db.orm.users`, `db.orm.posts`).
-- `db.query` — the pipeline DSL entry point (`db.query.from('posts')...`).
+- `db.orm` — one collection for each root model (`db.orm.User`, `db.orm.Post`). A variant is reached through its base: `db.orm.Post.variant('article')`.
+- `db.mql` — the pipeline DSL entry point (`db.mql.from('posts')...`). It takes collection names, as MongoDB does.
+- `db.query(plan)` and `db.execute(plan)` — run a plan, for its rows or, for an update or delete, for `{ affectedRows }`.
 - `db.runtime()` — lazily materialises the underlying runtime (a `Promise<MongoRuntime>`) on first use.
 - `db.close()` — releases the driver and any in-flight runtime.
 

@@ -25,8 +25,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createCollections, ormOver, startServer, type UpsertServer } from './setup';
 
 type Orm = ReturnType<typeof ormOver>['orm'];
-type DocUpdate = Parameters<Orm['docs']['updateFirst']>[0];
-type DocCreate = Parameters<Orm['docs']['create']>[0];
+type DocUpdate = Parameters<Orm['Doc']['updateFirst']>[0];
+type DocCreate = Parameters<Orm['Doc']['create']>[0];
 
 const MAX = 9223372036854775807n;
 const MIN = -9223372036854775808n;
@@ -177,13 +177,13 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
     describe.each(Object.entries(storedDocuments))('storing %s', (_, document) => {
       it.each(Object.entries(operations))('%s matches updateFirst', async (_name, update) => {
         const expected = await resultOf(dbName, document, (orm, id) =>
-          orm.docs.where({ id }).updateFirst(update),
+          orm.Doc.where({ id }).updateFirst(update),
         );
         const byId = await resultOf(dbName, document, (orm, id) =>
-          orm.docs.where({ id }).upsert({ create: { ...create, id, key: id }, update }),
+          orm.Doc.where({ id }).upsert({ create: { ...create, id, key: id }, update }),
         );
         const byKey = await resultOf(dbName, document, (orm, id) =>
-          orm.docs.where({ key: id }).upsert({ create: { ...create, id, key: id }, update }),
+          orm.Doc.where({ key: id }).upsert({ create: { ...create, id, key: id }, update }),
         );
         expect({ byId, byKey }).toEqual({ byId: expected, byKey: expected });
       });
@@ -192,12 +192,14 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
     it.each(Object.entries(operations))('%s inserts what create says', async (_name, update) => {
       const { orm, read } = setup(dbName);
       const [byId, byKey] = [uniqueId(), uniqueId()];
-      await orm.docs
-        .where({ id: byId })
-        .upsert({ create: { ...create, id: byId, key: byId }, update });
-      await orm.docs
-        .where({ key: byKey })
-        .upsert({ create: { ...create, id: byKey, key: byKey }, update });
+      await orm.Doc.where({ id: byId }).upsert({
+        create: { ...create, id: byId, key: byId },
+        update,
+      });
+      await orm.Doc.where({ key: byKey }).upsert({
+        create: { ...create, id: byKey, key: byKey },
+        update,
+      });
       expect([JSON.parse((await read(byId)) ?? ''), JSON.parse((await read(byKey)) ?? '')]).toEqual(
         [JSON.parse(text(inserted)), JSON.parse(text(inserted))],
       );
@@ -207,21 +209,22 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
       const { orm } = setup(dbName);
       const id = uniqueId();
       const upsert = () =>
-        orm.docs
-          .where({ id })
-          .upsert({ create: { ...create, id, key: id }, update: (u) => [u.int32.inc(5)] });
+        orm.Doc.where({ id }).upsert({
+          create: { ...create, id, key: id },
+          update: (u) => [u.int32.inc(5)],
+        });
       const first = await upsert();
-      expect(first).toEqual(await orm.docs.where({ id }).first());
+      expect(first).toEqual(await orm.Doc.where({ id }).first());
       const second = await upsert();
       expect(second).toEqual({ ...first, int32: 6 });
-      expect(second).toEqual(await orm.docs.where({ id }).first());
+      expect(second).toEqual(await orm.Doc.where({ id }).first());
     });
 
     it('stores create once and changes nothing afterwards when update is empty', async () => {
       const { orm, read } = setup(dbName);
       const id = uniqueId();
       const upsert = (int32: number) =>
-        orm.docs.where({ id }).upsert({ create: { ...create, int32, id, key: id }, update: {} });
+        orm.Doc.where({ id }).upsert({ create: { ...create, int32, id, key: id }, update: {} });
       await upsert(1);
       await upsert(2);
       expect(await read(id)).toContain('"int32":{"$numberInt":"1"}');
@@ -231,7 +234,7 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
       const tasks = server.client.db(dbName).collection('tasks');
       const code = uniqueId();
       await setup(dbName)
-        .orm.tasks.variant('bug')
+        .orm.Task.variant('bug')
         .where({ code })
         .upsert({ create: { code, count: 0, severity: 'low' } as never, update: { count: 9 } });
       expect(await tasks.findOne({ code })).toEqual({
@@ -256,7 +259,7 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
     const { orm } = setup('plain');
     const id = uniqueId();
     const upsert = () =>
-      orm.docs.where(filterOn(id)).upsert({
+      orm.Doc.where(filterOn(id)).upsert({
         create: { ...create, id, key: id },
         update: { int32: 7, note: 'updated' },
       });
@@ -274,24 +277,24 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
         create: { ...create, id, key: id, [field]: old },
         update: { [field]: renamed },
       };
-      const filtered = orm.docs.where({ [field]: old });
+      const filtered = orm.Doc.where({ [field]: old });
 
       const first = await filtered.upsert(upsert);
       expect(first).toMatchObject({ id, [field]: old });
-      expect(first).toEqual(await orm.docs.where({ id }).first());
+      expect(first).toEqual(await orm.Doc.where({ id }).first());
 
       expect(await filtered.select('id', field).upsert(upsert)).toEqual({ id, [field]: renamed });
 
-      await orm.docs.where({ id }).updateFirst({ [field]: old });
+      await orm.Doc.where({ id }).updateFirst({ [field]: old });
       expect(await filtered.upsert(upsert)).toEqual({ ...first, [field]: renamed });
-      expect(await orm.docs.where({ id }).first()).toEqual({ ...first, [field]: renamed });
+      expect(await orm.Doc.where({ id }).first()).toEqual({ ...first, [field]: renamed });
     },
   );
 
   it('returns the document when update changes the field the filter names, through variant()', async () => {
     const { orm } = setup('plain');
     const [old, renamed] = [uniqueId(), uniqueId()];
-    const bugs = orm.tasks.variant('bug');
+    const bugs = orm.Task.variant('bug');
     const upsert = {
       create: { code: old, count: 0, severity: 'low' } as never,
       update: { code: renamed },
@@ -315,8 +318,7 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
   it('stores the equality values of the filter, and the value of create for a field that both give', async () => {
     const { orm, read } = setup('plain');
     const id = uniqueId();
-    await orm.docs
-      .where({ id })
+    await orm.Doc.where({ id })
       .where({ note: 'from where', int32: 99 })
       .upsert({ create: { ...create, id, key: id }, update: { double: 0 } });
     expect(JSON.parse((await read(id)) ?? '')).toEqual(
@@ -331,9 +333,10 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
     const { docs, orm } = setup('plain');
     const [filtered, given] = [uniqueId(), uniqueId()];
     await expect(
-      orm.docs
-        .where({ id: filtered })
-        .upsert({ create: { ...create, id: given, key: given }, update }),
+      orm.Doc.where({ id: filtered }).upsert({
+        create: { ...create, id: given, key: given },
+        update,
+      }),
     ).rejects.toMatchObject({ code: 66 });
     expect(await docs.find({ _id: { $in: [filtered, given] } }).toArray()).toEqual([]);
   });
@@ -352,8 +355,7 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
     ])('%s', async (_name, given, place) => {
       const { orm, read } = setup('plain');
       const id = uniqueId();
-      await orm.docs
-        .where({ key: id })
+      await orm.Doc.where({ key: id })
         .where(MongoFieldFilter.eq('place.city', 'Rome'))
         .upsert({ create: { ...create, ...given, id, key: id }, update });
       expect(await read(id)).toEqual(text({ ...inserted, place }));
@@ -366,9 +368,10 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
       const { docs, orm } = setup('plain');
       const id = uniqueId();
       await docs.insertOne({ _id: id, ...(field === 'key' ? { key: id } : {}) });
-      await orm.docs
-        .where({ [field]: id })
-        .upsert({ create: { ...create, id, key: id }, update: { int32: 7 } });
+      await orm.Doc.where({ [field]: id }).upsert({
+        create: { ...create, id, key: id },
+        update: { int32: 7 },
+      });
       expect(await docs.findOne({ _id: id }, { promoteValues: true })).toEqual({
         _id: id,
         ...(field === 'key' ? { key: id } : {}),
@@ -393,11 +396,12 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
         const document = { ...stored, ...nulls };
         const unchanged = { failed: true, stored: text(document) };
         const upsertBy = (filter: 'id' | 'key') => (orm: Orm, id: string) =>
-          orm.docs
-            .where({ [filter]: id })
-            .upsert({ create: { ...create, ...nulls, id, key: id }, update });
+          orm.Doc.where({ [filter]: id }).upsert({
+            create: { ...create, ...nulls, id, key: id },
+            update,
+          });
         expect(
-          await resultOf(dbName, document, (orm, id) => orm.docs.where({ id }).updateFirst(update)),
+          await resultOf(dbName, document, (orm, id) => orm.Doc.where({ id }).updateFirst(update)),
         ).toEqual(unchanged);
         expect(await resultOf(dbName, document, upsertBy('id'))).toEqual(unchanged);
         expect(await resultOf(dbName, document, upsertBy('key'))).toEqual(unchanged);
@@ -431,8 +435,7 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
         const [withValue, withoutField] = [uniqueId(), uniqueId()];
         const values = { rating: 4, labels: ['given'] };
         const upsertWhereNull = (id: string, given: Partial<typeof values>) =>
-          orm.docs
-            .where({ key: id })
+          orm.Doc.where({ key: id })
             .where(MongoFieldFilter.eq(field, null))
             .upsert({ create: { ...create, ...given, id, key: id }, update });
         await upsertWhereNull(withValue, values);
@@ -460,12 +463,12 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
     ],
   ])('stores the digits updateFirst stores, on %s', async (_, document, update) => {
     const expected = await resultOf('plain', document, (orm, id) =>
-      orm.docs.where({ id }).updateFirst(update),
+      orm.Doc.where({ id }).updateFirst(update),
     );
     expect(expected.stored).not.toEqual(text(document));
     expect(
       await resultOf('plain', document, (orm, id) =>
-        orm.docs.where({ id }).upsert({ create: { ...create, id, key: id }, update }),
+        orm.Doc.where({ id }).upsert({ create: { ...create, id, key: id }, update }),
       ),
     ).toEqual(expected);
   });
@@ -482,11 +485,11 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
   ])('fails and changes nothing, as updateFirst does, on %s', async (_, document, update) => {
     const unchanged = { failed: true, stored: text(document) };
     expect(
-      await resultOf('plain', document, (orm, id) => orm.docs.where({ id }).updateFirst(update)),
+      await resultOf('plain', document, (orm, id) => orm.Doc.where({ id }).updateFirst(update)),
     ).toEqual(unchanged);
     expect(
       await resultOf('plain', document, (orm, id) =>
-        orm.docs.where({ id }).upsert({ create: { ...create, id, key: id }, update }),
+        orm.Doc.where({ id }).upsert({ create: { ...create, id, key: id }, update }),
       ),
     ).toEqual(unchanged);
   });
@@ -510,7 +513,7 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
         },
       ]);
       const upsert = (filter: { id?: string; key: string }) =>
-        orm.pages.where(filter).upsert({
+        orm.Page.where(filter).upsert({
           create: { key: filter.key, visits: 100, title: 'created', updatedAt: given },
           update: (u) => [u.visits.inc(1)],
         });
@@ -568,13 +571,13 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
     };
     const document = { anything: [...Object.values(kinds), 'other'] };
     const upsertWith = (update: DocUpdate) => (orm: Orm, id: string) =>
-      orm.docs.where({ id }).upsert({ create: { ...create, id, key: id }, update });
+      orm.Doc.where({ id }).upsert({ create: { ...create, id, key: id }, update });
 
     /** `updateFirst` and `upsert` both succeed, change the document, and leave the same. */
     async function expectSameRemoval(document: Document, update: DocUpdate) {
       const untouched = await resultOf('plain', document, async () => undefined);
       const expected = await resultOf('plain', document, (orm, id) =>
-        orm.docs.where({ id }).updateFirst(update),
+        orm.Doc.where({ id }).updateFirst(update),
       );
       expect(expected.failed).toBe(false);
       expect(expected.stored).not.toEqual(untouched.stored);
@@ -617,9 +620,10 @@ describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
     const id = uniqueId();
     await docs.insertOne({ _id: id, key: id, int64: long(MAX) });
     await expect(
-      orm.docs
-        .where({ id })
-        .upsert({ create: { ...create, id, key: id }, update: (u) => [u.int64.inc(1n)] }),
+      orm.Doc.where({ id }).upsert({
+        create: { ...create, id, key: id },
+        update: (u) => [u.int64.inc(1n)],
+      }),
     ).rejects.toThrow('the result of $inc on "int64" is out of range');
   });
 });

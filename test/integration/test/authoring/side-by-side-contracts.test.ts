@@ -295,9 +295,10 @@ describe('side-by-side contract examples', () => {
       const validatedContract = validateEmittedMongoContract(emittedContractJson);
 
       expect(validatedContract.contract.roots).toEqual({
-        posts: { namespace: 'unbound', model: 'Post' },
-        tasks: { namespace: 'unbound', model: 'Task' },
-        users: { namespace: 'unbound', model: 'User' },
+        Admin: { namespace: 'unbound', model: 'Admin' },
+        Post: { namespace: 'unbound', model: 'Post' },
+        Task: { namespace: 'unbound', model: 'Task' },
+        User: { namespace: 'unbound', model: 'User' },
       });
       expect(
         validatedContract.contract.domain.namespaces['unbound']!.models['User']?.relations['posts'],
@@ -359,9 +360,10 @@ describe('side-by-side contract examples', () => {
       users: { namespace: 'public', model: 'User' },
     });
     expect(mongoContractJson['roots']).toEqual({
-      posts: { namespace: 'unbound', model: 'Post' },
-      tasks: { namespace: 'unbound', model: 'Task' },
-      users: { namespace: 'unbound', model: 'User' },
+      Admin: { namespace: 'unbound', model: 'Admin' },
+      Post: { namespace: 'unbound', model: 'Post' },
+      Task: { namespace: 'unbound', model: 'Task' },
+      User: { namespace: 'unbound', model: 'User' },
     });
 
     const postgresModels = (

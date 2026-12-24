@@ -15,7 +15,7 @@
 (not exported) type MongoContractInput<Extensions extends ExtensionsConstraint> = Omit<ContractInput<MongoFamilyPack, MongoTargetPack, Record<never, never>, Record<never, never>, Extensions>, 'family' | 'target'> & { readonly family?: never; readonly target?: never; }
 (not exported) type MongoExtensionPacks = Record<string, ExtensionPackRef<'mongo', string>>
 (not exported) type MongoHelpers = ContractAuthoringHelpers<typeof mongoFamilyPack, typeof mongoTargetPack>
-(not exported) type MongoHelpers_2<Extensions extends ExtensionsConstraint> = Parameters<ContractFactory<Record<never, never>, Record<never, never>, undefined, MongoFamilyPack, MongoTargetPack, Extensions>>[0]
+(not exported) type MongoHelpers_2<Extensions extends ExtensionsConstraint> = Parameters<ContractFactory<Record<never, never>, Record<never, never>, MongoFamilyPack, MongoTargetPack, Extensions>>[0]
 (not exported) type MongoScaffoldInput<Extensions extends ExtensionsConstraint> = Omit<ContractScaffold<MongoFamilyPack, MongoTargetPack, Extensions>, 'family' | 'target'> & { readonly family?: never; readonly target?: never; }
 (not exported) type UnboundEnums<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>> = MongoStaticContext<TContract>['enums']
 (not exported) type UnboundEnums_2<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>> = NamespacedEnums<TContract>[typeof UNBOUND_NAMESPACE_ID]
@@ -67,7 +67,7 @@
 ./contract-builder: export type RelationBuilder from @prisma/orm-family-mongo/contract-ts/contract-builder
 ./contract-builder: export type ValueObjectBuilder from @prisma/orm-family-mongo/contract-ts/contract-builder
 ./contract-builder: export valueObject from @prisma/orm-family-mongo/contract-ts/contract-builder
-./contract-builder: function defineContract<const Extensions extends ExtensionsConstraint, const Scaffold extends MongoScaffoldInput<Extensions>, const Built extends { readonly models?: Record<string, unknown>; readonly valueObjects?: Record<string, unknown>; readonly roots?: Record<string, string>; }>(scaffold: Scaffold & { readonly extensions?: Extensions; }, factory: (helpers: MongoHelpers_2<Extensions>) => Built): MongoContractResult<Omit<Scaffold, 'family' | 'target'> & Built & { readonly family: MongoFamilyPack; readonly target: MongoTargetPack; }>
+./contract-builder: function defineContract<const Extensions extends ExtensionsConstraint, const Scaffold extends MongoScaffoldInput<Extensions>, const Built extends { readonly models?: Record<string, unknown>; readonly valueObjects?: Record<string, unknown>; readonly roots?: never; }>(scaffold: Scaffold & { readonly extensions?: Extensions; }, factory: (helpers: MongoHelpers_2<Extensions>) => Built): MongoContractResult<Omit<Scaffold, 'family' | 'target'> & Built & { readonly family: MongoFamilyPack; readonly target: MongoTargetPack; }>
 ./contract-builder: function defineContract<const Input extends MongoContractInput<ExtensionsConstraint>>(input: Input): MongoContractResult<Omit<Input, 'family' | 'target'> & { readonly family: MongoFamilyPack; readonly target: MongoTargetPack; }>
 ./contract-types: everything from @prisma/orm-family-mongo/contract, as types
 ./contract-types: everything from @prisma/orm-framework/contract/types, as types
@@ -132,12 +132,14 @@
 ./runtime: interface MongoClient, readonly required property context: MongoExecutionContext<TContract>
 ./runtime: interface MongoClient, readonly required property contract: TContract
 ./runtime: interface MongoClient, readonly required property enums: UnboundEnums<TContract>
+./runtime: interface MongoClient, readonly required property mql: MongoStaticContext<TContract>['mql']
 ./runtime: interface MongoClient, readonly required property orm: MongoOrmClient<TContract>
-./runtime: interface MongoClient, readonly required property query: MongoStaticContext<TContract>['query']
 ./runtime: interface MongoClient, readonly required property raw: MongoRawClient<TContract>
 ./runtime: interface MongoClient, required method [Symbol.asyncDispose](): Promise<void>
 ./runtime: interface MongoClient, required method close(): Promise<void>
 ./runtime: interface MongoClient, required method connect(bindingInput?: MongoBindingInput): Promise<MongoRuntime>
+./runtime: interface MongoClient, required method execute(plan: MongoQueryPlan, options?: RuntimeExecuteOptions): Promise<RuntimeStatementStats>
+./runtime: interface MongoClient, required method query<Row>(plan: MongoQueryPlan<Row>, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>
 ./runtime: interface MongoClient, required method runtime(): Promise<MongoRuntime>
 ./runtime: interface MongoClient<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>> extends MongoPrepareMember<TContract>
 ./runtime: interface MongoPrepareMember, required method prepare<D extends MongoDeclaration<CT>, Q extends MongoPreparable<unknown, unknown> | MongoQueryPlan, CT extends MongoCodecTypesBase = ExtractMongoCodecTypes<TContract>>(declaration: D, callback: (placeholders: MongoPlaceholders<D>) => Q): Promise<MongoPreparedFrom<MongoParamsFromDeclaration<D, CT>, Q>>
@@ -155,7 +157,7 @@
 ./static: interface MongoStaticContext, readonly required property context: MongoExecutionContext<TContract>
 ./static: interface MongoStaticContext, readonly required property contract: TContract
 ./static: interface MongoStaticContext, readonly required property enums: UnboundEnums_2<TContract>
-./static: interface MongoStaticContext, readonly required property query: ReturnType<typeof mongoQuery<TContract>>
+./static: interface MongoStaticContext, readonly required property mql: ReturnType<typeof mongoQuery<TContract>>
 ./static: interface MongoStaticContext, readonly required property raw: MongoRawClient<TContract>
 ./static: interface MongoStaticContext<TContract extends MongoContractWithTypeMaps<MongoContract, AnyMongoTypeMaps>>
 ./target/codec-ids: everything from @prisma/orm-target-mongo/target/codec-ids

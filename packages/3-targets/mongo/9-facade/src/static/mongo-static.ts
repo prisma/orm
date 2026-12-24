@@ -31,7 +31,8 @@ export interface MongoStaticContext<
   readonly context: MongoExecutionContext<TContract>;
   readonly contract: TContract;
   readonly enums: UnboundEnums<TContract>;
-  readonly query: ReturnType<typeof mongoQuery<TContract>>;
+  /** Builds plans by collection name. */
+  readonly mql: ReturnType<typeof mongoQuery<TContract>>;
   readonly raw: MongoRawClient<TContract>;
 }
 
@@ -43,13 +44,13 @@ export function buildMongoStaticContext<
     buildNamespacedEnums<TContract>(context.contract.domain, enumMemberCodecFor(context.codecs)),
   )[UNBOUND_NAMESPACE_ID];
   assertDefined(enums, 'the unbound namespace always exists on a mongo builder output');
-  const query = mongoQuery({ context });
+  const mql = mongoQuery({ context });
   const raw = mongoRaw({ context });
-  return { context, contract, enums, query, raw };
+  return { context, contract, enums, mql, raw };
 }
 
 /**
- * The query surfaces of a Mongo client without a driver: `query`, `raw` and `enums`. Use it where
+ * The query surfaces of a Mongo client without a driver: `mql`, `raw` and `enums`. Use it where
  * loading `mongodb` is not wanted.
  *
  * @example

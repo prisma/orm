@@ -10,27 +10,26 @@ type Orm = ReturnType<typeof ormOver>['orm'];
 
 const values = { int32: 0, int64: 0n, double: 0, decimal: '0', tags: [], items: [] };
 
-const upsertDoc = (docs: Orm['docs'], id: string) =>
+const upsertDoc = (docs: Orm['Doc'], id: string) =>
   docs.upsert({ create: { ...values, id, key: id }, update: (u) => [u.int32.inc(1)] });
 
 const cases: Record<
   string,
   { collection: string; write: (orm: Orm, id: string) => Promise<unknown> }
 > = {
-  _id: { collection: 'docs', write: ({ docs }, id) => upsertDoc(docs.where({ id }), id) },
+  _id: { collection: 'docs', write: ({ Doc }, id) => upsertDoc(Doc.where({ id }), id) },
   'a unique field': {
     collection: 'docs',
-    write: ({ docs }, id) => upsertDoc(docs.where({ key: id }), id),
+    write: ({ Doc }, id) => upsertDoc(Doc.where({ key: id }), id),
   },
   'a unique field and another condition': {
     collection: 'docs',
-    write: ({ docs }, id) => upsertDoc(docs.where({ key: id }).where({ double: 0 }), id),
+    write: ({ Doc }, id) => upsertDoc(Doc.where({ key: id }).where({ double: 0 }), id),
   },
   'a unique field through variant()': {
     collection: 'tasks',
-    write: ({ tasks }, code) =>
-      tasks
-        .variant('bug')
+    write: ({ Task }, code) =>
+      Task.variant('bug')
         .where({ code })
         .upsert({
           create: { code, count: 0, severity: 'low' } as never,
@@ -93,7 +92,7 @@ describe('simultaneous Mongo upserts', { timeout: timeouts.spinUpMongoMemoryServ
     'a duplicate key that %s throws reaches the caller, and the update is applied once',
     async (hook) => {
       const id = new ObjectId().toHexString();
-      await upsertDoc(ormOver(server.client, 'race').orm.docs.where({ id }), id);
+      await upsertDoc(ormOver(server.client, 'race').orm.Doc.where({ id }), id);
       const audit = server.client.db('race').collection<{ _id: string }>('audit');
       await audit.insertOne({ _id: id });
       let statements = 0;
@@ -110,7 +109,7 @@ describe('simultaneous Mongo upserts', { timeout: timeouts.spinUpMongoMemoryServ
           [hook]: failing,
         },
       ]);
-      await expect(upsertDoc(orm.docs.where({ id }), id)).rejects.toMatchObject({
+      await expect(upsertDoc(orm.Doc.where({ id }), id)).rejects.toMatchObject({
         code: 11000,
         message: expect.stringContaining('race.audit'),
       });

@@ -22,7 +22,7 @@ u("specs.featureVector").cosineDistance([1, 0, 0]).lt(0.5)
 u("workAddress").isNull()
 
 // Mutation — per-field operations via the same accessor
-db.users.where({ id }).updateFirst(u => [
+db.orm.User.where({ id }).updateFirst(u => [
   u("homeAddress.city").set("LA"),
   u("stats.loginCount").inc(1),
   u("tags").push("premium"),
@@ -41,10 +41,9 @@ Two things to notice:
 The existing query builder accesses scalar fields as properties on a model proxy:
 
 ```typescript
-db.users.where((u, fns) => fns.and(
-  u.email.eq("alice@example.com"),
-  u.age.gte(18),
-))
+db.orm.public.User
+  .where((u) => u.email.eq("alice@example.com"))
+  .where((u) => u.age.gte(18))
 ```
 
 Each property (`u.email`, `u.age`) returns an `Expression` with trait-gated operators ([ADR 202](ADR%20202%20-%20Codec%20trait%20system.md)). The question is how to extend this pattern to value objects without breaking the existing API.
@@ -130,18 +129,21 @@ The same dot-path accessor serves mutations. The key design principle is that **
 
 ```typescript
 // create — complete object, defaults fill in optional fields
-db.users.create({
+db.orm.User.create({
   email: "alice@example.com",
   homeAddress: { street: "123 Main", city: "NYC" }
 })
 
-// update — partial: only city changes, everything else untouched
-db.users.where({ id }).updateFirst({
-  homeAddress: { city: "LA" }
+// update — partial: only the email changes, everything else untouched
+db.orm.User.where({ id }).updateFirst({
+  email: "alice@example.org"
 })
 
+// one field of a value object — a dot path, because a plain object replaces homeAddress whole
+db.orm.User.where({ id }).updateFirst(u => [u("homeAddress.city").set("LA")])
+
 // field accessor — explicit per-field operations
-db.users.where({ id }).updateFirst(u => [
+db.orm.User.where({ id }).updateFirst(u => [
   u("homeAddress.city").set("LA"),
   u("homeAddress.country").unset(),
   u("stats.loginCount").inc(1),

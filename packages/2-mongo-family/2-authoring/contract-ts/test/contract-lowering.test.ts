@@ -30,7 +30,6 @@ describe('buildContractDefinition', () => {
       target: mongoTargetPack,
       models: { Task, Bug },
       enums: { Role },
-      roots: { allTasks: Task },
     });
 
     expect(definition).toEqual({
@@ -78,7 +77,6 @@ describe('buildContractDefinition', () => {
       ],
       valueObjects: [],
       enums: { Role },
-      roots: { allTasks: 'Task' },
       writesCollectionValidators: true,
       warnings: undefined,
     });

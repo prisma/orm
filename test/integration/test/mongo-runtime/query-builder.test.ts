@@ -1,22 +1,13 @@
-// Intentionally uses verbose mongo-contract-ts import: @internal/mongo/contract-builder's
-// defineContract wrap loses inline-model inference precision when consumers use
-// mongoQuery<typeof contract> chains (PlanRow row shapes collapse to _id: never / count: never).
-// Tracked at https://linear.app/prisma-company/issue/TML-2633 — migrate to the facade form
-// once TML-2633 lands.
-
 import { crossRef, type NamespaceId } from '@internal/contract/types';
-import mongoFamilyPack from '@internal/family-mongo/pack';
-import { type } from '@internal/mongo/contract-builder';
+import { defineContract, field, model, rel, type } from '@internal/mongo/contract-builder';
 import mongoStatic, { contractFromJson } from '@internal/mongo/static';
 import type {
   AnyMongoTypeMaps,
   MongoContract,
   MongoContractWithTypeMaps,
 } from '@internal/mongo-contract';
-import { defineContract, field, model, rel } from '@internal/mongo-contract-ts/contract-builder';
 import type { MongoQueryPlan } from '@internal/mongo-query-ast/execution';
 import { acc, fn } from '@internal/mongo-query-builder';
-import mongoTargetPack from '@internal/target-mongo/pack';
 import { timeouts } from '@repo/test-utils';
 import { ObjectId } from 'mongodb';
 import { describe, expect, expectTypeOf, it } from 'vitest';
@@ -175,14 +166,10 @@ const Task = model('Task', {
   },
 });
 
-const contract = defineContract({
-  family: mongoFamilyPack,
-  target: mongoTargetPack,
-  models: { User, Task },
-});
+const contract = defineContract({ models: { User, Task } });
 
 describe('pipeline builder integration', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
-  const p = mongoStatic({ contract: contractFromJson<TContract>(contractJson) }).query;
+  const p = mongoStatic({ contract: contractFromJson<TContract>(contractJson) }).mql;
 
   it('match → group → sort → limit analytics query', async () => {
     await withMongod(async (ctx) => {
@@ -361,7 +348,7 @@ describe('pipeline builder integration', { timeout: timeouts.spinUpMongoMemorySe
       ]);
 
       const plan = mongoStatic({ contract })
-        .query.from('tasks')
+        .mql.from('tasks')
         .group((f) => ({
           _id: f.type,
           count: acc.count(),

@@ -58,11 +58,11 @@ async function main() {
     console.log(`In-memory MongoDB ready at ${uri}`);
   }
 
-  const { orm, runtime, query } = await createClient(uri, DB_NAME);
+  const db = await createClient(uri, DB_NAME);
 
   try {
     console.log('Seeding data...');
-    await seed(orm);
+    await seed(db.orm);
     console.log('Seed complete.\n');
 
     // Annotate the post-lowering plan with cacheAnnotation({}). The
@@ -70,7 +70,7 @@ async function main() {
     // from the in-process store configured in `src/db.ts` and never reach
     // the underlying driver.
     const plan = withCacheAnnotation(
-      query.from('posts').sort({ createdAt: -1 }).limit(5).build(),
+      db.mql.from('posts').sort({ createdAt: -1 }).limit(5).build(),
       {},
     );
 
@@ -78,11 +78,11 @@ async function main() {
     console.log('Running the same plan twice — second call should hit cache.\n');
 
     const firstStart = performance.now();
-    const first = await runtime.query(plan).toArray();
+    const first = await db.query(plan).toArray();
     const firstMs = performance.now() - firstStart;
 
     const secondStart = performance.now();
-    const second = await runtime.query(plan).toArray();
+    const second = await db.query(plan).toArray();
     const secondMs = performance.now() - secondStart;
 
     console.log(`First call (cache miss):  ${firstMs.toFixed(2)}ms`);
@@ -95,7 +95,7 @@ async function main() {
       throw new Error('Cache hit returned rows that differ from the miss path');
     }
   } finally {
-    await runtime.close();
+    await db.close();
     await stopMemoryServer?.();
   }
 }

@@ -8,7 +8,7 @@
 ## At a glance
 
 ```ts
-await db.orm.pages.where({ key: 'home' }).upsert({
+await db.orm.Page.where({ key: 'home' }).upsert({
   create: { key: 'home', visits: 0 },
   update: (u) => [u.visits.inc(1)],
 });

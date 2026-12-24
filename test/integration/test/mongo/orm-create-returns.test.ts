@@ -72,16 +72,16 @@ describe('Mongo create return values', { timeout: timeouts.spinUpMongoMemoryServ
     const created = [];
     for (let i = 0; i < 30; i++) {
       created.push(
-        await db.orm.notes.create({
+        await db.orm.Note.create({
           title: `n${i}`,
           size: BigInt(i),
           raw: { n: Long.fromNumber(i) },
         }),
       );
     }
-    const many = await db.orm.notes
-      .createAll(Array.from({ length: 2000 }, (_, i) => ({ title: `m${i}`, size: 1n, raw: i })))
-      .toArray();
+    const many = await db.orm.Note.createAll(
+      Array.from({ length: 2000 }, (_, i) => ({ title: `m${i}`, size: 1n, raw: i })),
+    ).toArray();
 
     expect(reads).toEqual([]);
     expect(created.map(({ title, size, raw }) => ({ title, size, raw }))).toEqual(
@@ -106,15 +106,15 @@ describe('Mongo create return values', { timeout: timeouts.spinUpMongoMemoryServ
     const db = database();
     const at = new Date('2024-01-02T00:00:00.000Z');
 
-    expect(await db.orm.dated_notes.create({ _id: at, title: 'd' })).toEqual({
+    expect(await db.orm.DatedNote.create({ _id: at, title: 'd' })).toEqual({
       _id: at,
       title: 'd',
     });
-    expect(await db.orm.byte_notes.create({ _id: new Uint8Array([1, 2]), title: 'b' })).toEqual({
+    expect(await db.orm.ByteNote.create({ _id: new Uint8Array([1, 2]), title: 'b' })).toEqual({
       _id: new Uint8Array([1, 2]),
       title: 'b',
     });
-    expect(await db.orm.bson_notes.create({ _id: { k: 1 }, title: 'j' })).toEqual({
+    expect(await db.orm.BsonNote.create({ _id: { k: 1 }, title: 'j' })).toEqual({
       _id: { k: 1 },
       title: 'j',
     });

@@ -15,7 +15,7 @@ describe('a MongoDB collection whose value object contains itself', () => {
     'accepts a menu three levels deep written through the ORM',
     () =>
       withMongoPort<Contract>({ contractJson }, async ({ db, mongoDb }) => {
-        await db.menus.create({ name: 'main', items: threeLevels });
+        await db.Menu.create({ name: 'main', items: threeLevels });
 
         const stored = await mongoDb.collection('menus').findOne({ name: 'main' });
         expect(stored?.['items']).toEqual(threeLevels);

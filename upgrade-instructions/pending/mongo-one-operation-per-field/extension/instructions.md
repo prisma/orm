@@ -23,7 +23,7 @@ changes:
 
 ## `mongo-one-operation-per-field`
 
-This applies only to MongoDB. Look at each callback passed to the ORM's `updateFirst`, `updateAll` or `updateAndCount`, or as `update` to `upsert`, also when it is a function defined elsewhere or builds its list in a loop or with conditions. Find the ones that can return two operations on one field. `u('address.city')` and `u('address.zip')` are two fields. Query builder callbacks (`db.query`) have not changed: they already refused one operator twice on a field.
+This applies only to MongoDB. Look at each callback passed to the ORM's `updateFirst`, `updateAll` or `updateAndCount`, or as `update` to `upsert`, also when it is a function defined elsewhere or builds its list in a loop or with conditions. Find the ones that can return two operations on one field. `u('address.city')` and `u('address.zip')` are two fields. Query builder callbacks (`db.mql`, before this release `db.query`) have not changed: they already refused one operator twice on a field.
 
 With the same operator twice, the old code did only the last operation, with no error. So a fix that does what the code says, such as `inc(3)` below, changes what is stored from now on, and existing documents may lack the others. Tell the user which updates these were. With two different operators on one field, MongoDB already refused the update, except in some `upsert` calls, where only one of them took effect.
 
@@ -43,9 +43,8 @@ import { ObjectId } from '@prisma/orm-mongo/bson';
 import { MongoParamRef } from '@prisma/orm-mongo/value';
 
 const items = [firstId, secondId].map((id) => new MongoParamRef(new ObjectId(id)));
-const runtime = await db.runtime();
-await runtime.execute(
-  db.query
+await db.execute(
+  db.mql
     .from('teams')
     .match((f) => f._id.eq(new ObjectId(teamId)))
     .updateOne((f) => [f.memberIds.push({ $each: items })]),
@@ -55,18 +54,17 @@ await runtime.execute(
 In an `upsert`, return one combined operation where there is one, such as `inc(3)`, or the last of two `set`: the `upsert` then stays one atomic command. When it inserts, it now stores what `create` says and nothing of the operation. Only where there is none, as with several `push` or `addToSet`, or `inc` with `mul`, replace the `upsert`: update the document first, and create it only when there was none. Give `create` the values of the `upsert`'s `create` and those of its `where`, which an `upsert` stores by itself. If you leave out the `id` here, the new document gets another one, and each run creates one more:
 
 ```ts
-// ORM, refused: db.orm.users.where({ id }).upsert({
+// ORM, refused: db.orm.User.where({ id }).upsert({
 //   create: { email, tags: ['new'] },
 //   update: (u) => [u.tags.push('returning'), u.tags.push('trial')],
 // })
-const runtime = await db.runtime();
-const [existing] = await runtime.query(
-  db.query
+const [existing] = await db.query(
+  db.mql
     .from('users')
     .match((f) => f._id.eq(new ObjectId(id)))
     .findOneAndUpdate((f) => [f.tags.push({ $each: ['returning', 'trial'] })]),
 );
-if (existing === undefined) await db.orm.users.create({ id, email, tags: ['new'] });
+if (existing === undefined) await db.orm.User.create({ id, email, tags: ['new'] });
 ```
 
 With these two steps, a new document holds what `create` says for the field, as with every `upsert` after this upgrade. Before it, an `upsert` that inserted left that value out and stored the result of the update instead.
@@ -79,7 +77,7 @@ The query builder differs from the ORM:
 - **It takes stored names**: `f._id` for a field declared `id ObjectId @id @map("_id")`.
 - **It fills no generated fields.** Set a field such as `updatedAt` yourself, in the same callback: `f.updatedAt.set(new Date())`.
 - **It knows no variants.** After `.variant('bug')`, the ORM changes bugs only. Add the discriminator to `match`, such as `.match((f) => f.kind.eq('bug'))`. Name a field that only the variant declares with `f.rawPath('labels')`: `f.labels` does not compile there.
-- **`updateOne` and `updateMany` return no document.** `runtime.execute(...)` gives `{ affectedRows }`; `runtime.query(...)` gives the driver's counts, such as `matchedCount`, instead. Where you use the document that `updateFirst` returns, run `.findOneAndUpdate((f) => [...], { returnDocument: 'after' })` with `runtime.query(...)`; it has stored names. In place of `updateAndCount` or `updateAll`, run `updateMany`, and read the documents afterwards if you need them.
+- **`updateOne` and `updateMany` return no document.** `db.execute(...)` gives `{ affectedRows }`; `db.query(...)` gives the driver's counts, such as `matchedCount`, instead. Where you use the document that `updateFirst` returns, run `.findOneAndUpdate((f) => [...], { returnDocument: 'after' })` with `db.query(...)`; it has stored names. In place of `updateAndCount` or `updateAll`, run `updateMany`, and read the documents afterwards if you need them.
 
 An extension that uses `@prisma/orm-family-mongo` instead of `@prisma/orm-mongo` imports `MongoParamRef` from `@prisma/orm-family-mongo/value` and `ObjectId` from the `mongodb` package.
 

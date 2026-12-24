@@ -4,35 +4,35 @@
   "target": "mongo",
   "profileHash": "67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589",
   "roots": {
-    "assets": {
+    "Asset": {
       "model": "Asset",
       "namespace": "unbound"
     },
-    "authors": {
+    "Author": {
       "model": "Author",
       "namespace": "unbound"
     },
-    "books": {
+    "Book": {
       "model": "Book",
       "namespace": "unbound"
     },
-    "posts": {
+    "Post": {
       "model": "Post",
       "namespace": "unbound"
     },
-    "purses": {
+    "Purse": {
       "model": "Purse",
       "namespace": "unbound"
     },
-    "readings": {
+    "Reading": {
       "model": "Reading",
       "namespace": "unbound"
     },
-    "series": {
+    "Series": {
       "model": "Series",
       "namespace": "unbound"
     },
-    "tallies": {
+    "Tally": {
       "model": "Tally",
       "namespace": "unbound"
     }

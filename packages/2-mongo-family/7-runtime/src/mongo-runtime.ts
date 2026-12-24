@@ -118,6 +118,7 @@ export interface MongoRuntime extends MongoQueryExecutor {
    * runtime itself does not currently emit a `phase: 'decode'` envelope.
    */
   query<Row>(plan: MongoQueryPlan<Row>, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>;
+  /** Runs an update or delete plan and counts its documents: those an update matched, whether or not it changed them, plus one it inserted with `upsert: true`; those a delete removed. `query(plan)` returns every number MongoDB gives, `modifiedCount` included. */
   execute(plan: MongoQueryPlan, options?: RuntimeExecuteOptions): Promise<RuntimeStatementStats>;
   /**
    * Builds a reusable prepared statement from a plan. The callback runs once with one placeholder per declared name, and the plan it returns is lowered once. Each run of the handle fills in the values, runs `beforeEncode`, encodes with the declared codecs and sends the command. Does no I/O.
@@ -457,7 +458,11 @@ class MongoRuntimeImpl
       if (typeof count !== 'number') {
         throw invalidStatisticsResult(exec.command.kind, countField);
       }
-      affectedRows = count;
+      const upserted = result['upsertedCount'] ?? 0;
+      if (typeof upserted !== 'number') {
+        throw invalidStatisticsResult(exec.command.kind, 'upsertedCount');
+      }
+      affectedRows = count + upserted;
     }
     if (affectedRows === undefined) {
       throw invalidStatisticsResult(exec.command.kind, countField);

@@ -513,7 +513,7 @@ Verify the polymorphism syntax against the interpreter tests if in doubt: `packa
 
 Mongo PSL takes the same `@@discriminator(field)` / `@@base(Base, "value")` attributes (the Mongo interpreter implements both; `examples/mongo-demo/src/contract.prisma` declares `Post` with `@@discriminator(kind)` and `Article` / `Tutorial` variants via `@@base(Post, "article")`). Variants share the base's collection — there is no `@@map` on a Mongo variant, since there is no second table to join. Declare the `@id` on the base and leave it out of the variants. The Mongo TS builder's `discriminator` option on the model is the programmatic equivalent. An index on a Mongo variant is limited to the variant's documents without a condition from you.
 
-To read and write variants, see *Workflow — Polymorphic models* in `references/queries-postgres.md`, or *Polymorphic roots* in `references/queries-mongo.md`.
+To read and write variants, see *Workflow — Polymorphic models* in `references/queries-postgres.md`, or *Polymorphic models* in `references/queries-mongo.md`.
 
 ## Workflow — Value objects (composite types)
 

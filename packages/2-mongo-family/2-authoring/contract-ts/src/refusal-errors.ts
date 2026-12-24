@@ -195,8 +195,6 @@ function unsupportedNameSubject(
       return 'A value object';
     case 'enum':
       return 'An enum';
-    case 'root':
-      return refusal.key.kind === 'model' ? `A root of model "${refusal.key.model}"` : 'A root';
     case 'collection':
       return refusal.key.kind === 'collectionSettings'
         ? `The collection of model "${refusal.key.model}"`

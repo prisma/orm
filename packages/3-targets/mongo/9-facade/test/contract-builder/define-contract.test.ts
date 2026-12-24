@@ -33,4 +33,13 @@ describe('mongo defineContract wrap', () => {
     });
     expect(domainModelsAtDefaultNamespace(result.domain)['Bar']).toBeDefined();
   });
+
+  it('refuses roots in both forms, naming what db.orm has instead', () => {
+    const models = {
+      Cat: model('Cat', { collection: 'cats', fields: { _id: field.scalar(type.ObjectId()) } }),
+    };
+    const input = { models, roots: { pets: 'Cat' } };
+    expect(() => defineContract(input as never)).toThrow('- db.orm.pets: db.orm.Cat');
+    expect(() => defineContract({}, (() => input) as never)).toThrow('- db.orm.pets: db.orm.Cat');
+  });
 });

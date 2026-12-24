@@ -1,7 +1,7 @@
 import type { Db } from './db';
 
 export async function seed(orm: Db['orm']) {
-  const createdUsers = await orm.users.createAll([
+  const createdUsers = await orm.User.createAll([
     {
       name: 'Alice Chen',
       email: 'alice@example.com',
@@ -24,8 +24,8 @@ export async function seed(orm: Db['orm']) {
   const [alice, bob, carol] = createdUsers;
   if (!alice || !bob || !carol) throw new Error('Failed to seed users');
 
-  const articles = orm.posts.variant('article');
-  const tutorials = orm.posts.variant('tutorial');
+  const articles = orm.Post.variant('article');
+  const tutorials = orm.Post.variant('tutorial');
 
   await articles.createAll([
     {

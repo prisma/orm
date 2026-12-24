@@ -130,7 +130,7 @@ describe('the fix a refused callback names', () => {
 
   describe('for an upsert()', () => {
     const updateThenCreate =
-      'Update the document first, with findOneAndUpdate of the query builder (db.query). Only if it returned none, call create() with the values of create and of where. Without a unique index on the fields of where, two callers at once can each create a document. "One operation per field" in the MongoDB queries guide of the prisma-8 skill has an example and the differences from the ORM.';
+      'Update the document first, with findOneAndUpdate of the query builder (db.mql). Only if it returned none, call create() with the values of create and of where. Without a unique index on the fields of where, two callers at once can each create a document. "One operation per field" in the MongoDB queries guide of the prisma-8 skill has an example and the differences from the ORM.';
 
     it('updates and then creates, to add several items', async () => {
       expect(await fixOf('upsert', (u) => [u.tags.push('a'), u.tags.push('b')])).toBe(

@@ -17,7 +17,7 @@ Every model you define in your contract can be queried from your app. Your edito
 ```typescript
 import { db } from '{{dbImportPath}}';
 
-const user = await db.orm.users
+const user = await db.orm.User
   .where({ email: 'alice@example.com' })
   .first();
 
@@ -103,10 +103,10 @@ The transaction API (`db.transaction(...)`) is on the roadmap and tracked under 
 
 The ORM covers the common cases. For the rest, two escape hatches are designed in:
 
-- **Typed raw aggregations — `db.query`.** The facade exposes `db.query`, a typed builder for aggregation pipelines that runs through the same runtime + middleware + codec stack as `db.orm`. Reach for it when the ORM can't express a `$lookup`/`$facet`/`$graphLookup`/window-function pipeline.
+- **Typed aggregations — `db.mql`.** `db.mql.from('<collection>')` is a typed builder for aggregation pipelines. It takes the collection's name in the database, not the model's. Run what it builds with `db.query(plan)`, which goes through the same runtime + middleware + codec stack as `db.orm`. Reach for it when the ORM can't express a `$lookup`/`$facet`/`$graphLookup`/window-function pipeline.
 - **Direct `mongodb` driver control — `mongoClient` binding.** Construct your own `MongoClient` and pass it to `mongo({ contract, mongoClient, dbName })`. Your code keeps the `MongoClient` reference and uses it directly (transactions, change streams, sessions, anything Prisma ORM doesn't surface yet); the same `db` object continues to give you the typed ORM.
 
-`db.runtime()` is **not** the escape hatch — it returns the internal executor (`MongoRuntime`), not a `mongodb` `MongoClient` or `Db`. Use `db.query` for raw aggregations and the `mongoClient` binding for direct driver control.
+`db.runtime()` is **not** the escape hatch — it returns the internal executor (`MongoRuntime`), not a `mongodb` `MongoClient` or `Db`. Use `db.mql` for aggregations and the `mongoClient` binding for direct driver control.
 
 ## Monorepo notes (pnpm workspaces)
 

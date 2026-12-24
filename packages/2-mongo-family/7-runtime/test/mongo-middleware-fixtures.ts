@@ -9,7 +9,8 @@ import { vi } from 'vitest';
 
 export const testContract = {
   target: 'mongo',
-  domain: { namespaces: {} },
+  roots: {},
+  domain: { namespaces: { unbound: { models: {} } } },
 } as unknown as MongoContract;
 
 export function makeExecution(

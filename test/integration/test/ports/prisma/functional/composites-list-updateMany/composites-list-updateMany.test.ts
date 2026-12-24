@@ -43,9 +43,9 @@ describe('ports/prisma/functional/composites/list/updateMany', () => {
     () =>
       withComposites(async ({ db }) => {
         const id = new ObjectId().toHexString();
-        await db.comment_required_list.create(seedA(id));
+        await db.CommentRequiredList.create(seedA(id));
 
-        const count = await db.comment_required_list.where({ id }).updateAndCount({
+        const count = await db.CommentRequiredList.where({ id }).updateAndCount({
           country: 'Mars',
           contents: [{ text: 'Goodbye World', upvotes: [{ vote: false, userId: '42' }] }],
         });
@@ -63,10 +63,10 @@ describe('ports/prisma/functional/composites/list/updateMany', () => {
     () =>
       withComposites(async ({ db }) => {
         const id = new ObjectId().toHexString();
-        await db.comment_required_list.create(seedA(id));
+        await db.CommentRequiredList.create(seedA(id));
 
         // @ts-expect-error required `contents` list cannot be null
-        const promise = db.comment_required_list.where({ id }).updateAndCount({
+        const promise = db.CommentRequiredList.where({ id }).updateAndCount({
           country: 'France',
           contents: null,
         });
@@ -80,9 +80,9 @@ describe('ports/prisma/functional/composites/list/updateMany', () => {
     () =>
       withComposites(async ({ db }) => {
         const id = new ObjectId().toHexString();
-        await db.comment_required_list.create(seedA(id));
+        await db.CommentRequiredList.create(seedA(id));
 
-        const count = await db.comment_required_list.where({ id }).updateAndCount({
+        const count = await db.CommentRequiredList.where({ id }).updateAndCount({
           country: 'Mars',
           contents: [
             {
@@ -105,11 +105,11 @@ describe('ports/prisma/functional/composites/list/updateMany', () => {
     () =>
       withComposites(async ({ db }) => {
         const id = new ObjectId().toHexString();
-        await db.comment_required_list.create(seedA(id));
+        await db.CommentRequiredList.create(seedA(id));
 
-        const count = await db.comment_required_list
-          .where({ id })
-          .updateAndCount((u) => [u.contents.push({ text: 'Goodbye World', upvotes: [] })]);
+        const count = await db.CommentRequiredList.where({ id }).updateAndCount((u) => [
+          u.contents.push({ text: 'Goodbye World', upvotes: [] }),
+        ]);
 
         expect(count).toBe(1);
       }),

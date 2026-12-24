@@ -20,7 +20,6 @@ export type {
   LookupFrom,
   LookupOnResult,
   LookupResult,
-  ModelOf,
 } from '../lookup-builder';
 export type { FindAndModifyEnabled, UpdateEnabled } from '../markers';
 export type { QueryRoot } from '../query';
@@ -38,6 +37,7 @@ export {
   contractFieldToMongoFieldShape,
   contractModelToMongoResultShape,
 } from '../result-shape';
+export type { ModelOf } from '../root-model-types';
 export { CollectionHandle, FilteredCollection } from '../state-classes';
 export type {
   ArrayField,

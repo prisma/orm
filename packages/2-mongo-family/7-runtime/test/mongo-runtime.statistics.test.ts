@@ -14,27 +14,40 @@ import {
 } from './mongo-middleware-fixtures';
 
 describe('MongoRuntime statement statistics', () => {
-  it('maps updateOne modifiedCount to affectedRows', async () => {
+  it('counts the document updateOne matched, though it did not change it', async () => {
     const adapter = createMockAdapter();
     const runtime = createMongoRuntime({
       ...makeExecution(
         adapter,
         new UpdateOneWireCommand('users', { id: 1 }, { $set: { active: true } }),
       ),
-      driver: createMockDriver([{ matchedCount: 1, modifiedCount: 1 }]),
+      driver: createMockDriver([{ matchedCount: 1, modifiedCount: 0 }]),
     });
 
     await expect(runtime.execute(createPlan())).resolves.toEqual({ affectedRows: 1 });
   });
 
-  it('maps update modifiedCount to affectedRows', async () => {
+  it('counts the documents updateMany matched, not those it changed', async () => {
     const adapter = createMockAdapter();
     const runtime = createMongoRuntime({
       ...makeExecution(adapter, new UpdateManyWireCommand('users', {}, { $set: { active: true } })),
       driver: createMockDriver([{ matchedCount: 6, modifiedCount: 4 }]),
     });
 
-    await expect(runtime.execute(createPlan())).resolves.toEqual({ affectedRows: 4 });
+    await expect(runtime.execute(createPlan())).resolves.toEqual({ affectedRows: 6 });
+  });
+
+  it('counts the document an update inserted with upsert as one', async () => {
+    const adapter = createMockAdapter();
+    const runtime = createMongoRuntime({
+      ...makeExecution(
+        adapter,
+        new UpdateOneWireCommand('users', { id: 1 }, { $set: { active: true } }, true),
+      ),
+      driver: createMockDriver([{ matchedCount: 0, modifiedCount: 0, upsertedCount: 1 }]),
+    });
+
+    await expect(runtime.execute(createPlan())).resolves.toEqual({ affectedRows: 1 });
   });
 
   it('maps deleteOne deletedCount to affectedRows', async () => {
@@ -89,7 +102,7 @@ describe('MongoRuntime statement statistics', () => {
         adapter,
         new UpdateOneWireCommand('users', { id: 1 }, { $set: { active: true } }),
       ),
-      driver: createMockDriver([{ modifiedCount: 1 }, { modifiedCount: 2 }]),
+      driver: createMockDriver([{ matchedCount: 1 }, { matchedCount: 2 }]),
     });
 
     await expect(runtime.execute(createPlan())).rejects.toMatchObject({
@@ -97,15 +110,32 @@ describe('MongoRuntime statement statistics', () => {
     });
   });
 
-  it('rejects update statistics without modifiedCount', async () => {
+  it('rejects update statistics whose upsertedCount is not a number', async () => {
     const adapter = createMockAdapter();
     const runtime = createMongoRuntime({
-      ...makeExecution(adapter, new UpdateManyWireCommand('users', {}, { $set: { active: true } })),
-      driver: createMockDriver([{ matchedCount: 2 }]),
+      ...makeExecution(
+        adapter,
+        new UpdateManyWireCommand('users', { active: true }, { $set: { active: false } }),
+      ),
+      driver: createMockDriver([{ matchedCount: 0, upsertedCount: '1' }]),
     });
 
     await expect(runtime.execute(createPlan())).rejects.toMatchObject({
       code: 'RUNTIME.MONGO_STATISTICS_RESULT_INVALID',
+      details: { countField: 'upsertedCount' },
+    });
+  });
+
+  it('rejects update statistics without matchedCount', async () => {
+    const adapter = createMockAdapter();
+    const runtime = createMongoRuntime({
+      ...makeExecution(adapter, new UpdateManyWireCommand('users', {}, { $set: { active: true } })),
+      driver: createMockDriver([{ modifiedCount: 2 }]),
+    });
+
+    await expect(runtime.execute(createPlan())).rejects.toMatchObject({
+      code: 'RUNTIME.MONGO_STATISTICS_RESULT_INVALID',
+      details: { countField: 'matchedCount' },
     });
   });
 });

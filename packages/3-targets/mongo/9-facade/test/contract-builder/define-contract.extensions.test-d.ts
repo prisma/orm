@@ -31,11 +31,10 @@ test("an extension's codec types reach the client's row types", () => {
           fields: { _id: field.scalar(type.ObjectId()), text: field.scalar(type.shout.Text()) },
         }),
       },
-      roots: { greetings: 'Greeting' },
     }),
   );
   const db = mongo({ contract, url: 'mongodb://localhost/db', extensions: [shoutRuntime] });
-  type Row = NonNullable<Awaited<ReturnType<typeof db.orm.greetings.first>>>;
+  type Row = NonNullable<Awaited<ReturnType<typeof db.orm.Greeting.first>>>;
   expectTypeOf<Row['text']>().toEqualTypeOf<string>();
 });
 

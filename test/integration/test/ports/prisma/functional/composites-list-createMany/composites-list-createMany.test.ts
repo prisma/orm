@@ -22,7 +22,7 @@ describe('ports/prisma/functional/composites/list/createMany', () => {
     'set',
     () =>
       withComposites(async ({ db }) => {
-        const count = await db.comment_required_list.createAndCount([
+        const count = await db.CommentRequiredList.createAndCount([
           {
             country: 'France',
             contents: [
@@ -43,7 +43,7 @@ describe('ports/prisma/functional/composites/list/createMany', () => {
     'set null',
     () =>
       withComposites(async ({ db }) => {
-        const promise = db.comment_required_list.createAndCount([
+        const promise = db.CommentRequiredList.createAndCount([
           {
             country: 'France',
             // @ts-expect-error required `contents` list cannot be null
@@ -59,7 +59,7 @@ describe('ports/prisma/functional/composites/list/createMany', () => {
     'set nested list',
     () =>
       withComposites(async ({ db }) => {
-        const count = await db.comment_required_list.createAndCount([
+        const count = await db.CommentRequiredList.createAndCount([
           {
             country: 'France',
             contents: [

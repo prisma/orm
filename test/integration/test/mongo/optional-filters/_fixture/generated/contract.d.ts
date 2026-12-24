@@ -125,7 +125,7 @@ type ContractBase = Omit<
   readonly target: 'mongo';
   readonly targetFamily: 'mongo';
   readonly roots: {
-    readonly articles: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Article' };
+    readonly Article: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Article' };
   };
   readonly domain: {
     readonly namespaces: {

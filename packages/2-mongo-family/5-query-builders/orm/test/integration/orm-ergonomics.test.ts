@@ -69,16 +69,16 @@ describe('ORM ergonomics integration', {
   describe('write results decode through codecs (issue #577)', () => {
     it('create() returns _id as the decoded hex string a read returns', async () => {
       const orm = mongoOrm({ context, runtime });
-      const created = await orm.users.create(defaultUserData);
+      const created = await orm.User.create(defaultUserData);
       expect(typeof created._id).toBe('string');
-      const fetched = await orm.users.where({ _id: created._id as string }).first();
+      const fetched = await orm.User.where({ _id: created._id as string }).first();
       expect(fetched!._id).toBe(created._id);
     });
 
     it('createAll() returns decoded _ids', async () => {
       const orm = mongoOrm({ context, runtime });
       const rows: Record<string, unknown>[] = [];
-      for await (const row of orm.users.createAll([
+      for await (const row of orm.User.createAll([
         defaultUserData,
         { ...defaultUserData, name: 'Bob', email: 'bob@test.com' },
       ])) {
@@ -92,18 +92,18 @@ describe('ORM ergonomics integration', {
 
     it('updateFirst() returns the document decoded like a read', async () => {
       const orm = mongoOrm({ context, runtime });
-      const created = await orm.users.create(defaultUserData);
-      const updated = await orm.users
-        .where({ _id: created._id as string })
-        .updateFirst({ name: 'Renamed' });
+      const created = await orm.User.create(defaultUserData);
+      const updated = await orm.User.where({ _id: created._id as string }).updateFirst({
+        name: 'Renamed',
+      });
       expect(updated).not.toBeNull();
       expect((updated as Record<string, unknown>)['_id']).toBe(created._id);
     });
 
     it('deleteFirst() returns the document decoded like a read', async () => {
       const orm = mongoOrm({ context, runtime });
-      const created = await orm.users.create(defaultUserData);
-      const deleted = await orm.users.where({ _id: created._id as string }).deleteFirst();
+      const created = await orm.User.create(defaultUserData);
+      const deleted = await orm.User.where({ _id: created._id as string }).deleteFirst();
       expect(deleted).not.toBeNull();
       expect((deleted as Record<string, unknown>)['_id']).toBe(created._id);
     });
@@ -112,30 +112,30 @@ describe('ORM ergonomics integration', {
   describe('codec-aware where()', () => {
     it('retrieves document by ObjectId field using object where', async () => {
       const orm = mongoOrm({ context, runtime });
-      const user = await orm.users.create(defaultUserData);
-      const found = await orm.users.where({ _id: user._id as string }).first();
+      const user = await orm.User.create(defaultUserData);
+      const found = await orm.User.where({ _id: user._id as string }).first();
       expect(found).not.toBeNull();
       expect(found!.name).toBe('Alice');
     });
 
     it('retrieves document by string field using object where', async () => {
       const orm = mongoOrm({ context, runtime });
-      await orm.users.create(defaultUserData);
-      const found = await orm.users.where({ name: 'Alice' }).first();
+      await orm.User.create(defaultUserData);
+      const found = await orm.User.where({ name: 'Alice' }).first();
       expect(found).not.toBeNull();
       expect(found!.email).toBe('alice@test.com');
     });
 
     it('firstOrThrow returns the matching document and rejects when none matches', async () => {
       const orm = mongoOrm({ context, runtime });
-      await orm.users.create(defaultUserData);
-      await orm.users.create({ ...defaultUserData, name: 'Bob', email: 'bob@test.com' });
-      const found = await orm.users.where({ name: 'Bob' }).firstOrThrow();
+      await orm.User.create(defaultUserData);
+      await orm.User.create({ ...defaultUserData, name: 'Bob', email: 'bob@test.com' });
+      const found = await orm.User.where({ name: 'Bob' }).firstOrThrow();
       expect({ name: found.name, email: found.email }).toEqual({
         name: 'Bob',
         email: 'bob@test.com',
       });
-      await expect(orm.users.where({ name: 'Carol' }).firstOrThrow()).rejects.toMatchObject({
+      await expect(orm.User.where({ name: 'Carol' }).firstOrThrow()).rejects.toMatchObject({
         code: 'RUNTIME.NO_ROWS',
         message: 'Expected at least one row, but none were returned',
       });
@@ -143,9 +143,9 @@ describe('ORM ergonomics integration', {
 
     it('filters by multiple fields using object where', async () => {
       const orm = mongoOrm({ context, runtime });
-      await orm.users.create(defaultUserData);
-      await orm.users.create({ ...defaultUserData, name: 'Bob', email: 'bob@test.com' });
-      const found = await orm.users.where({ name: 'Alice', email: 'alice@test.com' }).first();
+      await orm.User.create(defaultUserData);
+      await orm.User.create({ ...defaultUserData, name: 'Bob', email: 'bob@test.com' });
+      const found = await orm.User.where({ name: 'Alice', email: 'alice@test.com' }).first();
       expect(found).not.toBeNull();
       expect(found!.name).toBe('Alice');
     });
@@ -154,10 +154,10 @@ describe('ORM ergonomics integration', {
   describe('field accessor mutations', () => {
     it('$push adds element to array field', async () => {
       const orm = mongoOrm({ context, runtime });
-      const user = await orm.users.create(defaultUserData);
-      const updated = await orm.users
-        .where({ _id: user._id as string })
-        .updateFirst((u) => [u.tags.push('admin')]);
+      const user = await orm.User.create(defaultUserData);
+      const updated = await orm.User.where({ _id: user._id as string }).updateFirst((u) => [
+        u.tags.push('admin'),
+      ]);
       expect(updated).not.toBeNull();
 
       const oid = getUserId(user as Record<string, unknown>);
@@ -167,8 +167,8 @@ describe('ORM ergonomics integration', {
 
     it('$pull removes element from array field', async () => {
       const orm = mongoOrm({ context, runtime });
-      const user = await orm.users.create({ ...defaultUserData, tags: ['admin', 'editor'] });
-      await orm.users.where({ _id: user._id as string }).updateFirst((u) => [u.tags.pull('admin')]);
+      const user = await orm.User.create({ ...defaultUserData, tags: ['admin', 'editor'] });
+      await orm.User.where({ _id: user._id as string }).updateFirst((u) => [u.tags.pull('admin')]);
 
       const oid = getUserId(user as Record<string, unknown>);
       const doc = await client.db(dbName).collection('users').findOne({ _id: oid });
@@ -177,8 +177,8 @@ describe('ORM ergonomics integration', {
 
     it('$inc increments numeric field', async () => {
       const orm = mongoOrm({ context, runtime });
-      const user = await orm.users.create(defaultUserData);
-      await orm.users.where({ _id: user._id as string }).updateFirst((u) => [u.loginCount.inc(1)]);
+      const user = await orm.User.create(defaultUserData);
+      await orm.User.where({ _id: user._id as string }).updateFirst((u) => [u.loginCount.inc(1)]);
 
       const oid = getUserId(user as Record<string, unknown>);
       const doc = await client.db(dbName).collection('users').findOne({ _id: oid });
@@ -187,13 +187,13 @@ describe('ORM ergonomics integration', {
 
     it('dot-path $set updates nested value object field', async () => {
       const orm = mongoOrm({ context, runtime });
-      const user = await orm.users.create({
+      const user = await orm.User.create({
         ...defaultUserData,
         homeAddress: { city: 'SF', country: 'US' },
       });
-      await orm.users
-        .where({ _id: user._id as string })
-        .updateFirst((u) => [u('homeAddress.city').set('NYC')]);
+      await orm.User.where({ _id: user._id as string }).updateFirst((u) => [
+        u('homeAddress.city').set('NYC'),
+      ]);
 
       const oid = getUserId(user as Record<string, unknown>);
       const doc = await client.db(dbName).collection('users').findOne({ _id: oid });
@@ -202,10 +202,11 @@ describe('ORM ergonomics integration', {
 
     it('multiple operations in one callback are applied together', async () => {
       const orm = mongoOrm({ context, runtime });
-      const user = await orm.users.create(defaultUserData);
-      await orm.users
-        .where({ _id: user._id as string })
-        .updateFirst((u) => [u.tags.push('admin'), u.loginCount.inc(5)]);
+      const user = await orm.User.create(defaultUserData);
+      await orm.User.where({ _id: user._id as string }).updateFirst((u) => [
+        u.tags.push('admin'),
+        u.loginCount.inc(5),
+      ]);
 
       const oid = getUserId(user as Record<string, unknown>);
       const doc = await client.db(dbName).collection('users').findOne({ _id: oid });
@@ -215,13 +216,13 @@ describe('ORM ergonomics integration', {
 
     it('updateAll with callback updates multiple documents', async () => {
       const orm = mongoOrm({ context, runtime });
-      await orm.users.create(defaultUserData);
-      await orm.users.create({ ...defaultUserData, name: 'Bob', email: 'bob@test.com' });
+      await orm.User.create(defaultUserData);
+      await orm.User.create({ ...defaultUserData, name: 'Bob', email: 'bob@test.com' });
 
       const rows: unknown[] = [];
-      for await (const row of orm.users
-        .where({ loginCount: 0 })
-        .updateAll((u: FieldAccessor<Contract, 'User'>) => [u.loginCount.inc(1)])) {
+      for await (const row of orm.User.where({ loginCount: 0 }).updateAll(
+        (u: FieldAccessor<Contract, 'User'>) => [u.loginCount.inc(1)],
+      )) {
         rows.push(row);
       }
       expect(rows).toHaveLength(2);
@@ -236,9 +237,9 @@ describe('ORM ergonomics integration', {
   describe('upsert() dot-path guard', () => {
     it('throws when callback uses a dot-path operation', async () => {
       const orm = mongoOrm({ context, runtime });
-      await orm.users.create(defaultUserData);
+      await orm.User.create(defaultUserData);
       await expect(
-        orm.users.where({ name: 'Alice' }).upsert({
+        orm.User.where({ name: 'Alice' }).upsert({
           create: { ...defaultUserData, homeAddress: { city: 'SF', country: 'US' } },
           update: (u) => [u('homeAddress.city').set('LA')],
         }),
@@ -249,21 +250,20 @@ describe('ORM ergonomics integration', {
   describe('reference relation include', () => {
     it('include() on 1:N relation returns array of related documents', async () => {
       const orm = mongoOrm({ context, runtime });
-      const user = await orm.users.create(defaultUserData);
+      const user = await orm.User.create(defaultUserData);
 
-      await orm.tasks.create({
+      await orm.Task.create({
         title: 'Task 1',
         type: 'bug',
         assigneeId: user._id as string,
       } as never);
-      await orm.tasks.create({
+      await orm.Task.create({
         title: 'Task 2',
         type: 'feature',
         assigneeId: user._id as string,
       } as never);
 
-      const result = await orm.users
-        .include('tasks')
+      const result = await orm.User.include('tasks')
         .where({ _id: user._id as string })
         .first();
       expect(result).not.toBeNull();
@@ -275,10 +275,9 @@ describe('ORM ergonomics integration', {
 
     it('include() on 1:N returns empty array when no related documents', async () => {
       const orm = mongoOrm({ context, runtime });
-      const user = await orm.users.create(defaultUserData);
+      const user = await orm.User.create(defaultUserData);
 
-      const result = await orm.users
-        .include('tasks')
+      const result = await orm.User.include('tasks')
         .where({ _id: user._id as string })
         .first();
       expect(result).not.toBeNull();
@@ -288,15 +287,14 @@ describe('ORM ergonomics integration', {
 
     it('select() keeps a 1:N include whose join key is not selected', async () => {
       const orm = mongoOrm({ context, runtime });
-      const user = await orm.users.create(defaultUserData);
-      await orm.tasks.create({
+      const user = await orm.User.create(defaultUserData);
+      await orm.Task.create({
         title: 'Task 1',
         type: 'bug',
         assigneeId: user._id as string,
       } as never);
 
-      const result = await orm.users
-        .select('name')
+      const result = await orm.User.select('name')
         .include('tasks')
         .where({ _id: user._id as string })
         .first();
@@ -311,14 +309,14 @@ describe('ORM ergonomics integration', {
 
     it('select() keeps an N:1 include whose join key is not selected', async () => {
       const orm = mongoOrm({ context, runtime });
-      const user = await orm.users.create(defaultUserData);
-      await orm.tasks.create({
+      const user = await orm.User.create(defaultUserData);
+      await orm.Task.create({
         title: 'Task 1',
         type: 'bug',
         assigneeId: user._id as string,
       } as never);
 
-      const result = await orm.tasks.select('title').include('assignee').first();
+      const result = await orm.Task.select('title').include('assignee').first();
 
       expect(result).toEqual({
         title: 'Task 1',

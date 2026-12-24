@@ -62,7 +62,7 @@ const described = (row) =>
       ]),
   );
 try {
-  const events = db.orm.events;
+  const events = db.orm.Event;
   if (process.env.JOURNEY_STEP === 'read-temporal') {
     let temporalRead;
     try {

@@ -9,8 +9,8 @@ import contractJson from './_fixture/generated/contract.json' with { type: 'json
 //   - contentProperty === 'optional' → content: CommentContent? (nullable)
 //
 // This port uses two separate roots in one contract:
-//   - db.comments_required  → required content
-//   - db.comments_optional  → optional content
+//   - db.CommentRequired  → required content
+//   - db.CommentOptional  → optional content
 //
 // Upstream tests:
 //   - set              → PORTED (both variants)
@@ -38,7 +38,7 @@ describe('ports/prisma/functional/composites/object/create', () => {
       'set',
       () =>
         withComposites(async ({ db }) => {
-          const comment = await db.comments_required.create({
+          const comment = await db.CommentRequired.create({
             country: 'France',
             content: {
               text: 'Hello World',
@@ -62,7 +62,7 @@ describe('ports/prisma/functional/composites/object/create', () => {
       'set shorthand (same as set for ORM — no prisma set wrapper)',
       () =>
         withComposites(async ({ db }) => {
-          const comment = await db.comments_required.create({
+          const comment = await db.CommentRequired.create({
             country: 'France',
             content: {
               text: 'Hello World',
@@ -85,7 +85,7 @@ describe('ports/prisma/functional/composites/object/create', () => {
       'set nested list',
       () =>
         withComposites(async ({ db }) => {
-          const comment = await db.comments_required.create({
+          const comment = await db.CommentRequired.create({
             country: 'France',
             content: {
               text: 'Hello World',
@@ -118,7 +118,7 @@ describe('ports/prisma/functional/composites/object/create', () => {
       'set null',
       () =>
         withComposites(async ({ db }) => {
-          const comment = db.comments_required.create({
+          const comment = db.CommentRequired.create({
             country: 'France',
             // @ts-expect-error required `content` cannot be null
             content: null,
@@ -134,7 +134,7 @@ describe('ports/prisma/functional/composites/object/create', () => {
       'set',
       () =>
         withComposites(async ({ db }) => {
-          const comment = await db.comments_optional.create({
+          const comment = await db.CommentOptional.create({
             country: 'France',
             content: {
               text: 'Hello World',
@@ -158,7 +158,7 @@ describe('ports/prisma/functional/composites/object/create', () => {
       'set shorthand (same as set for ORM — no prisma set wrapper)',
       () =>
         withComposites(async ({ db }) => {
-          const comment = await db.comments_optional.create({
+          const comment = await db.CommentOptional.create({
             country: 'France',
             content: {
               text: 'Hello World',
@@ -181,7 +181,7 @@ describe('ports/prisma/functional/composites/object/create', () => {
       'set null',
       () =>
         withComposites(async ({ db }) => {
-          const comment = await db.comments_optional.create({
+          const comment = await db.CommentOptional.create({
             country: 'France',
             content: null,
           });
@@ -198,7 +198,7 @@ describe('ports/prisma/functional/composites/object/create', () => {
       'set nested list',
       () =>
         withComposites(async ({ db }) => {
-          const comment = await db.comments_optional.create({
+          const comment = await db.CommentOptional.create({
             country: 'France',
             content: {
               text: 'Hello World',

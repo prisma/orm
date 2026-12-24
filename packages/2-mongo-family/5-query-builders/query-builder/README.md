@@ -4,13 +4,13 @@ A typed CRUD query builder for MongoDB contracts. Reads, writes, pipeline aggreg
 
 ## Quick start
 
-`mongoQuery({ context })` takes an execution context, as `sql({ context })` does. Applications get the builder as `mongoStatic({ contract }).query` or `db.query`, whose context holds the contract `mongoStatic()` or `mongo()` validated.
+`mongoQuery({ context })` takes an execution context, as `sql({ context })` does. Applications get the builder as `mongoStatic({ contract }).mql` or `db.mql`, whose context holds the contract `mongoStatic()` or `mongo()` validated.
 
 ```typescript
 import { acc } from '@prisma/orm-mongo/query-builder';
 import mongoStatic from '@prisma/orm-mongo/static';
 
-const q = mongoStatic({ contract }).query;
+const q = mongoStatic({ contract }).mql;
 
 // Read — aggregation pipeline
 const analytics = q
@@ -45,7 +45,9 @@ The builder is a three-state machine. The available terminals depend on where yo
 
 ### CollectionHandle
 
-Returned by `q.from('rootName')`. Represents an unfiltered collection binding.
+Returned by `q.from('collection')`, which takes a collection's name in the database and gives the fields of the root model stored in it: the base model, on a polymorphic collection. Represents an unfiltered collection binding.
+
+A name that is no collection of the contract does not compile, and throws `ORM.COLLECTION_UNKNOWN` when it runs. A collection that stores several root models is refused too, because nothing in its documents tells them apart: the compiler reports `CollectionStoresSeveralModelsUseTheOrmOrARawCommand<"Cat" | "Dog">`, and `from` throws `ORM.OPERATION_UNSUPPORTED`. For a contract typed as plain `MongoContract`, `from` takes any string and checks it when it runs.
 
 | Terminals | Description |
 |-----------|-------------|
@@ -88,7 +90,7 @@ The general-purpose aggregation chain. Reached after calling any pipeline stage 
 
 ## Typed `lookup`
 
-`$lookup` is expressed as a single chained callback so the foreign-root literal is grounded into the inner builder before the `on(...)` callback's accessors are typed:
+`$lookup` is expressed as a single chained callback so the foreign collection's name is grounded into the inner builder before the `on(...)` callback's accessors are typed:
 
 ```typescript
 q.from('orders')
@@ -106,13 +108,11 @@ q.from('orders')
 
 The chain has three steps:
 
-- `from(name)` selects the foreign root. `name` must be a literal in `keyof TContract['roots']`. The returned `LookupBuilder` carries the foreign model's `FieldAccessor` so `foreign.<field>` is checked against the foreign model's storage-name fields.
-- `on((local, foreign) => ({ local, foreign }))` captures the equality fields. `local` is the current pipeline's `FieldAccessor`; `foreign` is the foreign root's `FieldAccessor`. Each side must be a `LeafExpression` (a property access like `local._id`); aggregation expressions like `fn.toUpper(local._id)` are a compile-time error.
+- `from(name)` selects the foreign collection, by its name in the database, and refuses what `q.from(name)` refuses. For a collection that stores several root models, add the `$lookup` with `.pipe(stage)`. The returned `LookupBuilder` carries the foreign model's `FieldAccessor` so `foreign.<field>` is checked against the foreign model's storage-name fields.
+- `on((local, foreign) => ({ local, foreign }))` captures the equality fields. `local` is the current pipeline's `FieldAccessor`; `foreign` is the foreign model's `FieldAccessor`. Each side must be a `LeafExpression` (a property access like `local._id`); aggregation expressions like `fn.toUpper(local._id)` are a compile-time error.
 - `.as(name)` finalises with the user-chosen output field name.
 
 The result-row encoding uses a `ModelArrayField<ModelName>` marker so `ResolveRow` produces `Array<ForeignRow>` — the field is **not** `unknown[]`. Marker behaviour is unchanged from the legacy shape: clears `UpdateEnabled` and `FindAndModifyEnabled`, sets `LeadingMatch` to `'past-leading'`, preserves the nested-shape parameter `N`.
-
-**Limitation.** Typoed root names (`from('usexxxrs')`) are currently accepted at compile time and rejected at runtime. The constraint is a pre-existing limitation of `Contract.roots: Record<string, string>` (shared with `mongoQuery.from('badname')`); compile-time rejection is tracked under [TML-2400](https://linear.app/prisma-company/issue/TML-2400).
 
 ## Field accessor
 
