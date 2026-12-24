@@ -187,8 +187,6 @@ const INDEX_SHAPE_MESSAGES: Readonly<
     'A hashed index cannot be unique. Leave out `type: "hashed"`; an ordinary index can be unique.',
   'ttl-several-fields': () =>
     'expireAfterSeconds needs an index on exactly one field; MongoDB does not remove documents by an index on several',
-  'text-with-collation': () =>
-    'A text index cannot have a collation other than `collationLocale: "simple"`',
   'sparse-with-filter': (model: string) =>
     `Index on model "${model}" combines \`sparse: true\` with a filter, which MongoDB does not allow. The index of a variant always has a filter, the condition of the variant. Remove \`sparse\`, and say in \`filter\` which documents the index covers.`,
   'ttl-with-wildcard': () => 'expireAfterSeconds cannot be combined with wildcard() fields',

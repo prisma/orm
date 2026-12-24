@@ -1185,12 +1185,10 @@ function optionFilter(field: string, value: MongoValue | undefined): MongoFilter
 
 /**
  * MongoDB completes a collation with its defaults, so only the fields the call gives are compared, as
- * the verifier does. An index with no collation must have none, and MongoDB reports none for the `simple`
- * one either.
+ * the verifier does. An index with no collation must have none.
  */
 function collationFilters(collation: CreateIndexOptions['collation']): MongoFilterExpr[] {
-  if (collation === undefined || isSimpleCollation(collation))
-    return [MongoExistsExpr.notExists('collation')];
+  if (collation === undefined) return [MongoExistsExpr.notExists('collation')];
   return Object.entries(collation).map(([option, value]) =>
     MongoFieldFilter.eq(
       `collation.${option}`,

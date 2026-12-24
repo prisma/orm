@@ -382,7 +382,6 @@ describe('a combination MongoDB always refuses', () => {
   it.each([
     ['unique-hashed', index({ name: 'hashed' }, { unique: true })],
     ['ttl-several-fields', index({ name: 1, kind: 1 }, { expireAfterSeconds: 60 })],
-    ['text-with-collation', index({ name: 'text' }, { collation: { locale: 'en' } })],
     ['sparse-with-filter', index({ name: 1 }, { sparse: true, ...filter })],
   ])('refuses %s', (reason, refused) => {
     expect(refusalOf([refused])).toMatchObject({
@@ -397,30 +396,9 @@ describe('a combination MongoDB always refuses', () => {
     });
   });
 
-  it('accepts a text index with the simple collation, and sparse: false beside a filter', () => {
-    const indexes = [
-      index({ name: 'text' }, { collation: { locale: 'simple' } }),
-      index({ kind: 1 }, { sparse: false, ...filter }),
-    ];
-    expect(storedIndexes('shops', build(indexes))).toHaveLength(2);
-  });
-
-  it('needs the simple collation for a text index in a collection with a collation', () => {
-    const notes = (collation?: { readonly locale: string }) => () =>
-      defineContract({
-        family: mongoFamilyPack,
-        target: mongoTargetPack,
-        models: {
-          Note: model('Note', {
-            collection: 'notes',
-            fields: { _id: field.scalar(type.ObjectId()), text: string() },
-            collectionOptions: { collation: { locale: 'en' } },
-            indexes: [index({ text: 'text' }, collation === undefined ? {} : { collation })],
-          }),
-        },
-      });
-    expect(notes()).toThrow('MongoDB allows only the collation');
-    expect(notes({ locale: 'simple' })).not.toThrow();
+  it('accepts sparse: false beside a filter', () => {
+    const indexes = [index({ kind: 1 }, { sparse: false, ...filter })];
+    expect(storedIndexes('shops', build(indexes))).toHaveLength(1);
   });
 });
 

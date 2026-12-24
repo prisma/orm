@@ -147,11 +147,9 @@ const INDEX_SHAPE_MESSAGES: Readonly<Record<IndexShapeRule, string>> = {
   'hashed-several-fields': 'is hashed on several fields; a hashed index has exactly one field.',
   'hashed-list':
     'is hashed on a list, or on a field inside one. MongoDB refuses every document that holds a list there, an empty one too. Use 1 or -1, which index each element.',
-  'unique-hashed': 'is unique and hashed; MongoDB allows a unique index only with 1 or -1.',
+  'unique-hashed': 'is unique and hashed, which MongoDB does not allow. Use 1 or -1.',
   'ttl-several-fields':
     'sets expireAfterSeconds on several fields; MongoDB removes documents by an index on one field.',
-  'text-with-collation':
-    "is a text index with a collation, its own or its collection's. MongoDB allows only the collation { locale: 'simple' } on a text index, so set that one.",
   'sparse-with-filter':
     'combines sparse: true with a filter, which MongoDB does not allow. The index of a variant always has a filter, the condition of the variant. Remove sparse, and say in partialFilterExpression which documents the index covers.',
   'ttl-with-wildcard': 'sets expireAfterSeconds on a wildcard index, which MongoDB does not allow.',

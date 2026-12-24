@@ -1,7 +1,7 @@
 {
   "ts": {
     "code": "CONTRACT.INDEX_INVALID",
-    "message": "Model \"Shop\" index {\"fields\":{\"name\":\"hashed\"},\"options\":{\"unique\":true}} is unique and hashed; MongoDB allows a unique index only with 1 or -1."
+    "message": "Model \"Shop\" index {\"fields\":{\"name\":\"hashed\"},\"options\":{\"unique\":true}} is unique and hashed, which MongoDB does not allow. Use 1 or -1."
   },
   "psl": [
     {

@@ -97,9 +97,7 @@ function canonicalizeExpectedCollection(
   // canonicalize both sides to alphabetical text-key order. The order of
   // text fields within the text block is semantically irrelevant — relevance
   // is governed by `weights`, not key order.
-  const indexes = expectedColl.indexes
-    .map(canonicalizeTextIndexKeyOrder)
-    .map(withoutSimpleCollation);
+  const indexes = expectedColl.indexes.map(canonicalizeTextIndexKeyOrder);
 
   const options = expectedColl.options
     ? canonicalizeExpectedOptions(expectedColl.options, liveColl?.options)
@@ -121,23 +119,6 @@ function completeTextWeights(
   if (weights === undefined) return undefined;
   const textFields = keys.filter((k) => k.direction === 'text').map((k) => k.field);
   return Object.fromEntries(textFields.sort().map((field) => [field, weights[field] ?? 1]));
-}
-
-/** MongoDB reports an index created with the `simple` collation as one without a collation. */
-function withoutSimpleCollation(index: MongoSchemaIndex): MongoSchemaIndex {
-  if (!isSimpleCollation(index.collation)) return index;
-  return new MongoSchemaIndexCtor({
-    name: index.name,
-    keys: index.keys,
-    unique: index.unique,
-    ...ifDefined('sparse', index.sparse),
-    ...ifDefined('expireAfterSeconds', index.expireAfterSeconds),
-    ...ifDefined('partialFilterExpression', index.partialFilterExpression),
-    ...ifDefined('wildcardProjection', index.wildcardProjection),
-    ...ifDefined('weights', index.weights),
-    ...ifDefined('default_language', index.default_language),
-    ...ifDefined('language_override', index.language_override),
-  });
 }
 
 function canonicalizeTextIndexKeyOrder(index: MongoSchemaIndex): MongoSchemaIndex {

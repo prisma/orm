@@ -230,10 +230,6 @@ function indexShapeProblem(
   }
   if (options.collation !== undefined && !options.collation.locale)
     return 'collation-without-locale';
-  const collation = options.collation ?? collectionOptionsOf(model, input.scope)?.collation;
-  if (isTextIndex(index) && collation !== undefined && collation.locale !== 'simple') {
-    return 'text-with-collation';
-  }
   return undefined;
 }
 

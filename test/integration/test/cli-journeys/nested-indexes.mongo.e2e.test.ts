@@ -1,7 +1,7 @@
 /**
  * Indexes on fields inside embedded documents, on MongoDB collections that hold documents.
  *
- * N1 applies each form an index can take, and N2 the same on an embedded model from TypeScript: `db verify --strict` finds nothing, a second plan is empty, and a query on the nested field uses the index. N3 renames a nested field and N4 removes one: the plan replaces or drops its index. N5 adopts an index made by hand. N6 adds a required list under a unique index on a field inside it: the plan warns, and does not fill it with one value for every document. N7 applies indexes on a path of a variant. N8 applies a text index with the `simple` collation in a collection with another one.
+ * N1 applies each form an index can take, and N2 the same on an embedded model from TypeScript: `db verify --strict` finds nothing, a second plan is empty, and a query on the nested field uses the index. N3 renames a nested field and N4 removes one: the plan replaces or drops its index. N5 adopts an index made by hand. N6 adds a required list under a unique index on a field inside it: the plan warns, and does not fill it with one value for every document. N7 applies indexes on a path of a variant.
  */
 
 import { timeouts } from '@repo/test-utils';
@@ -92,13 +92,9 @@ async function usedIndexes({ db }: MongoJourney, collection: string, filter: obj
   return [...new Set([...plan.matchAll(/"indexName":"([^"]+)"/g)].map(([, name]) => name))];
 }
 
-async function expectStrictlyVerified(journey: MongoJourney, label: string) {
+async function expectVerified(journey: MongoJourney, label: string) {
   const verified = await runDbVerify(journey.ctx, ['--strict', '--json']);
   expect(verified.exitCode, `${label}: ${verified.stdout}\n${verified.stderr}`).toBe(0);
-}
-
-async function expectVerified(journey: MongoJourney, label: string) {
-  await expectStrictlyVerified(journey, label);
   await expectSettled(journey, label);
 }
 
@@ -267,14 +263,5 @@ model Office {
       places.insertOne({ kind: 'kiosk', sp: { city: 'Oslo', code: 'a' } }),
     ).rejects.toMatchObject({ code: 11000 });
     await expectVerified(journey, 'N7');
-  });
-
-  it('N8: creates a text index with the simple collation in a collection with another one', async () => {
-    const journey = start('nested_indexes_n8');
-    await useFixture(journey, 'contract-notes-collated.ts', 'N8');
-    await apply(journey, 'migration plan', [], 'N8 start');
-
-    expect(await indexNames(journey, 'notes')).toEqual(['body.text_text']);
-    await expectStrictlyVerified(journey, 'N8');
   });
 });

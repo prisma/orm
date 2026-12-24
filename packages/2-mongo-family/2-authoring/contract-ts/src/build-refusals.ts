@@ -61,8 +61,6 @@ export type IndexShapeRule = NonExhaustive<
   | 'hashed-list'
   | 'unique-hashed'
   | 'ttl-several-fields'
-  /** A text index whose own collation, or without one its collection's, is not `simple`. */
-  | 'text-with-collation'
   /** `sparse: true` beside a filter, the condition of a variant included. */
   | 'sparse-with-filter'
   | 'ttl-with-wildcard'

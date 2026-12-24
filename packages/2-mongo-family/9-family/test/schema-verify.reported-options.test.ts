@@ -1,18 +1,14 @@
 import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
-import { MongoCollection, type MongoContract, MongoIndex } from '@internal/mongo-contract';
+import { MongoCollection, type MongoContract } from '@internal/mongo-contract';
 import {
   MongoSchemaCollection,
   MongoSchemaCollectionOptions,
-  MongoSchemaIndex,
   MongoSchemaIR,
 } from '@internal/mongo-schema-ir';
 import { describe, expect, it } from 'vitest';
 import { verifyMongoSchema } from '../src/core/schema-verify/verify-mongo-schema';
 
-function contractWith(
-  options: Record<string, unknown>,
-  indexes: readonly MongoIndex[] = [],
-): MongoContract {
+function contractWith(options: Record<string, unknown>): MongoContract {
   return {
     target: 'mongo',
     targetFamily: 'mongo',
@@ -23,7 +19,7 @@ function contractWith(
       namespaces: {
         [UNBOUND_NAMESPACE_ID]: {
           id: UNBOUND_NAMESPACE_ID,
-          entries: { collection: { posts: new MongoCollection({ indexes, options }) } },
+          entries: { collection: { posts: new MongoCollection({ indexes: [], options }) } },
         },
       },
     },
@@ -72,23 +68,5 @@ describe('verifyMongoSchema, options MongoDB reports otherwise than given', () =
 
   it('still reports a collation MongoDB does report', () => {
     expect(verifies({ collation: { locale: 'fr' } })).toBe(false);
-  });
-
-  it('takes an index with the simple collation, which MongoDB does not report, as one without', () => {
-    const keys = [{ field: 'title', direction: 'text' as const }];
-    const index = new MongoIndex({ name: 'title_text', keys, collation: { locale: 'simple' } });
-    const live = new MongoSchemaIndex({ name: 'title_text', keys, unique: false });
-    const schema = new MongoSchemaIR(
-      [new MongoSchemaCollection({ name: 'posts', indexes: [live] })],
-      { fromDatabase: true },
-    );
-    expect(
-      verifyMongoSchema({
-        contract: contractWith({}, [index]),
-        schema,
-        strict: true,
-        frameworkComponents: [],
-      }).ok,
-    ).toBe(true);
   });
 });
