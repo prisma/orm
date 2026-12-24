@@ -71,6 +71,105 @@ describe('decodeMongoRow', () => {
     expect(out).toEqual({ _id: 'abc123', name: 'Ada' });
   });
 
+  it('selects the variant shape by discriminator value and decodes its fields', async () => {
+    const registry = registryWithDefaults();
+    const base = {
+      type: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false },
+      title: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false },
+    } as const;
+    const shape: MongoResultShape = {
+      kind: 'document',
+      fields: base,
+      variants: {
+        discriminatorField: 'type',
+        byValue: {
+          bug: {
+            ...base,
+            ownerId: { kind: 'leaf', codecId: 'mongo/objectId@1', nullable: false },
+          },
+          feature: { ...base },
+        },
+      },
+    };
+    const owner = new ObjectId('65f0000000000000000000b1');
+    const out = await decodeMongoRow(
+      { type: 'bug', title: 'Crash', ownerId: owner, extra: 'kept' },
+      shape,
+      registry,
+      'tasks',
+    );
+    expect(out).toEqual({
+      type: 'bug',
+      title: 'Crash',
+      ownerId: owner.toHexString(),
+      extra: 'kept',
+    });
+  });
+
+  it('falls back to the base shape for an unknown discriminator value', async () => {
+    const registry = registryWithDefaults();
+    const base = {
+      type: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false },
+      title: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false },
+    } as const;
+    const shape: MongoResultShape = {
+      kind: 'document',
+      fields: base,
+      variants: {
+        discriminatorField: 'type',
+        byValue: {
+          bug: {
+            ...base,
+            ownerId: { kind: 'leaf', codecId: 'mongo/objectId@1', nullable: false },
+          },
+        },
+      },
+    };
+    const owner = new ObjectId('65f0000000000000000000b2');
+    const out = (await decodeMongoRow(
+      { type: 'task', title: 'Other', ownerId: owner },
+      shape,
+      registry,
+      'tasks',
+    )) as Record<string, unknown>;
+    expect(out).toEqual({ type: 'task', title: 'Other', ownerId: owner });
+    expect(out['ownerId']).toBe(owner);
+  });
+
+  it('selects the variant shape of a nested document field', async () => {
+    const registry = registryWithDefaults();
+    const base = {
+      type: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false },
+    } as const;
+    const shape: MongoResultShape = {
+      kind: 'document',
+      fields: {
+        related: {
+          kind: 'document',
+          nullable: false,
+          fields: base,
+          variants: {
+            discriminatorField: 'type',
+            byValue: {
+              bug: {
+                ...base,
+                ownerId: { kind: 'leaf', codecId: 'mongo/objectId@1', nullable: false },
+              },
+            },
+          },
+        },
+      },
+    };
+    const owner = new ObjectId('65f0000000000000000000b3');
+    const out = (await decodeMongoRow(
+      { related: { type: 'bug', ownerId: owner } },
+      shape,
+      registry,
+      'tasks',
+    )) as { related: Record<string, unknown> };
+    expect(out.related['ownerId']).toBe(owner.toHexString());
+  });
+
   it('short-circuits null and undefined without calling decode', async () => {
     const registry = registryWithDefaults();
     const decodeSpy = vi.fn((w: string) => w);

@@ -1,5 +1,5 @@
 import type { ContractModel, PlanMeta, StorageBase } from '@internal/contract/types';
-import type { MongoModelStorage } from '@internal/mongo-contract';
+import type { MongoContract, MongoModelStorage } from '@internal/mongo-contract';
 import type {
   MongoFieldShape,
   MongoPipelineStage,
@@ -31,12 +31,24 @@ function isToOne(include: MongoIncludeExpr): boolean {
 function includeShape(
   include: MongoIncludeExpr,
   storage: Pick<StorageBase, 'namespaces'>,
+  contract: MongoContract | undefined,
 ): MongoFieldShape {
-  const target = contractModelToMongoResultShape(include.targetModel, { storage });
-  const fields = target.kind === 'document' ? target.fields : {};
+  const target = contractModelToMongoResultShape(include.targetModel, {
+    storage,
+    ...ifDefined('contract', contract),
+  });
+  const documentShape: MongoFieldShape =
+    target.kind === 'document'
+      ? {
+          kind: 'document',
+          nullable: isToOne(include),
+          fields: target.fields,
+          ...ifDefined('variants', target.variants),
+        }
+      : { kind: 'document', nullable: isToOne(include), fields: {} };
   return isToOne(include)
-    ? { kind: 'document', nullable: true, fields }
-    : { kind: 'array', nullable: false, element: { kind: 'document', nullable: false, fields } };
+    ? documentShape
+    : { kind: 'array', nullable: false, element: { ...documentShape, nullable: false } };
 }
 
 function compileIncludes(includes: readonly MongoIncludeExpr[]): MongoPipelineStage[] {
@@ -60,12 +72,14 @@ function compileIncludes(includes: readonly MongoIncludeExpr[]): MongoPipelineSt
   return stages;
 }
 
+/** Compiles a collection state and its model into a Mongo aggregate plan. With `contract`, the result shape carries each variant shape of a polymorphic model and of a polymorphic included target, so decoding picks the variant by discriminator value. */
 export function compileMongoQuery(
   collection: string,
   state: Omit<MongoCollectionState, 'variantFilter' | 'whereAll'>,
   storageHash: string,
   model: ContractModel<MongoModelStorage>,
   storage: Pick<StorageBase, 'namespaces'>,
+  contract?: MongoContract,
 ): MongoQueryPlan<Record<string, unknown>> {
   const stages: MongoPipelineStage[] = [];
 
@@ -107,9 +121,10 @@ export function compileMongoQuery(
   const resultShape = contractModelToMongoResultShape(model, {
     ...ifDefined('selection', kept === undefined ? undefined : [...kept]),
     includes: Object.fromEntries(
-      state.includes.map((inc) => [inc.alias, includeShape(inc, storage)]),
+      state.includes.map((inc) => [inc.alias, includeShape(inc, storage, contract)]),
     ),
     storage,
+    ...ifDefined('contract', contract),
   });
 
   return { collection, command, meta, resultShape };

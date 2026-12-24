@@ -14,6 +14,7 @@ import {
 } from '@internal/mongo-contract';
 import type { MongoFieldShape, MongoResultShape } from '@internal/mongo-query-ast/execution';
 import { freezeMongoFieldShape, freezeMongoResultShape } from '@internal/mongo-query-ast/execution';
+import { ifDefined } from '@internal/utils/defined';
 
 const UNKNOWN: MongoFieldShape = Object.freeze({ kind: 'unknown' as const });
 
@@ -77,7 +78,50 @@ export function contractFieldToMongoFieldShape(
 }
 
 /**
- * The shape the runtime decodes a model's documents against, keyed by stored name. `selection` names stored names; `includes` is keyed by include alias.
+ * The shape of each variant of a polymorphic model, keyed by discriminator value, with the base fields and that variant's own fields. `undefined` for a model without variants or when the contract cannot resolve them.
+ */
+function variantShapeFields(
+  model: ContractModel<MongoModelStorage>,
+  baseFields: Readonly<Record<string, MongoFieldShape>>,
+  selection: readonly string[] | undefined,
+  storage: Pick<StorageBase, 'namespaces'> | undefined,
+  contract: MongoContract | undefined,
+):
+  | {
+      readonly discriminatorField: string;
+      readonly byValue: Readonly<Record<string, Readonly<Record<string, MongoFieldShape>>>>;
+    }
+  | undefined {
+  const discriminator = model.discriminator;
+  const refs = model.variants;
+  if (discriminator === undefined || refs === undefined || contract === undefined) return undefined;
+  const discriminatorField = ownStoredNamesOf(model)[discriminator.field];
+  if (discriminatorField === undefined) return undefined;
+  const models = mongoModelsOf(contract.domain, defaultMongoDomainNamespaceId);
+  const byValue: Record<string, Readonly<Record<string, MongoFieldShape>>> = {};
+  for (const [value, ref] of Object.entries(refs)) {
+    const variantModel = models[ref.model];
+    if (variantModel === undefined) continue;
+    const variantStoredNames = ownStoredNamesOf(variantModel);
+    const variantFieldsByStoredName = new Map(
+      Object.entries(variantStoredNames).map(([fieldName, storedName]) => [storedName, fieldName]),
+    );
+    const fields: Record<string, MongoFieldShape> = { ...baseFields };
+    const keys = selection ?? [...variantFieldsByStoredName.keys()];
+    for (const key of keys) {
+      const fieldName = variantFieldsByStoredName.get(key);
+      const field = fieldName === undefined ? undefined : variantModel.fields[fieldName];
+      if (field === undefined) continue;
+      fields[key] = contractFieldToMongoFieldShape(field, storage);
+    }
+    byValue[value] = fields;
+  }
+  if (Object.keys(byValue).length === 0) return undefined;
+  return { discriminatorField, byValue };
+}
+
+/**
+ * The shape the runtime decodes a model's documents against, keyed by stored name. `selection` names stored names; `includes` is keyed by include alias. With `contract`, a polymorphic model carries one shape per variant, selected by the discriminator value.
  */
 export function contractModelToMongoResultShape(
   model: ContractModel<MongoModelStorage>,
@@ -86,6 +130,8 @@ export function contractModelToMongoResultShape(
     /** The shape of each included relation, keyed by the include's alias: the key its documents have in the returned document. */
     readonly includes?: Readonly<Record<string, MongoFieldShape>>;
     readonly storage?: Pick<StorageBase, 'namespaces'>;
+    /** The contract, so a polymorphic model's variant fields become one shape per discriminator value. */
+    readonly contract?: MongoContract;
   },
 ): MongoResultShape {
   const fields: Record<string, MongoFieldShape> = { ...options?.includes };
@@ -110,7 +156,14 @@ export function contractModelToMongoResultShape(
     }
     fields[key] = contractFieldToMongoFieldShape(cf, options?.storage);
   }
-  return freezeMongoResultShape({ kind: 'document', fields });
+  const variants = variantShapeFields(
+    model,
+    fields,
+    options?.selection,
+    options?.storage,
+    options?.contract,
+  );
+  return freezeMongoResultShape({ kind: 'document', fields, ...ifDefined('variants', variants) });
 }
 
 /** The shape the runtime decodes a whole document of the contract's model `modelName` against, or `unknown` when the contract has no such model. */
@@ -120,6 +173,6 @@ export function modelDocumentResultShape(
 ): MongoResultShape {
   const model = mongoModelsOf(contract.domain, defaultMongoDomainNamespaceId)[modelName];
   return model
-    ? contractModelToMongoResultShape(model, { storage: contract.storage })
+    ? contractModelToMongoResultShape(model, { storage: contract.storage, contract })
     : freezeMongoResultShape({ kind: 'unknown' });
 }

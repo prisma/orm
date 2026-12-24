@@ -1,10 +1,12 @@
-import type { ContractValueObject } from '@internal/contract/types';
+import type { ContractModel, ContractValueObject } from '@internal/contract/types';
+import type { MongoContract, MongoModelStorage } from '@internal/mongo-contract';
 import { MongoFieldFilter, MongoProjectStage } from '@internal/mongo-query-ast/execution';
 import { describe, expect, it } from 'vitest';
 import { mongoQuery } from '../src/query';
 import {
   contractFieldToMongoFieldShape,
   contractModelToMongoResultShape,
+  modelDocumentResultShape,
 } from '../src/result-shape';
 import { contextOf } from './fixtures/test-context';
 import { testContract } from './fixtures/test-contract';
@@ -205,6 +207,118 @@ describe('contractModelToMongoResultShape', () => {
     const shape = contractModelToMongoResultShape(model, { selection: ['status', 'amount'] });
     if (shape.kind !== 'document') throw new Error('expected document');
     expect(Object.keys(shape.fields).sort()).toEqual(['amount', 'status']);
+  });
+
+  describe('a polymorphic model', () => {
+    const polymorphicContract = {
+      domain: {
+        namespaces: {
+          unbound: {
+            models: {
+              Task: {
+                fields: {
+                  type: {
+                    type: { kind: 'scalar', codecId: 'mongo/string@1' },
+                    nullable: false,
+                  },
+                  title: {
+                    type: { kind: 'scalar', codecId: 'mongo/string@1' },
+                    nullable: false,
+                  },
+                },
+                relations: {},
+                storage: {
+                  collection: 'tasks',
+                  fields: { type: { field: 'kind' }, title: { field: 'title' } },
+                },
+                discriminator: { field: 'type' },
+                variants: {
+                  bug: { model: 'Bug', namespace: 'unbound' },
+                  feature: { model: 'Feature', namespace: 'unbound' },
+                },
+              },
+              Bug: {
+                fields: {
+                  severity: {
+                    type: { kind: 'scalar', codecId: 'mongo/objectId@1' },
+                    nullable: false,
+                  },
+                },
+                relations: {},
+                storage: { fields: { severity: { field: 'sev' } } },
+                base: { model: 'Task', namespace: 'unbound' },
+              },
+              Feature: {
+                fields: {
+                  priority: {
+                    type: { kind: 'scalar', codecId: 'mongo/string@1' },
+                    nullable: false,
+                  },
+                },
+                relations: {},
+                storage: { fields: { priority: { field: 'priority' } } },
+                base: { model: 'Task', namespace: 'unbound' },
+              },
+            },
+          },
+        },
+      },
+      storage: { namespaces: {} },
+    } as unknown as MongoContract;
+
+    const baseFields = {
+      kind: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false },
+      title: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false },
+    };
+    const taskModel = polymorphicContract.domain.namespaces['unbound']!.models[
+      'Task'
+    ] as unknown as ContractModel<MongoModelStorage>;
+
+    it('carries one shape per variant, keyed by discriminator value, with the base and variant fields at their stored names', () => {
+      expect(modelDocumentResultShape(polymorphicContract, 'Task')).toEqual({
+        kind: 'document',
+        fields: baseFields,
+        variants: {
+          discriminatorField: 'kind',
+          byValue: {
+            bug: {
+              ...baseFields,
+              sev: { kind: 'leaf', codecId: 'mongo/objectId@1', nullable: false },
+            },
+            feature: {
+              ...baseFields,
+              priority: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false },
+            },
+          },
+        },
+      });
+    });
+
+    it('restricts the base and variant shapes to the selection', () => {
+      expect(
+        contractModelToMongoResultShape(taskModel, {
+          selection: ['title'],
+          contract: polymorphicContract,
+        }),
+      ).toEqual({
+        kind: 'document',
+        fields: { title: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false } },
+        variants: {
+          discriminatorField: 'kind',
+          byValue: {
+            bug: { title: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false } },
+            feature: { title: { kind: 'leaf', codecId: 'mongo/string@1', nullable: false } },
+          },
+        },
+      });
+    });
+
+    it('has no variant shapes without the contract that resolves them', () => {
+      expect(contractModelToMongoResultShape(taskModel)).toEqual({
+        kind: 'document',
+        fields: baseFields,
+      });
+    });
   });
 });
 

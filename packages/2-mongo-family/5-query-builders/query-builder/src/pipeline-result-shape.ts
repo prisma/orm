@@ -15,18 +15,82 @@ const identityStageKinds = new Set(['match', 'sort', 'limit', 'skip', 'sample', 
 
 const unknownShape: MongoFieldShape = { kind: 'unknown' as const };
 
-function fieldShapeAtPath(shape: MongoResultShape, path: string): MongoFieldShape {
-  if (shape.kind !== 'document' || path.includes('.')) {
+type DocumentResultShape = Extract<MongoResultShape, { kind: 'document' }>;
+type VariantShapes = NonNullable<DocumentResultShape['variants']>;
+
+function fieldShapeAtPath(
+  fields: Readonly<Record<string, MongoFieldShape>>,
+  path: string,
+): MongoFieldShape {
+  if (path.includes('.')) {
     return unknownShape;
   }
-  return shape.fields[path] ?? unknownShape;
+  return fields[path] ?? unknownShape;
 }
 
-function shapeForExpr(currentShape: MongoResultShape, expr: MongoAggExpr): MongoFieldShape {
+function shapeForExpr(
+  fields: Readonly<Record<string, MongoFieldShape>>,
+  expr: MongoAggExpr,
+): MongoFieldShape {
   if (expr instanceof MongoAggFieldRef) {
-    return fieldShapeAtPath(currentShape, expr.path);
+    return fieldShapeAtPath(fields, expr.path);
   }
   return unknownShape;
+}
+
+function fieldsAfterProject(
+  currentFields: Readonly<Record<string, MongoFieldShape>>,
+  stage: MongoProjectStage,
+): Record<string, MongoFieldShape> {
+  const fields: Record<string, MongoFieldShape> = {};
+  for (const [key, value] of Object.entries(stage.projection)) {
+    if (value === 0) {
+      continue;
+    }
+    if (value === 1) {
+      fields[key] = currentFields[key] ?? unknownShape;
+      continue;
+    }
+    fields[key] = shapeForExpr(currentFields, value);
+  }
+  if (!Object.hasOwn(stage.projection, '_id') && currentFields['_id']) {
+    fields['_id'] = currentFields['_id'];
+  }
+  return fields;
+}
+
+function fieldsAfterAddFields(
+  currentFields: Readonly<Record<string, MongoFieldShape>>,
+  stage: MongoAddFieldsStage,
+): Record<string, MongoFieldShape> {
+  const fields: Record<string, MongoFieldShape> = { ...currentFields };
+  for (const [key, expr] of Object.entries(stage.fields)) {
+    fields[key] = shapeForExpr(currentFields, expr);
+  }
+  return fields;
+}
+
+function transformResultShape(
+  currentShape: DocumentResultShape,
+  transform: (fields: Readonly<Record<string, MongoFieldShape>>) => Record<string, MongoFieldShape>,
+): MongoResultShape {
+  const variants: VariantShapes | undefined =
+    currentShape.variants === undefined
+      ? undefined
+      : {
+          discriminatorField: currentShape.variants.discriminatorField,
+          byValue: Object.fromEntries(
+            Object.entries(currentShape.variants.byValue).map(([value, fields]) => [
+              value,
+              transform(fields),
+            ]),
+          ),
+        };
+  return freezeMongoResultShape({
+    kind: 'document' as const,
+    fields: transform(currentShape.fields),
+    ...(variants === undefined ? {} : { variants }),
+  });
 }
 
 function resultShapeAfterProject(
@@ -36,21 +100,7 @@ function resultShapeAfterProject(
   if (currentShape.kind !== 'document') {
     return { kind: 'unknown' as const };
   }
-  const fields: Record<string, MongoFieldShape> = {};
-  for (const [key, value] of Object.entries(stage.projection)) {
-    if (value === 0) {
-      continue;
-    }
-    if (value === 1) {
-      fields[key] = currentShape.fields[key] ?? unknownShape;
-      continue;
-    }
-    fields[key] = shapeForExpr(currentShape, value);
-  }
-  if (!Object.hasOwn(stage.projection, '_id') && currentShape.fields['_id']) {
-    fields['_id'] = currentShape.fields['_id'];
-  }
-  return freezeMongoResultShape({ kind: 'document' as const, fields });
+  return transformResultShape(currentShape, (fields) => fieldsAfterProject(fields, stage));
 }
 
 function resultShapeAfterAddFields(
@@ -60,11 +110,7 @@ function resultShapeAfterAddFields(
   if (currentShape.kind !== 'document') {
     return { kind: 'unknown' as const };
   }
-  const fields: Record<string, MongoFieldShape> = { ...currentShape.fields };
-  for (const [key, expr] of Object.entries(stage.fields)) {
-    fields[key] = shapeForExpr(currentShape, expr);
-  }
-  return freezeMongoResultShape({ kind: 'document' as const, fields });
+  return transformResultShape(currentShape, (fields) => fieldsAfterAddFields(fields, stage));
 }
 
 export function computePipelineResultShape(

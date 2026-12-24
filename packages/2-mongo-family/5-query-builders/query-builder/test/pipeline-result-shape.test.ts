@@ -4,6 +4,7 @@ import {
   MongoAggOperator,
   MongoGroupStage,
   MongoProjectStage,
+  type MongoResultShape,
   MongoUnwindStage,
   MongoVectorSearchStage,
 } from '@internal/mongo-query-ast/execution';
@@ -136,5 +137,53 @@ describe('computePipelineResultShape', () => {
     const shape = computePipelineResultShape([stage], orderShape);
 
     expect(shape).toEqual({ kind: 'unknown' });
+  });
+
+  it('transforms the shape of each variant with project and addFields stages', () => {
+    const type = { kind: 'leaf', codecId: 'mongo/string@1', nullable: false } as const;
+    const polymorphicShape: MongoResultShape = {
+      kind: 'document',
+      fields: { type, title: type },
+      variants: {
+        discriminatorField: 'type',
+        byValue: {
+          bug: {
+            type,
+            title: type,
+            ownerId: { kind: 'leaf', codecId: 'mongo/objectId@1', nullable: false },
+          },
+          feature: { type, title: type },
+        },
+      },
+    };
+
+    const projected = computePipelineResultShape(
+      [new MongoProjectStage({ title: 1 })],
+      polymorphicShape,
+    );
+    expect(projected).toEqual({
+      kind: 'document',
+      fields: { title: type },
+      variants: {
+        discriminatorField: 'type',
+        byValue: {
+          bug: { title: type },
+          feature: { title: type },
+        },
+      },
+    });
+
+    const added = computePipelineResultShape(
+      [new MongoAddFieldsStage({ typeCopy: MongoAggFieldRef.of('type') })],
+      polymorphicShape,
+    );
+    if (added.kind !== 'document') throw new Error('expected document');
+    expect(added.fields['typeCopy']).toEqual(type);
+    expect(added.variants?.byValue['bug']?.['typeCopy']).toEqual(type);
+    expect(added.variants?.byValue['bug']?.['ownerId']).toEqual({
+      kind: 'leaf',
+      codecId: 'mongo/objectId@1',
+      nullable: false,
+    });
   });
 });

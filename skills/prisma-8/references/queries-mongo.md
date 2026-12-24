@@ -123,6 +123,8 @@ const articles = await db.orm.posts.variant('article').all();
 const tutorials = await db.orm.posts.variant('tutorial').where({ authorId }).all();
 ```
 
+Reading the base collection without `.variant()` returns documents of every variant. The runtime decodes each document's variant-only fields with the codecs of the variant its discriminator value names, and uses the base shape for an unknown value; the row type stays the base model's.
+
 **Sorting and pagination.** `.orderBy({ field: 1 | -1 })` (Mongo sort directions). `.limit(n)` maps to `$limit`; `.offset(n)` maps to `$skip`.
 
 **`.first()` vs `.all()`.** `.first()` issues a limit-1 read; `.all()` returns every matching document. There is no `.first({ pk })` shorthand on Mongo — filter on the id field explicitly: `.where({ id }).first()`.
