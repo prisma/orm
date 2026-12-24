@@ -88,7 +88,8 @@ A re-emit reads and runs the contract file and the project files it imports agai
 These edits still need a restart of the dev server, although the plugin logs "Emitted contract" after them:
 
 - An edit to an installed package, or to the built JavaScript of a workspace package.
-- An edit to a CommonJS file (`.cts`, `.cjs`), or to a file that the contract reaches only through one.
+- An edit to a CommonJS file (`.cts`, `.cjs`).
+- An edit to a file, also a TypeScript one, that the contract reaches only through one of these.
 - When Vite itself runs on Bun, an edit to any file that the contract imports.
 
 If the contract emits when the dev server starts but fails after a save, look for a project file that both the contract and a CommonJS file or a package import: after the first emit, each of them has its own copy. Turn the CommonJS file into an ES module, or import the shared file in only one of the two places. A restart helps only until the next save.
