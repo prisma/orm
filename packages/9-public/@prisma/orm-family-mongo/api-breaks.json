@@ -1,5 +1,77 @@
 [
   {
+    "path": "./contract-ts",
+    "export": "MergedIndexes",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It is the result of `mergeRedundantIndexes`, which `prepareIndexes` replaces; that returns `PreparedIndexes`. See upgrade-instructions/pending/mongo-relation-indexes."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "mergeRedundantIndexes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "A source of a Prisma 8 MongoDB schema calls `prepareIndexes` before the builder instead, which names indexes, adds the index a relation needs and merges redundant ones, so that every source gives the same contract; a source that called the steps one by one would leave out the relation indexes without an error. See upgrade-instructions/pending/mongo-relation-indexes."
+  },
+  {
+    "path": "./contract-ts",
+    "export": "nameIndexes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "A source of a Prisma 8 MongoDB schema calls `prepareIndexes` before the builder instead, which names indexes, adds the index a relation needs and merges redundant ones, so that every source gives the same contract; a source that called the steps one by one would leave out the relation indexes without an error. See upgrade-instructions/pending/mongo-relation-indexes."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "MergedIndexes",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It is the result of `mergeRedundantIndexes`, which `prepareIndexes` replaces; that returns `PreparedIndexes`. See upgrade-instructions/pending/mongo-relation-indexes."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "mergeRedundantIndexes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "A source of a Prisma 8 MongoDB schema calls `prepareIndexes` before the builder instead, which names indexes, adds the index a relation needs and merges redundant ones, so that every source gives the same contract; a source that called the steps one by one would leave out the relation indexes without an error. See upgrade-instructions/pending/mongo-relation-indexes."
+  },
+  {
+    "path": "./contract-ts/contract-builder",
+    "export": "nameIndexes",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "A source of a Prisma 8 MongoDB schema calls `prepareIndexes` before the builder instead, which names indexes, adds the index a relation needs and merges redundant ones, so that every source gives the same contract; a source that called the steps one by one would leave out the relation indexes without an error. See upgrade-instructions/pending/mongo-relation-indexes."
+  },
+  {
+    "path": "./family",
+    "export": "isSimpleCollation",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It moved to `@prisma/orm-family-mongo/contract`, beside the comparison of two written collations, so that one place says when two collations are the same. See upgrade-instructions/pending/mongo-relation-indexes."
+  },
+  {
+    "path": "./family/schema-verify",
+    "export": "isSimpleCollation",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "e3b0c44298fc1c14",
+    "reason": "It moved to `@prisma/orm-family-mongo/contract`, beside the comparison of two written collations, so that one place says when two collations are the same. See upgrade-instructions/pending/mongo-relation-indexes."
+  },
+  {
     "path": "./orm",
     "export": "compileMongoQuery",
     "test": "value",
