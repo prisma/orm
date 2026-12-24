@@ -409,7 +409,7 @@ describe('Journeys (MongoDB): BSON values in a migration', {
   });
 
   it.each([
-    ['undefined', 'undefined', 'holds undefined', 'give the key the value you mean'],
+    ['undefined', 'undefined', 'holds undefined', 'write the value that is missing'],
     ['a flag MongoDB has no option for', '/a/g', 'the flag "g"', 'without it'],
     ['Extended JSON', "{ $oid: '64b000000000000000000001' }", 'the key "$oid"', 'new ObjectId('],
   ])('refuses %s and writes no ops.json', async (_name, source, found, fix) => {

@@ -195,25 +195,15 @@ function invalidEntry(
   return structuredError('MIGRATION.INVALID_OPERATION_ENTRY', message, { fix, meta });
 }
 
-/** Whether what is at `path` of the document at `place` selects documents, so that leaving it out selects more of them. */
-function selectsDocuments(place: string, path: string): boolean {
-  return (
-    /(?:^|\.)(?:filter|partialFilterExpression)(?:\.|$)/.test(place) ||
-    /(?:^|\.)\$match(?:\.|$)/.test(path)
-  );
-}
-
 function fixOf(place: string, refusal: ExtendedJsonRefusal): string {
   if (refusal.kind === 'fieldName') {
     return 'In the contract, give the field another stored name (@map in a Prisma schema), emit the contract, and run the command again. If you wrote the validator in migration.ts, change the name there.';
   }
-  const missing = refusal.kind === 'undefined' && selectsDocuments(place, refusal.path);
-  const isWholeFilter = refusal.path === '' && !place.endsWith('.value');
-  const instead = !missing
-    ? refusal.fix
-    : isWholeFilter
-      ? 'pass the filter you mean, or {} if you mean every document'
-      : 'give the key the value you mean, since a filter without the key would select more documents';
+  const isWholeFilter =
+    refusal.kind === 'undefined' && refusal.path === '' && /(?:^|\.)filter$/.test(place);
+  const instead = isWholeFilter
+    ? `${refusal.fix}. If you mean every document, leave the filter of a factory out where it is optional, or pass {}`
+    : refusal.fix;
   return `In migration.ts, ${instead}. Then run the file again.`;
 }
 

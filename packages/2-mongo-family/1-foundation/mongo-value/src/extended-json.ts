@@ -273,7 +273,12 @@ function write(value: unknown, path: string, writing: Writing): unknown {
     case 'object':
       break;
     case 'undefined':
-      return refuse(path, 'undefined', 'leave the key out, or write null', 'undefined');
+      return refuse(
+        path,
+        'undefined',
+        'write the value that is missing, since without it the operation would mean something else',
+        'undefined',
+      );
     default:
       return refuse(path, `a ${typeof value}`, 'write a BSON value instead');
   }

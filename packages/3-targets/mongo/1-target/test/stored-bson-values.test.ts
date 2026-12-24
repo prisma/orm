@@ -171,9 +171,7 @@ describe('the documents an operation factory is given', () => {
             ? /^At precheck\[0\]\.source\.command\.pipeline\.0\.\$match\.a\._id, operation "data_transform\.t" holds undefined\.$/
             : new RegExp(`^At .*\\ba\\._id, ${factory} of collection events holds undefined\\.$`),
         ),
-        fix: ['createCollection', 'collMod', 'setValidation'].includes(factory)
-          ? 'In migration.ts, leave the key out, or write null. Then run the file again.'
-          : 'In migration.ts, give the key the value you mean, since a filter without the key would select more documents. Then run the file again.',
+        fix: 'In migration.ts, write the value that is missing, since without it the operation would mean something else. Then run the file again.',
       }),
     );
   });
@@ -221,7 +219,7 @@ describe('the documents an operation factory is given', () => {
     }
     expect(() => build(undefined as never)).toThrow(
       expect.objectContaining({
-        fix: expect.stringContaining('pass the filter you mean, or {} if you mean every document'),
+        fix: expect.stringContaining('If you mean every document, leave the filter'),
       }),
     );
   });
@@ -234,16 +232,6 @@ describe('the documents an operation factory is given', () => {
         fix: 'In the contract, give the field another stored name (@map in a Prisma schema), emit the contract, and run the command again. If you wrote the validator in migration.ts, change the name there.',
       }),
     );
-  });
-
-  it('says to give a check the value it compares with, when that is undefined', () => {
-    const check = {
-      source: () => rawAggregate(collection, []),
-      filter: MongoFieldFilter.of('_id', '$eq', undefined as never),
-    };
-    expect(() =>
-      dataTransform('t', { check, run: () => rawUpdateMany(collection, {}, {}) }),
-    ).toThrow(expect.objectContaining({ fix: expect.stringContaining('give the key the value') }));
   });
 
   it.each(operations)('%s refuses Extended JSON written by hand', (_factory, build) => {
