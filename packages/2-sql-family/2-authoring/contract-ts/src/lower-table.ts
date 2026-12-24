@@ -44,10 +44,9 @@ function columnsProducingCheckPrefix(
 export interface TableLoweringContext extends ColumnLoweringContext {
   readonly defaultControlPolicy: ControlPolicy | undefined;
   readonly indexTypeRegistry: IndexTypeRegistry;
-  /** Receives the warnings check and foreign key lowering raise. */
+  /** Receives the warnings index, check and foreign key lowering raise. */
   readonly warnings: AuthoringWarning[];
-  /** Receives the warnings index lowering raises. */
-  readonly indexWarnings: AuthoringWarning[];
+  readonly exactIndexNamesOnly: boolean;
 }
 
 /**
@@ -76,6 +75,7 @@ export function lowerTable(
     columns: u.columns,
     ...ifDefined('name', u.name),
   }));
+  const indexWarnings: AuthoringWarning[] = [];
   const declaredIndexes = table.indexes.map(
     (index) =>
       ({
@@ -83,10 +83,15 @@ export function lowerTable(
         index: lowerAuthoredIndex(
           tableName,
           authoredIndexInput(index),
-          context.indexWarnings,
+          indexWarnings,
           context.indexTypeRegistry,
         ),
       }) as const,
+  );
+  context.warnings.push(
+    ...indexWarnings.filter(
+      ({ code }) => !(context.exactIndexNamesOnly && code === 'PN_EXACT_NAME_BODY_COMPARISON'),
+    ),
   );
   checks.push(...lowerAuthoredChecks(tableName, Object.keys(columns), table.checks, context));
   const primaryKey = table.id
