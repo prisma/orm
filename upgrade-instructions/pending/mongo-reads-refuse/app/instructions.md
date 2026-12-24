@@ -69,6 +69,8 @@ For each finding:
    )
    ```
 
+   It puts the whole old document back, so changes made to it since the repair are lost, and a document deleted since then returns.
+
    A user without rights on a second database can copy into a collection of the same one, such as `users_before_repair`. `prisma db update` then plans to drop it, so do not accept `--delete` while it exists.
 4. Write by `_id`, all the broken fields of a document in one update, and run the script again. For a field inside an embedded document, set only its path: `updateAndCount((u) => [u('home.city').set('Rome')])`, or `{ $set: { 'home.city': 'Rome' } }`. `updateAndCount({ home: { city: 'Rome' } })` replaces the whole embedded document, with keys the contract does not name. The script and the errors name fields as they are stored; `select` and the ORM's writes take the name in the contract, so `full_name` in an error is `name` for `name String @map("full_name")`. It reports the first problem in each field, so another can follow. Once the user has confirmed the repair, drop the copy, because it can hold personal data.
 
