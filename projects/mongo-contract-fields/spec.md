@@ -131,7 +131,9 @@ The commands print no new line. A family can hand the CLI only the path of a fin
 
 **On a managed collection** the planner asks before losing data and rewrites documents, as today. One thing is new: storage now holds a field's codec, not only its BSON type. Changing `BigInt` to `BigInt(as: number)` stores the same values, and now gives a new hash and a migration with no operations. SQL and value objects already behave this way (ADR 309).
 
-**On a collection it does not manage,** the planner works out the same change, leaves it out, and warns with `MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY`. This covers a renamed, removed or retyped field and a new required one. The warning says which field, that existing documents will read as missing it (or no longer fit its type), that Prisma does not rewrite documents of this collection, and the two ways out: rewrite them yourself, or keep the old stored name or type. The generated `migration.ts` carries the same text as a comment, so a reviewer sees it as well as the person who planned. There is no warning when no document needs a change: a new optional field, or another codec for the same BSON type.
+**A field is retyped when its data type changes,** not only when its BSON type does. `BigInt` and `BigInt(as: number)` are two codecs of one data type, so every stored value stays valid. `DateTime` and `Date` are two data types that share the BSON date, and `Date` refuses to read a value that is not at midnight. A plan that changed nothing would leave documents that fail on read. So the planner compares the data types of the two codecs: a changed one goes through the same questions, casts and `--convert` as a changed BSON type, on managed collections, inside embedded documents and value objects, and in the warning for collections Prisma does not manage. The document check cannot find such values, because the validator names BSON types only, and no message may say that it will.
+
+**On a collection it does not manage,** the planner works out the same change, leaves it out, and warns with `MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY`. This covers a renamed, removed or retyped field and a new required one. The warning says which field, that existing documents will read as missing it (or no longer fit its type), that Prisma does not rewrite documents of this collection, and the two ways out: rewrite them yourself, or keep the old stored name or type. The generated `migration.ts` carries the same text as a comment, so a reviewer sees it as well as the person who planned. There is no warning when no document needs a change: a new optional field, or another codec of the same data type.
 
 The migration has no operations. `migration plan` reports that as it does for value objects on SQLite, and `db migrate` applies it by moving the signature. ADR 309 accepts such migrations because a change the system cannot see is worse.
 
@@ -241,7 +243,7 @@ Going back means restoring the project's files and signing each database with th
 
 ## Requirements and acceptance criteria
 
-1. On a `tolerated` collection, adding `@map("t")` to a field changes the storage hash; `migration plan` writes a migration with no operations, and warns, in the output and in `migration.ts`, that existing documents will read as missing the field; `db migrate` applies it; `db verify` then passes. `db update` gives the same warning. The same for a type change. A codec change that keeps the BSON type gives no warning.
+1. On a `tolerated` collection, adding `@map("t")` to a field changes the storage hash; `migration plan` writes a migration with no operations, and warns, in the output and in `migration.ts`, that existing documents will read as missing the field; `db migrate` applies it; `db verify` then passes. `db update` gives the same warning. The same for a type change. Another codec of the same data type gives no warning.
 2. With a Prisma 6 schema: sign, replace `title` with `headline`, emit, sign, move to Prisma 8. The plan mentions neither `title` nor a rename. Where documents still hold `title`, `db migrate` stops before the validator, names `title` and gives the query; after the guide's step to remove it, the migration applies.
 3. Renaming a model that keeps its collection name, renaming an embedded model whose field keeps its stored name, and swapping two variants or two models in the schema each leave the storage hash unchanged.
 4. PSL and TypeScript give byte-identical contracts for what both can write.
@@ -254,6 +256,7 @@ Going back means restoring the project's files and signing each database with th
 11. A time-series collection is created from a contract.
 12. A contract whose validator would pass MongoDB's document limit is refused at emit, naming the collection.
 13. A model that embeds itself, two models that embed each other, a relation that embeds a model with its own collection, and a variant that embeds a model under a name its base uses are each refused at emit, with the way out. An 8.0.1 file that holds one still loads.
+14. `DateTime` to `Date` on a managed collection: the plan does not pass it off as a change without operations, `--convert` is accepted, and no message says the document check will catch values that do not fit. The same field in an embedded document and in a value object. On a `tolerated` collection the plan warns.
 
 ## Failure states
 

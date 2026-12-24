@@ -20,17 +20,18 @@ Will approves each pull request. It stays a draft until the coordinator has judg
 | A2 | Two validators are compared by shape, not by position | TML-4155 | | Not started |
 | A3 | Moving from Prisma 6 fills missing lists and announces the first validator | TML-4392 | | Not started |
 | A4 | A validator too large for MongoDB is refused at emit | TML-3597 | | Not started |
+| A5 | A field whose data type changes is a retyped field | to create | | Not started |
 | B1 | `storage` lists each collection's documents | TML-2961 | A1 | Not started |
 | B2 | Contracts that mean the same have one validator | TML-4003 | B1, A2 | Not started |
-| B3 | A field change on a collection Prisma does not manage is planned and announced | TML-3641 | B1, A2 | Not started |
+| B3 | A field change on a collection Prisma does not manage is planned and announced | TML-3641 | B1, A2, A5 | Not started |
 | B4 | `@ignore` fields are recorded | TML-4393 | B1, B3 | Not started |
 | B5 | The upgrade, proved on 8.0.1-ea.0 | TML-4394 | all | Not started |
 
-One implementer works at a time, because the machine is shared. Order: 0, A1, B1, A2, A3, B2, B3, B4, A4, B5. B1 comes early because it carries the most risk and other projects wait for the format.
+One implementer works at a time, because the machine is shared. Order: 0, A1, B1, A2, A3, A5, B2, B3, B4, A4, B5. B1 comes early because it carries the most risk and other projects wait for the format.
 
 ### 0. Reproductions and the riskiest assumption
 
-No code changes. First, criterion 9: install the published 8.0.1-ea.0, give it a `contract.json` and a snapshot with `documents`, and record what each command and the client say. Then run on `main` and record in the project's notes: the two cases of the spec's Problem; an `@ignore` field stopping the migration (criterion 6); the self-embedding model; a pairing that plans a wrong cast; `db update` with an `@@ignore` collection. Then the assumption the design rests on: change only something under an `external` policy, which moves the hash and plans nothing, and take that through `migration plan`, `db migrate`, `db verify`, `migration status` and `db update`. If a command fails, its fix becomes part of B1, or the design goes back for review.
+No code changes. First, criterion 9: install the published 8.0.1-ea.0, give it a `contract.json` and a snapshot with `documents`, and record what each command and the client say. Then run on `main` and record in the project's notes: the two cases of the spec's Problem; an `@ignore` field stopping the migration (criterion 6); the self-embedding model; a pairing that plans a wrong cast; `DateTime` to `Date` on a model field and inside an embedded document, with and without `--convert`; `db update` with an `@@ignore` collection. Then the assumption the design rests on: change only something under an `external` policy, which moves the hash and plans nothing, and take that through `migration plan`, `db migrate`, `db verify`, `migration status` and `db update`. If a command fails, its fix becomes part of B1, or the design goes back for review.
 
 ### A1. An embedded model belongs to the model that embeds it
 
@@ -58,6 +59,13 @@ No code changes. First, criterion 9: install the published 8.0.1-ea.0, give it a
 - **Outcome:** `contract emit` names the collection and the cause instead of leaving it to the server.
 - **Criteria:** 12.
 - **Notes:** measure the real limit on a server first: which command fails, at what size, and with which error.
+
+### A5. A field whose data type changes is a retyped field
+
+- **Outcome:** the planner compares data types, so `DateTime` to `Date` is asked about and can be converted.
+- **Criteria:** 14, except the `tolerated` case, which is B3's.
+- **Where:** `mongo-type-changes.ts`, `mongo-data-transforms.ts`, `mongo-stored-key-planning.ts`, `mongo-documents-not-rewritten.ts`.
+- **Notes:** slice 0 first runs what was only read: the plan is empty, `--convert` is refused, and an embedded field gets a warning that applying will fail. If the work is larger than one slice, tell the coordinator.
 
 ### B1. `storage` lists each collection's documents
 
@@ -104,3 +112,4 @@ Move what lasts to `docs/`, close the tickets, delete `projects/mongo-contract-f
 ## Revisions
 
 - 2026-12-24: the format check against the published release moved to the front of slice 0, because the rest rests on it.
+- 2026-12-24: slice A5 added. Two data types can share a BSON type and still refuse each other's values; the ORM wrong-data project found it.
