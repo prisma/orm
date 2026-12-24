@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { execSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { text } from 'node:stream/consumers';
@@ -17,7 +17,7 @@ execSync('git fetch origin +main:refs/remotes/origin/main', {
   cwd,
 });
 
-execSync(`git worktree add -b "worktree/${name}" "${dir}" origin/main`, {
+execFileSync('git', ['worktree', 'add', '-b', `worktree/${name}`, dir, 'origin/main'], {
   stdio: 'ignore',
   cwd,
 });
