@@ -260,6 +260,11 @@ describe('a plan after @ignore was added', () => {
           { Post: ['title String', 'views Int @ignore'], Note: ['title String'] },
         ],
         [
+          'one of two models that both mapped the field ignores it, and the other drops it',
+          { Post: ['title String', 'views Int'], Draft: ['title String', 'views Int'] },
+          { Post: ['title String'], Draft: ['title String', 'views Int @ignore'] },
+        ],
+        [
           'the entry with exactly the mapped fields holds an ignored field of the other model',
           { Post: ['title String', 'views Int'], Note: ['title String'] },
           { Post: ['title String', 'views Int @ignore'], Note: ['title String @ignore'] },
