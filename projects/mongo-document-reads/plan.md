@@ -5,7 +5,7 @@ Spec: [spec.md](spec.md). Coordinator of this project: luthien-77. Pull requests
 | # | Slice | Outcome | Depends on | State |
 | --- | --- | --- | --- | --- |
 | 1 | Fields | A field reads as a value of its type or the read fails. A list Prisma 6 left out reads as `[]`. The decision record is in | — | Not started |
-| 2 | Relations | Embedded models are decoded and may be absent; a missing related document fails or reads `null`, as the schema says; a value object that contains itself decodes at every depth | 1; the coordinator's answer on ADR 250 and the emitter | Not started |
+| 2 | Relations | Embedded models are decoded and may be absent; a missing related document fails or reads `null`, as the schema says; a value object that contains itself decodes at every depth | 1; Will's answer on the emitter line, for embedded models only | Not started |
 | 3 | Literal defaults | A literal default Prisma 6 left out is filled on read | 1; the shape from the Prisma 6 reader project | Not started |
 
 ## 1. Fields

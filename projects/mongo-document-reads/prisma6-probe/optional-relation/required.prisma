@@ -1,0 +1,17 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "./required"
+}
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+model Author {
+  id    Int    @id @map("_id")
+  posts Post[]
+}
+model Post {
+  id       Int     @id @map("_id")
+  authorId Int
+  author   Author @relation(fields: [authorId], references: [id])
+}

@@ -82,7 +82,7 @@ An embedded model is decoded like an included document. The ORM creates document
 
 `rel.hasOne` over a reference is already always nullable for this reason: "nothing in the database guarantees the related row exists" (ADR 250). The contract format does not change. A required embedded model can be added later.
 
-This changes the type in the ORM and in `contract.d.ts`, which ADR 250 keeps equal. The second is written by the framework's emitter (`packages/1-framework/3-tooling/emitter/src/model-types-emission.ts`, one line that writes the type of a single embedded relation). It adds no concept, and the coordinator decides whether it may be done.
+This changes the type in the ORM and in `contract.d.ts`, which ADR 250 keeps equal. The second is written by the framework's emitter (`packages/1-framework/3-tooling/emitter/src/model-types-emission.ts`, one line that writes the type of a single embedded relation). It adds no concept. No committed SQL contract has an embedded relation (635 scanned), so no SQL output changes; `pnpm fixtures:check` proves it before the pull request. A contract that is not emitted needs nothing more, because the ORM's row type is the same generic for both. A change in the framework is not ours to decide, so it waits for an answer. Decision 9 of ADR 250 says an embedded relation is typed "as the embedded model's member" and is amended.
 
 A value object that contains itself is decoded only one level deep today; below that, raw values and `undefined` come through. It is decoded at every depth.
 
@@ -92,7 +92,13 @@ A value object that contains itself is decoded only one level deep today; below 
 
 Prisma 8 never carries out `onDelete` on MongoDB, so this will happen, and a team needs a way to say "the author may be gone" without making `authorId` optional, which would be untrue. **`author User?` over a required `authorId` becomes valid on MongoDB.** The include is then typed `User | null` and reads `null`.
 
-Today that schema is refused in every family, because on SQL a required foreign key guarantees the row. On MongoDB nothing does. Prisma 6 accepts it on MongoDB ([validated](prisma6-probe/output.txt)), so the reader refuses a valid schema for a reason that does not hold there. The rule changes for MongoDB only: in its builder, its PSL and Prisma 6 readers, and `validateMongoStorage`. The other half of the rule stays: a required relation over an optional key is refused. This amends decision 9 of ADR 250, so the coordinator decides it.
+Today that schema is refused in every family, because on SQL a required foreign key guarantees the row. On MongoDB nothing does. Prisma 6 accepts it on MongoDB ([validated](prisma6-probe/output.txt)), so the reader refuses a valid schema for a reason that does not hold there. The rule changes for MongoDB only: in its builder, its PSL and Prisma 6 readers, and `validateMongoStorage`. The other half of the rule stays: a required relation over an optional key is refused. The MongoDB GA coordinator and product manager agreed to this on 2026-12-24. It amends decision 9 of ADR 250, whose reason for making the other side nullable, "nothing in the database guarantees the related row exists", holds for both sides on MongoDB. Mongoose also returns `null` here and keeps the parent.
+
+- The error of a failing include names this fix, `author User?`, beside the document and the relation.
+- SQL keeps the refusal. The framework's `resolveToOneRelationNullable` stays as it is; MongoDB's builder accepts its `declared-optional` result.
+- PSL, TypeScript's `belongsTo(..., { optional })`, the Prisma 6 reader and `validateMongoStorage` agree.
+- The reader's warning about referential actions names the fix for required relations. The Prisma 6 reader project owns that text.
+- The upgrade guide says what the `?` does to the running Prisma 6 application ([run](prisma6-probe/optional-relation/output.txt)).
 
 *Considered:* typing every MongoDB include as `T | null`. It is honest and never fails, but every use of every relation needs a check, also where the application never deletes, and the schema's `?` would mean nothing.
 
