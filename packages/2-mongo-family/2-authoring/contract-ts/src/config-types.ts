@@ -12,6 +12,20 @@ export interface TypeScriptContractSpecifierOptions {
   readonly defaultControlPolicy?: ControlPolicy;
 }
 
+/**
+ * `defineContract` decides a contract's validators and relation indexes by its control policy, and the built contract does not say which of them it derived. A default applied afterwards would leave them as they are, so one that changes the policy is refused.
+ */
+function withDefaultControlPolicy(contract: Contract, policy: ControlPolicy | undefined): Contract {
+  if (policy !== undefined && policy !== 'managed' && contract.defaultControlPolicy === undefined) {
+    throw contractError(
+      'CONTRACT.ARGUMENT_INVALID',
+      `The config sets defaultControlPolicy: '${policy}' for a MongoDB TypeScript contract that has no default of its own. The contract's validators and relation indexes are already decided when the config reads it, so the policy would come too late. Write defaultControlPolicy: '${policy}' in defineContract, and remove it from the config.`,
+      { meta: { defaultControlPolicy: policy, reason: 'default-control-policy-after-build' } },
+    );
+  }
+  return applySpecifierDefaultControlPolicy(contract, policy);
+}
+
 // This helper stays family-agnostic and intentionally accepts the base Contract shape even when
 // re-exported from a Mongo-specific package.
 export function typescriptContract(
@@ -22,8 +36,7 @@ export function typescriptContract(
   return {
     source: {
       format: 'typescript',
-      load: async () =>
-        ok(applySpecifierDefaultControlPolicy(contract, options?.defaultControlPolicy)),
+      load: async () => ok(withDefaultControlPolicy(contract, options?.defaultControlPolicy)),
     },
     ...ifDefined('output', output),
   };
@@ -57,7 +70,7 @@ export function typescriptContractFromPath(
             { meta: { path: absolutePath } },
           );
         }
-        return ok(applySpecifierDefaultControlPolicy(contract, options?.defaultControlPolicy));
+        return ok(withDefaultControlPolicy(contract, options?.defaultControlPolicy));
       },
     },
     ...ifDefined('output', output),

@@ -123,14 +123,14 @@ describe('defaultControlPolicy specifier precedence', () => {
     expect(result.value.defaultControlPolicy).toBe('managed');
   });
 
-  it('typescriptContract applies the specifier default when the contract omits one', async () => {
+  it('typescriptContract applies managed when the contract omits a default', async () => {
     const contract = minimalMongoContract();
-    const config = typescriptContract(contract, undefined, { defaultControlPolicy: 'external' });
+    const config = typescriptContract(contract, undefined, { defaultControlPolicy: 'managed' });
     const result = await config.source.load(emptyContext);
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.value.defaultControlPolicy).toBe('external');
+    expect(result.value.defaultControlPolicy).toBe('managed');
   });
 
   it('typescriptContract leaves defaultControlPolicy unset when the specifier omits it', async () => {
@@ -175,7 +175,7 @@ describe('defaultControlPolicy specifier precedence', () => {
   );
 
   it(
-    'typescriptContractFromPath applies the specifier default when the module omits one',
+    'typescriptContractFromPath refuses every policy but managed when the module omits a default',
     async () => {
       const tempDir = await mkdtemp(join(tmpdir(), 'mongo-contract-ts-policy-'));
       const contractPath = join(tempDir, 'contract.ts');
@@ -187,17 +187,21 @@ describe('defaultControlPolicy specifier precedence', () => {
           'utf-8',
         );
 
-        const config = typescriptContractFromPath('./contract.ts', undefined, {
-          defaultControlPolicy: 'tolerated',
-        });
-        const result = await config.source.load({
-          ...emptyContext,
-          resolvedInputs: [contractPath],
-        });
+        const load = (defaultControlPolicy: ControlPolicy) =>
+          typescriptContractFromPath('./contract.ts', undefined, {
+            defaultControlPolicy,
+          }).source.load({ ...emptyContext, resolvedInputs: [contractPath] });
 
-        expect(result.ok).toBe(true);
-        if (!result.ok) return;
-        expect(result.value.defaultControlPolicy).toBe('tolerated');
+        for (const policy of ['external', 'observed', 'tolerated'] as const) {
+          await expect(load(policy)).rejects.toMatchObject({
+            code: 'CONTRACT.ARGUMENT_INVALID',
+            message: `The config sets defaultControlPolicy: '${policy}' for a MongoDB TypeScript contract that has no default of its own. The contract's validators and relation indexes are already decided when the config reads it, so the policy would come too late. Write defaultControlPolicy: '${policy}' in defineContract, and remove it from the config.`,
+          });
+        }
+        expect(await load('managed')).toMatchObject({
+          ok: true,
+          value: { defaultControlPolicy: 'managed' },
+        });
       } finally {
         await rm(tempDir, { recursive: true, force: true });
       }
