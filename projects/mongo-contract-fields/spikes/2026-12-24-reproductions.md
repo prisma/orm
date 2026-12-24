@@ -15,6 +15,27 @@ The contract signatures in the database were the same before and after.
 
 **A database the new release has changed.** The signature of Prisma's own collections was set to a hash 8.0.1-ea.0 does not know. Every command and the client still work. So a team can go back: restore the project's files, and sign with the old contract.
 
-## Still to run
+## The defects, on the published packages
 
-The two cases of the spec's Problem, an `@ignore` field, the self-embedding model, a wrong cast from pairing by position, `DateTime` to `Date`, `db update` with an `@@ignore` collection, and a migration with no operations through every command. They need a build of this branch.
+`main` at a992a9c81c has one later change to the MongoDB packages, to `include()`, which these cases do not use.
+
+| Case | Result |
+| --- | --- |
+| `title` gets a stored name `t` on a `tolerated` collection | Confirmed. The hash stays `af1f0ffd`. `db verify` passes, `db update` and `migration plan` plan nothing for it |
+| Prisma 6: `title` replaced by `headline`, emitted and signed again, then moved to Prisma 8 | Confirmed. The hash stays `1a9b1bb8`, and `db sign` says "unchanged". `migration plan` stops: "Remove field title from collection Doc would lose the values", and offers `--rename Doc.title:Doc.headline` |
+| A Prisma 6 `@ignore` field, moved to Prisma 8 | Confirmed. The plan does not mention it. `db migrate` stops with `MIGRATION.PRECHECK_FAILED`: the document "has \"legacy\", a field the new validator does not name" |
+| The collection of an `@@ignore` model | `migration plan` does not mention it. `db update` asks to drop it, and `db verify --strict` reports it as declared by no contract |
+| A model that embeds itself, with no `owner` | Confirmed. It emits, and `db init` applies it |
+| `DateTime` to `Date` | Confirmed. `db update` plans nothing and signs, and the next read fails with `RUNTIME.DECODE_FAILED`. `--convert Doc.day` is refused: "its type does not change". For a value object's field it warns that "the validator change checks the documents and fails the apply", which is not so |
+
+## Migrations with no operations: the riskiest assumption holds
+
+A value object's field was renamed on a `tolerated` collection, which moves the hash and leaves nothing to do in the database.
+
+`migration plan` writes the migration and says so ("Planned 0 operation(s) … What changed: value object \"V\""). `migration status` shows it as pending, `db migrate` applies it and signs, `db verify` passes, and `migration status` then shows it as applied. `db update` signs directly with the same explanation. `db verify` before that says which contract the database has and what to run.
+
+The same run shows the gap slice B3 closes: nothing says that existing documents still hold the old field name. It has to cover value objects on such collections too.
+
+## Not run
+
+A wrong cast from pairing root models by position. Slice A2 starts with a failing test for it.

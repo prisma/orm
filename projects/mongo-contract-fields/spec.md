@@ -10,9 +10,9 @@ The storage hash says which contract a database matches. Migrations start and en
 
 **A team moves from Prisma 6.** They sign the database, later replace `title` with `headline` in the Prisma 6 schema, and emit and sign again, as the upgrade guide says. The saved copy under the unchanged hash still has `title`. When they move the schema to Prisma 8, `migration plan` asks what to do with `title`, which they removed long ago, and offers to rename it to `headline`.
 
-Both were run on 2026-12-24 for the MongoDB GA inventory. The closed pull request #31278 met the stale copy on its own and listed it as a gap it could not fix.
+Both were run on 2026-12-24 ([what the runs showed](spikes/2026-12-24-reproductions.md)). The closed pull request #31278 met the stale copy on its own and listed it as a gap it could not fix.
 
-**A smaller case with the same cause.** Prisma 6's `@ignore` keeps a field out of the client while its values stay in the documents. The contract has nowhere to say so, and the reader drops the field. When the collection then gets its closed validator, documents that hold the field do not fit it. This was read in the code; a run is part of this work.
+**A smaller case with the same cause.** Prisma 6's `@ignore` keeps a field out of the client while its values stay in the documents. The contract has nowhere to say so, and the reader drops the field. When the collection then gets its closed validator, documents that hold the field do not fit it. A run confirmed it.
 
 The fix changes every MongoDB storage hash. After general availability (GA) a release may not do that to a contract nobody changed, so it has to come first. For the same reason, everything the derived validator says by default is settled here too.
 
@@ -264,7 +264,7 @@ To go back, a team restores the project's files and signs each database with the
 
 ## Assumptions
 
-- **Every command handles a migration without operations on MongoDB.** The riskiest one, because the upgrade and the unmanaged case rest on it. The first slice tests it end to end.
+- **Every command handles a migration without operations on MongoDB.** The riskiest one, because the upgrade and the unmanaged case rest on it. A run with the published packages showed that it holds.
 - **A contract without `documents` stays readable at little cost,** because the planner takes names from models. If a reader turns out to need the key, that reader has to say what absence means.
 
 ## Open questions

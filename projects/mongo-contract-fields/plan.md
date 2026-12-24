@@ -15,7 +15,7 @@ Will approves each pull request. It stays a draft until the coordinator has judg
 
 | # | Slice | Ticket | Builds on | State |
 | --- | --- | --- | --- | --- |
-| 0 | [Reproductions](spikes/2026-12-24-reproductions.md) and the riskiest assumption | | | Criterion 9 holds; the rest waits for a build |
+| 0 | [Reproductions](spikes/2026-12-24-reproductions.md) and the riskiest assumption | | | Done |
 | A1 | An embedded model belongs to the model that embeds it | TML-4391 | | Not started |
 | A2 | Two validators are compared by shape, not by position | TML-4155 | | Not started |
 | A3 | Moving from Prisma 6 fills missing lists and announces the first validator | TML-4392 | | Not started |
@@ -83,7 +83,7 @@ No code changes. First, criterion 9: install the published 8.0.1-ea.0, give it a
 ### B3. A field change on a collection Prisma does not manage is planned and announced
 
 - **Outcome:** the case that opens the spec: a new hash, a migration without operations, and a warning that says what the application will read.
-- **Criteria:** 1, 2, and 10 where contracts are known.
+- **Criteria:** 1, 2, 10 where contracts are known, and 14 on a `tolerated` collection. A changed field of a value object or an embedded model on such a collection warns too.
 - **Where:** `mongo-planner.ts` and the planning files that return early on a policy other than `managed`; `mongo-suppressed-calls.ts`; pairing of `documents` entries.
 
 ### B4. `@ignore` fields are recorded
@@ -112,4 +112,5 @@ Move what lasts to `docs/`, close the tickets, delete `projects/mongo-contract-f
 ## Revisions
 
 - 2026-12-24: the format check against the published release moved to the front of slice 0, because the rest rests on it.
+- 2026-12-24: slice 0 ran on the published packages. Every defect was confirmed, and commands handle a migration with no operations, so the design stands.
 - 2026-12-24: slice A5 added. Two data types can share a BSON type and still refuse each other's values; the ORM wrong-data project found it.
