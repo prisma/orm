@@ -99,9 +99,9 @@ The Prisma 6 reader then reads `@default(uuid())`, `uuid(4)`, `uuid(7)`, `cuid()
 
 The loss must not be silent, so `contract emit` gives one warning that lists every relation Prisma 6 protects and Prisma 8 does not, with what Prisma 6 does for it. Relations with no action written are in the list, because Prisma 6 applies `Restrict` to a required one and `SetNull` to an optional one. Many-to-many relations are not, because Prisma 6 allows no action on them. The PostgreSQL reader gets the same rule for `relationMode = "prisma"` in another project, and both use the same wording.
 
-### A constant on create
+### Literal defaults on create
 
-`active Boolean @default(false)` works on PostgreSQL because the database fills it. MongoDB has no database defaults, so the client fills it, as it does `now()`. It is a feature of its own, for every MongoDB user, and the reader translates Prisma 6's literal defaults to it. `@default` keeps meaning a database default, so the constant belongs with `@onCreate`. An execution default already has the shape `{ kind: 'generator', id, params }`, so a MongoDB generator that returns the value in its params needs no framework change. The syntax goes to the MongoDB GA coordinator before it is built.
+`active Boolean @default(false)` works on PostgreSQL because the database fills it. MongoDB has no database defaults, so the client fills it, as it does `now()`. It is a feature of its own, for every MongoDB user, and the reader translates Prisma 6's literal defaults to it. `@default` keeps meaning a database default, so the literal belongs with `@onCreate`. An execution default already has the shape `{ kind: 'generator', id, params }`, so a MongoDB generator that returns the value in its params needs no framework change. On PostgreSQL `@onCreate` takes only functions, so a literal there is new: its syntax goes to the MongoDB GA coordinator, with the evidence, before it is built.
 
 ### Indexes on a field inside an embedded document
 
@@ -126,7 +126,7 @@ A many-to-many self-relation (`following` and `followers`) is read: Prisma 6 all
 2. For a database laid out as Prisma 6.19.3 lays it out, `contract emit`, `db sign` and `db verify --strict` succeed with no findings, for ids of each accepted type, id lists, generated ids and nested indexes.
 3. `include` over id lists is tested on documents captured from the real Prisma 6 client and committed as a fixture: several ids, no ids, no key at all, an id whose document is gone, and a self-relation.
 4. Every create method requires an id that is neither an ObjectId nor generated, in the types and at run time. Upsert by id is tested for an id nothing fills and a generated one.
-5. The same contract with generated ids, constants, id lists and nested indexes can be written in PSL and TypeScript with byte-identical results (the parity suite), and each builder refusal is tested from both.
+5. The same contract with generated ids, literal defaults, id lists and nested indexes can be written in PSL and TypeScript with byte-identical results (the parity suite), and each builder refusal is tested from both.
 6. Every refusal that remains has a fixture. Its message and error-reference entry are true, give an edit Prisma 6 accepts, and say what the edit does to the running Prisma 6 application. One `contract emit` reports them all. The warning about referential actions lists every relation concerned, once.
 7. `packages/1-framework` is unchanged.
 8. The error reference, the package READMEs, "10. MongoDB Family", the decision records named above and the `prisma-8` skill describe the result. The guide in prisma/web gives, for each remaining refusal, what it did in Prisma 6, what to deploy first and what to change, and it says how to update both id lists together.

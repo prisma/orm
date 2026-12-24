@@ -16,7 +16,7 @@ Each pull request stays a draft until both review passes are clean, manual QA is
 | 4 | `id-lists` | TML-4387 | 2 (same reader code) | The reader and MongoDB PSL read a to-many relation from an id list, and `include` loads it |
 | 5 | `id-generators` | TML-4182 | 1, 2 | MongoDB generates `uuid`, `cuid`, `ulid`, `nanoid` and `ksuid` values, and the reader reads the Prisma 6 defaults |
 | 6 | `nested-indexes` | TML-4397 | 2; its own spec and architect review | PSL, TypeScript and the reader describe an index on a field inside an embedded document |
-| 7 | `constant-on-create` | TML-4182 | 5; its syntax agreed with the coordinator | MongoDB fills a constant on create, and the reader reads literal defaults |
+| 7 | `literal-defaults` | TML-4182 | 5; its syntax agreed with the coordinator | MongoDB fills a literal default on create, and the reader reads Prisma 6's |
 | 8 | `upgrade-guide` | TML-4388 | 1 to 7 released | The prisma/web guide says what changed |
 
 At most one implementer runs at a time. A slice that depends on an unmerged one is stacked on its branch.
@@ -49,9 +49,9 @@ Every slice updates the documents its own change makes untrue: the package READM
 
 - **Criteria:** spec 1, 2, 4, 5 and 6 for generated ids. This is the generator half of TML-4182, so the pull request must not close the ticket while the literal half is open.
 
-### 6. `nested-indexes` and 7. `constant-on-create`
+### 6. `nested-indexes` and 7. `literal-defaults`
 
-- Each starts with a slice spec: `nested-indexes` with an architect review, `constant-on-create` with its syntax agreed first. If `nested-indexes` needs more than two pull requests, the coordinator gives it a session of its own.
+- Each starts with a slice spec: `nested-indexes` with an architect review, `literal-defaults` with its syntax agreed first. If `nested-indexes` needs more than two pull requests, the coordinator gives it a session of its own.
 
 ### 8. `upgrade-guide`
 
