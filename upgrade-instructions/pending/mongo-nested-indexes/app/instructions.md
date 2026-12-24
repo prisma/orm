@@ -2,7 +2,7 @@
 changes:
   - id: mongo-index-on-id-alone
     summary: |
-      `prisma contract emit` and `defineContract` refuse a MongoDB index whose only key is the field stored as `_id`, ascending or descending, with any options: `PSL_INVALID_INDEX` in a Prisma schema, `CONTRACT.INDEX_INVALID` with `reason: 'document-id'` in TypeScript. That is `@@index([id])`, `@@unique([id])`, `@unique` on the id, and `index({ id: 1 })`. MongoDB always has this index and never created another, so `prisma db verify` reported it missing and a migration that created it failed. Remove it.
+      `prisma contract emit` and `defineContract` refuse a MongoDB index whose only key is the field stored as `_id`, ascending or descending, with any options: `PSL_INVALID_INDEX` in a Prisma schema, `CONTRACT.INDEX_INVALID` with `reason: 'document-id'` in TypeScript. That is `@@index([id])`, `@@unique([id])`, `@unique` on the id, and `index({ id: 1 })`. MongoDB has its own index on `_id` and never created another, so `prisma db verify` reported it missing and a migration that created it failed. Remove it.
     detection:
       glob: "**/*.{prisma,ts,mts,cts}"
       matches:
@@ -43,9 +43,9 @@ model User {
 
 In TypeScript, remove `index({ id: 1 })` from the model's `indexes`.
 
-- Keep a hashed index on the id (`type: "hashed"`), and an index that has the id beside other fields, such as `@@index([id, email])`. Both are real indexes and are still accepted.
+- Keep a hashed index on the id (`type: "hashed"`), and an index that has the id beside other fields, such as `@@index([id, email])`. Both are real indexes and are still accepted. So is a descending index on the id of a time-series collection, `index({ _id: -1 })`, because MongoDB has no index of its own there.
 - Emit the contract again.
-- A migration that creates this index can't have been applied. If the newest one in the migrations directory does, delete its folder and plan it again with `prisma migration plan`.
+- A migration that creates this index can't have been applied. If one in the migrations directory does, delete its folder and those of any later migrations, which no database has applied either. Then plan again with `prisma migration plan`.
 
 ## `prisma6-mongo-composite-index-path`
 

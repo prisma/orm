@@ -159,14 +159,22 @@ function indexPathRefusal(
   return undefined;
 }
 
-/** MongoDB always has the index `_id_`. It ignores another ascending index on `_id` alone and refuses a descending one and any option. */
-function isDocumentIdIndex(index: IndexNode, modelName: string, scope: IndexPathScope): boolean {
+function isTimeSeries(collection: string | undefined, scope: IndexPathScope): boolean {
+  return [...scope.models.values()].some(
+    (model) => model.collection === collection && model.collectionOptions?.timeseries !== undefined,
+  );
+}
+
+/**
+ * Whether the index is on `_id` alone and MongoDB creates no such index. It has its own ascending one, ignores another and refuses a descending one and any option. A time-series collection has none and takes both, but introspection leaves out every index with the key `{ _id: 1 }`, so only a descending one can be verified there.
+ */
+function isUnsupportedIdIndex(index: IndexNode, model: ModelNode, scope: IndexPathScope): boolean {
   const [first, ...rest] = Object.entries(index.fields);
   if (first === undefined || rest.length > 0) return false;
   const [key, direction] = first;
-  return (
-    (direction === 1 || direction === -1) && storedIndexKey(key, modelName, scope) === DOCUMENT_ID
-  );
+  if (direction !== 1 && direction !== -1) return false;
+  if (storedIndexKey(key, model.modelName, scope) !== DOCUMENT_ID) return false;
+  return direction === 1 || !isTimeSeries(model.collection, scope);
 }
 
 function isTextIndex(index: IndexNode): boolean {
@@ -176,10 +184,10 @@ function isTextIndex(index: IndexNode): boolean {
 /** The first shape rule an index breaks, of those MongoDB enforces when it creates the index. */
 function indexShapeProblem(
   index: IndexNode,
-  modelName: string,
+  model: ModelNode,
   scope: IndexPathScope,
 ): IndexShapeRule | undefined {
-  if (isDocumentIdIndex(index, modelName, scope)) return 'document-id';
+  if (isUnsupportedIdIndex(index, model, scope)) return 'document-id';
   const keys = Object.entries(index.fields);
   const hasWildcard = keys.some(([key]) => isWildcardKey(key));
   const directions = keys.map(([, direction]) => direction);
@@ -245,7 +253,7 @@ export function checkModelIndexes(
     const signature = indexSignature(written, model.modelName, scope);
     const pathRefusal = indexPathRefusal(written, key, signature, input);
     if (pathRefusal !== undefined) return { kind: 'refused', refusal: pathRefusal };
-    const shapeProblem = indexShapeProblem(written, model.modelName, scope);
+    const shapeProblem = indexShapeProblem(written, model, scope);
     if (shapeProblem !== undefined) {
       return {
         kind: 'refused',

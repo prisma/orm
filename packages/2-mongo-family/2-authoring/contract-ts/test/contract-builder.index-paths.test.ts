@@ -120,6 +120,41 @@ describe('an index on a path into an embedded document', () => {
     ]);
   });
 
+  it('takes a field whose name contains a dot as that field', () => {
+    const Doc = model('Doc', {
+      collection: 'docs',
+      fields: { _id: field.scalar(type.ObjectId()), 'a.b': string().mongo({ field: 'ab' }) },
+      indexes: [index({ 'a.b': 1 })],
+    });
+    const contract = defineContract({
+      family: mongoFamilyPack,
+      target: mongoTargetPack,
+      models: { Doc },
+    });
+    expect(contract.storage.namespaces.unbound.entries.collection.docs?.indexes).toMatchObject([
+      { name: 'ab_1', keys: [{ field: 'ab', direction: 1 }] },
+    ]);
+  });
+
+  it('stores an embedded model named like an object method under its own name', () => {
+    const Part = model('Part', { owner: 'Doc', fields: { sku: string() } });
+    const Doc = model('Doc', {
+      collection: 'docs',
+      fields: { _id: field.scalar(type.ObjectId()) },
+      storageRelations: {},
+      relations: { constructor: rel.hasMany('Part') },
+      indexes: [index({ 'constructor.sku': 1 })],
+    });
+    const contract = defineContract({
+      family: mongoFamilyPack,
+      target: mongoTargetPack,
+      models: { Doc, Part },
+    });
+    expect(contract.storage.namespaces.unbound.entries.collection.docs?.indexes).toMatchObject([
+      { name: 'constructor.sku_1' },
+    ]);
+  });
+
   it('gives a variant index the condition of the variant', () => {
     expect(storedIndexes('shops', build([], [index({ 'spot.city': 1 })]))).toEqual([
       {
@@ -155,6 +190,12 @@ describe('an index on a path into an embedded document', () => {
       { 'adress.city': 1 },
       'references unknown field "adress.city": "Shop" has no field "adress".',
       { fieldName: 'adress', path: 'adress.city', ownerName: 'Shop' },
+    ],
+    [
+      'a name every object has',
+      { 'constructor.x': 1 },
+      'references unknown field "constructor.x": "Shop" has no field "constructor".',
+      { fieldName: 'constructor' },
     ],
     [
       'a path that ends in a dot',
@@ -237,6 +278,20 @@ describe('a unique index on a path', () => {
     });
   });
 
+  it.each([
+    ['a list on the way', { 'items.sku': 1 }, true],
+    ['an optional document on the way', { 'second.city': 1 }, true],
+    ['an optional last part, which may be stored as null', { 'address.street': 1 }, false],
+    ['a list as the last part', { 'address.tags': 1 }, false],
+    ['several keys', { name: 1, 'items.sku': 1 }, false],
+  ] as const)(
+    'offers sparse only where it leaves out every such document: %s',
+    (_, fields, fits) => {
+      const { message } = refusalOf([index(fields, { unique: true })]);
+      expect(message.endsWith('with partialFilterExpression or sparse: true.')).toBe(fits);
+    },
+  );
+
   it('accepts one whose parts are all required, and one that says which documents it covers', () => {
     const indexes = [
       index({ 'address.city': 1 }, { unique: true }),
@@ -259,6 +314,26 @@ describe('a unique index on a path', () => {
 });
 
 describe('an index on the id alone', () => {
+  it('accepts a descending one in a time-series collection, and refuses an ascending one', () => {
+    const readings = (direction: 1 | -1) =>
+      defineContract({
+        family: mongoFamilyPack,
+        target: mongoTargetPack,
+        models: {
+          Reading: model('Reading', {
+            collection: 'readings',
+            fields: { _id: field.scalar(type.ObjectId()), at: field.scalar(type.DateTime()) },
+            collectionOptions: { timeseries: { timeField: 'at' } },
+            indexes: [index({ _id: direction })],
+          }),
+        },
+      });
+    expect(
+      readings(-1).storage.namespaces.unbound.entries.collection.readings?.indexes,
+    ).toMatchObject([{ name: '_id_-1' }]);
+    expect(() => readings(1)).toThrow('there a descending index is supported');
+  });
+
   it.each([
     [index({ id: 1 })],
     [index({ id: -1 })],
@@ -267,7 +342,7 @@ describe('an index on the id alone', () => {
   ])('refuses %j', (refused) => {
     expect(refusalOf([refused])).toMatchObject({
       code: 'CONTRACT.INDEX_INVALID',
-      message: expect.stringContaining('MongoDB always has that index, named _id_'),
+      message: expect.stringContaining('MongoDB has its own index on _id and creates no other'),
       meta: { reason: 'document-id' },
     });
   });

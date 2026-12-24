@@ -20,6 +20,8 @@ export interface OptionalUniquePathRefusal {
   /** The path up to and including the first part that may have no value. */
   readonly partPath: string;
   readonly cause: ValuelessPart;
+  /** Whether `sparse: true` leaves out each document without a value. */
+  readonly sparseFits: boolean;
   readonly signature: string;
 }
 
@@ -31,6 +33,12 @@ function causeOf(part: IndexPathPart): ValuelessPart | undefined {
   if (part.many !== false) return 'list';
   if (part.type === undefined) return 'embeddedModel';
   return part.nullable ? 'optional' : undefined;
+}
+
+/** A sparse index leaves out a document that has nothing at any of its keys, an empty list on the way included. It holds one that stores `null` or an empty list at the end of the path. */
+function sparseFits(index: IndexNode, parts: readonly IndexPathPart[]): boolean {
+  const last = parts.at(-1);
+  return Object.keys(index.fields).length === 1 && last?.nullable === false && last.many === false;
 }
 
 /**
@@ -59,6 +67,7 @@ export function refuseOptionalUniquePaths(
               path,
               partPath: names.join('.'),
               cause,
+              sparseFits: sparseFits(index, parts),
               signature: indexSignature(index, modelName, scope),
             },
           ];

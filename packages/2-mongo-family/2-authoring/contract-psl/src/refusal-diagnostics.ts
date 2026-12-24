@@ -188,7 +188,7 @@ const INDEX_SHAPE_MESSAGES: Readonly<
   'second-text-index': (model: string) =>
     `Only one @@textIndex is allowed per collection (model "${model}")`,
   'document-id': (model: string) =>
-    `Model "${model}" indexes the field stored as _id alone. MongoDB always has that index, named _id_, and creates no other. Remove this one.`,
+    `Model "${model}" indexes the field stored as _id alone. MongoDB has its own index on _id and creates no other. Remove this one.`,
 };
 
 function atPath(site: IndexSite, path: string, code: string, message: string): PslDiagnostic {
@@ -247,7 +247,7 @@ export function optionalUniquePathDiagnostic(
   refusal: OptionalUniquePathRefusal,
   models: ReadonlyMap<string, ModelSites>,
 ): PslDiagnostic {
-  const { key, path, partPath, cause } = refusal;
+  const { key, path, partPath, cause, sparseFits } = refusal;
   const site = models.get(key.model)?.indexes[key.position];
   if (site === undefined) throw new InvariantError(`A refused index of "${key.model}" has a site.`);
   const required = cause === 'optional' ? `Make "${partPath}" required, or choose` : 'Choose';
@@ -255,7 +255,7 @@ export function optionalUniquePathDiagnostic(
     site,
     path,
     'PSL_INVALID_INDEX',
-    `Unique index field "${path}" on model "${key.model}": "${partPath}" ${valuelessPartWording(cause)}. MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. ${required} which documents the index covers with \`filter\` or \`sparse: true\`.`,
+    `Unique index field "${path}" on model "${key.model}": "${partPath}" ${valuelessPartWording(cause)}. MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. ${required} which documents the index covers with \`filter\`${sparseFits ? ' or `sparse: true`' : ''}.`,
   );
 }
 

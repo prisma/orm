@@ -149,11 +149,17 @@ describe('a PSL index on a path into a composite type', () => {
     [
       '@@unique([address.street])',
       'PSL_INVALID_INDEX',
-      'Unique index field "address.street" on model "Shop": "address.street" is optional. MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. Make "address.street" required, or choose which documents the index covers with `filter` or `sparse: true`.',
+      'Unique index field "address.street" on model "Shop": "address.street" is optional. MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. Make "address.street" required, or choose which documents the index covers with `filter`.',
       'address.street',
     ],
     [
       '@@unique([name, items.sku])',
+      'PSL_INVALID_INDEX',
+      'Unique index field "items.sku" on model "Shop": "items" is a list, which may be empty. MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. Choose which documents the index covers with `filter`.',
+      'items.sku',
+    ],
+    [
+      '@@unique([items.sku])',
       'PSL_INVALID_INDEX',
       'Unique index field "items.sku" on model "Shop": "items" is a list, which may be empty. MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. Choose which documents the index covers with `filter` or `sparse: true`.',
       'items.sku',
@@ -191,7 +197,7 @@ describe('a PSL index on a path into a composite type', () => {
 
 describe('a PSL index on the id alone', () => {
   const message =
-    'Model "Shop" indexes the field stored as _id alone. MongoDB always has that index, named _id_, and creates no other. Remove this one.';
+    'Model "Shop" indexes the field stored as _id alone. MongoDB has its own index on _id and creates no other. Remove this one.';
 
   it.each([
     '@@index([id])',

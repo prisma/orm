@@ -98,13 +98,15 @@ function partIn(owner: FieldOwner, name: string, scope: IndexPathScope): IndexPa
 }
 
 /**
- * Resolves a path that names fields as the schema does, starting at a field or embed relation of `modelName`. Each part but the last holds an embedded document or a list of them; the last may be any field.
+ * Resolves a path that names fields as the schema does, starting at a field or embed relation of `modelName`. Each part but the last holds an embedded document or a list of them; the last may be any field. A model's own field whose name contains a dot is that field, not a path.
  */
 export function resolveIndexPath(
   path: string,
   modelName: string,
   scope: IndexPathScope,
 ): Result<readonly IndexPathPart[], IndexPathProblem> {
+  const whole = partIn({ kind: 'model', name: modelName }, path, scope);
+  if (whole !== undefined) return ok([whole]);
   const names = path.split('.');
   const parts: IndexPathPart[] = [];
   let owner: FieldOwner = { kind: 'model', name: modelName };

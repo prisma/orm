@@ -152,7 +152,7 @@ const INDEX_SHAPE_MESSAGES: Readonly<Record<IndexShapeRule, string>> = {
   'second-text-index':
     'is a second text index in its collection; MongoDB allows one text index per collection.',
   'document-id':
-    'has the field stored as _id as its only key. MongoDB always has that index, named _id_, and creates no other. Remove this one.',
+    'has the field stored as _id as its only key. MongoDB has its own index on _id and creates no other. Only a time-series collection has none; there a descending index is supported. Remove this one.',
 };
 
 function indexPathBlockedError(
@@ -207,11 +207,11 @@ function valuelessPartWording(cause: ValuelessPart): string {
 
 /** The error `defineContract` throws for a unique index on a path that may have no value. */
 export function optionalUniquePathError(refusal: OptionalUniquePathRefusal): StructuredError {
-  const { key, path, partPath, cause, signature } = refusal;
+  const { key, path, partPath, cause, sparseFits, signature } = refusal;
   const required = cause === 'optional' ? `Make "${partPath}" required, or choose` : 'Choose';
   return contractError(
     'CONTRACT.INDEX_INVALID',
-    `Model "${key.model}" index ${signature} is unique on "${path}", but "${partPath}" ${valuelessPartWording(cause)}. MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. ${required} which documents the index covers with partialFilterExpression or sparse: true.`,
+    `Model "${key.model}" index ${signature} is unique on "${path}", but "${partPath}" ${valuelessPartWording(cause)}. MongoDB would allow only one document without a value there, and a unique index that allows more is not supported yet. ${required} which documents the index covers with partialFilterExpression${sparseFits ? ' or sparse: true' : ''}.`,
     {
       meta: {
         modelName: key.model,

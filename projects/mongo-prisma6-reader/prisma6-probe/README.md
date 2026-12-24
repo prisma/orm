@@ -10,7 +10,7 @@ To run it, start a one-member replica set in a container and run `go.sh` in a No
 
 `id-lists/` holds the evidence for relations over a list of ids, run the same way: which forms `prisma validate` accepts, the documents the client stores, a mapped list, an ignored side, and a single relation field over a list. The integration test in `test/integration/test/mongo/prisma6-source/id-lists` uses its documents.
 
-`nested-indexes/` pushes one schema for each form of an index on a field inside a composite type, and on the id, and prints the indexes MongoDB then has.
+`nested-indexes/` pushes one schema for each form of an index on a field inside a composite type, and on the id, and prints the indexes MongoDB then has. `journey.js` pushes the whole schema of the end-to-end test (`prisma6-nested-indexes.prisma` in the fixtures of `mongo-cli-journeys`, copied to `journey.prisma`), without its index on the id alone, and `journey-output.txt` is the result.
 
 ## How common each construct is
 

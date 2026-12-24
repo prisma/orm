@@ -61,17 +61,14 @@ export type IndexShapeRule = NonExhaustive<
   | 'projection-without-wildcard'
   | 'collation-without-locale'
   | 'second-text-index'
-  /** Ascending or descending on the field stored as `_id` and nothing else. */
+  /** On the field stored as `_id` and nothing else, where MongoDB creates no such index. */
   | 'document-id'
 >;
 
-/** Why a path cannot go on after one of its parts. */
+/** Why a path cannot go on after one of its parts: it holds a plain `value`, it can hold `anyValue`, as `Json` and `Bson` fields do, or it is a relation to a model stored in an `otherCollection`. `wildcardFits` says whether the index could have a wildcard key over the part instead. */
 export type IndexPathObstacle = NonExhaustive<
-  /** The part holds a plain value. */
   | { readonly kind: 'value' }
-  /** The part can hold any document, as `Json` and `Bson` fields do. `wildcardFits` says whether the index could have a wildcard key over it instead. */
   | { readonly kind: 'anyValue'; readonly wildcardFits: boolean }
-  /** The part is a relation to a model stored in another collection. */
   | { readonly kind: 'otherCollection'; readonly model: string },
   'kind'
 >;

@@ -17,7 +17,8 @@
  *
  * A third schema has indexes on fields inside composite types, and one on the id
  * alone. Its indexes are those Prisma 6.19.3 `db push` created for the same
- * schema (`projects/mongo-prisma6-reader/prisma6-probe/nested-indexes`).
+ * schema without the index on the id alone, on which `db push` fails
+ * (`journey-output.txt` in `projects/mongo-prisma6-reader/prisma6-probe/nested-indexes`).
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { timeouts } from '@repo/test-utils';
