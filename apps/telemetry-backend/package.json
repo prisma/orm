@@ -8,7 +8,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "bun build src/server.ts --target=bun --outdir dist",
+    "bundle": "bun build src/server.ts --target=bun --outdir dist",
     "clean": "rm -rf dist coverage",
     "deploy": "prisma deploy",
     "deploy:installed-clis": "bun run scripts/deploy-installed-clis.ts",

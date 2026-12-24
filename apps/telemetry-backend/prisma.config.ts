@@ -11,7 +11,7 @@ export default definePrismaConfig({
     events: service({
       dir: '.',
       install: 'pnpm install --frozen-lockfile',
-      build: 'pnpm run build',
+      build: 'pnpm run bundle',
       start: 'TRUST_FORWARDED_FOR=1 bun dist/server.js',
     }),
   }),
