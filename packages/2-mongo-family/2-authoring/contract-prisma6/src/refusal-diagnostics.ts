@@ -172,6 +172,16 @@ export function refusalDiagnostic(
         site.span,
       );
     }
+    case 'documentId': {
+      const site = sites.fields.get(fieldSiteKey(refusal.modelName, refusal.fieldName));
+      if (site === undefined) break;
+      return prisma6Diagnostic(
+        'PSL.PRISMA6_MONGO_ID_INVALID',
+        `Field "${refusal.modelName}.${refusal.fieldName}" is the model's @id, but its type can hold a value MongoDB refuses as "_id", such as an array. Declare the id with the type its stored values have, such as String or Int. The Prisma 6 client then reads and writes the id as that type, so change the code that uses it too. If the stored ids are objects, or have more than one type, no other Prisma 6 type reads them: this model cannot use this contract source until they are rewritten, along with every field that refers to them.`,
+        site.sourceId,
+        site.span,
+      );
+    }
     case 'generatedConflict': {
       const site = fieldSiteOf(sites, refusal.key);
       if (site === undefined) break;

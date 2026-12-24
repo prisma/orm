@@ -1,0 +1,32 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model NotMapped {
+  id String @id @default(auto()) @db.ObjectId
+}
+
+model Optional {
+  id Int? @id @map("_id")
+}
+
+model List {
+  id String[] @id @map("_id")
+}
+
+model AutoText {
+  id String @id @default(auto()) @map("_id")
+}
+
+model Updated {
+  id DateTime @id @updatedAt @map("_id")
+}
+
+model JsonKey {
+  id Json @id @map("_id")
+}
+
+model UnsupportedKey {
+  id Unsupported("object") @id @map("_id")
+}

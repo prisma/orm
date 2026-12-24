@@ -1,0 +1,18 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model Place {
+  id       String                   @id @default(auto()) @map("_id") @db.ObjectId
+  location Unsupported("geometry")
+  price    Unsupported("decimal")?  @map("legacy_price")
+  parts    Unsupported("anything")[]
+  reading  Reading?
+}
+
+type Reading {
+  raw     Unsupported("decimal")
+  spare   Unsupported("decimal")?
+  history Unsupported("decimal")[]
+}

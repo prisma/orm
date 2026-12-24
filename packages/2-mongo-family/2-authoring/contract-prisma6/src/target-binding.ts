@@ -13,6 +13,6 @@ export interface Prisma6TargetBinding {
   };
   /** The codec each native type selects, keyed by scalar type and then by native type (`db.Int`). A native type missing here is not supported. */
   readonly nativeTypeCodecIds: Readonly<Record<string, Readonly<Record<string, string>>>>;
-  /** The ObjectId codec, which a model's `@id` must have. */
-  readonly objectIdCodecId: string;
+  /** The codec for any stored value, which an `Unsupported("...")` field gets. */
+  readonly unsupportedTypeCodecId: string;
 }

@@ -709,13 +709,6 @@ interface FieldOwner {
   readonly name: string;
 }
 
-function unsupportedTypeMessage(label: string, typeName: string, owner: FieldOwner): string {
-  const ownerLabel = `${owner.kind} "${owner.name}"`;
-  const base = `${label} has type "${typeName}(...)", which has no Prisma 8 codec, so ${ownerLabel} cannot use this contract source while it has the field. Prisma 6 rejects @ignore on an Unsupported field. Removing the field from the schema leaves its stored values in the documents, but the Prisma 6 client no longer reads or writes them.`;
-  if (owner.kind === 'type') return base;
-  return `${base} Adding @@ignore to model "${owner.name}" keeps the model out of the contract, but the model disappears from the Prisma 6 client too, and every relation field in another model that points to it needs @ignore, which removes that field from the Prisma 6 client as well.`;
-}
-
 /** The native types Prisma 6 accepts on each MongoDB scalar, checked with Prisma 6.19. */
 const PRISMA6_NATIVE_TYPES: Readonly<Record<string, readonly string[]>> = {
   String: ['db.String', 'db.ObjectId'],
@@ -799,17 +792,6 @@ function resolveFieldType(
 ): ContractField | undefined {
   const { binding, diagnostics } = ctx;
   const label = `Field "${owner.name}.${field.name}"`;
-  if (field.typeConstructor !== undefined) {
-    diagnostics.push(
-      prisma6Diagnostic(
-        'PSL.PRISMA6_MONGO_UNSUPPORTED_TYPE',
-        unsupportedTypeMessage(label, field.typeConstructor.path.join('.'), owner),
-        sourceId,
-        field.typeConstructor.span,
-      ),
-    );
-    return undefined;
-  }
   const nativeTypeUnsupported = (attribute: ResolvedAttribute): undefined => {
     diagnostics.push(
       prisma6Diagnostic(
@@ -822,6 +804,26 @@ function resolveFieldType(
     return undefined;
   };
   const many = { many: field.list ? { elementNullable: false } : (false as const) };
+  if (field.typeConstructor !== undefined) {
+    const typeName = field.typeConstructor.path.join('.');
+    if (typeName !== 'Unsupported') {
+      diagnostics.push(
+        prisma6Diagnostic(
+          'PSL.PRISMA6_MONGO_UNSUPPORTED_TYPE',
+          `${label} has type "${typeName}(...)", which Prisma 6 does not have: the only type it writes with an argument is Unsupported("..."). Correct the type.`,
+          sourceId,
+          field.typeConstructor.span,
+        ),
+      );
+      return undefined;
+    }
+    if (nativeType !== undefined) return nativeTypeUnsupported(nativeType);
+    return {
+      type: { kind: 'scalar', codecId: binding.unsupportedTypeCodecId },
+      nullable: field.optional,
+      ...many,
+    };
+  }
   if (ctx.compositeTypeNames.has(field.typeName)) {
     if (nativeType !== undefined) return nativeTypeUnsupported(nativeType);
     return {
@@ -1127,31 +1129,31 @@ function readModelField(
   if (resolved === undefined) return;
   const codecId = resolved.type.kind === 'scalar' ? resolved.type.codecId : undefined;
 
+  const isAutoId =
+    idAttribute !== undefined &&
+    defaultAttribute !== undefined &&
+    defaultKind(defaultAttribute) === 'auto';
   if (idAttribute !== undefined) {
     build.hasId = true;
-    if (
-      codecId !== binding.objectIdCodecId ||
-      storedName !== '_id' ||
-      field.optional ||
-      field.list
-    ) {
+    const problem = prisma6IdProblem({
+      field,
+      storedName,
+      isAutoWithoutObjectId: isAutoId && nativeType?.name !== 'db.ObjectId',
+      isUpdatedAt: updatedAt !== undefined,
+    });
+    if (problem !== undefined) {
       diagnostics.push(
         prisma6Diagnostic(
-          'PSL.PRISMA6_MONGO_ID_NOT_OBJECTID',
-          `${label} is the model's @id, but it is not a required ObjectId stored as "_id". Prisma 8 identifies a MongoDB document by an ObjectId "_id"; declare the id as \`${field.name} String @id @default(auto()) @map("_id") @db.ObjectId\`. If stored documents have "_id" values that are not ObjectIds, this model cannot use this contract source until they are rewritten with ObjectId "_id" values, along with every field that refers to them.`,
+          'PSL.PRISMA6_MONGO_ID_INVALID',
+          `${label} is the model's @id, but ${problem}`,
           sourceId,
           idAttribute.span,
         ),
       );
       return;
     }
-    if (defaultAttribute !== undefined && defaultKind(defaultAttribute) !== 'auto') {
-      diagnostics.push(defaultUnsupported(label, defaultAttribute, owner, field, sourceId));
-      return;
-    }
-    build.fields.set(field.name, resolved);
-    return;
   }
+  const generatedDefault = isAutoId ? undefined : defaultAttribute;
 
   const isDateTime = codecId === binding.scalarCodecIds.DateTime && !field.list;
   if (updatedAt !== undefined && !isDateTime) {
@@ -1165,9 +1167,9 @@ function readModelField(
     );
     return;
   }
-  const defaultIsNow = defaultAttribute !== undefined && defaultKind(defaultAttribute) === 'now';
-  if (defaultAttribute !== undefined && (!defaultIsNow || !isDateTime)) {
-    diagnostics.push(defaultUnsupported(label, defaultAttribute, owner, field, sourceId));
+  const defaultIsNow = generatedDefault !== undefined && defaultKind(generatedDefault) === 'now';
+  if (generatedDefault !== undefined && (!defaultIsNow || !isDateTime)) {
+    diagnostics.push(defaultUnsupported(label, generatedDefault, owner, field, sourceId));
     return;
   }
   const generator =
@@ -1182,21 +1184,33 @@ function readModelField(
         : defaultIsNow
           ? { onCreate: generator }
           : undefined;
-  if (phases !== undefined && field.optional) {
-    const written = updatedAt ?? defaultAttribute;
-    const generator = written === undefined ? 'the generator' : attributeText(written);
-    diagnostics.push(
-      prisma6Diagnostic(
-        'PSL.PRISMA6_MONGO_OPTIONAL_GENERATED_FIELD_UNSUPPORTED',
-        `${label} is optional and its value comes from ${generator}, which Prisma 8 cannot express on an optional field yet. Either fix also changes the Prisma 6 app: a required field makes the Prisma 6 client fail on a stored document that lacks it, and without ${generator} the Prisma 6 client no longer fills it. Make the field required once every stored document has a value, or set the value in application code and remove ${generator}.`,
-        sourceId,
-        written?.span ?? field.span,
-      ),
-    );
-    return;
-  }
   build.fields.set(field.name, resolved);
   if (phases !== undefined) build.generatedValues.set(field.name, phases);
+}
+
+/** Why Prisma 6 refuses a model's `@id`, and the edit it accepts, or `undefined` when it accepts the id. */
+function prisma6IdProblem(id: {
+  readonly field: FieldSymbol;
+  readonly storedName: string;
+  readonly isAutoWithoutObjectId: boolean;
+  readonly isUpdatedAt: boolean;
+}): string | undefined {
+  if (id.storedName !== '_id') {
+    return 'it is not stored as "_id", the field that identifies a MongoDB document. Prisma 6 refuses this too. Add @map("_id").';
+  }
+  if (id.field.list) {
+    return 'it is a list. Prisma 6 refuses this too, and MongoDB stores no array as "_id". Remove "[]".';
+  }
+  if (id.field.optional) {
+    return 'it is optional. Prisma 6 refuses this too, because every document has an "_id". Remove "?".';
+  }
+  if (id.isAutoWithoutObjectId) {
+    return 'it has @default(auto()) without @db.ObjectId. Prisma 6 refuses this too, because auto() stands for the ObjectId MongoDB generates. Add @db.ObjectId if the stored ids are ObjectIds, or remove @default(auto()).';
+  }
+  if (id.isUpdatedAt) {
+    return 'it has @updatedAt, and MongoDB never changes the "_id" of a document. Remove @updatedAt.';
+  }
+  return undefined;
 }
 
 /** The generator `now()` resolves to on the DateTime codec, which `@default(now())` and `@updatedAt` write. */

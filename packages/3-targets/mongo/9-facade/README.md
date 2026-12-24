@@ -82,7 +82,7 @@ What the project needs around that file:
 - The schema uses only what Prisma 8 supports on MongoDB. A construct it does not support (a composite `@@id`, a list relation, a `@default` other than `now()` on a `DateTime`, a referential action, a `view`, and so on) fails `contract emit` with one `PSL.PRISMA6_MONGO_*` diagnostic per construct and writes nothing. Each diagnostic says what its fix does to the running Prisma 6 app. The codes are listed in the [error reference](../../../../docs/reference/error-reference.md).
 - Both CLIs installed side by side, as the next section describes. `contract emit` reads the nearest `package.json` to decide which package names `contract.d.ts` imports.
 
-The contract carries no `$jsonSchema` validators, because a Prisma 6 database has none. Indexes are matched by keys and options, not by name, so the names Prisma 6 gives them (`Post_authorId_idx`, `User_email_key`) need no change.
+The contract carries no `$jsonSchema` validators, because a Prisma 6 database has none. The contract gives each index the name Prisma 6 gave it (`Post_authorId_idx`, `User_email_key`), so none needs a change.
 
 ##### Running the Prisma 6 and Prisma 8 CLIs in one project
 
@@ -133,7 +133,8 @@ During the transition Prisma 6 keeps owning the database: Prisma 6's `db push` c
 
 Code that moves from the Prisma 6 client to the Prisma 8 client reads the same documents with these differences:
 
-- **The id is `_id`.** `id String @id @default(auto()) @map("_id") @db.ObjectId` is the field `_id` in Prisma 8 (a hex string, as in Prisma 6), not `id`.
+- **The id keeps its name and its type.** `id String @id @default(auto()) @map("_id") @db.ObjectId` is `id` in Prisma 8 too, a hex string. An id of another type, such as `id Int @id @map("_id")`, is read and written as that type, and must be passed to `create`, as in Prisma 6. An id with `@default(now())` can be left out.
+- **`Unsupported("...")` fields are visible.** The Prisma 6 client hides such a field; the Prisma 8 client types it as `BsonValue`, any BSON value. A `create` must pass a required one. Leave it out of updates unless you mean to change it: a stored 64-bit integer or whole double reads as a plain number, and writing that number back stores a 32-bit integer.
 - **Models are reached by collection name.** `model User { @@map("users") }` is `db.orm.users`, where Prisma 6 has `prisma.user`.
 - **Enum values are the stored values.** A member with `@map` is read and written as its stored value: `ADMIN @map("admin")` is `'admin'` in Prisma 8, where the Prisma 6 client exposes `'ADMIN'`.
 - **Optional fields.** An optional field is typed `T | null`. Prisma 6 leaves an unset optional field out of the document, so a document it wrote can read with the field absent rather than `null`; test for it with `== null`, which covers both.

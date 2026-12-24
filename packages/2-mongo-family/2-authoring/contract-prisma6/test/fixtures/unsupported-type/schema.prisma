@@ -4,7 +4,13 @@ datasource db {
 }
 
 model Place {
-  id       String                  @id @default(auto()) @map("_id") @db.ObjectId
-  location Unsupported("geometry")?
-  shape    Polygon
+  id     String                      @id @default(auto()) @map("_id") @db.ObjectId
+  shape  Polygon
+  vector Vector("x")?
+  scoped pg.Unsupported("geometry")?
+  native Unsupported("geometry")?    @db.String
+}
+
+type Area {
+  outline Path("x")
 }

@@ -1,0 +1,18 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["fullTextIndex"]
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model Two {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+  v  String
+  w  String
+
+  @@fulltext([v])
+  @@fulltext([w])
+}

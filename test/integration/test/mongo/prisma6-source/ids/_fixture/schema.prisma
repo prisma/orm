@@ -1,0 +1,74 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+enum Region {
+  EU @map("eu")
+  US
+}
+
+type Reading {
+  label String
+  raw   Unsupported("decimal")?
+}
+
+model StringId {
+  id    String  @id @map("_id")
+  label String?
+}
+
+model IntId {
+  id    Int     @id @map("_id")
+  label String?
+}
+
+model SmallId {
+  id    Int     @id @map("_id") @db.Int
+  label String?
+}
+
+model BigIntId {
+  id    BigInt  @id @map("_id")
+  label String?
+}
+
+model DateId {
+  id    DateTime @id @map("_id")
+  label String?
+}
+
+model NowId {
+  id    DateTime @id @default(now()) @map("_id")
+  label String?
+}
+
+model BytesId {
+  id    Bytes   @id @map("_id")
+  label String?
+}
+
+model FloatId {
+  id    Float   @id @map("_id")
+  label String?
+}
+
+model BooleanId {
+  id    Boolean @id @map("_id")
+  label String?
+}
+
+model EnumId {
+  id    Region  @id @map("_id")
+  label String?
+}
+
+model Event {
+  id        String                   @id @default(auto()) @map("_id") @db.ObjectId
+  name      String
+  seenAt    DateTime?                @default(now())
+  changedAt DateTime?                @updatedAt
+  legacy    Unsupported("decimal")?
+  parts     Unsupported("anything")[]
+  reading   Reading?
+}

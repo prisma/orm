@@ -1,0 +1,60 @@
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+enum Region {
+  EU @map("eu")
+  US
+}
+
+model ObjectIdKey {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+}
+
+model StringKey {
+  id String @id @map("_id")
+}
+
+model IntKey {
+  id Int @id @map("_id")
+}
+
+model SmallIntKey {
+  id Int @id @map("_id") @db.Int
+}
+
+model BigIntKey {
+  id BigInt @id @map("_id")
+}
+
+model DateTimeKey {
+  id DateTime @id @map("_id")
+}
+
+model NowKey {
+  id DateTime @id @default(now()) @map("_id")
+}
+
+model BytesKey {
+  id Bytes @id @map("_id")
+}
+
+model FloatKey {
+  id Float @id @map("_id")
+}
+
+model BooleanKey {
+  id Boolean @id @map("_id")
+}
+
+model EnumKey {
+  id      Region        @id @map("_id")
+  offices OfficeOfKey[]
+}
+
+model OfficeOfKey {
+  id       String  @id @map("_id")
+  regionId Region
+  region   EnumKey @relation(fields: [regionId], references: [id])
+}
