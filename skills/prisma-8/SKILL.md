@@ -6,13 +6,14 @@ description: >-
   contract.prisma, or a prisma.config.ts with definePrismaConfig. The request
   rarely says so. It asks to change records the app already has while people
   use it, to save something new, to change or remove something that is saved,
-  to show or search stored data, to fix a slow page or a deploy that fails on
-  a migration, or to set up or upgrade Prisma 8. Load this before you plan the
-  change: one wrong migration gives the people using the app errors or loses
-  their records, and what you remember about Prisma describes older versions.
-  Also use for a dotted error code such as MIGRATION.HASH_MISMATCH, for a
-  Prisma 8 extension package, and for questions about Prisma 8. Do not use for
-  Prisma ORM 7 or earlier (schema.prisma + @prisma/client).
+  to show or search stored data, to control who may see which records, to fix
+  a slow query or a deploy that fails on a migration, to merge a branch that
+  has a migration, or to set up or upgrade Prisma 8. Load this before you plan
+  the change: one wrong migration gives the people using the app errors or
+  loses their records, and what you remember about Prisma describes older
+  versions. Also use for a dotted error code such as MIGRATION.HASH_MISMATCH,
+  for a Prisma 8 extension package, and for questions about Prisma 8. Do not
+  use for Prisma ORM 7 or earlier (schema.prisma + @prisma/client).
 metadata:
   library: '@prisma/orm-postgres'
   library_version: '8.0.1'
@@ -47,7 +48,7 @@ A deploy compares contracts, not files: it follows the migration graph from the 
 
 ## Keep the running app working
 
-When a change touches what an app has stored (existing records need a new form or value, or a field is renamed, retyped, removed or made required), the user wants every record right, people able to correct it, no errors for anyone using the app, and nothing deleted without their yes. A deploy changes the database while the previous version of the app still serves people, so one migration can give them errors, and the plan doesn't warn you. When people use the app, start with [`references/migrations-live-app.md`](references/migrations-live-app.md): it spreads the change over several deploys, each safe for the version that is running, and has a complete `migration.ts`. Take that route yourself; don't ask the user to choose between errors and more deploys. A field or model that only gets a new name needs no migration: keep its stored name with `@map` or `@@map` (but add no `@@map` to a variant that shares its base's table).
+When a change touches what an app has stored (existing records need a new form or value, or a field is renamed, retyped, removed or made required), the user wants every record right, people able to correct it, no errors for anyone using the app, and nothing deleted without their yes. A deploy changes the database while the previous version of the app still serves people, so one migration can give them errors, and the plan doesn't warn you. Unless the user said that nobody uses the app, assume that people do, and start with [`references/migrations-live-app.md`](references/migrations-live-app.md): it spreads the change over several deploys, each safe for the version that is running, and has a complete `migration.ts`. Take that route yourself; don't ask the user to choose between errors and more deploys. A field or model that only gets a new name needs no migration: keep its stored name with `@map` or `@@map` (but add no `@@map` to a variant that shares its base's table).
 
 ## The canonical model (one paragraph)
 

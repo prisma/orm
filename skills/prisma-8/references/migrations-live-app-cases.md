@@ -4,17 +4,27 @@
 
 `references/migrations-live-app.md` has the route these cases change: four deploys, the conversion, and what to ask before a drop. Read it first.
 
-- *Remove a field, or make one required or unique*
+- *Remove a field*
+- *A stricter field: required, unique, or a fixed list (enum)*
 - *Remove a whole model*
 - *SQLite and MySQL*
 - *A deploy without a ref*
 - *Use the old field's name again*
 
-## Remove a field, or make one required or unique
+## Remove a field
 
-- **Removing a field** is the clean-up, deploys 3 and 4, after one deploy that makes it optional if it is required and has no `@default`. What would be lost is every row where it isn't NULL.
-- **Making a field required, or adding a required one,** is deploys 1 and 2 without the old field.
-- **Making a field unique** takes two deploys: the running version can still write a duplicate, so first the app refuses them. Then list the duplicates that are left, and ask the owner which records to keep, merge or change: the unique index can't be built while one remains.
+This is the clean-up, deploys 3 and 4, after one deploy that makes the field optional if it is required and has no `@default`. What would be lost is every row where it isn't NULL.
+
+## A stricter field: required, unique, or a fixed list (enum)
+
+The field stays, and it takes two deploys, because the running version can still write what the new rule refuses:
+
+1. The app writes only what the new rule allows. A new required field without `@default` goes in here, as optional. (With `@default` it is safe in one deploy.)
+2. One migration corrects the records that don't fit, and then adds the rule. First ask the owner what those records should become. Change the contract, emit and plan, put a data transform before the planned step, and run the file with `node`. While a record doesn't fit, the planned step fails.
+
+- **Required:** plan with `--backfill`, which writes the place for the transform (`references/migrations.md` § *Workflow — Fill a placeholder*).
+- **A fixed list:** a text field that becomes an enum with `@@type("pg/text@1")` keeps its column, and the plan only adds a check. The transform is like the one in `references/migrations-live-app.md`, with a `CASE` that maps the old values, and its `check` looks for values outside the list.
+- **Unique:** ask the owner for a rule and not for each pair. Before a duplicate is deleted, move the records that point to it to the one that stays: a relation with `onDelete: Cascade` would delete them, and `SetNull` would cut the link. Tell the owner about both. `run` takes an array, so one transform can move and then delete.
 
 ## Remove a whole model
 
@@ -34,7 +44,7 @@ The condition that finds the rows to convert is `"durationMinutes" IS NOT <new v
 - **MySQL always, and SQLite when only rows change:** a `rawSql` step, because MySQL has no data transform and SQLite's takes no `invariantId`. Its precheck and postcheck ask whether any row still needs the change:
 
 ```typescript
-const text = `replace("duration", ' min', '')`;
+const text = `CASE WHEN "duration" LIKE '% min' THEN substr("duration", 1, length("duration") - 4) END`;
 const newValue = `CASE WHEN CAST(CAST(${text} AS INTEGER) AS TEXT) = ${text} THEN CAST(${text} AS INTEGER) END`; // NULL unless all of it is a number
 const left = `EXISTS (SELECT 1 FROM "Event" WHERE "durationMinutes" IS NOT ${newValue})`;
 
@@ -43,14 +53,16 @@ rawSql({
   label: 'Convert Event.duration',
   operationClass: 'data',
   invariantId: 'event-duration-converted', // only when the migration changes no field
-  target: { id: 'sqlite' }, // or 'mysql'
+  target: { id: 'sqlite' }, // 'mysql' on MySQL
   precheck: [{ description: 'a row needs converting', sql: `SELECT ${left}` }],
   execute: [{ description: 'convert', sql: `UPDATE "Event" SET "durationMinutes" = ${newValue} WHERE "durationMinutes" IS NOT ${newValue}` }],
   postcheck: [{ description: 'no row needs converting', sql: `SELECT NOT ${left}` }],
 }),
 ```
 
-On MySQL, quote names with backticks, written `` \` `` inside the template: ``FROM \`Event\` ``. On MySQL and MariaDB, write four backslashes for one inside a quoted string (`'\\\\d+'`), because the database drops one too. `migration plan` can't make a column optional on MySQL, so write deploy 2 with `migration new`.
+Run the file with `node`, as in `references/migrations-live-app.md`.
+
+On MySQL, use the condition above, quote names with backticks, written `` \` `` inside the template, and write `newValue` anew, for example ``CASE WHEN \`duration\` REGEXP '^[0-9]+ min$' THEN CAST(REPLACE(\`duration\`, ' min', '') AS SIGNED) END``. On MySQL and MariaDB, write four backslashes for one inside a quoted string (`'\\\\d+'`), because the database drops one too. `migration plan` can't make a column optional on MySQL, so write deploy 2 with `migration new`.
 
 ## A deploy without a ref
 

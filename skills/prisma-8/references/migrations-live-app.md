@@ -13,24 +13,27 @@ A deploy runs its migrations while the previous version of the app still serves 
 | 3 | None: the drop is planned, but the deploy's ref stays where it is | Uses only the new field |
 | 4 | Drops the old field | No change |
 
+This is a one-safe-path case: another order breaks the app or loses values.
+
 **After deploy 2 the owner has what they asked for. Deploys 3 and 4 only clean up, and need the owner's yes.** The owner is the person you work for. Tell them how many deploys it takes; don't ask them about SQL or whether to accept errors.
 
 ## Is this your route?
 
-- **Nobody uses the app yet:** the owner says so, or has just created the project with you. The project alone can't show it, because a host's dashboard can hold the deploy command and the database address. Then one deploy is enough: use `references/migrations.md`, with the file under *Deploy 2* below for the conversion. Convert in one migration and drop in a later one, and ask as in *Clean up* before the drop if the database holds records.
+- **Nobody uses the app yet:** the owner says so, or has just created the project with you. The project alone can't show it, because a host's dashboard can hold the deploy command and the database address. Then use `references/migrations.md` (`--convert` for a change of type), and ask as in *Clean up* before real records are deleted. If the owner hasn't said it, assume that people use the app.
 - **The deploy runs `db migrate` without `--to`,** or Composer's `targetRef` is `@contract`: read `references/migrations-live-app-cases.md` § *A deploy without a ref* first. With no `migrations/` folder, set up migrations first (`references/migration-model.md`).
 - **The app is on SQLite or MySQL:** the conversion is written another way (`references/migrations-live-app-cases.md` § *SQLite and MySQL*).
-- **A field goes without a replacement, or becomes required or unique, or a whole model goes:** `references/migrations-live-app-cases.md`.
+- **MongoDB:** the old version still serves people there too, so the order of the deploys and the questions to the owner are the same reasoning. The files here are for Postgres (`references/migrations.md` § *Mongo* shows a transform), and nobody has tried this route on MongoDB: rehearse it on a copy first.
+- **A field goes without a replacement, gets stricter (required, unique, or a fixed list such as an enum), or a whole model goes:** `references/migrations-live-app-cases.md`.
 - **Only the name changes:** change it in the contract and the code, and keep the stored name with `@@map` or `@map`. No migration. A variant that shares its base model's table has no stored name of its own: rename it, keep its value in `@@base`, and don't add `@@map`, which would move its rows.
 - **Safe in one deploy:** a new table, a new optional field, a new field with `@default`, unless it is unique and the default would give every existing row the same value. A required field with only `@onCreate` is not: the client fills it, and the running version's client doesn't know it.
 - **This route:** a new type, a new form, or a new meaning, such as an amount from whole units to cents, or a different stored value for an enum member.
 - **Anything else:** after the migration, does every query the running version sends still succeed and mean the same, and does the schema still accept every value it writes? If not, it takes several deploys.
 
-Each deploy starts when the one before has replaced every instance of the old version, in each environment separately. Bring a deploy to production before the next one reaches staging: after all four on staging, `migration ref set production staging` would run them on production at once.
+Each deploy starts when the one before has replaced every instance of the old version, in each environment separately. Bring a deploy to production before the next one reaches staging: after all four on staging, `migration ref set production staging` would run them on production at once. So stop after each one: tell the owner what is live and what comes next, and write it in the project where the next session finds it, since that can be days later and another agent.
 
 ## Deploy 1: add the new field
 
-Plan it with `prisma migration plan --from <ref> --name <name>`, and point the deploy's ref at it in the same commit as the code: `prisma migration ref set <ref> <migration dir>`. Without that, the new version starts without its column.
+Change the contract, run `prisma contract emit`, plan with `prisma migration plan --from <ref> --name <name>`, and point the deploy's ref at it in the same commit as the code: `prisma migration ref set <ref> <migration dir>`. Without that, the new version starts without its column.
 
 **One of the two fields decides, and the app computes the other from it.** Until deploy 2 that is the old field: nobody can enter or correct the new one yet. On every create, and whenever the old field changes, the app computes the new one by the same rules as the conversion in deploy 2, and never as NULL if deploy 2 makes it required.
 
@@ -41,9 +44,10 @@ First list the old values that don't convert, and ask the owner what to do with 
 **No field changes,** because the old field is optional already and the new one stays optional. `migration plan` finds nothing, so:
 
 1. `prisma migration new --from <ref> --name <name>`, while the emitted contract is that ref's contract.
-2. Fill in its `migration.ts` as below, with an `invariantId` no other migration has used, and run it with `node`.
-3. `prisma migration ref invariant add <ref> <invariantId>`. Without the id on the ref, `db migrate` says "Already up to date", converts nothing, and the clean-up deletes the values. Every environment's ref needs it when it is to deploy this migration: `migration ref set <other-ref> <ref>` copies the ids, but setting a ref to a migration doesn't.
-4. `prisma db migrate --to <ref>` must report the migration as applied.
+2. Fill in its `migration.ts` as below, with an `invariantId` no other migration has used.
+3. Run the file with `node`, as described below it.
+4. `prisma migration ref invariant add <ref> <invariantId>`. Without the id on the ref, `db migrate` says "Already up to date", converts nothing, and the clean-up deletes the values. Every environment's ref needs it when it is to deploy this migration: `migration ref set <other-ref> <ref>` copies the ids, but setting a ref to a migration doesn't.
+5. `prisma db migrate --to <ref>` must report the migration as applied.
 
 ```typescript
 // migrations/app/20260515T1200_convert_event_duration/migration.ts
@@ -86,7 +90,9 @@ MigrationCLI.run(import.meta.url, M);
 
 Keep the lines the command wrote, and add the client, the three definitions and the transform.
 
-**A field changes too,** as it always does when the old one is required: `prisma migration plan --from <ref> --name <name>` writes the file, no `invariantId` is needed, and the ref moves as in deploy 1. Add the same client and definitions, and put the transform before the planned `dropNotNull`, which locks the table until the migration ends:
+**Then run it: `node <migration dir>/migration.ts`,** after every edit. `db migrate` doesn't read this file but the `ops.json` that running it writes, and it says nothing when that is older: the deploy succeeds and converts nothing. `prisma migration show <migration dir>` must list a `Data transform`.
+
+**A field changes too,** as it always does when the old one is required: make the old one optional in the contract and emit; `prisma migration plan --from <ref> --name <name>` writes the file, no `invariantId` is needed, and the ref moves as in deploy 1. Add the same client and definitions, and put the transform before the planned `dropNotNull`, which locks the table until the migration ends:
 
 ```typescript
     return [
@@ -98,7 +104,7 @@ Keep the lines the command wrote, and add the client, the three definitions and 
     ];
 ```
 
-If the new field becomes required, plan with `--backfill Event.durationMinutes`, and replace only the two placeholders, with this `check` and `run`.
+If the new field becomes required, plan with `--backfill Event.durationMinutes`, and replace only the two placeholders, with this `check` and `run`. In both cases run the file with `node` and check it with `migration show`, as above: the plan has already written an `ops.json` without your conversion.
 
 - **`differs` finds every row where the two differ, not only the empty ones,** because while deploy 1 rolled out the old version still changed and cleared the old field alone. If people could already edit the new field, convert only the empty rows, and tell the owner that rows the old version changed need checking.
 - **`newValue` is the conversion.** For a plain copy it returns `f.duration`. `.returns(...)` takes the new field's `codecId` from `contract.json`. Double every backslash, because JavaScript can drop a single one with no error. Match the whole value: a pattern that matches only the start turns `1.5 h` into 1, and no check notices.
@@ -122,7 +128,7 @@ The old field does no harm while it waits. Before it leaves the contract, settle
 
 If the policy forbids it or the owner says no, stop here: keep the old field in the contract as optional, stop writing it in the next deploy, and tell the owner that the column stays.
 
-**Deploy 3:** take the old field out of the contract and the code. Only then does no query name the column, `create` and `update` included. Plan the drop with `prisma migration plan --from <ref> --name <name> --delete Event.duration` and commit it, but leave the ref where it is. Until deploy 4, one `CONTRACT.SIGNATURE_MISMATCH` warning per client is expected. Don't `db sign`: it would record the drop as done, and the column would stay. Don't run `db migrate` without `--to <ref>`: it would run the drop.
+**Deploy 3:** take the old field out of the contract and the code, and emit. Only then does no query name the column, `create` and `update` included. Plan the drop with `prisma migration plan --from <ref> --name <name> --delete Event.duration` and commit it, but leave the ref where it is. Until deploy 4, one `CONTRACT.SIGNATURE_MISMATCH` warning per client is expected. Don't `db sign`: it would record the drop as done, and the column would stay. Don't run `db migrate` without `--to <ref>`: it would run the drop.
 
 **Deploy 4:** point the ref at that migration. It can wait for the next change; plan that one with `--from` the migration that drops the column.
 
@@ -132,6 +138,7 @@ Go back one version only, because each migration is safe only for the version ju
 
 ## Checklist
 
+- [ ] `migration show` listed the conversion before deploy 2.
 - [ ] Every record is converted, or the owner has decided about it.
 - [ ] People can correct the new values in the running app.
 - [ ] Each deploy worked for the version that was running, and waited for the one before.

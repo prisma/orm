@@ -18,7 +18,7 @@ Both files are **emitted artefacts**. Edit the source; never the JSON or `.d.ts`
 
 ## When to Use
 
-- User wants to add, change, or remove a model / field / relation.
+- User wants to add, change, or remove a model / field / relation. If people use the app and a stored field or model changes or goes, read `references/migrations-live-app.md` first: the contract changes in steps.
 - User wants to add an index (including a descending column or a nulls placement), unique constraint, check constraint, enum, or value object (composite type).
 - User wants to add a namespace block (Postgres schema) or a cross-contract foreign key.
 - User wants to set `@@control` on a model or configure `defaultControlPolicy`.
@@ -131,6 +131,8 @@ cat prisma.config.ts
 If `contract:` is an entry, or a string ending in `.prisma`, the source is PSL: read its `path`. If it is a string ending in `.ts`, the source is the TS builder. If it is `prisma7Schema(path, …)` or `prisma6Schema(path)`, the source is the earlier Prisma's `schema.prisma` at that path; see *An existing Prisma schema, during adoption*. If `prisma.config.ts` is missing, route to `references/quickstart.md`.
 
 ## Workflow — Edit a model / field / relation (PSL)
+
+**Removing a field, or changing its type, its meaning or its values, in an app people use:** start with `references/migrations-live-app.md`. One edit of the contract can break the version that is running.
 
 The concept: PSL models lower to tables (or collections, on Mongo); fields lower to columns; `@relation(...)` declares the FK side. The other model gets a relation, and something to `include` from, only when it declares the back-reference itself with no `fields`/`references`: a list field (`posts Post[]`), or an optional singular field for a one-to-one (`profile Profile?`). A singular back-reference needs the FK fields to be unique (`@unique`, or `@@unique([...])` on the FK side); otherwise emit fails with `PSL_NON_UNIQUE_BACKRELATION`.
 

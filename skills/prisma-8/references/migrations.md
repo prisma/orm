@@ -1,7 +1,7 @@
 
 # Prisma 8 — Migration Authoring
 
-> **Do people use this app, and does the change touch what they have stored?** Existing records (rows) that need a new form, unit or value (a backfill, data migration, data transform, raw SQL), or a field that is renamed, retyped, turned into an enum, removed, or made required or unique: start with `references/migrations-live-app.md`. It has the whole route and a complete `migration.ts`. A migration written from this page alone can break the version of the app that is running. **Nobody uses the app yet, or only new tables and optional fields are added: stay here.**
+> **Do people use this app, and does the change touch what they have stored?** Unless the owner said that nobody uses it, assume that people do. Existing records (rows) that need a new form, unit or value (a backfill, data migration, data transform, raw SQL), or a field that is renamed, retyped, turned into an enum, removed, or made required or unique: start with `references/migrations-live-app.md`. It has the whole route and a complete `migration.ts`. A migration written from this page alone can break the version of the app that is running. **The owner said that nobody uses the app yet, or only new tables and optional fields are added: stay here.**
 
 ## Existing records in an app people use (backfill, data migration, raw SQL): `references/migrations-live-app.md`
 
@@ -451,7 +451,7 @@ this.dataTransform(this.endContract, 'create-suppliers', {
 }),
 ```
 
-**Run it before you hand it over,** on a local database holding awkward rows: empty, NULL, in an unexpected form, already changed. Then read the rows. Nothing checks the raw text until a database runs it. Double every backslash (`'\\d+'`), because JavaScript can drop a single one with no error. A pattern must match the whole value: one that matches only the start turns `12.5` into 12, and no check notices.
+**Run it before you hand it over,** on a local database holding awkward rows: empty, NULL, in an unexpected form, already changed. Then read the rows. Nothing checks the raw text until a database runs it. Double every backslash (`'\\d+'`), because JavaScript can drop a single one with no error (four on MySQL and MariaDB: `references/migrations-live-app-cases.md` § *SQLite and MySQL*). A pattern must match the whole value: one that matches only the start turns `12.5` into 12, and no check notices.
 
 **Tell the user what will happen to their records**, in their words, and ask only what they can answer, such as what to do with the values that don't fit.
 
