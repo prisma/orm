@@ -1,12 +1,13 @@
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
 import { bsonClassTag } from '@internal/mongo-value';
 import {
+  type BsonLibrary,
   type ExtendedJsonRefusal,
   type ExtendedJsonWritten,
+  fromExtendedJson,
   toExtendedJson,
 } from '@internal/mongo-value/extended-json';
 import { blindCast } from '@internal/utils/casts';
-import type { Result } from '@internal/utils/result';
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
 
 const EXTENDED_JSON = 'extendedJson';
@@ -150,6 +151,7 @@ function misplacedValue(value: unknown, path: string): string | undefined {
       return path;
   }
   if (value === null) return undefined;
+  if (isChangedByJson(value)) return path;
   if (Array.isArray(value)) {
     for (const [index, entry] of value.entries()) {
       const at = `${path}[${index}]`;
@@ -158,7 +160,7 @@ function misplacedValue(value: unknown, path: string): string | undefined {
     }
     return undefined;
   }
-  if (isChangedByJson(value) || hasExtendedJsonKey(value)) return path;
+  if (hasExtendedJsonKey(value)) return path;
   for (const [key, entry] of Object.entries(value)) {
     const lost = misplacedValue(entry, path === '' ? key : `${path}.${key}`);
     if (lost !== undefined) return lost;
@@ -360,12 +362,9 @@ export function hasStoredValues(operation: object): boolean {
 }
 
 /**
- * Turns an operation as `ops.json` holds it, or as a factory returns it, back into one with its BSON values and no field `valueFormat`. `decode` builds the values of one stored document: the caller passes it, so that this package loads no BSON library.
+ * Turns an operation as `ops.json` holds it, or as a factory returns it, back into one with its BSON values and no field `valueFormat`. The caller passes the BSON library that builds the values, so this package loads none.
  */
-export function decodeBsonValues<T>(
-  operation: T,
-  decode: (stored: unknown) => Result<unknown, ExtendedJsonRefusal>,
-): T {
+export function decodeBsonValues<T>(operation: T, bson: BsonLibrary): T {
   if (!isRecord(operation) || operation['valueFormat'] === undefined) return operation;
   const { valueFormat, ...unmarked } = operation;
   const refused = (at: string, message: string) =>
@@ -380,7 +379,7 @@ export function decodeBsonValues<T>(
   }
   return blindCast<T, 'the operation without its optional marker'>(
     mapDocuments(unmarked, (document, place) => {
-      const read = decode(document);
+      const read = fromExtendedJson(document, bson);
       if (!read.ok) {
         throw refused(
           pathOf(place, read.failure),

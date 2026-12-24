@@ -50,12 +50,11 @@ import {
   RawUpdateOneCommand,
 } from '@internal/mongo-query-ast/execution';
 import { bsonClassTag } from '@internal/mongo-value';
-import { fromExtendedJson } from '@internal/mongo-value/extended-json';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { isStructuredError, type StructuredError } from '@internal/utils/structured-error';
 import { type } from 'arktype';
-import { Binary, Code, EJSON, UUID } from 'bson';
+import * as bson from 'bson';
 import { mongoTargetError } from '../mongo-target-errors';
 
 const IndexKeyDirection = type('1 | -1 | "text" | "2dsphere" | "2d" | "hashed"');
@@ -554,19 +553,14 @@ function stripUndefinedDeep(value: unknown): SerializedSlot {
     );
   }
   const entries = Object.entries(value);
-  const out: Record<string, unknown> = {};
-  let changed = false;
-  for (const [key, val] of entries) {
-    if (val === undefined) {
-      changed = true;
-      continue;
-    }
-    const stripped = stripUndefinedDeep(val);
-    if (stripped !== val) changed = true;
-    out[key] = stripped;
-  }
+  const kept = entries.flatMap(([key, entry]) =>
+    entry === undefined ? [] : [[key, stripUndefinedDeep(entry)] as const],
+  );
+  const changed =
+    kept.length !== entries.length ||
+    kept.some(([key, entry]) => entry !== Reflect.get(value, key));
   return changed
-    ? out
+    ? Object.fromEntries(kept)
     : blindCast<SerializedSlot, 'object serialized values are valid operation JSON slots'>(value);
 }
 
@@ -943,9 +937,7 @@ function deserializeDmlOp(json: unknown): MongoDmlOperation {
 }
 
 export function deserializeMongoOp(json: unknown): AnyMongoMigrationOperation {
-  const operation = decodeBsonValues(json, (stored) =>
-    fromExtendedJson(stored, { Binary, Code, EJSON, UUID }),
-  );
+  const operation = decodeBsonValues(json, bson);
   return isDmlOperationJson(operation) ? deserializeDmlOp(operation) : deserializeDdlOp(operation);
 }
 

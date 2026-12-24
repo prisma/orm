@@ -346,6 +346,7 @@ Why the operation has to say so: MongoDB accepts `{ $set: { at: { $date: '…' }
 | Text with half of a surrogate pair, a `Decimal128` in an unusual encoding | It would have the same stored form, or the same bytes, as another value |
 | A JavaScript regular expression with a flag other than `i`, `m` and `s` | Only these mean the same in MongoDB |
 | A document with the key `_bsontype` | The driver takes it for a value of its own library, and refuses to store it |
+| A document or an array with a `toJSON` method | `JSON.stringify` would write what the method returns, and not the members |
 | A `DBRef` | MongoDB stores it as the document `{ $ref, $id }`, so the message says to write that |
 | A plain object with a key of Extended JSON (`$oid`, `$date`, `$numberInt`, `$numberLong`, `$numberDouble`, `$numberDecimal`, `$binary`, `$timestamp`, `$regularExpression`, `$code`, `$symbol`, `$minKey`, `$maxKey`, `$uuid`), such as `{ $oid: '…' }` copied from a MongoDB tool | MongoDB does not read it as an ObjectId: in an update it stores a subdocument, and in a filter it refuses the key. The message says to write `new ObjectId("…")` |
 
@@ -360,7 +361,7 @@ A stage of the typed query builder holds BSON values in its literals and field f
 
 When an extension's own `OpFactoryCall` takes part in a plan, the target converts the operation it returns.
 
-**Comparing.** A check compares BSON values by value, and numbers by their numeric value, because the driver reads a stored `long` as a JavaScript number. As in MongoDB, `$gt`, `$gte`, `$lt` and `$lte` hold only between two values of the same type, so a check for a date before 2020 does not match a document whose date is `null`, and a missing field equals `null`. A comparison the evaluator does not make is refused: `$in` with a regular expression, and ordering against a document, an array, a regular expression, `MinKey`, `MaxKey` or `NaN`. A check that never holds would skip its operation, and the migration would count as applied. These rules hold for every operation the runner reads, also one that an earlier release wrote. `8.0.1` compared differently, but no check that Prisma writes makes a comparison the rules change.
+**Comparing.** A check compares BSON values by value, and numbers by their numeric value, because the driver reads a stored `long` as a JavaScript number. As in MongoDB, `$gt`, `$gte`, `$lt` and `$lte` hold only between two values of the same type, so a check for a date before 2020 does not match a document whose date is `null`, and a missing field equals `null`. A comparison the evaluator does not make is refused: `$in` with a regular expression, and ordering against a document, an array, a regular expression, `MinKey`, `MaxKey` or `NaN`. So is ordering a stored date outside the range of a JavaScript `Date`, which the driver reads as an invalid date, and a comparison with the collection or the database of a reference to a collection with one dot in its name: the driver reads `{ $ref: 'fs.files' }` and `{ $ref: 'files', $db: 'fs' }` alike. A check that never holds would skip its operation, and the migration would count as applied. These rules hold for every operation the runner reads, also one that an earlier release wrote. `8.0.1` compared differently, but no check that Prisma writes makes a comparison the rules change.
 
 ## Composability
 

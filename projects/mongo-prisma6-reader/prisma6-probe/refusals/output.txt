@@ -1,0 +1,478 @@
+=== validate
+id: String without @map
+  error: Error validating field `id` in model `A`: MongoDB model IDs must have an @map("_id") annotation.
+id: list
+  error: Error parsing attribute "@id": Fields that are marked as id must be required.
+id: optional
+  error: Error parsing attribute "@id": Fields that are marked as id must be required.
+id: Json
+  valid
+id: Unsupported
+  error: Error validating model "A": Each model must have at least one unique criteria that has only required fields. Either mark a single field with `@id`, `@unique` or add a multi field criterion with `@@id([])` or `@@unique([])` to the model. The following unique criterias were not considered as they contain fields that are not required:
+id: composite type
+  valid
+id: Decimal
+  error: Error validating field `id` in model `A`: Field `id` in model `A` can't be of type Decimal. The current connector does not support the Decimal type.
+id: auto() on plain String
+  error: Error validating field `id` in model `A`: MongoDB `@default(auto())` fields must have `ObjectId` native type.
+id: auto() on Int
+  error: Error validating field `id` in model `A`: MongoDB `@default(auto())` fields must have `ObjectId` native type.
+id: auto() on Bytes @db.ObjectId
+  valid
+id: DateTime @updatedAt
+  valid
+id: DateTime @default(now()) @updatedAt
+  valid
+id: DateTime @db.Date @default(now())
+  valid
+id: Int @default(now())
+  error: Error parsing attribute "@default": The function `now()` cannot be used on fields of type `Int`.
+id: Int @db.Int
+  valid
+id: autoincrement()
+  error: Error parsing attribute "@default": The `autoincrement()` default value is used with a datasource that does not support it.
+id: enum
+  valid
+id: ObjectId, ignored, with a unique field
+  valid
+id: Int, ignored, with a unique field
+  valid
+id: Int, ignored, alone
+  valid
+id: @@id of two
+  error: Error validating model "A": The current connector does not support compound ids.
+id: @@id of one
+  valid
+id: @@id of one with sort
+  error: Error parsing attribute "@@id": The sort argument is not supported in the primary key with the current connector
+id: @@id of one, ObjectId with auto()
+  valid
+id: @@id of one, not mapped
+  error: Error validating field `id` in model `A`: MongoDB model IDs must have an @map("_id") annotation.
+id: @@id of one, optional
+  error: Error validating model "A": The id definition refers to the optional field `id`. ID definitions must reference only required fields.
+id: @@id of one, ignored
+  valid
+id: @@id of one with name
+  valid
+id: @@id of one with map
+  error: Error validating model "A": You defined a database name for the primary key on the model. This is not supported by the provider.
+id: @@id of a path
+  error: Error validating model "A": The multi field id declaration refers to the unknown field `id.a`.
+id: @@id of a composite type
+  valid
+id: @id and @@id on one field
+  error: Error validating model "A": Each model must have at most one id criteria. You can't have `@id` and `@@id` at the same time.
+id: Json, ignored
+  valid
+id: DateTime @updatedAt, ignored
+  valid
+id: composite type, ignored
+  valid
+id: Json with a default
+  valid
+id: ObjectId @updatedAt
+  error: Error parsing attribute "@updatedAt": Fields that are marked with @updatedAt must be of type DateTime.
+id: DateTime @db.Timestamp
+  valid
+id: @@id without brackets
+  valid
+id: @@id without brackets, named
+  valid
+id: none
+  error: Error validating model "A": Each model must have at least one unique criteria that has only required fields. Either mark a single field with `@id`, `@unique` or add a multi field criterion with `@@id([])` or `@@unique([])` to the model.
+  error: Invalid model: MongoDB models require exactly one identity field annotated with @id
+id: none, unique
+  error: Invalid model: MongoDB models require exactly one identity field annotated with @id
+_id on another field
+  error: Field "b" is already defined on model "A".
+updatedAt: Int
+  error: Error parsing attribute "@updatedAt": Fields that are marked with @updatedAt must be of type DateTime.
+updatedAt: DateTime list
+  error: Error parsing attribute "@updatedAt": Fields that are marked with @updatedAt cannot be lists.
+updatedAt: optional with now()
+  valid
+default: now() on Int
+  error: Error parsing attribute "@default": The function `now()` cannot be used on fields of type `Int`.
+default: now() on a list
+  valid
+default: auto() off the id
+  error: Error validating field `v` in model `A`: MongoDB `@default(auto())` fields must have the `@id` attribute.
+default: auto() in a composite type
+  error: Error parsing attribute "@default": The function `auto()` is not supported on composite fields.
+default: null
+  error: Error parsing attribute "@default": Expected a String value, but found `null`.
+default: autoincrement()
+  error: Error parsing attribute "@default": The `autoincrement()` default value is used with a datasource that does not support it.
+default: sequence()
+  error: Unknown function in @default(): `sequence` is not known. You can read about the available functions here: https://pris.ly/d/attribute-functions
+default: uuid() on Int
+  error: Error parsing attribute "@default": The function `uuid()` cannot be used on fields of type `Int`.
+default: uuid() on a list
+  valid
+default: cuid() on Int
+  error: Error parsing attribute "@default": The function `cuid()` cannot be used on fields of type `Int`.
+default: ulid()
+  valid
+default: ulid() on Int
+  error: Error parsing attribute "@default": The function `ulid()` cannot be used on fields of type `Int`.
+default: nanoid(5)
+  valid
+default: nanoid() on Int
+  error: Error parsing attribute "@default": The function `nanoid()` cannot be used on fields of type `Int`.
+default: uuid() on Bytes
+  error: Error parsing attribute "@default": The function `uuid()` cannot be used on fields of type `Bytes`.
+default: literal list
+  valid
+default: named value argument
+  valid
+default: on a composite-type field of a composite type
+  error: Error validating field `d` in composite type `D`: Defaults on fields of type composite are not supported. Please remove the `@default` attribute.
+default: on a composite-type field
+  error: Error validating field `c` in composite type `C`: Defaults on fields of type composite are not supported. Please remove the `@default` attribute.
+default: dbgenerated() on Unsupported
+  error: Error validating field `v` in model `A`: The `dbgenerated()` function is not allowed with MongoDB. Please use `auto()` instead.
+default: dbgenerated
+  error: Error validating field `v` in model `A`: The `dbgenerated()` function is not allowed with MongoDB. Please use `auto()` instead.
+default: on composite now()
+  valid
+Unsupported: list
+  valid
+Unsupported: required
+  valid
+Unsupported: composite list
+  valid
+Unsupported: @map
+  valid
+Unsupported: @unique
+  valid
+Unsupported: @@index
+  valid
+Unsupported: native type
+  error: Attribute not known: "@db.String".
+Unsupported: @default(now())
+  error: Error parsing attribute "@default": Only @default(dbgenerated("...")) can be used for Unsupported types.
+Unsupported: @updatedAt
+  error: Error parsing attribute "@updatedAt": Fields that are marked with @updatedAt must be of type DateTime.
+Unsupported: no argument
+  error: Error validating: This line is not a valid field or attribute definition.
+Unsupported: two arguments
+  error: Error validating: This line is not a valid field or attribute definition.
+type with arguments
+  error: Error validating: This line is not a valid field or attribute definition.
+unknown type
+  error: Type "Polygon" is neither a built-in type, nor refers to another model, composite type, or enum.
+native: @db.Timestamp
+  valid
+native: @db.ObjectId on Int
+  error: Native type ObjectId is not compatible with declared field type Int, expected field type String or Bytes.
+native: on enum
+  error: Attribute not known: "@db.String".
+native: on composite
+  error: Attribute not known: "@db.Json".
+composite: @map to a leading underscore
+  valid
+composite: field named _v
+  error: Error validating: This line is not a valid field or attribute definition.
+composite: field named v-w
+  valid
+composite: field named with digits first
+  valid
+composite: @unique
+  error: Error validating: Defining `@unique` attribute for a field in a composite type is not allowed.
+  error: Attribute not known: "@unique".
+composite: @id
+  error: Error validating: Defining `@id` attribute for a field in a composite type is not allowed.
+  error: Attribute not known: "@id".
+composite: @ignore
+  error: Attribute not known: "@ignore".
+composite: @updatedAt
+  error: Attribute not known: "@updatedAt".
+composite: @relation
+  error: Error validating: Defining `@relation` attribute for a field in a composite type is not allowed.
+  error: Attribute not known: "@relation".
+composite: @@map
+  error: Error validating: The name of a composite type is not persisted in the database, therefore it does not need a mapped database name.
+composite: @@ignore
+  error: Error validating: A composite type cannot have block-level attributes.
+composite: @@index
+  error: Error validating: An index should be defined in the model containing the embed.
+attribute: @shardKey
+  error: Error parsing attribute "@shardKey": Defining shard keys requires enabling the `shardKeys` preview feature
+  error: Error parsing attribute "@shardKey": Shard keys are not currently supported for provider mongodb
+attribute: @@shardKey
+  error: Error parsing attribute "@@shardKey": Defining shard keys requires enabling the `shardKeys` preview feature
+  error: Error parsing attribute "@@shardKey": Shard keys are not currently supported for provider mongodb
+attribute: unknown
+  error: Attribute not known: "@nope".
+attribute: @relation on a scalar
+  error: Error parsing attribute "@relation": Invalid field type, not a relation.
+  error: No such argument.
+attribute: @map on a relation
+  error: Error parsing attribute "@map": The attribute `@map` cannot be used on relation fields.
+attribute: @default on a relation
+  error: Error parsing attribute "@default": Cannot set a default value on a relation field.
+attribute: @@ignore on an enum
+  error: Attribute not known: "@ignore".
+attribute: @@map on an enum
+  valid
+attribute: @ignore on an enum member
+  error: Attribute not known: "@ignore".
+attribute: @@schema
+  error: @@schema is not supported on the current datasource provider
+index: @unique(length: 10)
+  error: Error parsing attribute "@unique": The length argument is not supported in an index definition with the current connector
+index: @@index with length
+  error: Error parsing attribute "@@index": The length argument is not supported in an index definition with the current connector
+index: @@index with ops
+  valid
+index: @@index with ops, not raw
+  valid
+index: @@index with ops on the attribute
+  error: No such argument.
+index: @@unique with ops
+  error: Error parsing attribute "@@unique": Operator classes can only be defined to fields in an @@index attribute.
+index: @unique with ops
+  error: No such argument.
+index: @@fulltext with ops
+  error: Error parsing attribute "@@fulltext": Operator classes can only be defined to fields in an @@index attribute.
+index: @@unique with type BTree
+  error: No such argument.
+index: @unique with type BTree
+  error: No such argument.
+index: type BTree beside the same index
+  error: Error parsing attribute "@@index": Index already exists in the model.
+  error: Error parsing attribute "@@index": Index already exists in the model.
+index: ops beside the same index
+  error: Error parsing attribute "@@index": Index already exists in the model.
+  error: Error parsing attribute "@@index": Index already exists in the model.
+index: type BTree inside the list
+  valid
+index: type Hash inside the list
+  valid
+index: unknown argument inside the list
+  valid
+index: unknown argument inside the list of @@unique
+  valid
+index: unknown argument inside the list of @@fulltext
+  valid
+index: positional argument inside the list
+  valid
+index: sort inside the list of @@fulltext
+  valid
+index: @@index without brackets
+  valid
+index: @@index without brackets, sorted
+  valid
+index: @@index without brackets, named
+  valid
+index: @@index without brackets, a path
+  valid
+index: @@unique without brackets
+  valid
+index: @@fulltext without brackets
+  valid
+index: type Hash
+  error: Error parsing attribute "@@index": The given index type is not supported with the current connector
+index: type BTree
+  valid
+index: clustered
+  error: Error parsing attribute "@@index": Defining clustering is not supported in the current connector.
+index: unknown argument
+  error: No such argument.
+index: @@unique with name
+  valid
+index: @@fulltext with map
+  valid
+index: two @@fulltext
+  error: Error parsing attribute "@@fulltext": The current connector only allows one fulltext attribute per model
+  error: Error parsing attribute "@@fulltext": The current connector only allows one fulltext attribute per model
+stored name with a dot
+  error: Error parsing attribute "@map": The field name cannot contain a `.` character
+stored name with a dollar
+  error: Error parsing attribute "@map": The field name cannot start with a `$` character
+stored name twice
+  error: Field "v" is already defined on model "A".
+two models in one collection
+  error: The model with database name "t" could not be defined because another model or view with this name exists: "A"
+two models in one collection, second by its name
+  error: The model with database name "B" could not be defined because another model or view with this name exists: "B"
+view without an id
+  valid
+view with @unique
+  valid
+relation: @db.String
+  error: Attribute not known: "@db.String".
+relation: without brackets
+  valid
+relation: relationMode
+  error: No such argument.
+relation: unknown argument
+  error: No such argument.
+block: policy
+  error: Error validating: This line is invalid. It does not start with any known Prisma schema keyword.
+  error: Error validating: This line is invalid. It does not start with any known Prisma schema keyword.
+  error: Error validating: This line is invalid. It does not start with any known Prisma schema keyword.
+block: namespace
+  error: Error validating: This line is invalid. It does not start with any known Prisma schema keyword.
+  error: Error validating: This line is invalid. It does not start with any known Prisma schema keyword.
+block: types
+  error: Error validating: This line is not a valid field or attribute definition.
+relation: @unique
+  error: Error parsing attribute "@unique": The field `b` is a relation field and cannot be marked with `unique`. Only scalar fields can be made unique. Did you mean to put it on `bId`?
+enum: two members with one stored value
+  valid
+view with @id
+  error: Error validating: Views cannot have primary keys.
+=== push fulltext
+Prisma schema loaded from fulltext.prisma
+Datasource "db": MongoDB database "r6" at "127.0.0.1:27017"
+Error: P1012
+error: Error parsing attribute "@@fulltext": The current connector only allows one fulltext attribute per model
+  -->  fulltext.prisma:16
+   | 
+15 | 
+16 |   @@fulltext([v])
+   | 
+error: Error parsing attribute "@@fulltext": The current connector only allows one fulltext attribute per model
+  -->  fulltext.prisma:17
+   | 
+16 |   @@fulltext([v])
+17 |   @@fulltext([w])
+   | 
+=== push same-index
+Prisma schema loaded from same-index.prisma
+Datasource "db": MongoDB database "r6" at "127.0.0.1:27017"
+Applying the following changes:
+[+] Collection `Same`
+[+] Index `Same_v_idx` on ({"v":1})
+[+] Index `other` on ({"v":1})
+Error: MongoDB error
+Kind: Command failed: Error code 85 (IndexOptionsConflict): Index already exists with a different name: Same_v_idx, labels: {}, source: None
+   0: schema_core::state::SchemaPush
+             at schema-engine/core/src/state.rs:545
+=== push main
+Prisma schema loaded from main.prisma
+Datasource "db": MongoDB database "r6" at "127.0.0.1:27017"
+Applying the following changes:
+[+] Collection `StringId`
+[+] Collection `IntId`
+[+] Collection `SmallId`
+[+] Collection `BigIntId`
+[+] Collection `DateId`
+[+] Collection `NowId`
+[+] Collection `BytesId`
+[+] Collection `FloatId`
+[+] Collection `BooleanId`
+[+] Collection `EnumId`
+[+] Collection `CompositeId`
+[+] Collection `UpdatedId`
+[+] Collection `BlockId`
+[+] Collection `BlockObjectId`
+[+] Collection `Indexed`
+[+] Collection `Event`
+[+] Collection `Stamp`
+[+] Collection `PlainStamp`
+[+] Collection `Session`
+[+] Collection `IgnoredInt`
+[+] Collection `Backfill`
+[+] Collection `Place`
+[+] Index `Indexed_a_idx` on ({"a":1})
+[+] Index `Indexed_c_idx` on ({"c":1})
+[+] Index `Indexed_b_idx` on ({"b":1})
+[+] Unique index `Session_token_key` on ({"token":1})
+[+] Unique index `IgnoredInt_token_key` on ({"token":1})
+🚀  Your database indexes are now in sync with your Prisma schema. Done in 124ms
+Running generate... (Use --skip-generate to skip the generators)
+warn Preview feature "fullTextIndex" is deprecated. The functionality can be used without specifying it as a preview feature.
+Running generate... - Prisma Client
+✔ Generated Prisma Client (v6.19.3) to ./node_modules/.pnpm/@prisma+client@6.19
+.3_prisma@6.19.3/node_modules/@prisma/client in 63ms
+=== run
+StringId [{"_id":"a","label":"x"}]
+IntId [{"_id":{"$numberLong":"1"},"label":"x"}]
+SmallId [{"_id":{"$numberInt":"1"},"label":"x"}]
+BigIntId [{"_id":{"$numberLong":"9007199254740993"},"label":"x"}]
+DateId [{"_id":{"$date":{"$numberLong":"1577934245678"}},"label":"x"}]
+NowId [{"_id":{"$date":{"$numberLong":"1798119460895"}},"label":"x"}]
+BytesId [{"_id":{"$binary":{"base64":"YWI=","subType":"00"}},"label":"x"}]
+FloatId [{"_id":{"$numberDouble":"1.5"},"label":"x"},{"_id":{"$numberDouble":"2.0"},"label":"whole"}]
+BooleanId [{"_id":true,"label":"x"}]
+EnumId [{"_id":"eu","label":"x"}]
+
+thread 'tokio-runtime-worker' panicked at query-engine/query-structure/src/field/scalar.rs:96:17:
+internal error: entered unreachable code: This shouldn't be reached; composite types are not supported in compound unique indices.
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+create with a composite id FAILS  
+CompositeId []
+
+thread 'tokio-runtime-worker' panicked at query-engine/query-structure/src/field/scalar.rs:96:17:
+internal error: entered unreachable code: This shouldn't be reached; composite types are not supported in compound unique indices.
+read a composite id FAILS  
+
+thread 'tokio-runtime-worker' panicked at query-engine/query-structure/src/field/scalar.rs:96:17:
+internal error: entered unreachable code: This shouldn't be reached; composite types are not supported in compound unique indices.
+update by a composite id FAILS  
+create with an @updatedAt id { id: 2026-12-24T13:37:40.941Z, label: 'x' }
+UpdatedId [{"_id":{"$date":{"$numberLong":"1798119460941"}},"label":"x"}]
+update with an @updatedAt id FAILS P2010 Raw query failed. Code: `66`. Message: `Plan executor error during update :: caused by :: After applying the update, the (immutable) field '_id' was found to have been altered to _id: new Date(1798119460945)`
+UpdatedId [{"_id":{"$date":{"$numberLong":"1798119460941"}},"label":"x"}]
+create with a one-field @@id { code: 'a', label: 'x' }
+find by a one-field @@id { code: 'a', label: 'x' }
+BlockId [{"_id":"a","label":"x"}]
+create with a one-field @@id that is auto() { id: '6b2d202447f6a1d82dcebf84', label: 'x' }
+BlockObjectId [{"_id":{"$oid":"6b2d202447f6a1d82dcebf84"},"label":"x"}]
+
+thread 'tokio-runtime-worker' panicked at query-engine/core/src/response_ir/internal.rs:560:18:
+Field must be a known scalar or virtual
+create with an ignored id FAILS  
+Session [{"_id":{"$oid":"6b2d2024fe6aa3c09e5d9a76"},"token":"s"}]
+
+thread 'tokio-runtime-worker' panicked at query-engine/core/src/response_ir/internal.rs:560:18:
+Field must be a known scalar or virtual
+read a model with an ignored id FAILS  
+update a model with an ignored id { count: 1 }
+create with an ignored Int id FAILS P2023 Inconsistent column data: Failed to convert 'ObjectId("6b2d202447f6a1d82dcebf86")' to 'Int'.
+Place [{"_id":{"$oid":"6b2d202447f6a1d82dcebf87"},"key":{"number":1,"tenant":"t"}}]
+filter by a composite value, keys in schema order []
+filter by a composite value, keys reversed [ { key: { tenant: 't', number: 1 }, id: '6b2d202447f6a1d82dcebf87' } ]
+Session indexes [{"v":2,"key":{"_id":1},"name":"_id_"},{"v":2,"key":{"token":1},"name":"Session_token_key","unique":true}]
+Indexed [{"v":2,"key":{"_id":1},"name":"_id_"},{"v":2,"key":{"a":1},"name":"Indexed_a_idx"},{"v":2,"key":{"c":1},"name":"Indexed_c_idx"},{"v":2,"key":{"b":1},"name":"Indexed_b_idx"}]
+Event [{"_id":{"$oid":"6b2d202447f6a1d82dcebf88"},"name":"written","seenAt":{"$date":{"$numberLong":"1798119460968"}},"changedAt":{"$date":{"$numberLong":"1798119460968"}},"reading":{"label":"r","raw":{"$numberDecimal":"3.5"}},"legacy":{"$numberDecimal":"1.5"},"parts":[{"$numberDecimal":"2.5"},"text"]},{"_id":{"$oid":"6b2d202447f6a1d82dcebf89"},"name":"null","seenAt":null,"changedAt":{"$date":{"$numberLong":"1798119460970"}}}]
+update a composite with an Unsupported key FAILS  Unknown argument `update`. Available options are marked with ?.
+Event [{"_id":{"$oid":"6b2d202447f6a1d82dcebf88"},"name":"written","seenAt":{"$date":{"$numberLong":"1798119460968"}},"changedAt":{"$date":{"$numberLong":"1798119460968"}},"reading":{"label":"r","raw":{"$numberDecimal":"3.5"}},"legacy":{"$numberDecimal":"1.5"},"parts":[{"$numberDecimal":"2.5"},"text"]},{"_id":{"$oid":"6b2d202447f6a1d82dcebf89"},"name":"null","seenAt":null,"changedAt":{"$date":{"$numberLong":"1798119460970"}}}]
+set a composite with an Unsupported key {
+  reading: { label: 't' },
+  id: '6b2d202447f6a1d82dcebf88',
+  name: 'written',
+  seenAt: 2026-12-24T13:37:40.968Z,
+  changedAt: 2026-12-24T13:37:40.978Z
+}
+Event [{"_id":{"$oid":"6b2d202447f6a1d82dcebf88"},"name":"written","seenAt":{"$date":{"$numberLong":"1798119460968"}},"changedAt":{"$date":{"$numberLong":"1798119460978"}},"reading":{"label":"t"},"legacy":{"$numberDecimal":"1.5"},"parts":[{"$numberDecimal":"2.5"},"text"]},{"_id":{"$oid":"6b2d202447f6a1d82dcebf89"},"name":"null","seenAt":null,"changedAt":{"$date":{"$numberLong":"1798119460970"}}}]
+Stamp [{"_id":{"$oid":"6b2d202447f6a1d82dcebf8a"},"at":{"$timestamp":{"t":1577934245,"i":0}}}]
+a stored timestamp read as a plain DateTime [ { id: '6b2d202447f6a1d82dcebf8a', at: 2020-01-02T03:04:05.000Z } ]
+a stored date read as @db.Timestamp [
+  { id: '6b2d202447f6a1d82dcebf8a', at: 2020-01-02T03:04:05.000Z },
+  { id: '6b2d2024fe6aa3c09e5d9a77', at: 2021-01-02T03:04:05.678Z }
+]
+a filter on @db.Timestamp, with a date stored too [ { id: '6b2d202447f6a1d82dcebf8a', at: 2020-01-02T03:04:05.000Z } ]
+Stamp [{"_id":{"$oid":"6b2d202447f6a1d82dcebf8a"},"at":{"$date":{"$numberLong":"1577934245000"}}},{"_id":{"$oid":"6b2d2024fe6aa3c09e5d9a77"},"at":{"$date":{"$numberLong":"1609556645678"}}}]
+read before the backfill [
+  {
+    position: null,
+    positions: [],
+    id: '6b2d2024fe6aa3c09e5d9a78',
+    name: 'none',
+    active: true
+  },
+  {
+    position: { lat: 1, source: 'gps' },
+    positions: [ [Object], [Object] ],
+    id: '6b2d2024fe6aa3c09e5d9a79',
+    name: 'one',
+    active: true
+  }
+]
+filter on the default before the backfill []
+filter on the default after the backfill [ { name: 'none', active: true }, { name: 'one', active: true } ]
+Backfill [{"_id":{"$oid":"6b2d2024fe6aa3c09e5d9a78"},"name":"none","positions":[],"active":true},{"_id":{"$oid":"6b2d2024fe6aa3c09e5d9a79"},"name":"one","position":{"lat":{"$numberInt":"1"},"source":"gps"},"positions":[{"lat":{"$numberInt":"1"},"source":"gps"},{"lat":{"$numberInt":"2"},"source":"map"}],"active":true}]
