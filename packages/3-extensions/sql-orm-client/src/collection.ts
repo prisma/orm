@@ -103,9 +103,9 @@ import type {
   HasWhere,
   Including,
   ModelFragmentReceiver,
+  ModelNotReadFromAView,
   Ordered,
   QueryFragment,
-  ModelNotReadFromAView,
   RowType,
   SourceKind,
   TypeState,
@@ -2351,7 +2351,7 @@ export class CollectionBase<
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self>>;
   async create(
-    this: ModelNotReadFromAView,
+    this: object & ModelNotReadFromAView,
     data:
       | ResolvedCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>
       | ResolvedCreateInputWithRelations<
@@ -2472,7 +2472,7 @@ export class CollectionBase<
     configure?: WriteConfigure,
   ): AsyncIterableResult<CollectionRowOf<Self>>;
   createAll(
-    this: ModelNotReadFromAView,
+    this: object & ModelNotReadFromAView,
     data: readonly ResolvedScalarCreateInput<
       TContract,
       ModelName,
@@ -2637,7 +2637,7 @@ export class CollectionBase<
    * Not supported on MTI variants — use `createAll(...)` instead.
    */
   async createAndCount(
-    this: ModelNotReadFromAView,
+    this: object & ModelNotReadFromAView,
     data: readonly ResolvedScalarCreateInput<
       TContract,
       ModelName,
@@ -2740,7 +2740,7 @@ export class CollectionBase<
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self>>;
   async upsert(
-    this: ModelNotReadFromAView,
+    this: object & ModelNotReadFromAView,
     input: {
       create: ResolvedScalarCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>;
       update: ScalarUpdateInput<TContract, ModelName, State['nsId'], State['variantValue']>;
@@ -2839,7 +2839,10 @@ export class CollectionBase<
    * Accepts an optional `configure` callback that receives a
    * `MetaBuilder<'write'>` for attaching typed annotations to the call, including when the input contains relation callbacks.
    */
-  async updateFirst<Self extends CallWhereFirstOrPassAllToWhereForEveryRow & ModelNotReadFromAView, Values>(
+  async updateFirst<
+    Self extends CallWhereFirstOrPassAllToWhereForEveryRow & ModelNotReadFromAView,
+    Values,
+  >(
     this: Self,
     data:
       | MutationUpdateInput<TContract, ModelName, State['nsId'], State['variantValue']>
@@ -2936,7 +2939,12 @@ export class CollectionBase<
    * Accepts an optional `configure` callback that receives a
    * `MetaBuilder<'write'>` for attaching typed annotations.
    */
-  updateAll<Self extends CallWhereFirstOrPassAllToWhereForEveryRow & HasNoUniqueFilter & ModelNotReadFromAView, Values>(
+  updateAll<
+    Self extends CallWhereFirstOrPassAllToWhereForEveryRow &
+      HasNoUniqueFilter &
+      ModelNotReadFromAView,
+    Values,
+  >(
     this: Self,
     data:
       | ScalarUpdateValues<TContract, ModelName, State['nsId'], State['variantValue']>
@@ -3117,7 +3125,11 @@ export class CollectionBase<
    * Accepts an optional `configure` callback that receives a
    * `MetaBuilder<'write'>` for attaching typed annotations.
    */
-  deleteAll<Self extends CallWhereFirstOrPassAllToWhereForEveryRow & HasNoUniqueFilter & ModelNotReadFromAView>(
+  deleteAll<
+    Self extends CallWhereFirstOrPassAllToWhereForEveryRow &
+      HasNoUniqueFilter &
+      ModelNotReadFromAView,
+  >(
     this: Self,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): AsyncIterableResult<CollectionRowOf<Self & HasRow<CollectionRowOf<this>>>>;
@@ -3143,10 +3155,11 @@ export class CollectionBase<
    * const removed = await db.orm.Post.where({ archived: true }).deleteAndCount();
    * ```
    */
-  async deleteAndCount<Self extends CallWhereFirstOrPassAllToWhereForEveryRow & HasNoUniqueFilter & ModelNotReadFromAView>(
-    this: Self,
-    configure?: (meta: MetaBuilder<'write'>) => void,
-  ): Promise<number>;
+  async deleteAndCount<
+    Self extends CallWhereFirstOrPassAllToWhereForEveryRow &
+      HasNoUniqueFilter &
+      ModelNotReadFromAView,
+  >(this: Self, configure?: (meta: MetaBuilder<'write'>) => void): Promise<number>;
   async deleteAndCount(configure?: (meta: MetaBuilder<'write'>) => void): Promise<number> {
     assertModelIsWritten(this.contract, this, 'deleteAndCount');
     assertWriteHasCondition(this.state, this.#addressedModelName(), 'deleteAndCount');

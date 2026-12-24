@@ -33,7 +33,7 @@ const optional = <Descriptor>(
 ) => ({ fieldName, columnName, descriptor, nullable: true });
 
 /**
- * The two views of https://github.com/prisma/orm/issues/31367, and what they read. `StockMetadata` is a plain view with one row for each stock. `StockTotal` is a materialized view with a row for each stock and place, and states no unique key. `archive.StockMetadata` has the name of the plain view's model and is stored in a table.
+ * The two views of https://github.com/prisma/orm/issues/31367, and what they read. `StockMetadata` is a plain view with one row for each stock. `StockTotal` is a materialized view with a row for each stock and place, and states no unique key. `Place` is a view in one namespace and a table in the other.
  */
 export const contract = buildSqlContractFromDefinition(
   {
@@ -53,7 +53,6 @@ export const contract = buildSqlContractFromDefinition(
             fieldName: 'metadata',
             toModel: 'StockMetadata',
             toTable: 'stock_metadata',
-            toNamespaceId: 'public',
             cardinality: '1:1',
             nullable: true,
             on: {
@@ -104,7 +103,6 @@ export const contract = buildSqlContractFromDefinition(
             fieldName: 'metadata',
             toModel: 'StockMetadata',
             toTable: 'stock_metadata',
-            toNamespaceId: 'public',
             cardinality: 'N:1',
             nullable: true,
             on: {
@@ -117,8 +115,8 @@ export const contract = buildSqlContractFromDefinition(
         ],
       },
       {
-        modelName: 'StockMetadata',
-        tableName: 'stock_metadata',
+        modelName: 'Place',
+        tableName: 'place',
         namespaceId: 'archive',
         fields: [required('id', int4), required('note', text)],
         id: { columns: ['id'] },
@@ -126,9 +124,15 @@ export const contract = buildSqlContractFromDefinition(
     ],
     views: [
       {
+        modelName: 'Place',
+        viewName: 'place',
+        namespaceId: 'public',
+        fields: [required('name', text)],
+        uniqueKeys: [{ columns: ['name'] }],
+      },
+      {
         modelName: 'StockMetadata',
         viewName: 'stock_metadata',
-        namespaceId: 'public',
         fields: [
           required('stockId', text, 'stock_id'),
           required('delivered', boolean),
@@ -178,7 +182,6 @@ export const contract = buildSqlContractFromDefinition(
             fieldName: 'metadata',
             toModel: 'StockMetadata',
             toTable: 'stock_metadata',
-            toNamespaceId: 'public',
             cardinality: 'N:1',
             nullable: true,
             on: {

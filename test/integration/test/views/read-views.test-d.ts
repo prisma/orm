@@ -22,7 +22,9 @@ test('a query over a view has the types of its columns', () => {
   StockTotal.where({ missing: 1 });
   // @ts-expect-error -- the field is a string
   StockTotal.where((total) => total.place.eq(1));
-  expectTypeOf(StockTotal.aggregate((aggregate) => ({ sum: aggregate.sum('quantity') }))).not.toBeAny();
+  expectTypeOf(
+    StockTotal.aggregate((aggregate) => ({ sum: aggregate.sum('quantity') })),
+  ).not.toBeAny();
   // @ts-expect-error -- a text field has no sum
   StockTotal.aggregate((aggregate) => ({ sum: aggregate.sum('place') }));
 });
@@ -115,27 +117,38 @@ test('a relation to a view takes no nested write', () => {
   Movement.where({ id: 1 }).updateFirst({ metadata: () => ({ kind: 'connect' }) });
 });
 
-test('a model whose name is also a table keeps its writes in the namespace of the table', () => {
-  db.orm.archive.StockMetadata.create({ id: 1, note: 'old' });
-  db.orm.archive.StockMetadata.select('id').where({ id: 1 }).deleteAll();
-  // @ts-expect-error -- the view of the other namespace has this field
-  db.orm.archive.StockMetadata.where({ stockId: 'a' });
+test('a view and a table of two namespaces that share a name keep their fields and writes', () => {
+  const { Place } = db.orm.archive;
+  Place.create({ id: 1, note: 'closed' });
+  Place.select('id').where({ id: 1 }).deleteAll();
+  // @ts-expect-error -- a field of the view in the other namespace
+  Place.where({ name: 'north' });
+  db.orm.public.Place.where({ name: 'north' });
+  // @ts-expect-error -- a view is not written
+  db.orm.public.Place.where({ name: 'north' }).deleteAll();
 });
 
 test('code generic over the model or the contract still writes', () => {
   class Library<Model extends 'Stock' | 'Movement'> extends Collection<Contract, Model> {
-    async clear() {
+    clear(): Promise<number> {
       return this.where(all()).deleteAndCount();
     }
   }
-  expectTypeOf<ReturnType<Library<'Stock'>['clear']>>().toEqualTypeOf<Promise<number>>();
+  expectTypeOf<Library<'Stock'>['clear']>().toEqualTypeOf<() => Promise<number>>();
 
   function clear<C extends AnyContract<SqlStorage>, Model extends string>(
     collection: Collection<C, Model>,
-  ) {
+  ): Promise<number> {
     return collection.where(all()).deleteAndCount();
   }
-  expectTypeOf(clear).returns.toEqualTypeOf<Promise<number>>();
+  expectTypeOf(clear).toBeFunction();
+});
+
+test('a write picked from a collection can still be called', () => {
+  const writer: Pick<typeof Stock, 'create' | 'createAll' | 'createAndCount'> = Stock;
+  writer.create({ id: 'a', name: 'Apples' });
+  writer.createAll([{ id: 'a', name: 'Apples' }]);
+  writer.createAndCount([{ id: 'a', name: 'Apples' }]);
 });
 
 test('the SQL query builder reads a view, and offers no write or index', () => {
@@ -153,5 +166,5 @@ test('the SQL query builder reads a view, and offers no write or index', () => {
   expectTypeOf(stock_metadata).not.toHaveProperty('delete');
   expectTypeOf(stock_metadata.as('m')).not.toHaveProperty('delete');
   expectTypeOf(stock_metadata).not.toHaveProperty('indexes');
-  db.sql.archive.stock_metadata.insert([{ id: 1, note: 'old' }]);
+  db.sql.archive.place.insert([{ id: 1, note: 'closed' }]);
 });

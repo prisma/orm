@@ -230,7 +230,7 @@ await db.orm.public.User.include('posts', (posts) => posts.using.post_search(q).
 
 A contribution has two halves with the same id, both typed in `@internal/sql-relational-core/collection-methods` (published as `@prisma/orm-family-sql/relational-core/collection-methods`):
 
-- **The type half** is an interface extending `CollectionMethodContributionType`. The ORM fills its `model` with one model's `CollectionMethodModelType` (target, name, fields, relations, and storage table with columns and indexes), and reads back `methods`: for each method name, a `ContributedMethodSignature` with its `parameters` and whether it `filters` and `orders`. The package registers the interface in `CollectionMethodRegistry` by declaration merging, and type-exports it from each entry point that should load it: a value import alone is dropped from declaration output. The emitted `contract.d.ts` must not load it. A package outside this repository augments the published module name.
+- **The type half** is an interface extending `CollectionMethodContributionType`. The ORM fills its `model` with one model's `CollectionMethodModelType` (target, name, fields, relations, and storage table with columns and indexes; a view's columns and no indexes for a model read from a view), and reads back `methods`: for each method name, a `ContributedMethodSignature` with its `parameters` and whether it `filters` and `orders`. The package registers the interface in `CollectionMethodRegistry` by declaration merging, and type-exports it from each entry point that should load it: a value import alone is dropped from declaration output. The emitted `contract.d.ts` must not load it. A package outside this repository augments the published module name.
 - **The run-time half**, a `CollectionMethodContribution` whose `id` satisfies `CollectionMethodContributionId`, goes on a target or extension descriptor as `collectionMethods`. Its `methodsFor(model)` receives a `CollectionMethodModel` and returns one model's methods by name; each method receives the collection and the caller's arguments and returns the collection with a `where`, an `orderBy` or both added.
 - A contribution produces methods only from contract data its own package introduces (its codecs, its index types) or that every contract of its target has, because the registry is global to a program.
 
@@ -273,6 +273,15 @@ Inside a class body, a class method called on the result of another call loses w
 The type state holds the flags `hasWhere` and `hasOrderBy`. A flag that has not been established is `boolean`; a method that establishes it sets it to `true`. `updateFirst`, `updateAll`, `updateAndCount`, `deleteFirst`, `deleteAll` and `deleteAndCount` need `hasWhere: true`, which a filter sets, also `where(all())`, but not `variant(...)`, which names a kind of row and is not a filter; `cursor` and `distinctOn` need `hasOrderBy: true`. Because `true` is a subtype of `boolean`, a filtered collection is a subtype of an unfiltered one: `search ? db.Post.withTitle(search) : db.Post` is a `PostCollection` that may have no filter, and `deleteAll()` on it does not compile. Each fact has three names: the flag `hasWhere` is set to `true` by the interface `HasWhere`, which is what `Filtered<C>` adds; `hasOrderBy`, `HasOrderBy` and `Ordered<C>` are the same for an order. A write on a collection that may have no filter is refused with an error that names `CallWhereFirstOrPassAllToWhereForEveryRow`. `variant` needs a collection with no variant selected: the type-state field `variantValue` must be `undefined`, which error messages print as `HasNoVariant`. Read a collection's type state and row with `CollectionTypeStateOf<C>` and `CollectionRowOf<C>`. The row includes the relations and values `include` adds. See [ADR 265](../../../docs/architecture%20docs/adrs/ADR%20265%20-%20A%20collection%20keeps%20its%20class%20through%20the%20chain.md).
 
 `examples/prisma-8-demo/test/declaration-emit.test.ts` checks that a library exporting collection classes emits declarations with these names and that a consumer can use them. It runs in the demo's `pnpm test`, not in `pnpm test:packages`.
+
+## Models read from a view
+
+A model whose contract storage names a view is queried like any other: filters, orders, `include` from both sides, relation filters, `groupBy` and `aggregate`, `whereUnique` on a unique key the view states, and the collection methods packages contribute for its fields.
+
+- **No writes.** `create`, `updateFirst`, `deleteAll` and the other write methods don't compile on it, on any collection of the model: after `select()`, in a fragment's body, and on `this` in a custom class. The error names `ModelNotReadFromAView`. A write forced past the types throws `ORM.OPERATION_UNSUPPORTED`, naming the view, and sends nothing. Code that is generic over the model or the contract compiles, because the types can't tell there, and is refused at run time.
+- **No nested writes.** A relation to such a model takes no callback in the data of `create` or `updateFirst`, also when the relation's columns are on the written row; set those fields instead.
+- **A missing related row.** No foreign key guarantees the related row, so an include gives `null` where it is missing.
+- **Includes that load with one query per relation** match the related rows to their parents by the view's unique key, so they need one whose fields are all required, and throw `ORM.ROW_IDENTITY_MISSING` without it. An include that loads in one query needs no key.
 
 ## Optional filters
 
@@ -955,6 +964,8 @@ The reach is one hop: the related model's own relations are not exposed. A to-on
 ## Tables in collection state
 
 `CollectionState.tables` holds a table scope and the aliased root table and multi-table-inheritance variant tables of the collection. Build it with `createCollectionTables(contract, namespaceId, modelName)` and pass it to `emptyState(tables)` and `createModelAccessor(context, namespaceId, modelName, tables)`.
+
+A model read from a view has the view in place of its table there.
 
 Every table a collection chain puts in a statement gets its alias from that scope. Relation filters, relation orders and includes at any depth take theirs from the scope of the collection they are called on. `createCollectionTables` starts a new scope, so build an include whose table already appears in the parent chain through `collection.include(...)` and read `collection.state`, not by hand.
 

@@ -32,7 +32,8 @@ const createSchema = `
   create schema archive;
   create table stock (id text primary key, name text not null);
   create table movement (id int primary key, stock_id text not null, place text not null, quantity int not null);
-  create table archive.stock_metadata (id int primary key, note text not null);
+  create table archive.place (id int primary key, note text not null);
+  create view place as select distinct place as name from movement;
   insert into stock values ('a', 'Apples'), ('b', 'Beans'), ('c', 'Corn');
   insert into movement values
     (1, 'a', 'north', 5), (2, 'a', 'north', 2), (3, 'a', 'south', 1), (4, 'b', 'north', 4), (5, 'gone', 'south', 9);
@@ -189,9 +190,9 @@ describe('querying a view', () => {
   it('filters a table through a view, and a view through a table', async () => {
     await using(contract, async (db) => {
       const { Stock, StockMetadata } = db.orm.public;
-      expect(
-        await Stock.where((stock) => stock.metadata.some({ delivered: true })).all(),
-      ).toEqual([{ id: 'a', name: 'Apples' }]);
+      expect(await Stock.where((stock) => stock.metadata.some({ delivered: true })).all()).toEqual([
+        { id: 'a', name: 'Apples' },
+      ]);
       expect(await Stock.where((stock) => stock.metadata.none()).all()).toEqual([
         { id: 'c', name: 'Corn' },
       ]);
@@ -209,9 +210,9 @@ describe('querying a view', () => {
   it('finds, orders, pages, removes duplicates, groups and aggregates', async () => {
     await using(contract, async (db) => {
       const { StockMetadata, StockTotal } = db.orm.public;
-      expect(
-        await StockMetadata.whereUnique({ stockId: 'a' }).select('delivered').first(),
-      ).toEqual({ delivered: true });
+      expect(await StockMetadata.whereUnique({ stockId: 'a' }).select('delivered').first()).toEqual(
+        { delivered: true },
+      );
       expect(
         await StockTotal.orderBy((total) => total.quantity.desc())
           .limit(1)
@@ -232,10 +233,14 @@ describe('querying a view', () => {
     });
   });
 
-  it('reads the table of another namespace that shares its name', async () => {
+  it('keeps apart a view and a table of two namespaces that share a name', async () => {
     await using(contract, async (db) => {
-      await db.orm.archive.StockMetadata.create({ id: 1, note: 'old' });
-      expect(await db.orm.archive.StockMetadata.all()).toEqual([{ id: 1, note: 'old' }]);
+      await db.orm.archive.Place.create({ id: 1, note: 'closed' });
+      expect(await db.orm.archive.Place.all()).toEqual([{ id: 1, note: 'closed' }]);
+      expect(await db.orm.public.Place.orderBy((place) => place.name.asc()).all()).toEqual([
+        { name: 'north' },
+        { name: 'south' },
+      ]);
     });
   });
 
@@ -313,24 +318,27 @@ describe('a write that gets past the types', () => {
     });
   });
 
-  it.each(['create', 'update'])('is refused in a nested write of %s, before it sends anything', async (kind) => {
-    await using(contract, async (db) => {
-      const stocks = db.orm.public.Stock as unknown as {
-        create(data: unknown): Promise<unknown>;
-        where(filter: unknown): { updateFirst(data: unknown): Promise<unknown> };
-      };
-      const data = { id: 'z', name: 'Zucchini', metadata: () => ({ kind: 'connect' }) };
-      await expect(
-        kind === 'create' ? stocks.create(data) : stocks.where({ id: 'a' }).updateFirst(data),
-      ).rejects.toMatchObject({
-        code: 'ORM.OPERATION_UNSUPPORTED',
-        message:
-          'Relation "metadata" on model "Stock" takes no nested write: model "StockMetadata" is read from the view "stock_metadata"',
-        meta: { model: 'Stock', relation: 'metadata', relatedModel: 'StockMetadata', ...view },
+  it.each(['create', 'update'])(
+    'is refused in a nested write of %s, before it sends anything',
+    async (kind) => {
+      await using(contract, async (db) => {
+        const stocks = db.orm.public.Stock as unknown as {
+          create(data: unknown): Promise<unknown>;
+          where(filter: unknown): { updateFirst(data: unknown): Promise<unknown> };
+        };
+        const data = { id: 'z', name: 'Zucchini', metadata: () => ({ kind: 'connect' }) };
+        await expect(
+          kind === 'create' ? stocks.create(data) : stocks.where({ id: 'a' }).updateFirst(data),
+        ).rejects.toMatchObject({
+          code: 'ORM.OPERATION_UNSUPPORTED',
+          message:
+            'Relation "metadata" on model "Stock" takes no nested write: model "StockMetadata" is read from the view "stock_metadata"',
+          meta: { model: 'Stock', relation: 'metadata', relatedModel: 'StockMetadata', ...view },
+        });
+        expect(await db.orm.public.Stock.where({ id: 'z' }).all()).toEqual([]);
       });
-      expect(await db.orm.public.Stock.where({ id: 'z' }).all()).toEqual([]);
-    });
-  });
+    },
+  );
 });
 
 describe('starting a client', () => {

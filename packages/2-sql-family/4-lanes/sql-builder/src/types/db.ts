@@ -84,12 +84,14 @@ export type Namespace<
   >;
 } & NamespaceViews<C, NsId>;
 
-type NamespaceViews<C extends TableProxyContract, NsId extends string> =
-  C['storage']['namespaces'][NsId]['entries'] extends {
-    readonly view: infer Views extends Readonly<Record<string, StorageSource>>;
-  }
-    ? { readonly [Name in keyof Views & string]: ViewProxy<C, NsId, Name> }
-    : unknown;
+type NamespaceViews<
+  C extends TableProxyContract,
+  NsId extends string,
+> = C['storage']['namespaces'][NsId]['entries'] extends {
+  readonly view: infer Views extends Readonly<Record<string, StorageSource>>;
+}
+  ? { readonly [Name in keyof Views & string]: ViewProxy<C, NsId, Name> }
+  : unknown;
 
 /** The view at a single namespace coordinate. */
 export type NamespaceView<

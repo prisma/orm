@@ -5,7 +5,6 @@ import {
   dataTypeId,
 } from '@internal/framework-components/codec';
 import { SqlStorage } from '@internal/sql-contract/types';
-import type { SqlCodecInstanceContext } from '@internal/sql-relational-core/ast';
 import { applicationDomainOf } from '@repo/test-utils';
 import { type } from 'arktype';
 import { describe, expect, it } from 'vitest';
@@ -15,7 +14,7 @@ import type { SqlRuntimeExtensionDescriptor } from '../src/sql-context';
 import { defineTestCodec } from './test-codec';
 import { createStubAdapter, createTestContext } from './utils';
 
-const seen: SqlCodecInstanceContext[] = [];
+const seen: unknown[] = [];
 
 const vector = {
   codecId: 'test/vector@1',
@@ -23,7 +22,7 @@ const vector = {
   traits: [],
   paramsSchema: type({ length: 'number > 0' }),
   isParameterized: true,
-  factory: () => (ctx: SqlCodecInstanceContext) => {
+  factory: () => (ctx: unknown) => {
     seen.push(ctx);
     return defineTestCodec({
       typeId: 'test/vector@1',
@@ -88,7 +87,7 @@ describe('the columns of a view at startup', () => {
     expect(() => contextFor(contractWithViewColumn({ codecId: 'test/missing@1' }))).toThrow(
       expect.objectContaining({
         code: 'RUNTIME.CODEC_DESCRIPTOR_MISSING',
-        meta: { table: 'doc_search', column: 'embedding', codecId: 'test/missing@1' },
+        details: { table: 'doc_search', column: 'embedding', codecId: 'test/missing@1' },
       }),
     );
   });

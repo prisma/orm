@@ -103,6 +103,10 @@ An unnamed index, including a foreign key's derived backing index, appears under
 
 An index's columns are bound to the alias of the proxy it was read from, so read it from a table the query selects from or joins: `build()` throws `ORM.ARGUMENT_INVALID` for a column of any other alias.
 
+### Views
+
+`db.<namespace>.<name>` also gives each database view of the contract. A view is selected from, joined and aliased like a table, and its `columns` serve a raw row spec. It has no `insert`, `update`, `delete` or `indexes`. A write forced past the types throws `ORM.OPERATION_UNSUPPORTED`, naming the view.
+
 ### Numeric functions
 
 The Postgres, SQLite and MySQL targets each add `fns.add`, `fns.subtract`, `fns.multiply` and `fns.divide`, and the SQLite and MySQL targets add `fns.integerDivide`; MariaDB uses MySQL's. A Postgres contract has them in its types without being emitted again, because it imports the Postgres target's operation types. A SQLite, MySQL or MariaDB contract emitted before this release does not have them in its types until it is emitted again. In the examples, `db` is a Prisma 8 client and `db.sql` its query builder. A column's codec is the type that identifies its values, such as `pg/int4@1`.
