@@ -1,6 +1,5 @@
-import { blindCast } from '@internal/utils/casts';
-import type { Binary, Code } from 'bson';
 import { bsonTypeTag } from './bson-walk';
+import { base64Of, bytesOfBinary } from './bytes';
 
 const SUBTYPE_UUID = 4;
 
@@ -23,9 +22,7 @@ function binaryText(dialect: Dialect, bytes: Uint8Array, subType: number): strin
     const uuid = hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
     return call(dialect, 'UUID', JSON.stringify(uuid));
   }
-  const base64 = JSON.stringify(
-    btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join('')),
-  );
+  const base64 = JSON.stringify(base64Of(bytes));
   return dialect === 'mongosh'
     ? `BinData(${subType}, ${base64})`
     : `Binary.createFromBase64(${base64}, ${subType})`;
@@ -81,16 +78,16 @@ export function bsonScalarText(value: unknown, dialect: Dialect): string | undef
         JSON.stringify(Reflect.get(value, 'options')),
       );
     case 'Binary': {
-      const binary = blindCast<Binary, 'the tag says which bson class it is'>(value);
-      return binaryText(dialect, binary.value(), binary.sub_type);
+      const bytes = bytesOfBinary(value) ?? new Uint8Array();
+      return binaryText(dialect, bytes, Number(Reflect.get(value, 'sub_type')));
     }
     case 'Code': {
-      const { code, scope } = blindCast<Code, 'the tag says which bson class it is'>(value);
+      const scope: unknown = Reflect.get(value, 'scope');
       return call(
         dialect,
         tag,
-        JSON.stringify(code),
-        ...(scope == null ? [] : [bsonText(scope, dialect)]),
+        JSON.stringify(Reflect.get(value, 'code')),
+        ...(scope === undefined || scope === null ? [] : [bsonText(scope, dialect)]),
       );
     }
     default:

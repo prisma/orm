@@ -1,5 +1,6 @@
 import { numericKey } from './bson-numeric';
 import { bsonClassTag } from './bson-walk';
+import { bytesOfBinary } from './bytes';
 
 function hexOf(bytes: Uint8Array): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -7,13 +8,6 @@ function hexOf(bytes: Uint8Array): string {
 
 function regularExpressionKey(pattern: unknown, options: string): string {
   return `RegExp(${JSON.stringify(pattern)},${[...new Set(options)].sort().join('')})`;
-}
-
-function bytesOfBinary(value: object): Uint8Array {
-  const bytes: unknown = Reflect.get(value, 'buffer');
-  const length: unknown = Reflect.get(value, 'position');
-  if (!(bytes instanceof Uint8Array)) return new Uint8Array();
-  return typeof length === 'number' ? bytes.subarray(0, length) : bytes;
 }
 
 /**
@@ -38,7 +32,7 @@ export function bsonScalarKey(value: unknown): string | undefined {
     case 'ObjectId':
       return `ObjectId(${String(value)})`;
     case 'Binary':
-      return `Binary(${String(Reflect.get(value, 'sub_type'))},${hexOf(bytesOfBinary(value))})`;
+      return `Binary(${String(Reflect.get(value, 'sub_type'))},${hexOf(bytesOfBinary(value) ?? new Uint8Array())})`;
     case 'BSONRegExp':
       return regularExpressionKey(
         Reflect.get(value, 'pattern'),

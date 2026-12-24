@@ -330,6 +330,8 @@ Why the operation has to say so: MongoDB accepts `{ $set: { at: { $date: '…' }
 
 **One BSON value has one written form.** Two values have the same text exactly when `bson` serializes them to the same bytes, and each value is read back as the same BSON type. `1` and `new Int32(1)` are one value to MongoDB, so they are stored alike, and `new Double(1)` is another. That makes the text safe to hash and compare. The one exception is a JavaScript regular expression with the flag `s`: the driver would drop the flag, and the stored form keeps it.
 
+**Only reading back needs the `bson` library.** The writer knows a value of `bson` by its type tag and reads its fields, so a value from any version of the library is written. A check tells whether a stored value has the form the writer writes, and builds nothing. The reader runs that check first, and then builds the values with our own version of `bson`, which the driver accepts.
+
 **The reader accepts only the form the writer writes.** So `{ "$numberInt": "5" }` is refused. The reader and the writer walk the documents themselves. The `bson` library would read `{ $regex, $options }` as a regular expression, `{ $ref, $id }` as a `DBRef`, and `{ "$numberInt": "abc" }` as 0. Here `$regex`, `$options`, `$ref` and `$id` are ordinary keys. A stored regular expression is read as a `BSONRegExp` and not as a JavaScript `RegExp`: the driver writes a `RegExp` without its `s` flag.
 
 **Where values are converted.** An operation factory puts the documents it is given in stored form, and the operation's id, label and checks come from that form. For example, the id of a `deleteDocuments` contains its filter as JSON, so two that differ only in a regular expression have different ids. The framework then hashes and writes what the factory returned, and the runner records the same in the ledger. The commands inside the operation are still instances of their classes; only their documents are in stored form. The runner reads every operation through one deserializer, whether it comes from a file or straight from the planner, and that turns the values back and drops the field `values`.
@@ -339,7 +341,7 @@ Why the operation has to say so: MongoDB accepts `{ $set: { at: { $date: '…' }
 | Value | Why |
 | --- | --- |
 | `undefined`, a function, a symbol, a hole in an array | JSON drops them, or writes `null` in an array. A filter `{ _id: undefined }` would become `{}`, which selects every document. For the same reason a factory refuses an optional `filter` that is given as `undefined` |
-| An instance of a class that is not a BSON type, or that another major version of `bson` made | MongoDB cannot store it as what it is |
+| An instance of a class that is not a BSON type | MongoDB cannot store it as what it is |
 | An invalid date, a `bigint` outside 64 bits, a circular reference, a key with a NUL character | No BSON value stands for it |
 | Text with half of a surrogate pair, a `Decimal128` in an unusual encoding | It would have the same stored form, or the same bytes, as another value |
 | A JavaScript regular expression with a flag other than `i`, `m` and `s` | Only these mean the same in MongoDB |

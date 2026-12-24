@@ -50,12 +50,8 @@ import {
 import { createFieldAccessor } from '@internal/mongo-query-builder';
 import { collection } from '@internal/mongo-query-builder/contract-free';
 import type { BsonInputValue, Document, MongoValue } from '@internal/mongo-value';
-import {
-  bsonClassTag,
-  fromExtendedJson,
-  isPlainObject,
-  mongoshText,
-} from '@internal/mongo-value/extended-json';
+import { bsonClassTag, isPlainObject, mongoshText } from '@internal/mongo-value/extended-json';
+import { fromExtendedJson } from '@internal/mongo-value/extended-json-reader';
 import type { CollationOptions } from '@internal/mongo-value/mongodb-types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';

@@ -1,5 +1,4 @@
 export { bsonScalarText, mongoshText } from '../bson-text';
-export { BSON_MAJOR, createdByBsonMajor } from '../bson-version';
 export {
   bsonClassTag,
   bsonTypeTag,
@@ -10,9 +9,6 @@ export {
   isPlainObject,
   where,
 } from '../bson-walk';
-export {
-  type ExtendedJsonRefusal,
-  type ExtendedJsonWritten,
-  fromExtendedJson,
-  toExtendedJson,
-} from '../extended-json';
+export { type ExtendedJsonWritten, toExtendedJson } from '../extended-json';
+export { checkExtendedJson } from '../extended-json-form';
+export type { ExtendedJsonRefusal } from '../extended-json-refusal';

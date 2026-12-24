@@ -1,88 +1,22 @@
-import { blindCast } from '@internal/utils/casts';
-import { notOk, ok, type Result } from '@internal/utils/result';
+import type { Result } from '@internal/utils/result';
+import { bsonTypeTag, child, constructorName, isPlainObject } from './bson-walk';
+import { base64Of, bytesOfBinary } from './bytes';
+import { hasUsualDecimal128Bytes } from './decimal128-form';
 import {
-  Binary,
-  BSONRegExp,
-  Code,
-  Decimal128,
-  type Document,
-  Double,
-  EJSON,
-  type Int32,
-} from 'bson';
-import { BSON_MAJOR, createdByBsonMajor } from './bson-version';
-import { bsonClassTag, bsonTypeTag, child, constructorName, isPlainObject } from './bson-walk';
-
-/** Each key Extended JSON gives a meaning, with what to write in its place in code. */
-const WRITTEN_AS: ReadonlyMap<string, string> = new Map([
-  ['$oid', 'new ObjectId("…")'],
-  ['$date', 'new Date("…")'],
-  ['$numberInt', 'new Int32(…)'],
-  ['$numberLong', 'Long.fromString("…")'],
-  ['$numberDouble', 'new Double(…)'],
-  ['$numberDecimal', 'new Decimal128("…")'],
-  ['$binary', 'new Binary(bytes, subType)'],
-  ['$timestamp', 'new Timestamp({ t: …, i: … })'],
-  ['$regularExpression', 'new BSONRegExp("pattern", "options")'],
-  ['$code', 'new Code("…")'],
-  ['$symbol', 'new BSONSymbol("…")'],
-  ['$minKey', 'new MinKey()'],
-  ['$maxKey', 'new MaxKey()'],
-  ['$uuid', 'new UUID("…")'],
-]);
-
-const BSON_CLASSES: ReadonlySet<string> = new Set([
-  'ObjectId',
-  'Long',
-  'Decimal128',
-  'Binary',
-  'BSONRegExp',
-  'Timestamp',
-  'Int32',
-  'Double',
-  'Code',
-  'MinKey',
-  'MaxKey',
-  'BSONSymbol',
-]);
-
-const INT32 = { min: -(2 ** 31), max: 2 ** 31 - 1 };
-
-const INT64 = { min: -(2n ** 63n), max: 2n ** 63n - 1n };
-
-/** The first instant after the years ISO 8601 text holds without a sign, which end with 9999. */
-const YEAR_10000 = Date.UTC(10_000, 0, 1);
-
-/** Why a value cannot be written or read, and where it is. */
-export interface ExtendedJsonRefusal {
-  /** The path of the value from the value given, such as `$set.at`; empty for the value itself. */
-  readonly path: string;
-  /** What is there, such as `undefined` or `a DBRef`. */
-  readonly found: string;
-  /** What to write instead. */
-  readonly fix: string;
-  /** Whether a document has a key of Extended JSON, which stored documents have too. */
-  readonly extendedJsonKey: boolean;
-}
-
-class Refused extends Error {
-  constructor(readonly refusal: ExtendedJsonRefusal) {
-    super(refusal.found);
-  }
-}
-
-function refuse(path: string, found: string, fix: string, extendedJsonKey = false): never {
-  throw new Refused({ path, found, fix, extendedJsonKey });
-}
-
-function resultOf<T>(run: () => T): Result<T, ExtendedJsonRefusal> {
-  try {
-    return ok(run());
-  } catch (error) {
-    if (error instanceof Refused) return notOk(error.refusal);
-    throw error;
-  }
-}
+  checkKey,
+  checkLeaf,
+  checkText,
+  dateForm,
+  doubleForm,
+  extendedJsonKeyOf,
+  isInt32,
+  isInt64,
+  isLeafForm,
+  longForm,
+  numberForm,
+  WRITTEN_AS,
+} from './extended-json-form';
+import { type ExtendedJsonRefusal, refuse, resultOf } from './extended-json-refusal';
 
 export interface ExtendedJsonWritten {
   /** The value in stored form: the one given when it needed no change. */
@@ -103,164 +37,178 @@ interface Writing {
 
 const BSON_IMPORT = 'import the class from "@prisma/orm-mongo/bson"';
 
-function extendedJsonKeyOf(document: object): string | undefined {
-  return Object.keys(document).find((key) => WRITTEN_AS.has(key));
+const REGULAR_EXPRESSION_FLAGS = new Set('ims');
+
+function sortedOptions(options: string): string {
+  return [...options].sort().join('');
 }
 
-function serialized(value: unknown, path: string): unknown {
-  try {
-    return EJSON.serialize(value, { relaxed: false });
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    return refuse(
-      path,
-      `a value MongoDB cannot store (${reason})`,
-      'write a value of a BSON type instead',
-    );
-  }
-}
-
-function writeLong(value: bigint): object {
-  return { $numberLong: value.toString() };
-}
-
-function writeNumber(value: number): object | undefined {
-  return Number.isFinite(value) && !Object.is(value, -0)
-    ? undefined
-    : { $numberDouble: Object.is(value, -0) ? '-0.0' : String(value) };
-}
-
-/** Whether the driver stores a JavaScript number as a `double`: it stores a whole number that fits in 32 bits as an `int`. */
-function isStoredAsDouble(value: number): boolean {
-  return !(Number.isInteger(value) && value >= INT32.min && value <= INT32.max);
-}
-
-/** Refuses text that BSON does not hold as it is: the driver writes half of a surrogate pair as U+FFFD, so two texts would be one value. */
-function checkText(text: string, path: string): void {
-  if (/\p{Surrogate}/u.test(text)) {
+function regularExpressionForm(pattern: string, options: string, path: string): object {
+  checkText(pattern, path);
+  if (pattern.includes('\0')) {
     refuse(
       path,
-      `the text ${JSON.stringify(text)}, which has half of a surrogate pair`,
-      'write text that is valid Unicode instead',
+      'a regular expression with a NUL character',
+      'write the pattern without it, since BSON has no such pattern',
     );
   }
+  return { $regularExpression: { pattern, options: sortedOptions(options) } };
 }
 
-function checkKey(key: string, path: string): void {
-  checkText(key, path);
-  if (key.includes('\0')) {
-    refuse(
-      path,
-      'a key with a NUL character',
-      'write a key without it, since BSON has no such key',
-    );
-  }
+function writeRegExp(value: RegExp, path: string): object {
+  const unsupported = [...value.flags].find((flag) => !REGULAR_EXPRESSION_FLAGS.has(flag));
+  return unsupported === undefined
+    ? regularExpressionForm(value.source, value.flags, path)
+    : refuse(
+        path,
+        `a regular expression with the flag "${unsupported}"`,
+        'write the expression without it, since only the flags i, m and s mean the same in MongoDB',
+      );
 }
 
 function writeDate(date: Date, path: string): object {
-  const time = date.getTime();
-  if (Number.isNaN(time)) return refuse(path, 'an invalid date', 'write a valid date instead');
-  if (time < 0 || time >= YEAR_10000) return { $date: writeLong(BigInt(time)) };
-  return { $date: date.toISOString().replace('.000Z', 'Z') };
+  return Number.isNaN(date.getTime())
+    ? refuse(path, 'an invalid date', 'write a valid date instead')
+    : dateForm(date);
 }
 
-const REGULAR_EXPRESSION_FLAGS = new Set('ims');
+function binaryForm(bytes: Uint8Array, subType: number): object {
+  return {
+    $binary: { base64: base64Of(bytes), subType: subType.toString(16).padStart(2, '0') },
+  };
+}
 
-function writeRegExp(value: RegExp, path: string): unknown {
-  const unsupported = [...value.flags].find((flag) => !REGULAR_EXPRESSION_FLAGS.has(flag));
-  if (unsupported !== undefined) {
-    return refuse(
+type Writer = (value: object, path: string) => unknown;
+
+function textMember(value: object, key: string, path: string): string | undefined {
+  const text: unknown = Reflect.get(value, key);
+  if (typeof text !== 'string') return undefined;
+  checkText(text, path);
+  return text;
+}
+
+/** The high and low 32 bits of a `Long` or a `Timestamp`, whichever version of `bson` made it. */
+function bitsOf(value: object): { readonly high: number; readonly low: number } | undefined {
+  const high: unknown = Reflect.get(value, 'high');
+  const low: unknown = Reflect.get(value, 'low');
+  return isInt32(high) && isInt32(low) ? { high, low } : undefined;
+}
+
+function toText(value: object): string {
+  return typeof Reflect.get(value, 'toString') === 'function' ? String(value) : '';
+}
+
+function writeDecimal128(value: object, path: string): unknown {
+  const text = toText(value);
+  const bytes: unknown = Reflect.get(value, 'bytes');
+  if (!(bytes instanceof Uint8Array)) return undefined;
+  if (!hasUsualDecimal128Bytes(bytes)) {
+    refuse(
       path,
-      `a regular expression with the flag "${unsupported}"`,
-      'write the expression without it, since only the flags i, m and s mean the same in MongoDB',
+      `a Decimal128 whose bytes are not the usual ones for ${text}`,
+      `write new Decimal128("${text}") instead`,
     );
   }
-  checkText(value.source, path);
-  return bsonJson(() => new BSONRegExp(value.source, value.flags), path);
+  return { $numberDecimal: text };
 }
 
-/** The canonical form of the BSON value `build` returns, refusing one its own class refuses. */
-function bsonJson(build: () => unknown, path: string): unknown {
-  let value: unknown;
-  try {
-    value = build();
-  } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    return refuse(path, `a value MongoDB cannot store (${reason})`, 'write a value it can store');
-  }
-  return serialized(value, path);
+/** How each class of `bson` is written, from its fields: its tag tells the class, so the class itself is not needed. A value that lacks them gives `undefined`, or a form that `isLeafForm` refuses. */
+const WRITERS: ReadonlyMap<string, Writer> = new Map<string, Writer>([
+  ['ObjectId', (value) => ({ $oid: toText(value) })],
+  ['Decimal128', writeDecimal128],
+  [
+    'Int32',
+    (value) => {
+      const number: unknown = Reflect.get(value, 'value');
+      return isInt32(number) ? number + 0 : undefined;
+    },
+  ],
+  [
+    'Double',
+    (value) => {
+      const number: unknown = Reflect.get(value, 'value');
+      return typeof number === 'number' ? doubleForm(number) : undefined;
+    },
+  ],
+  [
+    'Long',
+    (value) => {
+      const bits = bitsOf(value);
+      return bits && longForm((BigInt(bits.high) << 32n) | BigInt(bits.low >>> 0));
+    },
+  ],
+  [
+    'Timestamp',
+    (value) => {
+      const bits = bitsOf(value);
+      return bits && { $timestamp: { t: bits.high >>> 0, i: bits.low >>> 0 } };
+    },
+  ],
+  [
+    'Binary',
+    (value) => {
+      const bytes = bytesOfBinary(value);
+      const subType: unknown = Reflect.get(value, 'sub_type');
+      return bytes && typeof subType === 'number' ? binaryForm(bytes, subType) : undefined;
+    },
+  ],
+  [
+    'BSONRegExp',
+    (value, path) => {
+      const pattern = textMember(value, 'pattern', path);
+      const options = textMember(value, 'options', path);
+      return pattern === undefined || options === undefined
+        ? undefined
+        : regularExpressionForm(pattern, options, path);
+    },
+  ],
+  ['BSONSymbol', (value, path) => ({ $symbol: textMember(value, 'value', path) })],
+  ['MinKey', () => ({ $minKey: 1 })],
+  ['MaxKey', () => ({ $maxKey: 1 })],
+]);
+
+function writeCode(value: object, path: string, writing: Writing): object {
+  const code = textMember(value, 'code', path);
+  const scope: unknown = Reflect.get(value, 'scope');
+  return scope === undefined || scope === null
+    ? { $code: code }
+    : { $code: code, $scope: write(scope, child(path, '$scope'), writing) };
 }
 
 function writeBsonInstance(value: object, tag: string, path: string, writing: Writing): unknown {
   if (tag === 'DBRef') {
     return refuse(path, 'a DBRef', 'write the document { $ref: "…", $id: … } instead');
   }
-  if (!BSON_CLASSES.has(tag)) {
+  const writer = WRITERS.get(tag);
+  if (writer === undefined && tag !== 'Code') {
     return refuse(
       path,
       `a value of the class ${tag}`,
       `write a BSON value instead, and ${BSON_IMPORT}`,
     );
   }
-  if (!createdByBsonMajor(value)) {
-    return refuse(
-      path,
-      `a value of the class ${tag} that bson ${String(BSON_MAJOR)} did not make`,
-      `${BSON_IMPORT}, which has the version Prisma uses`,
-    );
-  }
-  switch (tag) {
-    case 'Decimal128': {
-      const text = String(value);
-      const { bytes } = blindCast<Decimal128, 'the tag says which bson class it is'>(value);
-      const same = Decimal128.fromString(text).bytes.every((byte, index) => byte === bytes[index]);
-      return same
-        ? serialized(value, path)
-        : refuse(
-            path,
-            `a Decimal128 whose bytes are not the usual ones for ${text}`,
-            `write new Decimal128("${text}") instead`,
-          );
-    }
-    case 'BSONSymbol':
-      checkText(String(value), path);
-      return serialized(value, path);
-    case 'BSONRegExp':
-      checkText(String(Reflect.get(value, 'pattern')), path);
-      return serialized(value, path);
-    case 'Long':
-      return writeLong(BigInt.asIntN(64, BigInt(String(value))));
-    case 'Binary': {
-      const binary = blindCast<Binary, 'the tag says which bson class it is'>(value);
-      return bsonJson(() => new Binary(binary.value(), binary.sub_type), path);
-    }
-    case 'Code': {
-      const { code, scope } = blindCast<Code, 'the tag says which bson class it is'>(value);
-      checkText(code, path);
-      return scope == null
-        ? { $code: code }
-        : { $code: code, $scope: write(scope, child(path, '$scope'), writing) };
-    }
-    default:
-      return serialized(value, path);
-  }
+  const json = writer === undefined ? writeCode(value, path, writing) : writer(value, path);
+  if (typeof json === 'number') return json;
+  const key = typeof json === 'object' && json !== null ? extendedJsonKeyOf(json) : undefined;
+  return key !== undefined && isLeafForm(Object(json), key)
+    ? json
+    : refuse(
+        path,
+        `a value tagged ${tag} that lacks what the class of bson holds`,
+        `write ${WRITTEN_BY_TAG.get(tag) ?? 'a value'} instead, and ${BSON_IMPORT}`,
+      );
 }
 
-/** The JavaScript number that the driver stores exactly as it stores an `Int32` or a `Double`, if there is one, so that one BSON value has one written form. */
-function plainNumberOf(value: object): number | undefined {
-  const tag = bsonClassTag(value);
-  if ((tag !== 'Int32' && tag !== 'Double') || !createdByBsonMajor(value)) return undefined;
-  const number = blindCast<Int32 | Double, 'the tag says which bson class it is'>(value).value;
-  if (tag === 'Int32') return number;
-  return writeNumber(number) === undefined && isStoredAsDouble(number) ? number : undefined;
-}
+const WRITTEN_BY_TAG: ReadonlyMap<string, string> = new Map(
+  [...WRITTEN_AS.values()].map((code) => [/(?:new )?(\w+)/.exec(code)?.[1] ?? '', code]),
+);
 
 function writeObject(value: object, path: string, writing: Writing): unknown {
   const tag = bsonTypeTag(value);
   if (tag !== undefined) return writeBsonInstance(value, tag, path, writing);
   if (value instanceof Date) return writeDate(value, path);
   if (value instanceof RegExp) return writeRegExp(value, path);
-  if (value instanceof Uint8Array) return serialized(new Binary(value), path);
+  if (value instanceof Uint8Array) return binaryForm(value, 0);
   return refuse(
     path,
     `a value of the class ${constructorName(value)}`,
@@ -299,11 +247,6 @@ function writeMembers(value: object, path: string, writing: Writing): unknown {
 }
 
 function write(value: unknown, path: string, writing: Writing): unknown {
-  const converted = (json: () => unknown) => {
-    writing.holdsExtendedJson = true;
-    writing.converted ??= path;
-    return json();
-  };
   switch (typeof value) {
     case 'string':
       checkText(value, path);
@@ -311,18 +254,17 @@ function write(value: unknown, path: string, writing: Writing): unknown {
     case 'boolean':
       return value;
     case 'number': {
-      const json = writeNumber(value);
-      return json === undefined ? value : converted(() => json);
+      const json = numberForm(value);
+      return typeof json === 'number' ? json : converted(() => json, path, writing);
     }
     case 'bigint':
-      if (value < INT64.min || value > INT64.max) {
-        return refuse(
-          path,
-          `the bigint ${value}, which does not fit in 64 bits`,
-          'write new Decimal128("…") instead',
-        );
-      }
-      return converted(() => writeLong(value));
+      return isInt64(value)
+        ? converted(() => longForm(value), path, writing)
+        : refuse(
+            path,
+            `the bigint ${value}, which does not fit in 64 bits`,
+            'write new Decimal128("…") instead',
+          );
     case 'object':
       break;
     case 'undefined':
@@ -332,18 +274,13 @@ function write(value: unknown, path: string, writing: Writing): unknown {
   }
   if (value === null) return value;
   if (Array.isArray(value)) return writeMembers(value, path, writing);
-  const number = plainNumberOf(value);
-  if (number !== undefined) {
-    writing.converted ??= path;
-    return number;
-  }
   if (!isPlainObject(value) || bsonTypeTag(value) !== undefined) {
-    return converted(() => writeObject(value, path, writing));
+    return converted(() => writeObject(value, path, writing), path, writing);
   }
   const key = extendedJsonKeyOf(value);
   if (key === undefined) return writeMembers(value, path, writing);
   if (writing.mayBeStored) {
-    readLeaf(value, key, path);
+    checkLeaf(value, key, path);
     writing.holdsExtendedJson = true;
     return value;
   }
@@ -355,8 +292,15 @@ function write(value: unknown, path: string, writing: Writing): unknown {
   );
 }
 
+function converted(write: () => unknown, path: string, writing: Writing): unknown {
+  writing.converted ??= path;
+  const json = write();
+  if (typeof json !== 'number') writing.holdsExtendedJson = true;
+  return json;
+}
+
 /**
- * Writes a value as JSON: what JSON holds exactly as it is, and any other BSON value as MongoDB Extended JSON v2, a date in its readable form and every other type in its canonical form. One BSON value has one written form: an `Int32`, or a `Double` that the driver stores like the plain number, is written as that number. A value no BSON type holds is refused, and so is a document with a key of Extended JSON, unless `mayBeStored` says the value can hold documents this function wrote before.
+ * Writes a value as JSON, and needs no BSON library: what JSON holds exactly as it is, and any other BSON value as MongoDB Extended JSON v2, a date in its readable form and every other type in its canonical form. One BSON value has one written form: an `Int32`, or a `Double` that the driver stores like the plain number, is written as that number. A value no BSON type holds is refused, and so is a document with a key of Extended JSON, unless `mayBeStored` says the value can hold documents this function wrote before.
  */
 export function toExtendedJson(
   value: unknown,
@@ -372,66 +316,4 @@ export function toExtendedJson(
     const json = write(value, '', writing);
     return { json, holdsExtendedJson: writing.holdsExtendedJson, converted: writing.converted };
   });
-}
-
-function deserialized(json: object): unknown {
-  return EJSON.deserialize(
-    blindCast<Document, 'an Extended JSON value is an object with one of its keys'>(json),
-    { relaxed: false },
-  );
-}
-
-/** `NaN`, the infinities and `-0` as the JavaScript numbers they are written from, which the driver stores as the same double. */
-function withoutDouble(value: unknown): unknown {
-  return value instanceof Double && writeNumber(value.value) !== undefined ? value.value : value;
-}
-
-/** Reads a document with an Extended JSON key. Only the form `toExtendedJson` writes is accepted: the `bson` library reads others, some of them wrongly (`{ "$numberInt": "abc" }` as 0). */
-function readLeaf(json: object, key: string, path: string): unknown {
-  let value: unknown;
-  try {
-    value =
-      key === '$code'
-        ? new Code(
-            String(Reflect.get(json, '$code')),
-            Object.hasOwn(json, '$scope')
-              ? blindCast<Document, 'the comparison below refuses a scope that is no document'>(
-                  read(Reflect.get(json, '$scope'), child(path, '$scope')),
-                )
-              : null,
-          )
-        : withoutDouble(deserialized(json));
-  } catch (error) {
-    if (error instanceof Refused) throw error;
-    value = undefined;
-  }
-  const again = toExtendedJson(value);
-  if (!again.ok || JSON.stringify(again.value.json) !== JSON.stringify(json)) {
-    return refuse(
-      path,
-      `${JSON.stringify(json)}, which is not Extended JSON in the form Prisma writes`,
-      `write ${WRITTEN_AS.get(key)} in migration.ts`,
-      true,
-    );
-  }
-  return value;
-}
-
-function read(json: unknown, path: string): unknown {
-  if (typeof json === 'string') checkText(json, path);
-  if (typeof json !== 'object' || json === null) return json;
-  if (Array.isArray(json)) return json.map((entry, index) => read(entry, child(path, index)));
-  const key = extendedJsonKeyOf(json);
-  if (key !== undefined) return readLeaf(json, key, path);
-  return Object.fromEntries(
-    Object.entries(json).map(([name, entry]) => {
-      checkKey(name, child(path, name));
-      return [name, read(entry, child(path, name))];
-    }),
-  );
-}
-
-/** Reads what `toExtendedJson` wrote, and refuses any other form. A regular expression is read as a `BSONRegExp`, since the driver drops JavaScript's `s` flag. */
-export function fromExtendedJson(json: unknown): Result<unknown, ExtendedJsonRefusal> {
-  return resultOf(() => read(json, ''));
 }

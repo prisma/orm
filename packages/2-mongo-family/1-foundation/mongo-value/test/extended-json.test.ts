@@ -17,7 +17,9 @@ import {
 } from 'bson';
 import { describe, expect, it } from 'vitest';
 import { bsonScalarText, mongoshText } from '../src/bson-text';
-import { fromExtendedJson, toExtendedJson } from '../src/extended-json';
+import { toExtendedJson } from '../src/extended-json';
+import { checkExtendedJson } from '../src/extended-json-form';
+import { fromExtendedJson } from '../src/read-extended-json';
 
 const id = '64b000000000000000000001';
 
@@ -177,11 +179,11 @@ describe('toExtendedJson', () => {
     ['a Map', { a: new Map() }, /the class Map/, 'a', /a plain document/],
     ['another array of numbers', { a: new Float32Array(1) }, /Float32Array/, 'a', /plain document/],
     [
-      'a look-alike from another bson',
+      'a malformed look-alike',
       { a: { _bsontype: 'ObjectId' } },
-      /the class ObjectId that bson 7 did not make/,
+      /tagged ObjectId that lacks/,
       'a',
-      /import the class from "@prisma\/orm-mongo\/bson"/,
+      /write new ObjectId\("…"\) instead, and import the class/,
     ],
     [
       'a DBRef',
@@ -281,8 +283,15 @@ describe('fromExtendedJson', () => {
     [{ $binary: 'AQI=' }],
     [{ $regularExpression: { pattern: 'a', options: 'mi' } }],
     [{ $code: 1 }],
+    [{ $code: 'f()', $scope: { $oid: id } }],
+    [{ $code: 'f()', $scope: [] }],
+    [{ $scope: {}, $code: 'f()' }],
+    [{ $timestamp: { t: 1, i: 2 ** 32 } }],
+    [{ $date: { $numberLong: '8640000000000001' } }],
+    [{ $binary: { base64: 'JwEAAA==', subType: '09' } }],
     [{ $minKey: 2 }],
   ])('refuses %j, which toExtendedJson does not write', (json) => {
+    expect(checkExtendedJson({ a: [json] })).toEqual(fromExtendedJson({ a: [json] }));
     expect(fromExtendedJson({ a: [json] }).assertNotOk()).toMatchObject({
       path: 'a.0',
       found: expect.stringContaining('not Extended JSON in the form Prisma writes'),
@@ -293,6 +302,55 @@ describe('fromExtendedJson', () => {
     expect(fromExtendedJson(toExtendedJson(/a.b/s).assertOk().json).assertOk()).toEqual(
       new BSONRegExp('a.b', 's'),
     );
+  });
+});
+
+describe('checkExtendedJson', () => {
+  it('accepts what toExtendedJson writes', () => {
+    const document = Object.fromEntries(written.map(([name, value]) => [name, value]));
+    const { json } = toExtendedJson(document).assertOk();
+    expect(checkExtendedJson(JSON.parse(JSON.stringify(json))).ok).toBe(true);
+  });
+
+  it.each([-0, Number.POSITIVE_INFINITY])('refuses the number %s, which JSON loses', (value) => {
+    expect(checkExtendedJson({ a: value }).assertNotOk()).toMatchObject({ path: 'a' });
+  });
+});
+
+describe('a value from another version of bson', () => {
+  const tagged = (tag: string, fields: object) =>
+    Object.assign(Object.create({ _bsontype: tag }), fields);
+
+  it.each<readonly [value: object, json: unknown]>([
+    [tagged('ObjectId', { toString: () => id }), { $oid: id }],
+    [tagged('Long', { low: -1, high: -1, unsigned: false }), { $numberLong: '-1' }],
+    [tagged('Timestamp', { low: 2, high: 1 }), { $timestamp: { t: 1, i: 2 } }],
+    [tagged('Int32', { value: 5 }), 5],
+    [tagged('Double', { value: 5 }), { $numberDouble: '5.0' }],
+    [
+      tagged('Binary', { buffer: Buffer.from([1, 2, 0, 0]), position: 2, sub_type: 0 }),
+      { $binary: { base64: 'AQI=', subType: '00' } },
+    ],
+  ])('is written from its fields: %j', (value, json) => {
+    expect(toExtendedJson(value).assertOk().json).toEqual(json);
+  });
+
+  it.each([
+    'ObjectId',
+    'Long',
+    'Timestamp',
+    'Int32',
+    'Double',
+    'Decimal128',
+    'Binary',
+    'BSONRegExp',
+    'BSONSymbol',
+    'Code',
+  ])('is refused when it lacks the fields of a %s', (tag) => {
+    expect(refusalOf({ a: tagged(tag, {}) })).toMatchObject({
+      path: 'a',
+      found: expect.stringContaining(`tagged ${tag} that lacks`),
+    });
   });
 });
 

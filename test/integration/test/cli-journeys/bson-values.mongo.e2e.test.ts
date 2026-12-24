@@ -157,6 +157,7 @@ describe('Journeys (MongoDB): BSON values in a migration', {
     /** Writes a migration that adds a field after `operations`, and runs its `migration.ts`. */
     author(operations: string): Promise<{
       readonly emitted: Awaited<ReturnType<typeof selfEmitMigration>>;
+      readonly dir: string;
       readonly opsPath: string;
       readonly ops: () => readonly Document[];
     }>;
@@ -215,7 +216,7 @@ describe('Journeys (MongoDB): BSON values in a migration', {
         const opsPath = join(dir, 'ops.json');
         rmSync(opsPath);
         const emitted = await selfEmitMigration(ctx, ['--dir', dir, '--config', ctx.configPath]);
-        return { emitted, opsPath, ops: () => JSON.parse(readFileSync(opsPath, 'utf-8')) };
+        return { emitted, dir, opsPath, ops: () => JSON.parse(readFileSync(opsPath, 'utf-8')) };
       },
     };
   }
@@ -324,7 +325,7 @@ describe('Journeys (MongoDB): BSON values in a migration', {
       `createCollection('checked', { validator: ${validator} })`,
       `dataTransform('old', { check: { source: () => rawAggregate('events', [{ $match: ${pending} }, { $limit: 1 }]) }, run: () => rawUpdateMany('events', ${pending}, { $set: { at: new Date('2020-01-01T00:00:00Z') } }) })`,
     ].join(',\n');
-    const { emitted } = await project.author(
+    const { emitted, dir } = await project.author(
       `${operations},\ncreateIndex('events', [{ field: 'boom', direction: 1 }], { partialFilterExpression: { $where: 'no' } })`,
     );
     expect(emitted.exitCode, emitted.stderr).toBe(0);
@@ -336,7 +337,7 @@ describe('Journeys (MongoDB): BSON values in a migration', {
         .countDocuments({ at: { $lt: new Date('2020-01-01T00:00:00Z') } }),
     ).toBe(0);
 
-    // The old collection of commands, so a second run that repeats one is seen.
+    rmSync(dir, { recursive: true });
     const { emitted: again } = await project.author(operations);
     expect(again.exitCode, again.stderr).toBe(0);
     await db.command({ profile: 2 });

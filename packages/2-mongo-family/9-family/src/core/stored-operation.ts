@@ -1,9 +1,6 @@
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
-import {
-  type ExtendedJsonRefusal,
-  fromExtendedJson,
-  toExtendedJson,
-} from '@internal/mongo-value/extended-json';
+import { type ExtendedJsonRefusal, toExtendedJson } from '@internal/mongo-value/extended-json';
+import { fromExtendedJson } from '@internal/mongo-value/extended-json-reader';
 import { blindCast } from '@internal/utils/casts';
 import { type StructuredError, structuredError } from '@internal/utils/structured-error';
 

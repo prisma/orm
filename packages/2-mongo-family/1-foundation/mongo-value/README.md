@@ -10,4 +10,8 @@ Primitive value types and parameter references for the MongoDB family.
 
 ## `@internal/mongo-value/extended-json`
 
-How `ops.json` holds BSON values ([ADR 188 § BSON values](../../../../docs/architecture%20docs/adrs/ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#bson-values)): `toExtendedJson` and `fromExtendedJson` convert a document in either direction and return a refusal with the path of a value they do not take, and `mongoshText` prints a value as `mongosh` takes it. It has its own entry because it loads the `bson` library. Code that needs no `bson` uses the main entry, which does not load it.
+How `ops.json` holds BSON values ([ADR 188 § BSON values](../../../../docs/architecture%20docs/adrs/ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#bson-values)). `toExtendedJson` writes a document, `checkExtendedJson` checks that a stored one has exactly the form `toExtendedJson` writes, and both return a refusal with the path of what they do not take. `mongoshText` prints a value as `mongosh` takes it. This entry loads no BSON library.
+
+## `@internal/mongo-value/extended-json-reader`
+
+`fromExtendedJson` runs the check and builds the values. This entry loads the `bson` library.

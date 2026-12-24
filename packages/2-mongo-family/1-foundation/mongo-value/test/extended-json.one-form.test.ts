@@ -15,7 +15,8 @@ import {
   UUID,
 } from 'bson';
 import { describe, expect, it } from 'vitest';
-import { fromExtendedJson, toExtendedJson } from '../src/extended-json';
+import { toExtendedJson } from '../src/extended-json';
+import { fromExtendedJson } from '../src/read-extended-json';
 
 const id = '64b000000000000000000001';
 const uuid = '00112233-4455-6677-8899-aabbccddeeff';
@@ -51,6 +52,10 @@ const values: readonly unknown[] = [
   new Binary(new Uint8Array([1, 2]), 5),
   new UUID(uuid),
   new Binary(new UUID(uuid).buffer, 4),
+  new Binary(new Uint8Array([1, 2]), 4),
+  Binary.fromInt8Array(new Int8Array([1, -2])),
+  Binary.fromFloat32Array(new Float32Array([1.5])),
+  Binary.fromPackedBits(new Uint8Array([1]), 3),
   ...[/a/, /a/i, /a/im],
   ...['', 'i', 'mi', 's', 'x'].map((options) => new BSONRegExp('a', options)),
   new Code('a'),

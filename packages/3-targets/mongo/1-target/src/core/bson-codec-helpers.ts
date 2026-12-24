@@ -3,12 +3,10 @@ import type { JsonValue } from '@internal/contract/types';
 import { INT32_RANGE, refuseJsonValue } from '@internal/framework-components/codec';
 import type { BsonInputValue, BsonValue } from '@internal/mongo-value';
 import {
-  BSON_MAJOR,
   bsonClassTag,
   bsonTypeTag,
   child,
   constructorName,
-  createdByBsonMajor,
   dbRefEntries,
   isPlainArray,
   isPlainObject,
@@ -17,6 +15,7 @@ import {
 import { isDate } from '@internal/type-implementations/date';
 import { blindCast } from '@internal/utils/casts';
 import { Binary, Code, type Document, Double, EJSON } from 'bson';
+import { BSON_MAJOR, createdByBsonMajor } from './bson-version';
 import { MONGO_BSON_CODEC_ID } from './codec-ids';
 import { mongoTargetError } from './mongo-target-errors';
 
