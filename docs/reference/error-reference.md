@@ -2003,7 +2003,7 @@ For development, turn the server into a replica set of one member. The data in i
 2. Add `command: ["--replSet", "rs0", "--keyFile", "/data/db/replica.key"]` to the service, and start it again with `docker compose up -d`.
 3. Create the replica set, once, signed in as the administrator: `docker compose exec mongodb mongosh -u <user> -p <password> --eval "rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] })"`
 
-For a `mongod` you run yourself, see MongoDB's page on [key files](https://www.mongodb.com/docs/manual/tutorial/enforce-keyfile-access-control-in-existing-replica-set/).
+For a `mongod` you run yourself, follow [MongoDB's steps for converting a standalone server](https://www.mongodb.com/docs/manual/tutorial/convert-standalone-to-replica-set/), and choose "Keyfile Authentication" there. Sign in as the administrator before you run `rs.initiate()`.
 
 The server accepts writes a few seconds later. The connection string needs no change, with or without `directConnection=true`. Keep `directConnection=true` when your application reaches the server under another host or port than `localhost:27017`, because the replica set gives out that address.
 
