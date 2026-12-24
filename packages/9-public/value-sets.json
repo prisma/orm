@@ -602,6 +602,12 @@
     },
     {
       "package": "@prisma/orm-family-sql",
+      "type": "Prisma7IndexValue",
+      "status": "closed",
+      "reason": "Prisma 7's schema language fixes which values an index `where` compares a field with, so no Prisma 8 release adds one."
+    },
+    {
+      "package": "@prisma/orm-family-sql",
       "type": "ProjectionExpr",
       "status": "closed",
       "reason": "Code users write over the SQL syntax tree is exhaustive over its kinds, as our renderers and ExprVisitor are, and new SQL functions and operators arrive as contributed operations (OperationExpr), as ADR 020 sets out for aggregates; so in 8.x the tree gains no new kind and the set changes only in a major version. A catch-all member would also lack the methods the classes share (accept, rewrite)."

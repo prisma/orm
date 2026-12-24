@@ -9,6 +9,7 @@ const postStatus = {
   typeName: 'post_status',
   members: [{ value: 'ACTIVE' }, { value: 'old one' }],
 };
+const path = { namespaceId: 'Auth', typeName: 'path', members: [{ value: 'A' }] };
 const role = { namespaceId: 'Auth', typeName: 'Role', members: [{ value: 'ADMIN' }] };
 
 const compare = (
@@ -54,6 +55,7 @@ const predicates: Readonly<Record<string, readonly Comparison[]>> = {
   '"role" != \'ADMIN\'': [
     compare('role', 'pg/enum', string('ADMIN'), { ...not, nativeEnum: role }),
   ],
+  '"route" = \'A\'': [compare('route', 'pg/enum', string('A'), { nativeEnum: path })],
   '"deleted" = false AND "deletedAt" IS NULL AND "likes" = 3': [
     compare('deleted', 'pg/bool', boolean(false)),
     compare('deletedAt', 'pg/timestamp', isNull),
@@ -65,11 +67,12 @@ const tables = `
   CREATE SCHEMA "Auth";
   CREATE TYPE "post_status" AS ENUM ('ACTIVE', 'old one');
   CREATE TYPE "Auth"."Role" AS ENUM ('ADMIN');
+  CREATE TYPE "Auth"."path" AS ENUM ('A');
   CREATE TABLE "Post" (
     "id" INTEGER NOT NULL, "deleted" BOOLEAN NOT NULL, "deletedAt" TIMESTAMP(3), "tags" TEXT[],
     "title" TEXT NOT NULL, "code" VARCHAR(20) NOT NULL, "shortName" VARCHAR(20) NOT NULL,
     "order" TEXT NOT NULL, "likes" INTEGER NOT NULL, "small" SMALLINT NOT NULL, "big" BIGINT NOT NULL,
-    "status" "post_status" NOT NULL, "role" "Auth"."Role" NOT NULL
+    "status" "post_status" NOT NULL, "role" "Auth"."Role" NOT NULL, "route" "Auth"."path" NOT NULL
   );`;
 
 describe('the predicate the Prisma 7 binding states for an index', () => {
@@ -93,6 +96,39 @@ describe('the predicate the Prisma 7 binding states for an index', () => {
       expect(
         written.map((text) => prisma7PostgresBinding.indexPredicate(predicates[text] ?? [])),
       ).toEqual(written.map((_, position) => stored.get(`i${position}`)));
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'is not stated for an enum in public with the name of a pg_catalog type',
+    async () => {
+      const { names, printed } = await withDevDatabase(({ connectionString }) =>
+        withClient(connectionString, async (client) => {
+          const types = await client.query<{ name: string }>(
+            `SELECT typname AS name FROM pg_type WHERE typnamespace = 'pg_catalog'::regnamespace`,
+          );
+          await client.query(`CREATE TYPE public.path AS ENUM ('A')`);
+          const formatted = await client.query<{ type: string }>(
+            `SELECT format_type('public.path'::regtype, NULL) AS type`,
+          );
+          return {
+            names: types.rows.map(({ name }) => name),
+            printed: formatted.rows[0]?.type,
+          };
+        }),
+      );
+      const statedFor = (typeName: string) =>
+        prisma7PostgresBinding.indexPredicate([
+          compare('role', 'pg/enum', string('ADMIN'), {
+            nativeEnum: { ...role, namespaceId: 'public', typeName },
+          }),
+        ]);
+
+      expect(printed).toBe('public.path');
+      expect(names).toContain('path');
+      expect(names.filter((name) => statedFor(name) !== undefined)).toEqual([]);
+      expect(statedFor('paths')).toBe(`(role = 'ADMIN'::paths)`);
     },
     timeouts.spinUpPpgDev,
   );

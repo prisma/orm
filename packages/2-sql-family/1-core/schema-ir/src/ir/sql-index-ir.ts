@@ -183,7 +183,7 @@ export class SqlIndexIR extends SqlSchemaIRNode implements DiffableNode {
     if ((this.where ?? '') === (actual.where ?? '')) return undefined;
     const shown = `The contract's index has ${shownPredicate(this)}, and the database's index has ${shownPredicate(actual)}.`;
     const predicates = shown.includes('\\')
-      ? `${shown} Each text is shown as a double-quoted string, in which \\" stands for a double quote and \\\\ for a backslash.`
+      ? `${shown} Each text is shown as a JSON string, so \\" stands for a double quote, \\\\ for a backslash and \\n for a line break.`
       : shown;
     const onlyPredicateTextDiffers =
       this.where !== undefined &&

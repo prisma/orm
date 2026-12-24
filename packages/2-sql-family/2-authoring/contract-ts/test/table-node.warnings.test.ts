@@ -60,17 +60,18 @@ describe('an exact-named index with a predicate', () => {
     map: 'users_live',
     name: undefined,
   } as const;
-  const codesWith = (rest: { readonly exactIndexNamesOnly?: boolean }) => {
+  const check = { expression: 'id > 0', map: 'users_id_check', name: undefined };
+  const subjectsWarned = (rest: { readonly exactIndexNamesOnly?: boolean }) => {
     const emitWarning = vi.spyOn(process, 'emitWarning').mockImplementation(() => {});
-    build({ ...definitionOf([{ ...user, indexes: [partialIndex] }]), ...rest });
-    return emitWarning.mock.calls.map(([, options]) => options);
+    build({ ...definitionOf([{ ...user, indexes: [partialIndex], checks: [check] }]), ...rest });
+    return emitWarning.mock.calls.map(([message]) => String(message).split(' uses ')[0]);
   };
 
   it('warns, because the author can use name: instead', () => {
-    expect(codesWith({})).toEqual([{ code: 'PN_EXACT_NAME_BODY_COMPARISON' }]);
+    expect(subjectsWarned({})).toEqual(['index "users_live"', 'check "users_id_check"']);
   });
 
-  it('does not warn when the source can only give exact names', () => {
-    expect(codesWith({ exactIndexNamesOnly: true })).toEqual([]);
+  it('warns only about the check when the source can only give indexes exact names', () => {
+    expect(subjectsWarned({ exactIndexNamesOnly: true })).toEqual(['check "users_id_check"']);
   });
 });

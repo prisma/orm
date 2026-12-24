@@ -321,9 +321,17 @@ describe('SqlIndexIR', () => {
       expect(
         partial(`status = 'ACTIVE'`).explainMismatch?.(partial(`(status = 'ACTIVE'::"Status")`)),
       ).toEqual({
-        text: `The contract's index has the predicate "status = 'ACTIVE'", and the database's index has the predicate "(status = 'ACTIVE'::\\"Status\\")". Each text is shown as a double-quoted string, in which \\" stands for a double quote and \\\\ for a backslash. The two are compared exactly, and the database may store a predicate in a form of its own, so they can mean the same. If they do, write the predicate in the contract source as the database stores it.`,
+        text: `The contract's index has the predicate "status = 'ACTIVE'", and the database's index has the predicate "(status = 'ACTIVE'::\\"Status\\")". Each text is shown as a JSON string, so \\" stands for a double quote, \\\\ for a backslash and \\n for a line break. The two are compared exactly, and the database may store a predicate in a form of its own, so they can mean the same. If they do, write the predicate in the contract source as the database stores it.`,
         cause: 'possibly-equivalent',
       });
+    });
+
+    it('explains the escapes of a line break', () => {
+      expect(
+        partial("a = 'x\ny'").explainMismatch?.(partial("(a = 'x\ny'::text)"))?.text,
+      ).toContain(
+        `the predicate "a = 'x\\ny'", and the database's index has the predicate "(a = 'x\\ny'::text)". Each text is shown as a JSON string, so`,
+      );
     });
 
     it('explains no escapes when neither predicate has one', () => {
