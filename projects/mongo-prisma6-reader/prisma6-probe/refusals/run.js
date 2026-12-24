@@ -117,6 +117,37 @@ const { Decimal128, EJSON, MongoClient } = require('mongodb').BSON
     .collection('PlainStamp')
     .insertMany(await db.collection('Stamp').find({}, { promoteValues: false }).toArray());
   await attempt('a stored timestamp read as a plain DateTime', () => p.plainStamp.findMany());
+  await db.collection('Stamp').insertOne({ at: new Date('2021-01-02T03:04:05.678Z') });
+  await attempt('a stored date read as @db.Timestamp', () => p.stamp.findMany());
+  await attempt('a filter on @db.Timestamp, with a date stored too', () =>
+    p.stamp.findMany({ where: { at: { gt: new Date('2019-01-01T00:00:00Z') } } }),
+  );
+  await db
+    .collection('Stamp')
+    .updateMany({ at: { $type: 'timestamp' } }, [{ $set: { at: { $toDate: '$at' } } }]);
+  await show('Stamp');
+
+  const backfill = db.collection('Backfill');
+  await backfill.insertMany([
+    { name: 'none', positions: [] },
+    { name: 'one', position: { lat: 1 }, positions: [{ lat: 1 }, { lat: 2, source: 'map' }] },
+  ]);
+  const findActive = () =>
+    p.backfill.findMany({ where: { active: true }, select: { name: true, active: true } });
+  await attempt('read before the backfill', () => p.backfill.findMany());
+  await attempt('filter on the default before the backfill', findActive);
+  await backfill.updateMany({ active: null }, { $set: { active: true } });
+  await backfill.updateMany(
+    { position: { $type: 'object' }, 'position.source': null },
+    { $set: { 'position.source': 'gps' } },
+  );
+  await backfill.updateMany(
+    { positions: { $elemMatch: { source: null } } },
+    { $set: { 'positions.$[value].source': 'gps' } },
+    { arrayFilters: [{ 'value.source': null }] },
+  );
+  await attempt('filter on the default after the backfill', findActive);
+  await show('Backfill');
   await p.$disconnect();
   await c.close();
 })().catch((error) => {

@@ -224,4 +224,29 @@ describe('a Prisma 6 schema with ids of every type, optional generated fields an
       }),
     timeouts.spinUpMongoMemoryServer,
   );
+
+  it(
+    'an update by path fails inside a null composite value, and stores an incomplete one where it is missing',
+    () =>
+      withPrisma6Documents(async ({ db, mongoDb }) => {
+        const events = mongoDb.collection('Event');
+        await events.insertMany([
+          { name: 'null reading', parts: [], reading: null },
+          { name: 'no reading', parts: [] },
+        ]);
+        const setLabel = (name: string) =>
+          db.Event.where({ name }).updateFirst((e) => [e('reading.label').set('changed')]);
+
+        await expect(setLabel('null reading')).rejects.toThrow(
+          /Cannot create field 'label' in element \{reading: null\}/,
+        );
+        await setLabel('no reading');
+        expect(
+          await events
+            .find({ name: 'no reading' }, { projection: { _id: 0, reading: 1 } })
+            .toArray(),
+        ).toEqual([{ reading: { label: 'changed' } }]);
+      }),
+    timeouts.spinUpMongoMemoryServer,
+  );
 });

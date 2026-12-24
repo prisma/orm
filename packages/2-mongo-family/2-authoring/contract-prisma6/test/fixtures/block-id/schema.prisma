@@ -9,6 +9,12 @@ model Country {
   @@id([code])
 }
 
+model Region {
+  code String @map("_id")
+
+  @@id(code)
+}
+
 model Post {
   id    String @default(auto()) @map("_id") @db.ObjectId
   title String

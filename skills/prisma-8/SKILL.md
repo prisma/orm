@@ -13,7 +13,8 @@ description: >-
   asks to upgrade or bump Prisma 8 in an app or an extension package. Use when
   you see @prisma/orm-* imports, prisma.config.ts with
   definePrismaConfig, or contract.json / contract.d.ts. Do not use for Prisma
-  ORM 7 or earlier (schema.prisma + @prisma/client).
+  ORM 7 or earlier (schema.prisma + @prisma/client), unless prisma.config.ts
+  uses prisma6Schema or prisma7Schema.
 metadata:
   library: '@prisma/orm-postgres'
   library_version: '8.0.1'

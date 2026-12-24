@@ -19,7 +19,9 @@ model Post {
   labels    String[] @default(["new"])
   seen      DateTime[] @default(now())
   shape     Unsupported("geometry")? @default(now())
+  tier      Tier     @default(FREE)
   address   Address
+  other_address Address @default("{}")
 }
 
 type Address {
@@ -27,6 +29,17 @@ type Address {
   country String?  @default("nl")
   since   DateTime @default(now())
   code    String   @default(auto()) @db.ObjectId
+  tier    Tier     @default(FREE)
+  point   Point    @default("{}")
+}
+
+type Point {
+  x Int
+}
+
+enum Tier {
+  FREE @map("free")
+  PAID
 }
 
 enum Role {

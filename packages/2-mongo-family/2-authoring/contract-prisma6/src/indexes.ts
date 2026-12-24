@@ -136,17 +136,23 @@ function readSort(
   return { direction };
 }
 
+/** The elements of a list. Prisma 6 also reads one element without brackets as a list of one. */
+export function listElements(expression: ExpressionAst): readonly ExpressionAst[] {
+  const array = ArrayLiteralAst.cast(expression.syntax);
+  return array === undefined ? [expression] : [...array.elements()];
+}
+
 function readFields(
   attribute: ResolvedAttribute,
   expression: ExpressionAst | undefined,
   span: PslSpan,
   ctx: ParseContext,
 ): readonly IndexField[] | undefined {
-  const array = expression === undefined ? undefined : ArrayLiteralAst.cast(expression.syntax);
-  if (array === undefined)
+  if (expression === undefined) {
     return unsupported(attribute, 'expects a list of field names.', span, ctx);
+  }
   const fields: IndexField[] = [];
-  for (const element of array.elements()) {
+  for (const element of listElements(expression)) {
     const name = IdentifierAst.cast(element.syntax)?.name();
     if (name !== undefined) {
       fields.push({ name, direction: undefined });

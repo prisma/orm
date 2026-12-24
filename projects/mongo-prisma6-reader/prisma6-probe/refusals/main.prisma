@@ -138,6 +138,19 @@ model IgnoredInt {
   token String @unique
 }
 
+type Position {
+  lat    Int
+  source String @default("gps")
+}
+
+model Backfill {
+  id        String     @id @default(auto()) @map("_id") @db.ObjectId
+  name      String
+  active    Boolean    @default(true)
+  position  Position?
+  positions Position[]
+}
+
 model Place {
   id  String @id @default(auto()) @map("_id") @db.ObjectId
   key Key
