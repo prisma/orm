@@ -292,13 +292,16 @@ model Tag {
 ```
 
 ```typescript
-// contract.ts: rel.hasMany on both sides
-Post: { relations: { tags: rel.hasMany('Tag', { from: 'tagIDs', to: 'id' }) } }
+// contract.ts: rel.hasMany on both sides, and `index` from the same contract-builder entry
+Post: {
+  relations: { tags: rel.hasMany('Tag', { from: 'tagIDs', to: 'id' }) },
+  indexes: [index({ tagIDs: 1 })],
+}
 Tag: { relations: { posts: rel.hasMany('Post', { from: 'id', to: 'tagIDs' }) } }
 ```
 
 - **Prefer one list.** Put it on the side whose list stays short, because a document is limited to 16 MB and is read whole. With one list nothing can disagree. Both `Post.include('tags')` and `Tag.include('posts')` work.
-- **Index the list.** `Tag.include('posts')` searches `Post.tagIDs`, and without `@@index([tagIDs])` MongoDB reads the whole `posts` collection for it.
+- **Index the list.** `Tag.include('posts')` searches `Post.tagIDs`, and without `@@index([tagIDs])` (TypeScript: `index({ tagIDs: 1 })`) MongoDB reads the whole `posts` collection for it.
 - **For a tag with many posts, query the list instead of including:** `db.orm.Post.where({ tagIDs: tag.id }).limit(20).all()`. An include cannot be limited, and loads every post into one document.
 - **A list on each model** (`Tag.postIDs` too, with its own `@relation(fields: [postIDs], ...)`) is what a Prisma 6 schema has. These are two relations, and Prisma 8 does not keep them in step: write both lists, as in `references/queries-mongo.md`.
 - **Use a model of its own for the link** when it has data (who added the tag, when) or when both lists would grow without limit: `PostTag` with `postId` and `tagId`, an ordinary relation to each, and `@@unique([postId, tagId])`, without which a link can be stored twice. An include then loads one step at a time.
@@ -541,7 +544,7 @@ model Bug {
 
 Verify the polymorphism syntax against the interpreter tests if in doubt: `packages/2-sql-family/2-authoring/contract-psl/test/interpreter.polymorphism.test.ts`.
 
-Mongo PSL takes the same `@@discriminator(field)` / `@@base(Base, "value")` attributes (the Mongo interpreter implements both; `examples/mongo-demo/src/contract.prisma` declares `Post` with `@@discriminator(kind)` and `Article` / `Tutorial` variants via `@@base(Post, "article")`). Variants share the base's collection — there is no `@@map` on a Mongo variant, since there is no second table to join. Declare the `@id` on the base and leave it out of the variants. The Mongo TS builder's `discriminator` option on the model is the programmatic equivalent. An index on a Mongo variant is limited to the variant's documents without a condition from you.
+Mongo PSL takes the same `@@discriminator(field)` / `@@base(Base, "value")` attributes (the Mongo interpreter implements both; `examples/mongo-demo/src/contract.prisma` declares `Post` with `@@discriminator(kind)` and `Article` / `Tutorial` variants via `@@base(Post, "article")`). Variants share the base's collection — there is no `@@map` on a Mongo variant, since there is no second table to join. Declare the `@id` on the base and leave it out of the variants (unless a relation joins on it, as above). The Mongo TS builder's `discriminator` option on the model is the programmatic equivalent. An index on a Mongo variant is limited to the variant's documents without a condition from you.
 
 To read and write variants, see *Workflow — Polymorphic models* in `references/queries-postgres.md`, or *Polymorphic roots* in `references/queries-mongo.md`.
 

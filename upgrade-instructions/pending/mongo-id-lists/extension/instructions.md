@@ -38,9 +38,9 @@ authorId ObjectId
 author   User     @relation(fields: [authorId], references: [id])
 ```
 
-**A list of ids.** The relation must be a list (`tags Tag[]`, `rel.hasMany`), join the list alone, and refer to a required field that holds one value, usually the id.
+**A list of ids.** The relation must be a list (`tags Tag[]`, `rel.hasMany`), join the list alone, and refer to a field that holds one value, usually the id.
 
-**A field a variant inherits.** Repeat the field in the variant with the same type and stored name, but without `@onCreate` and `@onUpdate`, which the base already gives it. When another model refers to the inherited field, you can also point that relation at the base.
+**A field a variant inherits.** Repeat the field in the variant with the same type and stored name. If the base generates it, leave out `@onCreate` and `@onUpdate`. When another model refers to the inherited field, you can also point that relation at the base.
 
 ## `mongo-list-relation-keys`
 

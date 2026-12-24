@@ -251,7 +251,7 @@ model Tag {
       {
         code: 'PSL_INVALID_RELATION_ATTRIBUTE',
         message:
-          'Relation field "Post.tags" joins on "Post.tagIDs", which "Post" only inherits from its base "Doc". Repeat the field in "Post" with the same type and stored name, but without @onCreate or @onUpdate, which the base already gives it.',
+          'Relation field "Post.tags" joins on "Post.tagIDs", which "Post" only inherits from its base "Doc". Repeat the field in "Post" with the same type and stored name. If the base generates it, leave out @onCreate and @onUpdate.',
         at: 'tags Tag[] @relation(fields: [tagIDs], references: [id])',
       },
     ]);
@@ -315,7 +315,7 @@ model Note {
       {
         code: 'PSL_INVALID_RELATION_ATTRIBUTE',
         message:
-          'Relation field "Note.post" joins on "Post.id", which "Post" only inherits from its base "Doc". Point the relation at "Doc", or repeat the field in "Post" with the same type and stored name, but without @onCreate or @onUpdate, which the base already gives it.',
+          'Relation field "Note.post" joins on "Post.id", which "Post" only inherits from its base "Doc". Point the relation at "Doc", or repeat the field in "Post" with the same type and stored name. If the base generates it, leave out @onCreate and @onUpdate.',
         at: 'post   Post @relation(fields: [postId], references: [id])',
       },
     ]);

@@ -140,7 +140,7 @@ export function relationJoinWording(problem: RelationJoinProblem, relation: Fiel
           : `Make it a list without fields and references, "${relation.name} ${relation.typeName}[]", and state the relation on "${problem.list.model}": a list relation field there with @relation(fields: [${problem.list.field}], references: [...]).`
       }`;
     case 'inheritedField':
-      return `joins on ${joinedFieldText(problem.field)}, which "${problem.field.model}" only inherits from its base "${problem.baseModel}". ${problem.side === 'target' ? `Point the relation at "${problem.baseModel}", or repeat` : 'Repeat'} the field in "${problem.field.model}" with the same type and stored name, but without @onCreate or @onUpdate, which the base already gives it.`;
+      return `joins on ${joinedFieldText(problem.field)}, which "${problem.field.model}" only inherits from its base "${problem.baseModel}". ${problem.side === 'target' ? `Point the relation at "${problem.baseModel}", or repeat` : 'Repeat'} the field in "${problem.field.model}" with the same type and stored name. If the base generates it, leave out @onCreate and @onUpdate.`;
     case 'twoLists':
       return `joins two lists, ${joinedFieldText(problem.local)} and ${joinedFieldText(problem.target)}. Join a list to a field that holds one value, such as the id.`;
     case 'listBesideOtherField':

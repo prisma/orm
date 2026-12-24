@@ -64,7 +64,7 @@ The contract records a relation on each model. This is an extract, without the o
 
 ## Decision
 
-**`1:N` promises that the model with the relation loads a list of related records. It does not promise that a related record has only one parent.** `Post.tags` is `1:N`, although a tag can be on many posts.
+**`1:N` promises that the model with the relation loads a list of related records. It does not promise that a related record has only one parent.** A parent here is a record whose relation loads this one, whichever of the two holds the ids: in `Post.tags`, the post is the tag's parent. That relation is `1:N`, although a tag can be on many posts.
 
 So a relation over a list of ids is an ordinary `1:N` relation, with nothing added to mark it. The model whose joined field has `many` holds the ids: `Post.tagIDs` above.
 
@@ -81,11 +81,17 @@ This settles two statements in earlier records:
 
 If `1:N` promised one parent, a tool could offer to move a tag from one post to another, or to delete a post's tags with the post. Both would damage the other posts.
 
-A relation is declared on one model and read from that model. Whether the other model has a relation back is its own statement, and it may have none ([ADR 319](ADR%20319%20-%20Prisma%208%20never%20derives%20a%20back-reference.md)). So the list a relation loads is all it can answer for.
+A relation is declared on one model and read from that model. Whether the other model has a relation back is its own statement, and it may have none ([ADR 319](ADR%20319%20-%20Prisma%208%20never%20derives%20a%20back-reference.md)). So `1:N` speaks only of the list that is loaded. `1:1` says more about the other side, and it takes a unique index to make that true. `1:N` asks for no index, so nothing would back a promise about the other side.
 
 ## How a tool finds out that a record has one parent
 
-A record has at most one parent when the field that refers to the parent holds one value, and that value identifies one parent. Take a post with one author:
+It depends on which side holds the ids.
+
+**The parent holds a list of ids,** as in `Post.tags`: a tag can have many parents, because any number of posts can list it.
+
+**The related record holds a list of ids,** as in `Tag.posts`, where the tag is the parent: a post can have many parents, one for each id in its `tagIDs`.
+
+**The related record holds one id:** it has at most one parent, if that id identifies one. Take a post with one author:
 
 ```prisma
 model User {
@@ -100,18 +106,22 @@ model Post {
 }
 ```
 
-`User.posts` joins `User.id` to `Post.authorId`. `authorId` has no `many`, so a post names one user. `User.id` is stored as `_id`, which is unique in every collection. For any other referenced field, look among the collection's indexes in the contract for a unique one on that field alone. An index with a filter (`partialFilterExpression`) or with `sparse` doesn't count, because it leaves documents out. The field's own entry does not say that it is unique.
+`User.posts` joins `User.id` to `Post.authorId`. A tool checks two things in the contract:
 
-`Tag.posts` in the first example joins to `Post.tagIDs`, which has `many`. So a post can have several tags, and none of them is its one parent.
+- **`Post.authorId` has no `many`,** so a post names one user.
+- **`User.id` is unique.** It is, because `User`'s `storage.fields` stores it as `_id`, which is unique in every collection. For any other field, look for a unique index on that field alone, among the `indexes` of the model's collection in the contract's `storage`. An index with `sparse`, or with a filter (`partialFilterExpression`) that leaves out only documents without a value, counts too. Any other filter doesn't, because two documents outside it can hold the same value. The field's own entry does not say that it is unique.
+
+When a relation joins several fields, none of them has `many`, and the unique index has to be on exactly the referenced fields.
 
 ## How a schema states the join
 
-The model with the ids states it. Its relation field has `fields` and `references`: `Post.tags`. The relation field on the other model has neither, and Prisma takes the join from `Post.tags`: `Tag.posts`. In TypeScript, both sides are `rel.hasMany` and name their fields: `rel.hasMany('Tag', { from: 'tagIDs', to: 'id' })` and `rel.hasMany('Post', { from: 'id', to: 'tagIDs' })`.
+The model with the ids states it. Its relation field has `fields` and `references`: `Post.tags`. The relation field on the other model has neither, and Prisma takes the join from `Post.tags`: `Tag.posts`. So in a Prisma schema, a list relation has `fields` only when they name a list of ids on its own model.
 
-The following on `Tag` is refused, because it would be a second way to write `posts Post[]`:
+In TypeScript there is no such pairing, and both sides name their fields:
 
-```prisma
-posts Post[] @relation(fields: [id], references: [tagIDs])
+```ts
+rel.hasMany('Tag', { from: 'tagIDs', to: 'id' });  // on Post
+rel.hasMany('Post', { from: 'id', to: 'tagIDs' }); // on Tag
 ```
 
 **A list on both models.** Some applications keep the ids on both sides, as every many-to-many relation in a Prisma 6 schema for MongoDB does. Then both models state a join, each over its own list:
@@ -134,26 +144,29 @@ Neither relation is the reverse of the other, and each loads what its own list s
 
 ## Which joins are refused
 
-MongoDB loads a relation with `$lookup`, which matches each element of a list. Some joins would load the wrong documents or none, or have no settled meaning. `prisma contract emit` refuses them for a Prisma schema (`PSL_INVALID_RELATION_ATTRIBUTE`), and `defineContract` for TypeScript (`CONTRACT.RELATION_INVALID`).
+MongoDB loads a relation with `$lookup`, which matches each element of a list. Some joins would load the wrong documents or none, have no settled meaning, or cannot be stored in a contract. `prisma contract emit` refuses them for a Prisma schema (`PSL_INVALID_RELATION_ATTRIBUTE`, except where the table names another code), and `defineContract` for TypeScript (`CONTRACT.RELATION_INVALID`).
 
 | Join | Example | Write instead |
 | --- | --- | --- |
 | To one document, over a list | `tag Tag @relation(fields: [tagIDs], references: [id])` | `tags Tag[]` |
 | Back to one document, from a list | `post Post?` on `Tag` (`PSL_NON_UNIQUE_BACKRELATION`) | `posts Post[]` |
+| From a field that is not a list, in a Prisma schema | `posts Post[] @relation(fields: [id], references: [tagIDs])` on `Tag` | `posts Post[]` |
 | Between two lists | `fields: [tagIDs], references: [postIDs]` | `references: [id]` |
 | Over a list and another field | `fields: [orgId, tagIDs], references: [orgId, id]` | The list alone, and a check of `orgId` in your code |
 | Between values that can never be equal | A text `authorId` and an ObjectId `id` | One type for both fields |
-| Over a field the model only inherits | See below | The field, repeated in the variant |
+| Over a field the model only inherits | `fields: [tagIDs]` on `Article`, when only its base `Doc` lists `tagIDs` | The field, repeated in the variant |
 
-**To one document, or back to one.** Several documents can match a list.
+**To one document, or back to one.** One post's list can name several tags, and several posts' lists can name one tag.
+
+**From a field that is not a list.** It would be a second way to write the back-reference `posts Post[]`.
 
 **Between two lists.** It would relate two documents that share any element, which is not a reference.
 
-**Over a list and another field.** No relation over several fields can be included on MongoDB yet. What a list among them should mean is undecided, so it is refused until it is designed.
+**Over a list and another field.** A relation over several single fields is accepted, but `include` cannot load it on MongoDB yet. What a list among the fields should mean is undecided, so it is refused until it is designed.
 
-**Between values that can never be equal.** The relation would load nothing, and no error would say so. MongoDB compares its number types with each other, so an `Int32` key to an `Int64` id is accepted. So is a field whose stored values are not known well enough to rule a match out, such as `Bson` or `Json`.
+**Between values that can never be equal.** The relation would load nothing, and no error would say so. MongoDB compares its number types with each other, so an `Int32` field and an `Int64` id are accepted. So are `Bson` and `Json` fields, which can hold values of several types, some of which may match.
 
-**Over an inherited field.** A model can be a variant of a base model and share its collection ([ADR 173](ADR%20173%20-%20Polymorphism%20via%20discriminator%20and%20variants.md)). A variant has the base's fields without listing them, but a relation can only name fields its two models list themselves. Here `Article` repeats `tagIDs` from `Doc`, so that `tags` can use it:
+**Over an inherited field.** A model can be a variant of a base model and share its collection ([ADR 173](ADR%20173%20-%20Polymorphism%20via%20discriminator%20and%20variants.md)). A variant has the base's fields without listing them. But a contract stores a relation with the names of its fields, and everything that reads it looks those up on the two models themselves, where an inherited field is not found. Here `Article` repeats `tagIDs` from `Doc`, so that `tags` can use it:
 
 ```prisma
 model Doc {
@@ -170,11 +183,14 @@ model Article {
 }
 ```
 
-**Optional fields are accepted,** on either side and beside a list. A null or missing key matches nothing in an include.
+**Optional fields are accepted:** an optional list, an optional field that a list refers to, and an optional single id. A plain `$lookup` would match a null or missing value to every document that lacks the other field. Prisma 8 adds a condition to it, so a null or missing value matches nothing in an include.
 
-**Not refused yet:** a relation to one document whose key refers to a field that isn't unique, such as `references: [name]`. Several documents can match there too.
+**Not refused yet,** although several documents can match:
 
-The rules run when a contract is built. A contract stored by an earlier version can still hold a refused join, and is read as it is, so that older migrations keep working. A tool that meets one should treat the relation as unusable: say so, and don't load through it.
+- a relation to one document that refers to a field that isn't unique, such as `author User @relation(fields: [authorName], references: [name])`;
+- a one-to-one relation without a unique index on its key, such as `profile Profile?` on `User` when `Profile.userId` isn't unique.
+
+The rules run when a contract is built. A contract stored by an earlier version can still hold a refused join, and is read as it is, so that older migrations keep working. The Prisma 8 client still loads through such a relation, with the wrong result described above. A tool that meets one should say so. It has to compare the joined fields itself, by the table above.
 
 ## Consequences
 

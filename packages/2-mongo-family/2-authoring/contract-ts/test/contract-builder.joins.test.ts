@@ -193,7 +193,7 @@ describe('defineContract — a relation over a list of ids', () => {
       refused(
         'tags',
         'joined-field-inherited',
-        `joins on "Post.${fieldName}", which "Post" only inherits from its base "Doc". Repeat the field in "Post" with the same type and stored name, but without .onCreate() or .onUpdate(), which the base already gives it.`,
+        `joins on "Post.${fieldName}", which "Post" only inherits from its base "Doc". Repeat the field in "Post" with the same type and stored name. If the base generates it, leave out .onCreate() and .onUpdate().`,
       ),
     );
   });

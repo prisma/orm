@@ -205,7 +205,7 @@ function relationJoinWording(problem: RelationJoinProblem): {
     case 'inheritedField':
       return {
         reason: 'joined-field-inherited',
-        message: `joins on ${joinedFieldText(problem.field)}, which "${problem.field.model}" only inherits from its base "${problem.baseModel}". ${problem.side === 'target' ? `Point the relation at "${problem.baseModel}", or repeat` : 'Repeat'} the field in "${problem.field.model}" with the same type and stored name, but without .onCreate() or .onUpdate(), which the base already gives it.`,
+        message: `joins on ${joinedFieldText(problem.field)}, which "${problem.field.model}" only inherits from its base "${problem.baseModel}". ${problem.side === 'target' ? `Point the relation at "${problem.baseModel}", or repeat` : 'Repeat'} the field in "${problem.field.model}" with the same type and stored name. If the base generates it, leave out .onCreate() and .onUpdate().`,
       };
     case 'twoLists':
       return {
