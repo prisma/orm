@@ -243,6 +243,7 @@
 ./target/control: class MongoMigrationRunner
 ./target/control: class MongoMigrationRunner, constructor(deps: MongoRunnerDependencies)
 ./target/control: class MongoMigrationRunner, required method execute(options: MongoMigrationRunnerExecuteOptions): Promise<MongoMigrationRunnerResult>
+./target/control: class MongoMigrationRunner, required method handWrittenConditionsFailure(spaces: readonly Pick<MigrationRunnerPerSpaceOptions, 'executionChecks' | 'migrationEdges' | 'plan'>[]): Promise<MongoMigrationRunnerFailure | undefined>
 ./target/control: class MongoTargetContractSerializer extends MongoContractSerializerBase<MongoTargetContract>
 ./target/control: class MongoTargetContractSerializer, protected required method constructTargetContract(validated: MongoContract): MongoTargetContract
 ./target/control: class MongoTargetContractSerializer, protected required method printContractV1(contract: MongoTargetContract): JsonObject
@@ -310,6 +311,7 @@
 ./target/control: interface CollModMeta, readonly optional property id?: string
 ./target/control: interface CollModMeta, readonly optional property label?: string
 ./target/control: interface CollModMeta, readonly optional property operationClass?: MigrationOperationClass
+./target/control: interface CollModMeta, readonly optional property removeOtherConditions?: boolean
 ./target/control: interface MongoMigrationRunnerExecuteOptions extends Pick<MigrationRunnerPerSpaceOptions, 'databasePolicies'>
 ./target/control: interface MongoMigrationRunnerExecuteOptions, readonly optional property callbacks?: { onOperationStart?(op: MigrationPlanOperation): void; onOperationComplete?(op: MigrationPlanOperation): void; }
 ./target/control: interface MongoMigrationRunnerExecuteOptions, readonly optional property context?: OperationContext
@@ -384,7 +386,7 @@
 ./target/migration: function renameField(collectionName: string, from: string, to: string, options?: FieldRewriteOptions): MongoDmlOperation
 ./target/migration: function renameStoredKey(options: RenameStoredKeyOptions): MongoDmlOperation
 ./target/migration: function replaceStoredValue(options: ReplaceStoredValueOptions): MongoDmlOperation
-./target/migration: function setValidation(collectionName: string, schema: Record<string, unknown>, options?: { validationLevel?: 'moderate' | 'strict'; validationAction?: 'error' | 'warn'; checkDocuments?: boolean; }): MongoMigrationPlanOperation
+./target/migration: function setValidation(collectionName: string, schema: Record<string, unknown>, options?: { validationLevel?: 'moderate' | 'strict'; validationAction?: 'error' | 'warn'; checkDocuments?: boolean; removeOtherConditions?: boolean; }): MongoMigrationPlanOperation
 ./target/migration: function unsetField(collectionName: string, field: string, options?: FieldRewriteOptions): MongoDmlOperation
 ./target/migration: function validatedCollection(name: string, schema: Record<string, unknown>, indexes: ReadonlyArray<{ keys: MongoIndexKey[]; unique?: boolean; }>): MongoMigrationPlanOperation[]
 ./target/pack: export default = const mongoTargetPack: MongoTargetPack
@@ -478,6 +480,7 @@
 ./target: class MongoMigrationRunner
 ./target: class MongoMigrationRunner, constructor(deps: MongoRunnerDependencies)
 ./target: class MongoMigrationRunner, required method execute(options: MongoMigrationRunnerExecuteOptions): Promise<MongoMigrationRunnerResult>
+./target: class MongoMigrationRunner, required method handWrittenConditionsFailure(spaces: readonly Pick<MigrationRunnerPerSpaceOptions, 'executionChecks' | 'migrationEdges' | 'plan'>[]): Promise<MongoMigrationRunnerFailure | undefined>
 ./target: class MongoTargetContractSerializer extends MongoContractSerializerBase<MongoTargetContract>
 ./target: class MongoTargetContractSerializer, protected required method constructTargetContract(validated: MongoContract): MongoTargetContract
 ./target: class MongoTargetContractSerializer, protected required method printContractV1(contract: MongoTargetContract): JsonObject
@@ -615,7 +618,7 @@
 ./target: function schemaCollectionToCreateCollectionOptions(coll: MongoSchemaCollection): CreateCollectionOptions | undefined
 ./target: function schemaIndexToCreateIndexOptions(index: MongoSchemaIndex): IndexCallOptions
 ./target: function serializeMongoOps(ops: readonly AnyMongoMigrationOperation[]): string
-./target: function setValidation(collectionName: string, schema: Record<string, unknown>, options?: { validationLevel?: 'moderate' | 'strict'; validationAction?: 'error' | 'warn'; checkDocuments?: boolean; }): MongoMigrationPlanOperation
+./target: function setValidation(collectionName: string, schema: Record<string, unknown>, options?: { validationLevel?: 'moderate' | 'strict'; validationAction?: 'error' | 'warn'; checkDocuments?: boolean; removeOtherConditions?: boolean; }): MongoMigrationPlanOperation
 ./target: function unsetField(collectionName: string, field: string, options?: FieldRewriteOptions): MongoDmlOperation
 ./target: function validatedCollection(name: string, schema: Record<string, unknown>, indexes: ReadonlyArray<{ keys: MongoIndexKey[]; unique?: boolean; }>): MongoMigrationPlanOperation[]
 ./target: interface CollModMeta
@@ -623,6 +626,7 @@
 ./target: interface CollModMeta, readonly optional property id?: string
 ./target: interface CollModMeta, readonly optional property label?: string
 ./target: interface CollModMeta, readonly optional property operationClass?: MigrationOperationClass
+./target: interface CollModMeta, readonly optional property removeOtherConditions?: boolean
 ./target: interface MongoMigrationRunnerExecuteOptions extends Pick<MigrationRunnerPerSpaceOptions, 'databasePolicies'>
 ./target: interface MongoMigrationRunnerExecuteOptions, readonly optional property callbacks?: { onOperationStart?(op: MigrationPlanOperation): void; onOperationComplete?(op: MigrationPlanOperation): void; }
 ./target: interface MongoMigrationRunnerExecuteOptions, readonly optional property context?: OperationContext
