@@ -2271,7 +2271,7 @@ If the new values come from elsewhere, there is nothing to do. What is dropped i
 
 A `warn` diagnostic of `migration plan` on PostgreSQL. The plan has a `--backfill` whose query you write, and it drops a column or table before that step, because another step needs one of the drops first. The `summary` names what is dropped, and the `why` gives the reason: a new table or its primary key takes a name the drops free, the plan drops an extension, or a dropped table's foreign key blocks a change to the table it references.
 
-If the new values come from what is dropped, use two migrations, because the backfill cannot read it. Keep it in the contract while one migration adds and fills the new field, and make the other changes in a later one. If the new values come from elsewhere, there is nothing to do. Payload: none.
+If the new values come from what is dropped, use two migrations, because the backfill cannot read it. Keep it in the contract while one migration adds and fills the new field, and make the other changes in a later one. If the new values come from elsewhere, there is nothing to do about this warning. A plan that drops a unique constraint together with the table that references it still fails to apply ([prisma/orm#31609](https://github.com/prisma/orm/issues/31609)). Payload: none.
 
 ### MIGRATION.DUPLICATE_INVARIANT_IN_EDGE
 
