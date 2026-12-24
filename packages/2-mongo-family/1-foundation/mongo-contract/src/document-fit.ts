@@ -129,13 +129,18 @@ function valueFindings(
           valueFindings(element, items, { path, inElement: true }),
         );
   };
-  const ofBranches = branchesOf(schema)
+  const branches = branchesOf(schema);
+  const ofBranches = branches
     .filter((branch) => {
       const types = allowedTypesOf(branch);
       return types.length === 0 || types.includes(stored.type);
     })
     .map((branch) => valueFindings(stored, branch, place))
-    .sort((a, b) => a.length - b.length);
+    .sort((a, b) => Number(a.some(isProblem)) - Number(b.some(isProblem)) || a.length - b.length);
+  if (branches.length > 0 && ofBranches.length === 0) {
+    const ofAnyBranch = [...new Set(branches.flatMap(allowedTypesOf))];
+    return [{ ...place, kind: 'type', type: stored.type, allowed: ofAnyBranch }];
+  }
   const [nearest = []] = ofBranches;
   const accepting = ofBranches.filter((findings) => !findings.some(isProblem));
   const ambiguous: readonly Finding[] =

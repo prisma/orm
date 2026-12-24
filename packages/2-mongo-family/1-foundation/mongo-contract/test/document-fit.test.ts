@@ -167,6 +167,35 @@ describe('documentFitOf, what it could not compare', () => {
   });
 });
 
+describe('documentFitOf, a value with several branches', () => {
+  it('does not accept a value whose type no branch allows', () => {
+    const count = { bsonType: ['string', 'int'], anyOf: [{ bsonType: 'int' }] };
+
+    expect(problemsOf({ count: 'x' }, closed({ count }))).toEqual([
+      [{ ...at('count'), kind: 'type', type: 'string', allowed: ['int'] }],
+    ]);
+  });
+
+  it('is undecided while a branch that was not read whole may accept it', () => {
+    const cut: TypedStoredValue = { type: 'object', value: {} };
+    const inner = { bsonType: 'object', required: ['x'] };
+    const home = {
+      bsonType: 'object',
+      anyOf: [{ required: ['absent'] }, { properties: { a: inner, b: inner } }],
+    };
+
+    expect(fitOf({ home: { a: cut, b: cut } }, closed({ home }))).toEqual(
+      expect.objectContaining({
+        kind: 'undecided',
+        unread: [
+          ['home', 'a'],
+          ['home', 'b'],
+        ],
+      }),
+    );
+  });
+});
+
 describe('documentFitOf, a oneOf of which several branches accept the document', () => {
   const undecided = expect.objectContaining({ kind: 'undecided', unread: [] });
 
