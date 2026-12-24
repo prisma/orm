@@ -7,7 +7,7 @@ import {
 } from '@internal/mongo-query-ast/control';
 import { MongoAggLiteral } from '@internal/mongo-query-ast/execution';
 import { isStructuredError } from '@internal/utils/structured-error';
-import { DBRef, Decimal128, Double, Long, MaxKey, MinKey, ObjectId, Timestamp } from 'bson';
+import { BSON, DBRef, Decimal128, Double, Long, MaxKey, MinKey, ObjectId, Timestamp } from 'bson';
 import { describe, expect, it } from 'vitest';
 import { FilterEvaluator } from '../src/core/migrations/filter-evaluator';
 
@@ -365,6 +365,29 @@ describe('FilterEvaluator', () => {
       expect(evaluate(MongoFieldFilter.neq('owner.$ref', null), doc)).toBe(true);
       expect(evaluate(MongoFieldFilter.eq('owner.$db', null), doc)).toBe(true);
     }
+  });
+
+  describe('a stored date that JavaScript cannot represent, which the driver reads as an invalid date', () => {
+    const doc = BSON.deserialize(
+      BSON.serialize({ at: Timestamp.fromBits(0, 0x7fffffff) }).map((byte, index) =>
+        // The type of the only element: 0x11 is a timestamp, 0x09 a date of the same 64 bits.
+        index === 4 ? 0x09 : byte,
+      ),
+    );
+
+    it.each(['$gt', '$gte', '$lt', '$lte'])('refuses to order it with %s', (op) => {
+      expect(() => evaluate(comparing('at', op, new Date(0)), doc)).toThrow(
+        `a document holds a date outside the range JavaScript can represent, so ${op} cannot compare it`,
+      );
+    });
+
+    it('compares it with what is not a date, and by equality', () => {
+      expect(doc['at']).toBeInstanceOf(Date);
+      expect(evaluate(comparing('at', '$gt', 5), doc)).toBe(false);
+      expect(evaluate(comparing('at', '$gte', null), doc)).toBe(false);
+      expect(evaluate(comparing('at', '$eq', new Date(0)), doc)).toBe(false);
+      expect(evaluate(comparing('at', '$ne', null), doc)).toBe(true);
+    });
   });
 
   describe('a reference to a collection with a dot in its name, which the driver splits', () => {

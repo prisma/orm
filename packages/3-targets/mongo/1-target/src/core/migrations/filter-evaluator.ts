@@ -145,6 +145,16 @@ function assertComparable({ op, value }: MongoFieldFilter): void {
   }
 }
 
+/** Refuses to order a stored date that a JavaScript `Date` cannot hold, which the driver reads as an invalid date. MongoDB does order it. */
+function refuseDateOutOfRange(op: string, value: unknown): void {
+  if (value instanceof Date && Number.isNaN(value.getTime())) {
+    throw unsupported(
+      `Unsupported date in migration check: a document holds a date outside the range JavaScript can represent, so ${op} cannot compare it`,
+      op,
+    );
+  }
+}
+
 function evaluateFieldOp(op: string, found: unknown, expected: MongoValue): boolean {
   const actual = found === undefined ? null : found;
   const compared: readonly unknown[] =
@@ -152,6 +162,7 @@ function evaluateFieldOp(op: string, found: unknown, expected: MongoValue): bool
   if (compared.some((value) => Array.isArray(value) || isPlainDocument(value))) {
     refuseAmbiguousReferences(actual);
   }
+  if (ORDERING_OPERATORS.has(op) && expected instanceof Date) refuseDateOutOfRange(op, actual);
   switch (op) {
     case '$eq':
       return deepEqual(actual, expected);
@@ -180,6 +191,7 @@ function evaluateFieldOp(op: string, found: unknown, expected: MongoValue): bool
  * - A missing field equals `null`, as in MongoDB.
  * - `$gt`, `$gte`, `$lt` and `$lte` hold only between two values of the same type, as in MongoDB. Comparing with a value `compareBsonScalars` gives no order, such as a document, `MinKey` or `NaN`, is not supported.
  * - `$expr`, and `$in` with a regular expression, are not supported.
+ * - Ordering a stored date outside the range of a JavaScript `Date` is refused.
  * - The collection and the database of a reference are refused when the driver reads two different documents alike; see `refuseAmbiguousReference`.
  */
 export class FilterEvaluator implements MongoFilterVisitor<boolean> {
