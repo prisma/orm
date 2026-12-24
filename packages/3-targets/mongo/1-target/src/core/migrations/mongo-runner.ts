@@ -1625,6 +1625,37 @@ function indexBuildFailure(
   );
 }
 
+const MONGO_CANNOT_CREATE_INDEX = 67;
+
+function refusesCompoundWildcard(error: unknown): error is Error {
+  return (
+    error instanceof Error &&
+    Reflect.get(error, 'code') === MONGO_CANNOT_CREATE_INDEX &&
+    error.message.includes('wildcard indexes do not allow compounding')
+  );
+}
+
+function compoundWildcardFailure(
+  op: MongoMigrationPlanOperation,
+  command: CreateIndexCommand,
+  error: Error,
+  before: Ran,
+): MongoMigrationRunnerResult {
+  return runnerFailure(
+    'MIGRATION.EXECUTION_FAILED',
+    `Operation ${op.id} failed: ${mongoErrorText(error)}`,
+    {
+      why: `MongoDB allows a compound wildcard index from feature compatibility version 7.0 on. This server has a lower one, which a server upgraded from MongoDB 6.0 keeps until somebody raises it. ${rerunText('Once you do not need to go back to MongoDB 6.0, run db.adminCommand({ setFeatureCompatibilityVersion: "7.0", confirm: true }) on the server, then run the command again', before)}`,
+      meta: {
+        operationId: op.id,
+        mongoCode: MONGO_CANNOT_CREATE_INDEX,
+        index: command.name ?? defaultMongoIndexName(command.keys),
+        collection: command.collection,
+      },
+    },
+  );
+}
+
 const MONGO_DOCUMENT_VALIDATION = 121;
 
 /** Where a data operation runs: its index in the migration's operations, the destination contract, and those operations. */
@@ -2412,9 +2443,11 @@ export class MongoMigrationRunner {
           } catch (error) {
             if (!refusedByServer(error)) progress.inFlightMayHaveWritten = true;
             const { command } = step;
-            if (!(command instanceof CreateIndexCommand) || !isDuplicateKeyError(error)) {
-              throw error;
+            if (!(command instanceof CreateIndexCommand)) throw error;
+            if (refusesCompoundWildcard(error)) {
+              return compoundWildcardFailure(operation, command, error, ran(operationIndex));
             }
+            if (!isDuplicateKeyError(error)) throw error;
             const inPlace = await this.collectionInPlace(command.collection);
             return indexBuildFailure(
               operation,

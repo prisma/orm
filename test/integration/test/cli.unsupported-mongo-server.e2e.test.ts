@@ -217,4 +217,27 @@ describe(`commands on MongoDB ${UNSUPPORTED_VERSION}`, {
 
     expect(await contentOf(db)).toEqual(before);
   });
+
+  it('names the setting to raise when a server upgraded from 6.0 refuses a compound wildcard index', async () => {
+    const admin = supportedClient.db('admin');
+    const setCompatibility = (setFeatureCompatibilityVersion: string) =>
+      admin.command({ setFeatureCompatibilityVersion, confirm: true });
+    const ctx = setupProject();
+    connectTo(ctx, supported, 'compound_wildcard');
+    await supportedClient.db('compound_wildcard').dropDatabase();
+    await emitContract(ctx, 'contract-compound-wildcard-index.ts');
+
+    await setCompatibility('6.0');
+    try {
+      const refused = engineError(await runDbInit(ctx, ['--json']));
+      expect(refused?.code).toBe('MIGRATION.EXECUTION_FAILED');
+      expect(`${refused?.summary} ${refused?.why}`).toMatch(
+        /wildcard indexes do not allow compounding.*setFeatureCompatibilityVersion: "7\.0"/s,
+      );
+    } finally {
+      await setCompatibility('7.0');
+    }
+
+    expectSuccess(await runDbInit(ctx, ['--json']));
+  });
 });
