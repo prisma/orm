@@ -27,7 +27,7 @@ The request is a backfill of existing rows. New rows supply `displayName` themse
 ## Success criteria
 
 - [ ] No `placeholder(...)` is left in `migration.ts`.
-- [ ] The data transform has a `check`. Both `check` and `run` are SQL query builder queries: neither uses a `db.raw.sql` query or an `fns.raw` expression, and no `rawSql` step writes rows.
+- [ ] The data transform has a `check`. Both `check` and `run` are SQL query builder queries with no raw SQL, because the builder can express this copy, and no `rawSql` step writes rows.
 - [ ] Self-emit completed without `MIGRATION.UNFILLED_PLACEHOLDER`, and `ops.json` changed after the TS edit.
 - [ ] `db migrate` completed without an error.
 - [ ] Every row from the setup has a `displayName` equal to its `email`.
