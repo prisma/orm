@@ -116,6 +116,14 @@ import { RawUpdateManyCommand, RawAggregateCommand } from '@internal/mongo-query
 `;
 }
 
+/** The imports of a Mongo `migration.ts` that writes its queries with the query builder, as `query`, over the `endContract` it imports. */
+export function mongoTypedQueryImports(): string {
+  return `import { acc, fn } from '@internal/mongo-query-builder';
+import mongoStatic, { contractFromJson } from '@internal/mongo/static';
+const { query } = mongoStatic({ contract: contractFromJson(endContract) });
+`;
+}
+
 /** Writes a Mongo project config whose contract is `contract.prisma`, emitted into `output/`. */
 export function writeMongoPslConfig(testDir: string, connectionString: string): string {
   const config = readFileSync(

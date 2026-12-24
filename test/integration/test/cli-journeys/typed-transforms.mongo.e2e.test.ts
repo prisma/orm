@@ -15,6 +15,7 @@ import {
   runMigrationPlan,
   selfEmitMigration,
 } from '../utils/journey-test-helpers';
+import { mongoTypedQueryImports } from '../utils/journey-workspace-helpers';
 import {
   type MongoJourney,
   planAndMigrate,
@@ -38,10 +39,7 @@ ${fields}
 `;
 
 const HEADER = `import { ObjectId } from 'mongodb';
-import { acc, fn } from '@internal/mongo-query-builder';
-import mongoStatic, { contractFromJson } from '@internal/mongo/static';
-const { query } = mongoStatic({ contract: contractFromJson(endContract) });
-const orders = query.from('orders');
+${mongoTypedQueryImports()}const orders = query.from('orders');
 `;
 
 describe('Journeys (MongoDB): a data transform of the typed query builder', {
