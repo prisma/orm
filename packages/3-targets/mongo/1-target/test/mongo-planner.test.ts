@@ -1711,6 +1711,43 @@ describe('MongoMigrationPlanner', () => {
       );
     });
 
+    it.each([
+      ['plans nothing for', { locale: 'en', strength: 2 }, 'success'],
+      ['refuses to change', { locale: 'en', strength: 1 }, 'failure'],
+    ] as const)('%s a collection whose collation MongoDB reports in full', (_, collation, kind) => {
+      const reported = {
+        locale: 'en',
+        strength: 2,
+        caseLevel: false,
+        numericOrdering: false,
+      } as const;
+      const origin = new MongoSchemaIR(
+        [
+          new MongoSchemaCollection({
+            name: 'users',
+            options: new MongoSchemaCollectionOptions({ collation: reported }),
+          }),
+        ],
+        { fromDatabase: true },
+      );
+      const result = planner.plan({
+        spaceId: 'app',
+        contract: makeContract({ users: { options: { collation } } }),
+        schema: origin,
+        policy: ALL_CLASSES_POLICY,
+        fromContract: null,
+        origin: null,
+        statements: [],
+        frameworkComponents: [],
+        snapshotsImportPath: '../../snapshots',
+      });
+
+      expect({
+        kind: result.kind,
+        operations: result.kind === 'success' ? result.plan.operations : [],
+      }).toEqual({ kind, operations: [] });
+    });
+
     it('reports conflict when adding collation to existing collection without options', () => {
       const contract = makeContract({
         users: {

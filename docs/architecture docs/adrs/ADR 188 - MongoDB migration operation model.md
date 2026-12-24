@@ -122,6 +122,18 @@ interface MongoMigrationCheck {
 
 This gives checks the same expressive power as MongoDB query filters, without inventing a separate vocabulary.
 
+One condition is not read literally. MongoDB gives an index created without a collation its collection's default collation, and `listIndexes` reports that one; for an index with the `simple` collation it reports none. So for a check whose source is `listIndexes`, the runner answers a condition on `collation` by what the index means:
+
+| Collection's default collation | Collation reported for the index | `collation` exists | `collation.locale` is `simple` |
+| --- | --- | --- | --- |
+| None | None | No | Yes |
+| None | Any | Yes | No |
+| Any | The collection's | No | No |
+| Any | None | Yes | Yes |
+| Any | Another | Yes | No |
+
+A condition on any other field of the collation compares with what MongoDB reports. The rule is in the runner and not in the stored check, so it also holds for migrations written before it existed and for hand-written ones. The alternative was to write the collection's collation into each `createIndex`, which would have helped neither.
+
 ### A validator change can check the documents
 
 A validator change is a `collMod`. Left alone, MongoDB applies it over documents that no longer fit, and each of them then fails its next update. So a validator change can check the documents first, with the option `checkDocuments: true`. On `setValidation` it sits in the options, beside `validationLevel` and `validationAction`: `setValidation(collection, schema, { checkDocuments: true })`. `collMod(collection, options, meta)` passes its second argument to MongoDB's `collMod` command unchanged, so the option sits in the third, the meta, beside `id` and `label`: `collMod(collection, { validator }, { checkDocuments: true })`. A `collMod` whose options set no validator has nothing to check the documents against, so `checkDocuments: true` on it is refused with `MIGRATION.INVALID_OPERATION_ENTRY` when the operation is built. The option adds a precheck that aggregates over the collection:

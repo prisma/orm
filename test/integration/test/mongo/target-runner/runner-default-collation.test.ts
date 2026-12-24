@@ -211,9 +211,9 @@ describe('indexes of a collection with a default collation', {
   ] as const)('cannot hold a %s index that is not simple', async (_, keySpec) => {
     const people = db.collection('people');
 
-    await expect(people.createIndex(keySpec)).rejects.toThrow(/simple collation|collation/);
-    await expect(
-      people.createIndex(keySpec, { collation: { locale: 'simple' } }),
-    ).resolves.toEqual(expect.any(String));
+    await expect(people.createIndex(keySpec)).rejects.toThrow(/collation/);
+    await expect(people.createIndex(keySpec, { collation: { locale: 'simple' } })).resolves.toEqual(
+      expect.any(String),
+    );
   });
 });

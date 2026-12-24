@@ -229,6 +229,7 @@
 ./target/control: class FilterEvaluator implements MongoFilterVisitor<boolean>
 ./target/control: class FilterEvaluator, required method and(expr: MongoAndExpr): boolean
 ./target/control: class FilterEvaluator, required method evaluate(filter: MongoFilterExpr, doc: Record<string, unknown>): boolean
+./target/control: class FilterEvaluator, required method evaluateIndex(filter: MongoFilterExpr, index: Record<string, unknown>, inheritsCollation: boolean): boolean
 ./target/control: class FilterEvaluator, required method exists(expr: MongoExistsExpr): boolean
 ./target/control: class FilterEvaluator, required method expr(_expr: MongoExprFilter): boolean
 ./target/control: class FilterEvaluator, required method field(expr: MongoFieldFilter): boolean
@@ -463,6 +464,7 @@
 ./target: class FilterEvaluator implements MongoFilterVisitor<boolean>
 ./target: class FilterEvaluator, required method and(expr: MongoAndExpr): boolean
 ./target: class FilterEvaluator, required method evaluate(filter: MongoFilterExpr, doc: Record<string, unknown>): boolean
+./target: class FilterEvaluator, required method evaluateIndex(filter: MongoFilterExpr, index: Record<string, unknown>, inheritsCollation: boolean): boolean
 ./target: class FilterEvaluator, required method exists(expr: MongoExistsExpr): boolean
 ./target: class FilterEvaluator, required method expr(_expr: MongoExprFilter): boolean
 ./target: class FilterEvaluator, required method field(expr: MongoFieldFilter): boolean

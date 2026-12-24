@@ -85,7 +85,13 @@ A pair whose content matches but whose names differ is planned as a drop and the
 
 A database does not list every index as it was written. It lists a text index's keys as `_fts` and `_ftsx` and fills in weights, the default language and the language override. It fills in the unwritten fields of a collation. So a database's index must be rewritten into its written form before it can be paired with a contract's index.
 
-Every `MongoSchemaIR` states whether it was read from a database, in its `fromDatabase` field. When the starting state was read from a database, as in `db init` and `db update`, the planner first rewrites both sides with `canonicalizeSchemasForVerification`, the rewrite `db verify` uses before it compares. It strips the values the database filled in for fields the contract did not write. When several contract indexes share a database index's keys, it matches the one with the same name.
+Every `MongoSchemaIR` states whether it was read from a database, in its `fromDatabase` field. When the starting state was read from a database, as in `db init` and `db update`, the planner first rewrites both sides with `canonicalizeSchemasForVerification`, the rewrite `db verify` uses before it compares. It strips the values the database filled in for fields the contract did not write. When several contract indexes share a database index's keys, it matches the one with the same name, and otherwise one whose collation the database's index has.
+
+An index's collation depends on its collection. MongoDB gives an index created without one its collection's default collation and reports that, and it reports none for an index with the `simple` collation. The rewrite compares what the two mean, with the database's collection as the measure:
+
+- A contract's index without a collation equals an index that has the collection's default.
+- A contract's index with a collation equals an index that has the fields it writes. So an index that writes out the collection's default is no difference either. `simple` equals an index reported without a collation.
+- An index of the database that equals no index of the contract is described as a contract would write it: without a collation when it has the collection's default, and with `{ locale: 'simple' }` when MongoDB reports none in a collection that has a default. A drop is written from this description.
 
 The rewritten forms are used for pairing only. Each create is built from the contract's own index, so `db init` and `db update` create exactly what `migration plan` writes.
 
@@ -108,7 +114,7 @@ Both factories accept a call without a name. Then the index is named after its k
 - An index's name is part of the contract's storage section, so it is part of the storage hash. Renaming an index changes the hash.
 - A schema with two unnamed indexes on the same keys and different options is refused until one of them is named, unless one makes the other redundant and they merge. Naming one keeps both apart; the builder still refuses them if their content is identical.
 - The schema IR's index, `MongoSchemaIndex`, carries `name`, and its `id` is the name. Introspection reads it from `listIndexes`.
-- A collation field the contract does not write may hold any value in the database, because the rewrite strips unwritten fields before comparing. Removing a field from a contract's collation, such as `strength`, is seen by `migration plan`, which compares two contracts, but not by `db update` or `db verify`.
+- A collation field the contract does not write may hold any value in the database, because the rewrite compares only the written fields. Removing a field from a contract's collation, such as `strength`, is seen by `migration plan`, which compares two contracts, but not by `db update` or `db verify`.
 - A MongoDB contract snapshot under `migrations/snapshots/` may hold a storage hash its content does not recompute to, because contract signatures, the ledger and every migration's `from` and `to` refer to that hash. A content check of MongoDB snapshots must allow this.
 
 ## Alternatives considered
