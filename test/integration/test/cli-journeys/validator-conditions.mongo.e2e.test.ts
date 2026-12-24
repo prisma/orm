@@ -7,6 +7,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 import { timeouts } from '@repo/test-utils';
 import { BSON, type Db, type Document, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
@@ -55,15 +56,15 @@ const CONDITIONS = {
 };
 
 function outputOf(run: CommandResult): string {
-  return `${run.stdout}\n${run.stderr}`;
+  return stripVTControlCharacters(`${run.stdout}\n${run.stderr}`);
 }
 
-/** The lines of a text that set a validator, which a user copies. */
+/** The lines of a text that set a validator, which a user copies. The preview of a dry run writes its commands as `db.runCommand({ collMod`, so they are not among them. */
 function commandsIn(text: string): readonly string[] {
   return text
     .split('\n')
     .map((line) => line.trim())
-    .filter((line) => line.startsWith('db.runCommand('));
+    .filter((line) => line.startsWith('db.runCommand({"'));
 }
 
 function commandIn(text: string): string {
@@ -151,8 +152,12 @@ describe('Journeys (MongoDB): conditions in a validator that the contract does n
   }
 
   /** Plans a migration and returns the path of its `migration.ts`. */
-  async function planned(ctx: JourneyContext, name: string): Promise<string> {
-    const plan = await runMigrationPlan(ctx, ['--name', name]);
+  async function planned(
+    ctx: JourneyContext,
+    name: string,
+    options: readonly string[] = [],
+  ): Promise<string> {
+    const plan = await runMigrationPlan(ctx, ['--name', name, ...options]);
     expect(plan.exitCode, outputOf(plan)).toBe(0);
     return join(ctx.testDir, 'migrations/app', latestMigrationDirName(ctx));
   }
@@ -299,7 +304,8 @@ describe('Journeys (MongoDB): conditions in a validator that the contract does n
       source.replace(/validator: \{/, "validator: { $expr: { $ne: ['$name', 'root'] },"),
     );
     await emit('  note String?');
-    const next = await planned(ctx, 'add_note');
+    const { to } = JSON.parse(readFileSync(join(initial, 'migration.json'), 'utf-8'));
+    const next = await planned(ctx, 'add_note', ['--from', to]);
 
     const stopped = await runMigrate(ctx);
     expect(stopped.exitCode).not.toBe(0);
