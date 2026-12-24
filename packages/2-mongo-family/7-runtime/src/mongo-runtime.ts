@@ -1,6 +1,7 @@
 import type { CodecCallContext } from '@internal/framework-components/codec';
 import {
   type ActivityContextFields,
+  type ActivityParent,
   AsyncIterableResult,
   checkAborted,
   checkMiddlewareCompatibility,
@@ -12,10 +13,18 @@ import {
   type RuntimeStatementStats,
   runtimeError,
   type StatementActivityRun,
+  startTransactionActivity,
   streamStatement,
+  type TransactionActivityRun,
 } from '@internal/framework-components/runtime';
 import type { MongoCodecTypesBase } from '@internal/mongo-contract';
-import type { MongoAdapter, MongoDriver, MongoLoweredDraft } from '@internal/mongo-lowering';
+import type {
+  MongoAdapter,
+  MongoDriver,
+  MongoLoweredDraft,
+  MongoQueryable,
+  MongoTransaction,
+} from '@internal/mongo-lowering';
 import { recordDriverError } from '@internal/mongo-query-ast/driver-errors';
 import type {
   AnyMongoCommand,
@@ -33,6 +42,16 @@ import { runtimeLog } from './console-log';
 import { computeMongoContentHash } from './content-hash';
 import type { MongoExecutionPlan } from './mongo-execution-plan';
 import type { MongoMiddleware, MongoMiddlewareContext } from './mongo-middleware';
+import {
+  assertTransactionOpen,
+  commitFailedError,
+  createTransactionContext,
+  isReadCommand,
+  type MongoRuntimeTransactionContext,
+  pullWhileOpen,
+  type TransactionGuard,
+  type TransactionStatements,
+} from './mongo-transaction-context';
 import {
   createMongoParamRefMutator,
   type MongoParamRefMutator,
@@ -60,6 +79,16 @@ type MongoStatementActivityRun = StatementActivityRun<
   MongoParamRefMutator,
   MongoMiddlewareContext
 >;
+
+/** Where a statement is sent: on the runtime, or on one of its transactions. */
+interface StatementRoute {
+  readonly scope: 'runtime' | 'transaction';
+  readonly parent: ActivityParent | undefined;
+  /** Checks once that the route accepts statements, then sends the command. */
+  send(exec: MongoExecutionPlan): AsyncIterable<unknown>;
+  /** Sends the command for its rows. In a transaction it also checks before each further batch of a read. */
+  stream(exec: MongoExecutionPlan): AsyncIterable<Record<string, unknown>>;
+}
 
 function isUnknownRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -134,6 +163,23 @@ export interface MongoRuntime extends MongoQueryExecutor {
     declaration: D,
     callback: (placeholders: MongoPlaceholders<D>) => MongoQueryPlan<Row, Command>,
   ): Promise<MongoPreparedFor<MongoParamsFromDeclaration<D, CT>, Row, Command>>;
+  /**
+   * Runs `fn` in a transaction. Commits when `fn` returns, and resolves with its result. When `fn` throws, nothing is stored and the call rejects with that error. `fn` runs once.
+   *
+   * A statement that fails after it was sent ends the transaction, also when `fn` catches the error. The call then rejects with `RUNTIME.TRANSACTION_COMMIT_FAILED`, whose `cause` has the code `DRIVER.TRANSACTION_ROLLED_BACK` when nothing was stored; with any other `cause` the transaction may have been stored.
+   *
+   * An error that a middleware's `activityEnded` hook throws for the transaction after the commit rejects the call unchanged, although the transaction is stored.
+   *
+   * A transaction has one level. Calling this inside `fn` runs a second, independent transaction.
+   */
+  transaction<R>(fn: (tx: MongoRuntimeTransactionContext) => PromiseLike<R>): Promise<R>;
+  /** Always `false`; on a transaction's context it is `true`. */
+  inTransaction(): boolean;
+  /**
+   * Refuses new work, waits for the transactions that are open to end, then closes the driver.
+   *
+   * It does not wait for a statement outside a transaction: one that is still pending fails with the driver's error. A transaction's callback that awaits `close()` never ends.
+   */
   close(): Promise<void>;
 }
 
@@ -145,7 +191,9 @@ class MongoRuntimeImpl
   readonly #driver: MongoDriver<unknown>;
   readonly #codecs: MongoCodecLookup;
   readonly #contextFields: ActivityContextFields<MongoMiddlewareContext>;
-  #closed = false;
+  readonly #runtimeRoute: StatementRoute;
+  readonly #openTransactions = new Set<Promise<unknown>>();
+  #closing: Promise<void> | undefined;
 
   constructor(options: MongoRuntimeOptions) {
     const middleware = options.middleware ?? [];
@@ -167,9 +215,6 @@ class MongoRuntimeImpl
             'operation-specific middleware runner passes execs this runtime lowered'
           >(exec),
         ),
-      // When MongoRuntimeImpl grows connection()/transaction() surfaces,
-      // derive a scope-narrowed ctx per call (mirror
-      // SqlRuntimeBase#ea_executeStatisticsAgainstQueryable in `sql-runtime.ts`).
       scope: 'runtime',
     };
 
@@ -179,9 +224,21 @@ class MongoRuntimeImpl
     this.#adapter = options.adapter;
     this.#driver = options.driver;
     this.#codecs = options.context.codecs;
+    this.#runtimeRoute = {
+      scope: 'runtime',
+      parent: undefined,
+      send: (exec) => {
+        this.#assertNotClosed();
+        return this.#driver.execute(exec.command);
+      },
+      stream: (exec) => {
+        this.#assertNotClosed();
+        return this.#driver.execute(exec.command);
+      },
+    };
   }
 
-  /* v8 ignore start -- one-phase lower satisfies RuntimeCore; operations use the split preparation pipeline */
+  /* v8 ignore start -- these satisfy RuntimeCore, whose query and execute are overridden: operations use the split preparation pipeline and a StatementRoute */
   protected override async lower(
     plan: MongoQueryPlan,
     ctx: CodecCallContext,
@@ -192,20 +249,24 @@ class MongoRuntimeImpl
       ...ifDefined('resultShape', plan.resultShape),
     };
   }
-  /* v8 ignore stop */
 
   protected override runDriver(exec: MongoExecutionPlan): AsyncIterable<Record<string, unknown>> {
-    if (this.#closed) {
-      throw runtimeClosedError();
-    }
-    return this.#driver.execute<Record<string, unknown>>(exec.command);
+    return this.#runtimeRoute.stream(exec);
   }
 
   protected override runExecute(exec: MongoExecutionPlan): Promise<RuntimeStatementStats> {
-    return this.#readDriverStatistics(exec);
+    return this.#readDriverStatistics(this.#runtimeRoute, exec);
+  }
+  /* v8 ignore stop */
+
+  #assertNotClosed(): void {
+    if (this.#closing !== undefined) throw runtimeClosedError();
   }
 
-  private createQueryContexts(options: RuntimeExecuteOptions | undefined): {
+  private createQueryContexts(
+    route: StatementRoute,
+    options: RuntimeExecuteOptions | undefined,
+  ): {
     readonly codecCtx: CodecCallContext;
     readonly contextFields: ActivityContextFields<MongoMiddlewareContext>;
   } {
@@ -213,6 +274,7 @@ class MongoRuntimeImpl
     const codecCtx: CodecCallContext = signal === undefined ? {} : { signal };
     const contextFields: ActivityContextFields<MongoMiddlewareContext> = {
       ...this.#contextFields,
+      scope: route.scope,
       ...ifDefined('signal', signal),
     };
     return { codecCtx, contextFields };
@@ -314,12 +376,26 @@ class MongoRuntimeImpl
     params: unknown,
     options?: RuntimeExecuteOptions,
   ): AsyncIterableResult<Row> {
+    return this.#queryPrepared(this.#runtimeRoute, statement, params, options);
+  }
+
+  #queryPrepared<Row>(
+    route: StatementRoute,
+    statement: MongoPreparedInternals,
+    params: unknown,
+    options: RuntimeExecuteOptions | undefined,
+  ): AsyncIterableResult<Row> {
     const self = this;
-    const { codecCtx, contextFields } = this.createQueryContexts(options);
+    const { codecCtx, contextFields } = this.createQueryContexts(route, options);
     const generator = async function* (): AsyncGenerator<Row, void, unknown> {
       const draft = bindPlaceholders(statement.draft, statement.placeholders, params);
       yield* streamStatement(
-        { middleware: self.middleware, plan: statement, context: contextFields, parent: undefined },
+        {
+          middleware: self.middleware,
+          plan: statement,
+          context: contextFields,
+          parent: route.parent,
+        },
         async function* (run: MongoStatementActivityRun): AsyncGenerator<Row, void, unknown> {
           checkAborted(codecCtx, 'stream');
           const exec = await self.encodeDraft(
@@ -329,22 +405,36 @@ class MongoRuntimeImpl
             codecCtx,
             run,
           );
-          yield* self.#decodedRows<Row>(run, exec, codecCtx, () => self.runDriver(exec));
+          yield* self.#decodedRows<Row>(run, exec, codecCtx, () => route.stream(exec));
         },
       );
     };
     return new AsyncIterableResult(generator());
   }
 
-  async [mongoPreparedExecute](
+  [mongoPreparedExecute](
     statement: MongoPreparedInternals,
     params: unknown,
     options?: RuntimeExecuteOptions,
   ): Promise<RuntimeStatementStats> {
-    const { codecCtx, contextFields } = this.createQueryContexts(options);
+    return this.#executePrepared(this.#runtimeRoute, statement, params, options);
+  }
+
+  async #executePrepared(
+    route: StatementRoute,
+    statement: MongoPreparedInternals,
+    params: unknown,
+    options: RuntimeExecuteOptions | undefined,
+  ): Promise<RuntimeStatementStats> {
+    const { codecCtx, contextFields } = this.createQueryContexts(route, options);
     const draft = bindPlaceholders(statement.draft, statement.placeholders, params);
     return executeStatement(
-      { middleware: this.middleware, plan: statement, context: contextFields, parent: undefined },
+      {
+        middleware: this.middleware,
+        plan: statement,
+        context: contextFields,
+        parent: route.parent,
+      },
       async (run: MongoStatementActivityRun) => {
         checkAborted(codecCtx, 'stream');
         const exec = await this.encodeDraft(
@@ -355,7 +445,7 @@ class MongoRuntimeImpl
           run,
         );
         checkAborted(codecCtx, 'stream');
-        return run.runExecute(exec, () => this.runExecute(exec));
+        return run.runExecute(exec, () => this.#readDriverStatistics(route, exec));
       },
     );
   }
@@ -364,17 +454,25 @@ class MongoRuntimeImpl
     plan: MongoQueryPlan & { readonly _row?: Row },
     options?: RuntimeExecuteOptions,
   ): AsyncIterableResult<Row> {
+    return this.#queryOn(this.#runtimeRoute, plan, options);
+  }
+
+  #queryOn<Row>(
+    route: StatementRoute,
+    plan: MongoQueryPlan & { readonly _row?: Row },
+    options: RuntimeExecuteOptions | undefined,
+  ): AsyncIterableResult<Row> {
     const self = this;
-    const { codecCtx, contextFields } = this.createQueryContexts(options);
+    const { codecCtx, contextFields } = this.createQueryContexts(route, options);
     const generator = async function* (): AsyncGenerator<Row, void, unknown> {
       yield* streamStatement(
-        { middleware: self.middleware, plan, context: contextFields, parent: undefined },
+        { middleware: self.middleware, plan, context: contextFields, parent: route.parent },
         async function* (run: MongoStatementActivityRun): AsyncGenerator<Row, void, unknown> {
           const exec = await self.prepareOperation(plan, codecCtx, run);
           yield* self.#decodedRows<Row>(run, exec, codecCtx, () =>
             exec.command.kind === 'findOneAndUpdate'
-              ? self.#recordingDriverErrors(exec, plan)
-              : self.runDriver(exec),
+              ? self.#recordingDriverErrors(route, exec, plan)
+              : route.stream(exec),
           );
         },
       );
@@ -384,11 +482,12 @@ class MongoRuntimeImpl
 
   /** The ORM's `upsert` sends its command again after a duplicate key, but only when the server refused that very command. */
   async *#recordingDriverErrors(
+    route: StatementRoute,
     exec: MongoExecutionPlan,
     plan: MongoQueryPlan,
   ): AsyncGenerator<Record<string, unknown>, void, unknown> {
     try {
-      yield* this.runDriver(exec);
+      yield* route.stream(exec);
     } catch (error) {
       recordDriverError(error, plan);
       throw error;
@@ -425,21 +524,29 @@ class MongoRuntimeImpl
     plan: MongoQueryPlan,
     options?: RuntimeExecuteOptions,
   ): Promise<RuntimeStatementStats> {
-    const { codecCtx, contextFields } = this.createQueryContexts(options);
+    return this.#executeOn(this.#runtimeRoute, plan, options);
+  }
+
+  #executeOn(
+    route: StatementRoute,
+    plan: MongoQueryPlan,
+    options: RuntimeExecuteOptions | undefined,
+  ): Promise<RuntimeStatementStats> {
+    const { codecCtx, contextFields } = this.createQueryContexts(route, options);
     return executeStatement(
-      { middleware: this.middleware, plan, context: contextFields, parent: undefined },
+      { middleware: this.middleware, plan, context: contextFields, parent: route.parent },
       async (run: MongoStatementActivityRun) => {
         const exec = await this.prepareOperation(plan, codecCtx, run);
         checkAborted(codecCtx, 'stream');
-        return run.runExecute(exec, () => this.runExecute(exec));
+        return run.runExecute(exec, () => this.#readDriverStatistics(route, exec));
       },
     );
   }
 
-  async #readDriverStatistics(exec: MongoExecutionPlan): Promise<RuntimeStatementStats> {
-    if (this.#closed) {
-      throw runtimeClosedError();
-    }
+  async #readDriverStatistics(
+    route: StatementRoute,
+    exec: MongoExecutionPlan,
+  ): Promise<RuntimeStatementStats> {
     const countField = statisticsCountField(exec.command.kind);
     if (countField === undefined) {
       throw runtimeError(
@@ -450,7 +557,7 @@ class MongoRuntimeImpl
     }
 
     let affectedRows: number | undefined;
-    for await (const result of this.#driver.execute<unknown>(exec.command)) {
+    for await (const result of route.send(exec)) {
       if (affectedRows !== undefined || !isUnknownRecord(result)) {
         throw invalidStatisticsResult(exec.command.kind, countField);
       }
@@ -470,9 +577,118 @@ class MongoRuntimeImpl
     return { affectedRows };
   }
 
-  override async close(): Promise<void> {
-    this.#closed = true;
+  inTransaction(): boolean {
+    return false;
+  }
+
+  async transaction<R>(fn: (tx: MongoRuntimeTransactionContext) => PromiseLike<R>): Promise<R> {
+    this.#assertNotClosed();
+    const transaction = this.#runTransaction(fn);
+    this.#openTransactions.add(transaction);
+    try {
+      return await transaction;
+    } finally {
+      this.#openTransactions.delete(transaction);
+    }
+  }
+
+  async #runTransaction<R>(fn: (tx: MongoRuntimeTransactionContext) => PromiseLike<R>): Promise<R> {
+    const activity = await startTransactionActivity<MongoMiddlewareContext>({
+      middleware: this.middleware,
+      context: { ...this.#contextFields, scope: 'transaction' },
+      parent: undefined,
+      holdFinishedChildren: this.middleware.some((mw) => mw.activityFinalized !== undefined),
+    });
+    let driverTransaction: MongoTransaction;
+    try {
+      driverTransaction = await this.#driver.beginTransaction();
+    } catch (error) {
+      await activity.end({ by: 'rollback', outcome: 'failed', commitAttempted: false });
+      throw error;
+    }
+
+    const guard = { closed: false };
+    const refuseStatements = () => {
+      guard.closed = true;
+      activity.stopAcceptingChildren();
+    };
+    const statements = this.#transactionStatements(driverTransaction, activity, guard);
+
+    let result: R;
+    try {
+      result = await fn(createTransactionContext(statements, guard));
+    } catch (error) {
+      refuseStatements();
+      await driverTransaction.rollback();
+      await activity
+        .end({ by: 'rollback', outcome: 'succeeded', commitAttempted: false })
+        .catch((hookError: unknown) => logDroppedHookError(activity, hookError));
+      throw error;
+    }
+
+    refuseStatements();
+    try {
+      await driverTransaction.commit();
+    } catch (error) {
+      await activity.end({ by: 'commit', outcome: 'failed' });
+      throw commitFailedError(error);
+    }
+    await activity.end({ by: 'commit', outcome: 'succeeded' });
+    return result;
+  }
+
+  #transactionStatements(
+    driverTransaction: Pick<MongoQueryable, 'execute'>,
+    activity: ActivityParent,
+    guard: TransactionGuard,
+  ): TransactionStatements {
+    const send: StatementRoute['stream'] = (exec) => {
+      assertTransactionOpen(guard);
+      return driverTransaction.execute(exec.command);
+    };
+    const route: StatementRoute = {
+      scope: 'transaction',
+      parent: activity,
+      send,
+      stream: (exec) =>
+        isReadCommand(exec.command.kind) ? pullWhileOpen(guard, () => send(exec)) : send(exec),
+    };
+    return {
+      query: (plan, options) => this.#queryOn(route, plan, options),
+      execute: (plan, options) => this.#executeOn(route, plan, options),
+      [mongoPreparedQuery]: (statement, params, options) =>
+        this.#queryPrepared(route, statement, params, options),
+      [mongoPreparedExecute]: (statement, params, options) =>
+        this.#executePrepared(route, statement, params, options),
+    };
+  }
+
+  override close(): Promise<void> {
+    this.#closing ??= this.#closeAfterTransactions();
+    return this.#closing;
+  }
+
+  async #closeAfterTransactions(): Promise<void> {
+    if (this.#openTransactions.size > 0) {
+      this.#contextFields.log.warn({
+        event: 'runtime.close.waiting-for-activities',
+        openActivities: 0,
+        openTransactions: this.#openTransactions.size,
+      });
+      await Promise.allSettled(this.#openTransactions);
+    }
     await this.#driver.close();
+  }
+}
+
+function logDroppedHookError(
+  activity: TransactionActivityRun<MongoMiddlewareContext>,
+  error: unknown,
+): void {
+  try {
+    activity.ctx.log.error({ event: 'middleware.activityEnded.error', error });
+  } catch {
+    // A failing logger must not replace the error the caller receives.
   }
 }
 

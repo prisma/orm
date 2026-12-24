@@ -43,5 +43,23 @@
     "lastRelease": "8.0.1",
     "fingerprint": "f8ba37aca832499e",
     "reason": "`from` in a lookup takes a collection name, so its internal `_root` is `_collection`; code that only chains `from`, `on` and `as` changes nothing for this. See upgrade-instructions/pending/mongo-client-names."
+  },
+  {
+    "path": "./runtime",
+    "export": "createMongoExecutionStack",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "42bab16d5e3a1ab5",
+    "reason": "The driver of the stack it takes has a new required method, `beginTransaction()`, so that the runtime can run transactions; code that implements `MongoDriver` itself must add it. See upgrade-instructions/pending/mongo-transactions."
+  },
+  {
+    "path": "./runtime",
+    "export": "createMongoRuntime",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "fc6ee40d3a50cc7f",
+    "reason": "The driver it takes has a new required method, `beginTransaction()`, so that the runtime can run transactions; code that implements `MongoDriver` itself must add it. See upgrade-instructions/pending/mongo-transactions."
   }
 ]

@@ -134,9 +134,9 @@ ORM writes run at once, so they cannot take a placeholder. `ormParam`, which eve
 
 ## The runtime is the only target, and the bridge is internal
 
-Handles type `target` as `MongoQueryExecutor { query(plan); execute(plan) }`, which `@internal/mongo-query-ast/execution` declares beside `MongoQueryPlan`. SQL types its target the same way, as `RuntimeScope`. `MongoRuntime` extends it. At run time the handle looks for an internal bridge symbol on the target; `MongoRuntimeImpl` installs it, and no public entry point exports it. A target without it throws an invariant error that names what to pass: "A prepared statement runs against a MongoRuntime, such as `await db.runtime()`. The target passed to query() is not one: it has no prepared statement query bridge." (`execute` for the other face).
+Handles type `target` as `MongoQueryExecutor { query(plan); execute(plan) }`, which `@internal/mongo-query-ast/execution` declares beside `MongoQueryPlan`. SQL types its target the same way, as `RuntimeScope`. `MongoRuntime` extends it. At run time the handle looks for an internal bridge symbol on the target; `MongoRuntimeImpl` and the transaction context install it, and no public entry point exports it. A target without it throws an invariant error that names what to pass: "A prepared statement runs against a MongoRuntime, such as `await db.runtime()`, or against the context of its transaction. The target passed to query() is not one: it has no prepared statement query bridge." (`execute` for the other face).
 
-The MongoDB runtime has no connections or transactions to run a handle on, so its only target is the runtime. The `mongo()` client is not a target, as no SQL client is one. `db.query(plan)` and `db.execute(plan)` run plans on the client, so passing `db` to a handle compiles, but the client has no bridge symbol and the handle throws the error above.
+A handle runs on the runtime, or on the context a transaction's callback receives; it then belongs to that transaction. The runtime has no held connections. The `mongo()` client is not a target, as no SQL client is one. `db.query(plan)` and `db.execute(plan)` run plans on the client, so passing `db` to a handle compiles, but the client has no bridge symbol and the handle throws the error above.
 
 ## Declaration types
 
