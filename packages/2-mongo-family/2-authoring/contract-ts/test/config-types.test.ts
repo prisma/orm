@@ -1,13 +1,15 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import type { ContractSourceContext } from '@internal/config/config-types';
-import type { Contract, ControlPolicy } from '@internal/contract/types';
+import { type Contract, type ControlPolicy, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import { createDataTypeLookup, emptyCodecLookup } from '@internal/framework-components/codec';
 import { EMPTY_GENERATOR_FUNCTIONS } from '@internal/framework-components/components';
 import { timeouts } from '@repo/test-utils';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
 import { typescriptContract, typescriptContractFromPath } from '../src/config-types';
+import { defineContract, field, model, rel } from '../src/contract-builder';
+import { mongoFamilyPack, mongoTargetPack, type } from './mongo-test-packs';
 
 const emptyContext: ContractSourceContext = {
   composedExtensions: [],
@@ -51,6 +53,62 @@ describe('source format discriminator', () => {
   it('typescriptContractFromPath tags the source as TypeScript', () => {
     const config = typescriptContractFromPath('./contract.ts');
     expect(config.source.format).toBe('typescript');
+  });
+});
+
+function contractWithRelation(defaultControlPolicy?: ControlPolicy): Contract {
+  const User = model('User', {
+    collection: 'users',
+    fields: { id: field.scalar(type.ObjectId()).mongo({ field: '_id' }) },
+  });
+  return defineContract({
+    family: mongoFamilyPack,
+    target: mongoTargetPack,
+    ...(defaultControlPolicy === undefined ? {} : { defaultControlPolicy }),
+    models: {
+      User,
+      Post: model('Post', {
+        collection: 'posts',
+        fields: {
+          id: field.scalar(type.ObjectId()).mongo({ field: '_id' }),
+          authorId: field.scalar(type.ObjectId()),
+        },
+        relations: { author: rel.belongsTo(User, { from: 'authorId', to: User.ref('id') }) },
+      }),
+    },
+  });
+}
+
+describe('defaultControlPolicy on a contract with a relation', () => {
+  /** The indexes of `posts` in the loaded contract, or the code of the error that loading throws. */
+  const outcomeOf = async (contract: Contract, defaultControlPolicy: ControlPolicy) => {
+    try {
+      const loaded = await typescriptContract(contract, undefined, {
+        defaultControlPolicy,
+      }).source.load(emptyContext);
+      if (!loaded.ok) return 'not ok';
+      const { storage } = JSON.parse(JSON.stringify(loaded.value));
+      const { collection } = storage.namespaces[UNBOUND_NAMESPACE_ID].entries;
+      return (collection.posts.indexes ?? []).map(({ name }: { name: string }) => name);
+    } catch (error) {
+      return (error as { readonly code?: string }).code;
+    }
+  };
+
+  it.each<ControlPolicy>(['external', 'observed', 'tolerated'])(
+    'refuses %s when the contract has no default, because its indexes are already decided',
+    async (policy) => {
+      expect(await outcomeOf(contractWithRelation(), policy)).toBe('CONTRACT.ARGUMENT_INVALID');
+    },
+  );
+
+  it('accepts managed, which changes nothing', async () => {
+    expect(await outcomeOf(contractWithRelation(), 'managed')).toEqual(['authorId_1']);
+  });
+
+  it("accepts any policy when the contract has its own default, and keeps the contract's", async () => {
+    expect(await outcomeOf(contractWithRelation('external'), 'managed')).toEqual([]);
+    expect(await outcomeOf(contractWithRelation('managed'), 'external')).toEqual(['authorId_1']);
   });
 });
 
