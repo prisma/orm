@@ -78,6 +78,8 @@ function describeReceived(value: unknown): string {
   if (value === null) return 'null';
   if (isDate(value)) return isValidDate(value) ? 'a Date' : 'an invalid Date';
   if (Array.isArray(value)) return 'an array';
+  if (value instanceof Uint8Array) return 'a Uint8Array';
+  if (isBinary(value)) return `binary data of subtype ${value.sub_type}`;
   return typeof value;
 }
 
@@ -436,12 +438,15 @@ export function binaryEncode(codecId: string, value: Uint8Array): Binary {
 const LEAVE_OUT_ON_PRISMA_6 =
   'A Prisma 6 schema has no such type: there, leave the field out with select until the project moves to a Prisma 8 schema.';
 
+const UUID_GUIDE =
+  'How to: https://github.com/prisma/orm/blob/main/docs/reference/scalar-types.md#uuids-and-binary-subtypes';
+
 function refuseBinarySubtype(codecId: string, wire: Binary): never {
   const subtype = wire.sub_type;
   if (isUuidBinary(wire)) {
     return binaryDecodeFailed(
       codecId,
-      `wire value is a UUID, binary data of subtype 4, and a Uint8Array would lose the subtype. Declare the field Uuid. ${LEAVE_OUT_ON_PRISMA_6}`,
+      `wire value is a UUID, binary data of subtype 4, and a Uint8Array would lose the subtype. Declare the field Uuid, after rewriting any plain bytes the field also holds. ${LEAVE_OUT_ON_PRISMA_6} ${UUID_GUIDE}`,
       subtype,
     );
   }
@@ -453,12 +458,15 @@ function refuseBinarySubtype(codecId: string, wire: Binary): never {
 }
 
 /**
- * Copies the bytes of a `Binary` of subtype 0 into a plain `Uint8Array`, which cannot hold a subtype, so any other subtype is refused. A `Uint8Array` has no subtype to check.
+ * Copies the bytes of a `Binary` of subtype 0 into a plain `Uint8Array`, which cannot hold a subtype, so any other subtype is refused, and so is a bare `Uint8Array`, whose subtype is unknown.
  */
-export function binaryDecode(codecId: string, wire: Binary | Uint8Array): Uint8Array {
-  if (wire instanceof Uint8Array) return new Uint8Array(wire);
+export function binaryDecode(codecId: string, wire: Binary): Uint8Array {
   if (!isBinary(wire)) {
-    return decodeFailed(codecId, 'wire value must be a Binary or a Uint8Array', wire);
+    return decodeFailed(
+      codecId,
+      `wire value must be a Binary; received ${describeReceived(wire)}`,
+      wire,
+    );
   }
   if (wire.sub_type !== Binary.SUBTYPE_DEFAULT) return refuseBinarySubtype(codecId, wire);
   return new Uint8Array(wire.value());
@@ -490,7 +498,11 @@ export function uuidEncode(codecId: string, value: string): UUID {
   if (isBinary(wire) && isUuidBinary(wire)) {
     return new UUID(new Uint8Array(wire.buffer.subarray(0, UUID_BYTES)));
   }
-  return refuseType(codecId, `${UUID_FORMS}, or a UUID from the driver`, value);
+  const received =
+    wire instanceof Uint8Array
+      ? 'a Uint8Array. Pass its text: new UUID(bytes).toString(), with UUID from @prisma/orm-mongo/bson'
+      : describeReceived(value);
+  return refuseType(codecId, `${UUID_FORMS}, or a UUID from the driver`, value, received);
 }
 
 export function uuidDecode(codecId: string, wire: Binary): string {
@@ -508,9 +520,9 @@ export function uuidDecode(codecId: string, wire: Binary): string {
 function notAUuid(wire: Binary): string {
   switch (wire.sub_type) {
     case Binary.SUBTYPE_DEFAULT:
-      return 'was written as plain binary data, subtype 0, and a UUID is subtype 4. If the bytes are a UUID, rewrite the stored value as one; if they are not, declare the field Bytes.';
+      return `was written as plain binary data, subtype 0, and a UUID is subtype 4. If the bytes are a UUID, rewrite the stored value as one; if they are not, declare the field Bytes. ${UUID_GUIDE}`;
     case Binary.SUBTYPE_UUID_OLD:
-      return 'is a UUID in the old form, subtype 3. Drivers wrote its bytes in different orders, so which UUID it is cannot be known. Rewrite the stored value as subtype 4, reading the bytes in the order of the driver that wrote them.';
+      return `is a UUID in the old form, subtype 3. Drivers wrote its bytes in different orders, so which UUID it is cannot be known. Rewrite the stored value as subtype 4, reading the bytes in the order of the driver that wrote them. ${UUID_GUIDE}`;
     case Binary.SUBTYPE_UUID:
       return `is binary data of subtype 4 with ${counted(wire.length(), 'byte')}, and a UUID has 16.`;
     default:

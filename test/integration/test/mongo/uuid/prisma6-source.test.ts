@@ -10,7 +10,7 @@ const device = new UUID('a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11');
 const userId = new ObjectId('65f0000000000000000000a1');
 const sessionId = new ObjectId('65f0000000000000000000b1');
 const id = userId.toHexString();
-const refused = { code: 'RUNTIME.DECODE_FAILED', meta: { path: 'deviceId', subtype: 4 } };
+const refused = { code: 'RUNTIME.DECODE_FAILED', details: { path: 'deviceId', subtype: 4 } };
 
 describe('a Bytes field of a Prisma 6 schema that holds a UUID', {
   timeout: timeouts.spinUpMongoMemoryServer,
@@ -64,6 +64,14 @@ describe('a Bytes field of a Prisma 6 schema that holds a UUID', {
       expect(value).toBeInstanceOf(Binary);
       expect(String(value instanceof Binary ? value.toUUID() : value)).toBe(device.toString());
 
+      await expect(one.deleteAll().toArray()).rejects.toMatchObject(refused);
+      expect(await users.countDocuments()).toBe(1);
       expect(await withoutDevice.deleteFirst()).toEqual({ id, name: 'counted' });
+      await users.insertMany([{ name: 'all', deviceId: device }]);
+      expect(await db.orm.User.where({ name: 'all' }).select('name').deleteAll().toArray()).toEqual(
+        [{ name: 'all' }],
+      );
+      await users.insertMany([{ name: 'count', deviceId: device }]);
+      expect(await db.orm.User.where({ name: 'count' }).deleteAndCount()).toBe(1);
     }));
 });

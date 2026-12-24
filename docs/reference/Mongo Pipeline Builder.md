@@ -263,10 +263,10 @@ Codecs are how the contract translates between BSON wire values and TypeScript v
 | Site | Codec applied? | What this means in practice |
 | --- | --- | --- |
 | Read terminal results | Yes | `.build()` / `.aggregate()` / `.findOneAndUpdate(...)` return TypeScript values, not raw BSON. |
-| Write inputs (insert / set / push) | **No** | `insertOne({...})`, `f.amount.set(123)`, `f.tags.push('x')` send the value as it is given. A string given for an ObjectId field is refused by the collection's validator, or stored as a string where there is none. Give the BSON value: `f.ownerId.set(new ObjectId(id))`, or `new MongoParamRef(new ObjectId(id))` inside a document or an array, whose types accept no bare `ObjectId`. |
-| `match(...)` filter values | **No** | Filter values are passed through as-is. ObjectId fields, in particular, must be filtered with already-encoded values; passing a string where an ObjectId is expected will not match. |
+| Write inputs (insert / set / push) | **No** | `insertOne({...})`, `f.amount.set(123)`, `f.tags.push('x')` send the value as it is given. A string given for an ObjectId field is refused by the collection's validator, or stored as a string where there is none. Give the BSON value: `f.ownerId.set(new ObjectId(id))`, `f.deviceId.set(new UUID(text))` for a `Uuid` field, or `new MongoParamRef(new ObjectId(id))` inside a document or an array, whose types accept no bare `ObjectId`. |
+| `match(...)` filter values | **No** | Filter values are passed through as-is. ObjectId and `Uuid` fields, in particular, must be filtered with already-encoded values, `new ObjectId(id)` and `new UUID(text)`; a string will not match. |
 
-That filters and writes are not encoded is a known limitation; in practice it is mostly visible with ObjectId fields. Until it is closed, build a small wrapper or use a `MongoParamRef` with the appropriate `codecId`.
+That filters and writes are not encoded is a known limitation; in practice it is mostly visible with ObjectId and `Uuid` fields. Until it is closed, build a small wrapper or use a `MongoParamRef` with the appropriate `codecId`.
 
 For the codec model see [Subsystem 5 — Adapters & Targets](../architecture%20docs/subsystems/5.%20Adapters%20%26%20Targets.md) and the [Codec authoring guide](./codec-authoring-guide.md).
 

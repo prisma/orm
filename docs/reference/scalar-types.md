@@ -83,44 +83,67 @@ A contract written in Prisma 8 PSL and one built with the TypeScript builder get
 
 MongoDB stores binary data with a subtype: 0 is plain bytes and 4 is a UUID. MongoDB compares the subtype too, so the same 16 bytes with subtype 0 and with subtype 4 are different values.
 
-- **`Uuid`** holds a UUID as MongoDB drivers store it, subtype 4. It reads lower-case text with hyphens. A write and an ORM filter take that text in either case, with or without hyphens, or the driver's `UUID` at run time. Any UUID version is accepted. It can be an `_id`. `create()` must then be given the value, because the driver fills a missing `_id` with an `ObjectId`, which the collection validator refuses.
+- **`Uuid`** holds a UUID as MongoDB drivers store it, subtype 4. It reads lower-case text with hyphens. A write and an ORM filter take that text in either case, with or without hyphens, or, at run time, the driver's `UUID`; the TypeScript type is `string`. Any UUID version is accepted. It can be an `_id`. `create()` must then be given the value, because the driver fills a missing `_id` with an `ObjectId`, which the collection validator refuses.
 - **`Bytes`** (`Binary`) holds plain bytes, subtype 0.
-- **`Bson`** holds any subtype and reads it back as the driver's `Binary`. MongoDB fields stored as `_id` cannot be `Bson`.
+- **`Bson`** holds any subtype and reads it back as the driver's `Binary`. A field stored as `_id` cannot be `Bson`.
 
-`Uuid` and `Binary` refuse to read any other subtype, with `RUNTIME.DECODE_FAILED` naming the field, the document and the type to declare, because the value they return could not be written back as it was. `updateFirst`, `updateAll`, `deleteFirst`, `deleteAll` and `upsert` return the documents they changed, so there the error comes after the write was applied. `select` without the field avoids it.
+`Uuid` and `Bytes` refuse to read any other subtype, with `RUNTIME.DECODE_FAILED` naming the field and the document, because the value they return could not be written back as it was. This holds for the ORM and for the documents the query builder returns. Three things to know:
 
-A collection validator cannot check a subtype: MongoDB's `$jsonSchema` knows only `binData`. A managed collection therefore accepts any binary value another program writes to a `Uuid` or `Bytes` field, and the read refuses it. This `mongosh` query finds every value of a field that is not a UUID of subtype 4:
+- **A filter gives no error.** It sends the subtype of the field's type, so on a `Bytes` field it doesn't find a stored UUID, and on a `Uuid` field it doesn't find 16 plain bytes. An `upsert` then inserts a second document. When other programs write a field too, check what it holds with the query below.
+- **A write can fail after it was applied.** `updateFirst`, `updateAll`, `upsert` and `deleteFirst` return the document, and read it after the change. `deleteAll` reads the documents first, so when it fails, nothing was deleted. `select` without the field avoids the error.
+- **The collection validator can't check a subtype.** MongoDB's `$jsonSchema` knows only `binData`, so the database accepts any binary value another program writes to either field.
+
+This `mongosh` query finds the documents whose field is not a UUID of subtype 4:
 
 ```js
-db.<collection>.find({
-  <field>: {
-    $ne: null,
-    $not: {
-      $gte: UUID('00000000-0000-0000-0000-000000000000'),
-      $lte: UUID('ffffffff-ffff-ffff-ffff-ffffffffffff'),
-    },
+const notUuid = {
+  $ne: null,
+  $not: {
+    $gte: UUID('00000000-0000-0000-0000-000000000000'),
+    $lte: UUID('ffffffff-ffff-ffff-ffff-ffffffffffff'),
   },
-})
+};
+db.<collection>.find({ <field>: notUuid });
+// a list
+db.<collection>.find({ <field>: { $elemMatch: notUuid } });
 ```
 
-To make a `Uuid` of a field that holds UUIDs as text, such as a Prisma 6 `String @default(uuid())`, rewrite the values with the driver, because MongoDB converts text to a UUID only from version 8.0. Stop the application's writes to the field first, since the old application neither reads nor finds the new values:
+#### Rewrite stored values as UUIDs
 
-```ts
-import { MongoClient, UUID } from 'mongodb';
+A field that should become `Uuid` may hold UUIDs as text, such as a Prisma 6 `String @default(uuid())`, or as the plain bytes a `Bytes` field wrote. This script, run with Node.js, rewrites both:
 
-const client = new MongoClient(process.env['DATABASE_URL']!);
+```js
+import { Binary, MongoClient, UUID } from 'mongodb';
+
+const client = new MongoClient(process.env['DATABASE_URL']);
 const users = client.db().collection('users');
-for await (const { _id, deviceId } of users.find({ deviceId: { $type: 'string' } })) {
+const documents = users.find({ deviceId: { $ne: null } }, { batchSize: 1000 });
+for await (const { _id, deviceId } of documents) {
+  if (deviceId instanceof UUID) continue;
+  const plain = deviceId instanceof Binary && deviceId.sub_type === 0;
+  const value = plain ? deviceId.value() : deviceId;
+  if (!UUID.isValid(value)) {
+    console.log('left as it is:', _id, deviceId);
+    continue;
+  }
   await users.updateOne(
     { _id, deviceId },
-    { $set: { deviceId: new UUID(deviceId) } },
+    { $set: { deviceId: new UUID(value) } },
     { bypassDocumentValidation: true },
   );
 }
 await client.close();
 ```
 
-`bypassDocumentValidation` is needed because the collection's validator still asks for a string. Then declare the field `Uuid` and migrate.
+- Stop the programs that use the field first: they neither read nor find the new values.
+- Make a backup first. The rewrite can't be undone, because nothing records which values were text or plain bytes.
+- The database user needs the right to bypass document validation, which the role `dbAdmin` has and `readWrite` doesn't.
+- 16 plain bytes are always a valid UUID, so check that they are UUIDs, in the usual byte order. Bytes copied from a value of subtype 3 may not be.
+- The script is for a field with one value. An `_id` can't be changed in place: the document has to be stored again with the new `_id`, and every reference to it changed.
+
+A `String` field can also stay as it is. To make it `Uuid`, rewrite the values, declare the type, and plan with `prisma migration plan --convert User.deviceId`. The values are already right, so delete the `dataTransform` from the new `migration.ts`, run the file, then `prisma db migrate`. The migration stops if a value still doesn't fit the validator.
+
+**Subtype 3** is the older form of a UUID. Drivers wrote its bytes in different orders: Python in the usual one, C# with the first 4, the next 2 and the next 2 bytes each reversed, and Java with each half of 8 bytes reversed ([examples in MongoDB's documentation](https://www.mongodb.com/docs/languages/python/pymongo-driver/current/data-formats/uuid/)). Compare one converted value with a UUID you know before you rewrite any.
 
 ### Values through the Mongo ORM
 

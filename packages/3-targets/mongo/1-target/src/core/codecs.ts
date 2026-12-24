@@ -226,7 +226,7 @@ export const mongoDecimal128BigNumberCodec = mongoCodec({
 export const mongoBinaryCodec = mongoCodec({
   typeId: MONGO_BINARY_CODEC_ID,
   dataType: mongoBinary,
-  fromWire: (wire: Binary | Uint8Array) => binaryDecode(MONGO_BINARY_CODEC_ID, wire),
+  fromWire: (wire: Binary) => binaryDecode(MONGO_BINARY_CODEC_ID, wire),
   toWire: (value: Uint8Array) => binaryEncode(MONGO_BINARY_CODEC_ID, value),
   toDataTypeValue: (value: Uint8Array) => mongoBinary.valueFrom(binaryToBase64(value), {}),
   fromDataTypeValue: (value: DataTypeValue<string>) => binaryFromBase64(value.value),

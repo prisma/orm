@@ -1,3 +1,4 @@
+import { MongoContractSerializer } from '@internal/family-mongo/ir';
 import {
   defineContract,
   field,
@@ -142,18 +143,21 @@ describe.each<[string, MongoClientOptions]>([
           .insertMany(
             [ada, bob, cid].map((id) => ({ _id: new UUID(id), name: id[0], tokens: [] })),
           );
-        const ids = async (filter: Parameters<typeof db.orm.owners.where>[0]) =>
-          (await db.orm.owners.where(filter).orderBy({ id: 1 }).all()).map(({ id }) => id);
+        const { owners } = db.orm;
+        const ids = async (found: typeof owners) =>
+          (await found.orderBy({ id: 1 }).all()).map(({ id }) => id);
 
         expect({
-          text: await ids({ id: bob }),
-          upperCase: await ids({ id: bob.toUpperCase() }),
-          withoutHyphens: await ids({ id: bob.replaceAll('-', '') }),
-          driverUuid: await ids({ id: new UUID(bob) as never }),
-          eq: await ids(MongoFieldFilter.eq('id', bob)),
-          in: await ids(MongoFieldFilter.in('id', [ada, cid.toUpperCase()])),
-          gt: await ids(MongoFieldFilter.gt('id', ada)),
-          param: await ids(MongoFieldFilter.eq('id', new MongoParamRef(new UUID(bob)))),
+          text: await ids(owners.where({ id: bob })),
+          upperCase: await ids(owners.where({ id: bob.toUpperCase() })),
+          withoutHyphens: await ids(owners.where({ id: bob.replaceAll('-', '') })),
+          driverUuid: await ids(owners.where({ id: new UUID(bob) as never })),
+          eq: await ids(owners.where(MongoFieldFilter.eq('id', bob))),
+          in: await ids(owners.where(MongoFieldFilter.in('id', [ada, cid.toUpperCase()]))),
+          gt: await ids(owners.where(MongoFieldFilter.gt('id', ada))),
+          param: await ids(
+            owners.where(MongoFieldFilter.eq('id', new MongoParamRef(new UUID(bob)))),
+          ),
         }).toEqual({
           text: [bob],
           upperCase: [bob],
@@ -216,15 +220,15 @@ describe.each<[string, MongoClientOptions]>([
           ],
         });
 
-        const names = async (filter: Parameters<typeof orm.owners.where>[0]) =>
-          (await orm.owners.where(filter).all()).map(({ name }) => name);
+        const { owners } = orm;
+        const names = async (found: typeof owners) => (await found.all()).map(({ name }) => name);
         expect({
-          optional: await names({ badge: bob }),
-          missing: await names({ badge: null }),
-          listItem: await names(MongoFieldFilter.eq('tokens', second)),
-          embeddedWhole: await names({ device }),
-          embeddedField: await names(MongoFieldFilter.eq('device.serial', first)),
-          embeddedList: await names(MongoFieldFilter.in('device.slots', [third])),
+          optional: await names(owners.where({ badge: bob })),
+          missing: await names(owners.where({ badge: null })),
+          listItem: await names(owners.where(MongoFieldFilter.eq('tokens', second))),
+          embeddedWhole: await names(owners.where({ device })),
+          embeddedField: await names(owners.where(MongoFieldFilter.eq('device.serial', first))),
+          embeddedList: await names(owners.where(MongoFieldFilter.in('device.slots', [third]))),
         }).toEqual({
           optional: ['Ada'],
           missing: ['Bob'],
@@ -272,7 +276,7 @@ describe.each<[string, MongoClientOptions]>([
 
         await expect(orm.posts.all()).rejects.toMatchObject({
           code: 'RUNTIME.DECODE_FAILED',
-          meta: { path: 'id', collection: 'posts', received: 'binData', subtype: 0 },
+          details: { path: '_id', collection: 'posts', received: 'binData', subtype: 0 },
         });
         await expect(
           mongoDb
@@ -314,8 +318,8 @@ describe.each<[string, MongoClientOptions]>([
           const refused = orm.blobs.where({ id: _id.toHexString() });
           await expect(refused.first()).rejects.toMatchObject({
             code: 'RUNTIME.DECODE_FAILED',
-            message: expect.stringContaining('Declare the field Uuid.'),
-            meta: {
+            message: expect.stringContaining('Declare the field Uuid'),
+            details: {
               path,
               collection: 'blobs',
               documentId: _id.toHexString(),
@@ -327,14 +331,56 @@ describe.each<[string, MongoClientOptions]>([
         }
       }));
 
-    it('comes back from db.raw as a Binary with its subtype', () =>
+    it('is read by the field`s type in the query builder, and as a Binary in db.raw and computed values', () =>
       withClient(options, async (db) => {
+        const bytes = bytesOf(bob);
         await db.orm.owners.create({ id: ada, name: 'Ada', tokens: [] });
-        const plan = db.raw.collection('owners').aggregate([{ $match: { _id: new UUID(ada) } }]);
+        await db.orm.blobs.create({ data: bytes, parts: [] });
+        const runtime = await db.runtime();
 
-        const [row] = await (await db.runtime()).query(plan.build()).toArray();
+        const [owner] = await runtime.query(db.query.from('owners').build()).toArray();
+        const [blob] = await runtime.query(db.query.from('blobs').build()).toArray();
+        const [computed] = await runtime
+          .query(
+            db.query
+              .from('owners')
+              .addFields((f) => ({ copy: f._id }))
+              .build(),
+          )
+          .toArray();
+        const [raw] = await runtime
+          .query(
+            db.raw
+              .collection('owners')
+              .aggregate([{ $match: { _id: new UUID(ada) } }])
+              .build(),
+          )
+          .toArray();
 
-        expect(stored(row?.['_id'])).toEqual([4, ada]);
+        expect({ id: owner?._id, data: blob?.data }).toEqual({ id: ada, data: bytes });
+        expect([stored(computed?.copy), stored(raw?.['_id'])]).toEqual([
+          [4, ada],
+          [4, ada],
+        ]);
+      }));
+
+    it('finds nothing of another subtype with a filter, so an upsert inserts a second document', () =>
+      withClient(options, async ({ orm }, mongoDb) => {
+        const blobs = mongoDb.collection('blobs');
+        await blobs.insertOne({ data: new UUID(ada), parts: [] });
+        const byData = orm.blobs.where({ data: bytesOf(ada) });
+
+        expect(await byData.first()).toBeNull();
+        await byData.upsert({ create: { data: bytesOf(ada), parts: [] }, update: { parts: [] } });
+        expect(await blobs.countDocuments()).toBe(2);
+
+        const owners = mongoDb.collection('owners');
+        await owners.insertOne({
+          _id: new Binary(bytesOf(ada)) as never,
+          name: 'Ada',
+          tokens: [],
+        });
+        expect(await orm.owners.where({ id: ada }).first()).toBeNull();
       }));
   },
 );
@@ -381,10 +427,45 @@ const authoredInTypeScript = defineContract({
 describe('a contract with Uuid fields', () => {
   it('is the same written in PSL and in TypeScript', () => {
     const { domain, storage, roots } = contractJson;
-    expect(JSON.parse(JSON.stringify(authoredInTypeScript))).toMatchObject({
-      domain,
-      storage,
-      roots,
-    });
+    const authored = new MongoContractSerializer().serializeContract(authoredInTypeScript);
+
+    expect({
+      domain: authored['domain'],
+      storage: authored['storage'],
+      roots: authored['roots'],
+    }).toEqual({ domain, storage, roots });
   });
+});
+
+describe('a write that returns a document it cannot read', {
+  timeout: timeouts.spinUpMongoMemoryServer,
+}, () => {
+  it.each([
+    ['updateFirst', 'after', 1],
+    ['updateAll', 'after', 1],
+    ['upsert', 'after', 1],
+    ['deleteFirst', 'after', 0],
+    ['deleteAll', 'before', 1],
+  ] as const)('%s fails %s the write', (method, order, left) =>
+    withClient({}, async ({ orm }, mongoDb) => {
+      const blobs = mongoDb.collection('blobs');
+      await blobs.insertOne({ data: new UUID(ada), parts: [] });
+      const every = orm.blobs.where(all());
+      const parts = [bytesOf(bob)];
+      const write = {
+        updateFirst: () => every.updateFirst({ parts }),
+        updateAll: () => every.updateAll({ parts }).toArray(),
+        upsert: () => every.upsert({ create: { parts: [] }, update: { parts } }),
+        deleteFirst: () => every.deleteFirst(),
+        deleteAll: () => every.deleteAll().toArray(),
+      }[method];
+
+      await expect(write()).rejects.toMatchObject({ code: 'RUNTIME.DECODE_FAILED' });
+
+      const documents = await blobs.find().toArray();
+      expect(documents).toHaveLength(left);
+      if (method.startsWith('delete')) return;
+      expect(documents[0]?.['parts']).toHaveLength(order === 'after' ? 1 : 0);
+    }),
+  );
 });

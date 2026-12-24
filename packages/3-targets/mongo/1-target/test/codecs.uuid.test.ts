@@ -8,6 +8,9 @@ const bytes = new Uint8Array(Buffer.from(text.replaceAll('-', ''), 'hex'));
 const PRISMA_6 =
   'A Prisma 6 schema has no such type: there, leave the field out with select until the project moves to a Prisma 8 schema.';
 
+const GUIDE =
+  'How to: https://github.com/prisma/orm/blob/main/docs/reference/scalar-types.md#uuids-and-binary-subtypes';
+
 function untyped<T>(value: unknown): T {
   return value as T;
 }
@@ -45,9 +48,13 @@ describe('mongoUuidCodec', () => {
     ['text with a line break after it', `${text}\n`, `string "${text}\\n"`],
     ['a number', 5, '5'],
     ['null', null, 'null'],
-    ['bytes', bytes, 'object'],
-    ['a Binary of subtype 0', new Binary(bytes), 'object'],
-    ['a short Binary of subtype 4', new Binary(bytes.slice(0, 3), 4), 'object'],
+    [
+      'bytes',
+      bytes,
+      'a Uint8Array. Pass its text: new UUID(bytes).toString(), with UUID from @prisma/orm-mongo/bson',
+    ],
+    ['a Binary of subtype 0', new Binary(bytes), 'binary data of subtype 0'],
+    ['a short Binary of subtype 4', new Binary(bytes.slice(0, 3), 4), 'binary data of subtype 4'],
   ])('refuses to write %s', async (_name, value, received) => {
     await expect(mongoUuidCodec.toWire(untyped(value), {})).rejects.toMatchObject({
       code: 'RUNTIME.ENCODE_FAILED',
@@ -62,12 +69,12 @@ describe('mongoUuidCodec', () => {
     [
       0,
       bytes,
-      'mongo/uuid@1 wire value was written as plain binary data, subtype 0, and a UUID is subtype 4. If the bytes are a UUID, rewrite the stored value as one; if they are not, declare the field Bytes.',
+      `mongo/uuid@1 wire value was written as plain binary data, subtype 0, and a UUID is subtype 4. If the bytes are a UUID, rewrite the stored value as one; if they are not, declare the field Bytes. ${GUIDE}`,
     ],
     [
       3,
       bytes,
-      'mongo/uuid@1 wire value is a UUID in the old form, subtype 3. Drivers wrote its bytes in different orders, so which UUID it is cannot be known. Rewrite the stored value as subtype 4, reading the bytes in the order of the driver that wrote them.',
+      `mongo/uuid@1 wire value is a UUID in the old form, subtype 3. Drivers wrote its bytes in different orders, so which UUID it is cannot be known. Rewrite the stored value as subtype 4, reading the bytes in the order of the driver that wrote them. ${GUIDE}`,
     ],
     [
       5,
@@ -89,7 +96,7 @@ describe('mongoUuidCodec', () => {
 
   it.each<[string, unknown, string]>([
     ['text, as Prisma 6 stored uuid()', text, `string ${JSON.stringify(text)}`],
-    ['bytes without a subtype', bytes, 'object'],
+    ['bytes without a subtype', bytes, 'a Uint8Array'],
   ])('refuses to read %s', async (_name, value, received) => {
     await expect(mongoUuidCodec.fromWire(untyped(value), {})).rejects.toMatchObject({
       code: 'RUNTIME.DECODE_FAILED',
@@ -106,7 +113,7 @@ describe('mongoBinaryCodec', () => {
   it('refuses a stored UUID, naming the type Uuid', async () => {
     await expect(mongoBinaryCodec.fromWire(new UUID(text), {})).rejects.toMatchObject({
       code: 'RUNTIME.DECODE_FAILED',
-      message: `mongo/binary@1 wire value is a UUID, binary data of subtype 4, and a Uint8Array would lose the subtype. Declare the field Uuid. ${PRISMA_6}`,
+      message: `mongo/binary@1 wire value is a UUID, binary data of subtype 4, and a Uint8Array would lose the subtype. Declare the field Uuid, after rewriting any plain bytes the field also holds. ${PRISMA_6} ${GUIDE}`,
       meta: { codecId: 'mongo/binary@1', received: 'binData', subtype: 4 },
     });
   });

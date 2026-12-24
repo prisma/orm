@@ -6,7 +6,7 @@ import { readWrittenValueIntoCodec } from '@internal/framework-components/test/c
 import { notOk, ok } from '@internal/utils/result';
 import { describe, expect, it } from 'vitest';
 import { mongoCodecDescriptors } from '../src/core/codecs';
-import { mongoDataTypes, mongoObjectId, mongoString } from '../src/core/data-types';
+import { mongoDataTypes, mongoObjectId, mongoString, mongoUuid } from '../src/core/data-types';
 import { mongoTargetDescriptorMeta } from '../src/core/descriptor-meta';
 
 const codecLookup = {
@@ -206,6 +206,31 @@ describe('written Mongo values', () => {
         code: 'PSL_INVALID_LITERAL',
         message: 'value: "nope" is not an ObjectId: write 24 hexadecimal digits.',
       }),
+    );
+  });
+
+  it('reads a quoted UUID, in upper case and without hyphens too, as the text the type stores', () => {
+    const uuid = 'a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11';
+    for (const text of [uuid, uuid.toUpperCase(), uuid.replaceAll('-', '')]) {
+      expect(readInto('mongo/uuid@1', string(text))).toEqual(ok(uuid));
+    }
+  });
+
+  it('refuses a quoted string that is not a UUID, and a value of another shape', () => {
+    expect(readInto('mongo/uuid@1', string('nope'))).toEqual(
+      notOk({
+        code: 'PSL_INVALID_LITERAL',
+        message: 'value: "nope" is not a UUID: write 32 hexadecimal digits, as 8-4-4-4-12.',
+      }),
+    );
+    expect(() => mongoUuid.casts[mongoString.id]?.(1)).toThrow(
+      expect.objectContaining({ code: 'CONTRACT.CAST_REFUSED', message: 'Expected text, got 1.' }),
+    );
+  });
+
+  it('refuses a binary tag for a UUID, whose bytes are another value', () => {
+    expect(readInto('mongo/uuid@1', tag('binary', 'oO68mZwLTvi7bWu5vTgKEQ=='))).toMatchObject(
+      notOk({ code: 'PSL_INVALID_LITERAL' }),
     );
   });
 

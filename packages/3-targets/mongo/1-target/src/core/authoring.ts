@@ -81,7 +81,7 @@ const mongoExplicitScalarTypes = {
   },
   Binary: {
     kind: 'typeConstructor',
-    documentation: 'Bytes read as a Uint8Array, stored as BSON binData of subtype 0.',
+    documentation: 'Bytes read as a Uint8Array, stored as BSON binData.',
     output: { codecId: MONGO_BINARY_CODEC_ID },
   },
   Uuid: {
@@ -186,7 +186,7 @@ const mongoConvenienceScalarTypes = {
   },
   Bytes: {
     kind: 'typeChoice',
-    documentation: 'Binary data, read as a Uint8Array, stored as BSON binData of subtype 0.',
+    documentation: 'Binary data, read as a Uint8Array, stored as BSON binData.',
     args: [storageOption('binData')],
     choices: [{ when: { storage: 'binData' }, type: 'Binary' }],
   },
