@@ -1350,7 +1350,10 @@ export function buildPathNotFoundFailure(
   invocation: CliInvocation,
 ): CliStructuredError {
   const failure = pathNotFound(spaceId, fromHash, targetHash);
-  return errorPathUnreachable(failure, planThenApply(plan, invocation));
+  return errorPathUnreachable(
+    failure,
+    planThenApply(plan, invocation, { mayBePlannedBefore: plan.to.kind === 'default' }),
+  );
 }
 
 /** The `pathUnreachable` failure when the database and the target each have migrations the other lacks. */

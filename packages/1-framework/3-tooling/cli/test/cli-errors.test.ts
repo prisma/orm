@@ -114,11 +114,17 @@ describe('errorPathUnreachable', () => {
       INVOCATION,
     );
 
-    expect(error.nextActions?.slice(0, 2)).toEqual([
+    expect(error.nextActions?.slice(0, 3)).toEqual([
       {
         kind: 'run-command',
         label: 'Plan the missing edge',
         command: `{bin} migration plan --from ${fromHash}`,
+      },
+      {
+        kind: 'run-command',
+        label:
+          'If you planned this change before, copy its data changes from the old migration.ts into the new one, then run that file',
+        command: 'node <migration directory>/migration.ts',
       },
       { kind: 'run-command', label: 'Apply it', command: '{bin} db migrate' },
     ]);
@@ -126,7 +132,8 @@ describe('errorPathUnreachable', () => {
       [
         'Plan the missing edge, then apply it:',
         `  1. {bin} migration plan --from ${fromHash}`,
-        '  2. {bin} db migrate',
+        '  2. If you planned this change before, copy its data changes from the old migration.ts into the new one, then run that file: node <migration directory>/migration.ts',
+        '  3. {bin} db migrate',
       ].join('\n'),
     );
     expect(error.toEnvelope().meta).toEqual({
@@ -165,11 +172,17 @@ describe('errorPathUnreachable', () => {
       INVOCATION,
     );
 
-    expect(error.nextActions?.slice(0, 2)).toEqual([
+    expect(error.nextActions?.slice(0, 3)).toEqual([
       {
         kind: 'run-command',
         label: 'Plan the missing edge',
         command: '{bin} migration plan',
+      },
+      {
+        kind: 'run-command',
+        label:
+          'If you planned this change before, copy its data changes from the old migration.ts into the new one, then run that file',
+        command: 'node <migration directory>/migration.ts',
       },
       { kind: 'run-command', label: 'Apply it', command: '{bin} db migrate' },
     ]);
@@ -192,6 +205,7 @@ describe('errorPathUnreachable', () => {
       error.nextActions?.map((action) => (action.kind === 'run-command' ? action.command : null)),
     ).toEqual([
       `{bin} migration plan --from ${fromHash} --config apps/api/prisma.config.ts`,
+      'node <migration directory>/migration.ts --config apps/api/prisma.config.ts',
       '{bin} db migrate --config apps/api/prisma.config.ts --db <url>',
       null,
       null,

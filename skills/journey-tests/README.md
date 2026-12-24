@@ -46,7 +46,7 @@ Cross-runtime automation against a moving model surface is its own research proj
 | [`02i-greenfield-trap.md`](02i-greenfield-trap.md) | migration-model, migrations | — |
 | [`02j-deploy-refused-hand-change.md`](02j-deploy-refused-hand-change.md) | deployed-migrations, debug | — |
 | [`02k-change-deployed-migration.md`](02k-change-deployed-migration.md) | deployed-migrations | — |
-| [`02m-deploy-refused-other-branch.md`](02m-deploy-refused-other-branch.md) | migrations, migration-review | — |
+| [`02m-deploy-refused-other-branch.md`](02m-deploy-refused-other-branch.md) | signature-not-in-graph, migration-review | — |
 | [`03-capability-gaps.md`](03-capability-gaps.md) | contract, migrations, queries, build, debug, feedback | AC6 |
 | [`05-build-vite.md`](05-build-vite.md) | build | AC8b |
 | [`05b-build-nextjs-gap.md`](05b-build-nextjs-gap.md) | build, feedback | AC8b (Next.js path) |

@@ -1,6 +1,6 @@
 # Journey 02m — A deploy refused because another branch was deployed first
 
-**Skills under test:** `prisma-8` (`references/migrations.md` § *When the migration is on another branch*, `references/migration-review.md` § *Workflow — bring `main` into your branch*).
+**Skills under test:** `prisma-8` (`references/signature-not-in-graph.md`, `references/migration-review.md` § *Workflow — bring `main` into your branch*).
 
 **Acceptance criterion:** —
 

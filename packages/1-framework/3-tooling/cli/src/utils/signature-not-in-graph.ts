@@ -15,7 +15,6 @@ import {
   cliCommand,
   printedPath,
   refSetToNewMigration,
-  writtenMigrationRunCommand,
 } from './printed-command';
 
 /** Who ships a space's migrations: the project, or an extension package. */
@@ -163,6 +162,7 @@ function missingMigrationsWhy(
   const { lastGraphHash, replannedMigrations = [], movedWithoutMigration } = history ?? {};
   return [
     `The database applied ${whichIs(missing.names, 'is not in this checkout', 'are not in this checkout')}.`,
+    `${missing.names.length === 1 ? 'It is' : 'They are'} usually from another branch that was deployed and is not merged here.`,
     `Its contract signature names ${found.signatureHash}, which no migration in ${directory} starts or ends at.`,
     ...(lastGraphHash === undefined
       ? []
@@ -206,76 +206,85 @@ function reconcileArgs(
   return found.graph.reverseChain.has(found.targetHash) ? ['--to', found.targetHash] : [];
 }
 
-function findTheBranch(found: ContractSignatureOutsideGraph, { newest }: MissingMigrations) {
+function findTheBranch(found: ContractSignatureOutsideGraph, { names, newest }: MissingMigrations) {
   const directory = printedPath(found.invocation, join(found.migrationsDir, found.spaceId, newest));
   return runCommandAction(
-    `${newest} is probably from another branch that was deployed and is not merged here. If git finds nothing, ask whoever deployed it. If it names your own branch, pull it, unless ${newest} was planned again or deleted there. Find the branch`,
+    `Find the branch that has ${names.length === 1 ? 'it' : newest} (if git finds nothing, ask whoever deployed it)`,
     `git log --all --source --oneline -- ${shellQuoted(directory)}`,
   );
 }
 
+/** The refused `db migrate` as a dry run, with the flags the user gave, or the target when they are not known. */
+function dryRunOfTheDeploy(
+  found: ContractSignatureOutsideGraph,
+  owner: SpaceOwner & { readonly kind: 'application' },
+): string {
+  const { invocation, targetRefName, targetHash } = found;
+  const target =
+    targetRefName ?? (targetHash === owner.emittedContractHash ? undefined : targetHash);
+  return cliCommand(invocation, 'db migrate', [
+    ...(invocation.rerunArgs ?? (target === undefined ? [] : ['--to', shellQuoted(target)])),
+    '--dry-run',
+  ]);
+}
+
+/**
+ * Merging the branch, and what follows. After the merge, the refusal the dry run gets prints the
+ * plan, the data changes and the ref step as commands of their own, so the label leaves them out. It
+ * keeps the plan and the ref step in two cases, where the next refusal would offer `db update` to the
+ * ref as it is: a database that permits only `db update`, and one moved again after the migration.
+ */
 function mergeTheBranch(
   found: ContractSignatureOutsideGraph,
+  owner: SpaceOwner & { readonly kind: 'application' },
   { names, newest, endsAtNewest }: MissingMigrations,
 ): NextAction {
   const { invocation, targetRefName } = found;
-  const atTarget = found.signatureHash === found.targetHash;
-  const emit = `run \`${cliCommand(invocation, 'contract emit')}\``;
+  const merge = `Merge that branch, or \`main\` once it is merged there, and keep both sides' changes in the contract source, so nothing ${names.length === 1 ? newest : 'the missing migrations'} added is lost.`;
+  const emit = `Run \`${cliCommand(invocation, 'contract emit')}\``;
+  const onlyDbUpdate = found.change?.includes('migrate') === false;
+  if (found.signatureHash === found.targetHash) {
+    if (onlyDbUpdate) {
+      return chooseAction(
+        `${merge} ${emit}. The database is already at the target, so there is nothing to apply.`,
+      );
+    }
+    return chooseAction(
+      endsAtNewest
+        ? `${merge} ${emit} and deploy again. The database is already at the target, so it needs no new migration.`
+        : `${merge} ${emit} and deploy again.`,
+    );
+  }
+  if (!onlyDbUpdate && endsAtNewest) {
+    return runCommandAction(
+      `${merge} ${emit}, then plan your change again on top, data changes included. This prints how`,
+      dryRunOfTheDeploy(found, owner),
+    );
+  }
   const plan = cliCommand(invocation, 'migration plan', [
     '--from',
     shellQuoted(newest),
     '--name',
     '<name>',
   ]);
-  const planAgain = endsAtNewest
-    ? `with \`${plan}\`, or from the last migration after ${newest} if the merge brought any`
-    : 'on top of it';
-  const merge = `Merge that branch, or \`main\` once it is merged there, and keep both sides' changes in the contract source, so nothing ${names.length === 1 ? newest : 'the missing migrations'} added is lost.`;
   const refToMove = targetRefName === DATABASE_REF ? undefined : targetRefName;
-  const moveRef =
+  const planAgain = `${emit}, plan your change again with \`${plan}\` (or from the last migration after it)${
     refToMove === undefined
-      ? undefined
-      : `point the ref at the new migration with \`${refSetToNewMigration(invocation, refToMove)}\``;
-  if (found.change?.includes('migrate') === false) {
-    if (atTarget) {
-      return chooseAction(
-        `${merge} Then ${emit}. The database is already at the target, so there is nothing to apply.`,
+      ? ''
+      : `, and point the ref at the new migration with \`${refSetToNewMigration(invocation, refToMove)}\``
+  }.`;
+  return onlyDbUpdate
+    ? runCommandAction(
+        `${merge} ${planAgain} This database's change policy permits only db update, which runs no data changes, so make yours by hand. Apply it only if this preview drops nothing you or another branch needs`,
+        cliCommand(invocation, 'db update', [
+          ...(refToMove === undefined ? [] : ['--to', shellQuoted(refToMove)]),
+          '--dry-run',
+        ]),
+      )
+    : runCommandAction(
+        `${merge} ${planAgain} The database was moved again after ${newest}, so the deploy may still be refused. This prints what is left to do`,
+        dryRunOfTheDeploy(found, owner),
       );
-    }
-    const preview = cliCommand(invocation, 'db update', [
-      ...(refToMove === undefined ? [] : ['--to', shellQuoted(refToMove)]),
-      '--dry-run',
-    ]);
-    return chooseAction(
-      [
-        merge,
-        `Then ${emit} and plan your change again ${planAgain}.`,
-        `${moveRef === undefined ? 'Then' : `Then ${moveRef}, and`} preview \`${preview}\`, since this database's change policy permits only db update.`,
-        'Run it without --dry-run only if the preview drops nothing you or another branch needs, and make your own data changes by hand, because db update does not run them.',
-      ].join(' '),
-    );
-  }
-  const deploy = [
-    `Copy your own data changes into its migration.ts, run that with \`${writtenMigrationRunCommand(invocation)}\``,
-    ...(moveRef === undefined ? [] : [moveRef]),
-    'and deploy again.',
-  ].join(', ');
-  return chooseAction(
-    [
-      merge,
-      atTarget
-        ? `Then ${emit} and deploy again.`
-        : `Then ${emit} and plan your change again ${planAgain}. ${deploy}`,
-      ...(atTarget && endsAtNewest
-        ? ['The database is already at the target, so it needs no new migration.']
-        : []),
-      ...(endsAtNewest
-        ? []
-        : [
-            'The database was moved again after that migration, so the deploy may still refuse it. The error then says what is left to do.',
-          ]),
-    ].join(' '),
-  );
 }
 
 /** The recovery of `advice` for a migration no other branch has: `db update` only as a dry run, and never as the next step of a sequence. */
@@ -301,13 +310,14 @@ function lowerFirst(text: string): string {
 
 function missingMigrationsAdvice(
   found: ContractSignatureOutsideGraph,
+  owner: SpaceOwner & { readonly kind: 'application' },
   missing: MissingMigrations,
   advice: ApplicationAdvice,
 ): Advice {
   const nextActions = [
     runCommandAction('Fetch every branch', 'git fetch --all'),
     findTheBranch(found, missing),
-    mergeTheBranch(found, missing),
+    mergeTheBranch(found, owner, missing),
     whenPlannedAgainOrDeleted(missing, advice),
   ];
   return {
@@ -611,7 +621,7 @@ export function errorSignatureOutsideGraph(
     const recovery = applicationAdvice(found, application, history);
     return missing === undefined
       ? printedAdvice(recovery)
-      : missingMigrationsAdvice(found, missing, recovery);
+      : missingMigrationsAdvice(found, application, missing, recovery);
   };
   const advice =
     signed ??

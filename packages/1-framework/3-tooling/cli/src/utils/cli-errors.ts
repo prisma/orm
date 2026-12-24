@@ -1442,6 +1442,9 @@ const ROLLBACK_IS_DESTRUCTIVE =
 const RENAMES_AND_DATA_NEED_MORE =
   'Plan a rename with --rename old:new; re-adding a required field without a safe default, or a type change that needs data, may need you to fill in the planned migration.ts';
 
+const CARRY_DATA_CHANGES =
+  'If you planned this change before, copy its data changes from the old migration.ts into the new one, then run that file';
+
 /**
  * The `meta` of `MIGRATION.PATH_UNREACHABLE`: no path joins the two hashes in the space's graph
  * (`pathUnreachable`, where a space with no signature starts from the empty contract's hash), or the
@@ -1472,11 +1475,13 @@ export interface PathUnreachableAdvice {
 /**
  * The advice to plan the missing migration in the app space and apply it, or, when no `migration
  * plan` can author it, why not. The apply step is the `db migrate` the user ran, when its flags are
- * known.
+ * known. `mayBePlannedBefore` adds how to keep the data changes of an earlier plan of the same change,
+ * as after a merge.
  */
 export function planThenApply(
   plan: MigrationPlanArguments,
   invocation: CliInvocation,
+  options: { readonly mayBePlannedBefore?: boolean } = {},
 ): PathUnreachableAdvice {
   const printed = printedPlan(invocation, plan, []);
   if (printed.kind === 'none') return noPlanReaches(printed.reason, invocation);
@@ -1484,6 +1489,9 @@ export function planThenApply(
   const planStep =
     printed.kind === 'runs' ? printed.command : `${printed.command}\n     ${printed.fill}.`;
   const applyCommand = cliCommand(invocation, 'db migrate', invocation.rerunArgs ?? to);
+  const carryDataChanges = options.mayBePlannedBefore
+    ? [runCommandAction(CARRY_DATA_CHANGES, writtenMigrationRunCommand(invocation))]
+    : [];
   const listCommand = cliCommand(invocation, 'migration list');
   const showCommand = cliCommand(invocation, 'migration show', ['<bundle>']);
   const adoptFirst = noSignatureText(invocation, plan);
@@ -1495,13 +1503,17 @@ export function planThenApply(
         ? 'On an empty database, plan the missing edge, then apply it:'
         : 'Plan the missing edge, then apply it:',
       `  1. ${planStep}`,
-      `  2. ${applyCommand}`,
+      ...(options.mayBePlannedBefore
+        ? [`  2. ${CARRY_DATA_CHANGES}: ${writtenMigrationRunCommand(invocation)}`]
+        : []),
+      `  ${options.mayBePlannedBefore ? 3 : 2}. ${applyCommand}`,
       `${ROLLBACK_IS_DESTRUCTIVE}.`,
       `${RENAMES_AND_DATA_NEED_MORE}.`,
       `Inspect the on-disk graph with \`${listCommand}\`, or \`${showCommand}\` for any bundle in the path you expected.`,
     ].join('\n'),
     nextActions: [
       planAction('Plan the missing edge', printed),
+      ...carryDataChanges,
       ...(adoptFirst === undefined ? [] : [adoptFirstAction(adoptFirst)]),
       printed.kind === 'runs'
         ? runCommandAction(emptyOnly ? 'On an empty database, apply it' : 'Apply it', applyCommand)

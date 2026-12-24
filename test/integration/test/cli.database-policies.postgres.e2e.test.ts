@@ -78,17 +78,19 @@ withTempDir(({ createTempDir }) => {
             docsUrl:
               'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.SIGNATURE_NOT_IN_GRAPH',
             summary: 'The database has a migration that this checkout does not have',
-            why: `The database applied ${deleted}, which is not in this checkout. Its contract signature names ${signatureHash}, which no migration in migrations/app starts or ends at. The last contract it reached that is in the migration graph here is ${initialHash}.`,
+            why: `The database applied ${deleted}, which is not in this checkout. It is usually from another branch that was deployed and is not merged here. Its contract signature names ${signatureHash}, which no migration in migrations/app starts or ends at. The last contract it reached that is in the migration graph here is ${initialHash}.`,
             nextActions: [
               { kind: 'run-command', label: 'Fetch every branch', command: 'git fetch --all' },
               {
                 kind: 'run-command',
-                label: expect.stringContaining('is probably from another branch'),
+                label:
+                  'Find the branch that has it (if git finds nothing, ask whoever deployed it)',
                 command: `git log --all --source --oneline -- migrations/app/${deleted}`,
               },
               {
-                kind: 'user-choice',
-                label: expect.stringContaining(`migration plan --from ${deleted} --name <name>`),
+                kind: 'run-command',
+                label: expect.stringContaining('plan your change again on top'),
+                command: 'prisma-test db migrate --dry-run',
               },
               { kind: 'user-choice', label: recovery },
             ],
@@ -158,7 +160,7 @@ withTempDir(({ createTempDir }) => {
           expect(errorOf(throughCli)['nextActions']).toMatchObject([
             { command: 'git fetch --all' },
             { command: expect.stringMatching(/^git log /) },
-            { label: expect.stringContaining('migration ref set production <new migration>') },
+            { command: expect.stringMatching(/ db migrate --to production --dry-run($| )/) },
             {
               label: expect.stringContaining(
                 'production declares that its database changes only through migrations. Author migrations',

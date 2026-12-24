@@ -336,15 +336,21 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
   };
   const FIND = {
     kind: 'run-command',
-    label: `${MISSING} is probably from another branch that was deployed and is not merged here. If git finds nothing, ask whoever deployed it. If it names your own branch, pull it, unless ${MISSING} was planned again or deleted there. Find the branch`,
+    label: 'Find the branch that has it (if git finds nothing, ask whoever deployed it)',
     command: `git log --all --source --oneline -- migrations/app/${MISSING}`,
   };
   const mergeKeeping = (added: string) =>
     `Merge that branch, or \`main\` once it is merged there, and keep both sides' changes in the contract source, so nothing ${added} added is lost.`;
   const MERGE = mergeKeeping(MISSING);
-  const PLAN_AGAIN = `${MERGE} Then run \`{bin} contract emit\` and plan your change again with \`{bin} migration plan --from ${MISSING} --name <name>\`, or from the last migration after ${MISSING} if the merge brought any. Copy your own data changes into its migration.ts, run that with \`node <migration directory>/migration.ts\`, and deploy again.`;
-  const MOVED_SINCE =
-    'The database was moved again after that migration, so the deploy may still refuse it. The error then says what is left to do.';
+  const HOW =
+    'Run `{bin} contract emit`, then plan your change again on top, data changes included. This prints how';
+  const PLAN_AGAIN = {
+    kind: 'run-command',
+    label: `${MERGE} ${HOW}`,
+    command: '{bin} db migrate --dry-run --db <url>',
+  };
+  const PLAN_COMMAND = `\`{bin} migration plan --from ${MISSING} --name <name>\` (or from the last migration after it)`;
+  const REF_SET = '`{bin} migration ref set production <new migration>`';
   const NOT_ON_A_BRANCH = `Only if ${MISSING} was planned again under another name, or deleted on purpose`;
   const dropLabel = (condition: string) =>
     `${condition}: db update moves the database to the target, and drops everything the target contract does not have, with its rows. Preview the changes`;
@@ -364,17 +370,18 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
       code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
       severity: 'error',
       summary: ONE,
-      why: `The database applied ${MISSING}, which is not in this checkout. ${NOT_IN_GRAPH} ${LAST}`,
+      why: `The database applied ${MISSING}, which is not in this checkout. It is usually from another branch that was deployed and is not merged here. ${NOT_IN_GRAPH} ${LAST}`,
       fix: [
         `${FETCH.label}:`,
         `  ${FETCH.command}`,
         `${FIND.label}:`,
         `  ${FIND.command}`,
-        PLAN_AGAIN,
+        `${PLAN_AGAIN.label}:`,
+        `  ${PLAN_AGAIN.command}`,
         `${PREVIEW_DROP.label}:`,
         `  ${PREVIEW_DROP.command}`,
       ].join('\n'),
-      nextActions: [FETCH, FIND, choice(PLAN_AGAIN), PREVIEW_DROP],
+      nextActions: [FETCH, FIND, PLAN_AGAIN, PREVIEW_DROP],
       meta: { ...META, lastGraphHash: HASH_A, missingMigrations: [MISSING] },
     });
   });
@@ -386,11 +393,14 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
 
     expect(envelope).toMatchObject({
       summary: SEVERAL,
-      why: `The database applied ${EARLIER}, ${MISSING}, which are not in this checkout. ${NOT_IN_GRAPH} ${LAST}`,
+      why: `The database applied ${EARLIER}, ${MISSING}, which are not in this checkout. They are usually from another branch that was deployed and is not merged here. ${NOT_IN_GRAPH} ${LAST}`,
       nextActions: [
         FETCH,
-        FIND,
-        choice(PLAN_AGAIN.replace(MERGE, mergeKeeping('the missing migrations'))),
+        {
+          ...FIND,
+          label: `Find the branch that has ${MISSING} (if git finds nothing, ask whoever deployed it)`,
+        },
+        { ...PLAN_AGAIN, label: `${mergeKeeping('the missing migrations')} ${HOW}` },
         {
           ...PREVIEW_DROP,
           label: dropLabel(several),
@@ -408,28 +418,32 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     ]);
 
     expect(envelope.why).toBe(
-      `The database applied ${names.slice(0, 5).join(', ')}, and 2 more, which are not in this checkout. ${NOT_IN_GRAPH} ${LAST}`,
+      `The database applied ${names.slice(0, 5).join(', ')}, and 2 more, which are not in this checkout. They are usually from another branch that was deployed and is not merged here. ${NOT_IN_GRAPH} ${LAST}`,
     );
     expect(envelope.meta?.['missingMigrations']).toEqual(names);
   });
 
-  it('points the ref the command was given at the new migration', () => {
-    const envelope = mismatch(ledger, { targetRefName: 'production' });
-
-    expect(envelope.nextActions).toEqual([
-      FETCH,
-      FIND,
-      choice(
-        `${MERGE} Then run \`{bin} contract emit\` and plan your change again with \`{bin} migration plan --from ${MISSING} --name <name>\`, or from the last migration after ${MISSING} if the merge brought any. Copy your own data changes into its migration.ts, run that with \`node <migration directory>/migration.ts\`, point the ref at the new migration with \`{bin} migration ref set production <new migration>\`, and deploy again.`,
-      ),
-      { ...PREVIEW_DROP, command: '{bin} db update --to production --dry-run --db <url>' },
-    ]);
-  });
-
-  it('does not say to point the db ref, which records where the database is, at the new migration', () => {
-    const envelope = mismatch(ledger, { targetRefName: 'db' });
-
-    expect(envelope.nextActions?.[2]).toEqual(choice(PLAN_AGAIN));
+  it.each([
+    {
+      case: 'with the flags the user gave',
+      overrides: {
+        targetRefName: 'production',
+        invocation: { ...invocation, rerunArgs: ['--to', 'production', '--no-advance-ref'] },
+      },
+      command: '{bin} db migrate --to production --no-advance-ref --dry-run --db <url>',
+    },
+    {
+      case: 'to the ref, when the flags are not known',
+      overrides: { targetRefName: 'production' },
+      command: '{bin} db migrate --to production --dry-run --db <url>',
+    },
+    {
+      case: 'to the hash, when it is not the emitted contract',
+      overrides: { targetHash: HASH_A },
+      command: `{bin} db migrate --to ${HASH_A} --dry-run --db <url>`,
+    },
+  ])('prints the refused deploy as a dry run, $case', ({ overrides, command }) => {
+    expect(mismatch(ledger, overrides).nextActions?.[2]).toEqual({ ...PLAN_AGAIN, command });
   });
 
   it.each([
@@ -458,20 +472,25 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
       afterwards:
         'It also applied 20261014T0000_request_description_again, which is on disk here but ends at another contract hash.',
     },
-  ])('names no contract to plan from, and promises less, when $case', ({ moved, afterwards }) => {
-    const envelope = mismatch(moved, { targetRefName: 'production' });
+  ])(
+    'keeps the plan and the ref step, which the next refusal does not print, when $case',
+    ({ moved, afterwards }) => {
+      const envelope = mismatch(moved, { targetRefName: 'production' });
 
-    expect(envelope.why).toBe(
-      `The database applied ${MISSING}, which is not in this checkout. ${NOT_IN_GRAPH} ${LAST} ${afterwards}`,
-    );
-    expect(envelope.nextActions?.slice(0, 3)).toEqual([
-      FETCH,
-      FIND,
-      choice(
-        `${MERGE} Then run \`{bin} contract emit\` and plan your change again on top of it. Copy your own data changes into its migration.ts, run that with \`node <migration directory>/migration.ts\`, point the ref at the new migration with \`{bin} migration ref set production <new migration>\`, and deploy again. ${MOVED_SINCE}`,
-      ),
-    ]);
-  });
+      expect(envelope.why).toBe(
+        `The database applied ${MISSING}, which is not in this checkout. It is usually from another branch that was deployed and is not merged here. ${NOT_IN_GRAPH} ${LAST} ${afterwards}`,
+      );
+      expect(envelope.nextActions?.slice(0, 3)).toEqual([
+        FETCH,
+        FIND,
+        {
+          kind: 'run-command',
+          label: `${MERGE} Run \`{bin} contract emit\`, plan your change again with ${PLAN_COMMAND}, and point the ref at the new migration with ${REF_SET}. The database was moved again after ${MISSING}, so the deploy may still be refused. This prints what is left to do`,
+          command: '{bin} db migrate --to production --dry-run --db <url>',
+        },
+      ]);
+    },
+  );
 
   it('asks for no new plan when the database is already at the target', () => {
     const envelope = mismatch(ledger, { targetHash: HASH_DELETED });
@@ -480,7 +499,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
       FETCH,
       FIND,
       choice(
-        `${MERGE} Then run \`{bin} contract emit\` and deploy again. The database is already at the target, so it needs no new migration.`,
+        `${MERGE} Run \`{bin} contract emit\` and deploy again. The database is already at the target, so it needs no new migration.`,
       ),
       choice(
         `${NOT_ON_A_BRANCH}: the database is already at the target, but no migration ends there. Author a migration from ${HASH_A} to ${HASH_DELETED}, commit it, and deploy again.`,
@@ -499,7 +518,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     );
 
     expect(envelope.nextActions?.[2]).toEqual(
-      choice(`${MERGE} Then run \`{bin} contract emit\` and deploy again. ${MOVED_SINCE}`),
+      choice(`${MERGE} Run \`{bin} contract emit\` and deploy again.`),
     );
   });
 
@@ -511,7 +530,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
 
     expect(envelope).toMatchObject({
       summary: ONE,
-      why: `The database applied ${MISSING}, which is not in this checkout. ${NOT_IN_GRAPH}`,
+      why: `The database applied ${MISSING}, which is not in this checkout. It is usually from another branch that was deployed and is not merged here. ${NOT_IN_GRAPH}`,
       meta: { missingMigrations: [MISSING] },
     });
   });
@@ -537,16 +556,19 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     expect(envelope.nextActions).toEqual([
       FETCH,
       FIND,
-      choice(PLAN_AGAIN),
+      PLAN_AGAIN,
       choice(`${NOT_ON_A_BRANCH}: this ${migrationsOnlyPolicy(HASH_A).slice('This '.length)}`),
     ]);
     expect(JSON.stringify(envelope)).not.toContain('db update');
   });
 
   describe('when the change policy permits only db update', () => {
-    const FROM = `with \`{bin} migration plan --from ${MISSING} --name <name>\`, or from the last migration after ${MISSING} if the merge brought any`;
-    const ENDING =
-      "since this database's change policy permits only db update. Run it without --dry-run only if the preview drops nothing you or another branch needs, and make your own data changes by hand, because db update does not run them.";
+    const preview = (steps: string, command: string) => ({
+      kind: 'run-command',
+      label: `${MERGE} ${steps} This database's change policy permits only db update, which runs no data changes, so make yours by hand. Apply it only if this preview drops nothing you or another branch needs`,
+      command,
+    });
+    const PLAN = `Run \`{bin} contract emit\`, plan your change again with ${PLAN_COMMAND}`;
     const mergeAction = (
       rows: readonly LedgerEntryRecord[],
       overrides: Partial<ContractSignatureOutsideGraph> = {},
@@ -559,30 +581,25 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
 
     it('plans, moves the ref, then previews db update to it', () => {
       expect(mergeAction(ledger, { targetRefName: 'production' })).toEqual(
-        choice(
-          `${MERGE} Then run \`{bin} contract emit\` and plan your change again ${FROM}. Then point the ref at the new migration with \`{bin} migration ref set production <new migration>\`, and preview \`{bin} db update --to production --dry-run --db <url>\`, ${ENDING}`,
+        preview(
+          `${PLAN}, and point the ref at the new migration with ${REF_SET}.`,
+          '{bin} db update --to production --dry-run --db <url>',
         ),
       );
     });
 
     it.each([
-      { case: 'without a ref', targetRefName: undefined },
-      { case: 'with the db ref', targetRefName: 'db' },
-    ])('plans, then previews db update to the emitted contract, $case', ({ targetRefName }) => {
-      expect(mergeAction(ledger, { targetRefName })).toEqual(
-        choice(
-          `${MERGE} Then run \`{bin} contract emit\` and plan your change again ${FROM}. Then preview \`{bin} db update --dry-run --db <url>\`, ${ENDING}`,
-        ),
-      );
-    });
-
-    it('names no contract to plan from when the database was moved again', () => {
-      expect(mergeAction(moved)).toEqual(
-        choice(
-          `${MERGE} Then run \`{bin} contract emit\` and plan your change again on top of it. Then preview \`{bin} db update --dry-run --db <url>\`, ${ENDING}`,
-        ),
-      );
-    });
+      { case: 'without a ref', rows: ledger, targetRefName: undefined },
+      { case: 'with the db ref', rows: ledger, targetRefName: 'db' },
+      { case: 'when the database was moved again', rows: moved, targetRefName: undefined },
+    ])(
+      'plans, then previews db update to the emitted contract, $case',
+      ({ rows, targetRefName }) => {
+        expect(mergeAction(rows, { targetRefName })).toEqual(
+          preview(`${PLAN}.`, '{bin} db update --dry-run --db <url>'),
+        );
+      },
+    );
 
     it.each([
       { case: 'by the missing migration', rows: ledger },
@@ -590,7 +607,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     ])('has nothing to apply when the database was brought to the target $case', ({ rows }) => {
       expect(mergeAction(rows, { targetHash: HASH_DELETED })).toEqual(
         choice(
-          `${MERGE} Then run \`{bin} contract emit\`. The database is already at the target, so there is nothing to apply.`,
+          `${MERGE} Run \`{bin} contract emit\`. The database is already at the target, so there is nothing to apply.`,
         ),
       );
     });
@@ -602,7 +619,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     expect(envelope.nextActions).toEqual([
       FETCH,
       FIND,
-      choice(PLAN_AGAIN),
+      { ...PLAN_AGAIN, command: `{bin} db migrate --to ${HASH_OTHER} --dry-run --db <url>` },
       choice(
         `${NOT_ON_A_BRANCH}: plan ${migrationsOnly(HASH_A, HASH_OTHER).slice('Plan '.length)}`,
       ),
@@ -615,7 +632,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     expect(envelope.nextActions).toEqual([
       FETCH,
       FIND,
-      choice(PLAN_AGAIN),
+      PLAN_AGAIN,
       choice(
         `${NOT_ON_A_BRANCH}: the database's change policy cannot be read, so the way back onto the graph cannot be chosen. Have whoever owns the database make its policies readable first.`,
       ),
@@ -636,8 +653,13 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
 
       expect(envelope).toMatchObject({
         summary: SEVERAL,
-        why: `The database applied ${EARLIER}, ${MISSING}, which are not in this checkout. ${NOT_IN_GRAPH}`,
-        nextActions: [FETCH, FIND, { kind: 'user-choice' }, { kind: 'run-command' }],
+        why: `The database applied ${EARLIER}, ${MISSING}, which are not in this checkout. They are usually from another branch that was deployed and is not merged here. ${NOT_IN_GRAPH}`,
+        nextActions: [
+          FETCH,
+          { command: FIND.command },
+          { kind: 'run-command' },
+          { kind: 'run-command' },
+        ],
       });
       expect(envelope.meta).toEqual({ ...META, missingMigrations: [EARLIER, MISSING] });
     },

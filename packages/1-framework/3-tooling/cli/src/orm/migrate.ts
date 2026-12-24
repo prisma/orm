@@ -719,7 +719,10 @@ export function createMigrateCommand(
           storageNameOf: (operation) => familyInstance.storageNameOf(operation),
           accessChangesOf: (operations) => familyInstance.accessChangesOf(operations),
           migrationsDir,
-          invocation: cliInvocation(ctx, args.flags.db),
+          invocation: {
+            ...cliInvocation(ctx, args.flags.db),
+            rerunArgs: rerunFlags(args.flags),
+          },
           readLedger: (spaceId) => client.readLedger(spaceId),
           change: inForce.change,
           declaredChange: declaredChangeOf(databaseConfig, refEntry),

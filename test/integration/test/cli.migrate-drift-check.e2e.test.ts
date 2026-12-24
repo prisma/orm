@@ -208,19 +208,21 @@ withTempDir(({ createTempDir }) => {
               docsUrl:
                 'https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.SIGNATURE_NOT_IN_GRAPH',
               summary: 'The database has a migration that this checkout does not have',
-              why: `The database applied ${deleted}, which is not in this checkout. Its contract signature names ${signatureHash}, which no migration in migrations/app starts or ends at. The last contract it reached that is in the migration graph here is ${initialHash}.`,
+              why: `The database applied ${deleted}, which is not in this checkout. It is usually from another branch that was deployed and is not merged here. Its contract signature names ${signatureHash}, which no migration in migrations/app starts or ends at. The last contract it reached that is in the migration graph here is ${initialHash}.`,
               nextActions: [
                 { kind: 'run-command', label: 'Fetch every branch', command: 'git fetch --all' },
                 {
                   kind: 'run-command',
-                  label: expect.stringContaining('is probably from another branch'),
+                  label:
+                    'Find the branch that has it (if git finds nothing, ask whoever deployed it)',
                   command: `git log --all --source --oneline -- migrations/app/${deleted}`,
                 },
                 {
-                  kind: 'user-choice',
+                  kind: 'run-command',
                   label: expect.stringContaining(
-                    `prisma-test migration plan --from ${deleted} --name <name>`,
+                    'plan your change again on top, data changes included. This prints how',
                   ),
+                  command: 'prisma-test db migrate --dry-run',
                 },
                 { kind: 'user-choice', label: AUTHOR_MIGRATIONS(deleted, initialHash, targetHash) },
               ],
@@ -255,7 +257,9 @@ withTempDir(({ createTempDir }) => {
             expect(actions).toHaveLength(4);
             expect(actions[0]).toBe('→ Fetch every branch: git fetch --all');
             expect(actions[1]).toMatch(
-              new RegExp(`Find the branch: git log .* migrations/app/${deleted}$`),
+              new RegExp(
+                `^→ Find the branch that has it .*: git log .* migrations/app/${deleted}$`,
+              ),
             );
             expect(actions[3]).toBe(`→ ${AUTHOR_MIGRATIONS(deleted, initialHash, targetHash)}`);
           });

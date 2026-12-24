@@ -20,7 +20,7 @@ Once the contract changes, you choose how the change reaches the database. This 
 - User wants to run pending migrations against a local DB.
 - User hit `MIGRATION.HASH_MISMATCH`, `MIGRATION.UNFILLED_PLACEHOLDER`, or a partially-applied migration.
 - User mentions: *migrate, migration, db push, db update, `prisma migrate dev`, `prisma migrate deploy`, drift, hash mismatch, data backfill*.
-- A deploy or `db migrate` fails with `MIGRATION.SIGNATURE_NOT_IN_GRAPH` (older Composer releases: "no authored path"), or someone proposes resetting a database → *A database whose contract signature is not in the migration graph* below. For `MIGRATION.PATH_UNREACHABLE`, where the signature is in the graph but no migration reaches the target, follow the plan the error prints first (`references/debug.md`).
+- A deploy or `db migrate` fails with `MIGRATION.SIGNATURE_NOT_IN_GRAPH` (older Composer releases: "no authored path"), or someone proposes resetting a database → `references/signature-not-in-graph.md`. For `MIGRATION.PATH_UNREACHABLE`, where the signature is in the graph but no migration reaches the target, follow the plan the error prints first (`references/debug.md`).
 
 ## When Not to Use
 
@@ -103,7 +103,7 @@ Treat the rendered import lines as framework-managed on both targets:
 | Moving a database whose history does not need to be kept (local, development, staging, preview) to the contract | `db update` | Fast, no migration files. Works whether or not the database is shared. |
 | A change other developers or environments will receive | `migration plan` + `db migrate` | Replayable, reviewable, content-hashed. |
 | A database that changes only through migrations, such as production | `migration plan` + `db migrate` | It must run a reviewed, hashed migration. |
-| A deploy says there is no migration path, or `MIGRATION.SIGNATURE_NOT_IN_GRAPH` | See *A database whose contract signature is not in the migration graph* | Never reset the database. |
+| A deploy says there is no migration path, or `MIGRATION.SIGNATURE_NOT_IN_GRAPH` | `references/signature-not-in-graph.md` | Never reset the database. |
 | Adding a column that needs a backfill | `migration plan --backfill Model.field` (writes `placeholder`), edit `migration.ts`, self-emit, then `db migrate` | `db update` does not author data transforms; the formal path does. Without `--backfill`, existing rows get a temporary value. |
 | Changing a field's type so values may not survive | `migration plan --convert Model.field`, fill `using`, self-emit, `db migrate` | Or `--delete Model.field` to let the database cast; the cast may cut or round values (Postgres cuts a longer text to a shorter `varchar`), and a value it cannot cast fails the apply. |
 | Recovering from drift (DB diverged from contract) | `db sign` after manual fix, *or* `migration plan` if Prisma 8 can plan the fix | Depends on which side is right. See *Recover from drift* below. |
@@ -666,52 +666,7 @@ pnpm prisma db sign --db $DATABASE_URL
 
 ## Workflow — A database whose contract signature is not in the migration graph
 
-**The symptom.** `db migrate` or a deploy fails with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`: the database's signature names a contract that no migration in `migrations/` starts or ends at. (Composer releases older than this skill print it as `MIGRATION_PATH_NOT_FOUND`, "no authored path from the database's current schema".)
-
-When the error names an extension's contract space (`meta.spaceId` is not `app`), that space's migrations come with the extension package: install a version of the extension whose migrations include the database's contract (`prisma migration list --space <space>` lists them), or ask its maintainers. The rest of this workflow is for the application space.
-
-**The usual cause.** The database applied a migration this checkout does not have. Most often another branch was deployed and is not merged here; the migration may also have been planned again (a branch deployed, then rebased) or deleted. The error's `why` names the applied migrations that are not in this checkout (`meta.missingMigrations`) and the last contract in the graph the database applied (`meta.lastGraphHash`).
-
-**Never reset or drop the database.** It can always be moved. When `meta.missingMigrations` names a migration, start with the next subsection. Of the two after it, the error advises one: by the change policy the database records when that names one way, else by the one its ref declares, else by what changed the database last: `db update` after a `db update` or `db init`, otherwise migrations. You may know better: if the database changes only through migrations, take the migration route; if the user says its history does not need to be kept and the change policy permits `db update`, take the `db update` route. When you don't know, ask.
-
-### When the migration is on another branch
-
-Do this first: both recoveries below drop what the target contract does not have, such as another branch's tables and rows. The exception is a migration that was planned again under another name, or deleted on purpose, on the branch that had it or on yours.
-
-1. Run the `git` commands the error prints. If the search names the user's own branch, the checkout may only be behind: pull. If it finds nothing, ask the user who deployed the migration: the branch may not be pushed, or this clone may not fetch it. When nobody can say, stop, and run no recovery.
-2. Merge that branch, or `main` once the branch is merged there, keep both sides' changes in the contract source, and run `prisma contract emit`. If the branch is not in `main` yet, ask the user which of the two to do; when you can't ask, merge the branch locally, which loses nothing and can be undone. If the migration's directory is still absent after the merge, the exception applies: do step 3 from the last migration the merge brought, so that the target has both sides' changes, then go on to the recoveries below.
-3. When the error says the database is already at the target, skip this step. Otherwise plan your change again with the `--from` the error prints; if the merge brought migrations after that one, or the error prints no `--from`, start from the last migration the merge brought, or the deploy skips some. Use another name than your old migration's (`MIGRATION.DIR_EXISTS`). Copy your data changes into its `migration.ts`, run that with `node`, then, if the deploy goes to a ref other than `db`, `prisma migration ref set <ref> <new migration>`. Details: `references/migration-review.md` § *Workflow — bring `main` into your branch*.
-4. Commit, then deploy; if it is refused again, follow the next error. A database whose policy permits only `db update` gets the `db update` the error prints instead: preview it first, and make your data changes by hand, because it runs none. Push the branch if you may, otherwise ask the user to, and tell them to get both branches into `main` soon: until then every other checkout meets the same refusal.
-
-Use the recoveries below only when `meta.missingMigrations` is empty or the exception applies, and run `db update` only if its dry run drops nothing anybody needs.
-
-### When the database's history does not need to be kept (local, development, staging, preview)
-
-Reconcile it to the target with `db update`:
-
-1. `prisma db update --db $DATABASE_URL --to <target> --dry-run`, and read every operation, above all every drop.
-2. `db update` does not run data transforms or seed steps. When the error has no `meta.lastGraphHash`, the ledger cannot say which migrations it would skip: stop and ask a person. Otherwise read the data transforms of the migrations on disk between `meta.lastGraphHash` and the target (`prisma migration list`, then each one's `migration.ts`). The migrations in `meta.missingMigrations` already ran on this database, so never repeat them; read them, in ledger order (`prisma migration log`) from the git commits that held them, only to learn what the database already holds, since a migration on disk may be a new plan of one of them. If a missing migration's source cannot be recovered, stop and ask a person. For each on-disk transform whose data matters and whose work the database does not already hold:
-   - if it moves data into a new column or table, create that column or table by hand and copy the data with SQL, the way the transform would;
-   - if it inserts rows the application needs, insert them by hand.
-
-   Run the dry run again to confirm the drops that remain lose nothing you need.
-3. `prisma db update --db $DATABASE_URL --to <target>`, answering the data-loss questions with `--delete` or `--rename` (see *Answer the data-loss questions*).
-4. Deploy again. The deploy finds the database at its target.
-
-### When the database changes only through migrations (production)
-
-Author migrations that bring it back onto the graph, and deploy them. The contract signature's contract is `<signed contract hash>`; the last graph contract is `meta.lastGraphHash`. When the error has no `lastGraphHash`, the ledger shows no contract the database applied that is still in the graph, or could not be read: check with `prisma migration log`, and if no applied contract is in the graph, stop and ask a person.
-
-`migration plan --to` accepts only contracts already in the graph, so the database's contract goes through the contract source:
-
-1. Commit or copy aside any uncommitted edits to the contract source; step 4 restores it from `HEAD`. Then put the contract the database is at into the contract source. Prefer the contract source as it was when the deleted migration was planned: find the commit with `git log --all --oneline -- migrations/snapshots/<signed contract hash>` and check out the contract source file from it. If git no longer has it, infer it from the database into a separate file, `prisma contract infer --db $DATABASE_URL --output ./inferred.prisma` (without `--output` it overwrites the contract source), then copy that file over the contract source.
-2. `prisma contract emit`, and check that the emitted storage hash is `<signed contract hash>`. If it is not, stop and ask a person.
-3. Plan a migration from the last graph contract to the database's contract: `prisma migration plan --from <lastGraphHash> --name rejoin_<database>`. Nothing will run it against this database; it only puts the database's contract in the graph. A fresh database could still run it, so copy the data transforms of every migration in `meta.missingMigrations` into it, in ledger order (`prisma migration log`), from the git commits that held them, and review them.
-4. Restore the contract source (`git checkout HEAD -- <contract source>`; without `HEAD` git restores the version step 1 staged), run `prisma contract emit`, then plan from the database's contract to the target: `prisma migration plan --from <signed contract hash> --name <slug>`. A plan that loses data needs `--delete` or `--rename` (see *Answer the data-loss questions*). Review it like any migration, and add data transforms for any data the deleted migration's replacement would have moved.
-5. Check the route a new database would take. Path finding takes the shortest route, so if these two migrations make a shorter route from the last graph contract to the target than the main line, a new database would take it. Look at `prisma migration graph`; when they do, ask a person how to proceed.
-6. Commit both migrations and deploy.
-
-Do not `db sign` the database to a contract you inferred: that rewrites its signature without a migration, and a database whose change policy permits only migrations refuses it.
+`MIGRATION.SIGNATURE_NOT_IN_GRAPH`: the database is at a contract no migration here starts or ends at, usually because another branch was deployed and is not merged here. Follow `references/signature-not-in-graph.md`. Never reset the database.
 
 ## Workflow — Recover from drift
 

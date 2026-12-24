@@ -170,7 +170,7 @@ describe('executeMigrate with no path to the target', () => {
       code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
       severity: 'error',
       summary: 'The database has a migration that this checkout does not have',
-      why: `The database applied 20261013T0910_request_description, which is not in this checkout. Its contract signature names ${DELETED}, which no migration in migrations/app starts or ends at. The last contract it reached that is in the migration graph here is ${APP_HEAD}.`,
+      why: `The database applied 20261013T0910_request_description, which is not in this checkout. It is usually from another branch that was deployed and is not merged here. Its contract signature names ${DELETED}, which no migration in migrations/app starts or ends at. The last contract it reached that is in the migration graph here is ${APP_HEAD}.`,
       fix: expect.any(String),
       nextActions: [
         { kind: 'run-command', label: 'Fetch every branch', command: 'git fetch --all' },
@@ -181,10 +181,9 @@ describe('executeMigrate with no path to the target', () => {
             'git log --all --source --oneline -- migrations/app/20261013T0910_request_description',
         },
         {
-          kind: 'user-choice',
-          label: expect.stringContaining(
-            '{bin} migration plan --from 20261013T0910_request_description --name <name>',
-          ),
+          kind: 'run-command',
+          label: expect.stringContaining('plan your change again on top, data changes included'),
+          command: '{bin} db migrate --dry-run --db <url>',
         },
         {
           kind: 'user-choice',
@@ -219,7 +218,7 @@ describe('executeMigrate with no path to the target', () => {
       code: 'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
       severity: 'error',
       summary: 'The database has a migration that this checkout does not have',
-      why: `The database applied 20260101T0000_initial, which is not in this checkout. Its contract signature names ${DELETED}, which no migration in migrations/app starts or ends at.`,
+      why: `The database applied 20260101T0000_initial, which is not in this checkout. It is usually from another branch that was deployed and is not merged here. Its contract signature names ${DELETED}, which no migration in migrations/app starts or ends at.`,
       fix: expect.any(String),
       nextActions: [
         { kind: 'run-command', label: 'Fetch every branch', command: 'git fetch --all' },
@@ -228,7 +227,11 @@ describe('executeMigrate with no path to the target', () => {
           label: expect.any(String),
           command: 'git log --all --source --oneline -- migrations/app/20260101T0000_initial',
         },
-        { kind: 'user-choice', label: expect.any(String) },
+        {
+          kind: 'run-command',
+          label: expect.stringContaining('plan your change again on top, data changes included'),
+          command: '{bin} db migrate --dry-run --db <url>',
+        },
         {
           kind: 'user-choice',
           label: expect.stringContaining(
@@ -607,6 +610,13 @@ describe('executeMigrate with no path to the target', () => {
     ]);
     const ADOPT_FIRST =
       'The database has no contract signature, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. A database that is not empty needs adopting first: record the contract it is at with `{bin} db sign <contract> --db <url>`, naming the migration whose result it matches (`{bin} migration list` shows them), and `db migrate` then applies only the migrations after it';
+    const CARRY =
+      'If you planned this change before, copy its data changes from the old migration.ts into the new one, then run that file';
+    const CARRY_ACTION = {
+      kind: 'run-command',
+      label: CARRY,
+      command: 'node <migration directory>/migration.ts',
+    };
     const envelopeOf = (
       signatureHash: string | undefined,
       change: readonly ('migrate' | 'reconcile')[] | undefined = undefined,
@@ -634,18 +644,20 @@ describe('executeMigrate with no path to the target', () => {
       const envelope = envelopeOf(undefined, ['migrate']);
       const refused =
         "The database has no contract signature, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database";
-      expect(envelope.fix?.split('\n').slice(0, 4)).toEqual([
+      expect(envelope.fix?.split('\n').slice(0, 5)).toEqual([
         `${refused}.`,
         'On an empty database, plan the missing edge, then apply it:',
         `  1. {bin} migration plan --from ${FIRST}`,
-        '  2. {bin} db migrate --db <url>',
+        `  2. ${CARRY}: node <migration directory>/migration.ts`,
+        '  3. {bin} db migrate --db <url>',
       ]);
-      expect(envelope.nextActions?.slice(0, 3)).toEqual([
+      expect(envelope.nextActions?.slice(0, 4)).toEqual([
         {
           kind: 'run-command',
           label: 'Plan the missing edge',
           command: `{bin} migration plan --from ${FIRST}`,
         },
+        CARRY_ACTION,
         { kind: 'user-choice', label: `${refused}.` },
         {
           kind: 'run-command',
@@ -658,18 +670,20 @@ describe('executeMigrate with no path to the target', () => {
 
     it('says a database with no signature that is not empty needs adopting before db migrate', () => {
       const envelope = envelopeOf(undefined);
-      expect(envelope.fix?.split('\n').slice(0, 4)).toEqual([
+      expect(envelope.fix?.split('\n').slice(0, 5)).toEqual([
         `${ADOPT_FIRST}.`,
         'Plan the missing edge, then apply it:',
         `  1. {bin} migration plan --from ${FIRST}`,
-        '  2. {bin} db migrate --db <url>',
+        `  2. ${CARRY}: node <migration directory>/migration.ts`,
+        '  3. {bin} db migrate --db <url>',
       ]);
-      expect(envelope.nextActions?.slice(0, 3)).toEqual([
+      expect(envelope.nextActions?.slice(0, 4)).toEqual([
         {
           kind: 'run-command',
           label: 'Plan the missing edge',
           command: `{bin} migration plan --from ${FIRST}`,
         },
+        CARRY_ACTION,
         { kind: 'user-choice', label: `${ADOPT_FIRST}.` },
         { kind: 'run-command', label: 'Apply it', command: '{bin} db migrate --db <url>' },
       ]);
