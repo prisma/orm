@@ -61,21 +61,23 @@ The model it refers to needs a collection, as the next section describes. If the
 
 - **The database has a collection `Comment`.** Write `collection: 'Comment'`.
 - **The application read or wrote the model through the pipeline query builder, or through the MongoDB driver.** The query builder used the name of the root, so look for a collection `comments` as well. If both hold documents, copy them into one collection first, and name that one.
-- **The root or the relation names a variant whose base has no collection,** such as `Bug`, a variant of `Task`. The documents are in a collection `Bug`. A variant is stored in the collection of its base, so write `collection: 'Bug'` on `Task`. If `Task` was a root too, its own documents are in a collection `Task`: copy the documents of both into one collection first, and name that one. Do the same if several variants have a collection each.
+- **The root or the relation names a variant whose base has no collection,** such as `Bug`, a variant of `Task`. The documents are in a collection `Bug`. A variant is stored in the collection of its base, so write `collection: 'Bug'` on `Task`. If a root or a relation names `Task` too, look for a collection `Task` as well, because those used it. If both hold documents, copy the documents of both into one collection first, and name that one. Do the same if several variants have a collection each.
 - **None of these exists in any database.** Choose any name, or remove the root or the relation if nothing uses it.
+
+**Stop everything that writes to these collections before you copy documents from one to the other,** and start it again only with the new contract. Otherwise a document written after the copy stays in the old collection, where no query finds it, and is lost when that collection is dropped.
 
 If the model has an `owner`, remove it when you add the collection. For a variant, give the collection to the base, and remove the base's `owner`.
 
 Then apply the contract, in this order:
 
 1. If you use migrations, run `prisma migration plan`. Do this before `db update`, which moves the `db` ref to a contract no migration ends at, so that `migration plan` stops with `MIGRATION.HASH_NOT_IN_GRAPH`.
-2. Run `prisma db update` on each database that already has the collection. It adds the validator to it. If a document does not fit, it stops before it changes the validator and names the document. Changes it made earlier in the same run, such as another new collection, stay. Correct the document and run it again: it skips what is already done.
+2. On each database that already has the collection, run `prisma db update --dry-run` and read what it plans, above all any collection it drops. Then run `prisma db update`. It adds the validator to it. If a document does not fit, it stops before it changes the validator and names the document. Changes it made earlier in the same run, such as another new collection, stay. Correct the document and run it again: it skips what is already done.
 3. If you use migrations, run `prisma db migrate` on every database. It creates the collection where there is none, and has nothing left to do on those you updated. `prisma db verify` then passes on all of them.
 
-`db update` asks before it drops a collection that holds documents and that the contract does not list:
+`db update` can also drop a collection that holds documents and that the contract does not list. By default it asks first. **If the database's data protection policy is `data-loss-permitted`, it drops the collection without asking,** so the dry run is your only warning there. What a drop means:
 
-- **It asks to drop the collection you copied documents from,** such as `comments`. Pass `--delete comments` only after you have checked the copy, and only if nothing else uses that collection.
-- **It asks to drop the collection named after the model,** `Comment`. The name in the contract is then wrong. Do not agree; correct the `collection`.
+- **It drops the collection you copied documents from,** such as `comments`. Agree, with `--delete comments`, only after you have checked the copy, and only if nothing else uses that collection.
+- **It drops the collection named after the model,** `Comment`. The name in the contract is then wrong. Do not agree and do not apply it; correct the `collection`.
 
 Do not run `db migrate` first on a database that has the collection. Unless the collection already has exactly the validator and options of the contract, it stops with `MIGRATION.PRECHECK_FAILED`, and the first thing the error offers is to drop the collection. **Do not drop it: it holds your documents.** Run `db update` instead.
 
@@ -97,7 +99,7 @@ Then run `prisma db migrate`.
 ### A model has both an owner and a collection
 
 - **Its documents are in the collection.** Remove the `owner`. If a relation without `{ from, to }` points at the model, change that too, as described above.
-- **Its data is inside the owner's documents.** Remove the `collection`. If Prisma manages the collection, which is the default, the next migration drops it with every document in it, so look at what it holds and copy what you need first.
+- **Its data is inside the owner's documents.** Remove the `collection`. If Prisma manages the collection, which is the default, the next migration drops it with every document in it, so look at what it holds and copy what you need first, with the applications that write to it stopped until they use the new contract.
 
 A variant with an `owner` is stored with its base. Remove the `owner`.
 

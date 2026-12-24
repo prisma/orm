@@ -72,7 +72,7 @@ The storage hash tells the migration system which contract a database matches. A
 
 - **An entry is one kind of root document.** A collection that stores several root models has an entry for each. A collection that stores none has an empty list.
 - **Fields are keyed by stored name,** and a field has the form a value object's field has in storage: `nullable`, `type`, and `many`, `dict` and `valueSet` where they apply. A field typed by an enum refers to the storage value set, and one that holds a value object refers to its storage entry. A union type is refused for now.
-- **An embedded model is written in place,** as a field of type `document`. It is a tree, because an embedded model belongs to the one model that embeds it. It is `nullable`, since the contract cannot say that an embedded model is required. In this family `nullable` means that a value may be absent or null.
+- **An embedded model is written in place,** as a field of type `document`. It is a tree, because an embedded model belongs to the one model that embeds it. It is `nullable`, since the contract cannot say that an embedded model is required. One stored as `_id` is the exception: every document has an `_id`, so it is not `nullable`. In this family `nullable` means that a value may be absent or null.
 - **`discriminator` is the stored name of the field that tells variants apart, and `variants` holds the fields each variant adds,** by discriminator value. The two are written together or not at all. A field that a variant only restates from its base is not repeated.
 - **A field that no model maps is listed like any other,** such as one a Prisma 6 schema marks `@ignore` ([ADR 267](ADR%20267%20-%20A%20table%20may%20hold%20columns%20its%20model%20does%20not%20map.md#mongodb)). Nothing in the list marks it: whether the application sees a field is no fact about the database. So adding or removing `@ignore` changes nothing here. The model names it instead, in its `storage.unmappedFields` in the domain plane, which the hash does not cover.
 - **`_id` is always there.** A model that declares none gets the ObjectId that MongoDB adds. Some contracts have no document that fits, and the builder refuses them: an `_id` that only a variant declares, a list of embedded models stored as `_id`, and a value object stored as `_id` that is optional or a list.
@@ -108,9 +108,20 @@ A contract without the key was written by 8.0.1 or earlier, and is read, planned
 
 The checks stay inside one contract. A relation that joins on fields may refer to a model of another contract space, and a field may use an enum of one; neither is followed. An embedded model or a variant may not be in another space, because no contract would record its fields. An application runs them when it starts, and it has no codecs to look types up in then, so the two checks that need codecs run in commands only.
 
+## Why the format version stays 1
+
+`documentShapes` and a model's `unmappedFields` are new keys, and `contract.json` stays at `"formatVersion": 1`. [ADR 331](ADR%20331%20-%20Stored%20files%20carry%20a%20format%20version%2C%20and%20a%20reader%20refuses%20one%20it%20does%20not%20know.md) makes a changed format a new version, but allows an exception under "What a family below GA writes": until a family is Generally Available, a release may change what only that family writes within the same version, on two conditions. Both hold here:
+
+- **An earlier release refuses the changed file.** 8.0.1 stops with `CONTRACT.VALIDATION_FAILED` and changes nothing.
+- **This release reads what an earlier one wrote, with the same meaning.** A contract without the keys is read, planned from and run as before.
+
+The cost is the message. 8.0.1 says "documentShapes must be removed", where a new version would have made it say that a newer release wrote the file. The fix is to upgrade Prisma, not to remove the key.
+
+Once MongoDB is Generally Available, the exception ends, and a key added to this format needs a new format version.
+
 ## What may be added later
 
-A later release may accept a contract that readers refuse today, or add a key, as long as every existing contract keeps its hash. Such an addition changes a stored format, so the rules for format versions in [ADR 331](ADR%20331%20-%20Stored%20files%20carry%20a%20format%20version%2C%20and%20a%20reader%20refuses%20one%20it%20does%20not%20know.md) apply to it. These additions are foreseen, and the format has room for them:
+A later release may accept a contract that readers refuse today, or add a key, as long as every existing contract keeps its hash. Such an addition changes a stored format, so once MongoDB is Generally Available it needs a new format version. These additions are foreseen, and the format has room for them:
 
 - **A required embedded model** is written as `"nullable": false`. An embedded model stays optional unless the schema says otherwise.
 - **An embedded model with variants** uses the `discriminator` and `variants` of an entry, because an entry and a `document` type have one definition. **A variant that embeds a model** holds a field of type `document`.
