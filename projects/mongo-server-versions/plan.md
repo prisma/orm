@@ -6,6 +6,7 @@ The spec is [spec.md](spec.md). The coordinator of the MongoDB GA work and the p
 | --- | --- | --- | --- | --- |
 | 1 | MongoDB 9.0 works, and CI runs it (TML-4452, TML-4466) | Requirement 8, and a CI job for 9.0 that takes the server version as an input | | In review, prisma/orm#31622 |
 | 1b | The advice on an interrupted copy is right on every server (TML-4481) | A user is never told that a copy has ended while it still runs. Found while testing 9.0 | 1 | In progress |
+| 1c | Copies between collections with different collations work on 9.0 | A migration that moves documents, and the documented way to copy them back, don't fail with MongoDB's error 51183 | 1, 1b | Not started |
 | 2 | Our published types no longer depend on one driver major (TML-4102) | Requirement 4 | | Merged in prisma/orm#31630 |
 | 2b | Our packages bring no `bson` of their own (TML-4102) | Requirement 11, and one `bson` in requirement 1 | The project on migration values, which builds BSON values in the family package | Drafted |
 | 3 | Drivers 7 and 8 are accepted (TML-4265) | Requirements 1, 2, 3 and 5, and the drivers in 9 and 10 | 2, 2b | Not started |
