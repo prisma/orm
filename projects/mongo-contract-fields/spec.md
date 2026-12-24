@@ -186,7 +186,11 @@ Comparing two validators ignores the order of their branches, whether the other 
 
 It is planned only when the origin contract shows a managed collection that has no validator and is not a time series, and only for a list that contract already holds, at the top level or inside a composite type, in a list of them too. Below the point where a composite type contains itself, nothing is filled and the plan is not refused; the validator accepts any object there. Only the Prisma 6 reader writes such a contract. Without an origin contract, or from a `tolerated` collection, a missing list may mean something else, so it is not filled; the document check then stops and names it.
 
-**Literal defaults of Prisma 6.** By its documentation and source, Prisma 6 also fills a required field's literal default when it reads a document without the field. A team that added `active Boolean @default(false)` last year has old documents without it. If a run confirms this, the same operation writes the literal into documents that lack the field. The Prisma 6 reader project makes the reader accept literal defaults and record them in the contract; this project builds the operation for lists and literals alike, under the same conditions.
+**Literal defaults of Prisma 6.** Prisma 6 also fills a required field's literal default when it reads a document without the field. A team that added `active Boolean @default(false)` last year has old documents without it. The same operation writes the literal into documents that lack the field. A run by the Prisma 6 reader project showed what Prisma 6 reads, and the fill follows it: `[]` for every missing list, also one with a default; the literal for a required field that is not a list; nothing for an optional field, which reads as `null`. A required field with no default, or with a generated one, fails in Prisma 6 too, so it is not filled, and the document check names it.
+
+Prisma 6 fills these values only in its results, and a filter there does not find them. After the fill, a filter for `false` or `[]` finds documents it did not find before. That is right, and the plan's output and the guide say it.
+
+**Who builds it.** The Prisma 6 reader project makes the reader accept literal defaults and record them in the contract; this project builds the operation for lists and literals alike, under the same conditions.
 
 Until that migration runs, a read has to return `[]` for a missing list. That belongs to project 1.6, "Reads tell the truth when a document differs from the contract".
 
@@ -262,7 +266,7 @@ To go back, a team restores the project's files and signs each database with the
 13. A model that embeds itself, two models that embed each other, a relation that embeds a model with its own collection, and a variant that embeds a model under a name its base uses are each refused at emit, with the way out. An 8.0.1 file that holds one still loads.
 14. `DateTime` to `Date` on a managed collection: the plan does not pass it off as a change without operations, `--convert` is accepted, and no message says the document check will catch values that do not fit. The same field in an embedded document and in a value object. On a `tolerated` collection the plan warns.
 15. On a managed collection, another program can write the driver's `5` to a `Float` and an `int` to a `BigInt` field, and the ORM reads, filters and sorts them. A `decimal` in either, or a `double` in a `BigInt` field, is refused. No plan reads the wider list as a type change.
-16. Documents written by the real Prisma 6 client before a required field with a literal default existed get that literal when the collection gets its first validator, if a run shows that Prisma 6 reads them so.
+16. Documents written by the real Prisma 6 client before a required field with a literal default existed get that literal when the collection gets its first validator. An optional field with a default stays absent, and a missing list with a default gets `[]`. The plan says that filters now find these values.
 
 ## Failure states
 
