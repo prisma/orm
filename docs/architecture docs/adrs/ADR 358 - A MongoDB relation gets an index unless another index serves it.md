@@ -43,6 +43,7 @@ A relation gets no index when:
 
 - it says `index: false`;
 - its only join field is stored as `_id`, which MongoDB always indexes;
+- more than one of its join fields is a list, because MongoDB cannot index two lists of one document, so the index would make writes fail;
 - another index of the collection already serves it, as described below;
 - its collection's control policy is `external` or `observed`, which means that Prisma does not manage the collection, and the relation does not say `index: true`.
 
@@ -52,7 +53,7 @@ This holds for Prisma 8 schemas in both languages. A contract read from a Prisma
 
 ## Why
 
-`include('posts')` on users looks up posts by `authorId`. Without an index on `authorId`, MongoDB reads the whole `posts` collection. It can read it once for each user in the result: MongoDB 7.0 does, and so does 9.0 when the collection is large. The schema gives no sign of it, and the query is slow only once the collection has grown.
+`include('posts')` on users looks up posts by `authorId`. Without an index on `authorId`, MongoDB reads the whole `posts` collection. It can read it once for each user in the result: MongoDB 7.0 does, and 8.0, 8.3 and 9.0 do when the collection is large. The schema gives no sign of it, and the query is slow only once the collection has grown.
 
 On SQL databases a relation already gets an index on its foreign key. ADR 161 decided that, and that the contract states the index as an entry of its own. A person or an agent who knows Prisma from PostgreSQL expects the same from the same relation on MongoDB.
 
@@ -63,7 +64,7 @@ The vision asks for explicit behaviour, never magic. The index is explicit: it i
 An include has to be able to use the index for every document it looks for. So an index serves a relation when both of these hold:
 
 - Its first keys are the relation's join fields, in the same order, and all its keys are ascending or descending and none is a wildcard. Or it is a hashed index on the relation's one join field.
-- It is not sparse, has no collation of its own, and has no filter. One filter is allowed: an index with a variant's own condition serves a relation of that variant (see "A relation on a variant").
+- It is not sparse, has no filter, and compares text by the same collation as its collection. An index that writes no collation takes the collection's, and `simple` is the same as none. One filter is allowed: an index with a variant's own condition serves a relation of that variant (see "A relation on a variant").
 
 | Index beside a relation on `authorId` | Does it serve the relation? |
 | --- | --- |
@@ -72,9 +73,9 @@ An include has to be able to use the index for every document it looks for. So a
 | `@@unique([authorId])` | Yes |
 | `@@index([authorId], type: "hashed")` | Yes |
 | `@@index([createdAt, authorId])` | No, `authorId` is not its first key |
-| `@@index([authorId], sparse: true)` | No, it leaves out documents without the field, so a lookup from a parent whose own key is null or missing reads the whole collection |
-| `@@index([authorId], filter: "{\"status\": \"live\"}")` | No, it leaves documents out |
-| `@@index([authorId], collationLocale: "en")` | No, an include compares without that collation, and MongoDB 9.0 does not use the index for it |
+| `@@index([authorId], sparse: true)` | No. MongoDB 8.0 and 8.3 do not use a sparse index for the `$lookup` an include sends, whatever the parents hold. 7.0 and 9.0 use it, but read the whole collection for a parent whose own key is null or missing |
+| `@@index([authorId], filter: "{\"status\": \"live\"}")` | No, it leaves out documents that an include has to find, so MongoDB does not use it for the include |
+| `@@index([authorId], collationLocale: "en")` | No, when the collection has another collation or none. An include compares by the collection's collation, and none of 7.0, 8.0, 8.3 and 9.0 uses the index to look up text. 8.3 and 9.0 do not use it for an ObjectId either |
 
 The index of another relation counts too. When one relation joins on `orgId` and `userId`, a second relation on `orgId` alone gets no index of its own.
 
@@ -93,7 +94,7 @@ An index that is only the beginning of another one costs writes and serves nothi
 
 ## The name
 
-The index has MongoDB's default name, such as `authorId_1` (ADR 317). An index the user wrote can have that name and not serve the relation, for example `@@index([authorId], sparse: true)`. The schema is then refused, at the relation. The message names both ways out: give the other index a name, with `map:` in PSL or the option `name` in TypeScript, or write `index: false` on the relation. No second name is invented, because it would change when another index appears, and MongoDB cannot rename an index: it would be dropped and built again (ADR 317).
+The index has MongoDB's default name, such as `authorId_1` (ADR 317). An index the user wrote can have that name and not serve the relation, for example `@@index([authorId], sparse: true)`. The schema is then refused, at the relation. The message names two ways out: give the other index a name, with `map:` in PSL or the option `name` in TypeScript, or write `index: false` on the relation. When the other index is unique, such as `@@unique([authorId], sparse: true)`, renaming it would drop it and build it again, and nothing would refuse a repeated value in between. The message then offers a plain index with a name of its own for the relation, such as `@@index([authorId], map: "authorId_lookup")`, in place of the renaming. The unique index stays as it is. No second name is invented, because it would change when another index appears, and MongoDB cannot rename an index: it would be dropped and built again (ADR 317).
 
 ## A relation on a variant
 
@@ -137,7 +138,7 @@ Each contract source produces a plain-data definition, and one builder turns it 
 
 The step reads each relation's `index: true` or `false` and leaves it out of the definition it returns, so the builder never sees it. It marks an index for a variant's relation with `coversCollection`, which tells the builder not to add the variant's condition.
 
-The Prisma 6 reader asks the same module which relations no index serves, and `contract emit` lists them in one warning with the `@@index` line to add to the Prisma 6 schema.
+The Prisma 6 reader asks the same module which indexes its relations lack, by the same rule. `contract emit` lists them in one warning: each `@@index` line to add to the Prisma 6 schema, with the relations it serves.
 
 ## Consequences
 
