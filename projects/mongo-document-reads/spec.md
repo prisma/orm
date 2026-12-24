@@ -185,7 +185,7 @@ A Prisma 6 `Int` that holds a `long`, such as a time in milliseconds, reads as b
 
 The composite types of a Prisma 6 schema are value objects here: a missing required one fails, as in Prisma 6. Embedded models exist only in TypeScript contracts.
 
-A read-only script finds the documents. It takes the contract and the database, decodes with the client's own shapes and codecs, and prints, for each field, how many documents a read would refuse, why, and some ids. It also counts missing lists and missing defaults, which the cutover writes. It is how a team learns of them before it switches, not one error at a time.
+A read-only script finds the documents. It takes the contract and the database, decodes with the client's own shapes and codecs, and prints, for each field, how many documents a read would refuse, why, and some ids. It also counts missing lists and missing defaults, which the cutover writes, and reports what would stop the cutover: fields the schema does not declare, and values the new collection validator refuses. It is the one script for the whole move; the contract-fields project supplies the cutover checks. It is how a team learns of them before it switches, not one error at a time.
 
 The table and the script go into the Prisma 6 upgrade guide in prisma/web, because a team on Prisma 6 never sees our upgrade instructions. The guide has them run it before the first read moves to Prisma 8, and again before the cutover. The upgrade instructions have both for Early Access users, and the `prisma-8` skill names the script for a team that shares a collection with another program.
 
@@ -217,6 +217,7 @@ Integration tests run against a real server. Documents are written with the plai
 12. With `promoteValues: false`, `promoteLongs: false` and `useBigInt64: true`, the values of criterion 1 are accepted and refused alike.
 13. A failure after `select('name')` names the document, and the returned rows hold only `name`.
 14. A decision record states the policy. "10. MongoDB Family", ADR 209 (with an example of each addition), ADR 250, the error reference, the scalar types page, the `prisma-8` skill, the package READMEs and the upgrade instructions agree with it.
+15. On a database that Prisma 6 wrote, the script reports a field the schema does not declare and a value the new validator refuses. When it reports nothing and the missing values have been written, the cutover migration applies.
 
 ## Constraints and assumptions
 
