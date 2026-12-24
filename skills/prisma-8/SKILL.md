@@ -48,7 +48,7 @@ A deploy compares contracts, not files: it follows the migration graph from the 
 
 ## Keep the running app working
 
-A deploy changes the database while the previous version of the app still serves people. A migration that removes or renames a column, changes its type or what its values mean, or makes it required, gives them errors or wrong values until the new version is live, and the plan doesn't warn you. When people use the app, make such a change in several deploys, each safe for the version that is running: [`references/deployed-migrations.md`](references/deployed-migrations.md) § *Workflow — Change the schema of an app people are using*. Take that route yourself; don't ask the user to choose between errors and more deploys.
+A deploy changes the database while the previous version of the app still serves people. A model or field that only gets a new name needs no migration: keep its stored name with `@@map` or `@map`. A migration that removes a column, changes its type or what its values mean, or makes it required, gives them errors or wrong values until the new version is live, and the plan doesn't warn you. When people use the app, make such a change in several deploys, each safe for the version that is running: [`references/deployed-migrations.md`](references/deployed-migrations.md) § *Workflow — Change the schema of an app people are using*. Take that route yourself; don't ask the user to choose between errors and more deploys.
 
 ## The canonical model (one paragraph)
 
@@ -58,7 +58,7 @@ Three steps the user does:
 
 1. **Edit your data contract.** ([`references/contract.md`](references/contract.md))
 2. **The system plans the migrations for you.** ([`references/migrations.md`](references/migrations.md))
-3. **If you need a data migration, you write a `dataTransform` in `migration.ts` and execute it.** Inserts, updates and deletes go there, not in a bare `rawSql` step. A migration that changes only rows also needs an `invariantId` that the deploy's ref requires, or the deploy skips it. ([`references/migrations.md`](references/migrations.md))
+3. **If you need a data migration, you write a `dataTransform` in `migration.ts` and execute it.** Inserts, updates and deletes go there, not in a `rawSql` step. A migration that changes only rows also needs an `invariantId` that the deploy's ref requires, or the deploy skips it. ([`references/migrations.md`](references/migrations.md))
 
 Everything else — queries, runtime wiring, build integration, debugging, feedback — sits on top of those three.
 
