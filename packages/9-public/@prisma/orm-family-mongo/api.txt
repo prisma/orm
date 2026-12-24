@@ -3281,7 +3281,6 @@
 ./runtime: interface MongoRuntime extends MongoQueryExecutor
 ./runtime: interface MongoRuntime, required method close(): Promise<void>
 ./runtime: interface MongoRuntime, required method execute(plan: MongoQueryPlan, options?: RuntimeExecuteOptions): Promise<RuntimeStatementStats>
-./runtime: interface MongoRuntime, required method inTransaction(): boolean
 ./runtime: interface MongoRuntime, required method prepare<D extends MongoDeclaration<CT>, Row, Command extends AnyMongoCommand, CT extends MongoCodecTypesBase = MongoCodecTypesBase>(declaration: D, callback: (placeholders: MongoPlaceholders<D>) => MongoQueryPlan<Row, Command>): Promise<MongoPreparedFor<MongoParamsFromDeclaration<D, CT>, Row, Command>>
 ./runtime: interface MongoRuntime, required method query<Row>(plan: MongoQueryPlan<Row>, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>
 ./runtime: interface MongoRuntime, required method transaction<R>(fn: (tx: MongoRuntimeTransactionContext) => PromiseLike<R>): Promise<R>
@@ -3303,7 +3302,6 @@
 ./runtime: interface MongoRuntimeTransactionContext extends MongoQueryExecutor
 ./runtime: interface MongoRuntimeTransactionContext, readonly required property invalidated: boolean
 ./runtime: interface MongoRuntimeTransactionContext, required method execute(plan: MongoQueryPlan, options?: RuntimeExecuteOptions): Promise<RuntimeStatementStats>
-./runtime: interface MongoRuntimeTransactionContext, required method inTransaction(): boolean
 ./runtime: interface MongoRuntimeTransactionContext, required method query<Row>(plan: MongoQueryPlan<Row>, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>
 ./runtime: interface MongoStaticContributions extends Pick<MutationDefaultGeneratorContributor, 'mutationDefaultGenerators'>
 ./runtime: type MongoDeclaration<CT = MongoCodecTypesBase> = Readonly<Record<string, MongoParamSpec<CT>>>

@@ -23,8 +23,6 @@ export interface MongoRuntimeTransactionContext extends MongoQueryExecutor {
   readonly invalidated: boolean;
   query<Row>(plan: MongoQueryPlan<Row>, options?: RuntimeExecuteOptions): AsyncIterableResult<Row>;
   execute(plan: MongoQueryPlan, options?: RuntimeExecuteOptions): Promise<RuntimeStatementStats>;
-  /** Always `true`; on a runtime it is `false`. */
-  inTransaction(): boolean;
 }
 
 export type TransactionStatements = Pick<MongoRuntimeTransactionContext, 'query' | 'execute'> &
@@ -113,7 +111,6 @@ export function createTransactionContext(
     get invalidated() {
       return guard.closed;
     },
-    inTransaction: () => true,
     query<Row>(plan: MongoQueryPlan<Row>, options?: RuntimeExecuteOptions) {
       return new AsyncIterableResult(
         readWhileOpen(guard, plan.command.kind, () => statements.query<Row>(plan, options)),

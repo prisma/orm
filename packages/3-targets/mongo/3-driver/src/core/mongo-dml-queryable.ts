@@ -43,6 +43,12 @@ function documentsIn(update: Document | readonly Document[]): readonly Document[
   return Array.isArray(update) ? update : [update];
 }
 
+function collationIn(
+  cmd: Pick<AggregateWireCommand | DeleteManyWireCommand, 'collation'>,
+): readonly Document[] {
+  return cmd.collation === undefined ? [] : [cmd.collation];
+}
+
 /** Turns a DML wire command into calls on the `mongodb` package. A subclass decides when each request is sent, and in which session. */
 export abstract class MongoDmlQueryable {
   protected readonly db: Db;
@@ -174,7 +180,7 @@ export abstract class MongoDmlQueryable {
     cmd: DeleteManyWireCommand,
   ): AsyncIterable<DeleteManyResult> {
     const collection = this.db.collection(cmd.collection);
-    const result = await this.send([cmd.filter], (session) =>
+    const result = await this.send([cmd.filter, ...collationIn(cmd)], (session) =>
       collection.deleteMany(cmd.filter, { ...ifDefined('collation', cmd.collation), ...session }),
     );
     yield { deletedCount: result.deletedCount };
@@ -214,7 +220,7 @@ export abstract class MongoDmlQueryable {
 
   protected async *executeAggregateCommand<Row>(cmd: AggregateWireCommand): AsyncIterable<Row> {
     const collection = this.db.collection(cmd.collection);
-    yield* this.stream(cmd.pipeline, (session) =>
+    yield* this.stream([...cmd.pipeline, ...collationIn(cmd)], (session) =>
       collection.aggregate(cmd.pipeline as Record<string, unknown>[], {
         ...(cmd.bypassDocumentValidation ? { bypassDocumentValidation: true } : {}),
         ...ifDefined('collation', cmd.collation),

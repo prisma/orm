@@ -59,7 +59,7 @@
     "test": "value",
     "kind": "break",
     "lastRelease": "8.0.1",
-    "fingerprint": "fc6ee40d3a50cc7f",
+    "fingerprint": "783420ea2fe363b8",
     "reason": "The driver it takes has a new required method, `beginTransaction()`, so that the runtime can run transactions; code that implements `MongoDriver` itself must add it. See upgrade-instructions/pending/mongo-transactions."
   }
 ]

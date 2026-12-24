@@ -173,12 +173,10 @@ export interface MongoRuntime extends MongoQueryExecutor {
    * A transaction has one level. Calling this inside `fn` runs a second, independent transaction.
    */
   transaction<R>(fn: (tx: MongoRuntimeTransactionContext) => PromiseLike<R>): Promise<R>;
-  /** Always `false`; on a transaction's context it is `true`. */
-  inTransaction(): boolean;
   /**
    * Refuses new work, waits for the transactions that are open to end, then closes the driver.
    *
-   * It does not wait for a statement outside a transaction: one that is still pending fails with the driver's error. A transaction's callback that awaits `close()` never ends.
+   * It does not wait for a statement outside a transaction: one that is still pending fails with the driver's error. A transaction's callback, or a middleware hook of the transaction, that awaits `close()` never ends.
    */
   close(): Promise<void>;
 }
@@ -577,13 +575,10 @@ class MongoRuntimeImpl
     return { affectedRows };
   }
 
-  inTransaction(): boolean {
-    return false;
-  }
-
   async transaction<R>(fn: (tx: MongoRuntimeTransactionContext) => PromiseLike<R>): Promise<R> {
     this.#assertNotClosed();
-    const transaction = this.#runTransaction(fn);
+    // Starts one step later, so that a hook of the transaction that calls close() finds it registered.
+    const transaction = Promise.resolve().then(() => this.#runTransaction(fn));
     this.#openTransactions.add(transaction);
     try {
       return await transaction;

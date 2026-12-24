@@ -135,7 +135,7 @@ import { acc } from '@prisma/orm-mongo/query-builder';
 
 const plan = db.mql
   .from('posts')
-  .match((f) => f.authorId.eq(authorId))
+  .match((f) => f.kind.eq('article'))
   .group((f) => ({ _id: f.kind, postCount: acc.count() }))
   .sort({ postCount: -1 })
   .build();

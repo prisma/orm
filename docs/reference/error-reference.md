@@ -1914,7 +1914,7 @@ In a nested `tx.transaction()`, the same mistake makes PostgreSQL refuse to rele
 - `DRIVER.TRANSACTION_ROLLED_BACK`: nothing was stored.
 - Any other `cause`, which is then MongoDB's own error: the transaction may have been stored. Usually the connection failed during the commit, or the replica set did not confirm the write in time. The message says so. Read the data before you run the transaction again.
 
-**Every database.** An error that a middleware's `activityEnded` hook throws for the transaction after the commit rejects the call, although the transaction is stored. The call rejects with the hook's own error and not with this code. Do not run the transaction again after it.
+**Every database.** An error that a middleware's `activityEnded` hook throws for the transaction after the commit rejects the call, although the transaction is stored. The call rejects with the hook's own error and not with this code. Do not run the transaction again after it. If such a hook uses MongoDB transactions of its own, let it catch their errors: a retry loop would take one with the label `TransientTransactionError` for a transaction that was not stored.
 
 ### RUNTIME.TRANSACTION_ROLLBACK_FAILED
 
@@ -2015,7 +2015,7 @@ For development, turn the server into a replica set of one member. The data in i
 
 For a `mongod` you run yourself, follow [MongoDB's steps for converting a standalone server](https://www.mongodb.com/docs/manual/tutorial/convert-standalone-to-replica-set/), and choose "Keyfile Authentication" there. Sign in as the administrator before you run `rs.initiate()`.
 
-The server accepts writes a few seconds later. When your application reaches the server as `localhost:27017`, the connection string needs no change. Under any other host or port, such as the service name in Docker Compose (`mongodb://mongodb:27017`) or a mapped port, add `directConnection=true` to it. The replica set gives out `localhost:27017` as its address, and without the option the application connects to that instead.
+The server accepts writes a few seconds later. When your application reaches the server as `localhost:27017`, the connection string needs no change. Under any other host or port, such as the service name in Docker Compose (`mongodb://mongodb:27017`) or a mapped port, add `directConnection=true` to it. The replica set gives out `localhost:27017` as its address, and without the option the application connects to whatever answers there. That can be another project's database: when its replica set has the same name, such as `rs0`, reads and writes go to it without an error.
 
 ## MIGRATION
 

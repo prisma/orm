@@ -62,6 +62,7 @@ export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTran
     documents: readonly Document[],
     request: (options: SessionOption) => Promise<T>,
   ): Promise<T> {
+    this.#assertUsable();
     this.#assertSerializable(documents);
     return this.#request(() => request({ session: this.#session }));
   }
@@ -70,6 +71,7 @@ export class MongoTransactionImpl extends MongoDmlQueryable implements MongoTran
     documents: readonly Document[],
     open: (options: SessionOption) => AbstractCursor<Document>,
   ): AsyncIterable<Document> {
+    this.#assertUsable();
     this.#assertSerializable(documents);
     const cursor = open({ session: this.#session });
     this.#openCursors.add(cursor);

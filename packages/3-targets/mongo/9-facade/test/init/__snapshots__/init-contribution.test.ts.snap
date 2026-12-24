@@ -174,7 +174,7 @@ Send every query in the callback through \`tx\`. One made through \`db\` is not 
 
 Transactions and change streams need MongoDB to run as a **replica set**, also for development. A standalone \`mongod\` refuses the first query of a transaction with \`DRIVER.TRANSACTION_UNSUPPORTED\`. For local development you have a few options:
 
-- **Docker Compose:** start \`mongo\` with \`--replSet rs0\`, and once run \`rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] })\` in its \`mongosh\`. Name the host, or your application is sent to the container's own name, which it cannot reach.
+- **Docker Compose:** start \`mongo\` with \`--replSet rs0\`, and once run \`rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] })\` in its \`mongosh\`. Name the host, or your application is sent to the container's own name, which it cannot reach. The server refuses work until this has run. If your application reaches the server under any other host or port than \`localhost:27017\`, add \`directConnection=true\` to \`DATABASE_URL\`. Without it, the driver goes to whatever answers at \`localhost:27017\`, which can be another project's database. The [error reference](https://github.com/prisma/orm/blob/main/docs/reference/error-reference.md#drivertransaction_unsupported) has all the steps.
 - **\`mongodb-memory-server\`:** use \`MongoMemoryReplSet\` instead of \`MongoMemoryServer\` in tests.
 - **MongoDB Atlas:** every Atlas cluster is already a replica set.
 
@@ -367,7 +367,7 @@ Send every query in the callback through \`tx\`. One made through \`db\` is not 
 
 Transactions and change streams need MongoDB to run as a **replica set**, also for development. A standalone \`mongod\` refuses the first query of a transaction with \`DRIVER.TRANSACTION_UNSUPPORTED\`. For local development you have a few options:
 
-- **Docker Compose:** start \`mongo\` with \`--replSet rs0\`, and once run \`rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] })\` in its \`mongosh\`. Name the host, or your application is sent to the container's own name, which it cannot reach.
+- **Docker Compose:** start \`mongo\` with \`--replSet rs0\`, and once run \`rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] })\` in its \`mongosh\`. Name the host, or your application is sent to the container's own name, which it cannot reach. The server refuses work until this has run. If your application reaches the server under any other host or port than \`localhost:27017\`, add \`directConnection=true\` to \`DATABASE_URL\`. Without it, the driver goes to whatever answers at \`localhost:27017\`, which can be another project's database. The [error reference](https://github.com/prisma/orm/blob/main/docs/reference/error-reference.md#drivertransaction_unsupported) has all the steps.
 - **\`mongodb-memory-server\`:** use \`MongoMemoryReplSet\` instead of \`MongoMemoryServer\` in tests.
 - **MongoDB Atlas:** every Atlas cluster is already a replica set.
 

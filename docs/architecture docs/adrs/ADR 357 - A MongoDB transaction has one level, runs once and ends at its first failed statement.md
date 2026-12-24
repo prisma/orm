@@ -65,7 +65,7 @@ An error that was certainly raised before anything was sent does not end the tra
 
 **Reading a result is not part of the statement.** The server may accept a write and return a document that does not fit the contract. The statement has then succeeded, although `tx.query` rejects, so the transaction stays open and a callback that catches the error can commit. The same holds for an error that middleware throws after the statement.
 
-**Middleware sees such a transaction finalized as `unknown`, although it commits.** A statement's activity failed, and [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md) gives every activity of a transaction the outcome `unknown` when it commits after that. This holds for the errors raised before sending and for those raised after the statement succeeded. Middleware that must not miss a stored write, such as one that clears a cache, treats `unknown` like `committed`.
+**Middleware sees such a transaction finalized as `unknown`, although it commits.** A statement's activity failed, and [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md) gives every activity of a transaction the outcome `unknown` when it commits after that. This holds for a value refused before sending and for an error raised while the result was read. A prepared statement that is run without one of its parameters is refused before its activity starts, so it does not count. An error that an `activityEnded` hook throws is different: the statement has ended by then and counts as succeeded, so the outcome is `committed`. Middleware that must not miss a stored write, such as one that clears a cache, treats `unknown` like `committed`.
 
 ### 3. The callback runs once
 
@@ -112,7 +112,7 @@ The loop asks for the method `hasErrorLabel`, not for the class `MongoError`. An
 
 For an unknown result, the message says to read the data before running the transaction again, and `canRunAgain` answers no.
 
-**After a successful commit,** an error that a middleware's `activityEnded` hook throws for the transaction after the commit rejects the call, although the transaction is stored. It arrives unchanged, not as `RUNTIME.TRANSACTION_COMMIT_FAILED`. ADR 271 prescribes this, and the SQL runtime does the same. So an error that neither `fn` nor the commit raised does not mean that nothing was stored.
+**After a successful commit,** an error that a middleware's `activityEnded` hook throws for the transaction after the commit rejects the call, although the transaction is stored. It arrives unchanged, not as `RUNTIME.TRANSACTION_COMMIT_FAILED`. ADR 271 prescribes this, and the SQL runtime does the same. So an error that neither `fn` nor the commit raised does not mean that nothing was stored. The loop above cannot tell such an error from one of `fn`. A hook that runs a MongoDB transaction of its own must therefore catch its errors: one with the label `TransientTransactionError` would make the loop run a stored transaction again.
 
 ### 4. Requests in one transaction are sent one after another
 
@@ -144,8 +144,6 @@ Reads in a transaction use the primary, whatever the connection string says, bec
 
 `rollback()` never rejects, and does nothing after a commit attempt or an abort. The driver sends the abort first, and then closes the cursors of open row streams, for at most one second. (While the transaction goes on, a stream that is stopped early has no such limit, because the next request must wait for its cursor.) When no primary can be reached, the abort waits for one as long as the client's `serverSelectionTimeoutMS` says, 30 seconds by default, so a failed statement, `rollback()` and a call whose `fn` threw reject only after that. When an abort cannot be delivered, the server ends the transaction at its time limit, so `RUNTIME.TRANSACTION_ROLLBACK_FAILED` does not occur on MongoDB.
 
-`inTransaction()` is `false` on a runtime and `true` on `tx`. Code that is given either uses it to decide whether it has to open a transaction of its own.
-
 ## Consequences
 
 - An application learns that its server is standalone from its first transaction, not from signing the contract.
@@ -153,7 +151,7 @@ Reads in a transaction use the primary, whatever the connection string says, bec
 - Each statement in a transaction is converted to BSON twice.
 - Middleware sees MongoDB transactions as `transaction` activities, and a statement in one is finalized when the transaction ends.
 - Every implementation of `MongoDriver` has `beginTransaction()`.
-- `close()` on the runtime waits for open transactions. A callback that awaits `close()` never ends.
+- `close()` on the runtime waits for open transactions. A transaction's callback, or a middleware hook of the transaction, that awaits `close()` never ends.
 
 ## Alternatives considered
 

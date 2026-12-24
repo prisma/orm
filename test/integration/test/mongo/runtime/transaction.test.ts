@@ -72,8 +72,11 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  expect(observed.openSessions()).toEqual([]);
-  await observed.close();
+  try {
+    expect(observed.openSessions()).toEqual([]);
+  } finally {
+    await observed.close();
+  }
 });
 
 describe('runtime.transaction', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
@@ -133,10 +136,9 @@ describe('runtime.transaction', { timeout: timeouts.spinUpMongoMemoryServer }, (
     expect(await stock(1)).toBe(5);
   });
 
-  it('says whether it is in a transaction, and whether that has ended', async () => {
-    expect(observed.runtime.inTransaction()).toBe(false);
+  it('says whether the transaction has ended', async () => {
     const { kept } = await observed.runtime.transaction(async (tx) => {
-      expect([tx.inTransaction(), tx.invalidated]).toEqual([true, false]);
+      expect(tx.invalidated).toBe(false);
       return { kept: tx };
     });
     expect(kept.invalidated).toBe(true);

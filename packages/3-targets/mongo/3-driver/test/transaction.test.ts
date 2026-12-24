@@ -47,8 +47,11 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  expect(observed.openSessions()).toEqual([]);
-  await observed.close();
+  try {
+    expect(observed.openSessions()).toEqual([]);
+  } finally {
+    await observed.close();
+  }
 });
 
 const insert = (k: unknown) => new InsertOneWireCommand('items', { k });
@@ -278,6 +281,7 @@ describe('a statement that fails after it was sent', () => {
 describe('a statement that fails before anything is sent', () => {
   const circular: Record<string, unknown> = {};
   circular['self'] = circular;
+  const circularCollation = Object.assign({ locale: 'en' }, { self: circular });
 
   it.each<[string, () => AnyMongoDmlWireCommand]>([
     ['a document that is not BSON', () => insert(circular)],
@@ -286,6 +290,14 @@ describe('a statement that fails before anything is sent', () => {
     ['an update', () => new UpdateOneWireCommand('items', {}, { $set: circular })],
     ['an update pipeline', () => new UpdateOneWireCommand('items', {}, [{ $set: circular }])],
     ['a read pipeline', () => new AggregateWireCommand('items', [{ $match: circular }])],
+    [
+      'the collation of a delete',
+      () => new DeleteManyWireCommand('items', {}, { collation: circularCollation }),
+    ],
+    [
+      'the collation of a read',
+      () => new AggregateWireCommand('items', [], { collation: circularCollation }),
+    ],
     ['an update without operators', () => new UpdateOneWireCommand('items', {}, { n: 1 })],
     ['an insert of no documents', () => new InsertManyWireCommand('items', [])],
   ])('leaves the transaction open: %s', async (_name, refused) => {
@@ -356,6 +368,35 @@ describe('ending a transaction', () => {
   });
 });
 
+describe('a value that is not BSON, after the transaction ended', () => {
+  const circular: Record<string, unknown> = {};
+  circular['self'] = circular;
+  const refused: [string, () => AnyMongoDmlWireCommand][] = [
+    ['a write', () => insert(circular)],
+    ['a read', () => new AggregateWireCommand('items', [{ $match: circular }])],
+  ];
+
+  it.each(refused)('says that the transaction is closed: %s', async (_name, command) => {
+    const transaction = await observed.driver.beginTransaction();
+    await transaction.commit();
+
+    await expect(run(transaction, command())).rejects.toMatchObject({
+      code: 'RUNTIME.TRANSACTION_CLOSED',
+    });
+  });
+
+  it.each(refused)('says that an earlier statement failed: %s', async (_name, command) => {
+    const transaction = await observed.driver.beginTransaction();
+    const cause = await run(transaction, unknownStage()).catch((error: unknown) => error);
+
+    await expect(run(transaction, command())).rejects.toMatchObject({
+      code: 'DRIVER.TRANSACTION_ROLLED_BACK',
+      cause,
+    });
+    await transaction.rollback();
+  });
+});
+
 describe('a lost connection', () => {
   let failing: ObservedDriver;
 
@@ -364,9 +405,12 @@ describe('a lost connection', () => {
   });
 
   afterEach(async () => {
-    expect(failing.openSessions()).toEqual([]);
-    await failing.close();
-    await observed.client.db('admin').command({ killAllSessions: [] });
+    try {
+      expect(failing.openSessions()).toEqual([]);
+    } finally {
+      await failing.close();
+      await observed.client.db('admin').command({ killAllSessions: [] });
+    }
   });
 
   it('leaves the result of a commit unknown when both attempts lose it', async () => {
@@ -461,8 +505,11 @@ describe('a client from another copy of the mongodb package', () => {
   });
 
   afterEach(async () => {
-    expect(other.openSessions()).toEqual([]);
-    await other.close();
+    try {
+      expect(other.openSessions()).toEqual([]);
+    } finally {
+      await other.close();
+    }
   });
 
   it('keeps the transaction open after a refused argument', async () => {

@@ -50,7 +50,7 @@ async function setUp() {
 const params = { email: 'a' };
 
 describe('the context of a MongoDB transaction', () => {
-  it('says whether it is in a transaction, and whether that has ended', async () => {
+  it('says whether the transaction has ended', async () => {
     const { runtime } = await setUp();
     let context: MongoRuntimeTransactionContext | undefined;
     await runtime.transaction(async (tx) => {
@@ -59,8 +59,6 @@ describe('the context of a MongoDB transaction', () => {
     });
 
     expect(context?.invalidated).toBe(true);
-    expect(context?.inTransaction()).toBe(true);
-    expect(runtime.inTransaction()).toBe(false);
   });
 
   it('runs prepared statements in the transaction', async () => {

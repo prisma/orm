@@ -161,7 +161,7 @@ const user = await db.orm.User.create({
   address: null,
 });
 
-// Update one — plain object replaces top-level fields.
+// Update one — plain object replaces top-level fields. Returns the document after the change, or null when none matches.
 await db.orm.User.where({ id: user.id }).updateFirst({ bio: 'Writer' });
 
 // Update one — field operations ($push, $inc, dot-path $set).
@@ -223,7 +223,7 @@ await db.transaction(async (tx) => {
 });
 ```
 
-**Check that each document was there, and throw if not.** `updateFirst` and `deleteFirst` return `null` when nothing matches, where Prisma 6 threw. Without the check, the example takes stock from one product and gives it to none.
+**Check that each document was there, and throw if not.** `updateFirst` and `deleteFirst` return `null` when nothing matches, where Prisma 6 threw. Without the check, the example takes stock from one product and gives it to none. For an update or delete plan, check `affectedRows` of `tx.execute(plan)` in the same way.
 
 **One document needs no transaction.** One `create`, `updateFirst`, `deleteFirst` or `upsert` is atomic, with its embedded documents. Writes to several documents (`createAll`, `updateAll`, `deleteAll` and their `AndCount` forms) are atomic for each document only.
 
@@ -235,7 +235,7 @@ await db.transaction(async (tx) => {
 2. **A call on `tx` without `await`.** The transaction can commit without it, and the other writes are stored. `createAll`, `updateAll`, `deleteAll` and `all` send nothing until they are awaited, and give no error. Other calls reject with `RUNTIME.TRANSACTION_CLOSED` when they come too late.
 3. **Emails, payments and other calls that cannot be undone in the callback.** A rollback does not undo them, and a second run repeats them. Do them after `db.transaction(...)` has resolved. If one then fails, the transaction stays stored, so record work that must not be lost as a document in the transaction.
 4. **Catching a failed statement and going on.** Any statement that MongoDB refuses ends the transaction. If the callback returns anyway, the call rejects and nothing is stored. Where a duplicate is expected, use `upsert`, or read first.
-5. **`db.transaction(...)` inside a transaction.** That is a second, independent transaction, whose writes stay when the outer one is rolled back. A function that takes part in its caller's transaction takes `tx`:
+5. **`db.transaction(...)` inside a transaction.** That is a second, independent transaction, whose writes stay when the outer one is rolled back. A function that takes part in its caller's transaction takes `tx`. A compile error that `MongoClient` is missing `invalidated` means that `db` was passed to it:
 
    ```typescript
    import type { MongoTransactionContext } from '@prisma/orm-mongo/runtime';
@@ -341,7 +341,7 @@ import { acc } from '@prisma/orm-mongo/query-builder';
 
 const plan = db.mql
   .from('posts')
-  .match((f) => f.authorId.eq(authorId))
+  .match((f) => f.kind.eq('article'))
   .group((f) => ({
     _id: f.kind,
     postCount: acc.count(),
@@ -367,7 +367,7 @@ import { db } from '../prisma/db';
 // Read pipeline — match, project, sort, limit.
 const plan = db.mql
   .from('posts')
-  .match((f) => f.authorId.eq(authorId))
+  .match((f) => f.kind.eq('article'))
   .sort({ createdAt: -1 })
   .limit(10)
   .project('title', 'authorId', 'createdAt')
@@ -390,6 +390,8 @@ const rows = await db.query(withAuthor);
 ```
 
 **Two models in one collection.** `from(...)` refuses a collection that stores several root models, in `db.mql.from(...)` and inside `lookup(...)`, because nothing in its documents tells the models apart. The compiler error names them: `CollectionStoresSeveralModels<"Cat" | "Dog">`. Query each model through `db.orm`, build the command with `db.raw`, or add the `$lookup` as a stage with `.pipe(stage)`. Variants of one base model are not several root models: `from(...)` takes their collection and gives the base model's fields.
+
+**Ids are `ObjectId`s here.** In `db.mql` and `db.raw`, an id given as text, also one a row returned, matches nothing and gives no error. Filter by id through the ORM, which converts it; otherwise use a prepared statement with the codec `mongo/objectId@1` for `db.mql`, or `new ObjectId(id)` from `@prisma/orm-mongo/bson` in `db.raw`.
 
 **Filters — `.match(...)`.** Callback form: `.match((f) => f.status.eq('active'))`. Filters AND-compose across chained `.match(...)` calls. Field accessors support property access (`f.email`), callable dot paths (`f('address.city').eq('NYC')`), and `f.rawPath('path')` for migration/backfill paths outside the current contract.
 
