@@ -20,24 +20,29 @@ This is a one-safe-path case: another order breaks the app or loses values.
 - **Nobody uses the app yet:** the owner says so, or has just created the project with you. The project alone can't show it, because a host's dashboard can hold the deploy command. Then use `references/migrations.md` (`--convert` for a change of type). That overwrites the only copy, so if the database holds real records, first ask the owner about the values that don't convert, and ask as in *Clean up* before you delete any. If the owner hasn't said it, assume people use the app.
 - **The deploy runs `db migrate` without `--to`,** or Composer's `targetRef` is `@contract`: read `references/migrations-live-app-cases.md` § *A deploy without a ref* first. With no `migrations/` folder, set up migrations first (`references/migration-model.md`).
 - **The app is on SQLite or MySQL:** the conversion is written another way (`references/migrations-live-app-cases.md` § *SQLite and MySQL*).
-- **MongoDB:** the order of the deploys and the questions to the owner are the same. The files here are for Postgres (`references/migrations.md` § *Mongo* shows a transform), and nobody has tried this route on MongoDB: rehearse it on a copy first.
+- **MongoDB:** the order of the deploys and the questions to the owner are the same. The files here are for Postgres (for MongoDB, `references/migrations.md` § *Mongo*), and nobody has tried this route there: rehearse it on a copy first.
 - **A field goes without a replacement, gets stricter (required, unique, or a fixed list such as an enum), or a whole model goes:** `references/migrations-live-app-cases.md`.
-- **Only the name changes:** change it in the contract and the code, and keep the stored name with `@@map` or `@map`. No migration. A variant that shares its base model's table has no stored name: rename it, keep its value in `@@base`, and don't add `@@map`, which would move its rows.
+- **Only the name changes:** change it in the contract and the code, and keep the stored name with `@@map` or `@map`. No migration. A variant that shares its base model's table: `references/migrations-live-app-cases.md` § *Rename a variant*.
 - **Safe in one deploy:** a new table, a new optional field, a new field with `@default`, unless it is unique and the default would give every existing row the same value. A required field with only `@onCreate` is not: the running version's client doesn't fill it.
 - **This route:** a new type, a new form, or a new meaning, such as an amount from whole units to cents, or a different stored value for an enum member.
 - **Anything else:** after the migration, does every query the running version sends still succeed and mean the same, and does the schema still accept every value it writes? If not, it takes several deploys.
 
 ## From one deploy to the next
 
-**Before deploy 1, whether or not the owner has asked for the change to go online,** list the values that don't convert and ask the owner what to do with them. If no answer comes, go on: keep the new field optional until they answer, since the old field still holds those values, and list them in your report.
+**Before deploy 1, whether or not the owner has asked for the change to go online, ask two things in one message:**
 
-**Until the owner asks for the change to go online, prepare only deploy 1.** Tell them that a second deploy right after it converts the existing records.
+- What should happen to the values that don't convert? List them if you can see the records.
+- If you have no access to the live database: may you open a temporary connection, only to look, and remove it afterwards (`references/migrations-live-app-cases.md` § *Look at the live database*)? Listing those values and the checks in *Is it done?* need it.
+
+If no answer comes, or a no to the connection, go on: keep the new field optional until the values are settled, since the old field still holds them. Do deploys 1 and 2 when the owner asks for them, say in the report what you couldn't list or check, and don't start the clean-up.
+
+**Until the owner asks for the change to go online, prepare only deploy 1.** Tell them that nothing is online yet, and that a second deploy right after it converts the existing records.
 
 **Once they have asked, do deploy 1 and then deploy 2: two separate deploys, without stopping in between.** Until deploy 2 no record is converted, so don't report the change as done. If many people write to the table all the time, choose a quieter moment for both. Otherwise don't wait for one. **After deploy 2, stop:** tell the owner what is live, and ask before anything is deleted.
 
-**With staging, bring each deploy to production before the next one reaches staging:** deploy 1 to staging, deploy 1 to production, deploy 2 to staging, deploy 2 to production. If staging already has both, `migration ref set production staging` runs both on production at once, while the version from before deploy 1 still writes only the old field.
+**With staging, a yes counts only for the environment the owner named; production needs its own.** With both, bring each deploy to production before the next one reaches staging: deploy 1 to staging, deploy 1 to production, deploy 2 to staging, deploy 2 to production. If staging already has both, `migration ref set production staging` runs both on production at once, while the version from before deploy 1 still writes only the old field. In that case, start production with deploy 1 alone: its version of the code, and `prisma migration ref set production <deploy 1's migration dir>`.
 
-**Before each next deploy to an environment, check two things there.** The new version works: use the app, because a host can report a crashed one as running. And every older version is gone, because a row it writes after the conversion stays wrong:
+**Before each next deploy to an environment, check two things there.** The new version works: use the app, because a host can report a crashed one as running. Without a login, see that a public page answers, read the service's logs (`prisma service logs <service>`), say so in the report, and go on. And every older version is gone, of each service that writes to the table, because a row it writes after the conversion stays wrong:
 
 - **Prisma Compute:** go on only when `prisma service version list <service>` (with `--branch` outside production) shows no version but the live one as `running` or `stopping`. If another stays `running`, ask the owner whether you may stop it (`prisma service version stop <version id>`). In the list's last column, the live version has `true` (`yes` in a terminal). If none has it, stop nothing and ask the owner: the command takes a live version offline without a question.
 - **Another host:** see in its dashboard that the last old instance has stopped, or ask the owner to look. If nobody can, wait until the public address answers only with the new version, and from then on longer than the app's longest request or job.
@@ -120,7 +125,7 @@ From this deploy on, the new field decides, and people can edit it. The app stil
 
 ## Is it done?
 
-Use the running app, read some rows, and count what didn't convert (or give the owner the query to run): `SELECT count(*) FROM "Event" WHERE "duration" IS NOT NULL AND "durationMinutes" IS NULL`. With several new fields, count the rows where any is empty. Each such row was missed, didn't convert, or was cleared since.
+Use the running app, read some rows, and count what didn't convert: `SELECT count(*) FROM "Event" WHERE "duration" IS NOT NULL AND "durationMinutes" IS NULL`. With several new fields, count the rows where any is empty. Each such row was missed, didn't convert, or was cleared since.
 
 **Also read the rows where the new value isn't what the conversion gives,** even if you saw the old version go. If it did write after the conversion, only the old field is right there, and the clean-up would delete it:
 
@@ -129,7 +134,7 @@ SELECT "id", "duration", "durationMinutes" FROM "Event"
 WHERE "durationMinutes" IS DISTINCT FROM substring("duration" from '^\s*(\d+)\s*min\s*$')::int4;
 ```
 
-Some have a reason: somebody entered a value that the old field can't hold exactly. Show the owner those you can't explain, and correct only the ones they confirm, in the app or in a new migration with its own `invariantId`. Its `check` and `run` name each row by its id and by both values you saw, old and new: the migration also runs on the other databases, where the same id is another record, and a row that somebody has corrected since must stay as it is. Don't run the whole conversion again: it would undo people's corrections.
+A row is explained when its old value is what the app writes from the new one: somebody corrected it, as they will after a guess, and the owner needn't see it. Show the owner the others, and correct only the ones they confirm, in the app or in a new migration with its own `invariantId`. Its `check` and `run` name each row by its id and by both values you saw, old and new: the migration also runs on the other databases, where the same id is another record, and a row that somebody has corrected since must stay as it is. Don't run the whole conversion again: it would undo people's corrections.
 
 Then tell the owner that it is done, which records need a value from them, and which were guessed.
 
@@ -138,7 +143,7 @@ Then tell the owner that it is done, which records need a value from them, and w
 The old field does no harm while it waits. Before it leaves the contract, settle this for every environment's database, in order:
 
 1. **Does its policy allow the drop?** `prisma migration status --db <url>` or `prisma migration ref policy show <ref>` shows it. A database with `data-loss-forbidden` refuses the drop, and every later migration with it. Don't suggest changing the policy: whoever set it chose to keep the data.
-2. **What would be lost?** Run the count and the query of *Is it done?* again, and look at the rows.
+2. **What would be lost?** Without access to the database, ask for it again, or stop here. Run the count and the query of *Is it done?* again, and look at the rows.
 3. **Does the owner agree?** Tell them, in their words, which old values will be deleted for good and what holds them now, show them the guessed records and any row you can't explain, and wait for a yes. Ask even when the count is zero: it doesn't show a value that lost a part.
 
 If the policy forbids it or the owner says no, stop here: keep the old field in the contract as optional, stop writing it in the next deploy, and tell the owner that the column stays.
@@ -149,7 +154,7 @@ If the policy forbids it or the owner says no, stop here: keep the old field in 
 
 ## Rolling back
 
-Go back one version only, because each migration is safe only for the version just before it, and after deploy 4 not to a version that has the old field. Put back the app's code and contract, but keep `migrations/` as it is, refs included: the database doesn't go back, and with the old ref `db migrate` refuses (`MIGRATION.PATH_UNREACHABLE`). Don't follow its advice to plan a reverse migration, which would drop data. If deploy 1's version comes back, do *Is it done?* again: it can store an old value that doesn't convert.
+Go back one version only, and don't put back `migrations/`. First read `references/migrations-live-app-cases.md` § *Go back a version*.
 
 ## Checklist
 

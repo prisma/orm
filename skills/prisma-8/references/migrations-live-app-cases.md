@@ -4,6 +4,8 @@
 
 `references/migrations-live-app.md` has the route these cases change: four deploys, the conversion, and what to ask before a drop. Read it first.
 
+- *Look at the live database*
+- *Go back a version*
 - *People can already edit the new field*
 - *Remove a field*
 - *A stricter field: required, unique, or a fixed list (enum)*
@@ -11,6 +13,21 @@
 - *SQLite and MySQL*
 - *A deploy without a ref*
 - *Use the old field's name again*
+- *Rename a variant*
+
+## Look at the live database
+
+Only after the owner's yes. Tell them that such a connection could also change records, and that you will only read. On Prisma Postgres:
+
+1. `prisma postgres connection create <database> --name temporary-check --json` makes one (`prisma postgres list` shows the databases). It prints the connection string once, and it is a secret: send the output to a file that git ignores, and keep it out of the chat and the report.
+2. The connection can write, and there is no option for one that only reads. So put every query between `BEGIN TRANSACTION READ ONLY;` and `ROLLBACK;`: Postgres then refuses a change made by mistake.
+3. After the checks in *Is it done?*, `prisma postgres connection delete <connection id> --confirm <connection id>`, with the `connection.id` from that output. Delete the file, and tell the owner that the connection is gone. The clean-up, if it comes, needs a new yes. `prisma postgres connection list <database>` shows what is left.
+
+With another provider, use what it offers for a temporary login, limited to reading if it can be.
+
+## Go back a version
+
+Go back one version only, because each migration is safe only for the version just before it, and after deploy 4 not to a version that has the old field. Put back the app's code and contract, but keep `migrations/` as it is, refs included: the database doesn't go back, and with the old ref `db migrate` refuses (`MIGRATION.PATH_UNREACHABLE`). Don't follow its advice to plan a reverse migration, which would drop data. If deploy 1's version comes back, do *Is it done?* in `references/migrations-live-app.md` again: it can store an old value that doesn't convert.
 
 ## People can already edit the new field
 
@@ -104,6 +121,10 @@ A deploy that runs `db migrate` without `--to`, or a Composer database whose `ta
 ## Use the old field's name again
 
 As after a change of type: rename the new field with `@map`, but only after deploy 4.
+
+## Rename a variant
+
+A variant that shares its base model's table has no stored name: rename it, keep its value in `@@base`, and don't add `@@map`, which would move its rows.
 
 ## What Prisma 8 doesn't do yet
 
