@@ -174,7 +174,7 @@ export interface MongoRuntime extends MongoQueryExecutor {
   /**
    * Refuses new work, waits for the transactions that are open to end, then closes the driver.
    *
-   * It does not wait for a statement outside a transaction: one that is still pending fails with the driver's error. A transaction's callback that awaits `close()` never ends.
+   * It does not wait for a statement outside a transaction: one that is still pending fails with the driver's error. A transaction's callback, or a middleware hook of the transaction, that awaits `close()` never ends.
    */
   close(): Promise<void>;
 }

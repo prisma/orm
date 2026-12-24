@@ -148,7 +148,7 @@ Reads in a transaction use the primary, whatever the connection string says, bec
 - Each statement in a transaction is converted to BSON twice.
 - Middleware sees MongoDB transactions as `transaction` activities, and a statement in one is finalized when the transaction ends.
 - Every implementation of `MongoDriver` has `beginTransaction()`.
-- `close()` on the runtime waits for open transactions. A callback that awaits `close()` never ends.
+- `close()` on the runtime waits for open transactions. A transaction's callback, or a middleware hook of the transaction, that awaits `close()` never ends.
 
 ## Alternatives considered
 
