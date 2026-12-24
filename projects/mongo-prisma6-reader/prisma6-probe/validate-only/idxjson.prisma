@@ -1,0 +1,21 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "mongodb"
+  url = env("DATABASE_URL")
+}
+
+type T {
+  s String
+  u U
+}
+type U {
+  k Int
+}
+model A {
+  id String @id @map("_id")
+  t T
+  @@index([t.u.k])
+  @@fulltext([t.s])
+}
