@@ -3411,7 +3411,6 @@
 ./value: interface MongoCollation, readonly optional property normalization?: boolean
 ./value: interface MongoCollation, readonly optional property numericOrdering?: boolean
 ./value: interface MongoCollation, readonly optional property strength?: number
-./value: interface MongoCollation, readonly optional property version?: string
 ./value: interface MongoCollation, readonly required property locale: string
 ./value: interface MongoDocument
 ./value: interface MongoDocument, readonly index signature [key: string]: MongoValue

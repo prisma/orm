@@ -61,8 +61,6 @@
 (not exported) interface FillFieldOptions, readonly required property value: JsonValue
 (not exported) interface FillStoredKeyOptions extends StoredKeyOptions
 (not exported) interface FillStoredKeyOptions, readonly required property value: JsonValue
-(not exported) interface MongoDatabaseControlDriver extends MongoControlDriverInstance
-(not exported) interface MongoDatabaseControlDriver, readonly required property db: Db
 (not exported) interface MongoPlanOptions
 (not exported) interface MongoPlanOptions, readonly required property contract: unknown
 (not exported) interface MongoPlanOptions, readonly required property frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'mongo', 'mongo'>>
@@ -127,7 +125,9 @@
 ./adapter/control: function createMongoAdapter(codecs?: MongoCodecRegistry): MongoAdapter
 ./adapter/control: function extractDb(driver: ControlDriverInstance<'mongo', 'mongo'>): Db
 ./adapter/control: function introspectSchema(db: Db): Promise<MongoSchemaIR>
-./adapter/control: function isMongoControlDriver(driver: ControlDriverInstance<'mongo', string>): driver is MongoDatabaseControlDriver
+./adapter/control: function isMongoControlDriver(driver: ControlDriverInstance<'mongo', string>): driver is MongoControlDriverWithDb
+./adapter/control: interface MongoControlDriverWithDb extends MongoControlDriverInstance
+./adapter/control: interface MongoControlDriverWithDb, readonly required property db: Db
 ./adapter/runtime: export default = const mongoRuntimeAdapterDescriptor: MongoRuntimeAdapterDescriptor<'mongo', MongoRuntimeAdapterInstance<'mongo'>>
 ./adapter: const mongoVectorNearOperation: OperationDescriptor
 ./adapter: const mongoVectorOperationDescriptors: OperationDescriptors
