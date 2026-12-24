@@ -238,7 +238,7 @@ describe('a model whose fields are stored under other names', () => {
     expect([
       (commandOf(plans, 0) as { update: unknown }).update,
       Object.keys(
-        (commandOf(plans, 1) as { update: Record<string, object> }).update['$setOnInsert'] ?? {},
+        (commandOf(plans, 1) as { update: { fields: object }[] }).update[0]?.fields ?? {},
       ),
       updated,
       upserted,
@@ -252,7 +252,7 @@ describe('a model whose fields are stored under other names', () => {
           }),
         },
       },
-      ['display_name', 'created_at'],
+      ['display_name', 'created_at', 'email', '_prisma_upsert_inserting'],
       userRow,
       userRow,
     ]);

@@ -361,7 +361,7 @@ export function refuseUnsupportedNames(
   definition: ContractDefinition,
   refusals: BuildRefusal[],
 ): void {
-  const unsupported = (name: string) => unsupportedStoredNameReason(name) !== undefined;
+  const unsupported = (name: string) => name === '__proto__';
   for (const model of definition.models) {
     if (unsupported(model.modelName)) {
       refusals.push({

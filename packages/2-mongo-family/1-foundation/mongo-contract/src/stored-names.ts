@@ -6,12 +6,18 @@ import { modelAndBasesOf } from './mongo-models';
 /** The name MongoDB stores a document's id under. */
 export const DOCUMENT_ID = '_id';
 
+/** A field the ORM's `upsert` adds to a filter that names `_id`. MongoDB copies it only into a document it inserts, which is how the update tells an insert from a match; the update removes it, so it is never stored. */
+export const UPSERT_INSERTING_FIELD = '_prisma_upsert_inserting';
+
 type StoredNamesModel = Pick<ContractModel<MongoModelStorage>, 'fields' | 'storage'>;
 
 /** Why a field or embed relation cannot be stored as `storedName`, if it cannot; the subject is the field or relation. */
 export function unsupportedStoredNameReason(storedName: string): string | undefined {
-  return storedName === '__proto__'
-    ? 'is stored as "__proto__", which JavaScript reads as the prototype of an object rather than as a key'
+  if (storedName === '__proto__') {
+    return 'is stored as "__proto__", which JavaScript reads as the prototype of an object rather than as a key';
+  }
+  return storedName === UPSERT_INSERTING_FIELD
+    ? `is stored as "${UPSERT_INSERTING_FIELD}", a name Prisma reserves: upsert uses it to tell an insert from an update`
     : undefined;
 }
 

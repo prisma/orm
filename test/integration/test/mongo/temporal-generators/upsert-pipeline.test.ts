@@ -31,7 +31,7 @@ describe('Mongo upsert that keeps a create value for a field with an update defa
     await replSet?.stop();
   }, timeouts.spinUpMongoMemoryServer);
 
-  it('applies every update operator the way a plain upsert does, in one command', async () => {
+  it('inserts the create values, then applies the update operators, in one command', async () => {
     const db = mongo({
       contract: contractFromJson<Contract>(contractJson),
       mongoClient: client,
@@ -53,13 +53,15 @@ describe('Mongo upsert that keeps a create value for a field with an update defa
       });
 
     const inserted = await upsert();
-    expect(inserted).toMatchObject({ key: 'k', tags: ['c'], factor: 0, hits: 5, updatedAt: y2k });
-    expect(inserted.scores).toBeUndefined();
+    expect(inserted).toMatchObject({
+      key: 'k',
+      tags: ['a', 'b'],
+      scores: [1, 2, 3],
+      factor: 2,
+      hits: 5,
+      updatedAt: y2k,
+    });
 
-    await client
-      .db('upsert_pipeline')
-      .collection('counters')
-      .updateOne({ key: 'k' }, { $set: { tags: ['a', 'b'], scores: [1, 2, 3], factor: 2 } });
     client.on('commandStarted', listen);
     const updated = await upsert();
     client.off('commandStarted', listen);

@@ -142,6 +142,7 @@ export {
   ownStoredNameOf,
   ownStoredNamesOf,
   storedNamesOf,
+  UPSERT_INSERTING_FIELD,
   unsupportedStoredNameReason,
   valueObjectStoredNamesOf,
 } from '../stored-names';

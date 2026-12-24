@@ -763,6 +763,24 @@ describe('validateMongoStorage()', () => {
       );
     });
 
+    it('rejects a field stored under the name upsert reserves', () => {
+      const contract = makeMinimalContract({
+        models: {
+          Item: {
+            fields: { id: objectId, label: text },
+            storage: {
+              collection: 'items',
+              fields: { id: { field: '_id' }, label: { field: '_prisma_upsert_inserting' } },
+            },
+            relations: {},
+          },
+        },
+      });
+      expect(() => validateMongoStorage(contract)).toThrow(
+        'Model "unbound:Item" field "label" is stored as "_prisma_upsert_inserting", a name Prisma reserves: upsert uses it to tell an insert from an update',
+      );
+    });
+
     it('treats a field stored as _id as the document id of the back side of a 1:1', () => {
       const contract = makeMinimalContract({
         roots: { users: crossRef('User') },

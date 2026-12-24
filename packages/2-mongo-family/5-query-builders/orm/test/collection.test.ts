@@ -1301,21 +1301,6 @@ describe('MongoCollection write methods', () => {
   });
 
   describe('upsert() with callback', () => {
-    it('uses field operations for update part', async () => {
-      const executor = createMockExecutor([{ _id: 'new-id' }]);
-      const col = createMongoCollection(collectionContext(contract, executor), 'User');
-      await col.where(MongoFieldFilter.eq('email', 'a@b.c')).upsert({
-        create: defaultUserData,
-        update: (u: FieldAccessor<Contract, 'User'>) => [u.loginCount.inc(1)],
-      });
-      const command = executor.lastCommand!;
-      if (command.kind === 'findOneAndUpdate') {
-        const update = command.update as Record<string, Record<string, MongoParamRef>>;
-        expect(update['$inc']!['loginCount']).toBeInstanceOf(MongoParamRef);
-        expect(update['$setOnInsert']).toBeDefined();
-      }
-    });
-
     it('throws when callback produces dot-path operations', async () => {
       const executor = createMockExecutor();
       const col = createMongoCollection(collectionContext(contract, executor), 'User');
@@ -1324,7 +1309,9 @@ describe('MongoCollection write methods', () => {
           create: { ...defaultUserData, homeAddress: { city: 'SF', country: 'US' } },
           update: (u) => [u('homeAddress.city').set('LA')],
         }),
-      ).rejects.toThrow('dot-path');
+      ).rejects.toThrow(
+        'upsert() does not support dot-path field operations yet (found "homeAddress.city"). Set the whole field "homeAddress" instead, or use updateFirst for this change.',
+      );
     });
   });
 

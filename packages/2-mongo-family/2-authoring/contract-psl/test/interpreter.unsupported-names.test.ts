@@ -37,6 +37,20 @@ function placedDiagnosticsOf(schema: string) {
 const reason =
   'which JavaScript reads as the prototype of an object rather than as a key. Choose another name.';
 
+it('refuses a field stored under the name upsert reserves', () => {
+  expect(
+    diagnosticsOf(
+      'model Item {\n  id ObjectId @id @map("_id")\n  flag String @map("_prisma_upsert_inserting")\n}',
+    ),
+  ).toEqual([
+    {
+      code: 'PSL_STORED_NAME_UNSUPPORTED',
+      message:
+        'Field "Item.flag" is stored as "_prisma_upsert_inserting", a name Prisma reserves: upsert uses it to tell an insert from an update. Give the field another stored name with @map.',
+    },
+  ]);
+});
+
 describe('a Mongo schema naming something __proto__', () => {
   it('refuses a collection named __proto__', () => {
     expect(

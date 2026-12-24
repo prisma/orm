@@ -1,0 +1,22 @@
+---
+changes:
+  - id: mongo-upsert-is-a-pipeline
+    summary: |
+      Middleware for MongoDB sees another command for the ORM's `upsert`: an update pipeline in place of `$set` and `$setOnInsert`, sent a second time after a duplicate-key error.
+    detection:
+      glob: "**/*.{ts,tsx,mts,cts,js,mjs,cjs}"
+      matches:
+        - 'findOneAndUpdate'
+        - '\$setOnInsert'
+        - 'activityEnded'
+        - 'beforeEncode'
+---
+
+## `mongo-upsert-is-a-pipeline`
+
+This applies to middleware that runs on MongoDB. The code still compiles. The ORM's `upsert` still sends one `findOneAndUpdate` command with `upsert: true`, but most of them now have another form:
+
+- **`command.update` is an array.** It was a document such as `{ $set, $setOnInsert }`; now it is a pipeline with one `$addFields` stage, in which each field is a `$cond` of the value for an insert and the value for an update. Only an `upsert` whose `update` changes nothing still sends `{ $setOnInsert }`. Code that reads `command.update.$set` in `intercept` or `onRow` finds nothing there. Check `Array.isArray(command.update)` first. To change values, use `params.entries()` and `params.replaceValue(...)` in `beforeEncode`, which work for both forms.
+- **`params.entries()` can hold two entries for one field**, one from `create` and one from `update`. Middleware that replaces a value by its field name has to replace both.
+- **A filter that names `_id` has an extra condition**, `_prisma_upsert_inserting: null`. It is part of how `upsert` tells an insert from an update, and is never stored or returned. Leave it in place, and leave it out of what you show to users.
+- **One `upsert` can be two statements.** After a duplicate-key error (code 11000) the ORM sends the same command once more. Middleware sees a statement that failed, and then a second one. Do not report the first as a failed operation of the application, or count the two as two upserts.

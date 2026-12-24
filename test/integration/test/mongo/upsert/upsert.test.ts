@@ -1,0 +1,315 @@
+import { timeouts } from '@repo/test-utils';
+import { Decimal128, type Document, Double, EJSON, Int32, Long, ObjectId } from 'bson';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createCollections, ormOver, startServer, type UpsertServer } from './setup';
+
+type Orm = ReturnType<typeof ormOver>['orm'];
+type DocUpdate = Parameters<Orm['docs']['updateFirst']>[0];
+type DocCreate = Parameters<Orm['docs']['create']>[0];
+
+const MAX = 9223372036854775807n;
+const MIN = -9223372036854775808n;
+
+const long = (value: bigint) => Long.fromBigInt(value);
+
+const create = {
+  int32: 1,
+  int64: 2n,
+  double: 3.5,
+  decimal: '4.50',
+  tags: ['created'],
+  items: [{ label: 'created', marks: [] }],
+} satisfies Omit<DocCreate, 'id' | 'key'>;
+
+const inserted = {
+  int32: new Int32(1),
+  int64: long(2n),
+  double: new Double(3.5),
+  decimal: Decimal128.fromString('4.50'),
+  tags: ['created'],
+  items: [{ label: 'created', marks: [] }],
+};
+
+const stored = {
+  int32: new Int32(10),
+  int64: long(9007199254740993n),
+  double: new Double(1.5),
+  decimal: Decimal128.fromString('1.10'),
+  tags: ['a', 'b', 'a'],
+  items: [
+    { label: 'x', size: new Int32(1), marks: ['m', 'n'] },
+    { label: 'x', marks: [] },
+    { size: new Int32(1), marks: ['m'] },
+    { marks: ['n', 'm'] },
+  ],
+  place: { city: 'Paris', zip: '75001' },
+  note: 'note',
+};
+
+const { note: _note, place: _place, ...withoutOptional } = stored;
+
+const operations: Record<string, DocUpdate> = {
+  'plain values': { int32: 7, note: 'updated', place: { city: 'Rome' }, items: [] },
+  'a string that looks like a field path': { note: '$key', tags: ['$$ROOT', '$tags'] },
+  'null values': { note: null, place: null },
+  set: (u) => [u.int64.set(5n), u.place.set({ city: 'Oslo' })],
+  unset: (u) => [u.note.unset(), u.place.unset()],
+  'inc int32': (u) => [u.int32.inc(5)],
+  'inc int32 past the 32-bit range': (u) => [u.int32.inc(2147483647)],
+  'inc int64': (u) => [u.int64.inc(2n)],
+  'inc int64 to the maximum': (u) => [u.int64.inc(MAX - 9007199254740993n)],
+  'inc int64 past the maximum': (u) => [u.int64.inc(MAX)],
+  'inc int64 by the minimum': (u) => [u.int64.inc(MIN)],
+  'inc double': (u) => [u.double.inc(0.25)],
+  'inc decimal': (u) => [u.decimal.inc('2.20')],
+  'mul int32': (u) => [u.int32.mul(3)],
+  'mul int64': (u) => [u.int64.mul(3n)],
+  'mul int64 past the range': (u) => [u.int64.mul(9007199254740993n)],
+  'mul int64 past the minimum': (u) => [u.int64.mul(-9007199254740993n)],
+  'mul double': (u) => [u.double.mul(-2)],
+  'mul decimal': (u) => [u.decimal.mul('2.20')],
+  'push a value': (u) => [u.tags.push('c')],
+  'push a document': (u) => [u.items.push({ label: 'pushed', marks: ['$key'] })],
+  'addToSet a new value': (u) => [u.tags.addToSet('c')],
+  'addToSet a value that is there': (u) => [u.tags.addToSet('b')],
+  'addToSet a document that is there': (u) => [u.items.addToSet({ label: 'x', marks: [] })],
+  'addToSet a new document': (u) => [u.items.addToSet({ label: 'new', marks: [] })],
+  'pop the last': (u) => [u.tags.pop(1)],
+  'pop the first': (u) => [u.tags.pop(-1)],
+  'pull a value': (u) => [u.tags.pull('a')],
+  'pull a value that is not there': (u) => [u.tags.pull('z')],
+  'pull by a member': (u) => [u.items.pull({ label: 'x' })],
+  'pull by two members': (u) => [u.items.pull({ label: 'x', size: 1 })],
+  'pull by a null member': (u) => [u.items.pull({ label: null })],
+  'pull by a list member': (u) => [u.items.pull({ marks: ['m', 'n'] })],
+  'pull by an empty list member': (u) => [u.items.pull({ marks: [] })],
+  'pull by an empty match': (u) => [u.items.pull({})],
+  'several fields': (u) => [u.int32.inc(1), u.tags.push('c'), u.note.set('n'), u.items.pop(1)],
+};
+
+const storedDocuments: Record<string, Document> = {
+  'every field': stored,
+  'no optional field': withoutOptional,
+  'one item in each list': { ...stored, tags: ['a'], items: [{ label: null, marks: [] }] },
+  'empty lists': { ...stored, tags: [], items: [] },
+};
+
+const text = (value: unknown) => EJSON.stringify(value, { relaxed: false });
+
+describe('Mongo upsert', { timeout: timeouts.spinUpMongoMemoryServer }, () => {
+  let server: UpsertServer;
+
+  beforeAll(async () => {
+    server = await startServer();
+    await Promise.all([
+      createCollections(server.client, 'plain', { validators: false }),
+      createCollections(server.client, 'validated', { validators: true }),
+    ]);
+  }, timeouts.spinUpMongoMemoryServer);
+
+  afterAll(() => server?.stop(), timeouts.spinUpMongoMemoryServer);
+
+  function setup(dbName: string) {
+    const docs = server.client
+      .db(dbName)
+      .collection<Document & { _id: string }>('docs', { promoteValues: false });
+    const orm = ormOver(server.client, dbName).orm;
+    const read = async (id: string) => {
+      const document = await docs.findOne({ _id: id });
+      if (document === null) return null;
+      const { _id, key, ...rest } = document;
+      return text(rest);
+    };
+    return { docs, orm, read };
+  }
+
+  const uniqueId = () => new ObjectId().toHexString();
+
+  /** What `write` leaves of `document`, with its BSON types, and whether it failed. */
+  async function resultOf(
+    dbName: string,
+    document: Document,
+    write: (orm: Orm, id: string) => Promise<unknown>,
+  ) {
+    const { docs, orm, read } = setup(dbName);
+    const id = uniqueId();
+    await docs.insertOne({ _id: id, key: id, ...document });
+    const failed = await write(orm, id).then(
+      () => false,
+      () => true,
+    );
+    return { failed, stored: await read(id) };
+  }
+
+  describe.each(['plain', 'validated'])('in a %s collection', (dbName) => {
+    describe.each(Object.entries(storedDocuments))('storing %s', (_, document) => {
+      it.each(Object.entries(operations))('%s matches updateFirst', async (_name, update) => {
+        const expected = await resultOf(dbName, document, (orm, id) =>
+          orm.docs.where({ id }).updateFirst(update),
+        );
+        const byId = await resultOf(dbName, document, (orm, id) =>
+          orm.docs.where({ id }).upsert({ create: { ...create, id, key: id }, update }),
+        );
+        const byKey = await resultOf(dbName, document, (orm, id) =>
+          orm.docs.where({ key: id }).upsert({ create: { ...create, id, key: id }, update }),
+        );
+        expect({ byId, byKey }).toEqual({ byId: expected, byKey: expected });
+      });
+    });
+
+    it.each(Object.entries(operations))('%s inserts what create says', async (_name, update) => {
+      const { orm, read } = setup(dbName);
+      const [byId, byKey] = [uniqueId(), uniqueId()];
+      await orm.docs
+        .where({ id: byId })
+        .upsert({ create: { ...create, id: byId, key: byId }, update });
+      await orm.docs
+        .where({ key: byKey })
+        .upsert({ create: { ...create, id: byKey, key: byKey }, update });
+      expect([JSON.parse((await read(byId)) ?? ''), JSON.parse((await read(byKey)) ?? '')]).toEqual([
+        JSON.parse(text(inserted)),
+        JSON.parse(text(inserted)),
+      ]);
+    });
+
+    it('returns the inserted and the updated document as a read returns them', async () => {
+      const { orm } = setup(dbName);
+      const id = uniqueId();
+      const upsert = () =>
+        orm.docs
+          .where({ id })
+          .upsert({ create: { ...create, id, key: id }, update: (u) => [u.int32.inc(5)] });
+      const first = await upsert();
+      expect(first).toEqual(await orm.docs.where({ id }).first());
+      const second = await upsert();
+      expect(second).toEqual({ ...first, int32: 6 });
+      expect(second).toEqual(await orm.docs.where({ id }).first());
+    });
+
+    it('stores create once and changes nothing afterwards when update is empty', async () => {
+      const { orm, read } = setup(dbName);
+      const id = uniqueId();
+      const upsert = (int32: number) =>
+        orm.docs.where({ id }).upsert({ create: { ...create, int32, id, key: id }, update: {} });
+      await upsert(1);
+      await upsert(2);
+      expect(await read(id)).toContain('"int32":{"$numberInt":"1"}');
+    });
+
+    it('lets MongoDB generate _id when create holds none', async () => {
+      const tasks = server.client.db(dbName).collection('tasks');
+      const code = uniqueId();
+      await setup(dbName)
+        .orm.tasks.variant('bug')
+        .where({ code })
+        .upsert({ create: { code, count: 0, severity: 'low' } as never, update: { count: 9 } });
+      expect(await tasks.findOne({ code })).toEqual({
+        _id: expect.any(Object),
+        kind: 'bug',
+        code,
+        count: 0,
+        severity: 'low',
+      });
+    });
+  });
+
+  it('adds the equality values of the filter, and create wins over them', async () => {
+    const { orm, read } = setup('plain');
+    const id = uniqueId();
+    await orm.docs
+      .where({ id })
+      .where({ note: 'from where', int32: 99 })
+      .upsert({ create: { ...create, id, key: id }, update: { double: 0 } });
+    expect(JSON.parse((await read(id)) ?? '')).toEqual(
+      JSON.parse(text({ ...inserted, note: 'from where' })),
+    );
+  });
+
+  it('replaces the document a dot path of the filter starts with the one create gives', async () => {
+    const { docs, orm } = setup('plain');
+    const id = uniqueId();
+    const place = { city: 'Lima', zip: '1' };
+    const upsert = (given: { place?: typeof place }, key: string) =>
+      orm.docs
+        .where({ key })
+        .where({ note: key })
+        .upsert({ create: { ...create, ...given, id: key, key }, update: { place: null } });
+    await upsert({ place }, id);
+    expect(await docs.findOne({ _id: id })).toMatchObject({ place });
+  });
+
+  it.each([['id'], ['key']] as const)(
+    'updates a stored document that holds only the fields of a filter on %s',
+    async (field) => {
+      const { docs, orm } = setup('plain');
+      const id = uniqueId();
+      await docs.insertOne({ _id: id, ...(field === 'key' ? { key: id } : {}) });
+      await orm.docs
+        .where({ [field]: id })
+        .upsert({ create: { ...create, id, key: id }, update: { int32: 7 } });
+      expect(await docs.findOne({ _id: id }, { promoteValues: true })).toEqual({
+        _id: id,
+        ...(field === 'key' ? { key: id } : {}),
+        int32: 7,
+      });
+    },
+  );
+
+  it('reads a stored null as absent for inc, mul, push and addToSet, and leaves it for pull and pop', async () => {
+    const nulls = { int32: null, int64: null, double: null, decimal: null, tags: null, items: null };
+    const update: DocUpdate = (u) => [
+      u.int32.inc(5),
+      u.int64.mul(3n),
+      u.tags.push('a'),
+      u.items.addToSet({ label: 'x', marks: [] }),
+    ];
+    const removing: DocUpdate = (u) => [u.tags.pull('a'), u.items.pop(1)];
+    const upsertWith = (change: DocUpdate) =>
+      resultOf('plain', nulls, (orm, id) =>
+        orm.docs.where({ id }).upsert({ create: { ...create, id, key: id }, update: change }),
+      );
+    expect(await upsertWith(update)).toEqual({
+      failed: false,
+      stored: text({
+        ...nulls,
+        int32: new Int32(5),
+        int64: long(0n),
+        tags: ['a'],
+        items: [{ label: 'x', marks: [] }],
+      }),
+    });
+    expect(await upsertWith(removing)).toEqual({ failed: false, stored: text(nulls) });
+  });
+
+  it.each<[string, Document, DocUpdate]>([
+    ['maximum', { int64: long(MAX) }, (u) => [u.int64.inc(1n)]],
+    ['minimum', { int64: long(MIN) }, (u) => [u.int64.inc(-1n)]],
+    ['maximum, multiplied', { int64: long(MAX) }, (u) => [u.int64.mul(2n)]],
+    ['minimum, multiplied', { int64: long(MIN) }, (u) => [u.int64.mul(-1n)]],
+    ['a date', { int64: new Date(5) }, (u) => [u.int64.inc(1n)]],
+    ['a text', { int64: '5', tags: 'a' }, (u) => [u.int64.inc(1n)]],
+    ['a text for a list', { tags: 'a' }, (u) => [u.tags.pull('a')]],
+    ['a text to pop from', { tags: 'a' }, (u) => [u.tags.pop(1)]],
+  ])('fails and changes nothing, as updateFirst does, on %s', async (_, document, update) => {
+    const unchanged = { failed: true, stored: text(document) };
+    expect(
+      await resultOf('plain', document, (orm, id) => orm.docs.where({ id }).updateFirst(update)),
+    ).toEqual(unchanged);
+    expect(
+      await resultOf('plain', document, (orm, id) =>
+        orm.docs.where({ id }).upsert({ create: { ...create, id, key: id }, update }),
+      ),
+    ).toEqual(unchanged);
+  });
+
+  it('says what went out of range', async () => {
+    const { docs, orm } = setup('plain');
+    const id = uniqueId();
+    await docs.insertOne({ _id: id, key: id, int64: long(MAX) });
+    await expect(
+      orm.docs
+        .where({ id })
+        .upsert({ create: { ...create, id, key: id }, update: (u) => [u.int64.inc(1n)] }),
+    ).rejects.toThrow('the result of $inc on "int64" is out of range');
+  });
+});

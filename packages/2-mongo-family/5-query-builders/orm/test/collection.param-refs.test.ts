@@ -102,26 +102,22 @@ describe('parameters the Mongo ORM builds', () => {
     ]);
   });
 
-  it('name the fields of an upsert, in both $set and $setOnInsert', async () => {
+  it('name the fields of an upsert, once for create and once for update', async () => {
     const { executor, plans } = recordingExecutor();
     await createMongoCollection(collectionContext(contract, executor), 'User')
       .where({ email: 'a@b.c' })
-      .upsert({ create: user, update: { name: 'Bob' } });
+      .upsert({ create: user, update: (u) => [u.name.set('Bob'), u.tags.addToSet('y')] });
 
-    const command = plans[0]?.command;
-    const update = command?.kind === 'findOneAndUpdate' ? command.update : undefined;
-    const namesIn = (operator: string) =>
-      paramRefs(Reflect.get(update ?? {}, operator)).map(({ name, collection }) => ({
-        name,
-        collection,
-      }));
-    expect(namesIn('$set')).toEqual([{ name: 'name', collection: 'users' }]);
-    expect(namesIn('$setOnInsert')).toEqual([
-      { name: 'email', collection: 'users' },
-      { name: 'loginCount', collection: 'users' },
-      { name: 'tags.0', collection: 'users' },
-      { name: 'homeAddress.city', collection: 'users' },
-      { name: 'homeAddress.country', collection: 'users' },
+    expect(labels(plans)).toEqual([
+      { name: 'email', collection: 'users', codecId: string },
+      { name: 'name', collection: 'users', codecId: string },
+      { name: 'name', collection: 'users', codecId: string },
+      { name: 'email', collection: 'users', codecId: string },
+      { name: 'loginCount', collection: 'users', codecId: 'mongo/int32@1' },
+      { name: 'tags.0', collection: 'users', codecId: string },
+      { name: 'tags', collection: 'users', codecId: string },
+      { name: 'homeAddress.city', collection: 'users', codecId: string },
+      { name: 'homeAddress.country', collection: 'users', codecId: string },
     ]);
   });
 
