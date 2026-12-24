@@ -71,6 +71,7 @@ import {
   dbUpdateRerun,
   rerunFlags,
 } from '../../utils/printed-command';
+import { unrecordedSnapshotWarning } from '../../utils/unrecorded-snapshot-warning';
 import { defineOrmCommand } from '../define-command';
 import {
   advanceRefFlag,
@@ -98,7 +99,6 @@ import {
   refAdvancementRefusal,
 } from './ref-advancement';
 import { createRunRecord } from './run-record';
-import { unrecordedSnapshotWarning } from './unrecorded-snapshots';
 
 function updatePresentations(inputs: {
   readonly document: MigrationCommandResult;

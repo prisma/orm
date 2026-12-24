@@ -51,6 +51,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import type { FutureCase } from '@internal/utils/types';
+import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { join } from 'pathe';
 import { appliedSummary } from '../../utils/applied-summary';
 import { withEditsAsWritten } from '../../utils/calls-as-written';
@@ -78,6 +79,8 @@ import {
 } from '../../utils/printed-command';
 import type { FailedMigrationOnDisk } from '../../utils/runner-failure-advice';
 import { errorSignatureOutsideGraph, readLedgerQuietly } from '../../utils/signature-not-in-graph';
+import { skippedDataMigrationDiagnostics } from '../../utils/skipped-data-migration';
+import { unrecordedSnapshotWarning } from '../../utils/unrecorded-snapshot-warning';
 import { subjectText } from '../statements/plan-questions';
 import type {
   ContractStoringOption,
@@ -122,6 +125,7 @@ import {
   runMigration,
   runnerFailureFacts,
 } from './run-migration';
+import { skippedDataMigrations } from './skipped-data-migrations';
 import { migrationWithUnfilledPlaceholders } from './unfilled-placeholders';
 
 /**
@@ -161,7 +165,7 @@ export interface ExecuteMigrateOptions<TFamilyId extends string, TTargetId exten
   readonly permitPolicyChange?: boolean;
   /** This command brought the Prisma contract space up to date before it planned, so a failed apply says so. */
   readonly prismaContractSpaceApplied?: boolean;
-  /** The command line the advice of a failure repeats. */
+  /** The command line the advice of a failure, and of the result's `diagnostics`, repeats. */
   readonly invocation: CliInvocation;
   readonly onProgress?: OnControlProgress;
 }
@@ -366,10 +370,34 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
   const { perSpacePlans, canonicalOrder, applyOrder, hasPendingWork } = schedule;
   const plansKeptFromRunner = new Map([...plansAtHead, ...schedule.keptFromRunner]);
 
+  const unrecordedSnapshots: Diagnostic[] = [];
+  const warnOfUnrecordedSnapshot = unrecordedSnapshotWarning(
+    (diagnostic) => unrecordedSnapshots.push(diagnostic),
+    'db migrate',
+    options.invocation.cwd,
+  );
+  const withDiagnostics = (success: MigrateSuccess): MigrateSuccess => {
+    const appSignature = signatureRows.get(aggregate.app.spaceId);
+    const diagnostics = [
+      ...unrecordedSnapshots,
+      ...skippedDataMigrationDiagnostics(
+        skippedDataMigrations(aggregate.app, {
+          databaseHash: appSignature?.storageHash,
+          targetHash: appTargetHash,
+          refName: ref?.name,
+          recorded: appSignature?.invariants ?? [],
+          migrations: success.applied.filter(({ spaceId }) => spaceId === aggregate.app.spaceId),
+        }),
+        { refName: ref?.name, invocation: options.invocation, deploy: 'applied' },
+      ),
+    ];
+    return diagnostics.length === 0 ? success : { ...success, diagnostics };
+  };
+
   // Short-circuit when no space has work. `perSpace[]` still lists every
   // loaded space, including those kept from the runner.
   if (!hasPendingWork && policiesToWrite !== undefined) {
-    return runPolicyOnly({
+    const recorded = await runPolicyOnly({
       ...options,
       aggregate,
       plans: new Map([...plansKeptFromRunner, ...perSpacePlans]),
@@ -378,6 +406,7 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
       inForce,
       leftoverSignatures,
     });
+    return recorded.ok ? ok(withDiagnostics(recorded.value)) : recorded;
   }
   if (!hasPendingWork) {
     const ordered = canonicalOrder
@@ -394,18 +423,20 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
     });
     const totalSpaces = ordered.length;
     return ok(
-      buildSuccess({
-        aggregate,
-        orderedResolutions: ordered,
-        perSpace,
-        totalOpsExecuted: 0,
-        summary:
-          totalSpaces === 0
-            ? 'Already up to date — no contract spaces are loaded'
-            : totalSpaces === 1
-              ? 'Already up to date'
-              : `Already up to date across ${totalSpaces} space(s)`,
-      }),
+      withDiagnostics(
+        buildSuccess({
+          aggregate,
+          orderedResolutions: ordered,
+          perSpace,
+          totalOpsExecuted: 0,
+          summary:
+            totalSpaces === 0
+              ? 'Already up to date — no contract spaces are loaded'
+              : totalSpaces === 1
+                ? 'Already up to date'
+                : `Already up to date across ${totalSpaces} space(s)`,
+        }),
+      ),
     );
   }
 
@@ -414,7 +445,10 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
     resolutions: collectOrdered(applyOrder, perSpacePlans),
     migrationsDir,
     verifySnapshotContent: options.verifySnapshotContent,
-    onUnrecordedSnapshot: options.onUnrecordedSnapshot,
+    onUnrecordedSnapshot: (unrecorded) => {
+      warnOfUnrecordedSnapshot(unrecorded);
+      options.onUnrecordedSnapshot?.(unrecorded);
+    },
     invocation: options.invocation,
   });
   if (!applicable.ok) return applicable;
@@ -491,17 +525,19 @@ export async function executeMigrate<TFamilyId extends string, TTargetId extends
       ? applySummary
       : `${applySummary}; policies updated: ${declaredSettingsText(policiesToWrite.differences)}`;
 
-  return ok({
-    ...buildSuccess({
-      aggregate,
-      orderedResolutions: orderedAll,
-      perSpace: perSpaceAll,
-      totalOpsExecuted: applied.value.totalOpsExecuted,
-      summary,
+  return ok(
+    withDiagnostics({
+      ...buildSuccess({
+        aggregate,
+        orderedResolutions: orderedAll,
+        perSpace: perSpaceAll,
+        totalOpsExecuted: applied.value.totalOpsExecuted,
+        summary,
+      }),
+      ...ifDefined('databasePoliciesUpdated', policiesToWrite?.differences),
+      ...removedSignaturesOf(applied.value),
     }),
-    ...ifDefined('databasePoliciesUpdated', policiesToWrite?.differences),
-    ...removedSignaturesOf(applied.value),
-  });
+  );
 }
 
 function removedSignaturesOf({

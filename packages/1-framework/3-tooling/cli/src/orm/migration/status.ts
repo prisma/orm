@@ -94,6 +94,7 @@ import {
   quotedInvariants,
   rerunFlags,
 } from '../../utils/printed-command';
+import { skippedDataMigrationDiagnostics } from '../../utils/skipped-data-migration';
 import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
 import { normalizeError } from '../normalize-error';
@@ -106,7 +107,6 @@ import {
 import { outputSchemaSpecifier } from '../output/schema-files';
 import { databasePoliciesOutputOf } from '../output/shapes';
 import { contractPathFor, displayPath, migrationsDirFor } from './paths';
-import { skippedDataMigrationDiagnostics } from './skipped-data-migration';
 import {
   contractUnreadableFinding,
   missingInvariantsFinding,

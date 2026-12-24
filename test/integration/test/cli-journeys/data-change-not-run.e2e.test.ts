@@ -7,6 +7,8 @@
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { readRef } from '@internal/migration-tools/refs';
+import { createPostgresControlClient } from '@internal/postgres/control';
 import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { describe, expect, it } from 'vitest';
 import { withTempDir } from '../utils/cli-test-helpers';
@@ -141,6 +143,82 @@ withTempDir(({ createTempDir }) => {
           engineDiagnostics(await runRef(ctx, ['set', 'production', dirName])),
           'ref set after',
         ).toEqual([]);
+      },
+      timeouts.spinUpPpgDev,
+    );
+  });
+
+  describe("a deploy through the control API's `migrate`", () => {
+    const db = useDevDatabase();
+
+    it(
+      'names the data change it leaves out, on a new and on an up-to-date database, until the printed commands have run it',
+      async () => {
+        const ctx = setupJourney({ connectionString: db.connectionString, createTempDir });
+        expect((await runContractEmit(ctx)).exitCode, 'emit').toBe(0);
+        const init = await planMigrationAndSelfEmit(ctx, ['--name', 'init', '--json']);
+        const { to: hash } = parseJsonOutput<{ to: string }>(init);
+        expect((await runRef(ctx, ['set', 'production', hash])).exitCode, 'create the ref').toBe(0);
+        const created = await runMigrationNew(ctx, ['--from', hash, '--name', 'fill_values']);
+        expect(created.exitCode, `migration new: ${created.stderr}`).toBe(0);
+        const dirName = latestMigrationDirName(ctx);
+        const migrationsDir = join(ctx.testDir, 'migrations');
+        const dir = join(migrationsDir, 'app', dirName);
+        writeFileSync(
+          join(dir, 'migration.ts'),
+          dataMigration(hash, "invariantId: 'values-filled',"),
+        );
+        const emitted = await selfEmitMigration(ctx, ['--dir', dir]);
+        expect(emitted.exitCode, `node migration.ts: ${emitted.stderr}`).toBe(0);
+
+        async function deploy() {
+          const ref = await readRef(join(migrationsDir, 'app', 'refs'), 'production');
+          const client = createPostgresControlClient({ connection: db.connectionString });
+          const result = await client
+            .migrate({
+              contract: JSON.parse(
+                readFileSync(join(ctx.testDir, 'output', 'contract.json'), 'utf-8'),
+              ),
+              migrationsDir,
+              invocation: { cwd: ctx.testDir, configPath: undefined, dbGiven: false },
+              target: { kind: 'ref', ref: { name: 'production', ...ref } },
+            })
+            .finally(() => client.close());
+          if (!result.ok) throw result.failure;
+          return result.value;
+        }
+        const skipped = {
+          code: 'MIGRATION.DATA_CHANGE_NOT_RUN',
+          severity: 'warn',
+          summary: `This deploy did not run migration ${dirName}`,
+        };
+
+        expect(await deploy(), 'new').toMatchObject({
+          migrationsApplied: 1,
+          diagnostics: [skipped],
+        });
+        await sql(
+          db.connectionString,
+          `INSERT INTO "public"."user" (id, email) VALUES (1, 'old@example.com')`,
+        );
+        const upToDate = await deploy();
+        expect(upToDate, 'up to date').toMatchObject({
+          migrationsApplied: 0,
+          diagnostics: [skipped],
+        });
+
+        const commands = printedCommands(upToDate.diagnostics?.[0]);
+        expect(commands).toEqual([
+          '{bin} migration ref invariant add production values-filled',
+          '{bin} db migrate --to production',
+        ]);
+        for (const command of commands) {
+          const run = await runOnEngine(ctx, command.replace('{bin} ', '').split(' '));
+          expect(run.exitCode, `${command}: ${run.stderr}`).toBe(0);
+        }
+        const { rows } = await sql(db.connectionString, 'SELECT email FROM "public"."user"');
+        expect(rows).toEqual([{ email: FILLED }]);
+        expect(await deploy(), 'nothing left to report').not.toHaveProperty('diagnostics');
       },
       timeouts.spinUpPpgDev,
     );

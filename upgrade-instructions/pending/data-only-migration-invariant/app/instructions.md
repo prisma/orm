@@ -21,4 +21,4 @@ For each migration found, ask the user whether the data change is still wanted. 
   On SQLite, `dataTransform` takes no `invariantId`: add it to the operation it returns, as in `{ ...dataTransform({ … }), invariantId: 'fill-plan-values' }`. MySQL and MariaDB have no `dataTransform`: add the `invariantId` to the `rawSql` operation itself.
 - **Not wanted:** delete the migration's directory. No database has applied it.
 
-`migration ref set`, `db migrate`, `db migrate --dry-run` and `migration status` can now report `MIGRATION.DATA_CHANGE_NOT_RUN` with severity `warn` or `info`, in `diagnostics` with `--json`. The exit code does not change.
+`migration ref set`, `db migrate`, `db migrate --dry-run` and `migration status` can now report `MIGRATION.DATA_CHANGE_NOT_RUN` with severity `warn` or `info`, in `diagnostics` with `--json`. The exit code does not change. The control API's `migrate` returns the same reports in `diagnostics` on its successful result; code that deploys with it can print them.

@@ -1762,7 +1762,7 @@ Operations return structured result types:
 - `dbSign()` → `ExecuteDbSignResult`, a `Result` whose success lists one `DbSignSpaceOutcome` per contract space
 - `dbInit()` → `Result<DbInitSuccess, CliStructuredError>` (uses Result pattern)
 - `dbUpdate()` → `Result<DbUpdateSuccess, CliStructuredError>` (uses Result pattern)
-- `migrate()` → `Result<MigrateSuccess, CliStructuredError>` (uses Result pattern)
+- `migrate()` → `Result<MigrateSuccess, CliStructuredError>` (uses Result pattern). A success has `diagnostics` when the run found something to report, such as a data-only migration it did not run: the entries `db migrate --json` prints, each with a `severity` of `warn` or `info`
 - `introspect()` → Schema IR (family-specific)
 
 ### Error Handling

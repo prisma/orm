@@ -45,6 +45,7 @@ import type { NamedRef } from '@internal/migration-tools/refs';
 import type { InstalledContractSpaceApplied } from '@internal/migration-tools/spaces';
 import type { Result } from '@internal/utils/result';
 import type { NonExhaustive } from '@internal/utils/types';
+import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import type { CliStructuredError } from '../utils/cli-errors';
 import type { DataProtectionKey } from '../utils/policy-settings';
 import type { CliInvocation } from '../utils/printed-command';
@@ -219,7 +220,7 @@ export interface UnrecordedSnapshot {
 
 /** Receives the migrations a run is about to apply without recording their contract. */
 export interface UnrecordedSnapshotListener {
-  /** Called before a run that stores contracts applies any of the project's migrations, though it may already have brought the Prisma contract space up to date, once for each migration it applies whose contract snapshot is present but malformed (not JSON, the JSON `null`, or content that does not match its hash): the database records no contract for that migration. Not called when the run stores no contracts, under `ledgerContracts: false` or where the family keeps no contract store; under `ledgerContracts: true` such a migration stops the run instead. */
+  /** Called before a run that stores contracts applies any of the project's migrations, though it may already have brought the Prisma contract space up to date, once for each migration it applies whose contract snapshot is present but malformed (not JSON, the JSON `null`, or content that does not match its hash): the database records no contract for that migration. Not called when the run stores no contracts, under `ledgerContracts: false` or where the family keeps no contract store; under `ledgerContracts: true` such a migration stops the run instead. After a successful `migrate`, the result's `diagnostics` report the same migrations, so a caller that prints both prints one of them. */
   readonly onUnrecordedSnapshot?: (unrecorded: UnrecordedSnapshot) => void;
 }
 
@@ -774,7 +775,7 @@ export interface MigrateOptions
   extends PrismaContractSpaceListener,
     UnrecordedSnapshotListener,
     ContractStoringOption {
-  /** The command line the advice of a failure repeats: its directory, `--config` and whether `--db` was given. */
+  /** The command line the advice of a failure, and of the result's `diagnostics`, repeats: its directory, `--config` and whether `--db` was given. */
   readonly invocation: CliInvocation;
   /** Already-validated app contract (the canonical "where we are heading" hash). */
   readonly contract: unknown;
@@ -904,6 +905,10 @@ export interface MigrateSuccess {
   readonly removedSignatures?: readonly LeftoverSignature[];
   /** Such signatures the run was to remove and did not; the next command that writes signatures removes them. Present only when there are some. */
   readonly signaturesNotRemoved?: readonly SignatureNotRemovedReport[];
+  /**
+   * What the run found that does not make it fail, as `db migrate --json` reports it: a data-only migration it did not run (`MIGRATION.DATA_CHANGE_NOT_RUN`), or one it applied whose contract snapshot it could not read (`MIGRATION.SNAPSHOT_UNRECORDED`). `severity` tells a warning (`warn`) from information (`info`). Commands name the binary as `{bin}`, as those of a failure do. Later releases may report other codes. After a successful run, `onUnrecordedSnapshot` has received the unread snapshots too, so a caller that prints both prints one of them. Present only when there is something to report.
+   */
+  readonly diagnostics?: readonly Diagnostic[];
 }
 
 /** The result of `db migrate`: a failure is the structured error the command reports. */

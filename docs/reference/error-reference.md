@@ -2192,7 +2192,7 @@ A deploy does not run a data-only migration: one that starts and ends at the sam
 
 With `--to <ref>`, the ref is what decides. The severity is `info` when another ref requires the invariant and the deploy stays at the migration's contract, because that ref's deploys run the migration and nothing is lost by waiting. In every other case it is `warn`: when no ref requires it, when the deploy leaves the migration's contract, and always from `migration ref set`, where you named the migration. Without `--to <ref>`, a migration any ref requires is not reported. If that ref is deleted later, the report comes back.
 
-`migration status` reports nothing when the signature is not in the migration graph or no path leads to the target, since that has to be solved first. The control API's `migrate`, which a Composer deploy uses, does not report skipped migrations.
+`migration status` reports nothing when the signature is not in the migration graph or no path leads to the target, since that has to be solved first. The control API's `migrate` returns what `db migrate` reports in `diagnostics` on its successful result. A Prisma Composer deploy uses that `migrate`, and shows the report once Composer passes the field on; until then, run `migration status --to <ref>` on the database.
 
 The next actions are, in order:
 
@@ -2940,7 +2940,7 @@ A `--from` reference cannot produce a contract: either a ref name has no pointer
 
 ### MIGRATION.SNAPSHOT_UNRECORDED
 
-A `warn` diagnostic of `db init`, `db update` and `db migrate`.
+A `warn` diagnostic of `db init`, `db update` and `db migrate`. The control API's `migrate` returns it in `diagnostics` on its successful result.
 
 - **When it is raised:** before the run applies the application's and the extensions' migrations, though Prisma may already have brought the records it keeps for itself up to date, for each migration on the run's path whose contract snapshot is present but cannot be read (not JSON, the JSON `null`, or content that does not match its hash). If the run applies that migration, the database records no contract for it, unless it already holds one for the same contract, for example from an earlier migration that reached it. Without one, Prisma Studio and the Console cannot show the schema the migration leads to, nor what the next migration changes. `where.path` names the snapshot, and the `why` gives the reason it cannot be read.
 - **How runs report it:** a successful run reports it on its envelope; a failed run, whether its call returned the failure or threw, reports it on its error, since the failure may have come before the migration ran.

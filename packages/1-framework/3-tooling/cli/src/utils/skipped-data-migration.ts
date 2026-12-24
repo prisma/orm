@@ -2,10 +2,10 @@ import { idOnReturnedOperation } from '@internal/migration-tools/migration-writi
 import { ifDefined } from '@internal/utils/defined';
 import type { Diagnostic, NextAction } from '@prisma/cli-engine/protocol';
 import { join, relative } from 'pathe';
-import type { SkippedDataMigration } from '../../control-api/operations/skipped-data-migrations';
-import { shellQuoted } from '../../control-api/statements/statement-flag';
-import { chooseAction, editFileAction, runCommandAction } from '../../utils/next-actions';
-import { type CliInvocation, cliCommand, quotedInvariants } from '../../utils/printed-command';
+import type { SkippedDataMigration } from '../control-api/operations/skipped-data-migrations';
+import { shellQuoted } from '../control-api/statements/statement-flag';
+import { chooseAction, editFileAction, runCommandAction } from './next-actions';
+import { type CliInvocation, cliCommand, quotedInvariants } from './printed-command';
 
 const REF_PLACEHOLDER = '<ref>';
 const INVARIANT_PLACEHOLDER = '<invariantId>';
