@@ -37,17 +37,17 @@ model Post {
 
 ## Decision
 
-Each relation that holds the join fields, on a model stored in a collection, gets an ascending index on the stored names of those fields, in the order written. The side that holds them is written with `fields:` in PSL and `rel.belongsTo` in TypeScript. A relation on `orgId` and `userId` gets `orgId_1_userId_1`. The contract states the index with its name, as it states one the user wrote.
+One side of a relation holds the join fields: the side written with `fields:` in PSL or `rel.belongsTo` in TypeScript. On a model stored in a collection, that side gets an ascending index on the stored names of those fields, in the order written. A relation on `orgId` and `userId` gets `orgId_1_userId_1`. The contract states the index with its name, as it states one the user wrote.
 
 A relation gets no index when:
 
 - it says `index: false`;
 - its only join field is stored as `_id`, which MongoDB always indexes;
 - another index of the collection already serves it, as described below;
-- two or more of its join fields are lists, such as `fields: [orgIds, authorIds]`, in any model of the collection. A document can have [at most one list among the fields of a compound index](https://www.mongodb.com/docs/manual/core/indexes/index-types/index-multikey/#compound-multikey-indexes), so the index would make inserts fail;
+- one document of the collection can hold two of its join fields as lists. That is so for `fields: [orgIds, authorIds]` when both are lists. It is also so when they are not both lists on this model but are on another variant, because the index covers the whole collection. A document can have [at most one list among the fields of a compound index](https://www.mongodb.com/docs/manual/core/indexes/index-types/index-multikey/#compound-multikey-indexes), so the index would make inserts fail. `index: true` does not change this, and is ignored there;
 - its collection's control policy is `external` or `observed`, which means that Prisma does not manage the collection, and the relation does not say `index: true`.
 
-`index: true` matters only on a collection with another policy than `managed`, the default (see "Collections with another control policy"). Under every policy it adds nothing when another index already serves the relation.
+`index: true` matters only on a collection with another policy than `managed`, the default (see "Collections with another control policy"). Under every policy it adds nothing in the second, third and fourth case above.
 
 This holds for Prisma 8 schemas in both languages. A contract read from a Prisma 6 schema gets no index, because it describes the database Prisma 6 built.
 
@@ -57,13 +57,13 @@ This holds for Prisma 8 schemas in both languages. A contract read from a Prisma
 
 On SQL databases a relation already gets an index on its foreign key. ADR 161 decided that, and that the contract states the index as an entry of its own. A person or an agent who knows Prisma from PostgreSQL expects the same from the same relation on MongoDB.
 
-The vision asks for explicit behaviour, never magic. The index is explicit: it is an entry in `contract.json` and an operation in the migration, where it can be read, and `index: false` leaves it out.
+The [vision](../../design/00-purpose/vision.md) asks for explicit behaviour, never magic. The index is explicit: it is an entry in `contract.json` and an operation in the migration, where it can be read, and `index: false` leaves it out.
 
 ## When another index serves a relation
 
-MongoDB runs an include as a `$lookup`, a stage that finds the documents whose join field equals the parent's key. It has to be able to use the index for every document it looks for. So an index serves a relation when both of these hold:
+MongoDB runs an include as a `$lookup`, a stage that finds the documents whose join field equals the parent's key. It has to be able to use the index for every document it looks for: a sparse index, for example, leaves out documents without the field. So an index serves a relation when both of these hold:
 
-- **Its keys fit.** Its first keys are the relation's join fields, in the same order, and all its keys are ascending or descending. An index with a wildcard key, such as `title.$**`, does not fit. A hashed index on the relation's one join field does.
+- **Its keys fit.** Either its first keys are the relation's join fields, in the same order, and all its keys are ascending or descending, with no wildcard key such as `title.$**`. Or it is a hashed index on the relation's one join field.
 - **It holds the documents and compares them alike.** It is not sparse and has no filter. It has the same collation as its collection, the rule MongoDB compares text by. An index that writes no collation takes its collection's, and the locale `simple` is the same as no collation.
 
 One filter is allowed. An index the user writes on a variant holds only that variant's documents, and it serves that variant's relation, because an include of that relation looks only for them (see "A relation on a variant").
@@ -138,11 +138,11 @@ model Video {
 
 The collection gets one index, `ownerId_1`, without a condition, and both relations share it. An index the user writes on a variant is different: it gets the variant's condition, such as `kind` equal to `article`, and holds only the variant's documents (ADR 173). If relation indexes had that condition, these two would be two different indexes with one name.
 
-An `@@index([ownerId])` written on `Article` serves the relation of `Article`, but not the one of `Video`. The relation of `Video` then needs its own `ownerId_1`, and the schema is refused as described above. The simplest way out is to remove the written index: both relations then share the one they get. Giving it another name works too.
+An `@@index([ownerId])` written on `Article` serves the relation of `Article`, but not the one of `Video`. The relation of `Video` then needs its own `ownerId_1`, and the schema is refused as described above. The message offers another name for the written index, which works. Removing it is better here: both relations then share the one they get.
 
-When the index on `Article` is unique, the message offers `Video` a plain index of its own, `Video_ownerId_lookup`. The name begins with the model because an index written on a variant gets that variant's condition: with a third variant, the two plain indexes are different and need two names.
+When the index on `Article` is unique, the message offers `Video` a plain index of its own, `Video_ownerId_lookup`. The name begins with the model because an index written on a variant gets that variant's condition. If a third variant, `Audio`, has the same relation, `Video` and `Audio` each need a plain index, and the two are different indexes: `Video_ownerId_lookup` and `Audio_ownerId_lookup`.
 
-An index built by hand has no such condition, so writing it on a variant would describe another index. Its relations say `index: false` instead, and the index in the database keeps serving them.
+An index built by hand has no such condition, so writing it on a variant would describe another index. It cannot be written on `Post` either, which does not have the field. Each relation that uses the field says `index: false` instead, and the index in the database keeps serving them.
 
 ## Collections with another control policy
 
@@ -154,11 +154,13 @@ A collection's control policy ([ADR 224](ADR%20224%20-%20Control%20Policy%20%E2%
 | `tolerated` | Creates it with its indexes when it does not exist, and otherwise leaves it as it is | Added, and `contract emit` warns that `db verify` fails if the collection exists without it |
 | `external`, `observed` | Nothing | Not added, unless the relation says `index: true` |
 
-`index: true`, `index: false` or an index that serves the relation stops the warning. For example, `rel.belongsTo(User, { …, index: true })` on an `external` collection states that the database has the index, and `db verify` then checks it.
+On a `tolerated` collection, `index: true`, `index: false` or an index that serves the relation stops the warning. `rel.belongsTo(User, { …, index: true })` says, for example, that every database has the index or gets it with the collection.
+
+On an `external` or `observed` collection, `index: true` states that the database has the index, and `db verify` then checks it.
 
 A default policy of `external` governs every collection, whatever policy a model sets, so that a mistake in one model cannot make Prisma change a database it does not own ([ADR 224](ADR%20224%20-%20Control%20Policy%20%E2%80%94%20framework-locked%20vocabulary%20and%20family-owned%20dispatch.md#the-external-namespace-safety-floor)). A default of `observed` is an ordinary default: a model marked `managed` under it is managed, and its relations get their indexes.
 
-The policy has to be in the contract when `defineContract` builds it, because the built contract does not say which indexes were derived. So the config helpers `typescriptContract` and `typescriptContractFromPath` refuse a `defaultControlPolicy` that would change the policy of a finished contract, and say to write it in `defineContract`.
+The policy has to be in the contract when `defineContract` builds it. A policy applied afterwards would change which indexes should have been added, and the built contract does not say which of its indexes were derived and which the user wrote. So the config helpers `typescriptContract` and `typescriptContractFromPath` refuse a `defaultControlPolicy` that would change the policy of a finished contract, and say to write it in `defineContract`.
 
 ## Where it happens
 
@@ -166,11 +168,14 @@ Each contract source produces a plain-data definition, and one builder turns it 
 
 1. `nameIndexes` gives each index written without a name its default name, so that the next step can compare names.
 2. `addRelationIndexes` adds the relation indexes, or returns the relations it refuses.
-3. `mergeRedundantIndexes` removes repeated indexes.
+3. `mergeRedundantIndexes` removes an index when another with the same name makes it unnecessary: an identical one, or a unique one that is otherwise identical.
 
 The steps are not in the builder, because the Prisma 6 reader uses the builder and [ADR 252](ADR%20252%20-%20An%20earlier%20Prisma%20version's%20schema%20is%20a%20contract%20source.md) forbids deriving an index there.
 
-Only the definition `prepareIndexes` takes can hold a relation's `index: true` or `false`. The builder's type does not accept that definition, so a source cannot skip the step by mistake. The index for a variant's relation is marked as covering the collection, which tells the builder not to add the variant's condition. The type a source writes indexes with does not have that mark.
+The types keep the steps apart:
+
+- Only the definition `prepareIndexes` takes can hold a relation's `index: true` or `false`. The builder's type does not accept that definition, so a source cannot skip the step by mistake.
+- The index for a variant's relation is marked as covering the collection, which tells the builder not to add the variant's condition. The type a source writes indexes with does not have that mark.
 
 The Prisma 6 reader asks the same module which indexes its relations lack, by the same rule. `contract emit` lists them in one warning: each `@@index` line to add to the Prisma 6 schema, with the relations it serves.
 
