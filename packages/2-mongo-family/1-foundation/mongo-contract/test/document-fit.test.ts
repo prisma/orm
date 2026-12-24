@@ -167,6 +167,25 @@ describe('documentFitOf, what it could not compare', () => {
   });
 });
 
+describe('documentFitOf, a oneOf of which several branches accept the document', () => {
+  const undecided = expect.objectContaining({ kind: 'undecided', unread: [] });
+
+  it('does not say that the document fits', () => {
+    const variant = { properties: ID, required: ['_id'] };
+
+    expect([
+      fitOf({ name: 'x' }, closed({ name: { oneOf: [STRING, {}] } })),
+      fitOf({}, { bsonType: 'object', oneOf: [variant, { ...variant, title: 'same' }] }),
+    ]).toEqual([undecided, undecided]);
+  });
+
+  it('says so when one branch accepts it', () => {
+    const name = { oneOf: [{ bsonType: 'null' }, STRING] };
+
+    expect(problemsOf({ name: 'x' }, closed({ name }))).toBe('fits');
+  });
+});
+
 describe('documentFitOf, a collection with several kinds of document', () => {
   const user = closed({ email: STRING, plan: STRING, region: STRING, born: STRING });
   const note = closed({ text: STRING });
@@ -176,6 +195,26 @@ describe('documentFitOf, a collection with several kinds of document', () => {
     expect(problemsOf({ email: 'a@b.c' }, either)).toEqual([
       ['plan', 'region', 'born'].map((field) => ({ ...at(field), kind: 'missing' })),
     ]);
+  });
+
+  it('finds that a document fits a kind that accepts it, though it holds the discriminator value of another', () => {
+    const bug = {
+      bsonType: 'object',
+      required: ['_id', 'kind'],
+      properties: { ...ID, kind: STRING },
+      oneOf: [
+        {
+          required: ['kind', 'severity'],
+          properties: { ...ID, kind: { enum: ['bug'] }, severity: STRING },
+          additionalProperties: false,
+        },
+      ],
+    };
+    const titled = closed({ kind: STRING, title: STRING });
+
+    expect(
+      problemsOf({ kind: 'bug', title: 'x' }, { bsonType: 'object', anyOf: [bug, titled] }),
+    ).toBe('fits');
   });
 
   it('gives one entry for each kind a document is equally near to', () => {

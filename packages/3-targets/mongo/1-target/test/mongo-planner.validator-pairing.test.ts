@@ -248,6 +248,36 @@ describe('MongoMigrationPlanner, variants and no origin contract', () => {
     );
   });
 
+  it('fills a new field in no document of a removed variant', () => {
+    const id = { types: { _id: { codecId: 'mongo/objectId@1' } } };
+    const models = (task: readonly string[], story: readonly string[]) => ({
+      Task: {
+        collection: 'items',
+        fields: ['_id', 'type', ...task],
+        ...id,
+        discriminator: 'type',
+        variants: { Story: 'story' },
+      },
+      Story: { collection: 'items', fields: story, base: 'Task' },
+    });
+    const note = { note: text };
+    const both = tasks({ bug: {}, story: {} });
+    const fillsOf = (labels: readonly string[]) =>
+      labels.filter((label) => !label.startsWith('Update validator'));
+
+    expect({
+      ofTheRoot: fillsOf(planTasks(both, tasks({ story: {} }, note), models(['note'], []))),
+      ofTheRootThatKeepsItsVariants: fillsOf(
+        planTasks(tasks({ story: {} }), tasks({ story: {} }, note), models(['note'], [])),
+      ),
+      ofAVariantThatStays: fillsOf(planTasks(both, tasks({ story: note }), models([], ['note']))),
+    }).toEqual({
+      ofTheRoot: [],
+      ofTheRootThatKeepsItsVariants: [expect.stringContaining('field note ')],
+      ofAVariantThatStays: [expect.stringContaining('field note ')],
+    });
+  });
+
   it("fills a variant's new field although another root model has one of that name", () => {
     const note = {
       bsonType: 'object',

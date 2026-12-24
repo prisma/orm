@@ -47,9 +47,13 @@ describe('parseValidator, root models', () => {
 });
 
 describe('parseValidator, whether it holds everything', () => {
+  const [bug] = task.oneOf;
+  const variant = { ...bug, properties: { ...task.properties, ...bug?.properties } };
+  const derived = { ...task, oneOf: [variant] };
+
   it('says so for what Prisma derives, and without a validator', () => {
     expect([
-      parseValidator({ bsonType: 'object', anyOf: [task, user] }).complete,
+      parseValidator({ bsonType: 'object', anyOf: [derived, user] }).complete,
       parseValidator(undefined),
     ]).toEqual([true, { rootShapes: [], documentShapes: [], complete: true }]);
   });
@@ -59,6 +63,14 @@ describe('parseValidator, whether it holds everything', () => {
     ['one inside a property', { ...user, properties: { email: { pattern: '^a' } } }],
     ['rules beside anyOf', { ...user, anyOf: [task] }],
     ['what is no schema', 'x'],
+    ['an enum of whole documents', { ...user, enum: [{ _id: 'a' }] }],
+    ['a type other than object', { ...user, bsonType: 'string' }],
+    ['a variant that refuses a field of its root', task],
+    ['a root that refuses a field of its variant', { ...derived, additionalProperties: false }],
+    [
+      'a field with other rules in the variant than in the root',
+      { ...derived, properties: { ...task.properties, severity: { bsonType: 'long' } } },
+    ],
   ])('does not for %s', (_case, jsonSchema) => {
     expect(parseValidator(jsonSchema).complete).toBe(false);
   });

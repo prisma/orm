@@ -1,3 +1,5 @@
+import { canonicalize } from './canonicalize';
+
 /** One object shape a collection validator describes: a root model's fields, or a variant's. */
 export interface ValidatorShape {
   readonly properties: Readonly<Record<string, unknown>>;
@@ -96,7 +98,7 @@ export interface ParsedValidator {
   readonly complete: boolean;
 }
 
-/** Whether a schema uses only the keywords the shapes hold. */
+/** Whether a property's schema uses only the keywords `documentFitOf` reads. */
 function usesKnownKeywords(schema: unknown): boolean {
   if (!isRecord(schema) || (Object.hasOwn(schema, 'oneOf') && Object.hasOwn(schema, 'anyOf'))) {
     return false;
@@ -124,20 +126,75 @@ function usesKnownKeywords(schema: unknown): boolean {
   });
 }
 
+/** Whether a schema of a whole document has only rules a shape holds, besides the branches under `branches`. */
+function isHeldByShape(
+  schema: unknown,
+  branches?: 'oneOf' | 'anyOf',
+): schema is Record<string, unknown> {
+  return (
+    isRecord(schema) &&
+    Object.entries(schema).every(([keyword, value]) => {
+      switch (keyword) {
+        case 'bsonType':
+          return [value].flat().includes('object');
+        case 'required':
+        case 'title':
+        case 'description':
+          return true;
+        case 'additionalProperties':
+          return typeof value === 'boolean';
+        case 'properties':
+          return isRecord(value) && Object.values(value).every(usesKnownKeywords);
+        default:
+          return keyword === branches && Array.isArray(value);
+      }
+    })
+  );
+}
+
+/** Whether a variant's document shape, which joins the root's rules with the variant's, says the same as both. */
+function joinsWithoutLoss(root: ValidatorShape, variant: ValidatorShape): boolean {
+  const declares = (shape: ValidatorShape, other: ValidatorShape) =>
+    Object.keys(other.properties).every((name) => Object.hasOwn(shape.properties, name));
+  const discriminator = discriminatorOf(variant.properties)?.field;
+  return (
+    (!root.closed || declares(root, variant)) &&
+    (!variant.closed || declares(variant, root)) &&
+    Object.entries(variant.properties).every(
+      ([name, schema]) =>
+        name === discriminator ||
+        !Object.hasOwn(root.properties, name) ||
+        canonicalize(root.properties[name]) === canonicalize(schema),
+    )
+  );
+}
+
+function isRootHeldByShapes(schema: unknown): boolean {
+  if (!isHeldByShape(schema, 'oneOf')) return false;
+  const root = shapeOf(schema);
+  const { oneOf = [] } = schema;
+  return (
+    Array.isArray(oneOf) &&
+    oneOf.every((variant) => isHeldByShape(variant) && joinsWithoutLoss(root, shapeOf(variant)))
+  );
+}
+
 /** Reads a collection validator's `$jsonSchema`. `undefined` stands for a collection without a validator, which accepts every document and has no shapes. */
 export function parseValidator(jsonSchema: unknown): ParsedValidator {
   if (jsonSchema === undefined) return { rootShapes: [], documentShapes: [], complete: true };
   const rootShapes = rootShapesOf(jsonSchema);
-  const readsBesideBranches =
-    isRecord(jsonSchema) && Array.isArray(jsonSchema['anyOf'])
-      ? !['properties', 'required', 'additionalProperties'].some((keyword) =>
-          Object.hasOwn(jsonSchema, keyword),
-        )
-      : true;
+  const branches = isRecord(jsonSchema) ? jsonSchema['anyOf'] : undefined;
+  const complete = Array.isArray(branches)
+    ? isHeldByShape(jsonSchema, 'anyOf') &&
+      !['properties', 'required', 'additionalProperties'].some((keyword) =>
+        Object.hasOwn(jsonSchema, keyword),
+      ) &&
+      branches.every(isRootHeldByShapes)
+    : isRootHeldByShapes(jsonSchema);
   return {
     rootShapes,
     documentShapes: rootShapes.flatMap(documentShapesOfRoot),
-    complete: readsBesideBranches && usesKnownKeywords(jsonSchema),
+    complete,
   };
 }
 

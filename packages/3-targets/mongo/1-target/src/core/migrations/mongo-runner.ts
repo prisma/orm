@@ -133,7 +133,12 @@ import {
 import { byHandRenamePlacement, thenEmit } from './mongo-plan-text';
 import { type RewriteCollection, rewriteRefusals } from './mongo-rewrite-refusals';
 import { storedKeyFieldAt } from './mongo-stored-key-fills';
-import { schemaDepth, typedValueExpression, typedValueFrom } from './mongo-typed-document';
+import {
+  isReadWhole,
+  schemaDepth,
+  typedValueExpression,
+  typedValueFrom,
+} from './mongo-typed-document';
 import { callInSentence, RemoveStoredValueCall, ReplaceStoredValueCall } from './op-factory-call';
 import {
   documentsWithObject,
@@ -951,15 +956,16 @@ interface UnknownFields {
   readonly neededElsewhere: readonly (readonly string[])[];
 }
 
-/** `undefined` when the document has another problem too, so that removing fields would lose their values and still not make it fit. */
+/** `undefined` when removing fields would lose their values and may still not make the document fit: it has another problem, or it is as near to several kinds, which need different fields removed. */
 function onlyUnknownFields(
   fit: DocumentFit | undefined,
   kindsInCollection: readonly ValidatorDocumentShape[],
 ): UnknownFields | undefined {
-  if (fit?.kind !== 'misfits') return undefined;
-  const problems = fit.misfits.flatMap((misfit) => misfit.problems);
+  const [misfit, ...others] = fit?.kind === 'misfits' ? fit.misfits : [];
+  if (misfit === undefined || others.length > 0) return undefined;
+  const { problems } = misfit;
   if (!problems.every(({ kind }) => kind === 'undeclared')) return undefined;
-  const paths = [...new Map(problems.map(({ path }) => [path.join('.'), path])).values()];
+  const paths = problems.map(({ path }) => path);
   const isOfNoKind = ([field, ...below]: readonly string[]) =>
     field !== undefined &&
     below.length === 0 &&
@@ -2843,10 +2849,13 @@ export class MongoMigrationRunner {
     const hadValidator = typeof validatorBefore === 'object' && validatorBefore !== null;
     const kindsBefore = fields === undefined ? [] : possibleKindsOf(fields, before);
     const kindBefore = kindsBefore.length === 1 ? kindsBefore[0] : undefined;
-    const unknownFields = onlyUnknownFields(fit, [
-      ...after.documentShapes,
-      ...pairing.unpairedBefore.filter((shape) => shape !== kindBefore),
-    ]);
+    const unknownFields =
+      after.complete && isReadWhole(schemaAfter)
+        ? onlyUnknownFields(fit, [
+            ...after.documentShapes,
+            ...pairing.unpairedBefore.filter((shape) => shape !== kindBefore),
+          ])
+        : undefined;
     const removesValues = unknownFields !== undefined && unknownFields.ofNoKind.length > 0;
     const found = [
       `${touchedInDocument}${one ? 'It has' : 'One of them has'} _id ${documentId}.`,

@@ -7,20 +7,29 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
 /** How many objects and lists deep a document is read. Each level doubles the expression the server gets. */
 const DEEPEST = 6;
 
-/** How many objects and lists deep a validator's `$jsonSchema` describes a document, at most `DEEPEST`. */
-export function schemaDepth(schema: unknown, from = 0): number {
-  if (!isRecord(schema) || from === DEEPEST) return from;
+function wholeDepth(schema: unknown, from = 0): number {
+  if (!isRecord(schema)) return from;
   const { properties, items, oneOf, anyOf } = schema;
   return Math.max(
     from,
     ...(isRecord(properties) ? Object.values(properties) : []).map((each) =>
-      schemaDepth(each, from + 1),
+      wholeDepth(each, from + 1),
     ),
-    ...(items === undefined ? [] : [schemaDepth(items, from + 1)]),
+    ...(items === undefined ? [] : [wholeDepth(items, from + 1)]),
     ...[oneOf, anyOf]
       .flatMap((branches) => (Array.isArray(branches) ? branches : []))
-      .map((branch) => schemaDepth(branch, from)),
+      .map((branch) => wholeDepth(branch, from)),
   );
+}
+
+/** How many objects and lists deep a validator's `$jsonSchema` describes a document, at most `DEEPEST`. */
+export function schemaDepth(schema: unknown): number {
+  return Math.min(DEEPEST, wholeDepth(schema));
+}
+
+/** Whether a document is read as deep as the validator's `$jsonSchema` describes it. */
+export function isReadWhole(schema: unknown): boolean {
+  return wholeDepth(schema) <= DEEPEST;
 }
 
 /**

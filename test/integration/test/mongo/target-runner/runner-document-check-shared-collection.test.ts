@@ -366,6 +366,25 @@ describe('MongoMigrationRunner, the document check in a collection with several 
   );
 
   it(
+    'offers no removal when the document may be of two models, which need different fields removed',
+    async () => {
+      const either = {
+        bsonType: 'object',
+        anyOf: [closed({ text: STRING }, ['text']), closed({ title: STRING }, ['title'])],
+      };
+
+      const why = await whyOf(closed({ text: STRING, title: STRING }, []), either, {
+        text: 'x',
+        title: 'y',
+      });
+
+      expect(why).toContain('Read as one of them, it has "title", a field');
+      expect(why).not.toMatch(/can go|--rename/);
+    },
+    timeouts.spinUpMongoMemoryServer,
+  );
+
+  it(
     'separates two reasons with a comma when the first has one',
     async () => {
       const typed = (type: string) => closed({ type: { enum: [type] } }, ['type']);
@@ -411,13 +430,17 @@ describe('MongoMigrationRunner, the document check in a collection with several 
       const reachable = await whyOf(closed({}, []), schema(5), { n: stored(5, 5) });
       await live.db().dropCollection('items');
       const deeper = await whyOf(closed({}, []), schema(7), { n: stored(7, 5) });
+      await live.db().dropCollection('items');
+      const deeperWithUnknown = await whyOf(closed({}, []), schema(7), { n: stored(7, 5), x: 1 });
 
       expect([
         reachable.includes('holds a value of type int in "n.n.n.n.n.n"'),
         deeper.includes(
           'The reason lies deeper in that document than Prisma reads, in "n.n.n.n.n.n".',
         ),
-      ]).toEqual([true, true]);
+        deeperWithUnknown.includes('has "x", a field the new validator does not name'),
+        deeperWithUnknown.includes('If its values can go'),
+      ]).toEqual([true, true, true, false]);
     },
     timeouts.spinUpMongoMemoryServer,
   );

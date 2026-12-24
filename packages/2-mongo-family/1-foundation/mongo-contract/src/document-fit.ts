@@ -43,7 +43,12 @@ interface UnreadPlace {
   readonly path: readonly string[];
 }
 
-type Finding = DocumentProblem | UnreadPlace;
+/** A value that several branches of a `oneOf` accept, which MongoDB refuses though no branch gives a reason. */
+interface AmbiguousValue {
+  readonly kind: 'ambiguous';
+}
+
+type Finding = DocumentProblem | UnreadPlace | AmbiguousValue;
 
 /** A kind of document a validator describes, and why a document is not one of that kind. */
 export interface DocumentMisfit {
@@ -124,14 +129,20 @@ function valueFindings(
           valueFindings(element, items, { path, inElement: true }),
         );
   };
-  const [nearest = []] = branchesOf(schema)
+  const ofBranches = branchesOf(schema)
     .filter((branch) => {
       const types = allowedTypesOf(branch);
       return types.length === 0 || types.includes(stored.type);
     })
     .map((branch) => valueFindings(stored, branch, place))
     .sort((a, b) => a.length - b.length);
-  return [...inFields(), ...inElements(), ...nearest];
+  const [nearest = []] = ofBranches;
+  const accepting = ofBranches.filter((findings) => !findings.some(isProblem));
+  const ambiguous: readonly Finding[] =
+    Object.hasOwn(schema, 'oneOf') && accepting.length > 1
+      ? [...accepting.flat(), { kind: 'ambiguous' }]
+      : [];
+  return [...inFields(), ...inElements(), ...nearest, ...ambiguous];
 }
 
 function fieldFindings(
@@ -170,7 +181,7 @@ function isUnread(finding: Finding): finding is UnreadPlace {
 }
 
 function isProblem(finding: Finding): finding is DocumentProblem {
-  return !isUnread(finding);
+  return !isUnread(finding) && finding.kind !== 'ambiguous';
 }
 
 function declaredCount(document: StoredDocument, shape: ValidatorDocumentShape): number {
@@ -182,7 +193,7 @@ function declaredCount(document: StoredDocument, shape: ValidatorDocumentShape):
  *
  * - `fits`: it is a document of kind `shape`, or the collection has no validator, and then `shape` is `undefined`.
  * - `misfits`: it is no document of any kind, for the reasons each entry gives. There are several entries when the document is equally near to several kinds, since it does not say which it is.
- * - `undecided`: no reason was found against its being of kind `shape`, but not everything was compared: the document was not read deep enough at the paths in `unread`, or, when there are none, the validator says something its shapes do not hold. `shape` is `undefined` when it has no shapes at all.
+ * - `undecided`: no reason was found against its being of kind `shape`, but not everything was compared: the document was not read deep enough at the paths in `unread`, or, when there are none, the validator says something its shapes do not hold or accepts the document in several branches of a `oneOf`, of which only one may. `shape` is `undefined` when it has no shapes at all.
  */
 export type DocumentFit = NonExhaustive<
   | { readonly kind: 'fits'; readonly shape: ValidatorDocumentShape | undefined }
@@ -199,7 +210,7 @@ export type DocumentFit = NonExhaustive<
 /**
  * Compares `document` with a collection's validator and says why it does not fit.
  *
- * The reasons depend on the kind of document it is meant to be. That is the variant whose discriminator value it holds, or else the kind that names most of its fields and then has the fewest problems. The kind is one of `validator.documentShapes`; `modelsOfShapes` names its root model.
+ * A document that some kind accepts fits, whatever its discriminator value. For any other, the reasons depend on the kind of document it is meant to be. That is the variant whose discriminator value it holds, or else the kind that names most of its fields and then has the fewest problems. The kind is one of `validator.documentShapes`; `modelsOfShapes` names its root model.
  */
 export function documentFitOf(document: StoredDocument, validator: ParsedValidator): DocumentFit {
   const { documentShapes, complete } = validator;
@@ -208,30 +219,39 @@ export function documentFitOf(document: StoredDocument, validator: ParsedValidat
       ? { kind: 'fits', shape: undefined }
       : { kind: 'undecided', shape: undefined, unread: [] };
   }
-  const selected = documentShapes.filter(({ discriminator }) => {
+  const isSelected = ({ discriminator }: ValidatorDocumentShape) => {
     const stored = discriminator === undefined ? undefined : document.get(discriminator.field);
     return (
       stored !== undefined &&
       canonicalize(plainValueOf(stored)) === canonicalize(discriminator?.value)
     );
-  });
-  const candidates = (selected.length > 0 ? selected : documentShapes).map((shape) => {
+  };
+  const kinds = documentShapes.map((shape) => {
     const findings = withoutRepeats(fieldFindings(document, shape, []));
     return {
       shape,
       problems: findings.filter(isProblem),
       unread: findings.filter(isUnread).map(({ path }) => path),
+      ambiguous: findings.some(({ kind }) => kind === 'ambiguous'),
       declared: declaredCount(document, shape),
     };
   });
-  const withoutProblem = candidates.filter(({ problems }) => problems.length === 0);
-  const fitting = withoutProblem.find(({ unread }) => unread.length === 0) ?? withoutProblem[0];
+  const withoutProblem = kinds.filter(({ problems }) => problems.length === 0);
+  const decided = withoutProblem.find(
+    ({ shape, unread, ambiguous }) =>
+      unread.length === 0 &&
+      !ambiguous &&
+      withoutProblem.every((other) => other.shape === shape || other.shape.root !== shape.root),
+  );
+  const fitting = decided ?? withoutProblem[0];
   if (fitting !== undefined) {
     const { shape, unread } = fitting;
-    return complete && unread.length === 0
+    return complete && decided !== undefined
       ? { kind: 'fits', shape }
       : { kind: 'undecided', shape, unread };
   }
+  const selected = kinds.filter(({ shape }) => isSelected(shape));
+  const candidates = selected.length > 0 ? selected : kinds;
   const declared = Math.max(...candidates.map((candidate) => candidate.declared));
   const naming = candidates.filter((candidate) => candidate.declared === declared);
   const fewest = Math.min(...naming.map(({ problems }) => problems.length));
