@@ -101,6 +101,30 @@ Explicit relations keep their fields, references, and actions; an omitted `onDel
   - `sort` as an argument of `@@index` or `@@unique` itself, as in `@@index([a], sort: Desc)`.
   - `length`, `ops` and any other field argument besides `sort`, because a Prisma 8 index column has no prefix length or operator class.
 
+### The predicate of a partial index
+
+Every index from this source has an exact name ([ADR 243](../../../../docs/architecture%20docs/adrs/ADR%20243%20-%20Name-identified%20indexes%20and%20exact-name%20adoption.md)). For such an index, `db verify` compares the predicate byte for byte with the text the database prints, so the contract has to hold that text and not the SQL Prisma 7 wrote. The binding's `indexPredicate` answers with it. The Postgres binding answers:
+
+| Prisma 7 `where` | Column type | Stored text |
+|---|---|---|
+| `{ deleted: false }` | `boolean` | `(deleted = false)` |
+| `{ likes: { not: 0 } }` | `smallint`, `integer` or `bigint`, with a whole number in the range of `integer` | `(likes <> 0)` |
+| `{ title: "x" }` | `text` | `(title = 'x'::text)` |
+| `{ code: "x" }` | `varchar` | `((code)::text = 'x'::text)` |
+| `{ status: "old one" }` | an enum in `public`, with the value as the database has it (its `@map`) | `(status = 'old one'::"Status")` |
+| `{ role: "ADMIN" }` | an enum in another schema, here `auth` | `(role = 'ADMIN'::auth."Role")` |
+| `{ archivedAt: null }` | any, lists included | `(archived_at IS NULL)` |
+| `{ deleted: false, archivedAt: null }` | several fields | `((deleted = false) AND (archived_at IS NULL))` |
+
+Each value can also be written as `{ not: ... }`. The answer is `undefined`, because the text is not certain, for:
+
+- A value on a column of another type, such as a date, a `uuid` or a decimal, or a number outside the range of `integer`.
+- A list column compared with a value.
+- A column of any type, or an enum type, named `json`, `json_array`, `json_arrayagg`, `json_exists`, `json_object`, `json_objectagg`, `json_query`, `json_scalar`, `json_serialize`, `json_table`, `json_value`, `merge_action` or `system_user`. Supported PostgreSQL versions print these names differently, some in quotes and some without.
+- An enum in `public` with the name of a type in `pg_catalog`, such as `path` or `name`, or a name that starts with `pg_` or `_`. PostgreSQL searches `pg_catalog` first, so it prints an enum with such a type's name with its schema.
+
+The enum rows hold when the connection's `search_path` includes `public` and no other schema that holds an enum. With another `search_path`, PostgreSQL prints the enum type differently.
+
 ### Partial indexes
 
 ```prisma
@@ -120,33 +144,13 @@ becomes the index
 { "columns": ["code"], "name": "Item_code_key", "unique": true, "where": "(deleted = false)" }
 ```
 
-Every index from this source has an exact name ([ADR 243](../../../../docs/architecture%20docs/adrs/ADR%20243%20-%20Name-identified%20indexes%20and%20exact-name%20adoption.md)). For such an index, `db verify` compares the predicate byte for byte with the text the database prints, so the contract holds that text and not the SQL Prisma 7 wrote. The binding's `indexPredicate` states it. On Postgres:
+The reader asks the binding for the [stored text](#the-predicate-of-a-partial-index). These are `PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED`:
 
-| Prisma 7 `where` | Column type | Stored text |
-|---|---|---|
-| `{ deleted: false }` | `boolean` | `(deleted = false)` |
-| `{ likes: { not: 0 } }` | `smallint`, `integer` or `bigint`, with a whole number in the range of `integer` | `(likes <> 0)` |
-| `{ title: "x" }` | `text` | `(title = 'x'::text)` |
-| `{ code: "x" }` | `varchar` | `((code)::text = 'x'::text)` |
-| `{ status: "old one" }` | an enum in `public`, with the value as the database has it (its `@map`) | `(status = 'old one'::"Status")` |
-| `{ role: "ADMIN" }` | an enum in another schema, here `auth` | `(role = 'ADMIN'::auth."Role")` |
-| `{ archivedAt: null }` | any, lists included | `(archived_at IS NULL)` |
-| `{ deleted: false, archivedAt: null }` | several fields | `((deleted = false) AND (archived_at IS NULL))` |
-
-Each value can also be written as `{ not: ... }`. These are `PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED`:
-
-- A value on a column of another type, such as a date, a `uuid` or a decimal, or a number outside the range of `integer`.
-- A list column compared with a value.
-- A column of any type, or an enum type, named `json`, `json_array`, `json_arrayagg`, `json_exists`, `json_object`, `json_objectagg`, `json_query`, `json_scalar`, `json_serialize`, `json_table`, `json_value`, `merge_action` and `system_user`. Supported PostgreSQL versions print these names differently, some in quotes and some without.
-- An enum in `public` with the name of a type in `pg_catalog`, such as `path` or `name`, or a name that starts with `pg_` or `_`. PostgreSQL searches `pg_catalog` first, so it prints such an enum with its schema.
+- A predicate for which the binding answers `undefined`. Copy the `where: raw("...")` that Prisma 7's `prisma db pull --print` shows for the index. It is already escaped, and Prisma 7 plans no migration for the edit. The command shows what the database holds, so migrate a new index with Prisma 7 first.
 - A value the enum does not have. PostgreSQL refuses that index too, so write the value as the database has it.
 - A shape Prisma 7 refuses, such as an unquoted enum member or `{ gt: 1 }`.
 
-For the first four, copy the `where: raw("...")` that Prisma 7's `prisma db pull --print` shows for the index. It is already escaped, and Prisma 7 plans no migration for the edit. The command shows what the database holds, so migrate a new index with Prisma 7 first.
-
-`where: raw("...")` is taken as written, because without a database the reader cannot tell whether a text is the stored one. `raw("archived_at IS NULL")` loads, and `db verify` then shows it beside the stored `(archived_at IS NULL)`. When the two mean the same, copy the `raw("...")` from `prisma db pull --print`. When they do not, the database and the schema disagree: migrate the database with Prisma 7.
-
-The enum rows hold when the connection's `search_path` includes `public` and no other schema that holds an enum. With another `search_path`, PostgreSQL prints the enum type differently, and `raw("...")` is the edit there too.
+`where: raw("...")` is taken as written, because without a database the reader cannot tell whether a text is the stored one. `raw("archived_at IS NULL")` loads, and `db verify` then shows it beside the stored `(archived_at IS NULL)`. When the two mean the same, copy the `raw("...")` from `prisma db pull --print`; that is also the edit when the connection's `search_path` makes PostgreSQL print an enum type differently. When they do not, the database and the schema disagree: migrate the database with Prisma 7.
 
 A partial unique index allows several rows with one key, so it does not make a relation one-to-one. With `parentId Int @unique(where: { live: true })` on `Child`, `child Child?` on `Parent` is `PSL.PRISMA7_RELATION_UNRESOLVED`; write `children Child[]`.
 
