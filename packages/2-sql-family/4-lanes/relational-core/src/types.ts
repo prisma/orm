@@ -83,17 +83,21 @@ type ExtractColumnToField<
       : never
     : never;
 
-/** The table or view of the namespace with this name. */
-type NamespaceSource<
-  TContract extends ColumnResolutionContract,
-  NsId extends string,
-  Name extends string,
-> = TContract['storage']['namespaces'][NsId]['entries'] extends infer Entries
-  ? Entries extends { readonly table: { readonly [K in Name]: infer Table } }
-    ? Table
-    : Entries extends { readonly view: { readonly [K in Name]: infer View } }
-      ? View
-      : never
+/** The table or view of the namespace with this name. The two never share a name. It distributes over a union of names. */
+export type SourceNamed<Namespace, Name extends string> = Namespace extends {
+  readonly entries: { readonly table: infer Tables };
+}
+  ? Name extends keyof Tables
+    ? Tables[Name]
+    : ViewNamed<Namespace, Name>
+  : ViewNamed<Namespace, Name>;
+
+type ViewNamed<Namespace, Name extends string> = Namespace extends {
+  readonly entries: { readonly view: infer Views };
+}
+  ? Name extends keyof Views
+    ? Views[Name]
+    : never
   : never;
 
 /** Resolves to `never` when the table, view or column is absent in the namespace. */
@@ -103,12 +107,12 @@ type NamespaceStorageColumn<
   TableName extends string,
   ColumnName extends string,
 > =
-  NamespaceSource<TContract, NsId, TableName> extends {
-    readonly columns: infer Columns extends Record<string, unknown>;
-  }
-    ? ColumnName extends keyof Columns
-      ? Columns[ColumnName] extends StorageColumn
-        ? Columns[ColumnName]
+  SourceNamed<TContract['storage']['namespaces'][NsId], TableName> extends infer Source
+    ? Source extends { readonly columns: infer Columns extends Record<string, unknown> }
+      ? ColumnName extends keyof Columns
+        ? Columns[ColumnName] extends StorageColumn
+          ? Columns[ColumnName]
+          : never
         : never
       : never
     : never;

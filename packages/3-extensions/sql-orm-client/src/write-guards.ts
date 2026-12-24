@@ -8,7 +8,7 @@ import {
   resolvePolymorphismInfo,
 } from './collection-contract';
 import { ormError } from './orm-errors';
-import { domainModelViewInNamespace } from './storage-resolution';
+import { modelSourceNameInNamespace } from './storage-resolution';
 import type { CollectionState } from './types';
 
 const CHAIN_PARTS = {
@@ -280,14 +280,15 @@ function columnsOf(refs: readonly ColumnRef[] | undefined): readonly string[] | 
   return refs?.map(({ column }) => column);
 }
 
-/** Throws `ORM.OPERATION_UNSUPPORTED` when `method` would write to a model read from a view. The types offer no such method. */
+/** Throws `ORM.OPERATION_UNSUPPORTED` when `method` would write to a model read from a view. On a view the method doesn't compile, but code generic over the model or the contract does. */
 export function assertModelIsWritten(
   contract: Contract<SqlStorage>,
   { namespaceId, modelName }: Pick<CreateTarget, 'namespaceId' | 'modelName'>,
   method: string,
 ): void {
-  const view = domainModelViewInNamespace(contract, namespaceId, modelName);
-  if (view === undefined) return;
+  const source = modelSourceNameInNamespace(contract, namespaceId, modelName);
+  if (source?.entityKind !== 'view') return;
+  const view = source.name;
   throw ormError(
     'ORM.OPERATION_UNSUPPORTED',
     `${method}() cannot write to model "${modelName}": it is read from the view "${view}"`,
@@ -306,8 +307,9 @@ export function assertRelationIsWritten(
   relation: string,
   target: Pick<ResolvedRelation, 'toNamespace' | 'to' | 'cardinality' | 'on'>,
 ): void {
-  const view = domainModelViewInNamespace(contract, target.toNamespace, target.to);
-  if (view === undefined) return;
+  const source = modelSourceNameInNamespace(contract, target.toNamespace, target.to);
+  if (source?.entityKind !== 'view') return;
+  const view = source.name;
   const fields = target.on.localFields.map((field) => `"${field}"`);
   throw ormError(
     'ORM.OPERATION_UNSUPPORTED',

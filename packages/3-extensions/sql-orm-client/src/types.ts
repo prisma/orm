@@ -39,6 +39,7 @@ import {
   type ListScopeField,
   type RawSqlInterpolation,
 } from '@internal/sql-relational-core/expression';
+import type { SourceNamed } from '@internal/sql-relational-core/family-wiring';
 import type {
   BooleanCodecId,
   BuiltinFunctions,
@@ -2060,23 +2061,6 @@ type NamespaceContainingTable<TContract extends Contract<SqlStorage>, TableName 
     : K;
 }[keyof TContract['storage']['namespaces'] & string];
 
-/** The table or view of the namespace with this name. The two never share a name. */
-type SourceNamed<Namespace, Name extends string> = Namespace extends {
-  readonly entries: { readonly table: infer Tables };
-}
-  ? Name extends keyof Tables
-    ? Tables[Name]
-    : ViewNamed<Namespace, Name>
-  : ViewNamed<Namespace, Name>;
-
-type ViewNamed<Namespace, Name extends string> = Namespace extends {
-  readonly entries: { readonly view: infer Views };
-}
-  ? Name extends keyof Views
-    ? Views[Name]
-    : never
-  : never;
-
 // The namespace coordinate to resolve a model's storage columns at: the
 // explicit `NsId` when threaded from a facet, else the model's own
 // `storage.namespaceId`, else the namespace whose storage block declares the
@@ -2166,7 +2150,8 @@ type HasView<TContract extends Contract<SqlStorage>> = {
     : never;
 }[keyof TContract['storage']['namespaces']];
 
-type IsReadFromView<Model> = [Model] extends [never]
+// It looks for a table first, so that a contract typed `any` has tables.
+type IsReadFromView<Model> = [Model] extends [{ readonly storage: { readonly table: string } }]
   ? false
   : [Model] extends [{ readonly storage: { readonly view: string } }]
     ? true
@@ -2188,16 +2173,6 @@ export type SourceKindOf<
         : 'table'
       : never
   : never;
-
-/** A value a write is given: `Value` for a model stored in a table, and a type no value has for a model read from a view. It is on the values and not on the whole argument, so that generic code can still pass values it casts. */
-export type GivenToATable<
-  Value,
-  TContract extends Contract<SqlStorage>,
-  ModelName extends string,
-  NsId extends string,
-> = [SourceKindOf<TContract, ModelName, NsId>] extends ['table']
-  ? Value
-  : SourceKindOf<TContract, ModelName, NsId>;
 
 /** What the compile error of a write to a model read from a view prints. */
 type ReadFromView<ModelName extends string> =

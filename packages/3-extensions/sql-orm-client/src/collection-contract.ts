@@ -17,7 +17,7 @@ import { isStructuredError, type StructuredError } from '@internal/utils/structu
 import { cachedFor } from './contract-cache';
 import { ormError } from './orm-errors';
 import {
-  domainModelSourceInNamespace,
+  modelSourceNameInNamespace,
   sourceForContract,
   storageTableForContract,
 } from './storage-resolution';
@@ -237,7 +237,7 @@ export function getModelFields(
 ): Readonly<Record<string, FieldColumn>> {
   return cachedFor(contract, ['modelFields', namespaceId, modelName], () => {
     const model = modelOf(contract, namespaceId, modelName);
-    const table = domainModelSourceInNamespace(contract, namespaceId, modelName);
+    const table = modelSourceNameInNamespace(contract, namespaceId, modelName)?.name;
     const own =
       table === undefined
         ? {}
@@ -473,7 +473,7 @@ function getUnmappedColumns(
 ): readonly { readonly table: string; readonly column: string }[] {
   return cachedFor(contract, ['unmappedColumns', namespaceId, modelName], () => {
     const root = hierarchyRoot(contract, namespaceId, modelName);
-    const rootTable = domainModelSourceInNamespace(contract, root.namespaceId, root.modelName);
+    const rootTable = modelSourceNameInNamespace(contract, root.namespaceId, root.modelName)?.name;
     if (rootTable === undefined) return [];
     const polymorphism = resolvePolymorphismInfo(contract, root.namespaceId, root.modelName);
     const models = [{ ...root, table: rootTable }, ...(polymorphism?.mtiVariants ?? [])];
@@ -630,9 +630,9 @@ function isMultiTableVariantTable(
   return (
     base !== undefined &&
     namespaceId === tableNamespaceId &&
-    domainModelSourceInNamespace(contract, namespaceId, modelName) === tableName &&
+    modelSourceNameInNamespace(contract, namespaceId, modelName)?.name === tableName &&
     (base.namespace !== tableNamespaceId ||
-      domainModelSourceInNamespace(contract, base.namespace, base.model) !== tableName)
+      modelSourceNameInNamespace(contract, base.namespace, base.model)?.name !== tableName)
   );
 }
 
@@ -1014,7 +1014,7 @@ export function resolveModelTableName(
   namespaceId: string,
   modelName: string,
 ): string {
-  const table = domainModelSourceInNamespace(contract, namespaceId, modelName);
+  const table = modelSourceNameInNamespace(contract, namespaceId, modelName)?.name;
   if (table === undefined) {
     throw new InvariantError(
       `Model "${modelName}" names no table or view in namespace "${namespaceId}"`,

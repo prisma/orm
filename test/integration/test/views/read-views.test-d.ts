@@ -2,12 +2,16 @@ import type { Contract as AnyContract } from '@internal/contract/types';
 import type postgres from '@internal/postgres/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { all, Collection } from '@internal/sql-orm-client';
+import type { ComputeColumnJsType } from '@internal/sql-relational-core/types';
 import { expectTypeOf, test } from 'vitest';
-import type { Contract } from './fixtures/stock/generated/contract';
+import type { CodecTypes, Contract } from './fixtures/stock/generated/contract';
 
 declare const db: ReturnType<typeof postgres<Contract>>;
 const { Stock, Movement, StockMetadata, StockTotal } = db.orm.public;
 const { stock, stock_metadata, stock_total } = db.sql.public;
+
+/** Its type is `any`, as that of a parsed request body. */
+declare const body: ReturnType<typeof JSON.parse>;
 
 type RowsOf<Query extends { all(): PromiseLike<readonly unknown[]> }> = Awaited<
   ReturnType<Query['all']>
@@ -85,6 +89,33 @@ test('the ORM client offers no write on a view', () => {
   one.deleteAndCount();
 });
 
+test('the ORM client refuses a write to a view whatever it is given', () => {
+  // @ts-expect-error -- a view is not written
+  StockMetadata.create(body);
+  // @ts-expect-error -- a view is not written
+  StockMetadata.createAll(body);
+  // @ts-expect-error -- a view is not written
+  StockMetadata.createAll([body]);
+  // @ts-expect-error -- a view is not written
+  StockMetadata.createAll([]);
+  // @ts-expect-error -- a view is not written
+  StockMetadata.createAndCount(body);
+  // @ts-expect-error -- a view is not written
+  StockMetadata.createAndCount([body]);
+  // @ts-expect-error -- a view is not written
+  StockMetadata.createAndCount([]);
+  // @ts-expect-error -- a view is not written
+  StockMetadata.upsert(body);
+  // @ts-expect-error -- a view is not written
+  StockMetadata.upsert({ create: body, update: body });
+  // @ts-expect-error -- a view is not written
+  StockMetadata.where({ stockId: 'a' }).updateFirst(body);
+  // @ts-expect-error -- a view is not written
+  StockMetadata.where({ stockId: 'a' }).updateAll(body);
+  // @ts-expect-error -- a view is not written
+  StockMetadata.where({ stockId: 'a' }).updateAndCount(body);
+});
+
 test('no write comes back after select, include, a fragment or in a collection class', () => {
   // @ts-expect-error -- a view is not written
   StockMetadata.select('stockId', 'delivered').create({ stockId: 'a', delivered: true });
@@ -116,6 +147,14 @@ test('a relation to a view takes no nested write', () => {
   Stock.where({ id: 'a' }).updateFirst({ totals: () => [] });
   // @ts-expect-error -- a view is not written
   Movement.where({ id: 1 }).updateFirst({ metadata: () => [] });
+  const movement = { id: 1, quantity: 1, place: 'north' };
+  Stock.create({ id: 'a', name: 'Apples', movements: (movements) => movements.create([movement]) });
+  Stock.create({
+    id: 'a',
+    name: 'Apples',
+    // @ts-expect-error -- a view is not written
+    movements: (movements) => movements.create([{ ...movement, metadata: () => [] }]),
+  });
 });
 
 test('a view and a table of two namespaces that share a name keep their fields and writes', () => {
@@ -185,6 +224,35 @@ test('the SQL query builder reads a view, and writes to none', () => {
   stock_metadata.delete();
   // @ts-expect-error -- a view is not written
   stock_metadata.as('m').delete();
+  // @ts-expect-error -- a view is not written
+  stock_metadata.insert([]);
+  // @ts-expect-error -- a view is not written
+  stock_metadata.insert(body);
+  // @ts-expect-error -- a view is not written
+  stock_metadata.insert([body]);
+  // @ts-expect-error -- a view is not written
+  stock_metadata.update({});
+  // @ts-expect-error -- a view is not written
+  stock_metadata.update(body);
+  // @ts-expect-error -- a view is not written
+  stock_metadata.update(() => body);
+  // @ts-expect-error -- a view is not written
+  stock_metadata.as('m').insert([]);
+  const either = db.sql.public['stock' as 'stock' | 'stock_metadata'];
+  // @ts-expect-error -- it can be a view
+  either.delete();
   expectTypeOf<keyof typeof stock_metadata.indexes>().toEqualTypeOf<never>();
   db.sql.archive.place.insert([{ id: 1, note: 'closed' }]);
+});
+
+test('a column of a table or a view has the type it has in each', () => {
+  type ColumnOf<Source extends string, Column extends string> = ComputeColumnJsType<
+    Contract,
+    'public',
+    Source,
+    Column,
+    CodecTypes
+  >;
+  expectTypeOf<ColumnOf<'stock' | 'stock_metadata', 'name'>>().toEqualTypeOf<string>();
+  expectTypeOf<ColumnOf<'stock' | 'stock_metadata', 'delivered'>>().toEqualTypeOf<boolean>();
 });

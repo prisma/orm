@@ -16,7 +16,7 @@ import { InvariantError } from '@internal/utils/invariant-error';
 import { addressedModel } from './collection-contract';
 import type { Filtered, Ordered } from './collection-types';
 import { ormError } from './orm-errors';
-import { domainModelSourceInNamespace } from './storage-resolution';
+import { modelSourceNameInNamespace } from './storage-resolution';
 import type {
   CollectionMethodModelTypeOf,
   NarrowedVariant,
@@ -157,7 +157,7 @@ function modelViews(context: ExecutionContext): Array<[string, CollectionMethodM
   const views: Array<[string, CollectionMethodModel]> = [];
   for (const [namespaceId, namespace] of Object.entries(contract.domain.namespaces)) {
     for (const [name, model] of Object.entries(namespace.models)) {
-      const sourceName = domainModelSourceInNamespace(contract, namespaceId, name);
+      const sourceName = modelSourceNameInNamespace(contract, namespaceId, name)?.name;
       const source =
         sourceName === undefined
           ? undefined

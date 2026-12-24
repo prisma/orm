@@ -298,13 +298,9 @@ export class TableProxyImpl<
     return new UpdateQueryImpl(this.#fromSource, this.#scope, setExpressions, this.ctx);
   }
 
-  delete = blindCast<
-    TableProxy<C, NsId, Name, Alias, AvailableScope, QC>['delete'],
-    'this is the proxy of a table, and the type of a table has a delete() that takes nothing'
-  >(
-    (): DeleteQuery<QC, AvailableScope, EmptyRow> =>
-      new DeleteQueryImpl(this.#fromSource, this.#scope, this.ctx),
-  );
+  delete(): DeleteQuery<QC, AvailableScope, EmptyRow> {
+    return new DeleteQueryImpl(this.#fromSource, this.#scope, this.ctx);
+  }
 
   #toJoined(): JoinedTables<QC, AvailableScope> {
     return new JoinedTablesImpl(emptyState(this.#fromSource, this.#scope), this.ctx);

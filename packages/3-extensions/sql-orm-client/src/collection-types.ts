@@ -36,6 +36,9 @@ export interface ModelNotReadFromAView {
   readonly [SourceKind]?: 'table' | undefined;
 }
 
+/** The `this` of a method that writes: a collection whose model isn't read from a view, or `Detached`, which is what a method has that is passed on as a function. */
+export type WritesToAModel<Detached> = Detached | (object & ModelNotReadFromAView);
+
 export declare const UniqueFilter: unique symbol;
 
 export interface HasUniqueFilter extends HasTypeState<{ readonly uniqueFilter: true }> {

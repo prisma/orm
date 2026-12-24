@@ -111,6 +111,7 @@ import type {
   TypeState,
   UniquelyFiltered,
   WithoutUniqueFilter,
+  WritesToAModel,
 } from './collection-types';
 import { isAll, shorthandToWhereExpr, whereArgOf } from './filters';
 import {
@@ -185,7 +186,6 @@ import {
   type ExactKeys,
   emptyGroupPagingState,
   emptyState,
-  type GivenToATable,
   type IncludeCombine,
   type IncludeCombineBranch,
   type IncludeExpr,
@@ -2352,7 +2352,8 @@ export class CollectionBase<
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self>>;
   async create(
-    data: GivenToATable<
+    this: WritesToAModel<void>,
+    data:
       | ResolvedCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>
       | ResolvedCreateInputWithRelations<
           TContract,
@@ -2360,10 +2361,6 @@ export class CollectionBase<
           State['variantValue'],
           State['nsId']
         >,
-      TContract,
-      ModelName,
-      State['nsId']
-    >,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<this>>;
   async create(data: unknown, configure?: (meta: MetaBuilder<'write'>) => void): Promise<unknown> {
@@ -2456,10 +2453,11 @@ export class CollectionBase<
     configure?: WriteConfigure,
   ): AsyncIterableResult<CollectionRowOf<Self>>;
   createAll(
-    data: readonly GivenToATable<
-      ResolvedScalarCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>,
+    this: WritesToAModel<void>,
+    data: readonly ResolvedScalarCreateInput<
       TContract,
       ModelName,
+      State['variantValue'],
       State['nsId']
     >[],
     optionsOrConfigure?:
@@ -2610,12 +2608,20 @@ export class CollectionBase<
    * Not supported on MTI variants — use `createAll(...)` instead.
    */
   async createAndCount(
-    data: readonly GivenToATable<
-      ResolvedScalarCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>,
+    this: WritesToAModel<void>,
+    data: readonly ResolvedScalarCreateInput<
       TContract,
       ModelName,
+      State['variantValue'],
       State['nsId']
     >[],
+    optionsOrConfigure?:
+      | CreateConflictOptions<TContract, ModelName, State['nsId']>
+      | WriteConfigure,
+    configure?: WriteConfigure,
+  ): Promise<number>;
+  async createAndCount(
+    data: readonly unknown[],
     optionsOrConfigure?:
       | CreateConflictOptions<TContract, ModelName, State['nsId']>
       | WriteConfigure,
@@ -2700,13 +2706,9 @@ export class CollectionBase<
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self>>;
   async upsert(
+    this: WritesToAModel<void>,
     input: {
-      create: GivenToATable<
-        ResolvedScalarCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>,
-        TContract,
-        ModelName,
-        State['nsId']
-      >;
+      create: ResolvedScalarCreateInput<TContract, ModelName, State['variantValue'], State['nsId']>;
       update: ScalarUpdateInput<TContract, ModelName, State['nsId'], State['variantValue']>;
       conflictOn?: UniqueKeyFieldList<TContract, ModelName, State['nsId']>;
     },
@@ -2804,7 +2806,7 @@ export class CollectionBase<
    * `MetaBuilder<'write'>` for attaching typed annotations to the call, including when the input contains relation callbacks.
    */
   async updateFirst<
-    Self extends CallWhereFirstOrPassAllToWhereForEveryRow & ModelNotReadFromAView,
+    Self extends ModelNotReadFromAView & CallWhereFirstOrPassAllToWhereForEveryRow,
     Values,
   >(
     this: Self,
@@ -2904,9 +2906,9 @@ export class CollectionBase<
    * `MetaBuilder<'write'>` for attaching typed annotations.
    */
   updateAll<
-    Self extends CallWhereFirstOrPassAllToWhereForEveryRow &
-      HasNoUniqueFilter &
-      ModelNotReadFromAView,
+    Self extends ModelNotReadFromAView &
+      CallWhereFirstOrPassAllToWhereForEveryRow &
+      HasNoUniqueFilter,
     Values,
   >(
     this: Self,
@@ -2998,9 +3000,9 @@ export class CollectionBase<
    * ```
    */
   async updateAndCount<
-    Self extends CallWhereFirstOrPassAllToWhereForEveryRow &
-      HasNoUniqueFilter &
-      ModelNotReadFromAView,
+    Self extends ModelNotReadFromAView &
+      CallWhereFirstOrPassAllToWhereForEveryRow &
+      HasNoUniqueFilter,
     Values,
   >(
     this: Self,
@@ -3053,7 +3055,7 @@ export class CollectionBase<
    * Accepts an optional `configure` callback that receives a
    * `MetaBuilder<'write'>` for attaching typed annotations.
    */
-  async deleteFirst<Self extends CallWhereFirstOrPassAllToWhereForEveryRow & ModelNotReadFromAView>(
+  async deleteFirst<Self extends ModelNotReadFromAView & CallWhereFirstOrPassAllToWhereForEveryRow>(
     this: Self,
     configure?: (meta: MetaBuilder<'write'>) => void,
   ): Promise<CollectionRowOf<Self & HasRow<CollectionRowOf<this>>> | null>;
@@ -3090,9 +3092,9 @@ export class CollectionBase<
    * `MetaBuilder<'write'>` for attaching typed annotations.
    */
   deleteAll<
-    Self extends CallWhereFirstOrPassAllToWhereForEveryRow &
-      HasNoUniqueFilter &
-      ModelNotReadFromAView,
+    Self extends ModelNotReadFromAView &
+      CallWhereFirstOrPassAllToWhereForEveryRow &
+      HasNoUniqueFilter,
   >(
     this: Self,
     configure?: (meta: MetaBuilder<'write'>) => void,
@@ -3120,9 +3122,9 @@ export class CollectionBase<
    * ```
    */
   async deleteAndCount<
-    Self extends CallWhereFirstOrPassAllToWhereForEveryRow &
-      HasNoUniqueFilter &
-      ModelNotReadFromAView,
+    Self extends ModelNotReadFromAView &
+      CallWhereFirstOrPassAllToWhereForEveryRow &
+      HasNoUniqueFilter,
   >(this: Self, configure?: (meta: MetaBuilder<'write'>) => void): Promise<number>;
   async deleteAndCount(configure?: (meta: MetaBuilder<'write'>) => void): Promise<number> {
     assertModelIsWritten(this.contract, this, 'deleteAndCount');

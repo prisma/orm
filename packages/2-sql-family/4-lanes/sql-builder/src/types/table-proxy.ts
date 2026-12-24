@@ -166,36 +166,31 @@ export type WhereFilter<
   Name extends TableNamesInNamespace<C, NsId>,
 > = ExpressionBuilder<TableScope<C, NsId, Name>, ContractToQC<C, NsId, Name>>;
 
-/** It distributes over the contract, so that a table stands for a table in code generic over the contract, which can write to it. */
-type SourceKindOf<
+export declare const TableOrView: unique symbol;
+
+/** What a method that writes needs: a table. Its name is what the compile error prints on a database view. */
+export interface NotADatabaseView {
+  readonly [TableOrView]?: 'table' | undefined;
+}
+
+/** The `this` of a method that writes: a table, or `Detached`, which is what a method has that is passed on as a function. */
+type WritesOnATable<Detached> = Detached | (object & NotADatabaseView);
+
+/** It distributes over the contract, so that a table stands for a table in code generic over the contract, which can write to it. It looks for a table first, so that a contract typed `any` has tables. */
+type TableOrViewKind<
   C extends TableProxyContract,
   NsId extends string,
   Name extends string,
 > = C extends unknown
-  ? C['storage']['namespaces'][NsId]['entries'] extends { readonly view: infer Views }
-    ? Name extends keyof Views
-      ? `${Name} is a database view, and nothing writes to a view`
+  ? [C['storage']['namespaces'][NsId]['entries']] extends [
+      { readonly table: { readonly [K in Name]: unknown } },
+    ]
+    ? 'table'
+    : C['storage']['namespaces'][NsId]['entries'] extends { readonly view: infer Views }
+      ? Name extends keyof Views
+        ? `${Name} is a database view, and nothing writes to a view`
+        : 'table'
       : 'table'
-    : 'table'
-  : never;
-
-/** Put on what a write is given: nothing for a table, and a type no value has for a view. On the values and not on the whole argument, so that generic code can still pass values it casts. */
-type OnlyOnATable<C extends TableProxyContract, NsId extends string, Name extends string> = [
-  SourceKindOf<C, NsId, Name>,
-] extends ['table']
-  ? unknown
-  : SourceKindOf<C, NsId, Name>;
-
-/** `delete()` takes no value to refuse, so on a view its `this` is a type no table proxy has. */
-type DeleteOf<
-  C extends TableProxyContract,
-  NsId extends string,
-  Name extends string,
-  Query,
-> = C extends unknown
-  ? [SourceKindOf<C, NsId, Name>] extends ['table']
-    ? () => Query
-    : (this: SourceKindOf<C, NsId, Name>) => Query
   : never;
 
 /** A table of the contract, or a database view, which offers the same for reading and refuses to be written to. */
@@ -209,6 +204,9 @@ export interface TableProxy<
 > extends JoinSource<TableScopeTable<C, NsId, Name>, Alias>,
     WithSelect<QC, AvailableScope, EmptyRow>,
     WithJoin<QC, AvailableScope, C['requiredCapabilities']> {
+  /** Whether this is a table. It exists in the types only. */
+  readonly [TableOrView]?: TableOrViewKind<C, NsId, Name>;
+
   /** The table's columns, for naming in a raw statement's row spec. */
   readonly columns: ColumnRefs<C, NsId, Name>;
 
@@ -220,23 +218,24 @@ export interface TableProxy<
   ): TableProxy<C, NsId, Name, NewAlias, RebindScope<AvailableScope, Alias, NewAlias>, QC>;
 
   insert(
+    this: WritesOnATable<void>,
     rows: ReadonlyArray<
-      ResolvedInsertValues<C, NsId, NamespaceTable<C, NsId, Name>, Name, QC['codecTypes']> &
-        OnlyOnATable<C, NsId, Name>
+      ResolvedInsertValues<C, NsId, NamespaceTable<C, NsId, Name>, Name, QC['codecTypes']>
     >,
   ): InsertQuery<QC, AvailableScope, EmptyRow>;
 
   update(
-    set: ResolvedUpdateValues<C, NsId, NamespaceTable<C, NsId, Name>, Name, QC['codecTypes']> &
-      OnlyOnATable<C, NsId, Name>,
+    this: WritesOnATable<void>,
+    set: ResolvedUpdateValues<C, NsId, NamespaceTable<C, NsId, Name>, Name, QC['codecTypes']>,
   ): UpdateQuery<QC, AvailableScope, EmptyRow>;
 
   update(
+    this: WritesOnATable<void>,
     callback: (
       fields: FieldProxy<AvailableScope>,
       fns: Functions<QC>,
-    ) => ResolvedUpdateExpressions<NamespaceTable<C, NsId, Name>> & OnlyOnATable<C, NsId, Name>,
+    ) => ResolvedUpdateExpressions<NamespaceTable<C, NsId, Name>>,
   ): UpdateQuery<QC, AvailableScope, EmptyRow>;
 
-  delete: DeleteOf<C, NsId, Name, DeleteQuery<QC, AvailableScope, EmptyRow>>;
+  delete(this: WritesOnATable<void>): DeleteQuery<QC, AvailableScope, EmptyRow>;
 }

@@ -1,7 +1,16 @@
 import type { Contract } from '@internal/contract/types';
-import { type ModelSource, modelSourceNamed } from '@internal/sql-contract/family-wiring';
-import type { SqlStorage, StorageTable } from '@internal/sql-contract/types';
+import {
+  type ModelSource,
+  modelSourceName,
+  modelSourceNamed,
+} from '@internal/sql-contract/family-wiring';
+import type {
+  SqlStorage,
+  SqlTableOrViewModelStorage,
+  StorageTable,
+} from '@internal/sql-contract/types';
 import { TableSource } from '@internal/sql-relational-core/ast';
+import { blindCast } from '@internal/utils/casts';
 import { ormError } from './orm-errors';
 
 function unknownTable(namespaceId: string, tableName: string) {
@@ -40,25 +49,20 @@ export function domainModelNamesInNamespace(
   return namespace ? Object.keys(namespace.models) : [];
 }
 
-/** The name of the table or view a model is read from. */
-export function domainModelSourceInNamespace(
+/** The kind and name of what a model is read from, or `undefined` when the namespace has no such model or its storage names neither a table nor a view. */
+export function modelSourceNameInNamespace(
   contract: Contract<SqlStorage>,
   namespaceId: string,
   modelName: string,
-): string | undefined {
+): Pick<ModelSource, 'entityKind' | 'name'> | undefined {
   const storage = contract.domain.namespaces[namespaceId]?.models[modelName]?.storage;
-  const name = storage?.['table'] ?? storage?.['view'];
-  return typeof name === 'string' ? name : undefined;
-}
-
-/** The view a model is read from, or `undefined` for a model stored in a table. */
-export function domainModelViewInNamespace(
-  contract: Contract<SqlStorage>,
-  namespaceId: string,
-  modelName: string,
-): string | undefined {
-  const view = contract.domain.namespaces[namespaceId]?.models[modelName]?.storage['view'];
-  return typeof view === 'string' ? view : undefined;
+  if (storage === undefined) return undefined;
+  const source = modelSourceName(
+    blindCast<SqlTableOrViewModelStorage, 'the storage of a SQL model names a table or a view'>(
+      storage,
+    ),
+  );
+  return typeof source.name === 'string' ? source : undefined;
 }
 
 export function tableSourceForContract(
