@@ -228,6 +228,8 @@ Going back means restoring the project's files and signing each database with th
 - Moving the pipeline builder to storage.
 - Reading a missing list as `[]` in the ORM.
 - Collection options the contract accepts and drops, index options that never reach it, and using a time-series collection beyond creating it (project 1.9).
+- A validator in the database that holds no `$jsonSchema`, or more than one (TML-4138): the migration-values project owns both.
+- BSON values in `contract.json`, such as a date in a partial filter or an `ObjectId` enum member (TML-3470). `documents` holds names, types and settings, never a value. Whoever adds such values uses the migration-values project's converter and records which form is written where.
 - Reading an index over an `@ignore` field, which the Prisma 6 reader refuses today.
 - Letting Prisma 6 keep writing after the move to Prisma 8's schema.
 
