@@ -31,7 +31,7 @@ describe('mongoUuidCodec', () => {
     ['a Binary of subtype 4', new Binary(bytes, 4)],
     [
       'a UUID of another copy of bson',
-      { _bsontype: 'Binary', sub_type: 4, buffer: bytes, position: 16, length: () => 16 },
+      { _bsontype: 'Binary', sub_type: 4, buffer: bytes, position: 16, length: (): number => 16 },
     ],
   ])('writes %s', async (_name, value) => {
     expect((await mongoUuidCodec.toWire(untyped(value), {})).toString()).toBe(text);
