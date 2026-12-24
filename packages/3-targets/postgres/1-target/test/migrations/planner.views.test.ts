@@ -222,6 +222,35 @@ describe('migration plan', () => {
     expect(succeeded(result).warnings).toBeUndefined();
   });
 
+  it.each([
+    ['alone', []],
+    ['beside another table', ['kept']],
+  ])(
+    'drops a table that becomes a view in a schema the same plan renames, %s in it',
+    async (_where, others) => {
+      const table = Object.fromEntries(others.map((name) => [name, tableOf()]));
+
+      const result = planMigration({
+        from: contractOf({ billing: { table: { ...table, totals: tableOf() } } }),
+        to: contractOf({ finance: { table, view: { totals } } }),
+        statements: [
+          {
+            kind: 'rename',
+            entity: 'namespace',
+            from: asNamespaceId('billing'),
+            to: asNamespaceId('finance'),
+          },
+        ],
+      });
+
+      expect(await operationIds(result)).toEqual([
+        'renameSchema.billing',
+        'dropTable.totals',
+        'unfilled view."finance"."totals"',
+      ]);
+    },
+  );
+
   it('creates the schema and the enum types of a namespace that has only views', async () => {
     const to = contractOf({ audit: { view: { totals }, enums: { state: ['open'] } } });
 

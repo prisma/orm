@@ -13,7 +13,7 @@ Spec: [spec.md](spec.md). Coordinator: isabella-33.
 | 2a | The stored view | 0, 1 | Merged, #31654 |
 | 2b | The client reads a view | 2a | In progress |
 | 3a | PostgreSQL verifies a view | 2a | Merged, #31662 |
-| 3b | PostgreSQL plans around a view | 3a | In progress |
+| 3b | PostgreSQL plans around a view | 3a | Merged, #31667 |
 | 3c | TypeScript declares a view | 2b, 3b | Not started |
 | 4 | `@@view` in a Prisma 8 schema, and `contract print` | 3c | Not started |
 | 5 | The Prisma 7 reader reads `view` blocks | 4, TML-4404 | Not started |
@@ -94,6 +94,8 @@ Remove the sentence in "1. Data Contract.md" that these commands refuse a view o
 A native enum declared in a schema that has only views is compared by nothing, because a schema without tables is pruned. A database whose enum has other members is signed today. Verification and planning both have to compare it, and nothing else in that schema may count as Prisma's. TML-4103 is the same fault without views.
 
 After a difference in a view, `db verify` suggests `db update`, which can't fix a view, and the dry runs of `db init` and `db update` don't mention a missing one. The first text is in the framework and stays. The finding itself says that `db update` doesn't create or change a view, and `db update` refuses with a way that works.
+
+When one plan renames a schema and the only table in it becomes a view, the `DROP TABLE` is left out: `buildPostgresPlanDiff` gets the origin's schemas by their old names and doesn't count the renamed one as owned. No data is lost, and the check after the change fails. This slice passes the names after the renames, and tests the case without a second table.
 
 From the final review of 3a, about the filter that leaves alone a table with the name of a declared view: if a table it keeps uses an enum type nobody declares, the plan still drops the type, PostgreSQL refuses, and the run rolls back. If it has a foreign key to a table whose primary key changes, the plan is refused with the wrong reason. No test shows yet that `db migrate` succeeds with a view; this slice adds one.
 

@@ -312,6 +312,9 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     }
     const { schema } = statements.value;
     const removedSchemas = removedNamespaceSchemas(options, schema);
+    const originSchemas = originSchemaNames(options.fromContract).map((name) =>
+      schemaNameAfterRenames(name, options.statements),
+    );
     const {
       issues: rawIssues,
       viewIssues,
@@ -321,7 +324,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       contract: options.contract,
       actualSchema: schema,
       frameworkComponents: options.frameworkComponents,
-      originSchemas: originSchemaNames(options.fromContract),
+      originSchemas,
       originExtensions: originExtensionNames(options.fromContract),
     });
     const policyDiffIssues = rawIssues.filter(isPolicyDiffIssue);
@@ -357,9 +360,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       options.policy.allowedOperationClasses.includes('widening') ||
       options.policy.allowedOperationClasses.includes('destructive');
     const coalesced = coalesceSubtreeIssues(
-      relationalDiffIssues.filter(
-        (issue) => !isOriginNamespaceIssue(issue, originSchemaNames(options.fromContract)),
-      ),
+      relationalDiffIssues.filter((issue) => !isOriginNamespaceIssue(issue, originSchemas)),
     );
     const owned = retainUnownedExtras(coalesced, options.ownership, (ddlSchemaName) =>
       namespaceIdOfSchema(options, ddlSchemaName),
@@ -1267,6 +1268,20 @@ function undeclaredTablesUnderViewNames(
 function holdsView(schema: PostgresDatabaseSchemaNode, schemaName: string): boolean {
   return Object.values(ownEntry(schema.namespaces, schemaName)?.views ?? {}).some(
     ({ occupiedBy }) => occupiedBy === undefined,
+  );
+}
+
+/** The name a schema of the origin contract has after the namespace renames of the plan. */
+function schemaNameAfterRenames(
+  schemaName: string,
+  statements: readonly ResolvedMigrationStatement[],
+): string {
+  return statements.reduce(
+    (name, statement) =>
+      statement.kind === 'rename' && statement.entity === 'namespace' && statement.from === name
+        ? statement.to
+        : name,
+    schemaName,
   );
 }
 
