@@ -58,14 +58,14 @@ The Prisma 7 schema is the one description of the database that Prisma 7's own m
 
 ## Every construct is described exactly, or it is an error
 
-There is no third outcome. Each construct in the schema is either lowered to a contract that describes the database exactly, or refused with a diagnostic that names the construct, gives its position, and states an edit that is valid in Prisma 7. The reader never guesses, never approximates, and never drops anything silently. A contract that quietly describes something other than the live database is worse than a refusal: it passes `db sign` and fails later, in production.
+There is no third outcome. Each construct in the schema is either lowered to a contract that describes the database exactly, or refused with a diagnostic that names the construct, gives its position, and states an edit that is valid in Prisma 7. The reader never guesses, never approximates, and never drops anything silently. A contract that quietly describes something other than the live database is worse than a refusal: it passes `db sign` and fails later, in production. (**Amended December 24, 2026:** there is one deliberate exception, for the operator class of an index. See [the amendment](#amendment-december-24-2026--the-contract-decides-what-is-read-not-prisma-8s-schema-language).)
 
 Two rules follow, and they are what separate this reader from a compatibility layer:
 
-- **Prisma 8's own checks are not loosened to admit a construct.** Where the contract cannot describe a shape, for example a column type with no Prisma 8 codec such as `@db.Citext`, the reader reports an error rather than relaxing the parser or interpreter that refuses it. (**Amended December 24, 2026:** this rule used to name Prisma 8's schema language instead of the contract. See [the amendment](#amendment-december-24-2026--the-contract-decides-what-is-read-not-prisma-8s-schema-language).)
+- **Prisma 8's own checks are not loosened to admit a construct.** Where the contract cannot describe a shape, for example a view, the reader reports an error rather than relaxing the parser or interpreter that refuses it. (**Amended December 24, 2026:** this rule used to name Prisma 8's schema language instead of the contract. See [the amendment](#amendment-december-24-2026--the-contract-decides-what-is-read-not-prisma-8s-schema-language).)
 - **A construct Prisma 8 cannot express is a reason to build the feature.** Each refusal records a gap in Prisma 8's own authoring surface, to be designed on its own terms. It is not a defect of the reader.
 
-The set of refusals is therefore a standing list of Prisma 8 features to build, each with a real user behind it.
+The set of refusals, the reader's and those of `contract print`, is therefore a standing list of Prisma 8 features to build, each with a real user behind it.
 
 ## "Exactly" means what `db verify` compares
 
@@ -195,9 +195,12 @@ is read as
 
 `opclasses` gives each class by its name in PostgreSQL's catalog, without a schema. A class written with its schema, or with parameters such as `gist_trgm_ops(siglen=32)`, is refused, because the contract cannot describe it.
 
-A schema that states no class is compared without one, so `db verify` does not report a class that only the database has. Two cases follow:
+A class is compared by its name, and only when the schema states one. So `db verify` and `db sign` do not report:
 
-- `prisma db pull` of Prisma 7 leaves out the class of a B-tree index, so a pulled schema can lack a class the database has. Nothing reports it.
-- Removing `ops` from a schema plans no operation, and `db verify` reports no difference in the index. The contract's hash changes, so a signed database still needs the migration without operations that `migration plan` writes. The database keeps its index, and a new database gets the default class.
+- **A class the schema leaves out.** `prisma db pull` of Prisma 7 leaves out the class of a B-tree or hash index, so a pulled schema can lack a class the database has. A new database then gets the default class.
+- **Parameters.** Prisma 7's `db pull` writes `raw("gist_trgm_ops")` for a live `gist_trgm_ops(siglen=32)`. A new database gets the default parameters.
+- **A class of the same name in another schema.**
 
-Comparing the class strictly would report the first case as a difference in a database nobody changed, and would refuse contracts `contract infer` has already written, which state no class.
+This is an exception to the rule that a contract never quietly differs from the database. Reporting a class the schema leaves out would show a difference in a database nobody changed, and would refuse contracts `contract infer` has already written, which state no class. Reporting parameters would refuse a pulled schema, and no edit of it would help.
+
+Removing `ops` from a schema plans no operation, because the new contract accepts any class. The contract's hash changes, so a signed database needs a new signature: `db sign` when there are no migrations, and otherwise the migration without operations that `migration plan` writes. Adding `ops` to a contract that already has a baseline cannot be planned ([ADR 243](ADR%20243%20-%20Name-identified%20indexes%20and%20exact-name%20adoption.md#equivalence-matrix)).

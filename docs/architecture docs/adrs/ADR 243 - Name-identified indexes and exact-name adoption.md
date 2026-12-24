@@ -96,7 +96,7 @@ The index content tuple is a stability commitment — changing it re-suffixes ev
   columns ?? [] /* authored order */, unique, type ?? '', sortedOptions ]
 ```
 
-An index that states operator classes adds a seventh element, its `[column, class]` pairs sorted by column (added December 24, 2026). An index that states none hashes to the value it always had.
+An index that states operator classes adds a seventh element, its `[column, class]` pairs sorted by column (added December 24, 2026). An index that states none hashes to the value it always had. The next optional part, such as collations, takes the eighth place. Each part has a fixed place, and an absent part before a present one is written as `[]`, which no stated part produces, because a stated part is never empty. Without that rule, an index with only a collation could hash like one with an operator class.
 
 `sortedOptions` is `[key, String(value)]` pairs sorted by key. Prefix, schema, and table are excluded, for ADR 234's reasons. The RLS tuple is unchanged. A table of literal content-to-hash pairs is pinned in the naming tests, so a change to the tuple encoding fails the suite rather than silently renaming every user's indexes.
 
@@ -122,7 +122,13 @@ An operator class is compared in one direction (added December 24, 2026). Postgr
 | states X | the database has Y, or the other contract states Y | different |
 | states X | the other contract states none | different |
 
-"States none" means unspecified, not the default, because contracts written before `opclasses` existed, and those `contract infer` writes, leave the class out and must keep verifying. Introspection therefore keeps the live classes in a field of their own (`SqlIndexIR.liveOpclasses`), where neither the content hash nor `contract infer` sees them. For an exact-named index, adding a class between two contracts is a change that cannot be planned, like any other change to it, even when the class is the default: without a database nothing knows the default. Removing one plans nothing, and the database keeps its class. A check that two indexes of one contract are the same index, used to remove duplicates, does not use this rule: there a stated and an unstated class differ in both directions.
+A class is compared by name only, without its schema or its parameters. When two contracts are compared, the older one is the actual side. What follows:
+
+- **"States none" means unspecified, not the default.** Contracts written before `opclasses` existed, and those `contract infer` writes, leave the class out and must keep verifying.
+- **Introspection keeps the live classes in a field of their own** (`SqlIndexIR.liveOpclasses`), where neither the content hash nor `contract infer` sees them.
+- **An exact-named index:** adding or changing a class between two contracts cannot be planned, even when the class is the default, because without a database nothing knows the default. Removing a class plans no operation, and the database keeps it.
+- **A wire-named index:** the class is in the hash, so any change gives a new name. Removing a class renames the index, and the database keeps the class under a name whose hash states none. Adding or changing one drops and creates the index.
+- **Duplicate removal does not use this rule.** For two indexes of one contract, a stated and an unstated class differ in both directions.
 
 Wire-named nodes still compare structured attributes, so out-of-band structured drift such as `ALTER INDEX … SET (fillfactor=…)` surfaces as `not-equal`; only reprinted bodies are exempt. Exact-mode byte comparison is deliberately un-normalized: both sides are reprints in the supported flow, and normalizing would only mask real drift. When the `where` of an exact-named index differs, `db verify` shows both texts, and when a stated operator class differs it names both classes.
 
@@ -131,7 +137,7 @@ Wire-named nodes still compare structured attributes, so out-of-band structured 
 - `not-found` produces `CREATE [UNIQUE] INDEX`, with bodies rendered verbatim and `WHERE (…)` for partial indexes. `not-expected` produces `DROP INDEX` under a destructive policy. `not-equal` produces a `MIGRATION.CHANGE_CANNOT_BE_PLANNED` conflict.
 - **Rename pairing runs in two passes**, both widening-class, per `(schema, table)`, and deterministic by sorted names:
   1. *Hash pairing.* A missing and an extra whose wire names share a hash under different prefixes pair into `ALTER INDEX … RENAME TO`. This is ADR 234's rename detection, now serving indexes.
-  2. *Content pairing.* A remaining missing wire-named node and a remaining extra of any name shape that are content-equal — structured attributes strict, bodies byte-equal — pair into a rename. This is the exact-to-wire transition and the pre-1.0 upgrade path. It pairs only when the body text is byte-identical, so switching the name mode and rewriting the body must be separate migrations; done together they degrade to create-and-drop.
+  2. *Content pairing.* A remaining missing wire-named node and a remaining extra of any name shape that are content-equal — structured attributes strict, bodies byte-equal — pair into a rename. An operator class compares as in the [equivalence matrix](#equivalence-matrix), so a missing node that states none pairs with an extra of any class. This is the exact-to-wire transition and the pre-1.0 upgrade path. It pairs only when the body text is byte-identical, so switching the name mode and rewriting the body must be separate migrations; done together they degrade to create-and-drop.
 - Under an additive-only policy both passes are skipped and pairing degrades to the additive half. The new name is created now, and because the rename precheck requires its target to be absent, the old object can then only leave through a destructive-allowed drop, never a later rename. A rename happens only when a widening-allowed plan is the *first* convergence. This matches the existing RLS rename degradation.
 
 ## Adoption and inference

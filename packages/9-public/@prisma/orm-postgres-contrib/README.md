@@ -283,7 +283,7 @@ What to know about this form:
 - **The expression names the database column, quoted:** `"title"`, or the name in `@map` when the field has one, not the field name.
 - **PSL writes index options as strings.** Trigram indexes need none.
 - **Use `name:`, not `map:`.** The name you give gains a hash suffix, such as `post_title_trgm_c034797f`, which changes when the index changes. The `map:` form does not match the database, because PostgreSQL keeps the operator class on a plain column, so Prisma reads the index back as a column, not as the expression.
-- **`db verify` checks an expression index by its name only.** A change to the expression in the contract changes the name, and the planner rebuilds the index. A change made by hand in the database is not detected.
+- **`db verify` does not compare the expression of an index.** It finds the index by its name, and compares only its type, options and uniqueness. A change to the expression in the contract changes the name, and the planner rebuilds the index. A change made by hand to the expression in the database is not detected.
 - **Renaming the column means editing the expression by hand.**
 - **This is the current form.** A per-column operator class is planned, and will ship with upgrade instructions from this form.
 
@@ -340,20 +340,13 @@ Prisma 7 declared a trigram index with an operator class on the column:
 @@index([title(ops: raw("gin_trgm_ops"))], type: Gin)
 ```
 
-`prisma7Schema(...)` reads the operator class into the contract, so `db sign` checks that the database has it, and the baseline migration creates the index with it on a new database. Keep `ops:` in the schema. If you removed the `@@index` line because an earlier release refused it, put it back and run `contract emit` and `db sign`.
+`prisma7Schema(...)` reads the operator class into the contract, and `db sign` checks that the database has it. Write the class without its schema and without parameters such as `siglen`; the error for either form says what that costs. If you removed `ops:` or the whole line because an earlier release refused it, put it back, as [Operator classes on indexes](https://github.com/prisma/orm/blob/main/packages/3-targets/postgres/9-facade/README.md#operator-classes-on-indexes) describes.
 
-Prisma 8's own schema has no syntax for an operator class in a field list yet, so `contract print` refuses the contract and names the index. You can keep the Prisma 7 schema as the contract source until it has. To move to Prisma 8's own schema now:
+To move to Prisma 8's own schema, follow [Leave Prisma 7 with an operator class on an index](https://github.com/prisma/orm/blob/main/packages/3-targets/postgres/9-facade/README.md#leave-prisma-7-with-an-operator-class-on-an-index). A trigram class is never the default, so a trigram index needs all of its steps. Its line in the printed schema is:
 
-1. Follow the [Prisma ORM 7 to 8 guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/postgresql) until every database is signed and `migration plan` has written the baseline.
-2. Delete the `@@index` line from the Prisma 7 schema, run `prisma contract print --output src/prisma/contract.prisma`, and point `contract` at that file. Do not run `contract emit`, `db update` or a Prisma 7 migration between the two.
-3. Add the index to its model as an expression index, and run `contract emit`:
-
-   ```prisma
-   @@index(expression: sql`"title" gin_trgm_ops`, type: "gin", name: "post_title_trgm")
-   ```
-
-4. Run `migration plan --name title-index`. It plans two operations: it drops the old index and creates the new one.
-5. On each database, production included, compare the definitions, as under "Adopting an existing trigram index". Then rename the index to the name the plan shows, `ALTER INDEX "public"."Post_title_idx" RENAME TO "<name from the plan>"`, run `db migrate`, and run `db verify`. The migration finds both operations done and does not build the index. If a deploy runs `db migrate`, rename the index just before the deploy that applies this migration: until then `db verify` reports the old name as missing. Without the rename, the migration builds the index again and blocks writes to the table while it does.
+```prisma
+@@index(expression: sql`"title" gin_trgm_ops`, type: "gin", name: "post_title_trgm")
+```
 
 ### What the pg_trgm pack does not cover
 
@@ -553,7 +546,7 @@ const createImmutableUnaccent = rawSql({
 - **Building the index blocks writes.** On a large table, building the index takes time and the table is locked against writes while it builds; plan for that.
 - **The expression names the database column, quoted:** `"name"`, or the name in `@map` when the field has one.
 - **Use `name:`, not `map:`.** The name gains a hash suffix, such as `person_name_unaccent_1a2b3c4d`, which changes when the index changes.
-- **`db verify` checks an expression index by its name only.** It does not check the wrapper function.
+- **`db verify` does not compare the expression of an index.** It finds the index by its name, and compares only its type, options and uniqueness. It does not check the wrapper function.
 - **If you change the dictionary's rules file**, rebuild the index with `REINDEX`: it holds the text as the old rules unaccented it.
 
 ### Prisma 7 projects
@@ -734,7 +727,7 @@ What to know about this form:
 - **Building the index blocks writes.** On a large table, building the index takes time and the table is locked against writes while it builds; plan for that.
 - **The expression names the database column, quoted:** `"name"`, or the name in `@map` when the field has one.
 - **Use `name:`, not `map:`.** The name gains a hash suffix, such as `person_name_dmetaphone_1a2b3c4d`, which changes when the index changes.
-- **`db verify` checks an expression index by its name only.** A change to the expression in the contract changes the name, and the planner rebuilds the index. A change made by hand in the database is not detected.
+- **`db verify` does not compare the expression of an index.** It finds the index by its name, and compares only its type, options and uniqueness. A change to the expression in the contract changes the name, and the planner rebuilds the index. A change made by hand to the expression in the database is not detected.
 
 ### Prisma 7 projects
 
