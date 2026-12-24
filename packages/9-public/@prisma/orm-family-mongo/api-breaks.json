@@ -14,8 +14,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "e3080e50c6573d7f",
-    "reason": "It holds `BuildRefusal`, an open set, which gains nine kinds for the refusals of a model that is not stored in one place; code that switches over it already needs a default branch."
+    "fingerprint": "83040b3268f49aee",
+    "reason": "It holds `BuildRefusal`, an open set, which gains nine kinds for the refusals of a model that is not stored in one place; code that switches over it already needs a default branch. It also gains `storedNameSharedWithEmbed`, `documentIdOnVariant`, `embeddedListAsDocumentId`, `valueObjectAsDocumentId` and `variantCollectionWithoutBaseCollection`, for documents a collection cannot store as declared."
   },
   {
     "path": "./contract-ts",
@@ -23,8 +23,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "15e0539c0dfc06f8",
-    "reason": "`BuildRefusal` is an open set, and gains `ownedModelHasCollection`, `ownerOnVariant`, `rootWithoutCollection`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place; code that switches over it already needs a default branch."
+    "fingerprint": "70c97c43577514da",
+    "reason": "`BuildRefusal` is an open set, and gains `ownedModelHasCollection`, `ownerOnVariant`, `rootWithoutCollection`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place; code that switches over it already needs a default branch. It also gains `storedNameSharedWithEmbed`, `documentIdOnVariant`, `embeddedListAsDocumentId`, `valueObjectAsDocumentId` and `variantCollectionWithoutBaseCollection`, for documents a collection cannot store as declared."
   },
   {
     "path": "./contract-ts",
@@ -32,8 +32,8 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "ea8a50e761cc6dfa",
-    "reason": "It returns `BuildRefusal`, an open set, which gains nine kinds for the refusals of a model that is not stored in one place; code that switches over it already needs a default branch."
+    "fingerprint": "d4cc69e53c51fc90",
+    "reason": "It returns `BuildRefusal`, an open set, which gains nine kinds for the refusals of a model that is not stored in one place; code that switches over it already needs a default branch. It also gains `storedNameSharedWithEmbed`, `documentIdOnVariant`, `embeddedListAsDocumentId`, `valueObjectAsDocumentId` and `variantCollectionWithoutBaseCollection`, for documents a collection cannot store as declared."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -41,8 +41,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "e3080e50c6573d7f",
-    "reason": "It holds `BuildRefusal`, an open set, which gains nine kinds for the refusals of a model that is not stored in one place; code that switches over it already needs a default branch."
+    "fingerprint": "83040b3268f49aee",
+    "reason": "It holds `BuildRefusal`, an open set, which gains nine kinds for the refusals of a model that is not stored in one place; code that switches over it already needs a default branch. It also gains `storedNameSharedWithEmbed`, `documentIdOnVariant`, `embeddedListAsDocumentId`, `valueObjectAsDocumentId` and `variantCollectionWithoutBaseCollection`, for documents a collection cannot store as declared."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -50,8 +50,8 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "15e0539c0dfc06f8",
-    "reason": "`BuildRefusal` is an open set, and gains `ownedModelHasCollection`, `ownerOnVariant`, `rootWithoutCollection`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place; code that switches over it already needs a default branch."
+    "fingerprint": "70c97c43577514da",
+    "reason": "`BuildRefusal` is an open set, and gains `ownedModelHasCollection`, `ownerOnVariant`, `rootWithoutCollection`, `referenceToModelWithoutCollection`, `embeddedModelNotOwned`, `embeddedModelHasCollection`, `embeddedModelContainsItself`, `embeddedModelIsVariant` and `embedRelationOnVariant`, the refusals of a model that is not stored in one place; code that switches over it already needs a default branch. It also gains `storedNameSharedWithEmbed`, `documentIdOnVariant`, `embeddedListAsDocumentId`, `valueObjectAsDocumentId` and `variantCollectionWithoutBaseCollection`, for documents a collection cannot store as declared."
   },
   {
     "path": "./contract-ts/contract-builder",
@@ -59,7 +59,7 @@
     "test": "value",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "ea8a50e761cc6dfa",
-    "reason": "It returns `BuildRefusal`, an open set, which gains nine kinds for the refusals of a model that is not stored in one place; code that switches over it already needs a default branch."
+    "fingerprint": "d4cc69e53c51fc90",
+    "reason": "It returns `BuildRefusal`, an open set, which gains nine kinds for the refusals of a model that is not stored in one place; code that switches over it already needs a default branch. It also gains `storedNameSharedWithEmbed`, `documentIdOnVariant`, `embeddedListAsDocumentId`, `valueObjectAsDocumentId` and `variantCollectionWithoutBaseCollection`, for documents a collection cannot store as declared."
   }
 ]

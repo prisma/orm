@@ -148,10 +148,10 @@ function isSameField(a: MongoDocumentField, b: MongoDocumentField): boolean {
     return false;
   }
   if (!isPlainScalar(a) || !isPlainScalar(b)) return isSameStoredField(a, b);
-  const elementNullable = ({ many }: MongoDocumentField) => many && many.elementNullable;
+  const elementNullable = ({ many }: MongoDocumentField) => (many ? many.elementNullable : false);
   return (
     Boolean(a.many) === Boolean(b.many) &&
-    Boolean(elementNullable(a)) === Boolean(elementNullable(b)) &&
+    elementNullable(a) === elementNullable(b) &&
     Boolean(a.dict) === Boolean(b.dict)
   );
 }
@@ -262,7 +262,8 @@ function isStoredInside(models: Models, name: string, container: string): boolea
     if (each === container) return true;
     seen.add(each);
     const owner: string | undefined = entryIn(models, each)?.owner;
-    const ownerModel = owner === undefined ? undefined : entryIn(models, owner);
+    const ownerModel: ContractModel<MongoModelStorage> | undefined =
+      owner === undefined ? undefined : entryIn(models, owner);
     each = ownerModel !== undefined && embeds(ownerModel, each) ? owner : undefined;
   }
   return false;
