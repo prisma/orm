@@ -10,7 +10,7 @@ Each pull request stays a draft until both review passes are clean, manual QA is
 
 | # | Slice | Ticket | Depends on | Outcome |
 | --- | --- | --- | --- | --- |
-| 1 | `document-id-on-create` | TML-4386 | none | Every create method requires an id nothing fills, and upsert by id works with a generated id |
+| 1 | `document-id-on-create` | TML-4389 | none | Every create method requires an id nothing fills, and upsert by id works with a generated id |
 | 2 | `reader-ids` | TML-4386 | 1, so that the reader never accepts an id that `create` lets you omit | The reader accepts ids of any type MongoDB allows, `now()` and `@updatedAt` on optional fields, and `Unsupported` |
 | 3 | `id-lists` | TML-4387 | 2 (same reader code) | The reader and MongoDB PSL read a to-many relation from an id list, and `include` loads it |
 | 4 | `id-generators` | TML-4182 | 1, 2 | MongoDB generates `uuid`, `cuid`, `ulid`, `nanoid` and `ksuid` values, and the reader reads the Prisma 6 defaults |
