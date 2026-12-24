@@ -48,7 +48,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react-swc": "^4.3.2",
-    "jsdom": "^30.1.3",
+    "jsdom": "^31.0.1",
     "temporal-polyfill": "^1.0.8",
     "temporal-spec": "1.0.1",
     "tsx": "catalog:",
