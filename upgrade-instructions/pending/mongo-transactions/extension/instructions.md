@@ -9,7 +9,7 @@ changes:
         - '\bMongoDriver\b'
   - id: mongo-runtime-runs-transactions
     summary: |
-      `MongoRuntime` has two new required methods, `transaction(fn)` and `inTransaction()`. Code that implements the interface, or wraps a runtime in an object of its own, adds them.
+      `MongoRuntime` has a new required method, `transaction(fn)`. Code that implements the interface, or wraps a runtime in an object of its own, adds it.
     detection:
       glob: "**/*.{ts,tsx,mts,cts}"
       matches:
@@ -56,11 +56,10 @@ beginTransaction: () => Promise.reject(new Error('This test driver has no transa
 
 `MongoRuntime` comes from `@prisma/orm-family-mongo/runtime`. This applies to a class or an object that implements it. Code that calls `createMongoRuntime(...)` or `db.runtime()` needs no change.
 
-An object that wraps a runtime passes both calls on:
+An object that wraps a runtime passes the call on:
 
 ```ts
 transaction: (fn) => runtime.transaction(fn),
-inTransaction: () => runtime.inTransaction(),
 ```
 
 `fn` receives a `MongoRuntimeTransactionContext`. When the wrapper does something for each `query` or `execute`, do the same for the context before you pass it to `fn`.

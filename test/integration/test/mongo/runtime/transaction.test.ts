@@ -133,9 +133,8 @@ describe('runtime.transaction', { timeout: timeouts.spinUpMongoMemoryServer }, (
   });
 
   it('says whether it is in a transaction, and whether that has ended', async () => {
-    expect(observed.runtime.inTransaction()).toBe(false);
     const { kept } = await observed.runtime.transaction(async (tx) => {
-      expect([tx.inTransaction(), tx.invalidated]).toEqual([true, false]);
+      expect(tx.invalidated).toBe(false);
       return { kept: tx };
     });
     expect(kept.invalidated).toBe(true);

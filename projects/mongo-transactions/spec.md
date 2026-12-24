@@ -199,7 +199,7 @@ A transaction is an activity of kind `transaction`, as the record on activities 
 
 Outside a transaction, `upsert` sends its command a second time after a duplicate-key error. The client API project left it to us to let the error through inside one, and we do. A second attempt could not be sent, and its error would hide the real one. In a race with another writer MongoDB reports a write conflict here.
 
-What `mongoOrm` takes as its `runtime` gets a required member `inTransaction(): boolean`, the name SQL's activity handles use. It is required so that a wrapped `tx` cannot lose it unnoticed. It is not on `MongoQueryExecutor`, which prepared handles take and which has no use for it. Nested writes will need the same answer.
+The runtime has no public member that says whether it is in a transaction, because nothing needs to ask. Every exported member stays for good, and whoever implements `MongoRuntime` would have to write it. If nested writes need the answer later, the runtime can give it internally, as it does for prepared statements.
 
 ### 10. Closing
 
@@ -213,7 +213,7 @@ What `mongoOrm` takes as its `runtime` gets a required member `inTransaction(): 
 | Runtime | `MongoRuntime.transaction(fn)`, whose callback gets a `MongoRuntimeTransactionContext`. It owns the activity, the guard on ended transactions, and the two `RUNTIME.*` errors. `RUNTIME.TRANSACTION_ROLLBACK_FAILED` does not occur: an abort that cannot be sent is not an error, since the server then ends the transaction itself |
 | Client | `db.transaction(fn)`, which adds the client's members to the runtime's context |
 
-SQL reaches the same through `connection()` and a function `withTransaction(runtime, fn)`. MongoDB has no held connections, so a method on the runtime is enough. The runtime that `db.runtime()` gives keeps `transaction` and `inTransaction`, as SQL's keeps `connection()`, so that code which receives only a runtime can open a transaction, and `mongoOrm` can be built on it.
+SQL reaches the same through `connection()` and a function `withTransaction(runtime, fn)`. MongoDB has no held connections, so a method on the runtime is enough. The runtime that `db.runtime()` gives keeps `transaction`, as SQL's keeps `connection()`, so that code which receives only a runtime can open a transaction, and `mongoOrm` can be built on it.
 
 ## Non-goals
 

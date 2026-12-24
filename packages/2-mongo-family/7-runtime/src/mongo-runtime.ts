@@ -171,8 +171,6 @@ export interface MongoRuntime extends MongoQueryExecutor {
    * A transaction has one level. Calling this inside `fn` runs a second, independent transaction.
    */
   transaction<R>(fn: (tx: MongoRuntimeTransactionContext) => PromiseLike<R>): Promise<R>;
-  /** Always `false`; on a transaction's context it is `true`. */
-  inTransaction(): boolean;
   /**
    * Refuses new work, waits for the transactions that are open to end, then closes the driver.
    *
@@ -551,10 +549,6 @@ class MongoRuntimeImpl
       throw invalidStatisticsResult(exec.command.kind, countField);
     }
     return { affectedRows };
-  }
-
-  inTransaction(): boolean {
-    return false;
   }
 
   async transaction<R>(fn: (tx: MongoRuntimeTransactionContext) => PromiseLike<R>): Promise<R> {
