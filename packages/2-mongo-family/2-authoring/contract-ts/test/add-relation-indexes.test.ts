@@ -368,8 +368,9 @@ describe('the relation indexes of prepareIndexes', () => {
         relations: [belongsTo('member', ['orgId', 'memberIds'])],
       });
       const video = (fields: readonly FieldNode[]) => variant('Video', { fields });
+      const orgIds: FieldNode = { ...list('orgIds'), storedName: 'orgId' };
 
-      expect(indexNamesOf([base, article, video([list('orgId'), list('memberIds')])])).toEqual([]);
+      expect(indexNamesOf([base, article, video([orgIds, list('memberIds')])])).toEqual([]);
       expect(indexNamesOf([base, article, video([text('orgId'), list('memberIds')])])).toEqual([
         'orgId_1_memberIds_1',
       ]);

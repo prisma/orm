@@ -26,7 +26,9 @@ changes:
 
 ## `mongo-relation-indexes`
 
-This applies to a Prisma 8 schema for MongoDB, in PSL (a file with `// use prisma-8`) or TypeScript, that has relations. On SQL databases a relation already gets its index. If the config gives `defaultControlPolicy` to `typescriptContract` or `typescriptContractFromPath`, do `mongo-config-default-control-policy` below first, because the contract does not emit until then.
+This applies to a Prisma 8 schema for MongoDB, in PSL (a file with `// use prisma-8`) or TypeScript, that has relations. On SQL databases a relation already gets its index.
+
+Before you change anything, copy the current `contract.json`: step 3 compares it with the new one. Then, if the config gives `defaultControlPolicy` to `typescriptContract` or `typescriptContractFromPath`, do `mongo-config-default-control-policy` below, because the contract does not emit until then. It only moves the option. The emit and the migration for both changes are in the steps here.
 
 Take a `Post` with `author User @relation(fields: [authorId], references: [id])`. Reading it from the side without `fields:`, as `include('posts')` on users does, looks up posts by `authorId`, and without an index MongoDB reads the whole collection. So a relation that no index serves now gets one, except when its only field is stored as `_id`, or when a document can hold two of its fields as lists. An index **serves** a relation when all of these hold:
 
@@ -38,7 +40,7 @@ A **variant** is a model with `@@base`, stored in the collection of its base mod
 
 You can keep an `@@index([authorId])` you wrote for a relation of the same model: it serves the relation, and nothing changes.
 
-1. **Emit the contract:** keep a copy of the old `contract.json`, then run `prisma contract emit`. If it refuses a relation with `PSL_INVALID_INDEX` or `CONTRACT.NAME_DUPLICATE`, saying that the relation "implies the index" and that another index "has that name and does not serve the relation", find that index here, make the change and emit again:
+1. **Emit the contract:** `prisma contract emit`. If it refuses a relation with `PSL_INVALID_INDEX` or `CONTRACT.NAME_DUPLICATE`, saying that the relation "implies the index" and that another index "has that name and does not serve the relation", find that index here, make the change and emit again:
 
    | The index that has the name | What to write | What the migration does |
    | --- | --- | --- |
@@ -60,7 +62,7 @@ You can keep an `@@index([authorId])` you wrote for a relation of the same model
    author: rel.belongsTo(User, { from: 'authorId', to: User.ref('id'), index: false }),
    ```
 
-   If step 1 changed nothing and every relation that got an index now says `index: false`, the contract is as it was. There is nothing to migrate, so skip the other steps.
+   If step 1 changed nothing, every relation that got an index now says `index: false`, and you did not move `defaultControlPolicy` into the contract, then the contract is as it was. There is nothing to migrate, so skip the other steps.
 
    **If a TypeScript contract sets `controlPolicy` or `defaultControlPolicy`,** which say how much of a collection Prisma manages (a MongoDB PSL schema cannot set them):
 
@@ -74,11 +76,14 @@ You can keep an `@@index([authorId])` you wrote for a relation of the same model
    | No index that begins with `authorId` | Nothing |
    | `{ authorId: 1 }`, named `authorId_1`, no other options | Nothing. The migration skips the index |
    | `{ authorId: 1 }`, another name such as `posts_author`, no other options | Write it in the schema with its name: `@@index([authorId], map: "posts_author")`, or `index({ authorId: 1 }, { name: 'posts_author' })` |
-   | `{ authorId: 1 }`, named `authorId_1`, `unique` and no other option | Write `@@unique([authorId])`, or `index({ authorId: 1 }, { unique: true })`. It serves the relation |
+   | `{ authorId: 1 }`, named `authorId_1`, `unique` and no other option | Write `@@unique([authorId])`, or `index({ authorId: 1 }, { unique: true })`. It serves the relation. The migration then creates this unique index in every other database too: that fails where values repeat, and refuses repeats from then on. If only some databases have it, ask the user whether values must be unique. If not, write `index: false` on the relation instead |
    | The name `authorId_1`, but it does not serve the relation, such as a `sparse` index | Write it in the schema as it is, and add an index with a name of its own for the relation: `@@index([authorId], sparse: true)` and `@@index([authorId], map: "authorId_lookup")`. Or write only `index: false` on the relation. Don't rename it as step 1 says: that is for an index the old contract had. The migration would not drop this one, and would stop |
    | A longer index that would serve the relation, such as `{ authorId: 1, createdAt: -1 }`, or a hashed one, `{ authorId: 'hashed' }` | Write it in the schema with its keys and name. The relation then gets no index of its own. If you leave it out, the migration creates `authorId_1` beside it, which only costs space and writes |
+   | Any other index under another name, such as a sparse `author_sparse` | Nothing. The migration creates `authorId_1` beside it |
 
    After a change, emit again. The migration has a `createIndex` for each index you added to the schema, and `prisma db migrate` skips it when the database has that index. Without the change, a migration stops at an index that has the same name, or the same keys and options.
+
+   **With `prisma db update`,** write every index you want to keep in the schema first, whatever the table says. It compares the schema with the database itself, and drops an index the schema does not have.
 
    **On a variant,** a plain index with the default name, such as `ownerId_1`, needs nothing, as in the table. Don't write any other index the table names in the schema: it would get the variant's condition and not be the index the database has, and the migration would stop. If that index serves the relation and covers the whole collection, write `index: false` on each relation that uses the field. The index keeps serving them. If it has the default name and does not serve the relation, write `index: false` too, and tell the user that an include then reads the whole collection.
 
@@ -118,11 +123,13 @@ typescriptContractFromPath('./contract.ts');
 export const contract = defineContract({ defaultControlPolicy: 'external', models: { User, Post } });
 ```
 
-Then emit the contract. It can lose validators that the old one had. A validator is the schema by which MongoDB checks each document a collection takes. Prisma derives one only for a `managed` collection, and the old contract had them because the policy came too late. That is right: Prisma does not manage these collections.
+Then go on with step 1 of `mongo-relation-indexes`: one emit and one migration cover both changes.
+
+The new contract can lose validators that the old one had. A validator is the schema by which MongoDB checks each document a collection takes. Prisma derives one only for a `managed` collection, and the old contract had them because the policy came too late. That is right: Prisma does not manage these collections.
 
 - **The database does not change.** A validator that a collection has stays, and MongoDB goes on applying it. A migration for this change has no operation for these collections.
-- **`prisma db verify` no longer asks for those validators.** It could fail before, when a collection did not have the validator the contract listed.
-- **The storage hash changes,** so plan and apply a migration as after any change to the contract, or run `prisma db sign` where the project signs its databases instead.
+- **`prisma db verify` no longer asks for those validators.** It could fail before, when a collection did not have the validator the contract listed. A validator that is still in the database is now one the contract does not list: under `external` it reports nothing, and under `observed` and `tolerated` it warns. With `--strict` it fails under `tolerated`. Tell a user whose project runs `--strict`, such as in CI.
+- **If a collection lost its validator, the storage hash changes,** so the migration of step 4 is needed even when no index changed. Where the project signs its databases instead, run `prisma db sign`.
 
 Tell the user which collections lost their validator in the contract, so that someone who relied on it can set `controlPolicy: 'managed'` on that model. Under a default of `external` that has no effect, because `external` governs every collection.
 

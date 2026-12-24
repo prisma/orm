@@ -2,7 +2,7 @@
 changes:
   - id: mongo-prepare-indexes
     summary: |
-      A source of a Prisma 8 MongoDB schema calls `prepareIndexes(definition, codecLookup, dataTypes)`, from `@prisma/orm-family-mongo/contract-ts/contract-builder`, before `buildMongoContractFromDefinition`. It names indexes, gives each relation that needs one an index, and merges redundant indexes, as Prisma 8 PSL and TypeScript do. It replaces `nameIndexes` and `mergeRedundantIndexes`, which are no longer exported. The type `MergedIndexes` is gone with them; `removedIndexes` of the result holds what it held.
+      A source of a Prisma 8 MongoDB schema calls `prepareIndexes(definition, codecLookup, dataTypes)`, from `@prisma/orm-family-mongo/contract-ts/contract-builder`, before `buildMongoContractFromDefinition`. It names indexes, gives each relation that needs one an index, and merges redundant indexes, as Prisma 8 PSL and TypeScript do. It replaces `nameIndexes` and `mergeRedundantIndexes`, which are no longer exported. The type `MergedIndexes` is gone with them; `definition` and `removedIndexes` of the result hold what it held.
     detection:
       glob: "**/*.{ts,mts,cts,tsx,js,mjs,cjs}"
       matches:

@@ -530,7 +530,7 @@ On MongoDB, a relation written with `fields:` (`rel.belongsTo` in TypeScript) ge
 - **On a variant** (a model with `@@base`):
   - The index a relation gets covers the whole collection, and variants with a relation on the same field share it.
   - An `@@index` you write holds only that variant's documents, so it serves only that variant's relation. When another variant has a relation on the same field, emit refuses that one with the same codes. If your index is not unique, remove it rather than rename it, and they share one. If it is unique, keep it, and write the line the message gives on the other variant.
-  - When the database has an index on the field under another name, write `index: false` on each relation that uses the field, and that index keeps serving them. It cannot be written on a variant.
+  - When the database has an index that serves the relation, under another name, write `index: false` on each relation that uses the field, and that index keeps serving them. It cannot be written on a variant.
   - Or drop it just before the migration, which creates the default one. Ask the user first: until that is built, an include reads the whole collection.
 - **A collection with another control policy** (`controlPolicy` on a model or `defaultControlPolicy` in `defineContract`, in a TypeScript contract; *`@@control` and DDL scope* in `references/migrations.md` says what each means; MongoDB PSL has no `@@control`):
   - `external`, `observed`: a relation gets no index unless it says `index: true`.
