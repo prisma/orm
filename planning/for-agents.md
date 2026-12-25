@@ -122,6 +122,12 @@ If you notice that you pass things on without judging them, start a separate rev
 
 **Before you ask Will,** run the `write-pr-description` skill's `scripts/cold-read.sh <number> prisma/orm` on the final page. A reader without context says what it learned from the title and the opening. If it missed what changes, for whom, why, or what approving means accepting, the session rewrites the opening first. On 2026-12-24 the first three pages that were waiting for him all failed this.
 
+## The page of what needs Will
+
+Will asked on 2026-12-25 for one place that shows what needs his attention and stays current, because he can't keep track of it in the chat. It is [the README of the branch `planning/mongodb-ga-status`](https://github.com/prisma/orm/blob/planning/mongodb-ga-status/README.md). [update.py](status/update.py) writes it from GitHub's live state and from [items.json](status/items.json). The Orca automation "MongoDB GA status page" runs it every five minutes through `status/refresh.sh`, which always fails on purpose, so that no agent starts. Errors and new approvals are in `wip/drive/mongodb-ga/status-news.log` of the coordinator's workspace.
+
+GitHub can't tell what Will should weigh, so `items.json` is yours to keep. When a pull request is ready for him, set `asked` and `weigh`. Until then, `next` says what it waits for. Remove an entry from `other` when he has dealt with it. Commit the file; the page takes it from the working tree.
+
 ## What Will hears, and when
 
 Something is ready for approval, a question needs Will, or Will asks. No progress reports. When nothing needs Will, keep working and don't wait to be told: on the first day the plan was in Linear and nobody had started the first sessions, although nothing stood in the way.

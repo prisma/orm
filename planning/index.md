@@ -11,6 +11,7 @@ The plan for moving MongoDB support in Prisma ORM 8 from Early Access to general
 # Files
 
 * [plan.md](plan.md) - The goal, the bar, every project in five streams, how they depend on each other, and what is next. Start here.
+* [What needs Will](https://github.com/prisma/orm/blob/planning/mongodb-ga-status/README.md) - Pull requests to approve and other requests, updated every few minutes. Kept in [status](status/).
 * [decisions.md](decisions.md) - What we decided and why, what we rejected, and what is still open.
 * [later-projects.md](later-projects.md) - What a brief needs for each project that has not started.
 * [rollout.md](rollout.md) - The checklist for the release that makes MongoDB GA.
