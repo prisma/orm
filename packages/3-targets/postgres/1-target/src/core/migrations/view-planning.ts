@@ -1,4 +1,4 @@
-import { type Contract, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
+import type { Contract } from '@internal/contract/types';
 import type { SqlPlannerConflict } from '@internal/family-sql/control';
 import type { SchemaDiffIssue } from '@internal/framework-components/control';
 import { diffSchemas, issueOutcome } from '@internal/framework-components/control';
@@ -8,7 +8,6 @@ import { ownEntry } from '../own-entry';
 import type { PostgresDatabaseSchemaNode } from '../schema-ir/postgres-database-schema-node';
 import type { SqlSchemaDiffNode } from '../schema-ir/schema-node-kinds';
 import { quoteIdentifier } from '../sql-utils';
-import { sqlNameOf } from './bound-schema';
 import {
   type DeclaredView,
   declaredViewAt,
@@ -291,7 +290,7 @@ function viewIn(
   return ownEntry(ownEntry(tree.namespaces, ddlSchemaName)?.views, name);
 }
 
-/** A view of the start tree that the origin contract declares and the destination doesn't, with the schema it is in now. */
+/** A view of the start tree that the origin contract declares and the destination doesn't, named as the database has it; `ddlSchemaName` is its schema after the plan's renames. */
 interface RemovedView extends DeclaredView {
   readonly ddlSchemaName: string;
 }
@@ -308,14 +307,7 @@ function removedViews(
       ({ view, ddlSchemaName }) =>
         !dropped.has(view.sqlName) && !declaresTableAt(input.contract, ddlSchemaName, view.name),
     )
-    .map(({ view, ddlSchemaName }) => ({
-      ...view,
-      ddlSchemaName,
-      sqlName: sqlNameOf(
-        view.schemaName === UNBOUND_NAMESPACE_ID ? view.schemaName : ddlSchemaName,
-        view.name,
-      ),
-    }));
+    .map(({ view, ddlSchemaName }) => ({ ...view, ddlSchemaName }));
 }
 
 /** A view whose name this plan gives to a table; `view` has the names of the origin contract. */

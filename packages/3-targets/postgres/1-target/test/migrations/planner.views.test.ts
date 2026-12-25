@@ -173,6 +173,28 @@ describe('migration plan', () => {
     ]);
   });
 
+  it('names a removed view as the database has it when the plan renames its schema', () => {
+    const result = planMigration({
+      from: contractOf({ billing: { table: { customer }, view: { totals } } }),
+      to: contractOf({ finance: { table: { customer } } }),
+      statements: [
+        {
+          kind: 'rename',
+          entity: 'namespace',
+          from: asNamespaceId('billing'),
+          to: asNamespaceId('finance'),
+        },
+      ],
+    });
+
+    expect(succeeded(result).warnings).toEqual([
+      expect.objectContaining({
+        summary:
+          'View "billing"."totals" is no longer in the contract, and this plan leaves it in the database.',
+      }),
+    ]);
+  });
+
   it('drops the schema of a removed namespace only when no view stays in it', async () => {
     const table = { customer };
     const kept = contractOf({ billing: { table, view: { totals } } });
