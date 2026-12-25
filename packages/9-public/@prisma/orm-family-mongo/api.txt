@@ -3318,12 +3318,12 @@
 ./schema-ir: class MongoSchemaCollectionOptions, required method accept<R>(visitor: MongoSchemaVisitor<R>): R
 ./schema-ir: class MongoSchemaIR extends MongoSchemaIRNode
 ./schema-ir: class MongoSchemaIR, constructor(collections: ReadonlyArray<MongoSchemaCollection>, options: { readonly fromDatabase: boolean; readonly unreadCollections?: ReadonlyArray<string>; })
+./schema-ir: class MongoSchemaIR, readonly optional property unreadCollections?: ReadonlyArray<string> | undefined
 ./schema-ir: class MongoSchemaIR, readonly required property collectionNames: ReadonlyArray<string>
 ./schema-ir: class MongoSchemaIR, readonly required property collections: ReadonlyArray<MongoSchemaCollection>
 ./schema-ir: class MongoSchemaIR, readonly required property fromDatabase: boolean
 ./schema-ir: class MongoSchemaIR, readonly required property id = "schema"
 ./schema-ir: class MongoSchemaIR, readonly required property nodeKind: "schema"
-./schema-ir: class MongoSchemaIR, readonly required property unreadCollections: ReadonlyArray<string>
 ./schema-ir: class MongoSchemaIR, required method accept<R>(visitor: MongoSchemaVisitor<R>): R
 ./schema-ir: class MongoSchemaIR, required method collection(name: string): MongoSchemaCollection | undefined
 ./schema-ir: class MongoSchemaIRNode, abstract readonly required property id: string

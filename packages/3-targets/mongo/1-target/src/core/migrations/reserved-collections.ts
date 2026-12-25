@@ -99,7 +99,7 @@ function collectionsLeftBehind({
   schema,
   statements,
 }: UnreadCollectionsInput): readonly LeftBehindCollection[] {
-  if (from === null || schema.unreadCollections.length === 0) return [];
+  if (from === null || schema.unreadCollections === undefined) return [];
   const renamed = new Map(
     statements.flatMap((statement) =>
       statement.kind === 'rename' && statement.entity === 'model'
@@ -138,7 +138,7 @@ export function unreadCollectionWarnings(
   input: UnreadCollectionsInput,
 ): readonly MongoPlannerConflict[] {
   const { spaceId, from, to, schema } = input;
-  if (spaceId !== APP_SPACE_ID) return [];
+  if (spaceId !== APP_SPACE_ID || schema.unreadCollections === undefined) return [];
   const createsCollection = Object.values(to.storage.namespaces)
     .flatMap(({ entries }) => Object.keys(entries.collection ?? {}))
     .some((collection) => schema.collection(collection) === undefined);
