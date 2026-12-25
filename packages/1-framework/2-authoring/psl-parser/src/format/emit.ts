@@ -16,6 +16,7 @@ import {
   TypesBlockAst,
 } from '../syntax/ast/declarations';
 import { findChildToken } from '../syntax/ast-helpers';
+import { nonTriviaSibling } from '../syntax/navigation';
 import { type SyntaxElement, SyntaxNode, SyntaxToken } from '../syntax/red';
 import type { TokenKind } from '../tokenizer';
 
@@ -453,7 +454,9 @@ function emitBlockBody(
   }
 
   const headerComments = streamHeader(writer, node);
-  const openingComment = sameLineTrailingComment(brace);
+  // A /// before the brace must stay separate from any documentation inside the block.
+  const endsWithDocComment = headerComments.at(-1)?.startsWith('///');
+  const openingComment = endsWithDocComment ? undefined : sameLineTrailingComment(brace);
   if (openingComment) headerComments.push(openingComment.text);
   const [firstComment, ...otherComments] = headerComments;
   if (firstComment !== undefined) writer.comment(firstComment);
@@ -461,6 +464,7 @@ function emitBlockBody(
 
   writer.indent();
   for (const comment of otherComments) writer.comment(comment);
+  if (endsWithDocComment && nonTriviaSibling(brace, 'next') instanceof SyntaxNode) writer.blank();
   walkRegion(writer, children, openingComment ?? brace, classify);
   writer.unindent();
 
