@@ -360,23 +360,6 @@ function resolveRelationForeignKeys(
   return foreignKeys;
 }
 
-function resolveRelationAnchorFields(spec: RuntimeModelSpec): readonly string[] {
-  const idFields = spec.idConstraint?.fields;
-  if (idFields && idFields.length > 0) {
-    return idFields;
-  }
-
-  if ('id' in spec.fieldToColumn) {
-    return ['id'];
-  }
-
-  throw contractError(
-    'CONTRACT.IDENTITY_INVALID',
-    `Model "${spec.modelName}" needs an explicit id or an "id" field to anchor non-owning relations`,
-    { meta: { modelName: spec.modelName, reason: 'missing-anchor-id' } },
-  );
-}
-
 function belongsToNullable(
   relationName: string,
   declaredNullable: boolean | undefined,
@@ -509,23 +492,8 @@ function lowerHasOwnershipRelation(
     );
   }
 
-  const parentFields =
-    reverseRelationLocalFields(
-      currentSpec,
-      relationName,
-      relation,
-      targetSpec,
-      resolveRelationAnchorFields,
-    ) ?? resolveRelationAnchorFields(currentSpec);
+  const parentFields = reverseRelationLocalFields(currentSpec, relationName, relation, targetSpec);
   const childFields = normalizeRelationFieldNames(relation.by);
-  assertRelationFieldArity({
-    modelName: currentSpec.modelName,
-    relationName,
-    leftLabel: 'anchor',
-    leftFields: parentFields,
-    rightLabel: 'child',
-    rightFields: childFields,
-  });
 
   return {
     fieldName: relationName,
@@ -583,28 +551,12 @@ function lowerManyToManyRelation(
     relation,
     targetSpec,
     throughSpec,
-    resolveRelationAnchorFields,
   );
-  const currentAnchorFields = localFields ?? resolveRelationAnchorFields(currentSpec);
-  const targetAnchorFields = targetFields ?? resolveRelationAnchorFields(targetSpec);
   const throughFromFields = normalizeRelationFieldNames(relation.from);
   const throughToFields = normalizeRelationFieldNames(relation.to);
-  if (
-    currentAnchorFields.length !== throughFromFields.length ||
-    targetAnchorFields.length !== throughToFields.length
-  ) {
-    throw contractError(
-      'CONTRACT.RELATION_INVALID',
-      `Relation "${currentSpec.modelName}.${relationName}" has mismatched many-to-many field counts.`,
-      {
-        meta: {
-          modelName: currentSpec.modelName,
-          relationName,
-          reason: 'many-to-many-field-count-mismatch',
-        },
-      },
-    );
-  }
+  // Without them the build takes a table's primary key.
+  const statesTargetColumns =
+    relation.targetFields !== undefined || targetSpec.sourceKind === 'view';
 
   return {
     fieldName: relationName,
@@ -624,22 +576,21 @@ function lowerManyToManyRelation(
         throughToFields,
         throughSpec.fieldToColumn,
       ),
-      ...ifDefined(
-        'targetColumns',
-        targetFields === undefined
-          ? undefined
-          : mapFieldNamesToColumnNames(
+      ...(statesTargetColumns
+        ? {
+            targetColumns: mapFieldNamesToColumnNames(
               targetSpec.modelName,
               targetFields,
               targetSpec.fieldToColumn,
             ),
-      ),
+          }
+        : {}),
     },
     on: {
       parentTable: currentSpec.sourceName,
       parentColumns: mapFieldNamesToColumnNames(
         currentSpec.modelName,
-        currentAnchorFields,
+        localFields,
         currentSpec.fieldToColumn,
       ),
       childTable: throughSpec.sourceName,

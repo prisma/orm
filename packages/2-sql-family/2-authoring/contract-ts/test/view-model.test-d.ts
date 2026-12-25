@@ -255,6 +255,22 @@ test('the other stages say what a view may not state, before and after .sql()', 
   accept({ foreignKey });
 });
 
+test('a part of the model says what it does not know', () => {
+  const attribute = plain.sql(view).attributes(({ fields: refs, constraints }) => ({
+    uniques: [constraints.unique([refs.customerId])],
+    checks: ['a'],
+  }));
+  // @ts-expect-error an attribute nobody allows
+  accept({ attribute });
+  const relation = plain.sql(view).relations({
+    customer: rel
+      .belongsTo(Customer, { from: 'customerId', to: 'id' })
+      .sql({ index: true } as { index: boolean; fk?: never }),
+  });
+  // @ts-expect-error an option nobody allows
+  accept({ relation });
+});
+
 test('a stage that may name a view or not is refused, and one that says nothing is a table', () => {
   const either = plain.sql(Math.random() > 0.5 ? { view: 'a' } : { table: 'b' });
   // @ts-expect-error it depends on a value

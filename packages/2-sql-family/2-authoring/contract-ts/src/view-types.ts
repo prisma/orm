@@ -6,6 +6,7 @@ import type {
   ScalarFieldBuilder,
   SqlStageSpec,
 } from './contract-dsl';
+import type { AllowedOnView } from './view-allowed';
 
 type SourceNamedBy<SqlSpec> = SqlSpec extends { readonly view: infer View }
   ? [View] extends [undefined]
@@ -42,15 +43,15 @@ type IsStated<Spec, Key extends keyof Spec> =
 type SqlRefusals<SqlSpec> = {
   readonly [Key in keyof SqlSpec]-?: IsStated<SqlSpec, Key> extends false
     ? never
-    : Key extends keyof RefusedInSql
-      ? RefusedInSql[Key]
-      : Key extends 'view'
-        ? never
-        : Key extends 'control'
-          ? [SqlSpec[Key]] extends ['external' | 'observed' | undefined]
-            ? never
-            : "Error: the `control` of a view is 'external' or 'observed'. Prisma never creates or changes a view"
-          : `Error: .sql() takes no \`${Key & string}\` for a view`;
+    : Key extends AllowedOnView<'sql'>
+      ? Key extends 'control'
+        ? [SqlSpec[Key]] extends ['external' | 'observed' | undefined]
+          ? never
+          : "Error: the `control` of a view is 'external' or 'observed'. Prisma never creates or changes a view"
+        : never
+      : Key extends keyof RefusedInSql
+        ? RefusedInSql[Key]
+        : `Error: .sql() takes no \`${Key & string}\` for a view`;
 }[keyof SqlSpec];
 
 // The literal name a unique key has. TypeScript may type a key without a name as one whose name is some string.
@@ -81,22 +82,36 @@ type FieldRefusals<Fields extends Record<string, ScalarFieldBuilder>> = {
 }[keyof Fields & string];
 
 type AttributeRefusals<AttributesSpec> =
-  | (AttributesSpec extends { readonly id: object }
-      ? 'Error: .attributes() has an `id`, and a view has no primary key. If the fields identify a row, write them in `uniques`'
-      : never)
+  | {
+      readonly [Key in keyof AttributesSpec]-?: IsStated<AttributesSpec, Key> extends false
+        ? never
+        : Key extends AllowedOnView<'attributes'>
+          ? never
+          : Key extends 'id'
+            ? 'Error: .attributes() has an `id`, and a view has no primary key. If the fields identify a row, write them in `uniques`'
+            : `Error: .attributes() takes no \`${Key & string}\` for a view`;
+    }[keyof AttributesSpec]
   | (AttributesSpec extends { readonly uniques: readonly (infer Unique)[] }
       ? HasLiteralName<Unique> extends true
         ? 'Error: .attributes() gives a unique key a name. Write constraints.unique([...]) without one, because a view has no constraints'
         : never
       : never);
 
+type RelationSqlRefusals<Name extends string, Spec> = {
+  readonly [Key in keyof Spec]-?: IsStated<Spec, Key> extends false
+    ? never
+    : Key extends AllowedOnView<'relationSql'>
+      ? never
+      : Key extends 'fk'
+        ? `Error: the relation "${Name}" has a foreign key, which a view can't have. Remove .sql({ fk }) and keep the relation`
+        : `Error: .sql() of the relation "${Name}" takes no \`${Key & string}\` for a view`;
+}[keyof Spec];
+
 type RelationRefusals<Relations extends Record<string, AnyRelationBuilder>> = {
   readonly [Name in keyof Relations & string]: RelationStateOf<Relations[Name]> extends {
     readonly sql?: infer Spec;
   }
-    ? [Extract<Spec, { readonly fk: object }>] extends [never]
-      ? never
-      : `Error: the relation "${Name}" has a foreign key, which a view can't have. Remove .sql({ fk }) and keep the relation`
+    ? RelationSqlRefusals<Name, Extract<Spec, object>>
     : never;
 }[keyof Relations & string];
 

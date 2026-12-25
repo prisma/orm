@@ -122,7 +122,7 @@ A table needs `localFields` too when the view refers to it by another field than
 totals: rel.hasOne(CustomerTotals, { by: 'customerEmail', localFields: 'email' })
 ```
 
-When you declare both sides of a relation, they have to join on the same fields. The build refuses the relation if they don't.
+When you declare both sides of a relation, they have to join on the same fields. The build refuses the relation if they don't, and names the fields to write. A foreign key that the junction or the other table states counts as a side too.
 
 A many-to-many relation goes through a junction, a model whose rows link the two others. The junction has to be a table. `from` and `to` name its fields, `localFields` the fields of this model that `from` refers to, and `targetFields` the fields of the other model that `to` refers to:
 

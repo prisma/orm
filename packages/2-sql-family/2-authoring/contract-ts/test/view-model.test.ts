@@ -186,6 +186,34 @@ describe('what a model read from a view may not state', () => {
       'names a unique key "totals_key" in .attributes()',
     ],
     [
+      'an attribute this version does not know',
+      totals()
+        .attributes(() => ({ checks: [] }) as object)
+        .sql({ view: 'customer_totals' }),
+      'states `checks` in .attributes(), which is not allowed for a view. Remove it.',
+    ],
+    [
+      'a property of a unique key this version does not know',
+      totals()
+        .attributes(({ fields, constraints }) => ({
+          uniques: [{ ...constraints.unique([fields.region]), nullsNotDistinct: true }],
+        }))
+        .sql({ view: 'customer_totals' }),
+      'states `nullsNotDistinct` for a unique key in .attributes().',
+    ],
+    [
+      'an option of a relation this version does not know',
+      model('Totals', {
+        fields: totalFields,
+        relations: {
+          customer: rel
+            .belongsTo(Customer, { from: 'customerId', to: 'id' })
+            .sql({ index: true } as object),
+        },
+      }).sql({ view: 'customer_totals' }),
+      'states `index` in .sql() of the relation "customer"',
+    ],
+    [
       'the foreign key of a relation',
       model('Totals', {
         fields: totalFields,

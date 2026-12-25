@@ -341,6 +341,8 @@ posts: rel.hasMany(Post, { by: 'authorEmail', localFields: 'email' }),
 tags: rel.manyToMany(Tag, { through: PostTag, from: 'postId', to: 'tagSlug', targetFields: 'slug' }),
 ```
 
+When both sides of a relation are declared, they have to join on the same fields, because otherwise each gives other rows and nothing shows which is right. The other side can be a relation of the other model, a relation of the junction, or a foreign key that either states in `.sql()`. The build refuses a contradiction with `CONTRACT.RELATION_INVALID` and names the fields to write. Release 8.0 accepts a relation between two tables whose sides contradict each other. So one written as in 8.0, between tables and with neither option, is still accepted.
+
 A name the model doesn't have fails the build with `CONTRACT.FIELD_UNKNOWN`, and another number of fields with `CONTRACT.RELATION_INVALID`. The contract stores the columns of `targetFields` in the relation's `through.targetColumns`; its `on.targetFields` holds the columns of the junction.
 
 ### Database views
