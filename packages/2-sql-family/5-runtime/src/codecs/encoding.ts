@@ -17,6 +17,7 @@ import type { SqlExecutionPlan } from '@internal/sql-relational-core/plan';
 import { isInvariantError } from '@internal/utils/invariant-error';
 import { isThenable } from '@internal/utils/promise';
 import { isStructuredError } from '@internal/utils/structured-error';
+import { handleRejections } from './handle-rejections';
 
 export interface ParamMetadata {
   readonly codec: CodecRef | undefined;
@@ -191,13 +192,6 @@ function encodeWithoutWaiting(
   return { encoded, waiting };
 }
 
-/** Marks promises the caller gave as values, alone or in a list, as handled, for a statement that fails before it awaits them. */
-function handleRejections(values: readonly unknown[]): void {
-  for (const value of values.flat()) {
-    if (value instanceof Promise) value.catch(() => undefined);
-  }
-}
-
 export async function encodeParamsWithMetadata(
   values: readonly unknown[],
   metadata: readonly ParamMetadata[],
@@ -214,7 +208,7 @@ export async function encodeParamsWithMetadata(
   try {
     direct = encodeWithoutWaiting(values, metadata, ctx, contractCodecs);
   } catch (error) {
-    handleRejections(values);
+    handleRejections(values.flat());
     throw error;
   }
 

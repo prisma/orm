@@ -1028,7 +1028,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
               endOperation();
               const decoded = fromDriver
                 ? decodeRow(row)
-                : awaitRowValues(row, codecCtx).then(decodeRow);
+                : awaitRowValues(row, decodeContext, codecCtx).then(decodeRow);
               return blindCast<
                 Row | Promise<Row>,
                 'decoded SQL rows match the query plan result type'

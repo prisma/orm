@@ -8,6 +8,14 @@ changes:
         - "\\bextends\\s+CodecImpl\\b"
         - "\\bextends\\s+Sql(?:Char|Float|Int|Raw|Text|Varchar)Codec\\b"
         - "\\bextends\\s+Pg(?:IntervalString|TimestampDate|TimestamptzDate)Codec\\b"
+  - id: sql-codec-method-away-from-its-codec
+    summary: A `fromWire` or `toWire` of a Prisma SQL codec that is taken off its codec, or borrowed for another one, no longer converts as before. Call it on the codec it belongs to.
+    detection:
+      glob: "**/*.{ts,mts,cts}"
+      matches:
+        - "\\{[^{}]*\\b(?:fromWire|toWire)\\b[^{}]*\\}\\s*=(?![=>])"
+        - "\\b(?:fromWire|toWire)\\s*\\.\\s*(?:call|apply|bind)\\b"
+        - "[=:(,]\\s*[\\w$.]+\\.(?:fromWire|toWire)\\b(?!\\s*[(.=])"
 ---
 
 ## `sql-codec-that-never-waits` (optional)
@@ -74,3 +82,22 @@ class TrimmedText extends SqlTextCodec {
 ```
 
 Then run the type check and your codecs' tests.
+
+## `sql-codec-method-away-from-its-codec`
+
+`fromWire` and `toWire` of the SQL codecs that Prisma ships now call `fromWireSync` and `toWireSync` on the object they are called on, so they work only as methods of their own codec. The same holds for each codec of yours that you change to `SyncCodecImpl`. Two uses that worked before no longer do:
+
+- **Taken off as a function**, as in `const { fromWire } = textCodec`. The call fails, and a query reports `RUNTIME.DECODE_FAILED` or `RUNTIME.ENCODE_FAILED`.
+- **Borrowed for another codec**, as in `intCodec.fromWire.call(this, wire, ctx)`, or by assigning the method to another codec. The call runs the `fromWireSync` of the codec that borrows, without an error, so the value can be wrong. If that codec has no `fromWireSync`, the call fails.
+
+In both cases, call the method on the codec that it belongs to:
+
+```ts
+// Before
+return intCodec.fromWire.call(this, wire, ctx);
+
+// After
+return intCodec.fromWire(wire, ctx);
+```
+
+`super.fromWire(wire, ctx)` in a subclass needs no change. Then run your codecs' tests.

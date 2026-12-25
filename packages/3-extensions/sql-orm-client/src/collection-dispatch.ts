@@ -29,6 +29,7 @@ import type { RuntimeScope } from '@internal/sql-relational-core/types';
 import { blindCast } from '@internal/utils/casts';
 import { isRecord } from '@internal/utils/guards';
 import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
+import { isThenable } from '@internal/utils/promise';
 import { resolveAggregate } from './aggregate-codecs';
 import { emptyAggregateResult } from './aggregate-empty-result';
 import {
@@ -487,7 +488,7 @@ function createPreparedIncludedRowDecoder(
       const result: Record<string, unknown> = {};
       for (const operation of operations) {
         const read = operation.decode(row[operation.key]);
-        result[operation.field] = read instanceof Promise ? await read : read;
+        result[operation.field] = isThenable(read) ? await read : read;
       }
       return result;
     },
@@ -799,7 +800,7 @@ async function decodeIncludedStorageRow(
 
     const binding = bindingFor(key);
     const read = binding ? decodeIncludedColumnValue(binding, value) : value;
-    decoded[key] = read instanceof Promise ? await read : read;
+    decoded[key] = isThenable(read) ? await read : read;
   }
   return decoded;
 }

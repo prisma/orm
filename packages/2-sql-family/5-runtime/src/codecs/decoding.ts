@@ -19,6 +19,7 @@ import { isInvariantError } from '@internal/utils/invariant-error';
 import { isThenable } from '@internal/utils/promise';
 import { isStructuredError } from '@internal/utils/structured-error';
 import type { NonExhaustive } from '@internal/utils/types';
+import { handleRejections } from './handle-rejections';
 
 type ColumnRef = { table: string; column: string };
 
@@ -454,14 +455,18 @@ async function decodeWaitingCells(
   return decodeIncludes(cells, decoded, includes);
 }
 
-/** Awaits the values of a row that a middleware supplied, which may be promises. A driver's never are. */
+/** Awaits the values that a query reads from a row that a middleware supplied, which may be promises. A promise in a list column is awaited when the list is read. A row that lacks a column is returned as it is, for the decoder to report. */
 export async function awaitRowValues(
   row: Readonly<Record<string, unknown>>,
+  { aliases = Object.keys(row), manyAliases }: DecodeContext,
   { signal }: SqlCodecCallContext,
 ): Promise<Readonly<Record<string, unknown>>> {
-  if (!Object.values(row).some(isThenable)) return row;
-  const values = Object.entries(row).map(async ([name, value]) => [name, await value] as const);
-  return Object.fromEntries(await raceAgainstAbort(Promise.all(values), signal, 'decode'));
+  const values = aliases.map((alias) => row[alias]);
+  handleRejections(values);
+  handleRejections(aliases.flatMap((alias) => (manyAliases.has(alias) ? row[alias] : [])));
+  if (!values.some(isThenable) || !aliases.every((alias) => Object.hasOwn(row, alias))) return row;
+  const settled = await raceAgainstAbort(Promise.all(values), signal, 'decode');
+  return Object.fromEntries(aliases.map((alias, index) => [alias, settled[index]]));
 }
 
 /** Decodes rows that arrive as records, keyed by column name. */
