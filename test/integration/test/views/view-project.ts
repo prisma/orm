@@ -26,18 +26,32 @@ export function failureText(run: EngineRunResult): string {
   return textOf(run);
 }
 
+interface ProjectFiles {
+  readonly testDir: string;
+  readonly configPath: string;
+  readonly contractPath: string;
+}
+
 export function viewProject(createTempDir: () => string, connectionString: string) {
-  const project = setupTestDirectoryFromFixtures(
-    createTempDir,
-    'db-sign',
-    'prisma.config.with-db.ts',
-    {
+  const project = projectOf(
+    setupTestDirectoryFromFixtures(createTempDir, 'db-sign', 'prisma.config.with-db.ts', {
       '{{DB_URL}}': connectionString,
       '    db: {':
         "    migrations: { dir: 'migrations', module: '@internal/postgres/migration' },\n    db: {",
-    },
+    }),
   );
+  return {
+    ...project,
+    /** Changes the contract source and emits it. */
+    emit: (spec: ContractSpec): Promise<void> =>
+      project.emitSource(
+        `import { contractWith } from ${JSON.stringify(CONTRACT_WITH)};\nexport const contract = contractWith(${JSON.stringify(spec)});\n`,
+      ),
+  };
+}
 
+/** What the tests do with a project whose contract is a `contract.ts`, on any database. */
+export function projectOf(project: ProjectFiles) {
   const run = (...argv: readonly string[]) => runOnEngine(project, argv);
   const succeed = async (...argv: readonly string[]): Promise<EngineRunResult> => {
     const result = await run(...argv);
@@ -60,11 +74,6 @@ export function viewProject(createTempDir: () => string, connectionString: strin
     testDir: project.testDir,
     run,
     succeed,
-    /** Changes the contract source and emits it. */
-    emit: (spec: ContractSpec): Promise<void> =>
-      emitSource(
-        `import { contractWith } from ${JSON.stringify(CONTRACT_WITH)};\nexport const contract = contractWith(${JSON.stringify(spec)});\n`,
-      ),
     emitSource,
     /** Writes an empty migration that starts and ends at the contract, and returns the path of its migration.ts. */
     async newMigration(name: string, from: string): Promise<string> {
@@ -109,31 +118,37 @@ export function fillView(name: string, sql: string, schema = 'public') {
   };
 }
 
-function sqlStep(id: string, sql: string): string {
+function sqlStep(id: string, sql: string | readonly string[], target: string): string {
   return `rawSql(${JSON.stringify({
     id,
     label: id,
     operationClass: 'widening',
-    target: { id: 'postgres' },
+    target: { id: target },
     precheck: [],
-    execute: [{ description: id, sql }],
+    execute: [sql].flat().map((statement) => ({ description: id, sql: statement })),
     postcheck: [],
   })}),\n`;
 }
 
 /** Adds `rawSql` steps before and after the planned ones, as a user does by hand. */
-export function withSteps(steps: { readonly before: string; readonly after?: string }) {
+export function withSteps(
+  steps: {
+    readonly before: string | readonly string[];
+    readonly after?: string | readonly string[];
+  },
+  target: 'postgres' | 'sqlite' = 'postgres',
+) {
   return (source: string): string =>
     source
       .replace('import type', (before) =>
         source.includes('rawSql')
           ? before
-          : `import { rawSql } from '@internal/postgres/migration';\n${before}`,
+          : `import { rawSql } from '@internal/${target}/migration';\n${before}`,
       )
-      .replace('return [', `return [\n${sqlStep('first', steps.before)}`)
+      .replace('return [', `return [\n${sqlStep('first', steps.before, target)}`)
       .replace(
         /,?\s*\];\n {2}\}\n\}/,
-        `,\n${steps.after === undefined ? '' : sqlStep('last', steps.after)}    ];\n  }\n}`,
+        `,\n${steps.after === undefined ? '' : sqlStep('last', steps.after, target)}    ];\n  }\n}`,
       );
 }
 

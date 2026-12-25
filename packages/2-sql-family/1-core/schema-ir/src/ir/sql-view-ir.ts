@@ -28,6 +28,7 @@ export class SqlViewColumnIR extends SqlSchemaIRNode implements DiffableNode {
   override readonly nodeKind = RelationalSchemaNodeKind.viewColumn;
 
   readonly name: string;
+  /** Empty where the database reports no type, as SQLite does for a computed column: nothing is then compared but the column's presence. */
   readonly typeText: string;
   declare readonly many?: boolean;
   declare readonly codecRef?: CodecRef;
@@ -55,7 +56,7 @@ export class SqlViewColumnIR extends SqlSchemaIRNode implements DiffableNode {
 
   isEqualTo(other: DiffableNode): boolean {
     const actual = viewColumn(other);
-    return sqlColumnTypesEqual(this, withStatedParamsOnly(this, actual));
+    return actual.typeText === '' || sqlColumnTypesEqual(this, withStatedParamsOnly(this, actual));
   }
 
   explainMismatch(other: DiffableNode | undefined): NodeMismatchExplanation | undefined {
@@ -93,6 +94,8 @@ export interface SqlViewIRInput {
   readonly columns: Readonly<Record<string, SqlViewColumnIR | SqlViewColumnIRInput>>;
   /** What the database has under the view's name when that is no view, such as `table`. Introspected side only. */
   readonly occupiedBy?: string;
+  /** Why the database can't read the view it has, in its own words, such as `no such table: main.order`. Introspected side only. */
+  readonly unreadable?: string;
 }
 
 /** A view a contract declares, plain or materialized. Introspection reads only the views the contract declares, so a tree holds no others. */
@@ -102,6 +105,7 @@ export class SqlViewIR extends SqlSchemaIRNode implements DiffableNode {
   readonly name: string;
   readonly columns: Readonly<Record<string, SqlViewColumnIR>>;
   declare readonly occupiedBy?: string;
+  declare readonly unreadable?: string;
 
   constructor(input: SqlViewIRInput) {
     super();
@@ -115,6 +119,7 @@ export class SqlViewIR extends SqlSchemaIRNode implements DiffableNode {
       ),
     );
     if (input.occupiedBy !== undefined) this.occupiedBy = input.occupiedBy;
+    if (input.unreadable !== undefined) this.unreadable = input.unreadable;
     freezeNode(this);
   }
 
@@ -124,7 +129,11 @@ export class SqlViewIR extends SqlSchemaIRNode implements DiffableNode {
 
   isEqualTo(other: DiffableNode): boolean {
     const actual = viewNode(other);
-    return this.id === actual.id && this.occupiedBy === actual.occupiedBy;
+    return (
+      this.id === actual.id &&
+      this.occupiedBy === actual.occupiedBy &&
+      this.unreadable === actual.unreadable
+    );
   }
 
   explainMismatch(other: DiffableNode | undefined): NodeMismatchExplanation | undefined {
@@ -134,7 +143,13 @@ export class SqlViewIR extends SqlSchemaIRNode implements DiffableNode {
         cause: 'differs',
       };
     }
-    const { occupiedBy } = viewNode(other);
+    const { occupiedBy, unreadable } = viewNode(other);
+    if (unreadable !== undefined) {
+      return {
+        text: `The database has view "${this.name}" and can't read it: ${unreadable}. Drop the view and create it again with your own SQL. \`db update\` doesn't change views.`,
+        cause: 'differs',
+      };
+    }
     if (occupiedBy === undefined) return undefined;
     return {
       text: `The contract declares a view, but the database has this under the name "${this.name}": ${occupiedBy}. Drop or rename that, and create the view with your own SQL. \`db update\` doesn't create views.`,

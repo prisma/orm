@@ -1799,6 +1799,98 @@ export class RawSqlCall extends SqliteOpFactoryCallNode {
   }
 }
 
+const VIEW_CHANGE_VERBS = { create: 'Create', replace: 'Replace', drop: 'Drop' } as const;
+
+/**
+ * The step of one view, whose SQL the user writes: Prisma never writes DDL for a view. It is an ordinary `rawSql` operation with a placeholder for each statement, because the driver runs only the first statement of a string. It has no postcheck: a check that the view exists would skip the step where it replaces a view.
+ */
+export class ViewSqlCall extends SqliteOpFactoryCallNode {
+  readonly factoryName = 'rawSql' as const;
+  readonly operationClass: 'additive' | 'widening';
+  readonly label: string;
+  readonly viewName: string;
+  readonly change: 'create' | 'replace' | 'drop';
+  /** What the comment above the step says. */
+  readonly comment: string;
+
+  constructor(input: {
+    readonly viewName: string;
+    readonly change: 'create' | 'replace' | 'drop';
+    readonly comment: string;
+  }) {
+    super();
+    this.viewName = input.viewName;
+    this.change = input.change;
+    this.operationClass = input.change === 'create' ? 'additive' : 'widening';
+    this.label = `${VIEW_CHANGE_VERBS[input.change]} view "${input.viewName}"`;
+    this.comment = input.comment;
+    this.freeze();
+  }
+
+  get #id(): string {
+    return `view.${quoteIdentifier(this.viewName)}`;
+  }
+
+  get #statements(): readonly { readonly description: string; readonly slot: string }[] {
+    const name = quoteIdentifier(this.viewName);
+    const drop = { description: `Drop view ${name}`, slot: `the SQL that drops view ${name}` };
+    const create = {
+      description: `Create view ${name}`,
+      slot: `the SQL that creates view ${name}`,
+    };
+    if (this.change === 'create') return [create];
+    return this.change === 'drop' ? [drop] : [drop, create];
+  }
+
+  toOp(_lowerer?: Lowerer): Promise<Op> {
+    const [first] = this.#statements;
+    const unfilled = errorUnfilledPlaceholder(first?.slot ?? this.label);
+    const operation = Promise.reject(
+      new CliStructuredError(unfilled.code, unfilled.message, {
+        ...ifDefined('why', unfilled.why),
+        ...ifDefined('fix', unfilled.fix),
+        meta: {
+          ...unfilled.meta,
+          operation: {
+            id: this.#id,
+            label: this.label,
+            operationClass: this.operationClass,
+          },
+        },
+      }),
+    );
+    operation.catch(() => undefined);
+    return operation;
+  }
+
+  renderTypeScript(): string {
+    return [
+      ...this.comment.split(/\r\n|[\n\r\u2028\u2029]/).map((line) => `// ${line}`.trimEnd()),
+      'rawSql({',
+      `  id: ${jsonToTsSource(this.#id)},`,
+      `  label: ${jsonToTsSource(this.label)},`,
+      `  operationClass: ${jsonToTsSource(this.operationClass)},`,
+      "  target: { id: 'sqlite' },",
+      '  precheck: [],',
+      '  execute: [',
+      ...this.#statements.map(
+        ({ description, slot }) =>
+          `    { description: ${jsonToTsSource(description)}, sql: placeholder(${jsonToTsSource(slot)}) },`,
+      ),
+      '  ],',
+      '  postcheck: [],',
+      '})',
+    ].join('\n');
+  }
+
+  override importRequirements(): readonly ImportRequirement[] {
+    return ['rawSql', 'placeholder'].map((symbol) => ({
+      moduleSpecifier: MIGRATION_MODULE,
+      symbol,
+    }));
+  }
+}
+
 // ============================================================================
 // Union
 // ============================================================================

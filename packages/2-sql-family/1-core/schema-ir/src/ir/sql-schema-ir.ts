@@ -13,6 +13,8 @@ export interface SqlSchemaIRInput {
   readonly annotations?: SqlAnnotations;
   /** The database's version text, as the database reported it. */
   readonly databaseVersionText?: string | undefined;
+  /** `'contract'` for the tree a contract describes. Absent for a tree read from a database. */
+  readonly derivedFrom?: 'contract';
 }
 
 /**
@@ -39,6 +41,8 @@ export class SqlSchemaIR extends SqlSchemaIRNode implements DiffableNode {
   declare readonly annotations?: SqlAnnotations;
   /** The database's version text as the database reported it, such as `8.4.3-log`, or `undefined` for a tree derived from a contract or when the database reported none. It is no part of the schema, so the diff never compares it. */
   declare readonly databaseVersionText?: string | undefined;
+  /** Where the tree comes from: `'contract'`, or absent for a database. A plan asks the user for a view's SQL when it starts from a contract, and refuses when it starts from a database that lacks the view. It is no part of the schema, so the diff never compares it. */
+  declare readonly derivedFrom?: 'contract';
 
   constructor(input: SqlSchemaIRInput) {
     super();
@@ -63,6 +67,7 @@ export class SqlSchemaIR extends SqlSchemaIRNode implements DiffableNode {
     if (input.annotations !== undefined) this.annotations = input.annotations;
     if (input.databaseVersionText !== undefined)
       this.databaseVersionText = input.databaseVersionText;
+    if (input.derivedFrom !== undefined) this.derivedFrom = input.derivedFrom;
     freezeNode(this);
   }
 

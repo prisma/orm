@@ -143,7 +143,7 @@ import {
 import { withChecksAroundTypeChanges } from './type-change-checks';
 import { verifyPostgresNamespacePresence } from './verify-postgres-namespaces';
 import { withViewTypeAdvice } from './view-column-type-advice';
-import { planViews } from './view-planning';
+import { planPostgresViews } from './view-planning';
 import { createWorkingSchema } from './working-schema';
 
 type PlannerFrameworkComponents = SqlMigrationPlannerPlanOptions extends {
@@ -617,7 +617,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     if (blockedTableDrops.length > 0) {
       return plannerFailure(blockedTableDrops);
     }
-    const views = planViews({
+    const views = planPostgresViews({
       contract: options.contract,
       fromContract: options.fromContract,
       schema,

@@ -13,7 +13,7 @@ import type {
 } from '@internal/framework-components/control';
 import { diffSchemas } from '@internal/framework-components/control';
 import { entityAt } from '@internal/framework-components/ir';
-import type { SqlStorage, StorageTable } from '@internal/sql-contract/types';
+import type { SqlStorage, StorageTable, StorageView } from '@internal/sql-contract/types';
 import type {
   SqlColumnIRInput,
   SqlSchemaIRInput,
@@ -22,7 +22,9 @@ import type {
 } from '@internal/sql-schema-ir/types';
 import { relationalNodeGranularity, SqlColumnIR, SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
+import { ifDefined } from '@internal/utils/defined';
 import { sqliteResolveDefault } from '../default-normalizer';
+import { isViewIssue, sqliteViewTypes, withSqliteViewAdvice } from './view-types';
 
 interface SqliteDiffDatabaseSchemaInput {
   readonly contract: Contract<SqlStorage>;
@@ -76,26 +78,27 @@ export function verifySqliteDatabaseSchema(
 }
 
 /**
- * Resolves a verdict-diff issue's subject table's declared control policy
+ * Resolves the declared control policy of a verdict-diff issue's subject, a table or a view,
  * directly from the contract. SQLite's expected tree is flat, so the issue
- * path carries no namespace segment — `path[1]` is the table name (`path[0]`
+ * path carries no namespace segment — `path[1]` is the entity's name (`path[0]`
  * is the tree root's own id); every contract namespace is searched for that
- * table name (table names are globally unique in the flat tree — duplicates
- * across namespaces are rejected earlier, at `contractToSchemaIR`).
+ * name (names are globally unique in the flat tree — duplicates across
+ * namespaces are rejected earlier, at `contractToSchemaIR`).
  */
 function resolveControlPolicy(
   issue: SchemaDiffIssue,
   contract: Contract<SqlStorage>,
 ): ControlPolicy | undefined {
-  const tableName = issue.path[1];
-  if (tableName === undefined) return undefined;
+  const entityName = issue.path[1];
+  if (entityName === undefined) return undefined;
+  const entityKind = isViewIssue(issue) ? 'view' : 'table';
   for (const namespaceId of Object.keys(contract.storage.namespaces)) {
-    const table = entityAt<StorageTable>(contract.storage, {
+    const entity = entityAt<StorageTable | StorageView>(contract.storage, {
       namespaceId,
-      entityKind: 'table',
-      entityName: tableName,
+      entityKind,
+      entityName,
     });
-    if (table !== undefined) return table.control;
+    if (entity !== undefined) return entity.control;
   }
   return undefined;
 }
@@ -123,12 +126,14 @@ export function diffSqliteSchema(input: {
           SqlSchemaIR,
           'the SQLite introspection adapter always produces a flat SqlSchemaIR root'
         >(input.schema);
-  const issues = diffSchemas(expected, actual);
+  const views = sqliteViewTypes(expected, actual);
+  const issues = withSqliteViewAdvice(diffSchemas(expected, views.actual));
   const namespacesWithTables = Object.values(input.contract.storage.namespaces).filter(
     (ns) => Object.keys(ns.entries.table ?? {}).length > 0,
   );
   return {
     issues,
+    notices: views.notices,
     resolveControlPolicy: (issue) => resolveControlPolicy(issue, input.contract),
     namespacePairs: namespacesWithTables.map(() => ({ actual })),
   };
@@ -139,7 +144,10 @@ export interface SqlitePlanDiff {
   readonly expected: SqlSchemaIR;
   /** The live ("start") tree. */
   readonly actual: SqlSchemaIR;
+  /** What differs in everything but the views. */
   readonly issues: readonly SchemaDiffIssue[];
+  /** What differs in the views, which no plan creates, changes or drops. */
+  readonly viewIssues: readonly SchemaDiffIssue[];
 }
 
 /**
@@ -162,9 +170,14 @@ export function buildSqlitePlanDiff(input: {
   // normalizes either input uniformly (an already-real tree passes through
   // untouched — its nested values are already instances) and is a no-op
   // rebuild in the common (real-instance) case, so this is always safe to run.
-  const actual = sqliteActualSchema(input.actualSchema);
-  const issues = diffSchemas(expected, actual);
-  return { expected, actual, issues };
+  const { actual } = sqliteViewTypes(expected, sqliteActualSchema(input.actualSchema));
+  const issues = withSqliteViewAdvice(diffSchemas(expected, actual));
+  return {
+    expected,
+    actual,
+    issues: issues.filter((issue) => !isViewIssue(issue)),
+    viewIssues: issues.filter(isViewIssue),
+  };
 }
 
 /** The schema a plan starts from as a `SqlSchemaIR`, its table and column names taken from their keys. */
@@ -187,7 +200,9 @@ function withRecordKeyNames(actualSchema: SqlSchemaIRNode): SqlSchemaIRInput {
   const raw = blindCast<
     {
       readonly tables?: Readonly<Record<string, unknown>>;
+      readonly views?: SqlSchemaIRInput['views'];
       readonly databaseVersionText?: string | undefined;
+      readonly derivedFrom?: 'contract';
     },
     'the SQLite introspection adapter always produces a flat, tables-keyed root'
   >(actualSchema);
@@ -226,5 +241,10 @@ function withRecordKeyNames(actualSchema: SqlSchemaIRNode): SqlSchemaIRInput {
       indexes: rawTable.indexes ?? [],
     };
   }
-  return { tables, databaseVersionText: raw.databaseVersionText };
+  return {
+    tables,
+    ...ifDefined('views', raw.views),
+    databaseVersionText: raw.databaseVersionText,
+    ...ifDefined('derivedFrom', raw.derivedFrom),
+  };
 }

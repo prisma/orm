@@ -276,6 +276,7 @@ export const pslContractFixtures = {
 export type PslContractVariant = keyof typeof pslContractFixtures;
 
 export const sqlitePslConfigFixture = join(JOURNEY_FIXTURES_DIR, 'prisma.config.sqlite.psl.ts');
+export const sqliteTsConfigFixture = join(JOURNEY_FIXTURES_DIR, 'prisma.config.sqlite.ts');
 export const mysqlPslConfigFixture = join(JOURNEY_FIXTURES_DIR, 'prisma.config.mysql.psl.ts');
 export const pgvectorPslConfigFixture = join(
   JOURNEY_FIXTURES_DIR,

@@ -1,0 +1,82 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a difference > is found for a cast to another type, and is a warning for an observed view 1`] = `
+[
+  [
+    "totals/column:id",
+    "The contract column is "integer" and the database column is "real". Either give the field a type that matches what the view returns, such as Float, which can change the values your code gets, or change the view's SQL to return the declared type, for example with a cast: cast(<expression> as integer). \`db update\` doesn't change views.",
+  ],
+]
+`;
+
+exports[`a difference > is found for a column of another type, and is a warning for an observed view 1`] = `
+[
+  [
+    "totals/column:id",
+    "The contract column is "integer" and the database column is "text". Either give the field a type that matches what the view returns, such as String, which can change the values your code gets, or change the view's SQL to return the declared type, for example with a cast: cast(<expression> as integer). \`db update\` doesn't change views.",
+  ],
+]
+`;
+
+exports[`a difference > is found for a missing column, and is a warning for an observed view 1`] = `
+[
+  [
+    "totals/column:id",
+    "The view has no column "id". Add the column to the view's SQL, or remove it from the contract. \`db update\` doesn't change views.",
+  ],
+]
+`;
+
+exports[`a difference > is found for a missing view, and is a warning for an observed view 1`] = `
+[
+  [
+    "totals",
+    "The database has no view "totals". Create it with your own SQL, or remove it from the contract. \`db update\` doesn't create views. If a migration has that SQL already, check that each string of the step holds one statement: on SQLite, Prisma runs only the first statement of a string.",
+  ],
+]
+`;
+
+exports[`a difference > is found for a table in its place, and is a warning for an observed view 1`] = `
+[
+  [
+    "totals",
+    "The contract declares a view, but the database has this under the name "totals": table. Drop or rename that, and create the view with your own SQL. \`db update\` doesn't create views.",
+  ],
+]
+`;
+
+exports[`a difference > is found for a type no data type claims, and is a warning for an observed view 1`] = `
+[
+  [
+    "totals/column:id",
+    "The contract column is "integer" and the database column is "datetime", which no data type in the configured stack declares. Either give the field a type that matches what the view returns, such as Raw(sql\`DATETIME\`), which can change the values your code gets, or change the view's SQL to return the declared type, for example with a cast: cast(<expression> as integer). \`db update\` doesn't change views.",
+  ],
+]
+`;
+
+exports[`a difference > is found for a view that can't be read, and is a warning for an observed view 1`] = `
+[
+  [
+    "totals",
+    "The database has view "totals" and can't read it: no such table: main.gone. Drop the view and create it again with your own SQL. \`db update\` doesn't change views.",
+  ],
+]
+`;
+
+exports[`a difference > is found for a view whose name has other letters, and is a warning for an observed view 1`] = `
+[
+  [
+    "totals",
+    "The contract declares a view, but the database has this under the name "totals": view "Totals". Drop or rename that, and create the view with your own SQL. \`db update\` doesn't create views.",
+  ],
+]
+`;
+
+exports[`a difference > is found for an index in its place, and is a warning for an observed view 1`] = `
+[
+  [
+    "totals",
+    "The contract declares a view, but the database has this under the name "totals": index. Drop or rename that, and create the view with your own SQL. \`db update\` doesn't create views.",
+  ],
+]
+`;

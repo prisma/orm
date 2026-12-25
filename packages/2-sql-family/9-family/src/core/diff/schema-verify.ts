@@ -366,7 +366,11 @@ export function verifySqlSchemaByDiff(
     schema: {
       issues: failures,
       warnings: {
-        issues: [...diffVerdict.warnings, ...storageTypeVerdict.warnings],
+        issues: [
+          ...diffVerdict.warnings,
+          ...storageTypeVerdict.warnings,
+          ...(verdictDiff.notices ?? []),
+        ],
       },
     },
     meta: { strict: input.strict },

@@ -15,6 +15,7 @@ import {
   checkSqlDefaultText,
   contractColumns,
   contractTableNames,
+  contractViewNamesByNamespace,
   errorPrismaTablesAtEarlierContract,
   errorPrismaTablesMissing,
   isUndeclaredOtherMigrationToolTable,
@@ -45,6 +46,7 @@ import {
 import { ledgerOriginFromStored } from '@internal/migration-tools/ledger-origin';
 import { REFERENTIAL_ACTION_SQL } from '@internal/sql-contract/referential-action-sql';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
+import { SqlQueryError } from '@internal/sql-errors';
 import type {
   AnyQueryAst,
   ContractCodecRegistry,
@@ -72,8 +74,14 @@ import type {
   SqlIndexIRInput,
   SqlReferentialAction,
   SqlUniqueIRInput,
+  SqlViewColumnIRInput,
 } from '@internal/sql-schema-ir/types';
-import { RelationalSchemaNodeKind, SqlSchemaIR, SqlTableIR } from '@internal/sql-schema-ir/types';
+import {
+  RelationalSchemaNodeKind,
+  SqlSchemaIR,
+  SqlTableIR,
+  SqlViewIR,
+} from '@internal/sql-schema-ir/types';
 import { type SqliteCodecRegistry, sqliteNowExpressionFor } from '@internal/target-sqlite/codecs';
 import {
   PRISMA_TABLE_NAMES,
@@ -817,8 +825,77 @@ export class SqliteControlAdapter implements SqlControlAdapter<'sqlite'> {
 
     return new SqlSchemaIR({
       tables,
+      views: await this.introspectDeclaredViews(driver, contract),
       databaseVersionText: await readSqliteVersionText(driver),
     });
+  }
+
+  /**
+   * Reads the views that the contract declares, and no others: Prisma never mentions a view nobody declared. SQLite takes names that differ only in the case of ASCII letters for one name, so an object under such a name stands in the view's place. It doesn't check a view's SQL before it is read, so a view can be there and be unreadable.
+   */
+  private async introspectDeclaredViews(
+    driver: SqlControlDriverInstance<'sqlite'>,
+    contract: unknown,
+  ): Promise<Readonly<Record<string, SqlViewIR>>> {
+    const declared = [...contractViewNamesByNamespace(contract).values()].flat();
+    if (declared.length === 0) return {};
+    const { rows } = await driver.query<{ declared: string; name: string; type: string }>(
+      `SELECT d.value AS declared, m.name, m.type
+       FROM json_each(?1) d
+       JOIN sqlite_master m ON m.name = d.value COLLATE NOCASE
+       WHERE m.type IN ('table', 'view', 'index')
+       ORDER BY m.name = d.value, m.name`,
+      [JSON.stringify(declared)],
+    );
+    const views: Record<string, SqlViewIR> = {};
+    for (const { declared: name, name: found, type } of rows) {
+      defineOwn(
+        views,
+        name,
+        type !== 'view' || found !== name
+          ? new SqlViewIR({
+              name,
+              columns: {},
+              occupiedBy: found === name ? type : `${type} "${found}"`,
+            })
+          : await this.introspectView(driver, name),
+      );
+    }
+    return views;
+  }
+
+  private async introspectView(
+    driver: SqlControlDriverInstance<'sqlite'>,
+    name: string,
+  ): Promise<SqlViewIR> {
+    const columns: Record<string, SqlViewColumnIRInput> = {};
+    try {
+      const { rows } = await driver.query<{ name: string; type: string }>(
+        'SELECT name, type FROM pragma_table_info(?1)',
+        [name],
+      );
+      for (const column of rows) {
+        defineOwn(columns, column.name, { name: column.name, ...this.viewColumnType(column.type) });
+      }
+    } catch (error) {
+      if (!SqlQueryError.is(error)) throw error;
+      return new SqlViewIR({ name, columns: {}, unreadable: error.message });
+    }
+    return new SqlViewIR({ name, columns });
+  }
+
+  /** A view's column has the type its table's column was declared with. For anything computed SQLite reports no type, or the affinity of a cast: `INT` for one to an integer type, and `NUM` for one to any type it doesn't know, which says nothing. */
+  private viewColumnType(text: string): Omit<SqlViewColumnIRInput, 'name'> {
+    if (text === '' || text === 'NUM') return { typeText: '' };
+    const reportedType = { text, kind: undefined, schema: undefined, name: undefined };
+    return {
+      typeText: text.toLowerCase(),
+      reportedType,
+      ...resolveIntrospectedColumnType(
+        text === 'INT' ? { ...reportedType, text: 'INTEGER' } : reportedType,
+        this.declaredDataTypes,
+      ),
+    };
   }
 }
 

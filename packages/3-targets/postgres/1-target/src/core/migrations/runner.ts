@@ -15,6 +15,7 @@ import {
   checkSpacesDatabaseCapabilities,
   contractViewNamesByNamespace,
   convertedColumnOf,
+  declaredViewsBlockAdvice,
   ensureNoSpaceDeclaresReservedName,
   keepRowsEdit,
   prismaTablesMissingFailure,
@@ -88,6 +89,7 @@ import { POSTGRES_RESERVED_SCHEMAS } from './reserved-schemas';
 import { resolveDdlSchemaForNamespaceStorage } from './resolve-ddl-schema';
 import { CHECK_VIOLATION, rowsFailingCheckOf } from './rows-failing-check';
 import {
+  listed,
   SCHEMA_OBJECTS_SQL,
   schemaBlockingObjects,
   schemaContentsOf,
@@ -107,7 +109,7 @@ import {
   unexpectedColumnsParams,
   unexpectedColumnsSummary,
 } from './table-columns';
-import { declaredViewsBlockAdvice } from './view-advice';
+import { POSTGRES_VIEW_TEXTS } from './view-advice';
 
 interface ApplyPlanSuccessValue {
   readonly operationsExecuted: number;
@@ -854,9 +856,14 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
               {
                 why: declaredViewsBlockAdvice({
                   views,
-                  others: others.map(({ kind, name }) => `${kind} ${name}`),
+                  others:
+                    others.length === 0
+                      ? undefined
+                      : listed(others.map(({ kind, name }) => `${kind} ${name}`)),
                   migration: directoryOf(plan),
                   offerMigration: plan.signedWithOther,
+                  step: 'the one that fails',
+                  texts: POSTGRES_VIEW_TEXTS,
                 }),
                 meta: {
                   dependentViews: views.map(({ sqlName }) => sqlName),

@@ -1,6 +1,7 @@
 import type { SqlMigrationPlanOperationStep } from '@internal/family-sql/control';
 import type { BlockingObject } from '@internal/framework-components/control';
 import { type } from 'arktype';
+import { listed } from './unreadable-views';
 
 /** What a step's `meta.tableDependents` holds in an `ops.json`: the table whose views and triggers the runner names when the step fails. */
 export const TableDependentsJson = type({ '+': 'reject', table: 'string' });
@@ -75,11 +76,6 @@ const PLAIN_IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_$]*$/;
 /** A name as SQL writes it: as it is when it is a plain identifier, otherwise quoted, as PostgreSQL's `pg_identify_object` names objects. */
 function identifier(name: string): string {
   return PLAIN_IDENTIFIER.test(name) ? name : `"${name.replaceAll('"', '""')}"`;
-}
-
-function listed(items: readonly string[]): string {
-  if (items.length === 1) return items[0] ?? '';
-  return `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 }
 
 /** The views and triggers as the failure's meta lists them, each name as SQL writes it. */

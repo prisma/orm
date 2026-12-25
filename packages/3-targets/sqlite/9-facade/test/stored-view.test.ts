@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
+import { StorageView } from '@internal/sql-contract/types';
 import { SqliteContractSerializer } from '@internal/target-sqlite/runtime';
-import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { describe, expect, it } from 'vitest';
 import { contractWithView } from './stored-view-contract';
 
@@ -23,14 +23,14 @@ describe('a view on SQLite', () => {
     expect(normalizeSqlStorage(printed['storage'])).toEqual(saved.storage);
   });
 
-  it('is refused by the target, when a contract is built and when one is read', () => {
-    const refusal = expect.objectContaining({
-      code: 'CONTRACT.ARGUMENT_INVALID',
-      message: expect.stringContaining('The SQLite target does not support views yet'),
-    });
-    expect(() => contractWithView(sqliteCreateNamespace)).toThrow(refusal);
+  it('is read back from its file as the contract that was built', () => {
     const serializer = new SqliteContractSerializer();
-    const file = serializer.serializeContract(contractWithView());
-    expect(() => serializer.deserializeContract(file)).toThrow(refusal);
+    const contract = contractWithView();
+    const read = serializer.deserializeContract(serializer.serializeContract(contract));
+
+    expect(read.storage.namespaces['unbound']?.entries.view?.['customer_totals']).toBeInstanceOf(
+      StorageView,
+    );
+    expect(serializer.serializeContract(read)).toEqual(serializer.serializeContract(contract));
   });
 });
