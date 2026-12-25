@@ -17,7 +17,7 @@ Spec: [spec.md](spec.md). Coordinator: isabella-33.
 | 3c | TypeScript declares a view | 2b, 3b | Merged, #31669 |
 | 4 | `@@view` in a Prisma 8 schema, and `contract print` | 3c | Merged, #31674 |
 | 5 | The Prisma 7 reader reads `view` blocks | 4, TML-4404 | In progress |
-| 6a | SQLite | 3c | Merged, #31671 |
+| 6a | SQLite | 4 | Merged, #31671 |
 | 6b | Includes match by the relation's columns | 6a | Merged, #31676 |
 | 6c | MySQL and MariaDB | 6b | Merged, #31678 |
 
@@ -166,7 +166,7 @@ From the review of 3a: `resolveControlPolicy` in the SQLite and MySQL targets lo
 
 The decisions in PostgreSQL's `view-planning.ts` and most texts in `view-advice.ts` hold for every SQL database. 6a moves them to the SQL family, and publishes as little as it can.
 
-**`@@view` on the other databases.** The schema reader has no list of databases; the refusal in a target is the only switch. #31674 merges before #31671. Then #31671 takes SQLite out of `view-in-schema.unsupported-targets.test.ts`, out of the entry of `PSL_VIEW_UNSUPPORTED_TARGET` and out of the docs page and the skill, and adds a test that a SQLite schema with `@@view` stores what TypeScript stores, and one that reads the view. 6c does the same for MySQL and MariaDB and deletes that test file.
+**`@@view` on the other databases.** The schema reader has no list of databases; the refusal in a target is the only switch. #31671 is stacked on #31674 and takes SQLite out of `view-in-schema.unsupported-targets.test.ts`, out of the entry of `PSL_VIEW_UNSUPPORTED_TARGET` and out of the docs page and the skill, and adds a test that a SQLite schema with `@@view` stores what TypeScript stores, and one that reads the view. 6c does the same for MySQL and MariaDB and deletes that test file.
 
 **6c, from the reviews of 6a.** On MySQL and MariaDB the operations before a failure are already committed. So a `DROP VIEW` step may run a second time and needs `IF EXISTS`, and the advice says what is already applied; the family's `declaredViewsBlockAdvice` assumes that a failed run changed nothing. MySQL lets a table be dropped or changed under a view, as SQLite does for a drop, so the runner checks at the end that each declared view that could be read before can still be read. A warning or an error never names a cast that can change a value: on SQLite `cast(sum(price) as text)` hid the rounding of a total.
 

@@ -636,18 +636,26 @@ export class ParamRef extends Expression {
    * `codec` may be `undefined` for `ParamRef`s constructed without a column-bound site (literals, transient builder state); the runtime treats those as untyped passthroughs.
    */
   readonly codec: CodecRef | undefined;
+  /**
+   * Whether `value` is already in the driver's form, as a column read without a codec gives it. It is then sent as it is, and `codec` only decides how the SQL casts it. The ORM client sets it to send a value it read back unchanged. A copy of the parameter has to keep it, or the value is encoded a second time.
+   */
+  declare readonly encoded?: true;
 
   constructor(
     value: unknown,
     options?: {
       name?: string;
       codec?: CodecRef;
+      encoded?: true;
     },
   ) {
     super();
     this.value = value;
     this.name = options?.name;
     this.codec = options?.codec ? frozenCodecRef(options.codec) : undefined;
+    if (options?.encoded === true) {
+      this.encoded = true;
+    }
     this.freeze();
   }
 
@@ -656,6 +664,7 @@ export class ParamRef extends Expression {
     options?: {
       name?: string;
       codec?: CodecRef;
+      encoded?: true;
     },
   ): ParamRef {
     return new ParamRef(value, options);

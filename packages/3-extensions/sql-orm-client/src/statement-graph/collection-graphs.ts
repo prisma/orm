@@ -23,7 +23,11 @@ import {
   type UniqueStructure,
   uniqueStructuresOf,
 } from '../collection-contract';
-import type { DescribeCollectionRowsOptions } from '../collection-dispatch';
+import {
+  type DescribeCollectionRowsOptions,
+  readsNoRows,
+  relatedReadsOf,
+} from '../collection-dispatch';
 import { requireVariantTable } from '../collection-tables';
 import { loadsIncludesPerRelation } from '../include-strategy';
 import {
@@ -323,7 +327,10 @@ export function deleteAllGraph(collection: DescribeCollectionRowsOptions, return
     b.graph.setResult(addDeleteAll(b, collection, { filters: [], links: [] }, whereOf(collection)));
     return b.graph;
   }
-  if (loadsIncludesPerRelation(collection.context.contract, state.includes)) {
+  if (
+    loadsIncludesPerRelation(collection.context.contract, state.includes) &&
+    state.includes.flatMap(relatedReadsOf).some((read) => !readsNoRows(read))
+  ) {
     requireIdentityColumnsForIncludes(collection);
   }
   const where = whereOf(collection);

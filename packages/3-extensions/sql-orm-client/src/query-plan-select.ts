@@ -52,6 +52,7 @@ import {
   variantColumnLabel,
 } from './collection-tables';
 import { combineBranchEntries } from './combine-branches';
+import { KeyList } from './key-list';
 import { assertLockCompatible } from './lock-guards';
 import { assertDistinctOnCompatibleOrder } from './order-by-guards';
 import { ormError } from './orm-errors';
@@ -64,7 +65,6 @@ import {
   wrapWithRowNumberDedup,
 } from './query-plan-source';
 import { augmentSelectionForJoinColumns } from './selection-shaping';
-import { KeyList } from './statement-graph/key-list';
 import type { AliasedTable, TableScope } from './table-scope';
 import type {
   CollectionState,

@@ -18,10 +18,11 @@ export interface UnreadableView {
   readonly reason: string;
 }
 
-/** The views of a database by name, each with the reason why it can't be read, or `undefined` for one that can. SQLite checks a view only when something reads it, so each is asked for its columns. */
-export async function viewsWithReasons(
-  driver: Driver,
-): Promise<ReadonlyMap<string, string | undefined>> {
+/** The views of a database by name, each with the reason why it can't be read, or `undefined` for one that can. */
+export type DatabaseViews = ReadonlyMap<string, string | undefined>;
+
+/** SQLite checks a view only when something reads it, so each is asked for its columns. */
+export async function viewsWithReasons(driver: Driver): Promise<DatabaseViews> {
   const { rows } = await driver.query<{ name: string }>(
     "SELECT name FROM sqlite_master WHERE type = 'view' ORDER BY name",
   );
@@ -38,9 +39,7 @@ export async function viewsWithReasons(
   return views;
 }
 
-export function unreadableOf(
-  views: ReadonlyMap<string, string | undefined>,
-): readonly UnreadableView[] {
+export function unreadableOf(views: DatabaseViews): readonly UnreadableView[] {
   return [...views].flatMap(([name, reason]) => (reason === undefined ? [] : [{ name, reason }]));
 }
 
@@ -79,9 +78,10 @@ export interface ViewsFailure {
 /** What a failure says about the views in its way, or that it leaves unreadable. A view that the contract declares `external`, or that the run itself created, gets the way through the contract or a migration: the database lacks it after the rollback, or the command needs it. Any other gets the ordinary advice, to drop or change it by hand, because the command goes on without it. */
 export function viewsFailure(input: {
   readonly names: readonly string[];
-  readonly contract: Contract<SqlStorage>;
+  /** The contract the command needs the views of. */
+  readonly contract: Contract<SqlStorage> | undefined;
   /** The views the database had before the run. */
-  readonly viewsBefore: ReadonlyMap<string, string | undefined>;
+  readonly viewsBefore: DatabaseViews;
   readonly migration: string | undefined;
   readonly offerMigration: boolean;
   readonly step: string;
@@ -91,7 +91,7 @@ export function viewsFailure(input: {
   const views = input.names.filter(
     (name) =>
       !input.viewsBefore.has(name) ||
-      declaredViewNamed(input.contract, name)?.control === 'external',
+      declaredViewNamed(input.contract ?? null, name)?.control === 'external',
   );
   const others = input.names.filter((name) => !views.includes(name));
   if (views.length === 0) {

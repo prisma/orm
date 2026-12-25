@@ -49,6 +49,9 @@ const Advised = model('Advised', {
     json: field.column(type.Json()),
   },
 }).sql({ view: 'advised' });
+const NumberInDecimalColumn = model('NumberInDecimalColumn', {
+  fields: { asFloat: field.column(type.Float()), asDecimal: field.column(type.Decimal()) },
+}).sql({ view: 'number_in_decimal_column' });
 const totalFields = { total: field.column(type.Decimal()) };
 const DecimalTotal = model('DecimalTotal', { fields: totalFields }).sql({ view: 'decimal_total' });
 const FloatTotal = model('FloatTotal', { fields: { total: field.column(type.Float()) } }).sql({
@@ -67,6 +70,7 @@ const contractRequiring = (...without: readonly string[]) =>
       Order,
       Totals,
       Advised,
+      NumberInDecimalColumn,
       DecimalTotal,
       FloatTotal,
     },
@@ -114,6 +118,10 @@ withTempDir(({ createTempDir }) => {
         (SELECT cast(coalesce(price, '0') AS text) FROM stored) AS decimal,
         (SELECT +milliseconds FROM stored) AS fromMilliseconds, (SELECT max(doc) FROM stored) AS json
         FROM customer WHERE id = 1;
+      CREATE TABLE prisma7 (price DECIMAL);
+      INSERT INTO prisma7 VALUES (12345678901234.56);
+      CREATE VIEW number_in_decimal_column AS
+        SELECT cast(price AS real) AS asFloat, cast(price AS text) AS asDecimal FROM prisma7;
       CREATE VIEW decimal_total AS SELECT sum(price) AS total FROM (SELECT '9.50' AS price UNION ALL SELECT '10.10');
       CREATE VIEW float_total AS SELECT cast(total AS real) AS total FROM decimal_total;
     `);
@@ -178,6 +186,14 @@ withTempDir(({ createTempDir }) => {
           fromMilliseconds: new Date(1735689600000),
           json: { a: 1 },
         },
+      ]);
+    });
+  });
+
+  it('reads a number of a DECIMAL column as a Float, whose digits a cast to text would change', async () => {
+    await using(contract, async (db) => {
+      expect(await db.orm.NumberInDecimalColumn.all()).toEqual([
+        { asFloat: 12345678901234.56, asDecimal: '12345678901234.561' },
       ]);
     });
   });

@@ -1,11 +1,12 @@
 import { int4Column, textColumn } from '@internal/adapter-postgres/column-types';
 import { createPostgresAdapter } from '@internal/adapter-postgres/test';
-import type { SelectAst } from '@internal/sql-relational-core/ast';
+import { ParamRef, type SelectAst } from '@internal/sql-relational-core/ast';
 import { blindCast } from '@internal/utils/casts';
 import { describe, expect, it } from 'vitest';
 import type { PostgresContract } from '../../../3-targets/postgres/2-adapter/src/core/types';
 import { Collection } from '../src/collection';
 import { deriveParamsFromAst } from '../src/query-plan-meta';
+import { relatedRowsSelect } from '../src/query-plan-select';
 import { FindRelated } from '../src/statement-graph/find-related';
 import { readGraph } from '../src/statement-graph/read-graph';
 import type { CollectionState } from '../src/types';
@@ -76,10 +77,16 @@ const adapter = createPostgresAdapter();
 const totals = (runtime: MockRuntime = createMockRuntime()) =>
   new Collection({ runtime, context }, 'Totals', { namespaceId: 'public' });
 
-const rowsOfTwoKeys = [
-  { 'customer "id"': 7, year: 2026 },
-  { 'customer "id"': 8, year: 2025 },
-];
+const customerKey = (customerId: number | null) => ({
+  'customer "id"': customerId,
+  __prisma_raw_0: customerId?.toString() ?? null,
+});
+const rowOf = (customerId: number, year: number) => ({
+  ...customerKey(customerId),
+  year,
+  __prisma_raw_1: String(year),
+});
+const rowsOfTwoKeys = [rowOf(7, 2026), rowOf(8, 2025)];
 
 function sqlOf(ast: SelectAst): string {
   return adapter.lower(ast, {
@@ -143,6 +150,37 @@ describe('the statement that reads an include of a view, one query per relation'
     );
   });
 
+  it('puts the key first in distinctOn', () => {
+    expect(
+      sqlForTwoKeys(
+        totals().include('orders', (o) =>
+          o
+            .select('price')
+            .orderBy((order) => order.price.asc())
+            .distinctOn('price'),
+        ).state,
+      ),
+    ).toMatchInlineSnapshot(
+      `"SELECT DISTINCT ON ("__prisma_keys"."__prisma_key", "order"."price") "__prisma_keys"."__prisma_key" AS "__prisma_parent_key_0", "order"."price" AS "price" FROM "public"."order" INNER JOIN (SELECT 0 AS "__prisma_key", (SELECT "Totals of ""all"""."customer ""id""" AS "customer ""id""" FROM "public"."Totals of ""all""" WHERE 1 = 0) AS "__prisma_key_0", (SELECT "Totals of ""all"""."year" AS "year" FROM "public"."Totals of ""all""" WHERE 1 = 0) AS "__prisma_key_1" WHERE 1 = 0 UNION ALL SELECT 0, $1, $2 UNION ALL SELECT 1, $3, $4) AS "__prisma_keys" ON ("order"."customerId" = "__prisma_keys"."__prisma_key_0" AND "order"."year" = "__prisma_keys"."__prisma_key_1") ORDER BY "__prisma_keys"."__prisma_key" ASC, "order"."price" ASC, "order"."id" ASC"`,
+    );
+  });
+
+  it('pages with a second window for each key when the limit is an expression', () => {
+    const state = totals().include('orders', (o) => o.select('price').offset(1)).state;
+    const limit = ParamRef.of(2, { codec: { codecId: 'pg/int4@1' } });
+    expect(
+      sqlForTwoKeys({
+        ...state,
+        includes: state.includes.map((include) => ({
+          ...include,
+          nested: { ...include.nested, limit },
+        })),
+      }),
+    ).toMatchInlineSnapshot(
+      `"SELECT "orders__rows__limit"."__prisma_parent_key_0" AS "__prisma_parent_key_0", "orders__rows__limit"."price" AS "price", "orders__rows__limit"."__prisma_page_rn" AS "__prisma_page_rn" FROM (SELECT "orders__rows__page"."__prisma_parent_key_0" AS "__prisma_parent_key_0", "orders__rows__page"."price" AS "price", ROW_NUMBER() OVER (PARTITION BY "orders__rows__page"."__prisma_parent_key_0" ORDER BY "orders__rows__page"."__prisma_page_rn" ASC) AS "__prisma_page_rn" FROM (SELECT "orders__rows"."__prisma_parent_key_0" AS "__prisma_parent_key_0", "orders__rows"."price" AS "price", ROW_NUMBER() OVER (PARTITION BY "orders__rows"."__prisma_parent_key_0" ORDER BY "orders__rows"."orders__order_0" ASC, "orders__rows"."orders__order_1" ASC) AS "__prisma_page_rn" FROM (SELECT "__prisma_keys"."__prisma_key" AS "__prisma_parent_key_0", "order"."price" AS "price", "__prisma_keys"."__prisma_key" AS "orders__order_0", "order"."id" AS "orders__order_1" FROM "public"."order" INNER JOIN (SELECT 0 AS "__prisma_key", (SELECT "Totals of ""all"""."customer ""id""" AS "customer ""id""" FROM "public"."Totals of ""all""" WHERE 1 = 0) AS "__prisma_key_0", (SELECT "Totals of ""all"""."year" AS "year" FROM "public"."Totals of ""all""" WHERE 1 = 0) AS "__prisma_key_1" WHERE 1 = 0 UNION ALL SELECT 0, $1, $2 UNION ALL SELECT 1, $3, $4) AS "__prisma_keys" ON ("order"."customerId" = "__prisma_keys"."__prisma_key_0" AND "order"."year" = "__prisma_keys"."__prisma_key_1")) AS "orders__rows") AS "orders__rows__page" WHERE "orders__rows__page"."__prisma_page_rn" > 1) AS "orders__rows__limit" WHERE "orders__rows__limit"."__prisma_page_rn" <= $5 ORDER BY "orders__rows__limit"."__prisma_parent_key_0" ASC, "orders__rows__limit"."__prisma_page_rn" ASC"`,
+    );
+  });
+
   it('groups an aggregate by the key', () => {
     expect(
       sqlForTwoKeys(
@@ -158,7 +196,7 @@ describe('reading an include of a view, one query per relation', () => {
   it('sends a key shared by several rows once, and none for a null', async () => {
     const runtime = createMockRuntime();
     runtime.setNextResults([
-      [7, null, 8, 7].map((id, index) => ({ spent: index, 'customer "id"': id })),
+      [7, null, 8, 7].map((id, index) => ({ spent: index, ...customerKey(id) })),
       [
         { __prisma_parent_key_0: 0, id: 7, name: 'Ada' },
         { __prisma_parent_key_0: 1, id: 8, name: 'Bob' },
@@ -179,7 +217,7 @@ describe('reading an include of a view, one query per relation', () => {
 
   it('sends nothing for an include when every key is null', async () => {
     const runtime = createMockRuntime();
-    runtime.setNextResults([[{ spent: 1, 'customer "id"': null }]]);
+    runtime.setNextResults([[{ spent: 1, ...customerKey(null) }]]);
 
     expect(await totals(runtime).select('spent').include('customer').all()).toEqual([
       { spent: 1, customer: null },
@@ -193,7 +231,7 @@ describe('reading an include of a view, one query per relation', () => {
   ])('reads %i different keys in statements of 400', async (count, statements) => {
     const runtime = createMockRuntime();
     runtime.setNextResults([
-      Array.from({ length: count }, (_, id) => ({ spent: id, 'customer "id"': id })),
+      Array.from({ length: count }, (_, id) => ({ spent: id, ...customerKey(id) })),
       [{ __prisma_parent_key_0: 0, id: 0, name: 'first' }],
       [{ __prisma_parent_key_0: 400, id: 400, name: 'last' }],
     ]);
@@ -207,15 +245,49 @@ describe('reading an include of a view, one query per relation', () => {
     );
   });
 
-  it('refuses to match a Date from a column that keeps more than milliseconds', async () => {
+  it('reads the relation columns as the driver returns them, sends that, and gives the caller neither', async () => {
     const runtime = createMockRuntime();
-    runtime.setNextResults([[{ spent: 1, at: new Date(0) }]]);
+    const at = '2026-01-02 03:04:05.678901';
+    runtime.setNextResults([
+      [{ ...rowOf(7, 2026), spent: 1, at: new Date(0), __prisma_raw_3: at }],
+      [],
+    ]);
 
-    await expect(totals(runtime).select('spent').include('sameInstant').all()).rejects.toThrow(
-      expect.objectContaining({
-        code: 'ORM.ROW_IDENTITY_MISSING',
-        meta: { model: 'Totals', include: 'sameInstant', column: 'at', precision: 6 },
-      }),
+    const [row] = await totals(runtime).include('sameInstant').all();
+
+    expect(Object.keys(row ?? {}).sort()).toEqual([
+      'at',
+      'customerId',
+      'sameInstant',
+      'spent',
+      'year',
+    ]);
+    const [parents, related] = runtime.executions.map(({ plan }) => plan);
+    const projection =
+      parents !== undefined && 'ast' in parents && parents.ast.kind === 'select'
+        ? parents.ast.projection
+        : [];
+    expect(
+      projection
+        .map(({ alias, codec }) => [alias, codec?.codecId])
+        .filter(([name]) => /at|raw/.test(name ?? '')),
+    ).toEqual([
+      ['at', 'pg/timestamp-date@1'],
+      ['__prisma_raw_3', undefined],
+    ]);
+    expect(related?.params).toEqual([at]);
+  });
+
+  it('refuses a statement that does not join its list', () => {
+    const state = totals().include('customer').state;
+    const [include] = state.includes;
+    if (include === undefined) throw new Error('the state has no include');
+    const { ast, keyList } = relatedRowsSelect(
+      contract,
+      context.aggregateDescriptors,
+      state.tables,
+      include,
     );
+    expect(() => keyList?.fill(ast.withJoins([]), [])).toThrow('does not join the list of keys');
   });
 });

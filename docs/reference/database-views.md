@@ -135,6 +135,8 @@ totals: rel.hasOne(CustomerTotals, { by: 'customerEmail', localFields: 'email' }
 
 When you declare both sides of a relation, they have to join on the same fields. Two relations are the two sides of one when they name the same fields of the model that holds the reference, in `by` and `from`. Without `localFields` in this example, `Customer` would join on its `id` while the view refers to `email`. Such a contract is refused, with the fields to write.
 
+A view can always include its relations, with one exception. Where [the capabilities your contract lists](capabilities.md) don't allow an include in one query, Prisma loads it with a second query, and a relation can't join on a column whose values the database doesn't compare for equality, such as `json` in PostgreSQL. The include then fails with [`ORM.ROW_IDENTITY_MISSING`](error-reference.md). `jsonb` works.
+
 A many-to-many relation goes through a junction, a model whose rows link the two others. The junction has to be a table. If it has relations or foreign keys to the two models, this relation has to agree with them.
 
 | Option | Fields of | Without it |
@@ -155,15 +157,6 @@ regions: rel.manyToMany(RegionTotals, {
   targetFields: ['year', 'region'],
 })
 ```
-
-#### Includes from a view, with a query for each relation
-
-Prisma loads an include in one query where [the capabilities your contract lists](capabilities.md) allow it, and otherwise with a query for each relation. The second way sends the values that the view's rows hold in the relation's fields back to the database, so a value that JavaScript doesn't hold exactly matches no related row. That happens with a timestamp with microseconds that is read as a JavaScript `Date`, which holds only milliseconds: `2026-01-02 03:04:05.678901` comes back as `03:04:05.678`.
-
-- When the field's type states more than 3 fractional digits, as `type.TimestampJsDate(6)` does, the include fails with `ORM.ROW_IDENTITY_MISSING`.
-- When it states no precision, Prisma can't tell, and the related rows are missing without an error.
-
-Read the field with a type that keeps the digits, such as `type.TimestampTemporal(6)`, which gives a value of JavaScript's [Temporal](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal) API. Or relate the models by another field.
 
 ## Create the view
 
@@ -356,7 +349,7 @@ mismatch: database/customer_totals. SQLite reports no type for "orders", so Pris
 
 Despite its first word this is no mismatch: the check passed, and the line says what it couldn't compare. `prisma db sign` doesn't print it, so it signs such a database without saying so.
 
-With a cast SQLite reports a type, and both commands compare it. A cast also converts every value that isn't of that type, so use it where the expression already gives such values:
+With a cast SQLite reports a type, and both commands compare it, except for `BLOB`, as said below. A cast also converts every value that isn't of that type, so use it where the expression already gives such values:
 
 | The field | In the view's SQL |
 | --- | --- |
@@ -364,8 +357,8 @@ With a cast SQLite reports a type, and both commands compare it. A cast also con
 | `Float`, also for a total of a `Decimal` | `cast(sum(price) AS real)` |
 | `String` | `cast(max(name) AS text)` |
 | `Bytes` | `cast(<expression> AS blob)` |
-| `Decimal` | `cast(<expression> AS text)`, only for a stored `Decimal` that the view passes on unchanged, as in `coalesce(price, '0')`. A cast of a calculation to text would give a rounded number that looks exact |
-| `DateTime`, `Json` and the other date and time types | No cast. Prisma can read values, such as the milliseconds Prisma 7 stored, that a cast to text would make unreadable. So it doesn't check the type of a computed column, and doesn't warn. When the view passes on a table's column of another type, such as `DATETIME`, `db verify` fails. Write `+paid_at` in the view: that is an expression, so SQLite reports no type, and the values stay the same |
+| `Decimal` | `cast(<expression> AS text)`, only for a `Decimal` that is stored as text, as Prisma 8 stores it, and that the view passes on unchanged, as in `coalesce(price, '0')`. A cast of a calculation, or of a number in a `DECIMAL` column such as Prisma 7 creates, would give digits that look exact and aren't. Declare those as `Float` |
+| `DateTime`, `Json` and the other date and time types | No cast. Prisma can read values, such as the milliseconds Prisma 7 stored, that a cast to text would make unreadable. So it doesn't check the type of a computed column, and doesn't warn. When the view passes on a table's column of another type, such as `DATETIME`, `db verify` fails. Write `+paid_at` in the view: that is an expression, so SQLite reports no type, and the values stay the same. SQLite then uses no index of the table for a filter on that column |
 
 There is also no warning for a view marked `'observed'`, because somebody else writes its SQL, and none for a list or a `type.Raw` field.
 
@@ -387,7 +380,7 @@ execute: [
 ```
 
 - **The view changes in the same migration.** The plan's own step for the view comes after the change to the table, which is too late for its `DROP VIEW`. Move that entry into your step before the change, and leave `CREATE VIEW` where it is.
-- **A change that SQLite doesn't refuse.** SQLite drops a table under a view without an error, and the view then fails when somebody reads it. A new column can break a view too, when the view uses its name without saying which table it means: write `"order".note` and not `note` in a view with a join. Prisma checks for that at the end of the run, and rolls back when a view that the contract declares can no longer be read. Drop the view before the change, and create it after with SQL that fits.
+- **A change that SQLite doesn't refuse.** SQLite drops a table under a view without an error, and the view then fails when somebody reads it. A new column can break a view too, when the view uses its name without saying which table it means: write `"order".note` and not `note` in a view with a join or a subquery. In a subquery the name can also begin to mean the new column, which gives other values and no error. Prisma checks for that at the end of the run, and rolls back when a view that the contract declares can no longer be read. Drop the view before the change, and create it after with SQL that fits.
 - **A dropped table.** For a view that leaves the contract with the table, the migration ends with a step that reads the view and fails if it can't, because the contract no longer tells Prisma about the view. Add a step with `DROP VIEW` before the table is dropped, and keep the step that reads: it passes when the view is gone. A view that you never declared isn't checked.
 - **A renamed column.** The view follows, but a column that the view selects without an `AS` gets the new name too, so the view no longer has the column you declared and `db migrate` rolls back. Drop the view before the rename and create it after, with the declared name: `SELECT client_id AS customer_id`. A column that already has an `AS` keeps its name.
 
@@ -418,7 +411,7 @@ rawSql({
 
 ### Includes from a view
 
-A contract that lists the capabilities of `sqlite3_38` or `sqlite3_39` loads an include in one query. Without those capabilities Prisma loads each relation with a query of its own, and gives the same rows, [except for some timestamps](#includes-from-a-view-with-a-query-for-each-relation).
+A contract that lists the capabilities of `sqlite3_38` or `sqlite3_39` loads an include in one query. Without those capabilities Prisma loads each relation with a query of its own, and gives the same rows.
 
 ## On MySQL and MariaDB
 

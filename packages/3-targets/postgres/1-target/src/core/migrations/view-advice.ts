@@ -55,7 +55,7 @@ export function viewStepComment(sqlName: string, reason: ViewStepReason): string
     case 'changed':
       return [
         `The declaration of view ${sqlName} changed: ${reason.differences.join('; ')}.`,
-        'If the view in the database was right all along and only the declaration is corrected, delete this step.',
+        'If only the declaration is corrected, and earlier migrations already give the view these columns, in a new and empty database too, delete this step.',
         "Otherwise replace placeholder(...) with a string that holds your SQL, because Prisma doesn't change views:",
         `  DROP VIEW ${sqlName};`,
         ...create('CREATE VIEW'),

@@ -3,12 +3,12 @@ import {
   DerivedTableSource,
   type SelectAst,
 } from '@internal/sql-relational-core/ast';
+import type { KeyList } from '../key-list';
 import { combineWhereExprs } from '../where-utils';
 import type { ColumnMapping, StorageRow } from './edge';
 import { keyCondition } from './filter-data';
 import { anyOf } from './filtered-statement';
 import { type ChunkLimits, chunkKeys } from './key-chunks';
-import type { KeyList } from './key-list';
 import { numberKeys } from './number-keys';
 import { stitchKey } from './stitch-key';
 
@@ -56,25 +56,25 @@ export class IdentityMatch implements ParentMatch {
 export class ListMatch implements ParentMatch {
   readonly list: KeyList;
   readonly keyColumns: readonly ColumnMapping[];
-  readonly #inexactKey: (column: string, precision: number) => Error;
 
-  constructor(list: KeyList, inexactKey: (column: string, precision: number) => Error) {
+  constructor(list: KeyList) {
     this.list = list;
-    this.keyColumns = Object.freeze(list.columns.map((column): ColumnMapping => [column, column]));
-    this.#inexactKey = inexactKey;
+    this.keyColumns = Object.freeze(
+      list.columns
+        .flatMap(({ decoded, raw }) => [decoded, raw])
+        .map((column): ColumnMapping => [column, column]),
+    );
     Object.freeze(this);
   }
 
   statementsFor(ast: SelectAst, rows: readonly StorageRow[]): readonly SelectAst[] {
-    const { keys } = numberKeys(
-      rows,
-      this.list.columns.map((column) => column.alias),
-    );
-    this.#requireExact(keys.map(({ key }) => key));
+    const { keys } = numberKeys(rows, this.list.columns);
     const statements: SelectAst[] = [];
     let sent = 0;
     for (const chunk of chunkKeys(
-      keys.map(({ key }) => key),
+      keys.map(({ values }) =>
+        Object.fromEntries(values.map(({ value }, index) => [index, value])),
+      ),
       { ...RELATED_KEY_LIMITS, keys: KEYS_IN_A_LIST },
     )) {
       statements.push(this.list.fill(ast, keys.slice(sent, sent + chunk.length)));
@@ -82,24 +82,6 @@ export class ListMatch implements ParentMatch {
     }
     return statements;
   }
-
-  /** A `Date` holds milliseconds, so a value the database keeps with more digits would come back changed and match nothing. */
-  #requireExact(keys: readonly StorageRow[]): void {
-    for (const { alias, codec } of this.list.columns) {
-      const precision = precisionOf(codec?.typeParams);
-      if (precision > 3 && keys.some((key) => key[alias] instanceof Date)) {
-        throw this.#inexactKey(alias, precision);
-      }
-    }
-  }
-}
-
-function precisionOf(typeParams: unknown): number {
-  const precision =
-    typeof typeParams === 'object' && typeParams !== null
-      ? Reflect.get(typeParams, 'precision')
-      : undefined;
-  return typeof precision === 'number' ? precision : 0;
 }
 
 /** Adds the filter on the parents' identity beside the join to the parent table: in the innermost select, below every derived table that pages or removes duplicates. */
