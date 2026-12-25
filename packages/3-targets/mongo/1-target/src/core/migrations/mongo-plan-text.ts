@@ -377,7 +377,7 @@ export function thenEmit(change: string): string {
  */
 export function planAgainText({ edge }: PlannedMigration, change: string): string {
   const from = ledgerOriginFromStored(edge?.from ?? null) ?? '@empty';
-  return `if no other database has applied this migration or a later one: ${thenEmit(change)}; then run \`prisma migration plan --from ${from}\`; then copy what you wrote by hand in this migration and every later one into the new migration.ts, and run that file with node if you copied anything; then delete this migration and every later one, but not the new one; then run the command again`;
+  return `if no other database has applied this migration or a later one: ${thenEmit(change)}; then run \`prisma migration plan --from ${from}\`, with the answers you gave before, such as --rename; then copy what you wrote by hand in this migration and every later one into the new migration.ts, and run that file with node if you copied anything; then delete this migration and every later one, but not the new one; then run the command again`;
 }
 
 /**

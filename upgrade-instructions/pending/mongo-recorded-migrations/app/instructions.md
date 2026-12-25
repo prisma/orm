@@ -15,9 +15,9 @@ This applies to a project with MongoDB migrations. Below, "8.0.1" stands for tha
 
 **Before `prisma db migrate` runs on any database, with 8.0.1 or a later release, ask the user** for each database: has a `prisma db migrate` of 8.0.1 ever stopped on it?
 
-- **No:** there is nothing to do.
+- **No:** there is nothing to do here. Still check the database as `mongo-missing-indexes` in these instructions says: two deploys at the same time can leave out an index without any stop.
 - **Yes, and no run has finished there since:** keep every deploy from running `prisma db migrate` on it, and correct it as below. Running it again can delete documents, and no message says so.
-- **Yes, but a later run finished:** the database needs no correction, but that run may have deleted documents. If a migration drops a collection `a`, and it or a later one renames `b` to `a`, compare `a` with `b` in a backup from before the first stop; the backup's `a` is the collection that was to be dropped. If documents are missing, ask the user which to bring back.
+- **Yes, but a later run finished:** the database's signature needs no correction. But an index may be missing: check the database as `mongo-missing-indexes` in these instructions says. And that run may have deleted documents. If a migration drops a collection `a`, and it or a later one renames `b` to `a`, compare `a` with `b` in a backup from before the first stop; the backup's `a` is the collection that was to be dropped. If documents are missing, ask the user which to bring back.
 
 ### Free a database that 8.0.1 stopped in a later migration
 

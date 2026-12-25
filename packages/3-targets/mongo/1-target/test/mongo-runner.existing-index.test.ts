@@ -335,7 +335,7 @@ async function runDirectories(
 }
 
 const planAgain = (from: string) =>
-  `then run \`prisma contract emit\`; then run \`prisma migration plan --from ${from}\`; then copy what you wrote by hand in this migration and every later one into the new migration.ts, and run that file with node if you copied anything; then delete this migration and every later one, but not the new one; then run the command again`;
+  `then run \`prisma contract emit\`; then run \`prisma migration plan --from ${from}\`, with the answers you gave before, such as --rename; then copy what you wrote by hand in this migration and every later one into the new migration.ts, and run that file with node if you copied anything; then delete this migration and every later one, but not the new one; then run the command again`;
 const startsAgain =
   'The database is recorded at contract c0, so the next run starts at migration "001" again.';
 const editIt =
