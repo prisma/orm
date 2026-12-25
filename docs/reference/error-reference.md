@@ -1751,7 +1751,7 @@ A statistics execution completed without returning statement statistics. This in
 
 ### RUNTIME.ITERATOR_CONSUMED
 
-An `AsyncIterableResult` (the return value of `query()`) was iterated a second time: each result can be consumed only once, whether via a `for await` loop or via `toArray()`/`await`. Store the array from `toArray()` if you need to reuse the rows. A result that another one was made from, as a library does to change each row, counts as consumed too, with `consumedBy: 'mappedResult'`. Payload: `consumedBy`, `suggestion`.
+An `AsyncIterableResult`, which `query()` and ORM calls such as `all()` return, was looped over after it had been read, or awaited after a loop. Its rows can be looped over only once. To go through them more than once, await the result or call `toArray()`, and use that array; awaiting it again gives the same array. When a library made a new result from this one, to change each row, read the new one instead; `consumedBy` is then `'mappedResult'`. Payload: `consumedBy` (`'iterator'`, `'bufferedArray'` or `'mappedResult'`), `suggestion`.
 
 ### RUNTIME.JSON_SCHEMA_VALIDATION_FAILED
 
