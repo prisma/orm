@@ -755,15 +755,22 @@ Otherwise, the error names the migrations this run recorded, or the contract the
 2. If the migration itself is wrong, edit its `migration.ts`, run it with `node`, and run `db migrate` again. Keep the contract it ends at, because another database, such as staging, may already have applied it.
 3. Only if that can't work, plan another one with the `migration plan --from …` the error gives, then delete the directory of the one that stopped. In that order, nothing is lost when the plan is refused. Give `--from`: the default is the `db` ref, which moves only when a command succeeds, so it still names the contract from before the run.
 
-The run goes on after the operations that have finished. It has recorded them, and doesn't repeat a drop, a rename, a create of a collection or a data transform without a check. For everything else the checks decide, so a fill also takes the documents written since.
+The run goes on after the operations that have finished. It has recorded them, and doesn't repeat a drop, a rename, a create of a collection, a copy with `$out` or a data transform without a check. For everything else the checks decide, so a fill also takes the documents written since.
 
 - **Don't undo a finished operation by hand,** such as a rename: the next run stops then, with an error that starts with `Nothing was changed:`, and says what to put back.
-- **Keep the finished drops, renames and unchecked transforms in `migration.ts`,** in their order and with the same commands, also when you plan the migration again. You can change the operations that have not run.
-- **When a copy has finished and a pending operation deletes its source,** the run may stop and ask you to compare the two collections, because the application may have written to the source since. Follow the message, and ask the user which documents to keep. `MIGRATION.PRECHECK_FAILED` in the error reference shows the check that a copy then needs.
+- **Keep the finished drops, renames, `$out` copies and unchecked transforms in `migration.ts`,** in their order and with the same commands, also when you plan the migration again. You can change the operations that have not run.
+- **When a copy has finished and an operation still to come removes documents or values of its source,** the run may stop, because the application may have written there since. Follow the message to its end: stop the writes, make a backup, copy by hand what is missing or newer, do by hand what the pending operation would do to the source, and run the command again. Ask the user which documents to keep. Don't give the copy a check for this: a finished `$out` isn't asked.
+
+**Write a rebuild of a collection in this order:** create the new collection with its validator and indexes, fill it with `$merge`, drop the old one, rename the new one. A duplicate then stops the copy itself, which simply runs again. With `$out` first and the indexes after it, the same duplicate stops the run behind a finished copy, and the user has to compare the collections by hand.
+
+**Stop the old application's writes from the copy until the source is gone,** also when the copy and the drop are in two migrations. Two things aren't protected otherwise:
+
+- A copy whose migration is recorded isn't looked at again. If the run stops in the next migration before it drops the source, documents written in between go with it.
+- If the process dies right after it dropped a collection that no finished copy has read, and the application makes the collection again, the next run drops it again.
 
 Only a migration that stopped with Prisma 8.0.1 has no such record. It runs again from its first operation, so follow the upgrade instructions named above first.
 
-If `db migrate` stops with `Nothing was dropped:` and says that `b` has no validator and no index, find out first why `b` is there. If an applied migration or a script filled it on purpose, as in a rebuild of `a` in two deploys, it holds about as many documents as `a`: keep `b`, rename `a` to an unused name, and run `db migrate` again. Compare the two before you drop the one set aside, because the application may have written to `a` after the copy. If a pending migration reads or changes `a` before the drop, don't rename `a`; follow `MIGRATION.PRECHECK_FAILED` in the error reference. If it holds only a few recent documents, `a` holds the real ones: follow the message. If you can't tell, change nothing and ask the user.
+If `db migrate` stops with `Nothing was dropped:` and says that `b` has no validator and no index, find out first why `b` is there. If an applied migration or a script filled it on purpose, as in a rebuild of `a` in two deploys, it holds about as many documents as `a` (stop the old application's writes from the copy until `a` is gone): keep `b`, rename `a` to an unused name, and run `db migrate` again. Compare the two before you drop the one set aside, because the application may have written to `a` after the copy. If a pending migration reads or changes `a` before the drop, don't rename `a`; follow `MIGRATION.PRECHECK_FAILED` in the error reference. If it holds only a few recent documents, `a` holds the real ones: follow the message. If you can't tell, change nothing and ask the user.
 
 Do not change a recorded migration: no run applies it again to this database.
 

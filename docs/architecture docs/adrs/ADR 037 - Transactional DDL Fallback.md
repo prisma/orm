@@ -81,7 +81,7 @@ This journal was not built in the ledger, which holds only migrations that have 
 ### Resume rules
 
 - On restart, the runner starts at the contract the signature records and re-evaluates post checks per op. It never reads the ledger to decide what to run: users may shorten it, so the signature alone says where the database is ([ADR 190](ADR%20190%20-%20CAS-based%20concurrency%20and%20migration%20state%20storage%20for%20MongoDB.md), [ADR 208](ADR%20208%20-%20Invariant-aware%20migration%20routing.md))
-- On MongoDB, an operation that the record says has finished is skipped when its checks can't tell, such as a drop, a rename or a data transform without a check. ADR 190 has the rule
+- On MongoDB, an operation that the record says has finished is skipped when its checks can't tell, such as a drop, a rename or a data transform without a check. So is every `$out`, even when its check could tell, because repeating it may replace the only copy. ADR 190 has the rule
 - If post holds, skip the op and continue
 - If post fails but pre holds, re-run the op
 - If neither holds, stop and require operator intervention or re-plan

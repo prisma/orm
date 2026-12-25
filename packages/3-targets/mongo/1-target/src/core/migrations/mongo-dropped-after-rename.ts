@@ -407,5 +407,5 @@ function sameMigrationText(
     owner === 'application'
       ? `if that has already changed the documents and must not change them twice, give it a check in migration.ts and run that file with node. If the migration also fills ${from} from ${to}, that copy runs again too, and from a missing ${to} a $out empties ${from}: first give it a check that finds the documents of ${to} missing in ${from}, and run migration.ts with node, because db migrate reads ops.json.`
       : `if that has already changed the documents and must not change them twice, or if it fills ${from} from ${to} with $out, which empties ${from} when ${to} is missing, it needs a check first. ${EXTENSION_MIGRATION_TEXT}: stop here until you have a version that adds the check.`;
-  return `first follow ${UPGRADE_SECTION} if db migrate of Prisma 8.0.1 stopped on this database. Otherwise the migration runs again from its first operation, also a data transform without a check: ${checkFirst} Then ${aside}rename it back in mongosh with ${back}, and run the command again.`;
+  return `first follow ${UPGRADE_SECTION} if db migrate of Prisma 8.0.1 stopped on this database. Otherwise every operation that is not recorded as finished runs again, also a data transform without a check: ${checkFirst} Then ${aside}rename it back in mongosh with ${back}, and run the command again.`;
 }
