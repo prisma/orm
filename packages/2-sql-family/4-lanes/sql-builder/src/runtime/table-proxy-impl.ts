@@ -4,7 +4,6 @@ import { createIndexReferences, ExpressionImpl } from '@internal/sql-relational-
 import type { Functions, Subquery } from '@internal/sql-relational-core/functions';
 import { assertDefined } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
-import { ifDefined } from '@internal/utils/defined';
 import type {
   AggregateFunctions,
   Expression,
@@ -34,6 +33,7 @@ import type { SelectQuery } from '../types/select-query';
 import type { LateralBuilder } from '../types/shared';
 import type { TableProxy, TableScopeTable } from '../types/table-proxy';
 import { BuilderBase, type BuilderContext, emptyState, tableToScope } from './builder-base';
+import { columnRefsOf } from './column-refs';
 import { JoinedTablesImpl } from './joined-tables-impl';
 import {
   buildParamValues,
@@ -97,20 +97,10 @@ export class TableProxyImpl<
    * value carries what the storage table states.
    */
   get columns(): TableProxy<C, NsId, Name, Alias, AvailableScope, QC>['columns'] {
-    const refs = Object.fromEntries(
-      Object.entries(this.#table.columns).map(([name, column]) => [
-        name,
-        {
-          codecId: column.codecId,
-          nullable: column.nullable,
-          ...ifDefined('codec', this.#scope.topLevel[name]?.codec),
-        },
-      ]),
-    );
     return blindCast<
       TableProxy<C, NsId, Name, Alias, AvailableScope, QC>['columns'],
       "the storage table states each column's codec and nullability at runtime; the declared type is the contract's own statement about the same columns, which a runtime value cannot carry"
-    >(Object.freeze(refs));
+    >(columnRefsOf(this.#table.columns, this.#scope));
   }
 
   /**

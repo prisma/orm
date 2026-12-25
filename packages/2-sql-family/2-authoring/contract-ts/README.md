@@ -334,6 +334,23 @@ author: rel.belongsTo(User, { from: 'authorId', to: 'id', optional: true })
 
 Write `true` itself here. When you pass a `boolean` variable, TypeScript doesn't know its value, so the `from` fields alone decide the type, and over required fields the related row is typed as always present. An emitted `contract.d.ts` has the actual value.
 
+`rel.hasMany`, `rel.hasOne` and `rel.manyToMany` join on the primary key of the model that has them. To join on other fields, name them in `localFields`, in the order of `by` (or of `from`, for `manyToMany`). `targetFields` of `manyToMany` does the same for the other model, in the order of `to`. Without it, a target table that has no primary key but a field `id` is joined on its first unique key, and one without a field `id` is refused, so name the fields:
+
+```ts
+posts: rel.hasMany(Post, { by: 'authorEmail', localFields: 'email' }),
+tags: rel.manyToMany(Tag, { through: PostTag, from: 'postId', to: 'tagSlug', targetFields: 'slug' }),
+```
+
+When both sides of a relation are declared, they have to join on the same fields, because otherwise each gives other rows and nothing shows which is right. The other side can be a relation of the other model, a relation of the junction, or a foreign key that either states in `.sql()`. When several of them use the same fields, one that agrees is enough, because a model can have two relations over one column. Then declare the other side of each. The build refuses a contradiction with `CONTRACT.RELATION_INVALID` and names the fields to write. Release 8.0 accepts a relation between two tables whose sides contradict each other. So one between tables is still accepted when neither side uses either option. Two statements are the two sides of one relation when they name the same fields of the model that holds the reference; `by: 'year'` and a `from` of two fields are two relations.
+
+A name the model doesn't have fails the build with `CONTRACT.FIELD_UNKNOWN`, and another number of fields with `CONTRACT.RELATION_INVALID`. The contract stores the columns of `targetFields` in the relation's `through.targetColumns`; its `on.targetFields` holds the columns of the junction.
+
+### Database views
+
+`.sql({ view: 'customer_totals' })` declares that a model is read from a view, plain or materialized, which Prisma verifies and never creates, changes or writes to. Only `control`, as `'external'` or `'observed'`, may stand beside it. [Database views](../../../../docs/reference/database-views.md) is the guide for users.
+
+### Backing indexes
+
 The emitted foreign key states what backs it in `index`: `{ name }` for an index, `{ primaryKey: true }` for the primary key, `{ unique: [columns] }` for a unique constraint by its columns, or nothing for `index: false`. The build drops an index identical to another (the planner's equality, so `type: 'btree'` equals no type), keeping the one with a `name` or `map`, and drops an unnamed plain index on the columns of a key; it warns with `PN_INDEX_DUPLICATE` or `PN_INDEX_REDUNDANT` about named indexes it keeps. See [ADR 161](../../../../docs/architecture%20docs/adrs/ADR%20161%20-%20Explicit%20foreign%20key%20constraint%20and%20index%20configuration.md).
 
 A contract definition's table nodes (`tables`) declare columns and tables no model maps. When a table node adds a required column with no default to a table a model maps, the build warns with `PN_COLUMN_REQUIRED_UNMAPPED`: the ORM writes only the columns fields map, so every insert it makes into that table fails.

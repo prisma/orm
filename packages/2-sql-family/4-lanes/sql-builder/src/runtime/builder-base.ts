@@ -268,7 +268,7 @@ export function buildPlan<Row = unknown>(
 
 export function tableToScope(
   alias: string,
-  table: StorageTable,
+  table: Pick<StorageTable, 'columns'>,
   options?: {
     readonly storage?: SqlStorage | undefined;
     readonly namespaceId?: string | undefined;

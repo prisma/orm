@@ -8,6 +8,7 @@ changes:
         - '\bSqlModelStorage\b'
         - '\bstorage(?:\.|\?\.)table\b'
         - "\\bstorage(?:\\?\\.)?\\[\\s*['\"]table['\"]\\s*\\]"
+        - '\{(?=[^{}]*\btable\b)[^{}]*\}\s*=\s*[\w$.?!\[\]''"]*\bstorage[ \t]*(?:[;,)\r\n]|$)'
   - id: entity-kind-view-taken
     summary: "The SQL family has a built-in entity kind `view`, so an extension can't use one with that name"
     detection:

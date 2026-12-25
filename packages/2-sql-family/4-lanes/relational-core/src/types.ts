@@ -54,7 +54,7 @@ type ExtractTableToModel<
   NamespaceModels<TContract, NsId> extends infer Models extends Record<string, unknown>
     ? {
         [M in keyof Models & string]: Models[M] extends {
-          readonly storage: { readonly table: TableName };
+          readonly storage: { readonly table: TableName } | { readonly view: TableName };
         }
           ? M
           : never;
@@ -83,27 +83,39 @@ type ExtractColumnToField<
       : never
     : never;
 
-/** Resolves to `never` when the table or column is absent in the namespace. */
+/** The table or view of the namespace with this name. The two never share a name. It distributes over a union of names. */
+export type SourceNamed<Namespace, Name extends string> = Namespace extends {
+  readonly entries: { readonly table: infer Tables };
+}
+  ? Name extends keyof Tables
+    ? Tables[Name]
+    : ViewNamed<Namespace, Name>
+  : ViewNamed<Namespace, Name>;
+
+type ViewNamed<Namespace, Name extends string> = Namespace extends {
+  readonly entries: { readonly view: infer Views };
+}
+  ? Name extends keyof Views
+    ? Views[Name]
+    : never
+  : never;
+
+/** Resolves to `never` when the table, view or column is absent in the namespace. */
 type NamespaceStorageColumn<
   TContract extends ColumnResolutionContract,
   NsId extends string,
   TableName extends string,
   ColumnName extends string,
-> = TContract['storage']['namespaces'][NsId] extends {
-  readonly entries: { readonly table: infer Tables extends Record<string, unknown> };
-}
-  ? TableName extends keyof Tables
-    ? Tables[TableName] extends {
-        readonly columns: infer Columns extends Record<string, unknown>;
-      }
+> =
+  SourceNamed<TContract['storage']['namespaces'][NsId], TableName> extends infer Source
+    ? Source extends { readonly columns: infer Columns extends Record<string, unknown> }
       ? ColumnName extends keyof Columns
         ? Columns[ColumnName] extends StorageColumn
           ? Columns[ColumnName]
           : never
         : never
       : never
-    : never
-  : never;
+    : never;
 
 type FallbackCodecLookup<
   ColumnMeta extends StorageColumn,

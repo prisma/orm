@@ -14,11 +14,12 @@ Spec: [spec.md](spec.md). Coordinator: isabella-33.
 | 2b | The client reads a view | 2a | Merged, #31661 |
 | 3a | PostgreSQL verifies a view | 2a | Merged, #31662 |
 | 3b | PostgreSQL plans around a view | 3a | Merged, #31667 |
-| 3c | TypeScript declares a view | 2b, 3b | In progress |
-| 4 | `@@view` in a Prisma 8 schema, and `contract print` | 3c | Not started |
+| 3c | TypeScript declares a view | 2b, 3b | Merged, #31669 |
+| 4 | `@@view` in a Prisma 8 schema, and `contract print` | 3c | In progress |
 | 5 | The Prisma 7 reader reads `view` blocks | 4, TML-4404 | Not started |
-| 6a | SQLite | 2b, 3b | Not started |
-| 6b | MySQL and MariaDB | 2b, 3b | Not started |
+| 6a | SQLite | 3c | In progress |
+| 6b | Includes match by the relation's columns | 6a | Not started |
+| 6c | MySQL and MariaDB | 6b | Not started |
 
 Every slice tests first, and proves itself with the test files it touches, `pnpm typecheck` and lint for its packages, and `pnpm lint:deps`. CI runs the whole suites. Each slice updates the docs its own change makes wrong. "Criteria" are the spec's acceptance criteria.
 
@@ -105,7 +106,7 @@ From the final review of 3a, about the filter that leaves alone a table with the
 
 **Outcome.** `.sql({ view: '…' })` works, with its refusals. This opens the feature, when everything behind it works.
 
-**Work.** The builder and its inferred types, which are a second implementation beside the emitter's; `hasMany` and `hasOne` on a view, which look for a field called `id` today (`contract-ts/src/contract-lowering.ts:371-386`); the docs on declaring a view, which also say that `contract infer` doesn't write views yet, and on migrations, the `prisma-8` skill, and upgrade notes. The fixtures of 2a change their source to this, and their output must stay the same.
+**Work.** The builder and its inferred types, which are a second implementation beside the emitter's; `hasMany` and `hasOne` on a view, which look for a field called `id` today (`contract-ts/src/contract-lowering.ts:371-386`); the docs on declaring a view, which also say that `contract infer` doesn't write views yet, and on migrations, the `prisma-8` skill, and upgrade notes. The two fixtures of 2a stay definitions: one has a value object, which TypeScript can't declare (TML-4137), and one a model of one name in two namespaces. A third fixture states in TypeScript everything a view may state, and a test holds its output to the first one's.
 
 The TypeScript project in the stored samples, which 2a adds for optional relations, gets a view.
 
@@ -135,6 +136,10 @@ The stored form sorts a view's unique keys and the columns within each, so a man
 - The error for a configuration composed by hand names both packages and says what to do. Today it comes from the framework (`assembleAttributeSpecs`) and names neither. If the family can't raise its own first, ask the coordinator.
 - The docs say that an application whose extension has its own `@@view` can't declare a view in a Prisma schema, and a test shows that a schema that tries gets an error that makes sense.
 
+The two view fixtures of 2a change their source to a Prisma schema, and their output must stay the same.
+
+A many-to-many relation to a view needs work in the Prisma schema reader: it accepts a junction only when its key refers to the target's `@id` (`PSL_JUNCTION_TARGET_FK_NOT_ID`), which a view doesn't have. The junction's own `@relation(references: …)` names the view's columns, and the stored relation gets them as `through.targetColumns`. For a table the reader stays as it is; TML-2933 has that.
+
 **Criteria.** 10 in PSL.
 
 ## 5. The Prisma 7 reader reads `view` blocks
@@ -149,15 +154,15 @@ The upgrade guide says what to do for people who read a view through a model wit
 
 **Criteria.** 1, 2, 5, 8 and 12.
 
-## 6a and 6b. SQLite; MySQL and MariaDB
+## 6a, 6b and 6c. SQLite; includes; MySQL and MariaDB
 
-**Outcome.** The same reading, verification and planning. MySQL's planner has no step left to fill in at all yet, so 6b builds that. A plain `String` on a MySQL view arrives with length 191 from its type constructor and has to ask for the real length, in TypeScript and PSL. Its DDL commits as it runs, so the state after a failed migration needs a test.
+**Outcome.** The same reading, verification and planning. MySQL's planner has no step left to fill in at all yet, so 6c builds that. A plain `String` on a MySQL view arrives with length 191 from its type constructor and has to ask for the real length, in TypeScript and PSL. Its DDL commits as it runs, so the state after a failed migration needs a test.
 
-**The error codes.** Two refusals go away in this project: `PSL.PRISMA7_RELATION_MODE_UNSUPPORTED` in slice 5, and `PSL.PRISMA7_VIEW_UNSUPPORTED` in the last of 5, 6a and 6b to merge. For each, that slice checks whether every input that raised the code in 8.0.1 is now accepted. If some are still refused, the code stays for them. If none are, the slice proves it, removes the code and records it in `packages/9-public/removed-error-codes.json`, starts its entry in the error reference with "Retired.", and adds a line for the release notes to TML-4382. The first slice to do so also adds this case to "Public API Compatibility" and ADR 239: a code may go when every input that raised it in the last release is now accepted, and no other code is raised for it.
+**The error codes.** Two refusals go away in this project: `PSL.PRISMA7_RELATION_MODE_UNSUPPORTED` in slice 5, and `PSL.PRISMA7_VIEW_UNSUPPORTED` in the last of 5, 6a and 6c to merge. For each, that slice checks whether every input that raised the code in 8.0.1 is now accepted. If some are still refused, the code stays for them. If none are, the slice proves it, removes the code and records it in `packages/9-public/removed-error-codes.json`, starts its entry in the error reference with "Retired.", and adds a line for the release notes to TML-4382. The first slice to do so also adds this case to "Public API Compatibility" and ADR 239: a code may go when every input that raised it in the last release is now accepted, and no other code is raised for it.
 
 From the review of 2a: the `SqliteDatabase` and `MysqlDatabase` classes turn only tables into class instances, and MySQL's filling of type parameters turns a `StorageView` into a plain object. Both must construct views once the refusal goes.
 
-From the review of 2b: these databases load includes with one query per relation and match the rows by the parent's identity, which for a view is its stated unique key. A stated key that isn't unique attaches children to the wrong parent without an error, and one that is null fails with an error that doesn't mention the view. Weigh matching by the relation's own columns instead, which needs no key.
+**6b, from the review of 2b:** a database that loads includes with one query per relation matches the rows by the parent's identity, which for a view is its stated unique key. A stated key that isn't unique attaches children to the wrong parent without an error, and one that is null fails with an error that doesn't mention the view. Matching by the relation's own columns needs no key. It isn't a local change: the second query joins the parent again and pages, orders and aggregates by the parent's key, and two parents with equal relation columns must both get the rows, also through a junction. MariaDB always loads that way, SQLite only when the contract leaves out the capabilities.
 
 From the review of 3a: `resolveControlPolicy` in the SQLite and MySQL targets looks up only tables, so under an `observed` default a missing `external` view would only warn and the database would be signed. Both read the view's own policy. SQLite reports no type for a computed column, so the family needs a rule for comparing one.
 

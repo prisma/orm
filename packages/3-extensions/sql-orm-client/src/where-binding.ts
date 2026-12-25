@@ -1,5 +1,5 @@
 import type { Contract } from '@internal/contract/types';
-import { resolveStorageTable } from '@internal/sql-contract/resolve-storage-table';
+import { modelSourceNamed, onlyModelSourceNamed } from '@internal/sql-contract/family-wiring';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import {
   AndExpr,
@@ -184,20 +184,15 @@ function paramRefForTable(
   column: string,
   value: unknown,
 ): ParamRef {
-  const resolved = resolveStorageTable(
-    contract.storage,
-    coordinate.tableName,
-    coordinate.namespaceId,
-  );
-  if (resolved === undefined || !Object.hasOwn(resolved.table.columns, column)) {
+  const { namespaceId, tableName } = coordinate;
+  const source =
+    namespaceId === undefined
+      ? onlyModelSourceNamed(contract.storage, tableName)
+      : modelSourceNamed(contract.storage, namespaceId, tableName);
+  if (source === undefined || !Object.hasOwn(source.columns, column)) {
     throw unknownColumn(alias, column);
   }
-  const codec = codecRefForStorageColumn(
-    contract.storage,
-    resolved.namespaceId,
-    coordinate.tableName,
-    column,
-  );
+  const codec = codecRefForStorageColumn(contract.storage, source.namespaceId, tableName, column);
   return ParamRef.of(value, codec ? { codec } : undefined);
 }
 

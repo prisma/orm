@@ -382,7 +382,7 @@ export function interpretPrisma7Documents(
           diagnostics.push(
             prisma7Diagnostic(
               'PSL.PRISMA7_VIEW_UNSUPPORTED',
-              `View "${block.name}" is not supported; Prisma 8 has no views. Remove the view or replace it with a model over the underlying table.`,
+              `View "${block.name}" is not supported in a Prisma 7 schema yet. Remove the view or replace it with a model over the underlying table.`,
               sourceId,
               keywordPslSpan(block.node.syntax, block.keyword, sources),
             ),

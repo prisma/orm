@@ -38,6 +38,7 @@ import type { AuthoredColumnDefault } from './contract-definition';
 import { contractError } from './contract-errors';
 import type { EnumTypeHandle } from './enum-type';
 import { assertPlainNamedEntries, type NameSite, writeNamedEntry } from './named-entries';
+import type { ViewRefusals } from './view-types';
 
 export type NamingStrategy = 'identity' | 'snake_case';
 
@@ -883,6 +884,27 @@ type ManyToManyRelation<
   readonly to: ToField;
 };
 
+/** The fields of its own model that a relation joins on. */
+type JoinsLocalFields<LocalField = string | readonly string[]> = {
+  readonly localFields?: LocalField;
+};
+
+/** The fields of the target model that a many-to-many relation joins on. */
+type JoinsTargetFields<TargetField = string | readonly string[]> = {
+  readonly targetFields?: TargetField;
+};
+
+/** A join option in a relation's state, optional when its value may be `undefined`. An option that was left out, or that a value typed `any` stands for, leaves no trace, so that the relation has the type it had in 8.0. */
+type StatedJoinOption<Option extends 'localFields' | 'targetFields', Field> = [Field] extends [
+  undefined,
+]
+  ? unknown
+  : string | readonly string[] extends Field
+    ? unknown
+    : undefined extends Field
+      ? { readonly [Name in Option]?: Exclude<Field, undefined> }
+      : { readonly [Name in Option]: Field };
+
 export type RelationState = NonExhaustive<
   | BelongsToRelation<
       string,
@@ -890,9 +912,9 @@ export type RelationState = NonExhaustive<
       string | readonly string[],
       BelongsToRelationSqlSpec | undefined
     >
-  | HasManyRelation
-  | HasOneRelation
-  | ManyToManyRelation,
+  | (HasManyRelation & JoinsLocalFields)
+  | (HasOneRelation & JoinsLocalFields)
+  | (ManyToManyRelation & JoinsLocalFields & JoinsTargetFields),
   'kind'
 >;
 
@@ -1132,7 +1154,7 @@ type ForeignKeyOptions<Name extends string | undefined = string | undefined> =
     readonly index?: boolean | string;
   };
 
-type BelongsToRelationSqlSpec<Name extends string | undefined = string | undefined> = {
+export type BelongsToRelationSqlSpec<Name extends string | undefined = string | undefined> = {
   readonly fk?: ForeignKeyOptions<Name>;
 };
 
@@ -1667,6 +1689,10 @@ export type ModelAttributesSpec = {
 
 export type SqlStageSpec = {
   readonly table?: string;
+  /**
+   * The database view the model is read from, plain or materialized, instead of a table. Prisma never creates, changes or writes it: the view's SQL goes into a migration that you write. Beside `view`, only `control` is allowed here, as `'external'` or `'observed'`.
+   */
+  readonly view?: string;
   readonly control?: ControlPolicy;
   readonly indexes?: readonly IndexConstraint[];
   readonly checks?: readonly AuthoredCheckConstraint[];
@@ -2009,6 +2035,10 @@ export class ContractModelBuilder<
     Relations,
     AttributesSpec,
     SqlSpec
+  >;
+  // `NoInfer` keeps TypeScript from inferring a model from this message when `models` is written inline, which is costly in a large contract.
+  declare readonly __viewRefusals: NoInfer<
+    ViewRefusals<Fields, Relations, AttributesSpec, SqlSpec>
   >;
   readonly refs: ModelName extends string ? ModelTokenRefs<ModelName, Fields, TSpaceId> : never;
 
@@ -2577,20 +2607,30 @@ export function isCrossSpaceHandle(value: unknown): value is CrossSpaceHandle {
   );
 }
 
+type AnyRelationTarget = AnyNamedModelToken | LazyNamedModelToken | string;
+
+type RelationTargetName<Target> = Target extends string ? Target : RelationModelName<Target>;
+
+/** The fields of a target that an option may name: those of a model, or any for a model given by its name. */
+type RelationTargetFields<Target> = Target extends string
+  ? string | readonly string[]
+  : RelationFieldSelection<RelationModelFieldNames<Target>>;
+
+// TypeScript explains a refused call by every overload only when there are at most three, so `rel` has no more. The first reads what 8.0 did not have, and the others are those of 8.0. The last one takes a model's name, because `Parameters` and `ReturnType` read the last.
 function belongsTo<
-  Token extends AnyNamedModelToken,
+  const Target extends AnyRelationTarget,
   const FromField extends string | readonly string[],
-  const ToField extends RelationFieldSelection<RelationModelFieldNames<Token>>,
+  const ToField extends RelationTargetFields<Target>,
 >(
-  toModel: Token | LazyNamedModelToken<Token>,
+  toModel: Target | LazyNamedModelToken<Extract<Target, AnyNamedModelToken>>,
   options: { readonly from: FromField; readonly to: ToField; readonly optional: true },
 ): RelationBuilder<
   BelongsToRelation<
-    RelationModelName<Token>,
+    RelationTargetName<Target>,
     FromField,
     ToField,
     undefined,
-    RelationSpaceId<Token>
+    RelationSpaceId<Target>
   > &
     StatedOptional
 >;
@@ -2603,16 +2643,6 @@ function belongsTo<
   options: { readonly from: FromField; readonly to: ToField; readonly optional?: boolean },
 ): RelationBuilder<
   BelongsToRelation<RelationModelName<Token>, FromField, ToField, undefined, RelationSpaceId<Token>>
->;
-function belongsTo<
-  ToModel extends string,
-  const FromField extends string | readonly string[],
-  const ToField extends string | readonly string[],
->(
-  toModel: ToModel,
-  options: { readonly from: FromField; readonly to: ToField; readonly optional: true },
-): RelationBuilder<
-  BelongsToRelation<ToModel, FromField, ToField, undefined, '<self>'> & StatedOptional
 >;
 function belongsTo<
   ToModel extends string,
@@ -2659,6 +2689,26 @@ function belongsTo(
   });
 }
 
+type ReverseRelationOptions<ByField, LocalField> = {
+  /** The fields of the other model that hold the reference to this one. */
+  readonly by: ByField;
+  /**
+   * The fields of this model that `by` refers to, in the order of `by`. Without it, or with `undefined`, a model stored in a table joins on its primary key, and one read from a view on its unique key, if it has exactly one, on one field.
+   */
+  readonly localFields: LocalField;
+};
+
+function hasMany<
+  const Target extends AnyRelationTarget,
+  const ByField extends RelationTargetFields<Target>,
+  const LocalField extends string | readonly string[] | undefined = undefined,
+>(
+  toModel: Target,
+  options: ReverseRelationOptions<ByField, LocalField>,
+): RelationBuilder<
+  HasManyRelation<RelationTargetName<Target>, ByField> &
+    StatedJoinOption<'localFields', NoInfer<LocalField>>
+>;
 function hasMany<
   Token extends AnyNamedModelToken,
   const ByField extends RelationFieldSelection<RelationModelFieldNames<Token>>,
@@ -2672,15 +2722,30 @@ function hasMany<ToModel extends string, const ByField extends string | readonly
 ): RelationBuilder<HasManyRelation<ToModel, ByField>>;
 function hasMany(
   toModel: string | AnyNamedModelToken | LazyNamedModelToken,
-  options: { readonly by: string | readonly string[] },
-): RelationBuilder<HasManyRelation> {
+  options: {
+    readonly by: string | readonly string[];
+    readonly localFields?: string | readonly string[] | undefined;
+  },
+): RelationBuilder<HasManyRelation & JoinsLocalFields> {
   return new RelationBuilder({
     kind: 'hasMany',
     toModel: normalizeRelationModelSource(toModel),
     by: options.by,
+    ...ifDefined('localFields', options.localFields),
   });
 }
 
+function hasOne<
+  const Target extends AnyRelationTarget,
+  const ByField extends RelationTargetFields<Target>,
+  const LocalField extends string | readonly string[] | undefined = undefined,
+>(
+  toModel: Target,
+  options: ReverseRelationOptions<ByField, LocalField>,
+): RelationBuilder<
+  HasOneRelation<RelationTargetName<Target>, ByField> &
+    StatedJoinOption<'localFields', NoInfer<LocalField>>
+>;
 function hasOne<
   Token extends AnyNamedModelToken,
   const ByField extends RelationFieldSelection<RelationModelFieldNames<Token>>,
@@ -2694,15 +2759,63 @@ function hasOne<ToModel extends string, const ByField extends string | readonly 
 ): RelationBuilder<HasOneRelation<ToModel, ByField>>;
 function hasOne(
   toModel: string | AnyNamedModelToken | LazyNamedModelToken,
-  options: { readonly by: string | readonly string[] },
-): RelationBuilder<HasOneRelation> {
+  options: {
+    readonly by: string | readonly string[];
+    readonly localFields?: string | readonly string[] | undefined;
+  },
+): RelationBuilder<HasOneRelation & JoinsLocalFields> {
   return new RelationBuilder({
     kind: 'hasOne',
     toModel: normalizeRelationModelSource(toModel),
     by: options.by,
+    ...ifDefined('localFields', options.localFields),
   });
 }
 
+type JunctionOptions<Through, FromField, ToField> = {
+  /** The junction: the model whose rows link the two others. */
+  readonly through: Through;
+  /** The fields of the junction that refer to this model. */
+  readonly from: FromField;
+  /** The fields of the junction that refer to the target model. */
+  readonly to: ToField;
+};
+
+type LocalFieldsOption<LocalField> = {
+  /**
+   * The fields of this model that `from` refers to, in the order of `from`. Without it, or with `undefined`, a model stored in a table joins on its primary key, and one read from a view on its unique key, if it has exactly one, on one field.
+   */
+  readonly localFields: LocalField;
+};
+
+type TargetFieldsOption<TargetField> = {
+  /**
+   * The fields of the target model that `to` refers to, in the order of `to`, with the same default as `localFields`. The contract stores their columns in `through.targetColumns`; what it calls `on.targetFields` are the columns of the junction.
+   */
+  readonly targetFields: TargetField;
+};
+
+/** At least one of the two options. */
+type JoinFieldsOptions<LocalField, TargetField> =
+  | (LocalFieldsOption<LocalField> & Partial<TargetFieldsOption<TargetField>>)
+  | (Partial<LocalFieldsOption<LocalField>> & TargetFieldsOption<TargetField>);
+
+function manyToMany<
+  const Target extends AnyRelationTarget,
+  const Through extends AnyRelationTarget,
+  const FromField extends RelationTargetFields<Through>,
+  const ToField extends RelationTargetFields<Through>,
+  const LocalField extends string | readonly string[] | undefined = undefined,
+  const TargetField extends RelationTargetFields<Target> | undefined = undefined,
+>(
+  toModel: Target,
+  options: JunctionOptions<Through, FromField, ToField> &
+    JoinFieldsOptions<LocalField, TargetField>,
+): RelationBuilder<
+  ManyToManyRelation<RelationTargetName<Target>, RelationTargetName<Through>, FromField, ToField> &
+    StatedJoinOption<'localFields', NoInfer<LocalField>> &
+    StatedJoinOption<'targetFields', NoInfer<TargetField>>
+>;
 function manyToMany<
   ToToken extends AnyNamedModelToken,
   ThroughToken extends AnyNamedModelToken,
@@ -2738,18 +2851,23 @@ function manyToMany<
 ): RelationBuilder<ManyToManyRelation<ToModel, ThroughModel, FromField, ToField>>;
 function manyToMany(
   toModel: string | AnyNamedModelToken | LazyNamedModelToken,
-  options: {
-    readonly through: string | AnyNamedModelToken | LazyNamedModelToken;
-    readonly from: string | readonly string[];
-    readonly to: string | readonly string[];
+  options: JunctionOptions<
+    string | AnyNamedModelToken | LazyNamedModelToken,
+    string | readonly string[],
+    string | readonly string[]
+  > & {
+    readonly localFields?: string | readonly string[] | undefined;
+    readonly targetFields?: string | readonly string[] | undefined;
   },
-): RelationBuilder<ManyToManyRelation> {
+): RelationBuilder<ManyToManyRelation & JoinsLocalFields & JoinsTargetFields> {
   return new RelationBuilder({
     kind: 'manyToMany',
     toModel: normalizeRelationModelSource(toModel),
     through: normalizeRelationModelSource(options.through),
     from: options.from,
     to: options.to,
+    ...ifDefined('localFields', options.localFields),
+    ...ifDefined('targetFields', options.targetFields),
   });
 }
 

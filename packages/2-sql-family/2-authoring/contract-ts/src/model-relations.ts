@@ -10,6 +10,7 @@ import { indexColumnName } from '@internal/sql-schema-ir/naming';
 import { invariant } from '@internal/utils/assertions';
 import type { RelationNode, ViewModelNode } from './contract-definition';
 import { contractError } from './contract-errors';
+import { junctionKeyOf } from './junction-key';
 import {
   assertKnownTargetModel,
   assertTargetTableMatches,
@@ -132,9 +133,12 @@ function assertHasOneKeyUnique(
     hasSameColumns(relation.on.childColumns, columns),
   );
   if (unique) return;
+  const fix = isViewModelNode(targetModel)
+    ? `The model is read from the view "${targetModel.viewName}". If the view's SQL guarantees that no two rows share the values of these fields, state a unique key over exactly them, in TypeScript with .unique() or \`uniques\`; nothing checks it. Otherwise`
+    : 'Add a unique constraint over exactly those fields, or';
   throw contractError(
     'CONTRACT.RELATION_INVALID',
-    `Relation "${semanticModel.modelName}.${relation.fieldName}" is one-to-one, but the fields ${targetFields.map((name) => `"${name}"`).join(', ')} of model "${targetModel.modelName}" are not unique. Add a unique constraint over exactly those fields, or make "${relation.fieldName}" a hasMany relation.`,
+    `Relation "${semanticModel.modelName}.${relation.fieldName}" is one-to-one, but the fields ${targetFields.map((name) => `"${name}"`).join(', ')} of model "${targetModel.modelName}" are not unique. ${fix} make "${relation.fieldName}" a hasMany relation.`,
     {
       meta: {
         modelName: semanticModel.modelName,
@@ -184,7 +188,8 @@ function buildThroughDescriptor(
     namespaceId: junctionNamespaceId,
     parentColumns: through.parentColumns,
     childColumns: through.childColumns,
-    targetColumns: targetColumnsForJunction(targetModel, modelName, fieldName),
+    targetColumns:
+      through.targetColumns ?? targetColumnsForJunction(targetModel, modelName, fieldName),
   };
 }
 
@@ -217,15 +222,13 @@ function targetColumnsForJunction(
 ): readonly string[] {
   if (isViewModelNode(targetModel))
     assertOneColumnIdentifiesARow(targetModel, modelName, fieldName);
-  const primaryKeyColumns = isViewModelNode(targetModel) ? undefined : targetModel.id?.columns;
-  if (primaryKeyColumns && primaryKeyColumns.length > 0) {
-    return primaryKeyColumns;
-  }
-  const uniques = isViewModelNode(targetModel) ? targetModel.uniqueKeys : targetModel.uniques;
-  const firstUnique = uniques?.find((u) => u.columns.length > 0);
-  if (firstUnique) {
-    return firstUnique.columns;
-  }
+  const isView = isViewModelNode(targetModel);
+  const uniques = (isView ? targetModel.uniqueKeys : targetModel.uniques) ?? [];
+  const key = junctionKeyOf(
+    isView ? undefined : targetModel.id?.columns,
+    uniques.map(({ columns }) => columns),
+  );
+  if (key !== undefined) return key;
   throw contractError(
     'CONTRACT.IDENTITY_INVALID',
     `M:N target model "${targetModel.modelName}" (relation field "${fieldName}") has no primary id or unique key to derive junction targetColumns.`,

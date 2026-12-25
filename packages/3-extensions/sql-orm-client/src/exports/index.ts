@@ -19,6 +19,7 @@ export type {
   HasUniqueFilter,
   HasWhere,
   Including,
+  ModelNotReadFromAView,
   Ordered,
   QueryFragment,
   RowType,

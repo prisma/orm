@@ -59,7 +59,7 @@ export const db = postgres({
 
 Three things to know:
 
-- **Name `Contract` on `contractFromJson`, not on the client.** `contractFromJson<Contract>(contractJson)` is where the JSON gets its type; without the type argument, the static surfaces collapse to a generic shape and you lose autocomplete on model names. Always import `Contract` from the emitted `./contract.d.ts`. The clients take no type argument and no `contractJson` option.
+- **Name `Contract` on `contractFromJson`, not on the client.** `contractFromJson<Contract>(contractJson)` is where the JSON gets its type; without the type argument, the static surfaces collapse to a generic shape and you lose autocomplete on model names. Always import `Contract` from the emitted `./contract.d.ts`. When a TypeScript contract source `contract.ts` lies beside it and `tsconfig.json` has `module: nodenext`, write the path as `./contract.d.js`: TypeScript finds nothing under `./contract.d`, and takes `contract.ts` for `./contract.d.ts`. The clients take no type argument and no `contractJson` option.
 - **`with { type: 'json' }` is required.** Node's ESM JSON-import-attribute spec. Without it, the import errors.
 - **`url` is optional at construct time.** If `DATABASE_URL` is not set when `db.ts` loads, the factory still returns a client; you can call `await db.connect({ url })` (or `db.connect({ url, password })`) later. The factory throws lazily — only when a runtime is actually needed. With `password`, the factory throws `RUNTIME.BINDING_INVALID` at once when `url` is missing, so when the URL may be unset, pass both later to `db.connect({ url, password })`.
 

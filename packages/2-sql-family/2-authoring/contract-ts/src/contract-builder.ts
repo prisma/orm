@@ -60,6 +60,8 @@ type ModelLike = {
   readonly __attributes: ModelAttributesSpec | undefined;
   readonly __sql: SqlStageSpec | undefined;
   readonly __duplicateNames: undefined;
+  /** Names what a model read from a view states and may not. */
+  readonly __viewRefusals?: undefined;
   buildAttributesSpec(): ModelAttributesSpec | undefined;
   buildSqlSpec(): SqlStageSpec | undefined;
 };

@@ -74,6 +74,7 @@ export interface CollectionMethodModel {
   readonly name: string;
   readonly fields: Readonly<Record<string, ContractField>>;
   readonly relations: Readonly<Record<string, ContractRelation>>;
+  /** The table the model is stored in. For a model read from a view, the view's columns, with no index, key or constraint. */
   readonly table: StorageTable;
 }
 

@@ -6,7 +6,7 @@ Each folder here is what one release wrote for the small projects below, or for 
 | --- | --- |
 | `postgres` | Migration files and `db migrate`, with an extension that has a table of its own (`extension/`) |
 | `postgres-db-update` | `db init`, then `db update` |
-| `postgres-typescript` | `db init`. Its contract is written in TypeScript, and has a relation that is optional over required fields, without a foreign key. Saved after 8.0.1 |
+| `postgres-typescript` | A migration file and `db migrate`. Its contract is written in TypeScript, and has a relation that is optional over required fields, without a foreign key, and a view, whose SQL is in the migration. Saved after 8.0.1 |
 | `mongo` | Migration files and `db migrate` |
 | `mongo-db-update` | `db init`, then `db update` |
 

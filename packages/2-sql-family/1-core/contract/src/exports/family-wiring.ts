@@ -35,7 +35,14 @@ export { isAuthoredIndexInput, lowerAuthoredIndex } from '../index-naming';
 export type { IndexTypeRegistry } from '../index-types';
 export { indexTypeRegistryOf } from '../index-types';
 export type { ModelSource } from '../model-source';
-export { isSqlViewModelStorage, modelSourceName, modelSourceOf } from '../model-source';
+export {
+  isSqlViewModelStorage,
+  modelSourceName,
+  modelSourceNamed,
+  modelSourceOf,
+  modelSources,
+  onlyModelSourceNamed,
+} from '../model-source';
 export { normalizeSqlDomain } from '../normal-form';
 export { joinsSameColumns } from '../relation-storage';
 export {

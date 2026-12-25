@@ -1,6 +1,6 @@
 import { defineContract, postgres18, postgresDriver } from '@prisma/orm-postgres/contract-builder';
 
-/** `Book.author` is optional over the required `Book.authorId`, because no foreign key guarantees the author. */
+/** `Book.author` is optional over the required `Book.authorId`, because no foreign key guarantees the author. `Shelf` is read from a view, which the migration creates. */
 export default defineContract(
   { requiredCapabilities: [...postgres18, ...postgresDriver] },
   ({ field, gen, model, rel, type }) => {
@@ -20,6 +20,15 @@ export default defineContract(
         author: rel.belongsTo(Author, { from: 'authorId', to: 'id', optional: true }),
       },
     }).sql({ table: 'book' });
-    return { models: { Author, Book } };
+    const Shelf = model('Shelf', {
+      fields: {
+        authorId: field.column(type.sql.Char(36)).unique(),
+        books: field.column(type.BigInt()),
+      },
+      relations: {
+        author: rel.belongsTo(Author, { from: 'authorId', to: 'id', optional: true }),
+      },
+    }).sql({ view: 'shelf' });
+    return { models: { Author, Book, Shelf } };
   },
 );
