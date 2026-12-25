@@ -20,7 +20,7 @@ Each error names the relation or the model. Before you change the contract, find
 
 ### The data belongs inside the document
 
-- **Only one model embeds it.** Set that model as the owner, `model('Comment', { owner: 'Post', ... })`. If only the owner was missing, the storage hash stays the same, and the database needs no migration.
+- **Only one model embeds it.** Set that model as the owner, `model('Comment', { owner: 'Post', ... })`. If only the owner was missing, how the documents are stored stays the same. The storage hash then changes only because of `mongo-document-shapes`, and the migration that change asks for has no operations.
 - **Several models embed it, it is a copy of a model that has a collection, or the embedded model is a variant.** Replace each relation with a value object field. For `author: rel.hasOne('User')` on `Post`:
 
   ```ts
@@ -78,8 +78,9 @@ Then apply the contract, in this order:
 
 - **It drops the collection you copied documents from,** such as `comments`. Agree, with `--delete comments`, only after you have checked the copy, and only if nothing else uses that collection.
 - **It drops the collection named after the model,** `Comment`. The name in the contract is then wrong. Do not agree and do not apply it; correct the `collection`.
+- **It drops a collection that belongs to an extension.** Do not agree and do not run `db update`. Set the options of your model's collection by hand instead, as described below, and leave the extension's collection alone.
 
-Do not run `db migrate` first on a database that has the collection. Unless the collection already has exactly the validator and options of the contract, it stops with `MIGRATION.PRECHECK_FAILED`, and the first thing the error offers is to drop the collection. **Do not drop it: it holds your documents.** Run `db update` instead.
+Do not run `db migrate` first on a database that has the collection. Unless the collection already has exactly the validator and options of the contract, it stops with `MIGRATION.PRECHECK_FAILED`, and the first thing the error offers is to drop the collection. **Do not drop it: it holds your documents.** Run `db update` instead. But if the error says that the apply stopped in a contract space other than `app`, the collection belongs to an extension: follow that extension's release notes, and do not run `db update`, which proposes to drop it.
 
 If you may not run `db update` on a database, set the options by hand in `mongosh`. The `createCollection` call in the plan's `migration.ts` has them. The collection needs every option of that call, not only the validator: add the others, such as `changeStreamPreAndPostImages`, to the `collMod` command. Some, such as `capped` or `collation`, cannot be changed on an existing collection; if they differ, change the contract to match the collection. First find the documents that do not fit, and correct them, because `collMod` does not check them:
 
@@ -125,4 +126,4 @@ Code that uses the data changes in three ways:
 - **Missing data.** A row had no key for embedded data its document does not hold. With a value object field it has `null`, so change a check such as `row.children !== undefined`. Inside a value object that contains itself, nested data that is missing still has no key.
 - **Creating.** TypeScript requires every optional field inside a value object to be written, such as `children: null`.
 
-If you only added a missing `owner`, there is nothing to apply. If you gave a model the collection that already holds its documents, apply the contract in the order given above under "A root or a reference names a model without a collection". For every other change, plan and apply a migration: `prisma migration plan`, then `prisma db migrate`, or `prisma db update`. Read the plan before you apply it, above all for a collection it drops. The new validator also checks the fields of a nested object that the old one accepted as any object. If existing documents do not fit, the migration stops before it changes the validator and says which ones.
+If you only added a missing `owner`, the only thing to apply is what `mongo-document-shapes` asks of every MongoDB project. If you gave a model the collection that already holds its documents, apply the contract in the order given above under "A root or a reference names a model without a collection". For every other change, plan and apply a migration: `prisma migration plan`, then `prisma db migrate`, or `prisma db update`. Read the plan before you apply it, above all for a collection it drops. The new validator also checks the fields of a nested object that the old one accepted as any object. If existing documents do not fit, the migration stops before it changes the validator and says which ones.

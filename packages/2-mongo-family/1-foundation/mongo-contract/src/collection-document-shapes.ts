@@ -51,6 +51,9 @@ export type DocumentModel = Pick<
 
 type DocumentModels = Readonly<Record<string, DocumentModel>>;
 
+/** The fields documents of a root model or variant store that no field of the model maps, by model name and then by stored name. */
+export type UnmappedDocumentFields = Readonly<Record<string, MongoDocumentFields>>;
+
 /** The `_id` MongoDB adds to a document inserted without one. */
 const ADDED_DOCUMENT_ID: MongoDocumentField = {
   type: { kind: 'scalar', codecId: 'mongo/objectId@1' },
@@ -81,7 +84,7 @@ function storedField({ type, nullable, many, dict, valueSet }: ContractField): M
     type,
     nullable,
     ...ifDefined('many', many),
-    ...ifDefined('dict', dict),
+    ...(dict ? { dict } : {}),
     ...ifDefined('valueSet', valueSet === undefined ? undefined : storageValueSetOf(valueSet)),
   };
 }
@@ -98,7 +101,7 @@ export interface ModelInsideItself {
   readonly model: string;
 }
 
-/** The own fields and embedded models of `modelName`, leaving out those `base` already has. `containers` are the models it is embedded in, outermost first. */
+/** The own fields and embedded models of `modelName`, and its `unmapped` fields, leaving out those `base` already has. `containers` are the models it is embedded in, outermost first. */
 function storedFieldsOf(
   modelName: string,
   model: DocumentModel,
@@ -106,14 +109,22 @@ function storedFieldsOf(
   {
     base,
     containers = [],
-  }: { readonly base?: DocumentModel; readonly containers?: readonly string[] } = {},
+    unmapped = {},
+  }: {
+    readonly base?: DocumentModel;
+    readonly containers?: readonly string[];
+    readonly unmapped?: UnmappedDocumentFields;
+  } = {},
 ): Result<MongoDocumentFields, ModelInsideItself> {
   if (containers.includes(modelName)) return notOk({ kind: 'containsItself', model: modelName });
   const storedNames = ownStoredNamesOf(model);
   const embedStoredNames = ownEmbedStoredNamesOf(model);
-  const fields: (readonly [string, MongoDocumentField])[] = Object.entries(model.fields)
-    .filter(([name]) => base === undefined || !Object.hasOwn(base.fields, name))
-    .map(([name, field]) => [storedNameIn(storedNames, name), storedField(field)]);
+  const fields: (readonly [string, MongoDocumentField])[] = [
+    ...Object.entries((Object.hasOwn(unmapped, modelName) ? unmapped[modelName] : undefined) ?? {}),
+    ...Object.entries(model.fields)
+      .filter(([name]) => base === undefined || !Object.hasOwn(base.fields, name))
+      .map(([name, field]) => [storedNameIn(storedNames, name), storedField(field)] as const),
+  ];
   for (const [name, relation] of Object.entries(model.relations)) {
     if (!isEmbedRelation(relation)) continue;
     if (base !== undefined && Object.hasOwn(base.relations, name)) continue;
@@ -143,14 +154,15 @@ function withDocumentId(model: DocumentModel, fields: MongoDocumentFields): Mong
   return { [DOCUMENT_ID]: { ...id, nullable: false }, ...others };
 }
 
-/** The shape of the documents of root model `modelName` as its models declare them, in their order, or the model in them that is embedded inside itself. A variant leaves out only the fields its base has by the same field name. */
+/** The shape of the documents of root model `modelName` as its models declare them, in their order, with their `unmapped` fields, or the model in them that is embedded inside itself. A variant leaves out only the fields its base has by the same field name. */
 export function declaredDocumentShapeOf(
   models: DocumentModels,
   modelName: string,
+  unmapped: UnmappedDocumentFields = {},
 ): Result<MongoDocumentShape, ModelInsideItself> {
   const model = modelIn(models, modelName);
   assertDefined(model, `Root model "${modelName}" is missing`);
-  const ownFields = storedFieldsOf(modelName, model, models);
+  const ownFields = storedFieldsOf(modelName, model, models, { unmapped });
   if (!ownFields.ok) return ownFields;
   const fields = withDocumentId(model, ownFields.value);
   if (model.discriminator === undefined || model.variants === undefined) return ok({ fields });
@@ -158,7 +170,7 @@ export function declaredDocumentShapeOf(
   for (const [value, { model: variantName }] of Object.entries(model.variants)) {
     const variant = modelIn(models, variantName);
     assertDefined(variant, `Variant model "${variantName}" of "${modelName}" is missing`);
-    const variantFields = storedFieldsOf(variantName, variant, models, { base: model });
+    const variantFields = storedFieldsOf(variantName, variant, models, { base: model, unmapped });
     if (!variantFields.ok) return variantFields;
     variants.push([value, { fields: variantFields.value }]);
   }
@@ -178,7 +190,7 @@ export function withoutModelInsideItself<T>(result: Result<T, ModelInsideItself>
 }
 
 /** `document` without the variant fields that only restate a stored field of the base, such as an `_id` the base leaves to MongoDB. */
-function withoutRestatedFields(document: MongoDocumentShape): MongoDocumentShape {
+export function withoutRestatedFields(document: MongoDocumentShape): MongoDocumentShape {
   if (document.variants === undefined) return document;
   const restates = (name: string, field: MongoDocumentField): boolean => {
     const base = Object.hasOwn(document.fields, name) ? document.fields[name] : undefined;
@@ -199,12 +211,13 @@ function withoutRestatedFields(document: MongoDocumentShape): MongoDocumentShape
 }
 
 /**
- * The shapes of the documents each collection holds, keyed by collection name, in the form storage will record: one entry per kind of root document, whatever the collection's control policy. Two root models stored alike give one entry, and the order of models and variants does not matter. A collection that stores no root model is absent.
+ * The shapes of the documents each collection holds, keyed by collection name, in the form storage records: one entry per kind of root document, whatever the collection's control policy. Two root models stored alike give one entry, and the order of models and variants does not matter. A collection that stores no root model is absent. `unmapped` gives the stored fields that no field of a model maps; a contract also lists their names in `storage.unmappedFields` of the model.
  *
  * Throws an `InvariantError` for a model embedded inside itself. The contract builder refuses one, so only a contract stored by 8.0.1 can hold it.
  */
 export function collectionDocumentShapesOf(
   models: Readonly<Record<string, DocumentModel & StoredModel>>,
+  unmapped: UnmappedDocumentFields = {},
 ): Readonly<Record<string, readonly MongoDocumentShape[]>> {
   return Object.fromEntries(
     Object.entries(collectionRootModelsOf(models)).map(([collection, modelNames]) => [
@@ -215,7 +228,9 @@ export function collectionDocumentShapesOf(
       >(
         normalMongoDocumentShapes(
           modelNames.map((name) =>
-            withoutRestatedFields(withoutModelInsideItself(declaredDocumentShapeOf(models, name))),
+            withoutRestatedFields(
+              withoutModelInsideItself(declaredDocumentShapeOf(models, name, unmapped)),
+            ),
           ),
         ),
       ),

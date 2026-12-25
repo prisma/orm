@@ -19,6 +19,12 @@ model Tally {
   addresses Address[]
 }
 
+model Memo {
+  id    String @id @default(auto()) @map("_id") @db.ObjectId
+  title String
+  views Int    @ignore
+}
+
 type Address {
   zip Int
 }

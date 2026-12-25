@@ -6,6 +6,15 @@ export {
   collectionControlPoliciesOf,
   collectionControlPolicyOf,
 } from '../collection-control-policies';
+export type {
+  MongoDocumentField,
+  MongoDocumentFields,
+  MongoDocumentShape,
+  MongoDocumentType,
+  MongoDocumentVariant,
+  UnmappedDocumentFields,
+} from '../collection-document-shapes';
+export { collectionDocumentShapesOf } from '../collection-document-shapes';
 export { collectionRootModelsOf } from '../collection-root-models';
 export type {
   FieldOwner,

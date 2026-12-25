@@ -11,6 +11,7 @@ import {
   type DocumentModel,
   declaredDocumentShapeOf,
   type ModelInsideItself,
+  type UnmappedDocumentFields,
   withoutModelInsideItself,
 } from './collection-document-shapes';
 import { collectionRootModelsOf, type StoredModel } from './collection-root-models';
@@ -28,6 +29,8 @@ export type CollectionModel = DocumentModel & StoredModel;
 export interface CollectionValidatorsInput extends JsonSchemaSources {
   readonly models: Record<string, CollectionModel>;
   readonly controlPolicies: CollectionControlPolicies;
+  /** The stored fields that no field of a model maps; the validators accept them. */
+  readonly unmappedFields?: UnmappedDocumentFields;
 }
 
 function managedRootModelsOf({
@@ -41,11 +44,11 @@ function managedRootModelsOf({
 
 function validatorOf(
   rootModels: readonly string[],
-  { models, ...sources }: CollectionValidatorsInput,
+  { models, unmappedFields, ...sources }: CollectionValidatorsInput,
 ): Result<MongoValidator, ModelInsideItself> {
   const schemas: Record<string, unknown>[] = [];
   for (const name of rootModels) {
-    const shape = declaredDocumentShapeOf(models, name);
+    const shape = declaredDocumentShapeOf(models, name, unmappedFields);
     if (!shape.ok) return shape;
     schemas.push(documentJsonSchema(shape.value, sources));
   }
@@ -91,6 +94,8 @@ function valueSetsOf(storage: MongoContract['storage']): FieldValueSets {
 
 /**
  * The validator each managed collection of `contract` gets when it has one, keyed by collection name, also for a contract that holds none, such as one read from a Prisma 6 schema.
+ *
+ * A stored field that no field of a model maps, such as one a Prisma 6 schema marks `@ignore`, is left out, so the validator refuses documents that hold one. A Prisma 8 schema can't declare such a field, so these are the documents to find before moving to one. If the contract holds a validator of its own, that one accepts the field.
  *
  * A contract stored by 8.0.1 may embed a model inside itself. The contract builder now refuses that, so there is no newer validator for such a collection, and it keeps the one the contract holds. Every other validator is worked out from the contract's models, so it may differ from the one the contract holds; compare the two without regard to the order of their `oneOf` and `anyOf` branches.
  *

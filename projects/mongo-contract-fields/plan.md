@@ -5,7 +5,7 @@
 ## How it reaches `main`
 
 - **Group A changes no storage hash and no stored file format.** These slices start from `main` and merge as soon as they are approved.
-- **Group B changes hashes.** It ships in one release with the slices of the migration-values project that change stored files, and with the implied-indexes project's (1.11) new filter for an optional `@unique`, which an older release would misread. Neither waits for that third one. The coordinator lines them up, and is told when B1's pull request is close to ready. It does not wait for other projects. The client API's change to `roots` moves no hash and merges on its own; whoever merges second regenerates the fixtures. B1 starts from `main`, or from A2's branch while that is not merged; the others are stacked on it.
+- **Group B changes hashes.** Each slice merges when it is approved and the one below it has merged. B1 also waits for #31624 (migration values), with which it ships. Later changes of a hash, here and in the implied-indexes project (1.11), are an ordinary emit, plan and migrate. The client API's change to `roots` moves no hash; whoever merges second regenerates the fixtures.
 
 The coordinator of the MongoDB GA work and the product manager approved the design as a whole on 2026-12-24. Will approves each pull request, and it stays a draft until the coordinator has judged it. Work that is left for the release goes to the coordinator for the release checklist, with its owner and the check that shows it is done.
 
@@ -20,7 +20,7 @@ The coordinator of the MongoDB GA work and the product manager approved the desi
 | A4 | Moving from Prisma 6 fills missing lists and announces the first validator | TML-4392 | | Not started |
 | A5 | A field whose data type changes is a retyped field | TML-4396 | | Not started |
 | A6 | A validator too large for MongoDB is refused at emit | TML-3597 | | Not started |
-| B1 | `storage` lists each collection's documents | TML-2961, TML-4003 | A2 | In review, #31647 |
+| B1 | `storage` lists each collection's documents | TML-2961, TML-4003 | A2 | Merged, #31647 |
 | B2 | Prisma's own collections move to the new format | TML-2961 | B1, B3, B5 | Not started |
 | B3 | The validator in its final form | TML-3821 | B1, A3 | Not started |
 | B4 | A field change on a collection Prisma does not manage is planned and announced | TML-3641 | B1, A3, A4, A5 | Not started |
@@ -49,7 +49,7 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 - **Criteria:** 10, the parts about comparing without contracts. One test per row of the spec's `db verify` table.
 - **Where:** `validator-shapes.ts`, `validate-storage.ts`, `mongo-type-changes.ts`, `mongo-collection-plan.ts`, `mongo-runner.ts`, `schema-diff.ts`.
 - **Also:** the code that says why a document does not fit a validator (`problemsAgainst` and `shapeOfDocument` in `mongo-runner.ts`) becomes a function in `mongo-contract`, which the runner and project 1.6's script both call, so that they cannot disagree.
-- **Notes:** starts with a failing test for the wrong cast.
+- **Notes:** starts with a failing test for the wrong comparison. The old planner did not carry out a wrong cast: it refused the plan over a change of type that did not happen.
 
 ### A4. Moving from Prisma 6 fills missing lists and announces the first validator
 
@@ -57,6 +57,9 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 - **Criteria:** 7, 16.
 - **Where:** `mongo-field-fills.ts`, `mongo-stored-key-fills.ts`, the renderer of `migration.ts`, `docs/reference/error-reference.md`, the skill and its guide text.
 - **Notes:** today's fills skip a field the origin has, are reported as temporary values the user must replace, and refuse a type that contains itself. This fill does none of that. Like them, it writes where the value is missing or `null`. Its operations use the rewrite kinds `ops.json` already has, tested through the unchanged reader; a new kind would move the slice to group B. What Prisma 6 reads for a missing field is in the reader project's `prisma6-probe/missing-fields/`. The operation takes the value to write, so that it serves lists and, once the Prisma 6 reader project records them, literal defaults; criterion 16 may land after the rest of this slice. Writing a warning into `migration.ts` is new; it has to work for a migration with no operations too, because B4 needs it.
+- **Which documents:** a filter of `{ tags: null }` also matches a list that holds a `null`, so it would turn `['a', null]` into `[]`. A run on 7.0 showed it. `{ tags: { $eq: null, $not: { $type: 'array' } } }` matches only a missing field and a stored `null`. Test it with `['a', null]`, at the top level and inside composite types.
+- **Which collections:** `missingListMeansEmpty(contract, collection)` in `mongo-contract` (#31620) decides, for reads and for this fill alike.
+- **Texts to change when it lands:** #31620 tells users to write missing lists by hand before they move to a Prisma 8 schema. This slice makes that unnecessary: "With a Prisma 6 schema" in `upgrade-instructions/pending/mongo-reads-refuse/app/instructions.md`, or a new instruction if a release has shipped that one by then, and the sentence about lists in ADR 356.
 
 ### A5. A field whose data type changes is a retyped field
 
@@ -64,6 +67,7 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 - **Criteria:** 14, except on a `tolerated` collection.
 - **Where:** `mongo-type-changes.ts`, `mongo-data-transforms.ts`, `mongo-stored-key-planning.ts`, `mongo-documents-not-rewritten.ts`.
 - **Notes:** confirmed by a run. First the mechanism, with `Date` as the type that uses it: a data type declares the condition for values it does not hold. `Uuid` and `Bytes` (project 1.10) declare theirs once the type exists and `ops.json` holds BSON values (project 1.2). A5 and `Uuid` ship in the same release. An operation that only checks has an empty `run`; if the reader of `ops.json` in 8.0.1-ea.0 refuses that, this part moves to group B. If the work is larger than one slice, tell the coordinator.
+- **Also test:** a team that changed `Bytes` to `Uuid` before this slice and converted the values by hand (#31632 will probably merge first). Its last saved contract may still say `Bytes`, so the plan would find the change now and ask for `--convert`, which only checks. The upgrade instruction says what such a team does.
 
 ### A6. A validator too large for MongoDB is refused at emit
 
@@ -90,6 +94,7 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 - **Criteria:** 3 (order of variants and models), 11, 15, 17.
 - **Where:** also the decision record, which gets the validator defaults, and "10. MongoDB Family".
 - **Notes:** carries over from #31278 only that a time series has no validator and that an old contract's one is ignored. The rest belongs to project 1.9.
+- **Also:** `documentFitOf` and `usesKnownKeywords` (A3) learn the patterns, so that the advice for a document that does not fit still names the reason. And once a `Float` accepts `double` and `int`, a plan without contracts finds no cast from `String` to `Float` and refuses; it has to go by the type Prisma writes.
 
 ### B4. A field change on a collection Prisma does not manage is planned and announced
 
@@ -103,6 +108,9 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 - **Criteria:** 6, and a case in the fixed-hash test for a field no model maps.
 - **Where:** `contract-prisma6`, `contract-definition.ts`, the planner's removals, ADRs 267 and 324.
 - **Notes:** the Prisma 6 reader project (2.1) changes the same file and leaves `@ignore` to this slice. It makes `Unsupported("...")` an ordinary `mongo/bson@1` field, which agrees with the rule here for a type without a codec. Whoever merges second merges `main` in.
+- **Also:** removing `@ignore` from a field and changing its type at once gives an empty plan without a warning, and the application then reads old values of another type. The plan has to say so.
+- **From the QA of B1:** removing `@ignore` from a required field says nothing about documents without the field. When a Prisma 8 schema leaves an ignored field out, the document check offers `checkDocuments: false`, with which the next update of such a document fails; it should name the three answers of the spec, declaring the field first. Whether the plan asks or stops there depends today on whether the saved contract already lists the field as ignored; it has to be the same in both cases.
+- **Also:** when one model of a collection drops a field that another ignores, the plan is refused with "move the models to separate collections". For a Prisma 6 schema the easiest answer is to mark the field `@ignore` in both, and the message should say so.
 
 ### B6. The upgrade, proved together with the migration-values project
 
@@ -115,7 +123,6 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 1. Merge `main` into the bottom of the stack weekly and after each merged MongoDB pull request, then regenerate the fixtures. Never resolve a generated file by hand.
 2. Run `gh workflow run integration.yml --ref <top branch>` after each such merge, because those tests otherwise run only in the merge queue.
 3. A merge that needed a hand-resolved conflict in code goes back to its reviewer.
-4. When the coordinator says so, combine the stack into one branch, have the combined difference reviewed, and merge it once. No release is cut between it and the migration-values slices.
 
 ## Validation in every slice
 
@@ -141,3 +148,5 @@ Move what lasts to `docs/`, close the tickets, delete `projects/mongo-contract-f
 - 2026-12-24: the key in `contract.json` is `documentShapes`, not `documents`, after the system design review of A2.
 - 2026-12-24: B2 moved behind B3 and B5. The CI of B1 did not need it, and B3 can change the validators of Prisma's own collections again.
 - 2026-12-24: QA of B1 showed that a field marked `@ignore` in a Prisma 6 schema after the last migration is planned as a removal once `documentShapes` is recorded. So B1 records these fields, and a plan removes nothing the new contract still records. The question at the move to Prisma 8 stays in B5.
+- 2026-12-24: a model lists the stored fields it does not map (`unmappedFields`, in its domain storage block). The first rule had to guess which model holds an ignored field, and refused renames in shared collections without any `@ignore`.
+- 2026-12-24: B1 merges after #31624, whose section in ADR 331 says why a family below GA may add keys without a new format version, and before the rest of group B. A later change of a hash is an ordinary emit, plan and migrate, so the stack no longer waits to merge as a whole.

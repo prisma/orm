@@ -69,6 +69,33 @@ describe('deriveContractValidators', () => {
     });
   });
 
+  it('leaves out a stored field that no field of the model maps', () => {
+    const string = scalarField('mongo/string@1');
+    const contract = contractWith(
+      {
+        Post: model(
+          { _id: objectId(), title: string },
+          { storage: { collection: 'posts', unmappedFields: ['legacy'] } },
+        ),
+      },
+      {
+        posts: {
+          documentShapes: [{ fields: { _id: objectId(), title: string, legacy: string } }],
+        },
+      },
+    );
+
+    expect(validatorsOf(contract)).toMatchObject({
+      posts: {
+        jsonSchema: {
+          properties: { _id: { bsonType: 'objectId' }, title: { bsonType: 'string' } },
+          additionalProperties: false,
+        },
+      },
+    });
+    expect(JSON.stringify(validatorsOf(contract))).not.toContain('legacy');
+  });
+
   it('gives none to a collection that is not managed, by its own policy or the default', () => {
     const models = {
       User: model({ _id: objectId() }, { storage: { collection: 'users' } }),

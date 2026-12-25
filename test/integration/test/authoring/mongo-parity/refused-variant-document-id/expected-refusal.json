@@ -1,0 +1,13 @@
+{
+  "ts": {
+    "code": "CONTRACT.COLLECTION_INVALID",
+    "message": "Variant model \"Bug\" field \"code\" is stored as _id, but its base \"Task\" declares no field stored as _id. All variants share the documents' one _id, so declare it on \"Task\" instead."
+  },
+  "psl": [
+    {
+      "code": "PSL_MONGO_ID_INVALID",
+      "message": "Field \"Bug.code\" is stored as _id, but the base model \"Task\" declares no field stored as _id. All variants share the documents' one _id, so declare it on \"Task\" instead.",
+      "spanText": "code String @map(\"_id\")"
+    }
+  ]
+}

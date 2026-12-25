@@ -13,6 +13,7 @@ import type {
 } from './build-refusals';
 import { contractError } from './contract-errors';
 import { modelOwnershipError } from './model-ownership-errors';
+import { storedMemberError } from './stored-member-errors';
 
 const LIST_THE_CODEC_PACK =
   'List the pack that provides the codec in `extensions` in defineContract.';
@@ -313,6 +314,12 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
           },
         },
       );
+    case 'storedNameSharedWithUnmapped':
+      throw new InvariantError('defineContract gives no model unmapped fields.');
+    case 'storedNameSharedWithEmbed':
+    case 'embeddedListAsDocumentId':
+    case 'valueObjectAsDocumentId':
+      return storedMemberError(refusal);
     case 'documentIdOnVariant':
       return contractError(
         'CONTRACT.COLLECTION_INVALID',
@@ -413,6 +420,21 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
           },
         },
       );
+    case 'variantCollectionWithoutBaseCollection': {
+      const { key, collection, baseModel } = refusal;
+      return contractError(
+        'CONTRACT.COLLECTION_INVALID',
+        `Variant model "${key.model}" is stored in collection "${collection}", but its base "${baseModel}" has no collection. A variant is stored in its base's collection: give "${baseModel}" the collection "${collection}" and leave it out of "${key.model}".`,
+        {
+          meta: {
+            modelName: key.model,
+            collection,
+            baseModel,
+            reason: 'variant-collection-without-base-collection',
+          },
+        },
+      );
+    }
     case 'indexFieldUnknown':
       return contractError(
         'CONTRACT.FIELD_UNKNOWN',

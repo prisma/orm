@@ -164,3 +164,103 @@ describe('deserializeContract checks type parameters against their data type', (
     expect(() => familyInstance().deserializeContract(withPlainField({}))).not.toThrow();
   });
 });
+
+describe('deserializeContract checks the types in documentShapes', () => {
+  const id = { nullable: false, type: { kind: 'scalar', codecId: 'mongo/objectId@1' } };
+  const shapes = `storage.namespaces.${UNBOUND_NAMESPACE_ID}.entries.collection.items.documentShapes`;
+
+  /** A contract whose "items" hold the documents of `Item`, with a variant for the value "a", and of `Bare`. */
+  function withEntry(
+    entry: { readonly fields: { readonly kind: object } & Record<string, object> } & Record<
+      string,
+      unknown
+    >,
+    unmapped: { readonly item?: readonly string[]; readonly variant?: readonly string[] } = {},
+  ) {
+    const reference = (model: string) => ({ namespace: UNBOUND_NAMESPACE_ID, model });
+    const inItems = (fields: object, unmappedFields: readonly string[] = []) => ({
+      collection: 'items',
+      fields,
+      ...(unmappedFields.length > 0 ? { unmappedFields } : {}),
+    });
+    return mongoContractJson({
+      models: {
+        Item: {
+          fields: { _id: id, kind: entry.fields.kind },
+          discriminator: { field: 'kind' },
+          variants: { a: reference('A') },
+          storage: inItems({ _id: { field: '_id' }, kind: { field: 'kind' } }, unmapped.item),
+        },
+        A: { fields: {}, base: reference('Item'), storage: inItems({}, unmapped.variant) },
+        Bare: { fields: { _id: id }, storage: inItems({ _id: { field: '_id' } }) },
+      } as unknown as Record<string, ContractModelBase>,
+      storageCollections: {
+        items: { kind: 'mongo-collection', documentShapes: [entry, { fields: { _id: id } }] },
+      },
+    });
+  }
+
+  it('refuses a parameter its type does not define, in a variant and an embedded model', () => {
+    const { many: _, ...vector } = vectorField({ length: 3, zzz: 1 });
+    const contract = withEntry(
+      {
+        fields: {
+          _id: id,
+          kind: { nullable: false, type: { kind: 'scalar', codecId: 'mongo/string@1' } },
+          part: { nullable: true, type: { kind: 'document', fields: { inner: vector } } },
+        },
+        discriminator: 'kind',
+        variants: { a: { fields: { own: vector } } },
+      },
+      { item: ['part'], variant: ['own'] },
+    );
+    const refusal = 'typeParams: test/vector: zzz must be removed';
+
+    expect(() => familyInstance().deserializeContract(contract)).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VALIDATION_FAILED',
+        message: expect.stringContaining(
+          [
+            `${shapes}[0].variants.a.fields.own.type.${refusal}`,
+            `${shapes}[0].fields.part.type.fields.inner.type.${refusal}`,
+          ].join('; '),
+        ),
+      }),
+    );
+  });
+
+  it('refuses a discriminator that is not text', () => {
+    const stack = createControlStack({
+      family: mongoFamilyDescriptor,
+      target: stubMongoTargetDescriptor,
+    });
+    const family = createMongoFamilyInstance({
+      ...stack,
+      codecLookup: { ...stack.codecLookup, ...codecLookup },
+      dataTypes: {
+        ...stack.dataTypes,
+        lookup: createDataTypeLookup([vectorType, plainType]),
+        dataTypeOfCodec: (codecId) => codecLookup.descriptorFor(codecId)?.dataType,
+        textDataTypes: [plainType.id],
+      },
+    });
+    const { many: _, ...vector } = vectorField({ length: 3 });
+    const text = { nullable: false, type: { kind: 'scalar', codecId: PLAIN_CODEC_ID } };
+    const toldApartBy = (kind: object) =>
+      withEntry({
+        fields: { _id: id, kind },
+        discriminator: 'kind',
+        variants: { a: { fields: {} } },
+      });
+
+    expect(() => family.deserializeContract(toldApartBy(text))).not.toThrow();
+    expect(() => family.deserializeContract(toldApartBy(vector))).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.VALIDATION_FAILED',
+        message: expect.stringContaining(
+          `${shapes}[0].discriminator: field "kind" must be text, but its data type is "test/vector"`,
+        ),
+      }),
+    );
+  });
+});

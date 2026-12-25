@@ -69,6 +69,39 @@
         "entries": {
           "collection": {
             "comment_required_list": {
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "contents": {
+                      "many": {
+                        "elementNullable": false
+                      },
+                      "nullable": false,
+                      "type": {
+                        "entityKind": "valueObject",
+                        "entityName": "CommentContent",
+                        "kind": "valueObject",
+                        "namespaceId": "unbound",
+                        "plane": "storage"
+                      }
+                    },
+                    "country": {
+                      "nullable": true,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    }
+                  }
+                }
+              ],
               "kind": "mongo-collection",
               "validator": {
                 "jsonSchema": {
@@ -180,7 +213,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "ad867f2130445ce83501773c0fc9c989b435ac798ba63fac58706a9f78ad6e07"
+    "storageHash": "35a51a6e2ad173f57e02ee2776744fa28a87de0b65c0b4139dddf2ebaddec032"
   },
   "requiredCapabilities": [],
   "extensions": {},

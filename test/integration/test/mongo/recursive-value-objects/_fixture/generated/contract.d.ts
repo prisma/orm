@@ -18,7 +18,7 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'b2e92b884726422541af1762cccb72baf4e34f9b2f0a368027d88036f3d0322d'>;
+  StorageHashBase<'5c4d2b074e1a6ef23b580313ef6b2caa9701294ecbd68a557b1b8fabbd32a5d1'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;

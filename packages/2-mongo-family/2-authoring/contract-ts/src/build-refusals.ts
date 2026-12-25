@@ -103,8 +103,33 @@ export type BuildRefusal = NonExhaustive<
       readonly baseModel: string;
       readonly differences: readonly RestatedFieldDifference[];
     }
+  /** A member stored under a name that another member of the same documents has, at least one of them an embed relation. */
+  | {
+      readonly kind: 'storedNameSharedWithEmbed';
+      readonly key: FieldKey | RelationKey;
+      readonly storedName: string;
+      readonly other: FieldKey | RelationKey;
+    }
+  /** A member of a variant stored under the name of a field in `unmappedFields` of its base. */
+  | {
+      readonly kind: 'storedNameSharedWithUnmapped';
+      readonly key: FieldKey | RelationKey;
+      readonly storedName: string;
+      readonly baseModel: string;
+    }
   /** A variant's own field stored as `_id`, which its base does not declare. */
   | { readonly kind: 'documentIdOnVariant'; readonly key: FieldKey; readonly baseModel: string }
+  | {
+      readonly kind: 'embeddedListAsDocumentId';
+      readonly key: RelationKey;
+      readonly embeddedModel: string;
+    }
+  | {
+      readonly kind: 'valueObjectAsDocumentId';
+      readonly key: FieldKey;
+      readonly valueObject: string;
+      readonly problem: NonExhaustive<'optional' | 'list'>;
+    }
   | { readonly kind: 'valueObjectFieldStoredName'; readonly key: FieldKey }
   | {
       readonly kind: 'relationLocalFieldUnknown';
@@ -194,6 +219,12 @@ export type BuildRefusal = NonExhaustive<
       readonly collection: string;
       readonly baseModel: string;
       readonly baseCollection: string;
+    }
+  | {
+      readonly kind: 'variantCollectionWithoutBaseCollection';
+      readonly key: CollectionSettingsKey;
+      readonly collection: string;
+      readonly baseModel: string;
     }
   | {
       readonly kind: 'indexFieldUnknown';

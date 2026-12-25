@@ -20,7 +20,7 @@ Each error names the relation or the model. Before you change the contract, find
 
 ### The data belongs inside the document
 
-- **Only one model embeds it.** Set that model as the owner, `model('Comment', { owner: 'Post', ... })`. If only the owner was missing, the storage hash stays the same, and the database needs no migration.
+- **Only one model embeds it.** Set that model as the owner, `model('Comment', { owner: 'Post', ... })`. If only the owner was missing, how the documents are stored stays the same. The storage hash then changes only because of `mongo-document-shapes`, and the migration that change asks for has no operations.
 - **Several models embed it, it is a copy of a model that has a collection, or the embedded model is a variant.** Replace each relation with a value object field. For `author: rel.hasOne('User')` on `Post`:
 
   ```ts
@@ -57,7 +57,7 @@ The model it refers to needs a collection, as the next section describes. If the
 
 ### A root or a reference names a model without a collection
 
-**Look in the database before you choose a name.** Until now the ORM stored the documents of such a model in a collection with the name of the model, `Comment` for the model `Comment`, although the contract did not list it. With `collection: 'comments'` the contract emits and migrates, and every query then returns nothing, without an error.
+**Look in the database before you choose a name.** Your package has no database of its own, so look in those of the applications that use the extension. **If you can't, use the name of the model, or of the variant if the root or the relation names one,** because the ORM client stored the documents there, and say in the release notes how to copy documents from another collection. Until now the ORM stored the documents of such a model in a collection with the name of the model, `Comment` for the model `Comment`, although the contract did not list it. With `collection: 'comments'` the contract emits and migrates, and every query then returns nothing, without an error.
 
 - **The database has a collection `Comment`.** Write `collection: 'Comment'`.
 - **The application read or wrote the model through the pipeline query builder, or through the MongoDB driver.** The query builder used the name of the root, so look for a collection `comments` as well. If both hold documents, copy them into one collection first, and name that one.
@@ -68,20 +68,21 @@ The model it refers to needs a collection, as the next section describes. If the
 
 If the model has an `owner`, remove it when you add the collection. For a variant, give the collection to the base, and remove the base's `owner`.
 
-Then apply the contract, in this order:
+Then plan the migration in your package, and publish it with the contract:
 
-1. If you use migrations, run `prisma migration plan`. Do this before `db update`, which moves the `db` ref to a contract no migration ends at, so that `migration plan` stops with `MIGRATION.HASH_NOT_IN_GRAPH`.
-2. On each database that already has the collection, run `prisma db update --dry-run` and read what it plans, above all any collection it drops. Then run `prisma db update`. It adds the validator to it. If a document does not fit, it stops before it changes the validator and names the document. Changes it made earlier in the same run, such as another new collection, stay. Correct the document and run it again: it skips what is already done.
-3. If you use migrations, run `prisma db migrate` on every database. It creates the collection where there is none, and has nothing left to do on those you updated. `prisma db verify` then passes on all of them.
+1. Run `prisma migration plan --name <name> --from <folder name of the last migration>`, and point the head ref at the new migration, as step 3 of `mongo-document-shapes` describes. One migration can hold both changes.
+2. Publish the contract and the migration in one version of the extension, with the release notes below.
 
-`db update` can also drop a collection that holds documents and that the contract does not list. By default it asks first. **If the database's data protection policy is `data-loss-permitted`, it drops the collection without asking,** so the dry run is your only warning there. What a drop means:
+Your migration creates the collection. In a database that already has it, the migration stops with `MIGRATION.PRECHECK_FAILED`, and the first thing the error offers is to drop the collection. **It must not be dropped: it holds the application's documents.** The migration passes over a collection that has exactly the validator and options of the contract. So the release notes give an application these steps, in this order, with the values filled in:
 
-- **It drops the collection you copied documents from,** such as `comments`. Agree, with `--delete comments`, only after you have checked the copy, and only if nothing else uses that collection.
-- **It drops the collection named after the model,** `Comment`. The name in the contract is then wrong. Do not agree and do not apply it; correct the `collection`.
+1. If documents have to be copied from another collection, stop what writes to both, and copy them.
+2. On each database that has the collection, set its options in `mongosh`, as shown below.
+3. Install the new version of the extension together with the Prisma release it requires, and follow that release's upgrade instruction `mongo-document-shapes` for applications: `prisma contract emit`, `prisma migration plan`, then `prisma db migrate`. Without the application's own migration, `db migrate` stops with `MIGRATION.PATH_UNREACHABLE`.
+4. Start the application with the new contract. A collection the documents were copied from stays. Drop it by hand when the copy is checked and nothing else uses it.
 
-Do not run `db migrate` first on a database that has the collection. Unless the collection already has exactly the validator and options of the contract, it stops with `MIGRATION.PRECHECK_FAILED`, and the first thing the error offers is to drop the collection. **Do not drop it: it holds your documents.** Run `db update` instead.
+The release notes also need the warning about `prisma db update` from step 4 of `mongo-document-shapes`: it can propose to drop this collection.
 
-If you may not run `db update` on a database, set the options by hand in `mongosh`. The `createCollection` call in the plan's `migration.ts` has them. The collection needs every option of that call, not only the validator: add the others, such as `changeStreamPreAndPostImages`, to the `collMod` command. Some, such as `capped` or `collation`, cannot be changed on an existing collection; if they differ, change the contract to match the collection. First find the documents that do not fit, and correct them, because `collMod` does not check them:
+The `createCollection` call in your migration's `migration.ts` has the options. The collection needs every option of that call, not only the validator: add the others, such as `changeStreamPreAndPostImages`, to the `collMod` command. Some, such as `capped` or `collation`, cannot be changed on an existing collection; if they differ, change the contract to match the collection. First find the documents that do not fit, and correct them, because `collMod` does not check them:
 
 ```js
 const schema = { /* the $jsonSchema of the createCollection call */ }
@@ -94,12 +95,10 @@ db.runCommand({
 })
 ```
 
-Then run `prisma db migrate`.
-
 ### A model has both an owner and a collection
 
 - **Its documents are in the collection.** Remove the `owner`. If a relation without `{ from, to }` points at the model, change that too, as described above.
-- **Its data is inside the owner's documents.** Remove the `collection`. If Prisma manages the collection, which is the default, the next migration drops it with every document in it, so look at what it holds and copy what you need first, with the applications that write to it stopped until they use the new contract.
+- **Its data is inside the owner's documents.** Remove the `collection`. If Prisma manages the collection, which is the default, the next migration drops it with every document in it, in every application that uses the extension. `prisma db migrate` does not ask first; it stops only where the database's data protection policy forbids data loss. So say in the release notes, before the step that installs the new version: which collection is dropped, that the application must stop writing to it, and what to copy from it into the owner's documents.
 
 A variant with an `owner` is stored with its base. Remove the `owner`.
 
@@ -125,7 +124,7 @@ Code that uses the data changes in three ways:
 - **Missing data.** A row had no key for embedded data its document does not hold. With a value object field it has `null`, so change a check such as `row.children !== undefined`. Inside a value object that contains itself, nested data that is missing still has no key.
 - **Creating.** TypeScript requires every optional field inside a value object to be written, such as `children: null`.
 
-If you only added a missing `owner`, there is nothing to apply. If you gave a model the collection that already holds its documents, apply the contract in the order given above under "A root or a reference names a model without a collection". For every other change, plan and apply a migration: `prisma migration plan`, then `prisma db migrate`, or `prisma db update`. Read the plan before you apply it, above all for a collection it drops. The new validator also checks the fields of a nested object that the old one accepted as any object. If existing documents do not fit, the migration stops before it changes the validator and says which ones.
+If you only added a missing `owner`, the only migration you need is the one `mongo-document-shapes` asks for. If you gave a model the collection that already holds its documents, follow the steps given above under "A root or a reference names a model without a collection". For every other change, run `prisma migration plan --name <name> --from <folder name of the last migration>` in your package, point the head ref at the new migration, and publish it with the contract, as `mongo-document-shapes` describes. Read the plan before you publish it, above all for a collection it drops. The new validator also checks the fields of a nested object that the old one accepted as any object. If an application's documents do not fit, its `prisma db migrate` stops before it changes the validator and says which ones, so say in the release notes what the documents must look like.
 
 ### A contract source of your own
 

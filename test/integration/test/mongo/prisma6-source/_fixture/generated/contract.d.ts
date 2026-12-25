@@ -18,7 +18,7 @@ import type {
 } from '@internal/mongo/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'0e0209804c2ec11c8748b58b4ed9bede282a4d09f302913c56783a7e978cc426'>;
+  StorageHashBase<'626d031c2cf1a4f6fd0aab526da9efa9bc737d549ac215d88a802c2480aede1d'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
@@ -69,6 +69,11 @@ export namespace Models {
     small: FieldOutputTypes['unbound']['Counter']['small'];
     readonly [RelationKeys]?: never;
   };
+  export type unbound_Memo = {
+    id: FieldOutputTypes['unbound']['Memo']['id'];
+    title: FieldOutputTypes['unbound']['Memo']['title'];
+    readonly [RelationKeys]?: never;
+  };
   export type unbound_Tally = {
     address: FieldOutputTypes['unbound']['Tally']['address'];
     addresses: FieldOutputTypes['unbound']['Tally']['addresses'];
@@ -82,6 +87,7 @@ export namespace Models {
 export declare const models: {
   unbound: {
     Counter: Models.unbound_Counter;
+    Memo: Models.unbound_Memo;
     Tally: Models.unbound_Tally;
   };
 };
@@ -97,6 +103,7 @@ type ContractBase = Omit<
         readonly entries: {
           readonly collection: {
             readonly Counter: MongoCollection;
+            readonly Memo: MongoCollection;
             readonly Tally: MongoCollection;
           };
           readonly valueObject: {
@@ -123,6 +130,7 @@ type ContractBase = Omit<
   readonly targetFamily: 'mongo';
   readonly roots: {
     readonly Counter: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Counter' };
+    readonly Memo: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Memo' };
     readonly Tally: { readonly namespace: 'unbound' & NamespaceId; readonly model: 'Tally' };
   };
   readonly domain: {
@@ -161,6 +169,26 @@ type ContractBase = Omit<
                 readonly large: { readonly field: 'large' };
                 readonly name: { readonly field: 'name' };
                 readonly small: { readonly field: 'small' };
+              };
+            };
+          };
+          readonly Memo: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/objectId@1' };
+              };
+              readonly title: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/string@1' };
+              };
+            };
+            readonly relations: Record<string, never>;
+            readonly storage: {
+              readonly collection: 'Memo';
+              readonly fields: {
+                readonly id: { readonly field: '_id' };
+                readonly title: { readonly field: 'title' };
               };
             };
           };

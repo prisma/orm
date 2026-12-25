@@ -13,6 +13,27 @@ describeWithMongoDB('mongoOrm integration', (ctx) => {
   it('loads generated collection indexes and options', () => {
     expect(contract.storage.namespaces.unbound.entries.collection.users).toEqual({
       kind: 'mongo-collection',
+      documentShapes: [
+        {
+          fields: {
+            _id: { nullable: false, type: { kind: 'scalar', codecId: 'mongo/objectId@1' } },
+            name: { nullable: false, type: { kind: 'scalar', codecId: 'mongo/string@1' } },
+            email: { nullable: false, type: { kind: 'scalar', codecId: 'mongo/string@1' } },
+            addresses: {
+              nullable: true,
+              many: { elementNullable: false },
+              type: {
+                kind: 'document',
+                fields: {
+                  street: { nullable: false, type: { kind: 'scalar', codecId: 'mongo/string@1' } },
+                  city: { nullable: false, type: { kind: 'scalar', codecId: 'mongo/string@1' } },
+                  zip: { nullable: false, type: { kind: 'scalar', codecId: 'mongo/string@1' } },
+                },
+              },
+            },
+          },
+        },
+      ],
       indexes: [
         {
           kind: 'mongo-index',

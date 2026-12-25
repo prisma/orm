@@ -201,20 +201,22 @@ function withoutWrittenDefaults(value: unknown): unknown {
 }
 
 describe('the saved version 1 contracts behind the MongoDB hash tests', () => {
-  it.each(['mongo', 'mongo-many-constructs'])(
-    'reads %s.json, and prints it back with the same content',
-    (name) => {
-      const saved: unknown = JSON.parse(
-        readFileSync(
-          new URL(
-            `../../../../2-mongo-family/1-foundation/mongo-contract/test/fixtures/hash-rules/${name}.json`,
-            import.meta.url,
-          ),
-          'utf8',
+  it.each([
+    'mongo',
+    'mongo-many-constructs',
+    'mongo-every-collection-listed',
+    'mongo-ignored-field',
+  ])('reads %s.json, and prints it back with the same content', (name) => {
+    const saved: unknown = JSON.parse(
+      readFileSync(
+        new URL(
+          `../../../../2-mongo-family/1-foundation/mongo-contract/test/fixtures/hash-rules/${name}.json`,
+          import.meta.url,
         ),
-      );
-      const printed = new MongoContractSerializer().serializeContract(contractFromJson(saved));
-      expect(withoutWrittenDefaults(printed)).toEqual(withoutWrittenDefaults(saved));
-    },
-  );
+        'utf8',
+      ),
+    );
+    const printed = new MongoContractSerializer().serializeContract(contractFromJson(saved));
+    expect(withoutWrittenDefaults(printed)).toEqual(withoutWrittenDefaults(saved));
+  });
 });

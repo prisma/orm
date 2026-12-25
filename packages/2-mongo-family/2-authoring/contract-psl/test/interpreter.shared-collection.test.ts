@@ -18,7 +18,7 @@ model Admin {
 `;
 
 describe('a PSL MongoDB collection that stores two models', () => {
-  it('gets a validator that accepts a document of either model', () => {
+  it('lists the documents of each model, and gets a validator that accepts either', () => {
     const result = interpretMongoContract(schema, {
       scalarTypes: new Map([
         ['String', 'mongo/string@1'],
@@ -36,6 +36,20 @@ describe('a PSL MongoDB collection that stores two models', () => {
     ).toEqual({
       users: {
         kind: 'mongo-collection',
+        documentShapes: [
+          {
+            fields: {
+              _id: { nullable: false, type: { kind: 'scalar', codecId: 'mongo/objectId@1' } },
+              email: { nullable: false, type: { kind: 'scalar', codecId: 'mongo/string@1' } },
+            },
+          },
+          {
+            fields: {
+              _id: { nullable: false, type: { kind: 'scalar', codecId: 'mongo/objectId@1' } },
+              level: { nullable: false, type: { kind: 'scalar', codecId: 'mongo/int32@1' } },
+            },
+          },
+        ],
         validator: {
           kind: 'mongo-validator',
           validationLevel: 'strict',

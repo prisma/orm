@@ -103,6 +103,33 @@
         "entries": {
           "collection": {
             "people": {
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "email": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "name": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    }
+                  }
+                }
+              ],
               "indexes": [
                 {
                   "keys": [
@@ -176,7 +203,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "c6310c0198a45760d896bc626d3606e8be336fd72b9484698700d621a0c861fd"
+    "storageHash": "25afaf9ac197dfb80bc2f2b92214c8aaadaef69f7a66d7ef563013bc589dc899"
   },
   "requiredCapabilities": [],
   "extensions": {},
