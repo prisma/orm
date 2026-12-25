@@ -524,6 +524,12 @@ describe('lowerAggExpr', () => {
     });
   });
 
+  it.each(['$literal', '$const'])('takes the array of an explicit %s as it is', (op) => {
+    expect(lowerAggExpr(MongoAggOperator.of(op, MongoAggLiteral.of([1, 2])))).toEqual({
+      [op]: [1, 2],
+    });
+  });
+
   it('keeps a filter on a field named __proto__', async () => {
     const lowered = await lowerFilter(MongoFieldFilter.eq('__proto__', { a: 1 }), registry, ctx);
     expect(JSON.stringify(lowered)).toBe('{"__proto__":{"$eq":{"a":1}}}');

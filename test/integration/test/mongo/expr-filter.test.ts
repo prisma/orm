@@ -35,10 +35,11 @@ describeWithMongoDB('an array literal that is the only operand of an operator', 
         size: apply('$size', [1, 2]),
         nested: apply('$size', [[1, 2]]),
         isArray: apply('$isArray', [1]),
+        constant: apply('$literal', [1, 2]),
       }),
     ]);
     expect(await ctx.runtime.query(plan('one', command))).toEqual([
-      { _id: expect.anything(), size: 2, nested: 1, isArray: true },
+      { _id: expect.anything(), size: 2, nested: 1, isArray: true, constant: [1, 2] },
     ]);
   });
 });

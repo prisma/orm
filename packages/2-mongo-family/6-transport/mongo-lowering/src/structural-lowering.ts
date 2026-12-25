@@ -31,6 +31,9 @@ function condBranch(
   return Object.fromEntries(entries);
 }
 
+/** The operators whose argument MongoDB takes as it is, an array included. `$const` is its undocumented other name for `$literal`. */
+const CONSTANT_OPERATORS: ReadonlySet<string> = new Set(['$literal', '$const']);
+
 /** The only operand of an operator. MongoDB takes an array there for the list of operands, so an array that is the operand itself is wrapped. */
 function lowerOnlyOperand(operand: MongoAggExpr): unknown {
   const lowered = lowerAggExpr(operand);
@@ -54,7 +57,7 @@ const aggExprLoweringVisitor: MongoAggExprVisitor<unknown> = {
     } else if (isRecordArgs(args)) {
       loweredArgs = lowerExprRecord(args);
     } else {
-      loweredArgs = lowerOnlyOperand(args);
+      loweredArgs = CONSTANT_OPERATORS.has(expr.op) ? lowerAggExpr(args) : lowerOnlyOperand(args);
     }
     return { [expr.op]: loweredArgs };
   },
