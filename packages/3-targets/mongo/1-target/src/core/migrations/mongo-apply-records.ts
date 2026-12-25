@@ -37,10 +37,28 @@ export interface SpaceApply {
   signature: Pick<ContractSignatureRecord, 'storageHash' | 'profileHash' | 'invariants'> | null;
   /** Migrations of a database without a signature whose every operation was found done, to be recorded once an operation of a later one changes the database. Until then the database may be one whose schema is already ahead, which `db sign` adopts. */
   foundDone: readonly PlannedMigration[];
+  /** The record of the operations that have finished in the migration being applied; see `mongo-progress-records.ts`. */
+  record: OperationRecord;
+}
+
+/** What this run knows of the record of finished operations in the space's signature document. */
+export interface OperationRecord {
+  /** The id by which the record names this run as its owner. */
+  readonly id: string;
+  /** `none`: there is none. `kept`: an earlier run's, which this one took over and has not yet gone beyond. `own`: this run wrote it. `left`: an earlier run's that does not fit, which stays as it is. */
+  readonly state: 'none' | 'kept' | 'own' | 'left';
+  /** How many operations of the migration lie up to the last one that a kept record holds. */
+  readonly covered: number;
 }
 
 const PLANNED_ELSEWHERE_WHY =
   'This run was planned for a database in another state, so it stopped before the first operation of this contract space. Another command may have applied migrations since. Run the command again: it plans from where the database is now.';
+
+const CHECK_AFTER_OVERLAP =
+  "When the other command has ended, run db verify, and look at the data that the data transforms without a check change: both ran operations at the same time, so this run may have undone part of the other's work, and such a transform may have run twice.";
+
+const NOTHING_CHANGED =
+  "None of this run's operations had changed anything. When the other command has ended, run this one again.";
 
 /** What the run that finds its signature moved tells the user, by whether its own operations changed the database. */
 function signatureMovedWhy(
@@ -52,14 +70,37 @@ function signatureMovedWhy(
   if (isPrismaContractSpace(space)) {
     return 'Another command was bringing the records Prisma keeps for itself in this database up to date at the same time. Run the command again: it finishes what is left, and copies nothing twice.';
   }
+  if (expectedFrom === null && ledgerOriginFromStored(found) === null) {
+    return `Another command started to apply migrations to space "${space}" at the same time. ${operationsChangedDatabase ? CHECK_AFTER_OVERLAP : NOTHING_CHANGED}`;
+  }
   const change =
     expectedFrom === found
       ? `recorded a migration that starts and ends at contract ${found} in the contract signature of space "${space}"`
-      : `moved the contract signature of space "${space}" from ${expectedFrom ?? 'nothing'} to ${found ?? 'nothing'}`;
+      : `moved the contract signature of space "${space}" from ${ledgerOriginFromStored(expectedFrom) ?? 'nothing'} to ${ledgerOriginFromStored(found) ?? 'nothing'}`;
   const moved = `Another command ${change} while this run was applying migrations.`;
-  return operationsChangedDatabase
-    ? `${moved} When the other command has ended, run db verify, and look at the data that the data transforms without a check change: both ran operations at the same time, so this run may have undone part of the other's work, and such a transform may have run twice.`
-    : `${moved} None of this run's operations had changed anything. When the other command has ended, run this one again.`;
+  return `${moved} ${operationsChangedDatabase ? CHECK_AFTER_OVERLAP : NOTHING_CHANGED}`;
+}
+
+/** The failure of a run that another one took the migration over from, or was first to write the record of. */
+export function recordTakenOverFailure({
+  space,
+  signature,
+  options,
+  progress,
+}: SpaceApply): MongoMigrationRunnerFailure {
+  return migrationRunnerFailure(
+    'MIGRATION.CONCURRENT_CHANGE',
+    'Another command is applying the same migration.',
+    {
+      why: `Another command started to apply migrations to space "${space}" while this run was applying them. ${progress.operationsChangedDatabase ? CHECK_AFTER_OVERLAP : NOTHING_CHANGED}`,
+      meta: {
+        reason: 'operationProgress',
+        spaceId: space,
+        expectedStorageHash: ledgerOriginFromStored(signature?.storageHash ?? null),
+        destinationStorageHash: options.plan.destination.storageHash,
+      },
+    },
+  );
 }
 
 function storageHashMovedFailure(
@@ -221,16 +262,16 @@ async function initSignature(
 /** Writes the signature while it still holds `expectedFrom`. */
 async function updateSignature(
   prismaCollectionOps: PrismaCollectionOperations,
-  space: string,
+  run: SpaceApply,
   expectedFrom: string,
   destination: ContractSignatureInsert,
   operationsChangedDatabase: boolean,
 ): Promise<MongoMigrationRunnerFailure | undefined> {
-  if (
-    await prismaCollectionOps.updateSignature(space, { storageHash: expectedFrom }, destination)
-  ) {
-    return undefined;
-  }
+  const { space, record } = run;
+  const expected = { storageHash: expectedFrom, run: record.id };
+  if (await prismaCollectionOps.updateSignature(space, expected, destination)) return undefined;
+  const recorded = await prismaCollectionOps.readProgress(space);
+  if (recorded !== undefined && recorded.run !== record.id) return recordTakenOverFailure(run);
   const found = await prismaCollectionOps.readSignature(space);
   const failure = signatureSwapFailure(found, expectedFrom);
   if (failure.kind === 'signatureChanged') {
@@ -372,7 +413,11 @@ export async function recordMigrations(
   progress.recordWriteUnresolved = true;
   progress.recording = migrations;
   if (entries.length > 0) {
-    await prismaCollectionOps.writeLedgerEntries(space, signature?.storageHash ?? null, entries);
+    await prismaCollectionOps.writeLedgerEntries(
+      space,
+      ledgerOriginFromStored(signature?.storageHash ?? null),
+      entries,
+    );
     progress.changedDatabase = true;
   }
   const failure =
@@ -380,7 +425,7 @@ export async function recordMigrations(
       ? await initSignature(prismaCollectionOps, space, destination, changedDatabase)
       : await updateSignature(
           prismaCollectionOps,
-          space,
+          run,
           signature.storageHash,
           destination,
           changedDatabase,

@@ -262,11 +262,7 @@ describe('MongoMigrationRunner schema verification', () => {
   } {
     const calls = { initSignature: 0, updateSignature: 0, writeLedgerEntry: 0 };
     const ops: PrismaCollectionOperations = {
-      signatureLocation: 'prisma_signatures',
-      databaseConfigLocation: 'the collection prisma_config',
-      missingPrismaCollections: async () => [],
-      readSignature: async () => null,
-      readDatabaseConfig: async () => ({ policies: undefined }),
+      ...rememberingSignatureOps(),
       initSignature: async () => {
         calls.initSignature++;
         return true;
@@ -275,8 +271,6 @@ describe('MongoMigrationRunner schema verification', () => {
         calls.updateSignature++;
         return true;
       },
-      deleteSignature: async () => false,
-      recordDatabasePolicies: async () => true,
       writeLedgerEntries: async (_space, _startedFrom, entries) => {
         calls.writeLedgerEntry += entries.length;
       },

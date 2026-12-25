@@ -588,10 +588,10 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
     it('does not overwrite the first signature another run wrote', async () => {
       const loser = await run([first, second], {
         unsigned: true,
-        override: ({ initSignature }) => ({
-          initSignature: async (...args) => {
+        override: ({ writeProgress }) => ({
+          writeProgress: async (...args) => {
             await sign(SECOND);
-            return initSignature(...args);
+            return writeProgress(...args);
           },
         }),
       });

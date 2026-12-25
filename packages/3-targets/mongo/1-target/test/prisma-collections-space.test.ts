@@ -13,6 +13,7 @@ import FirstMigration from '../migrations/20261214T1200_create_prisma_collection
 import ops from '../migrations/20261214T1200_create_prisma_collections/ops.json' with {
   type: 'json',
 };
+import SecondMigration from '../migrations/20261225T1900_add_signature_progress/migration';
 import contractJson from '../src/contract.json' with { type: 'json' };
 import { deserializeMongoOps } from '../src/core/migrations/mongo-ops-serializer';
 import { PRISMA_COLLECTION_NAMES } from '../src/core/prisma-collections';
@@ -150,10 +151,19 @@ const contractCollections: Record<
   { readonly validator: { readonly jsonSchema: Record<string, unknown> } }
 > = contractJson.storage.namespaces.unbound.entries.collection;
 
-/** The validator the first migration creates `collection` with. */
-function createdValidator(collection: string) {
-  const create = ops.find((op) => op.id === `_prisma.create-collection.${collection}`);
-  return create?.execute?.[0]?.command;
+/** The command that gives `collection` its validator last, over all migrations of the space. */
+function lastValidator(collection: string) {
+  return prismaCollectionsSpace()
+    .migrations.flatMap(
+      ({ ops }) =>
+        ops as readonly {
+          readonly execute?: readonly { readonly command: Readonly<Record<string, unknown>> }[];
+        }[],
+    )
+    .flatMap(({ execute }) => execute ?? [])
+    .map(({ command }) => command)
+    .filter((command) => command['collection'] === collection && 'validator' in command)
+    .at(-1);
 }
 
 describe("the MongoDB target's contract space for Prisma's own collections", () => {
@@ -378,15 +388,20 @@ describe("the first migration of the MongoDB target's _prisma space", () => {
     }
   });
 
+  it('has a second migration that produces from its migration.ts exactly the operations in its ops.json', () => {
+    const [, second] = prismaCollectionsSpace().migrations;
+    expect(JSON.parse(JSON.stringify(new SecondMigration().operations))).toEqual(second?.ops);
+  });
+
   it.each(Object.values(PRISMA_COLLECTION_NAMES))(
-    'creates %s with the validator the contract derives',
+    'leaves %s with the validator the contract derives',
     (collection) => {
       const derived = contractCollections[collection]?.validator.jsonSchema;
       const expected =
         collection === PRISMA_COLLECTION_NAMES.config
           ? { ...derived, properties: { _id: { bsonType: 'int', enum: [1] }, policies: {} } }
           : derived;
-      expect(createdValidator(collection)).toMatchObject({
+      expect(lastValidator(collection)).toMatchObject({
         validator: { $jsonSchema: expected },
         validationLevel: 'strict',
         validationAction: 'error',

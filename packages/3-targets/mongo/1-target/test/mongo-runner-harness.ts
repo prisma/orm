@@ -63,6 +63,10 @@ export const NOOP_SIGNATURE_OPS: PrismaCollectionOperations = {
   deleteSignature: async () => false,
   recordDatabasePolicies: async () => true,
   writeLedgerEntries: async () => {},
+  readProgress: async () => undefined,
+  writeProgress: async () => true,
+  takeOverProgress: async () => true,
+  removeProgress: async () => {},
 };
 
 /** The signature operations of a database that keeps what the runner writes. */
@@ -84,6 +88,8 @@ export function rememberingSignatureOps(): PrismaCollectionOperations {
     readSignature: async () => signature,
     initSignature: (_space, destination) => write(destination),
     updateSignature: (_space, _expected, destination) => write(destination),
+    writeProgress: async (_space, existing, { migration }, profileHash) =>
+      existing !== null || write({ storageHash: migration.from, profileHash }),
   };
 }
 

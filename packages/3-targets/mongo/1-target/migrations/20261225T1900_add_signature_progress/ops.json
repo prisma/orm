@@ -1,0 +1,125 @@
+[
+  {
+    "id": "_prisma.allow-signature-progress",
+    "label": "Allow the field \"progress\" in collection \"prisma_signatures\"",
+    "operationClass": "widening",
+    "precheck": [
+      {
+        "description": "collection prisma_signatures exists",
+        "source": {
+          "kind": "listCollections"
+        },
+        "filter": {
+          "kind": "field",
+          "field": "name",
+          "op": "$eq",
+          "value": "prisma_signatures"
+        },
+        "expect": "exists",
+        "object": "collection \"prisma_signatures\""
+      }
+    ],
+    "execute": [
+      {
+        "description": "modify prisma_signatures",
+        "command": {
+          "kind": "collMod",
+          "collection": "prisma_signatures",
+          "validator": {
+            "$jsonSchema": {
+              "additionalProperties": false,
+              "bsonType": "object",
+              "properties": {
+                "_id": {
+                  "bsonType": "string"
+                },
+                "invariants": {
+                  "bsonType": "array",
+                  "items": {
+                    "bsonType": "string"
+                  }
+                },
+                "profileHash": {
+                  "bsonType": "string"
+                },
+                "progress": {},
+                "storageHash": {
+                  "bsonType": "string"
+                },
+                "updatedAt": {
+                  "bsonType": "date"
+                }
+              },
+              "required": ["_id", "invariants", "profileHash", "storageHash", "updatedAt"]
+            }
+          },
+          "validationLevel": "strict",
+          "validationAction": "error"
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "validator applied on prisma_signatures",
+        "source": {
+          "kind": "listCollections"
+        },
+        "filter": {
+          "kind": "and",
+          "exprs": [
+            {
+              "kind": "field",
+              "field": "name",
+              "op": "$eq",
+              "value": "prisma_signatures"
+            },
+            {
+              "kind": "field",
+              "field": "options.validationLevel",
+              "op": "$eq",
+              "value": "strict"
+            },
+            {
+              "kind": "field",
+              "field": "options.validationAction",
+              "op": "$eq",
+              "value": "error"
+            },
+            {
+              "kind": "field",
+              "field": "options.validator.$jsonSchema",
+              "op": "$eq",
+              "value": {
+                "additionalProperties": false,
+                "bsonType": "object",
+                "properties": {
+                  "_id": {
+                    "bsonType": "string"
+                  },
+                  "invariants": {
+                    "bsonType": "array",
+                    "items": {
+                      "bsonType": "string"
+                    }
+                  },
+                  "profileHash": {
+                    "bsonType": "string"
+                  },
+                  "progress": {},
+                  "storageHash": {
+                    "bsonType": "string"
+                  },
+                  "updatedAt": {
+                    "bsonType": "date"
+                  }
+                },
+                "required": ["_id", "invariants", "profileHash", "storageHash", "updatedAt"]
+              }
+            }
+          ]
+        },
+        "expect": "exists"
+      }
+    ]
+  }
+]

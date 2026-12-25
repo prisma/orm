@@ -160,6 +160,13 @@
                   "kind": "scalar"
                 }
               },
+              "progress": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/bson@1",
+                  "kind": "scalar"
+                }
+              },
               "space": {
                 "nullable": false,
                 "type": {
@@ -191,6 +198,9 @@
                 },
                 "profileHash": {
                   "field": "profileHash"
+                },
+                "progress": {
+                  "field": "progress"
                 },
                 "space": {
                   "field": "_id"
@@ -300,6 +310,7 @@
                     "profileHash": {
                       "bsonType": "string"
                     },
+                    "progress": {},
                     "storageHash": {
                       "bsonType": "string"
                     },
@@ -326,7 +337,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "5072b85e64c52ed8bc420e7542b70281891c06cc381d50b60ca6a86a8f2675d6"
+    "storageHash": "7f9f33972acb4ddd3f8fbdcf30dfc4d4216ab670fe2d1f0afb49e2ff54417705"
   },
   "requiredCapabilities": [],
   "extensions": {},

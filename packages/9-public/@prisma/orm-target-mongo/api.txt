@@ -112,10 +112,14 @@
 ./adapter/control: class MongoControlAdapterImpl, required method readAllSignatures(driver: ControlDriverInstance<'mongo', 'mongo'>): Promise<ReadonlyMap<string, ContractSignatureRecord>>
 ./adapter/control: class MongoControlAdapterImpl, required method readDatabaseConfig(driver: ControlDriverInstance<'mongo', 'mongo'>): Promise<DatabaseConfigRecord>
 ./adapter/control: class MongoControlAdapterImpl, required method readLedger(driver: ControlDriverInstance<'mongo', 'mongo'>, space?: string): Promise<readonly LedgerEntryRecord[]>
+./adapter/control: class MongoControlAdapterImpl, required method readProgress(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string): Promise<OperationProgress | undefined>
 ./adapter/control: class MongoControlAdapterImpl, required method readSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string): Promise<ContractSignatureRecord | null>
 ./adapter/control: class MongoControlAdapterImpl, required method recordDatabasePolicies(driver: ControlDriverInstance<'mongo', 'mongo'>, policies: DatabasePolicies, checkedPolicies: DatabasePolicies | undefined): Promise<boolean>
-./adapter/control: class MongoControlAdapterImpl, required method updateSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, expected: { readonly storageHash: string; readonly profileHash?: string; }, destination: ContractSignatureInsert): Promise<boolean>
+./adapter/control: class MongoControlAdapterImpl, required method removeProgress(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string): Promise<void>
+./adapter/control: class MongoControlAdapterImpl, required method takeOverProgress(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, from: string, run: string): Promise<boolean>
+./adapter/control: class MongoControlAdapterImpl, required method updateSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, expected: SignatureExpectation, destination: ContractSignatureInsert): Promise<boolean>
 ./adapter/control: class MongoControlAdapterImpl, required method writeLedgerEntries(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, startedFrom: null | string, entries: readonly LedgerEntryInsert[]): Promise<void>
+./adapter/control: class MongoControlAdapterImpl, required method writeProgress(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, signature: null | { readonly storageHash: string; }, progress: OperationProgress, profileHash: string): Promise<boolean>
 ./adapter/control: class MongoInspectionExecutor implements MongoInspectionCommandVisitor<Promise<Document[]>>
 ./adapter/control: class MongoInspectionExecutor, constructor(db: Db)
 ./adapter/control: class MongoInspectionExecutor, required method listCollections(_cmd: ListCollectionsCommand): Promise<Document[]>

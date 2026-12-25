@@ -10,6 +10,7 @@ export type SignatureDocShape = {
   readonly profileHash: StringField;
   readonly invariants: ArrayField;
   readonly updatedAt: DateField;
+  readonly progress: { readonly codecId: 'mongo/document@1'; readonly nullable: true };
 };
 
 export type ConfigDocShape = {

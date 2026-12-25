@@ -10,6 +10,8 @@ import type {
   LedgerEntryInsert,
   MongoControlAdapter,
   MongoRunnerDependencies,
+  OperationProgress,
+  SignatureExpectation,
 } from '@internal/family-mongo/control-adapter';
 import {
   APP_SPACE_ID,
@@ -63,6 +65,7 @@ import {
   MONGO_DATABASE_CONFIG_LOCATION,
   MONGO_LEDGER_COLLECTION,
   MONGO_SIGNATURE_COLLECTION,
+  parseMongoProgress,
   parseMongoSignatureDocSafely,
 } from '../signature-ledger';
 import { MongoInspectionExecutor } from './inspection-executor';
@@ -159,6 +162,25 @@ function policiesHoldExpr(checkedPolicies: DatabasePolicies): MongoAggExpr {
 /** The `_id` of a ledger entry, the same for every write of the same migration from the same starting point after the same ledger entry. */
 function ledgerEntryId(parts: readonly string[]): ObjectId {
   return new ObjectId(createHash('sha256').update(parts.join('\0')).digest('hex').slice(0, 24));
+}
+
+/** Holds while the document has no record of finished operations of another run: none, one of `run`, or one from before the signature was last written. */
+function noOtherRunsRecord(run: string | undefined): MongoAggExpr {
+  return MongoAggOperator.of('$or', [
+    MongoAggOperator.of('$in', [typeOf('progress'), MongoAggLiteral.of(['missing', 'null'])]),
+    MongoAggOperator.of('$ne', [
+      MongoAggFieldRef.of('progress.signedAt'),
+      MongoAggFieldRef.of('updatedAt'),
+    ]),
+    ...(run === undefined
+      ? []
+      : [
+          MongoAggOperator.of('$eq', [
+            MongoAggFieldRef.of('progress.run'),
+            MongoAggLiteral.of(run),
+          ]),
+        ]),
+  ]);
 }
 
 export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
@@ -341,7 +363,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
   async updateSignature(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     space: string,
-    expected: { readonly storageHash: string; readonly profileHash?: string },
+    expected: SignatureExpectation,
     destination: ContractSignatureInsert,
   ): Promise<boolean> {
     const { invariants } = destination;
@@ -354,18 +376,124 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
         invariants === undefined ? undefined : this.#invariantMergeExpr(invariants),
       ),
     };
-    const { profileHash } = expected;
-    const atExpected = this.#signatures
+    const { profileHash, run } = expected;
+    const atHash = this.#signatures
       .match((f) => f._id.eq(space))
       .match((f) => f.storageHash.eq(expected.storageHash));
+    const atHashes =
+      profileHash === undefined ? atHash : atHash.match((f) => f.profileHash.eq(profileHash));
+    const atExpected =
+      run === undefined
+        ? atHashes
+        : atHashes.match(() => MongoExprFilter.of(noOtherRunsRecord(run)));
     const docs = await this.#execute(
       driver,
-      (profileHash === undefined
-        ? atExpected
-        : atExpected.match((f) => f.profileHash.eq(profileHash))
-      ).findOneAndUpdate((f) => [f.stage.set(fields)], { upsert: false }),
+      atExpected.findOneAndUpdate((f) => [f.stage.set(fields), f.stage.unset('progress')], {
+        upsert: false,
+      }),
     );
     return docs.length > 0;
+  }
+
+  async readProgress(
+    driver: ControlDriverInstance<'mongo', 'mongo'>,
+    space: string,
+  ): Promise<OperationProgress | undefined> {
+    const [doc] = await this.#execute(
+      driver,
+      this.#signatures
+        .aggregate()
+        .match((f) => f._id.eq(space))
+        .limit(1)
+        .build(),
+    );
+    return parseMongoProgress(doc);
+  }
+
+  async writeProgress(
+    driver: ControlDriverInstance<'mongo', 'mongo'>,
+    space: string,
+    signature: { readonly storageHash: string } | null,
+    progress: OperationProgress,
+    profileHash: string,
+  ): Promise<boolean> {
+    const { run, migration, operations, collections } = progress;
+    const stored = blindCast<
+      Readonly<Record<string, MongoValue>>,
+      'the commands come from ops.json, and the rest is text, so every value is a BSON value'
+    >({ run, migration, operations, collections });
+    if (signature === null) {
+      const updatedAt = new Date();
+      try {
+        await this.#execute(
+          driver,
+          this.#signatures.insertOne({
+            _id: space,
+            storageHash: migration.from,
+            profileHash,
+            invariants: [],
+            updatedAt,
+            progress: { ...stored, signedAt: updatedAt },
+          }),
+        );
+        return true;
+      } catch (error) {
+        if (isDuplicateKeyError(error)) return false;
+        throw error;
+      }
+    }
+    const docs = await this.#execute(
+      driver,
+      this.#signatures
+        .match((f) => f._id.eq(space))
+        .match((f) => f.storageHash.eq(signature.storageHash))
+        .match(() => MongoExprFilter.of(noOtherRunsRecord(run)))
+        .findOneAndUpdate(
+          (f) => [
+            f.stage.set({ progress: MongoAggLiteral.of(stored) }),
+            f.stage.set({ 'progress.signedAt': MongoAggFieldRef.of('updatedAt') }),
+          ],
+          { upsert: false },
+        ),
+    );
+    return docs.length > 0;
+  }
+
+  async takeOverProgress(
+    driver: ControlDriverInstance<'mongo', 'mongo'>,
+    space: string,
+    from: string,
+    run: string,
+  ): Promise<boolean> {
+    const docs = await this.#execute(
+      driver,
+      this.#signatures
+        .match((f) => f._id.eq(space))
+        .match(() =>
+          MongoExprFilter.of(
+            MongoAggOperator.of('$eq', [
+              MongoAggFieldRef.of('progress.run'),
+              MongoAggLiteral.of(from),
+            ]),
+          ),
+        )
+        .findOneAndUpdate((f) => [f.stage.set({ 'progress.run': MongoAggLiteral.of(run) })], {
+          upsert: false,
+        }),
+    );
+    return docs.length > 0;
+  }
+
+  async removeProgress(
+    driver: ControlDriverInstance<'mongo', 'mongo'>,
+    space: string,
+  ): Promise<void> {
+    await this.#execute(
+      driver,
+      this.#signatures
+        .match((f) => f._id.eq(space))
+        .findOneAndUpdate((f) => [f.stage.unset('progress')], { upsert: false }),
+    );
   }
 
   async deleteSignature(
@@ -569,6 +697,12 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
           this.initSignature(controlDriver, space, destination),
         updateSignature: (space, expected, destination) =>
           this.updateSignature(controlDriver, space, expected, destination),
+        readProgress: (space) => this.readProgress(controlDriver, space),
+        writeProgress: (space, signature, progress, profileHash) =>
+          this.writeProgress(controlDriver, space, signature, progress, profileHash),
+        takeOverProgress: (space, from, run) =>
+          this.takeOverProgress(controlDriver, space, from, run),
+        removeProgress: (space) => this.removeProgress(controlDriver, space),
         deleteSignature: (space, storageHash) =>
           this.deleteSignature(controlDriver, space, storageHash),
         recordDatabasePolicies: (policies, checkedPolicies) =>

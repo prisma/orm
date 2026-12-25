@@ -44,6 +44,10 @@ export interface ApplyProgress {
   recorded: readonly PlannedMigration[];
   /** The migrations whose record was being written when the apply stopped: whether they are recorded is not known. */
   recording: readonly PlannedMigration[];
+  /** Whether the run is writing down that an operation has finished. */
+  notingOperation: boolean;
+  /** Runs once, before the first command of an operation that can change the database. */
+  beforeFirstChange: (() => Promise<void>) | undefined;
   /** What another command changed, when the run found that out only while it recorded migrations after a stop. The stop stays the failure, and this is added to it. */
   changeFoundAfterStop: { readonly of: 'signature' | 'policies'; readonly why: string } | undefined;
 }
@@ -64,8 +68,17 @@ export function newApplyProgress(): ApplyProgress {
     skipped: 0,
     recorded: [],
     recording: [],
+    notingOperation: false,
+    beforeFirstChange: undefined,
     changeFoundAfterStop: undefined,
   };
+}
+
+/** Runs what has to happen before an operation changes the database, once. */
+export async function beforeChange(progress: ApplyProgress): Promise<void> {
+  const { beforeFirstChange } = progress;
+  progress.beforeFirstChange = undefined;
+  await beforeFirstChange?.();
 }
 
 /** Notes that a command of an operation changed the database. */

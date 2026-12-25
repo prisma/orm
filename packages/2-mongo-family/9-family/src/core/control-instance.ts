@@ -34,6 +34,7 @@ import {
   VERIFY_CODE_SIGNATURE_MISSING,
   VERIFY_CODE_TARGET_MISMATCH,
 } from '@internal/framework-components/control';
+import { ledgerOriginFromStored } from '@internal/migration-tools/ledger-origin';
 import { assertDescriptorSelfConsistency } from '@internal/migration-tools/spaces';
 import type { MongoContract } from '@internal/mongo-contract';
 import { normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
@@ -237,6 +238,13 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
     };
   }
 
+  /** `signature`, or `null` when its document is at the empty contract: then it only holds what has finished of a first migration (ADR 190). */
+  function signatureOrPlaceholder(
+    signature: ContractSignatureRecord | null,
+  ): ContractSignatureRecord | null {
+    return ledgerOriginFromStored(signature?.storageHash ?? null) === null ? null : signature;
+  }
+
   async function signSpace(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     { space, contract, expected }: SpaceToSign,
@@ -245,7 +253,8 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
     const signed = { space, contract: { storageHash, profileHash } };
     const controlAdapter = getControlAdapter();
 
-    const signature = await controlAdapter.readSignature(driver, space);
+    const stored = await controlAdapter.readSignature(driver, space);
+    const signature = signatureOrPlaceholder(stored);
     const existing: ContractSignatureHashes | null =
       signature === null
         ? null
@@ -254,7 +263,17 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
       return { ...signed, status: 'conflict', reason: 'storageHash', expected, found: existing };
     }
     if (existing === null) {
-      if (await controlAdapter.initSignature(driver, space, { storageHash, profileHash })) {
+      const destination = { storageHash, profileHash };
+      const written =
+        stored === null
+          ? await controlAdapter.initSignature(driver, space, destination)
+          : await controlAdapter.updateSignature(
+              driver,
+              space,
+              { storageHash: stored.storageHash },
+              destination,
+            );
+      if (written) {
         return { ...signed, status: 'created' };
       }
     } else if (existing.storageHash === storageHash && existing.profileHash === profileHash) {
@@ -267,7 +286,7 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
     ) {
       return { ...signed, status: 'updated', previous: existing };
     }
-    const found = await controlAdapter.readSignature(driver, space);
+    const found = signatureOrPlaceholder(await controlAdapter.readSignature(driver, space));
     return {
       ...signed,
       status: 'conflict',
@@ -400,9 +419,8 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
         });
       }
 
-      const signature = await getControlAdapter().readSignature(
-        asMongoDriver(driver),
-        APP_SPACE_ID,
+      const signature = signatureOrPlaceholder(
+        await getControlAdapter().readSignature(asMongoDriver(driver), APP_SPACE_ID),
       );
 
       if (!signature) {
@@ -492,11 +510,14 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
     },
 
     async readSignature(options): Promise<ContractSignatureRecord | null> {
-      return getControlAdapter().readSignature(asMongoDriver(options.driver), options.space);
+      return signatureOrPlaceholder(
+        await getControlAdapter().readSignature(asMongoDriver(options.driver), options.space),
+      );
     },
 
     async readAllSignatures(options): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
-      return getControlAdapter().readAllSignatures(asMongoDriver(options.driver));
+      const stored = await getControlAdapter().readAllSignatures(asMongoDriver(options.driver));
+      return new Map([...stored].filter(([, each]) => signatureOrPlaceholder(each) !== null));
     },
 
     async readDatabaseConfig(options): Promise<DatabaseConfigRecord> {

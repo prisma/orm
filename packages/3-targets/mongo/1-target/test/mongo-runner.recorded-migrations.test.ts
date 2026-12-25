@@ -44,8 +44,9 @@ async function runMigrations(
   migrations: readonly (readonly AnyMongoMigrationOperation[])[],
   spaceId = 'app',
   policiesInForce?: DatabasePolicies,
+  start: string = EMPTY_CONTRACT_HASH,
 ) {
-  const contracts = [EMPTY_CONTRACT_HASH, ...migrations.map((_, index) => `c${index + 1}`)];
+  const contracts = [start, ...migrations.map((_, index) => `c${index + 1}`)];
   contracts[contracts.length - 1] = 'dest';
   return harness.runner.execute({
     plan: { ...makePlan(migrations.flat()), spaceId },
@@ -66,6 +67,7 @@ async function runMigrations(
 /** A harness whose signature is what the runner wrote last, and the hashes it wrote. */
 function harnessWithSignature(ddlError?: unknown) {
   const written: string[] = [];
+  let placeholder: string | undefined;
   const write = (storageHash: string) => {
     written.push(storageHash);
     return Promise.resolve(true);
@@ -75,13 +77,17 @@ function harnessWithSignature(ddlError?: unknown) {
     prismaCollectionOps: {
       ...NOOP_SIGNATURE_OPS,
       readSignature: async () => {
-        const storageHash = written.at(-1);
+        const storageHash = written.at(-1) ?? placeholder;
         return storageHash === undefined
           ? null
           : { storageHash, profileHash: 'dest', updatedAt: new Date(0), invariants: [] };
       },
       initSignature: (_space, { storageHash }) => write(storageHash),
       updateSignature: (_space, _expected, { storageHash }) => write(storageHash),
+      writeProgress: async (_space, existing, { migration }) => {
+        if (existing === null) placeholder = migration.from;
+        return true;
+      },
     },
   });
   return { harness, written };
@@ -208,8 +214,8 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
     const whyAfter = async (migrations: readonly (readonly AnyMongoMigrationOperation[])[]) => {
       const { harness } = harnessWithSignature();
       const ops = harness.deps.prismaCollectionOps;
-      await ops.initSignature('app', { storageHash: EMPTY_CONTRACT_HASH, profileHash: 'dest' });
-      const result = await runMigrations(harness, migrations);
+      await ops.initSignature('app', { storageHash: 'c0', profileHash: 'dest' });
+      const result = await runMigrations(harness, migrations, 'app', undefined, 'c0');
       const failure = result.assertNotOk();
       expect(failure.code).toBe('MIGRATION.PRECHECK_FAILED');
       return failure.why;
@@ -264,8 +270,9 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
     const answered = ops.updateSignature;
     Object.assign(ops, {
       updateSignature: async (...args: Parameters<typeof answered>) => {
-        await answered(...args);
-        throw new Error('connection dropped');
+        const answer = await answered(...args);
+        if (args[2].storageHash === 'dest') throw new Error('connection dropped');
+        return answer;
       },
     });
 

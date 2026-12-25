@@ -14,6 +14,13 @@ import type {
 } from '@internal/mongo-query-ast/control';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 
+/** What a write of the signature expects to find: the storage hash, the profile hash when given, and, when `run` is given, no record of finished operations of another run. */
+export interface SignatureExpectation {
+  readonly storageHash: string;
+  readonly profileHash?: string;
+  readonly run?: string;
+}
+
 /** A ledger entry as the runner writes it, one per applied migration. */
 export interface LedgerEntryInsert {
   readonly from: string;
@@ -21,6 +28,31 @@ export interface LedgerEntryInsert {
   readonly migrationName: string;
   readonly migrationHash: string;
   readonly operations: readonly unknown[];
+}
+
+/** An operation that has finished: its id, its commands as the migration's `ops.json` holds them, and whether it is a data transform without a check. */
+export interface FinishedOperation {
+  readonly id: string;
+  readonly commands: readonly unknown[];
+  readonly unchecked: boolean;
+}
+
+/** A collection as MongoDB identifies it: it keeps its uuid through renames, writes, index changes and `collMod`, and gets a new one when it is dropped and made again or replaced by `$out`. */
+export interface CollectionIdentity {
+  readonly name: string;
+  readonly uuid: string;
+}
+
+/**
+ * What has finished of a migration that has not, kept in the optional field `progress` of the space's signature document. See ADR 190, "The operations that have finished".
+ */
+export interface OperationProgress {
+  /** The id of the run that wrote it last or took it over. */
+  readonly run: string;
+  readonly migration: { readonly name: string; readonly from: string; readonly to: string };
+  readonly operations: readonly FinishedOperation[];
+  /** The collections the finished operations left, as they were when the last of them finished. */
+  readonly collections: readonly CollectionIdentity[];
 }
 
 /**
@@ -41,9 +73,22 @@ export interface PrismaCollectionOperations {
   /** Updates the signature of `space`; see `MongoControlAdapter.updateSignature`. */
   updateSignature(
     space: string,
-    expected: { readonly storageHash: string; readonly profileHash?: string },
+    expected: SignatureExpectation,
     destination: ContractSignatureInsert,
   ): Promise<boolean>;
+  /** Reads what has finished of an unfinished migration; see `MongoControlAdapter.readProgress`. */
+  readProgress(space: string): Promise<OperationProgress | undefined>;
+  /** Records what has finished; see `MongoControlAdapter.writeProgress`. */
+  writeProgress(
+    space: string,
+    signature: { readonly storageHash: string } | null,
+    progress: OperationProgress,
+    profileHash: string,
+  ): Promise<boolean>;
+  /** Makes `run` the owner of the record; see `MongoControlAdapter.takeOverProgress`. */
+  takeOverProgress(space: string, from: string, run: string): Promise<boolean>;
+  /** Removes the record; see `MongoControlAdapter.removeProgress`. */
+  removeProgress(space: string): Promise<void>;
   /** Deletes the signature of `space` while it holds `storageHash`; see `MongoControlAdapter.deleteSignature`. */
   deleteSignature(space: string, storageHash: string): Promise<boolean>;
   /** Records the database's policies; see `MongoControlAdapter.recordDatabasePolicies`. */
@@ -132,14 +177,44 @@ export interface MongoControlAdapter<TTarget extends string = string>
   ): Promise<boolean>;
 
   /**
-   * Atomically updates the signature document of `space` while it holds the storage hash of `expected` and, when `expected` gives one, its profile hash. Returns `true` when the swap succeeded, `false` when another process changed the signature first.
+   * Atomically updates the signature document of `space` while it holds the storage hash of `expected` and, when `expected` gives them, its profile hash and no record of another run. The update removes the record of finished operations. Returns `true` when the swap succeeded, `false` when another process changed the signature or took the record over first.
    */
   updateSignature(
     driver: ControlDriverInstance<'mongo', TTarget>,
     space: string,
-    expected: { readonly storageHash: string; readonly profileHash?: string },
+    expected: SignatureExpectation,
     destination: ContractSignatureInsert,
   ): Promise<boolean>;
+
+  /**
+   * Reads what has finished of a migration that has not finished in `space`, or `undefined` when nothing is recorded. A record from before the last write of the signature is not read: a release that does not know the field leaves it when it writes the signature.
+   */
+  readProgress(
+    driver: ControlDriverInstance<'mongo', TTarget>,
+    space: string,
+  ): Promise<OperationProgress | undefined>;
+
+  /**
+   * Records what has finished, without a change to when the signature was written. With a signature, only while it holds the given storage hash and no other run's record. Without one, it inserts the document at the contract the migration starts from, which is the empty one, with `profileHash`: a place for the record, which reads as no signature (ADR 190). Returns `false` when another process was first.
+   */
+  writeProgress(
+    driver: ControlDriverInstance<'mongo', TTarget>,
+    space: string,
+    signature: { readonly storageHash: string } | null,
+    progress: OperationProgress,
+    profileHash: string,
+  ): Promise<boolean>;
+
+  /** Makes `run` the owner of the record that `from` owns, so that a run which still works on it stops at its next write. Returns `false` when `from` no longer owns it. */
+  takeOverProgress(
+    driver: ControlDriverInstance<'mongo', TTarget>,
+    space: string,
+    from: string,
+    run: string,
+  ): Promise<boolean>;
+
+  /** Removes the record of finished operations of `space`, for a command that changes the database in another way than the migration it is of. */
+  removeProgress(driver: ControlDriverInstance<'mongo', TTarget>, space: string): Promise<void>;
 
   /**
    * Deletes the signature document of `space` while it holds `storageHash`, with one filtered delete. Returns `true` when it deleted the document, `false` when there was none or it held another hash.

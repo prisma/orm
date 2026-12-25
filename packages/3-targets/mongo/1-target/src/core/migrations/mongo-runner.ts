@@ -38,6 +38,7 @@ import {
   withDatabaseUnchanged,
 } from '@internal/framework-components/control';
 import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
+import { ledgerOriginFromStored } from '@internal/migration-tools/ledger-origin';
 import {
   canonicalize,
   defaultMongoIndexName,
@@ -103,6 +104,7 @@ import {
 } from './migration-factories';
 import {
   type ApplyProgress,
+  beforeChange,
   type CopyCounts,
   newApplyProgress,
   noteOperationChange,
@@ -144,6 +146,7 @@ import {
   type PlannedMigration,
   plannedMigrationsOf,
 } from './mongo-planned-migrations';
+import { noteFinishedOperation, openRecord } from './mongo-progress-records';
 import { adviceBeforeRepair, recordedMigrationsText } from './mongo-recorded-migrations';
 import { type RewriteCollection, rewriteRefusals } from './mongo-rewrite-refusals';
 import { storedKeyFieldAt } from './mongo-stored-key-fills';
@@ -2045,6 +2048,7 @@ export class MongoMigrationRunner {
       const reported =
         inFlight ||
         progress.recording.length > 0 ||
+        progress.notingOperation ||
         progress.recorded.length > 0 ||
         copyText !== undefined;
       const copy =
@@ -2126,9 +2130,16 @@ export class MongoMigrationRunner {
       (collection) => this.countDocuments(collection),
     );
     if (dropAfterRename !== undefined) return notOk(dropAfterRename);
-    progress.startedAt = signature?.storageHash ?? null;
+    progress.startedAt = ledgerOriginFromStored(signature?.storageHash ?? null);
 
-    const run: SpaceRun = { options, space, progress, signature, foundDone: [] };
+    const run: SpaceRun = {
+      options,
+      space,
+      progress,
+      signature,
+      foundDone: [],
+      record: { id: globalThis.crypto.randomUUID(), state: 'none', covered: 0 },
+    };
     let operationsExecuted = 0;
     for (const migration of migrations) {
       const applied = await this.applyMigration(run, migration, migration === migrations.at(-1));
@@ -2148,6 +2159,8 @@ export class MongoMigrationRunner {
   ): Promise<SpaceApplyResult> {
     const { options, space, progress } = run;
     const { prismaCollectionOps } = this.deps;
+    const takenOver = await openRecord(this.deps, run, migration);
+    if (takenOver !== undefined) return notOk(takenOver);
     const ran = await this.runOperations(run, migration);
     if (!ran.ok) return ran;
 
@@ -2253,6 +2266,8 @@ export class MongoMigrationRunner {
         const failure = await recordFoundDone(this.deps.prismaCollectionOps, run);
         if (failure !== undefined) return notOk(failure);
       }
+      const failure = await noteFinishedOperation(this.deps, run, migration, operationIndex);
+      if (failure !== undefined) return notOk(failure);
     }
     return ok({ operationsPlanned: operations.length, operationsExecuted });
   }
@@ -2356,6 +2371,7 @@ export class MongoMigrationRunner {
       }
     }
 
+    await beforeChange(progress);
     for (const [stepIndex, step] of operation.execute.entries()) {
       progress.inFlightMayHaveWritten = stepIndex > 0;
       try {
@@ -2484,6 +2500,7 @@ export class MongoMigrationRunner {
       }
     }
 
+    await beforeChange(progress);
     for (const plan of op.run) {
       const wireCommand = await adapter.lower(plan, {});
       progress.inFlightMayHaveWritten = true;

@@ -33,7 +33,7 @@ One document per contract space, keyed by the space's id (`_id: "app"` for the a
 The runner performs three operations on the signature:
 
 - **Read**: `aggregate([{ $match: { _id: space } }])` — check whether a signature exists and what hash the database is at.
-- **Initialize**: `insertOne({ _id: space, storageHash, profileHash, ... })` — first migration on a fresh database. A duplicate `_id` means another process signed the space first, which the runner reports as a concurrent change.
+- **Initialize**: `insertOne({ _id: space, storageHash, profileHash, ... })` — first migration on a fresh database, unless the record of its [finished operations](#the-operations-that-have-finished) has made the document already. A duplicate `_id` means another process signed the space first, which the runner reports as a concurrent change.
 - **Update (CAS)**: the concurrency primitive, explained below.
 
 ### Compare-and-swap
@@ -86,6 +86,30 @@ Take a migration that drops collection `a`, and a later one that renames `b` to 
 The likely sign can be wrong: a migration or a script can fill a collection without a validator on purpose. A team may rebuild a large collection in two deploys, the first copying it with `$out`, the second dropping the original and renaming the copy. That second run is healthy, and is stopped. The message names this case first, and how to tell it apart: such a copy holds about as many documents as the original, and one that MongoDB made for a write only a few recent ones. The ledger can't decide it. Its entry shows that a migration once filled the collection, not that the one there now is still that copy: when a run stopped after the rename, a write to the copy's name leaves the same entry. We accept the wrong stop because the two mistakes don't cost the same. A run stopped by mistake goes on once the collection to drop has an unused name, or, when a pending operation still reads it, once the source has an index. Nothing is lost. A run that is not stopped deletes a collection. The validator keeps the mistake rare, since every collection that a Prisma 8 contract manages gets one.
 
 The runner doesn't see the state when the source has got a validator or an index since, when the source exists again and the collection to drop has no validator, as with a contract read from a Prisma 6 schema, when a pending operation makes the source before the rename, or when a later migration makes the dropped name anew.
+
+### The operations that have finished
+
+A check describes the database right after its own operation, and a later operation of the same migration may change that on purpose. After "copy `a` into `b`, drop `a`, rename `b` to `a`", the database looks as it did before the first run. So the runner writes down which operations of a migration have finished, for as long as the migration has not. The record is the optional field `progress` of the space's document in `prisma_signatures`:
+
+```
+{ _id: "app", storageHash: "v1", profileHash: "p1", invariants: [], updatedAt: T,
+  progress: {
+    run: "3f0c…",
+    signedAt: T,
+    migration: { name: "20261225T1100_rebuild", from: "v1", to: "v2" },
+    operations: [{ id: "data_transform.copy", commands: [...], unchecked: true }, ...],
+    collections: [{ name: "items", uuid: "9b1e…" }, ...] } }
+```
+
+- **When it is written.** After each operation, once an operation of the run has changed the database. An operation found done counts as finished. If the process dies between an operation and this write, that operation is missing from the record, and its checks decide, as for one that was interrupted.
+- **What it holds.** The commands of the finished operations as `ops.json` has them, so that a later run can tell whether the migration still has them, and the uuid of each collection they left. MongoDB keeps a collection's uuid through renames, writes, index changes and `collMod`, also behind `mongos`, and gives a new one after a drop, `$out` or `mongorestore --drop`. So the uuid shows that somebody replaced a collection. It says nothing about its documents.
+- **Which run owns it.** A write goes through only while the signature holds the storage hash the run left and the record names no other run. A run that finds a record takes it over, so a run that still works on the same migration stops with `MIGRATION.CONCURRENT_CHANGE` at its next write, and can't move the signature.
+- **When it goes away.** The write that moves the signature removes it, so a finished migration never has a record left. `db update` and `db init` change the database in another way than the migration, so they remove it before their first change. A release that doesn't know the field leaves it when it writes the signature. So the record names the `updatedAt` it belongs to, and one whose `signedAt` isn't the document's `updatedAt` is not read. A write of the record doesn't change `updatedAt`.
+- **What a run does with it.** So far nothing: a run repeats a migration that stopped by its checks, as before. The record stays as it is until the run has passed the last operation it holds. If a repeated drop destroys what a later rename had made, the recorded uuid no longer fits, and that shows. A record that no longer fits the migration or the database is left with its content for the same reason.
+
+**A database without a signature** has no document to write into. Then the runner inserts one at the empty contract, where the first migration starts, with the record in it. That document is a place for the record and not a signature: the database has reached no contract. The MongoDB family reports no signature for it, and `db sign` replaces it and reports the signature as created. `8.0.1` reads it as a signature at contract `empty`. It finishes the migration from there, and only its messages differ. For a database whose every operation was found done, nothing is written, so one that is ahead is adopted with `db sign` as before.
+
+The record doesn't have a collection of its own, for two reasons. `8.0.1` knows Prisma's collections by name, so its `db update` would plan to drop a new one, and its `db verify --strict` would fail. And another collection couldn't be changed in the write that moves the signature.
 
 ### The database's policies
 

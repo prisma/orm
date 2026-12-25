@@ -37,6 +37,12 @@ import createCollectionsMetadata from '../../../migrations/20261214T1200_create_
 import createCollectionsOps from '../../../migrations/20261214T1200_create_prisma_collections/ops.json' with {
   type: 'json',
 };
+import addSignatureProgressMetadata from '../../../migrations/20261225T1900_add_signature_progress/migration.json' with {
+  type: 'json',
+};
+import addSignatureProgressOps from '../../../migrations/20261225T1900_add_signature_progress/ops.json' with {
+  type: 'json',
+};
 import headRef from '../../../migrations/refs/head.json' with { type: 'json' };
 import contractJson from '../../contract.json' with { type: 'json' };
 import { mongoTargetDescriptorMeta } from '../descriptor-meta';
@@ -71,6 +77,11 @@ const prismaCollectionsSpace = contractSpaceFromJson<MongoContract>({
       dirName: '20261214T1200_create_prisma_collections',
       metadata: createCollectionsMetadata,
       ops: createCollectionsOps,
+    },
+    {
+      dirName: '20261225T1900_add_signature_progress',
+      metadata: addSignatureProgressMetadata,
+      ops: addSignatureProgressOps,
     },
   ],
   headRef,

@@ -1,5 +1,6 @@
 import type { ContractSignatureRecord } from '@internal/contract/types';
 import { parseSignatureRowSafely } from '@internal/errors/execution';
+import type { OperationProgress } from '@internal/family-mongo/control-adapter';
 import { PRISMA_COLLECTION_NAMES } from '@internal/target-mongo/prisma-collections';
 import { type } from 'arktype';
 import { mongoAdapterError } from './errors';
@@ -40,4 +41,34 @@ export function parseMongoSignatureDocSafely(doc: unknown, space: string): Contr
     space,
     signatureLocation: MONGO_SIGNATURE_COLLECTION,
   });
+}
+
+/** The optional field of a signature document that holds what has finished of an unfinished migration. */
+const MongoProgressSchema = type({
+  run: 'string',
+  signedAt: 'Date',
+  migration: { name: 'string', from: 'string', to: 'string' },
+  operations: type({ id: 'string', commands: 'unknown[]', unchecked: 'boolean' }).array(),
+  collections: type({ name: 'string', uuid: 'string' }).array(),
+});
+
+/** The record of finished operations of a signature document, or `undefined` when it has none, or one from before the signature was last written: a release that does not know the field leaves it when it writes the signature. */
+export function parseMongoProgress(doc: unknown): OperationProgress | undefined {
+  if (typeof doc !== 'object' || doc === null) return undefined;
+  const stored: unknown = Reflect.get(doc, 'progress');
+  if (stored === undefined || stored === null) return undefined;
+  const result = MongoProgressSchema(stored);
+  if (result instanceof type.errors) {
+    throw mongoAdapterError(
+      'CONTRACT.SIGNATURE_ROW_CORRUPT',
+      `Invalid record of finished operations on ${MONGO_SIGNATURE_COLLECTION}: ${result.summary}`,
+      { meta: { collection: MONGO_SIGNATURE_COLLECTION, detail: result.summary } },
+    );
+  }
+  const updatedAt: unknown = Reflect.get(doc, 'updatedAt');
+  if (!(updatedAt instanceof Date) || updatedAt.getTime() !== result.signedAt.getTime()) {
+    return undefined;
+  }
+  const { run, migration, operations, collections } = result;
+  return { run, migration, operations, collections };
 }

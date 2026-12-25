@@ -19,7 +19,7 @@ import type {
 } from '@internal/target-mongo/codec-types';
 
 export type StorageHash =
-  StorageHashBase<'5072b85e64c52ed8bc420e7542b70281891c06cc381d50b60ca6a86a8f2675d6'>;
+  StorageHashBase<'7f9f33972acb4ddd3f8fbdcf30dfc4d4216ab670fe2d1f0afb49e2ff54417705'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
@@ -66,6 +66,7 @@ export namespace Models {
   export type unbound_Signature = {
     invariants: FieldOutputTypes['unbound']['Signature']['invariants'];
     profileHash: FieldOutputTypes['unbound']['Signature']['profileHash'];
+    progress: FieldOutputTypes['unbound']['Signature']['progress'];
     space: FieldOutputTypes['unbound']['Signature']['space'];
     storageHash: FieldOutputTypes['unbound']['Signature']['storageHash'];
     updatedAt: FieldOutputTypes['unbound']['Signature']['updatedAt'];
@@ -153,6 +154,7 @@ type ContractBase = Omit<
                       readonly items: { readonly bsonType: 'string' };
                     };
                     readonly profileHash: { readonly bsonType: 'string' };
+                    readonly progress: {};
                     readonly storageHash: { readonly bsonType: 'string' };
                     readonly updatedAt: { readonly bsonType: 'date' };
                   };
@@ -278,6 +280,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/string@1' };
               };
+              readonly progress: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/bson@1' };
+              };
               readonly space: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/string@1' };
@@ -297,6 +303,7 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly invariants: { readonly field: 'invariants' };
                 readonly profileHash: { readonly field: 'profileHash' };
+                readonly progress: { readonly field: 'progress' };
                 readonly space: { readonly field: '_id' };
                 readonly storageHash: { readonly field: 'storageHash' };
                 readonly updatedAt: { readonly field: 'updatedAt' };

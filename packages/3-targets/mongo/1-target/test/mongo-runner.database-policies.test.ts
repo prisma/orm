@@ -129,6 +129,15 @@ class PrismaCollectionsStore {
       this.config = policies;
       return true;
     },
+    readProgress: async () => undefined,
+    writeProgress: async (_space, existing, { migration }, profileHash) => {
+      if (existing === null) {
+        this.signature = { ...signatureAt(migration.from), profileHash, invariants: [] };
+      }
+      return true;
+    },
+    takeOverProgress: async () => true,
+    removeProgress: async () => {},
     writeLedgerEntries: async (space, startedFrom, entries) => {
       for (const entry of entries) {
         const key = [space, startedFrom, entry.from, entry.to, entry.migrationHash].join('\0');
@@ -642,7 +651,7 @@ describe('MongoMigrationRunner database policies', () => {
         ...dependencies,
         prismaCollectionOps: {
           ...store.ops,
-          initSignature: async () => {
+          writeProgress: async () => {
             store.signature = signatureAt('other');
             return false;
           },
