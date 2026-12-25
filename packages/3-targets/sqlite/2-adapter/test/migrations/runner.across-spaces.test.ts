@@ -359,7 +359,7 @@ describe('SqliteMigrationRunner.execute', {
 
     expect(result.ok ? undefined : result.failure).toMatchObject({
       code: 'MIGRATION.EXECUTION_FAILED',
-      summary: 'The run leaves a view that can\'t be read. "helped": no such table: main.helper.',
+      message: 'The run leaves a view that can\'t be read. "helped": no such table: main.helper.',
       meta: { failingSpace: 'app' },
     });
     expect(driver.db.prepare('SELECT id FROM helped').all()).toEqual([{ id: 1 }]);
