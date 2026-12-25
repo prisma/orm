@@ -40,7 +40,7 @@ export function pendingChangesAdvice(
 ): string {
   return `Prisma never creates or changes a view, and this run would also change other things, which a view may read. ${tablesAndViewsAdvice(
     migrationHasSteps
-      ? `run \`prisma migration plan\`, which writes a step for each view into migration.ts; ${FILL_AND_APPLY}`
+      ? `run \`prisma migration plan\`, unless a migration on disk already leads to this contract. That migration has a step for each view in its migration.ts: ${FILL_AND_APPLY}`
       : undefined,
     withoutViewsFirst(views, true),
   )}`;
@@ -67,7 +67,7 @@ export function declaredViewsBlockAdvice(input: {
     input.migration === undefined
       ? tablesAndViewsAdvice(
           input.offerMigration
-            ? `run \`prisma migration plan\`; in its migration.ts, add a \`rawSql\` step before the change, which drops ${them} with ${dropViewsText(views)}, and one after the change that creates ${them} again; run the file with \`node\`, and apply the migration with \`prisma db migrate\`.`
+            ? `run \`prisma migration plan\`, unless a migration on disk already makes this change. In that migration's migration.ts, add a \`rawSql\` step before the change, which drops ${them} with ${dropViewsText(views)}, and one after the change that creates ${them} again; run the file with \`node\`, and apply the migration with \`prisma db migrate\`.`
             : undefined,
           withoutViewsFirst(views, false),
         )
@@ -89,6 +89,8 @@ export type ViewStepReason =
 
 const RUN_THE_FILE = 'Then run this file with `node`.';
 const ORDER = 'Steps can be moved: a view has to come after the views it reads.';
+const DROPS_MORE =
+  'Dropping a view also drops its grants, and the indexes of a materialized view. Add the SQL that creates them again.';
 const DELETE_WHEN_CREATED_ELSEWHERE =
   'Delete this step only if something else creates the view before this migration runs, in a new and empty database too.';
 
@@ -98,7 +100,7 @@ export function viewStepComment(sqlName: string, reason: ViewStepReason): string
     ...create('CREATE OR REPLACE VIEW'),
     'or, for a materialized view:',
     ...create('CREATE MATERIALIZED VIEW IF NOT EXISTS'),
-    `If a database has the view with other columns or types, begin the string with DROP VIEW IF EXISTS ${sqlName}; or, for a materialized view, DROP MATERIALIZED VIEW IF EXISTS ${sqlName}; so that it is created anew.`,
+    `If a database has the view with other columns or types, begin the string with DROP VIEW IF EXISTS ${sqlName}; or, for a materialized view, DROP MATERIALIZED VIEW IF EXISTS ${sqlName}; so that it is created anew. ${DROPS_MORE}`,
   ];
   switch (reason.kind) {
     case 'new':
@@ -143,7 +145,7 @@ export function viewStepComment(sqlName: string, reason: ViewStepReason): string
         'or, for a materialized view:',
         `  DROP MATERIALIZED VIEW ${sqlName};`,
         ...create('CREATE MATERIALIZED VIEW'),
-        'Dropping a view also drops its grants, and the indexes of a materialized view. Add the SQL that creates them again.',
+        DROPS_MORE,
         'If other views read this one, drop them with it, as in DROP VIEW a, b, and create them again after it.',
         'If this migration drops or changes a table, a column or an enum type that the view uses, PostgreSQL refuses while the view exists. Then drop the view in a `rawSql` step of its own before that change, and only create it here.',
         RUN_THE_FILE,

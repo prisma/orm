@@ -60,7 +60,7 @@ export default class M extends Migration<never, End> {
       // or, for a materialized view:
       //   CREATE MATERIALIZED VIEW IF NOT EXISTS "public"."totals" AS
       //   SELECT ...;
-      // If a database has the view with other columns or types, begin the string with DROP VIEW IF EXISTS "public"."totals"; or, for a materialized view, DROP MATERIALIZED VIEW IF EXISTS "public"."totals"; so that it is created anew.
+      // If a database has the view with other columns or types, begin the string with DROP VIEW IF EXISTS "public"."totals"; or, for a materialized view, DROP MATERIALIZED VIEW IF EXISTS "public"."totals"; so that it is created anew. Dropping a view also drops its grants, and the indexes of a materialized view. Add the SQL that creates them again.
       // Delete this step only if something else creates the view before this migration runs, in a new and empty database too.
       // Steps can be moved: a view has to come after the views it reads.
       // Then run this file with \`node\`.
