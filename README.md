@@ -1,6 +1,6 @@
 # MongoDB GA: what needs you
 
-**16 pull requests to approve, and 2 other things.** Updated 2026-12-25 09:49 UTC.
+**16 pull requests to approve, and 2 other things.** Updated 2026-12-25 10:25 UTC.
 
 ## Pull requests to approve
 
@@ -23,7 +23,7 @@ Best from the top: those hold up the most other work. You can approve one before
 | 13 | [#31637](https://github.com/prisma/orm/pull/31637) | Indexes work on collections with a default collation | In a rare case `db update` can cost somebody a unique index | ✅ Ready |  |
 | 14 | [#31652](https://github.com/prisma/orm/pull/31652) | `db update` accepts a renamed model in a shared collection | It offers less help when a model there loses a field | ✅ Ready | Merges after [#31626](https://github.com/prisma/orm/pull/31626) |
 | 15 | [#31657](https://github.com/prisma/orm/pull/31657) | Data changes in migrations can use the typed query builder | `dataTransform` returns a promise from now on, final at GA. One aggregation workaround in ordinary queries gives another result, without an error | ✅ Ready | Merges after [#31624](https://github.com/prisma/orm/pull/31624) |
-| 16 | [#31650](https://github.com/prisma/orm/pull/31650) | An index filter can hold dates and ids | The stored form is final at GA. After the upgrade a unique index can be missing until repeated values are repaired | 🔄 Checks running. You can approve | Merges after [#31624](https://github.com/prisma/orm/pull/31624) |
+| 16 | [#31650](https://github.com/prisma/orm/pull/31650) | An index filter can hold dates and ids | The stored form is final at GA. After the upgrade a unique index can be missing until repeated values are repaired | ✅ Ready | Merges after [#31624](https://github.com/prisma/orm/pull/31624) |
 
 ## Other things that need you
 
