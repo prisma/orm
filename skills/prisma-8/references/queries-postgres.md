@@ -286,7 +286,7 @@ await db.orm.public.User
   .all();
 ```
 
-**Sorting and pagination.** `.orderBy(...)` accepts a single lambda or an array of lambdas. Each calls `.asc()` / `.desc()` on a field, an extension-operation result, a to-one relation's field, or a to-many relation's `count(...)`. Every `.asc()` / `.desc()` takes `{ nulls: 'first' | 'last' }`. `.limit(n)` limits; `.offset(n)` offsets.
+**Sorting and pagination.** `.orderBy(...)` accepts a single lambda or an array of lambdas. Each calls `.asc()` / `.desc()` on a field, an extension-operation result, a to-one relation's field, or a to-many relation's `count(...)`. A field can be ordered when its codec has the `order` trait: every built-in number, text, enum, date/time, `interval`, `bit`/`varbit`, `uuid`, `inet`, `money`, `oid` and boolean codec carries it; `json`, `jsonb`, `bytea`, `xml`, `tsquery`, `text[]` and `raw` do not. Every `.asc()` / `.desc()` takes `{ nulls: 'first' | 'last' }`. `.limit(n)` limits; `.offset(n)` offsets.
 
 ```typescript
 await db.orm.public.Post

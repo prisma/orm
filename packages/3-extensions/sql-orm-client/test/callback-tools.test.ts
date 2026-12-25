@@ -136,7 +136,7 @@ describe('orderBy with fns and indexes', () => {
 });
 
 describe('the callback tools', () => {
-  it('give a value from fns asc and desc, and a condition neither', () => {
+  it('give a value from fns and a boolean condition asc and desc', () => {
     const { collection } = createCollectionFor('User');
     let tools: { rank: object; matches: object } | undefined;
 
@@ -148,8 +148,8 @@ describe('the callback tools', () => {
 
     expect({
       rankOrders: tools !== undefined && 'asc' in tools.rank && 'desc' in tools.rank,
-      matchesOrders: tools !== undefined && ('asc' in tools.matches || 'desc' in tools.matches),
-    }).toEqual({ rankOrders: true, matchesOrders: false });
+      matchesOrders: tools !== undefined && 'asc' in tools.matches && 'desc' in tools.matches,
+    }).toEqual({ rankOrders: true, matchesOrders: true });
   });
 
   it('make fns.and with a filter operand a nullable condition of the stack boolean codec', () => {

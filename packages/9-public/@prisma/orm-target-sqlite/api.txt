@@ -258,7 +258,7 @@
 (not exported) class SqliteBlobCodec, required method fromWire(wire: Uint8Array | readonly string[], ctx: SqlCodecCallContext): Promise<Uint8Array>
 (not exported) class SqliteBlobCodec, required method toDataTypeValue(input: Uint8Array): DataTypeValue
 (not exported) class SqliteBlobCodec, required method toWire(value: Uint8Array, _ctx: CodecCallContext): Promise<Uint8Array>
-(not exported) class SqliteBooleanCodec extends CodecImpl<typeof SQLITE_BOOLEAN_CODEC_ID, readonly ['equality', 'boolean'], bigint | number | string, boolean>
+(not exported) class SqliteBooleanCodec extends CodecImpl<typeof SQLITE_BOOLEAN_CODEC_ID, readonly ['equality', 'order', 'boolean'], bigint | number | string, boolean>
 (not exported) class SqliteBooleanCodec, required method fromDataTypeValue(value: DataTypeValue<boolean>): boolean
 (not exported) class SqliteBooleanCodec, required method fromWire(wire: bigint | number | string, ctx: SqlCodecCallContext): Promise<boolean>
 (not exported) class SqliteBooleanCodec, required method toDataTypeValue(input: boolean): DataTypeValue
@@ -1005,7 +1005,7 @@
 ./target/codecs: class SqliteBooleanDescriptor, readonly required property dataType: DataTypeId
 ./target/codecs: class SqliteBooleanDescriptor, readonly required property jsonType: "boolean"
 ./target/codecs: class SqliteBooleanDescriptor, readonly required property paramsSchema: undefined
-./target/codecs: class SqliteBooleanDescriptor, readonly required property traits: readonly ["equality", "boolean"]
+./target/codecs: class SqliteBooleanDescriptor, readonly required property traits: readonly ["equality", "order", "boolean"]
 ./target/codecs: class SqliteBooleanDescriptor, required method factory(): (ctx: CodecInstanceContext) => SqliteBooleanCodec
 ./target/codecs: class SqliteBooleanDescriptor, required method renderValueLiteral(value: @prisma/orm-framework.JsonValue): string | undefined
 ./target/codecs: class SqliteDateStringDescriptor, protected required method jsonProjection(expression: ProjectionExpr): ProjectionExpr
@@ -1773,7 +1773,7 @@
 ./target: class SqliteBooleanDescriptor, readonly required property dataType: DataTypeId
 ./target: class SqliteBooleanDescriptor, readonly required property jsonType: "boolean"
 ./target: class SqliteBooleanDescriptor, readonly required property paramsSchema: undefined
-./target: class SqliteBooleanDescriptor, readonly required property traits: readonly ["equality", "boolean"]
+./target: class SqliteBooleanDescriptor, readonly required property traits: readonly ["equality", "order", "boolean"]
 ./target: class SqliteBooleanDescriptor, required method factory(): (ctx: CodecInstanceContext) => SqliteBooleanCodec
 ./target: class SqliteBooleanDescriptor, required method renderValueLiteral(value: @prisma/orm-framework.JsonValue): string | undefined
 ./target: class SqliteCodecDescriptor, abstract protected required method jsonProjection(expression: ProjectionExpr, params: P): ProjectionExpr

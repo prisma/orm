@@ -1,1 +1,38 @@
-[]
+[
+  {
+    "path": "./target",
+    "export": "SqliteBooleanDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "322799457112d0a4",
+    "reason": "New feature: sqlite/boolean@1 gains the order trait so boolean columns can be ordered and compared; its descriptor's traits tuple grows from two elements to three (see #30385)."
+  },
+  {
+    "path": "./target",
+    "export": "SqliteBooleanDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "322799457112d0a4",
+    "reason": "New feature: sqlite/boolean@1 gains the order trait so boolean columns can be ordered and compared; its descriptor's traits tuple grows from two elements to three (see #30385)."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "SqliteBooleanDescriptor",
+    "test": "type",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "322799457112d0a4",
+    "reason": "New feature: sqlite/boolean@1 gains the order trait so boolean columns can be ordered and compared; its descriptor's traits tuple grows from two elements to three (see #30385)."
+  },
+  {
+    "path": "./target/codecs",
+    "export": "SqliteBooleanDescriptor",
+    "test": "value",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "fingerprint": "322799457112d0a4",
+    "reason": "New feature: sqlite/boolean@1 gains the order trait so boolean columns can be ordered and compared; its descriptor's traits tuple grows from two elements to three (see #30385)."
+  }
+]

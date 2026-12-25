@@ -34,11 +34,17 @@ const rows = {
 } as unknown as Subquery<Record<string, ScopeField>>;
 
 const BOOLEAN_FIELD_KEYS = [
+  'asc',
   'buildAst',
+  'desc',
   'eq',
+  'gt',
+  'gte',
   'in',
   'isNotNull',
   'isNull',
+  'lt',
+  'lte',
   'neq',
   'notIn',
   'returnType',
