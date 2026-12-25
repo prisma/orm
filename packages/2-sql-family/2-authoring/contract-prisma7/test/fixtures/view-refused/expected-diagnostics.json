@@ -1,0 +1,38 @@
+[
+  {
+    "code": "PSL.PRISMA7_VIEW_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 19,
+    "message": "View \"WithIndex\" can't have @@id. A view has no primary key. If the fields identify a row, write a unique key instead. Prisma 7 refuses this schema too."
+  },
+  {
+    "code": "PSL.PRISMA7_VIEW_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 20,
+    "message": "View \"WithIndex\" can't have @@index. A view has no indexes. Remove it. Prisma 7 refuses this schema too."
+  },
+  {
+    "code": "PSL.PRISMA7_VIEW_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 21,
+    "message": "View \"WithIndex\" can't have `sort` on a unique key, because no index is behind the key. Remove it. Prisma 7 refuses this schema too."
+  },
+  {
+    "code": "PSL.PRISMA7_VIEW_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 12,
+    "message": "View \"WithId\" can't have @id. A view has no primary key. If the fields identify a row, write a unique key instead. Prisma 7 refuses this schema too."
+  },
+  {
+    "code": "PSL.PRISMA7_VIEW_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 17,
+    "message": "View \"WithIndex\" can't have `map` on a unique key, because no index is behind the key. Remove it. Prisma 7 refuses this schema too."
+  },
+  {
+    "code": "PSL.PRISMA7_VIEW_UNSUPPORTED",
+    "file": "schema.prisma",
+    "line": 24,
+    "message": "View \"OnlyIgnored\" has no field that Prisma can read, and Prisma 7 can't generate a client for such a view. Give it a field that is neither @ignore nor Unsupported(...), or add @@ignore to the view."
+  }
+]

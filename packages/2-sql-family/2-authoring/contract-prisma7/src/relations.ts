@@ -38,6 +38,7 @@ import {
   fieldList,
   type Prisma7DiagnosticCode,
   prisma7Diagnostic,
+  type RelationActions,
   type UnmappedReason,
   unmappedFieldDiagnostics,
   unmappedFieldJoined,
@@ -66,7 +67,10 @@ export interface RelationField {
 /** Everything the relation pass needs to know about one interpreted model. */
 export interface RelationModel {
   readonly modelName: string;
+  /** The name of the table, or of the view the model is read from. */
   readonly tableName: string;
+  /** The model is read from a view. No relation from or to it has a foreign key. */
+  readonly isView: boolean;
   /** The model is `@@ignore`: every field of it is ignored, and its table has no model. */
   readonly ignored: boolean;
   /** The model's `@@map` attribute, or the model when it has none. */
@@ -104,11 +108,16 @@ export type JunctionNaming = Pick<
   'identifierMaxBytes' | 'junctionRelationFieldNames' | 'defaultConstraintNames'
 >;
 
+/** Where the referential actions run: in the database's foreign keys, or, with `relationMode = "prisma"`, in the Prisma 7 client over a database that has none. */
+export type RelationMode = 'foreignKeys' | 'prisma';
+
 export interface RelationLowering {
   readonly junctions: ReadonlyMap<string, ModelNode>;
   /** Junctions with an ignored side: each table is kept, with no model and no relations. */
   readonly ignoredJunctions: ReadonlyMap<string, TableNode>;
   readonly foreignKeys: ReadonlyMap<string, readonly ForeignKeyNode[]>;
+  /** One entry per relation field that holds foreign key fields and refers to a table, `@ignore` and `@@ignore` ones included: with `relationMode = "prisma"` the Prisma 7 client acts on those too. Prisma 8 never deletes or changes a row of a view, so a relation that refers to one needs no entry. */
+  readonly actions: readonly RelationActions[];
   readonly relations: ReadonlyMap<string, readonly RelationNode[]>;
 }
 
@@ -388,12 +397,14 @@ function referentialActionRejections(input: {
 export function lowerRelations(
   models: ReadonlyMap<string, RelationModel>,
   naming: JunctionNaming,
+  relationMode: RelationMode,
   diagnostics: ContractSourceDiagnostic[],
 ): RelationLowering {
   const fkRelationMetadata: FkRelationMetadata[] = [];
   const candidates: ModelBackrelationCandidate[] = [];
   const invalidFkPairings: InvalidFkPairing[] = [];
   const foreignKeys = new Map<string, ForeignKeyNode[]>();
+  const actions: RelationActions[] = [];
   const junctions = new Map<string, ModelNode>();
   const ignoredJunctions = new Map<string, TableNode>();
   const reportedJunctionNames = new Set<string>();
@@ -435,6 +446,7 @@ export function lowerRelations(
         const attribute = relationField.attribute;
         if (attribute === undefined || attribute.fields === undefined) continue;
         const ignoredRelation = model.ignoredRelationFields.includes(relationField);
+        const hasForeignKey = relationMode === 'foreignKeys' && !model.isView && !target.isView;
         const joinedIgnored = ignoredRelation
           ? []
           : [
@@ -447,6 +459,7 @@ export function lowerRelations(
                   fieldNames,
                   reason,
                   relationField: `${model.modelName}.${field.name}`,
+                  hasForeignKey,
                   sourceId: model.sourceId,
                   span: attribute.span,
                 }),
@@ -524,35 +537,45 @@ export function lowerRelations(
         const onDelete =
           attribute.onDelete ?? (nullability.includes(false) ? 'restrict' : 'setNull');
         const onUpdate = attribute.onUpdate ?? 'cascade';
-        const actionRejections = referentialActionRejections({
-          model,
-          relationField: field,
-          label,
-          fieldNames: attribute.fields,
-          actions: { onDelete, onUpdate },
-          span: attribute.span,
-        });
-        if (actionRejections.length > 0) {
-          rejectFkSide(model, relationField, ...actionRejections);
-          continue;
+        if (!target.isView) {
+          actions.push({
+            relationField: `${model.modelName}.${field.name}`,
+            ofView: model.isView,
+            onDelete: { action: onDelete, written: attribute.onDelete !== undefined },
+            onUpdate: { action: onUpdate, written: attribute.onUpdate !== undefined },
+          });
         }
-        const foreignKeyName = statedConstraintName(
-          prisma7ForeignKeyName(
-            model.tableName,
-            localColumns,
-            attribute.map,
-            naming.identifierMaxBytes,
-          ),
-          naming.defaultConstraintNames.foreignKey(model.tableName, localColumns),
-        );
-        addForeignKey(model.modelName, {
-          ...ifDefined('name', foreignKeyName),
-          columns: localColumns,
-          references: referenceTo(target, referencedColumns),
-          onDelete,
-          onUpdate,
-          index: false,
-        });
+        if (hasForeignKey) {
+          const actionRejections = referentialActionRejections({
+            model,
+            relationField: field,
+            label,
+            fieldNames: attribute.fields,
+            actions: { onDelete, onUpdate },
+            span: attribute.span,
+          });
+          if (actionRejections.length > 0) {
+            rejectFkSide(model, relationField, ...actionRejections);
+            continue;
+          }
+          const foreignKeyName = statedConstraintName(
+            prisma7ForeignKeyName(
+              model.tableName,
+              localColumns,
+              attribute.map,
+              naming.identifierMaxBytes,
+            ),
+            naming.defaultConstraintNames.foreignKey(model.tableName, localColumns),
+          );
+          addForeignKey(model.modelName, {
+            ...ifDefined('name', foreignKeyName),
+            columns: localColumns,
+            references: referenceTo(target, referencedColumns),
+            onDelete,
+            onUpdate,
+            index: false,
+          });
+        }
         if (ignoredRelation) continue;
         fkRelationMetadata.push({
           declaringModelName: model.modelName,
@@ -563,7 +586,7 @@ export function lowerRelations(
           targetTableName: target.tableName,
           targetNamespaceId: target.namespaceId,
           relationName: effectiveRelationName(attribute, model.modelName, target.modelName),
-          nullable: anyNullable,
+          nullable: hasForeignKey ? anyNullable : field.optional,
           localColumns,
           referencedColumns,
         });
@@ -725,7 +748,7 @@ export function lowerRelations(
       continue;
     }
     for (const { requester, partner, ignored } of requests) {
-      const junction = synthesizeJunction(requester, partner, naming, diagnostics);
+      const junction = synthesizeJunction(requester, partner, naming, relationMode, diagnostics);
       if (junction === undefined) continue;
       if (ignored) {
         ignoredJunctions.set(junction.key, junction.table);
@@ -762,6 +785,9 @@ export function lowerRelations(
     }
     modelUniqueColumnSets.set(model.modelName, sets);
   }
+  const viewModels = new Set(
+    [...models.values()].filter((model) => model.isView).map((model) => model.modelName),
+  );
   for (const key of junctions.keys()) {
     modelIdColumns.set(key, ['A', 'B']);
     modelUniqueColumnSets.set(key, [['A', 'B']]);
@@ -791,6 +817,7 @@ export function lowerRelations(
       fkRelationsByDeclaringModel,
       modelIdColumns,
       modelUniqueColumnSets,
+      viewModels,
       modelRelations,
       diagnostics: pairingDiagnostics,
       sources,
@@ -814,7 +841,7 @@ export function lowerRelations(
       [...nodes].sort((left, right) => left.fieldName.localeCompare(right.fieldName)),
     );
   }
-  return { junctions, ignoredJunctions, foreignKeys, relations };
+  return { junctions, ignoredJunctions, foreignKeys, actions, relations };
 }
 
 /** The junction model over a junction table: a field for each of its columns. */
@@ -871,19 +898,13 @@ function singleIdColumn(
 }
 
 /**
- * Prisma 7's implicit junction: table `_AToB` (or `_Name`), columns `A` and `B`
- * typed like the two ids, primary key `(A, B)`, index `_AToB_B_index`, and two
- * cascading foreign keys, with relation fields named as `contract infer` names
- * them. `A` is the model whose name is smaller in plain
- * string order; for a self-relation, the field whose name is smaller. This is
- * prisma-engines' rule (`psl/parser-database/src/relations.rs`,
- * `ingest_relation`: the side with the greater model name, or field name for a
- * self relation, is skipped so the smaller one owns `field_a`).
+ * Prisma 7's implicit junction: table `_AToB` (or `_Name`), columns `A` and `B` typed like the two ids, primary key `(A, B)`, index `_AToB_B_index`, and two cascading foreign keys unless `relationMode` is `prisma`, with relation fields named as `contract infer` names them. `A` is the model whose name is smaller in plain string order; for a self-relation, the field whose name is smaller. This is prisma-engines' rule (`psl/parser-database/src/relations.rs`, `ingest_relation`: the side with the greater model name, or field name for a self relation, is skipped so the smaller one owns `field_a`).
  */
 function synthesizeJunction(
   requester: JunctionSide,
   partner: JunctionSide,
   naming: JunctionNaming,
+  relationMode: RelationMode,
   diagnostics: ContractSourceDiagnostic[],
 ): SynthesizedJunction | undefined {
   const [sideA, sideB] = orderJunctionSides(requester, partner);
@@ -952,7 +973,9 @@ function synthesizeJunction(
       ],
       id: { columns: ['A', 'B'], ...ifDefined('name', primaryKeyName) },
       indexes: [index],
-      foreignKeys: [foreignKey('A', sideA, idA), foreignKey('B', sideB, idB)],
+      ...(relationMode === 'foreignKeys'
+        ? { foreignKeys: [foreignKey('A', sideA, idA), foreignKey('B', sideB, idB)] }
+        : {}),
     },
     foreignKeys: [metadata('A', sideA, idA), metadata('B', sideB, idB)],
     candidateRelationName: requesterFirst ? `${name}:A` : `${name}:B`,

@@ -1,0 +1,336 @@
+{
+  "formatVersion": 2,
+  "target": "postgres",
+  "targetFamily": "sql",
+  "domain": {
+    "namespaces": {
+      "public": {
+        "models": {
+          "Stock": {
+            "storage": {
+              "table": "Stock",
+              "namespaceId": "public",
+              "fields": {
+                "id": {
+                  "column": "id"
+                },
+                "regionId": {
+                  "column": "regionId"
+                }
+              }
+            },
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/text@1"
+                },
+                "nullable": false
+              },
+              "regionId": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/text@1"
+                },
+                "nullable": false
+              }
+            },
+            "relations": {
+              "metadata": {
+                "to": {
+                  "namespace": "public",
+                  "model": "StockMetadata"
+                },
+                "cardinality": "1:1",
+                "nullable": true,
+                "on": {
+                  "localFields": ["id"],
+                  "targetFields": ["stockId"]
+                }
+              },
+              "places": {
+                "to": {
+                  "namespace": "public",
+                  "model": "StockPlace"
+                },
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": ["id"],
+                  "targetFields": ["stockId"]
+                }
+              },
+              "region": {
+                "to": {
+                  "namespace": "public",
+                  "model": "Region"
+                },
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": ["regionId"],
+                  "targetFields": ["code"]
+                }
+              }
+            }
+          },
+          "StockMetadata": {
+            "storage": {
+              "view": "StockMetadata",
+              "namespaceId": "public",
+              "fields": {
+                "stockId": {
+                  "column": "stockId"
+                },
+                "delivered": {
+                  "column": "delivered"
+                }
+              }
+            },
+            "fields": {
+              "stockId": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/text@1"
+                },
+                "nullable": false
+              },
+              "delivered": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/bool@1"
+                },
+                "nullable": false
+              }
+            },
+            "relations": {
+              "stock": {
+                "to": {
+                  "namespace": "public",
+                  "model": "Stock"
+                },
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": ["stockId"],
+                  "targetFields": ["id"]
+                }
+              }
+            }
+          },
+          "StockPlace": {
+            "storage": {
+              "view": "StockPlace",
+              "namespaceId": "public",
+              "fields": {
+                "stockId": {
+                  "column": "stockId"
+                },
+                "place": {
+                  "column": "place"
+                },
+                "quantity": {
+                  "column": "quantity"
+                }
+              }
+            },
+            "fields": {
+              "stockId": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/text@1"
+                },
+                "nullable": false
+              },
+              "place": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/text@1"
+                },
+                "nullable": false
+              },
+              "quantity": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/int8@1"
+                },
+                "nullable": false
+              }
+            },
+            "relations": {
+              "stock": {
+                "to": {
+                  "namespace": "public",
+                  "model": "Stock"
+                },
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": ["stockId"],
+                  "targetFields": ["id"]
+                }
+              }
+            }
+          },
+          "Region": {
+            "storage": {
+              "view": "Region",
+              "namespaceId": "public",
+              "fields": {
+                "code": {
+                  "column": "code"
+                }
+              }
+            },
+            "fields": {
+              "code": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/text@1"
+                },
+                "nullable": false
+              }
+            },
+            "relations": {
+              "stocks": {
+                "to": {
+                  "namespace": "public",
+                  "model": "Stock"
+                },
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": ["code"],
+                  "targetFields": ["regionId"]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "roots": {
+    "Stock": {
+      "namespace": "public",
+      "model": "Stock"
+    },
+    "StockMetadata": {
+      "namespace": "public",
+      "model": "StockMetadata"
+    },
+    "StockPlace": {
+      "namespace": "public",
+      "model": "StockPlace"
+    },
+    "Region": {
+      "namespace": "public",
+      "model": "Region"
+    }
+  },
+  "extensions": {},
+  "requiredCapabilities": ["conn.interactiveTransactions", "db.returning"],
+  "profileHash": "12c248ca5c3528412859837597a57a47e3af2150f3ec993b2ba5d88803347f79",
+  "meta": {},
+  "storage": {
+    "storageHash": "25560474ef8fbcbd90cbad7cda26fa18159ec704597899eee28413c81ccc98b2",
+    "namespaces": {
+      "public": {
+        "id": "public",
+        "kind": "postgres-schema",
+        "entries": {
+          "table": {
+            "Stock": {
+              "columns": {
+                "id": {
+                  "dataType": "pg/text",
+                  "codecId": "pg/text@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "regionId": {
+                  "dataType": "pg/text",
+                  "codecId": "pg/text@1",
+                  "nullable": false,
+                  "many": false
+                }
+              },
+              "uniques": [],
+              "indexes": [],
+              "foreignKeys": [],
+              "primaryKey": {
+                "columns": ["id"]
+              }
+            }
+          },
+          "view": {
+            "StockMetadata": {
+              "columns": {
+                "stockId": {
+                  "dataType": "pg/text",
+                  "codecId": "pg/text@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "delivered": {
+                  "dataType": "pg/bool",
+                  "codecId": "pg/bool@1",
+                  "nullable": false,
+                  "many": false
+                }
+              },
+              "control": "external",
+              "uniqueKeys": [
+                {
+                  "columns": ["stockId"]
+                }
+              ]
+            },
+            "StockPlace": {
+              "columns": {
+                "stockId": {
+                  "dataType": "pg/text",
+                  "codecId": "pg/text@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "place": {
+                  "dataType": "pg/text",
+                  "codecId": "pg/text@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "quantity": {
+                  "dataType": "pg/int8",
+                  "codecId": "pg/int8@1",
+                  "nullable": false,
+                  "many": false
+                }
+              },
+              "control": "external",
+              "uniqueKeys": [
+                {
+                  "columns": ["stockId", "place"]
+                }
+              ]
+            },
+            "Region": {
+              "columns": {
+                "code": {
+                  "dataType": "pg/text",
+                  "codecId": "pg/text@1",
+                  "nullable": false,
+                  "many": false
+                }
+              },
+              "control": "external",
+              "uniqueKeys": [
+                {
+                  "columns": ["code"]
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -26,17 +26,32 @@ export function failureText(run: EngineRunResult): string {
   return textOf(run);
 }
 
-/** A config whose contract is a Prisma schema. */
-const schemaConfig = (connectionString: string) => `
-import { defineConfig as ormConfig, postgres18, postgresDriver } from '@internal/postgres/config';
+type SchemaLanguage = 'schema' | 'printed' | 'prisma7';
+
+/** The Prisma schema that a project's contract is read from, and the source that reads it: a Prisma 8 schema, one that `contract print` wrote, which lists the capabilities itself, or a Prisma 7 schema. */
+const schemaSources: Readonly<
+  Record<SchemaLanguage, { readonly file: string; readonly contract: string }>
+> = {
+  schema: {
+    file: 'contract.prisma',
+    contract:
+      "{ path: './contract.prisma', requiredCapabilities: [...postgres18, ...postgresDriver] }",
+  },
+  printed: { file: 'contract.prisma', contract: "'./contract.prisma'" },
+  prisma7: {
+    file: 'schema.prisma',
+    contract:
+      "prisma7Schema('./schema.prisma', { requiredCapabilities: [...postgres18, ...postgresDriver] })",
+  },
+};
+
+const schemaConfig = (connectionString: string, language: SchemaLanguage) => `
+import { defineConfig as ormConfig, postgres18, postgresDriver, prisma7Schema } from '@internal/postgres/config';
 import { definePrismaConfig } from '@prisma/cli-engine';
 
 export default definePrismaConfig({
   orm: ormConfig({
-    contract: {
-      path: './contract.prisma',
-      requiredCapabilities: [...postgres18, ...postgresDriver],
-    },
+    contract: ${schemaSources[language].contract},
     output: 'src/prisma',
     db: { connection: ${JSON.stringify(connectionString)} },
   }),
@@ -46,7 +61,7 @@ export default definePrismaConfig({
 export function viewProject(
   createTempDir: () => string,
   connectionString: string,
-  language: 'typescript' | 'schema' = 'typescript',
+  startLanguage: 'typescript' | SchemaLanguage = 'typescript',
 ) {
   const project = setupTestDirectoryFromFixtures(
     createTempDir,
@@ -59,9 +74,13 @@ export function viewProject(
     },
   );
 
-  if (language === 'schema') writeFileSync(project.configPath, schemaConfig(connectionString));
-  const contractPath =
-    language === 'schema' ? join(project.testDir, 'contract.prisma') : project.contractPath;
+  let { contractPath } = project;
+  /** Reads the contract from a Prisma schema in this language from now on. */
+  const useSchema = (language: SchemaLanguage): void => {
+    writeFileSync(project.configPath, schemaConfig(connectionString, language));
+    contractPath = join(project.testDir, schemaSources[language].file);
+  };
+  if (startLanguage !== 'typescript') useSchema(startLanguage);
 
   const run = (...argv: readonly string[]) => runOnEngine(project, argv);
   const succeed = async (...argv: readonly string[]): Promise<EngineRunResult> => {
@@ -85,6 +104,7 @@ export function viewProject(
     testDir: project.testDir,
     run,
     succeed,
+    useSchema,
     /** Changes the contract source and emits it. */
     emit: (spec: ContractSpec): Promise<void> =>
       emitSource(

@@ -1,0 +1,46 @@
+datasource db {
+  provider     = "postgresql"
+  relationMode = "prisma"
+}
+
+model User {
+  id    Int    @id
+  posts Post[]
+  notes Note[]
+  logs  Log[]  @ignore
+}
+
+model Post {
+  id       Int   @id
+  authorId Int
+  author   User? @relation(fields: [authorId], references: [id])
+}
+
+model Note {
+  id       Int   @id
+  authorId Int
+  author   User? @relation(fields: [authorId], references: [id]) @ignore
+}
+
+model Log {
+  id       Int   @id
+  authorId Int
+  author   User? @relation(fields: [authorId], references: [id])
+
+  @@ignore
+}
+
+model Place {
+  country String
+  city    String
+  visits  Visit[]
+
+  @@id([country, city])
+}
+
+model Visit {
+  id      Int    @id
+  country String
+  city    String
+  place   Place? @relation(fields: [country, city], references: [country, city])
+}

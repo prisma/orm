@@ -23,6 +23,8 @@ const fixtureRoots = [
   'test/enum-members',
   'test/sql-builder/fixtures',
   'test/planner-golden/fixtures',
+  'test/fixtures/prisma7-source/relation-mode',
+  'test/fixtures/prisma7-source/views',
   'test/contract-parity/fixtures',
   'test/mongo/bson-scalars',
   'test/mongo/list-filters',

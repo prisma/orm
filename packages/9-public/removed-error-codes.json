@@ -1,1 +1,8 @@
-[]
+[
+  {
+    "code": "PSL.PRISMA7_RELATION_MODE_UNSUPPORTED",
+    "lastRelease": "8.0.1",
+    "replacedBy": null,
+    "reason": "8.0.1 refused every Prisma 7 schema with relationMode = \"prisma\", and gave this code for it. Such a schema is now read, so nothing is left to refuse. A schema that is still refused has another mistake, with a code of its own that 8.0.1 reported beside this one or once this one was fixed."
+  }
+]

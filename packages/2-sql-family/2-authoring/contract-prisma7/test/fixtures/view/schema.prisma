@@ -1,3 +1,9 @@
+generator client {
+  provider        = "prisma-client"
+  output          = "../generated/prisma"
+  previewFeatures = ["views"]
+}
+
 datasource db {
   provider = "postgresql"
 }
@@ -8,5 +14,5 @@ view ActiveUsers {
 }
 
 model User {
-  id Int
+  id Int @id
 }

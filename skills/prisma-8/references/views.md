@@ -13,7 +13,8 @@ A model can be read from a database view, plain or materialized. The contract ho
 ## What works where
 
 - **PostgreSQL only.** SQLite, MySQL and MariaDB refuse a contract with a view.
-- **In a Prisma schema with `@@view`, in a TypeScript contract with `.sql({ view: '…' })`.** Both store the same contract. Use the language the project has. There is no `view` block, as in Prisma 7: write `model`, add `@@view`, remove `@default` and `@updatedAt`, and keep `@unique` and `@@map`. Prisma 7 couldn't state the indexes of a materialized view, so look them up in the database and put them into the migration's SQL.
+- **In a Prisma schema with `@@view`, in a TypeScript contract with `.sql({ view: '…' })`.** Both store the same contract. Use the language the project has.
+- **A `view` block belongs to Prisma 7.** If `contract` in `prisma.config.ts` is `prisma7Schema(...)`, leave the block as it is and follow *Use the views of a Prisma 7 schema* below. In a Prisma 8 schema there is no such block: write `model`, add `@@view`, remove `@default` and `@updatedAt`, and keep `@unique` and `@@map`. Prisma 7 couldn't state the indexes of a materialized view, so look them up in the database and put them into the migration's SQL.
 - **An extension may have a `@@view` of its own.** Then `@@view` means the extension's, and only a TypeScript contract can declare a database view. `contract print` refuses to write that one as a Prisma schema. Don't move the project to TypeScript without asking; raw SQL can read the view meanwhile (`references/queries-postgres.md`).
 - `contract infer` and `db schema` don't show views. Read the columns from the database, for example with `\d+ customer_totals`, or `select attname, format_type(atttypid, atttypmod) from pg_attribute where attrelid = 'customer_totals'::regclass and attnum > 0`.
 
@@ -78,6 +79,18 @@ return {
   },
 };
 ```
+
+## Workflow — Use the views of a Prisma 7 schema
+
+For a project whose `contract` is `prisma7Schema(...)`. Prisma 7 owns the migrations, so the view's SQL stays in a Prisma 7 migration, and none of the migration steps below apply until the project leaves Prisma 7.
+
+1. `pnpm prisma contract emit`, then `pnpm prisma db sign`, now and after each Prisma 7 migration.
+2. When `db sign` says that a column has another type, it names the field type for the Prisma 7 schema: `BigInt` for `count(*)`, `DateTime @db.Date`, `String @db.VarChar(255)`. Editing the field also changes what the Prisma 7 client returns. If its code must not change, cast in the view's SQL instead (`count(*)::int`), in a Prisma 7 migration. Ask the user which one when Prisma 7 code reads the field.
+3. Read the view as below. A bare `Decimal` or `DateTime` in a view matches any precision. Fields with `@ignore` or `Unsupported(...)` and views with `@@ignore` aren't in the contract.
+
+If the view stands in the schema as a `model`, which was the only way to get past 8.0, change it to `view` and `@id` to `@unique`.
+
+To leave Prisma 7: `pnpm prisma contract print --output prisma/contract.prisma` writes the views with `@@view`. Then follow *Create the view* for the step in the first migration, so that an empty database can be built.
 
 ## Workflow — Create the view
 
@@ -165,6 +178,7 @@ Reading is as on a table, includes and filters through relations too. Methods th
 
 ## Checklist
 
+- [ ] With `prisma7Schema(...)`, the `view` blocks are still there and the SQL is in Prisma 7's migrations; the points about migrations don't apply.
 - [ ] Each field's type is the type the view returns, and `db verify` passes.
 - [ ] Every unique key and every required field follows from the view's SQL.
 - [ ] The migrations hold the view's SQL, so that an empty database can be built from them.

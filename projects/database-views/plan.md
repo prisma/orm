@@ -16,7 +16,7 @@ Spec: [spec.md](spec.md). Coordinator: isabella-33.
 | 3b | PostgreSQL plans around a view | 3a | Merged, #31667 |
 | 3c | TypeScript declares a view | 2b, 3b | Merged, #31669 |
 | 4 | `@@view` in a Prisma 8 schema, and `contract print` | 3c | Merged, #31674 |
-| 5 | The Prisma 7 reader reads `view` blocks | 4, TML-4404 | Not started |
+| 5 | The Prisma 7 reader reads `view` blocks | 4, TML-4404 | Merged, #31679 |
 | 6a | SQLite | 3c | Merged, #31671 |
 | 6b | Includes match by the relation's columns | 6a | In progress |
 | 6c | MySQL and MariaDB | 6b | Not started |

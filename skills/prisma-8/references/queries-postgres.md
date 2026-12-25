@@ -387,6 +387,8 @@ A reducer's result type is the one the target declares for that aggregate — th
 
 Nested includes (e.g. `User → posts → comments`) need no setup. On Postgres, SQLite and MySQL the ORM loads a read and all its includes in one statement. On a database whose adapter does not report the `jsonAgg`, `outerReferencesInDerivedTables` and `jsonAggWithoutTruncation` capabilities (MariaDB), it runs one statement per relation instead; `limit`, `offset`, `distinct` and reducers still run in SQL per parent there, but a `.prepared` read with includes is refused with `ORM.CAPABILITY_MISSING`.
 
+**`operator does not exist: uuid = text`** (or `text = uuid`) from an `include` or a filter over a relation: the relation's two columns have types PostgreSQL cannot compare. A Prisma 7 schema with `relationMode = "prisma"` allows that, and Prisma 7's own `include` works there. Read the related rows with a second query, such as `db.orm.public.User.where({ id: post.authorId }).first()`.
+
 ## Workflow — ORM writes
 
 ```typescript
@@ -464,6 +466,52 @@ await db.orm.public.Post.where({ published: false }).updateAll((p, { fns }) => (
 ```
 
 A value is a plain value, another field of the same codec, an `fns` result of the field's codec, or `fns.raw` with `.returns(codecId)`; there are no arithmetic functions, so an increment uses `fns.raw`. The values returned to `updateFirst` may sit beside relation callbacks, as in its object form. Inside a relation callback, the nested `updateFirst` and `updateAll` take the callback too, with the related model's fields; `upsert` takes the object form only. The object form of `updateFirst`, `updateAll` and `updateAndCount`, and of the nested `updateFirst` and `updateAll`, takes the same values as the callback, expressions too; `upsert` takes plain values only. A value must match the field's codec and nullability and, for a copy of another field, its input type, or the call is a type error. A field comparison such as `p.views.gt(100)` is a value for a Boolean field. The full rules and limits are in the ORM client's README, section [Updating with expressions](https://github.com/prisma/orm/blob/main/packages/3-extensions/sql-orm-client/README.md#updating-with-expressions).
+
+### Deletes and key changes without foreign keys
+
+This applies when `contract` in `prisma.config.ts` is `prisma7Schema(...)` and that schema's `datasource` has `relationMode = "prisma"` (or `referentialIntegrity = "prisma"`). The database has no foreign keys, and Prisma 8 does not carry out `onDelete` or `onUpdate` as the Prisma 7 client does: a delete succeeds and leaves the related rows. Carry the actions out yourself, in one `db.transaction(...)`.
+
+1. In the Prisma 7 schema, find every relation field with `fields:` whose type is the model you change, `@ignore` ones and those of `@@ignore` models included. Do the same for each model whose rows you will delete, and for each whose foreign key you will write or clear if another relation's `references:` names that field. For that other relation, writing or clearing the key is a key change, also during a delete, because the row it points at stays: use its `onUpdate`, not its `onDelete`. With `Cascade`, write the same value into its rows, which may be null. The warning of `contract emit` names these fields and their actions, but not the model they point at. Leave out fields in a `view` with `Cascade` or `SetNull`: a view has no rows of its own to change. For one with `Restrict`, Prisma 7 refused while the view had a row, so check the view for one if the application relies on that.
+2. Take the action the field writes, or the default: `onDelete` is `Restrict` when any field in `fields:` is required and `SetNull` when all are optional; `onUpdate` is `Cascade`.
+3. First check that the row itself exists, and throw if it does not. Then check every `Restrict`, at every level, and throw if it has related rows. Only a throw rolls the transaction back: if you just skip the delete, the changes made before it are committed.
+4. Then change the related rows, those furthest from the row first, and the row itself last:
+
+| Action | Before a delete (`onDelete`) | Before a key change (`onUpdate`) |
+|---|---|---|
+| `Cascade` | Delete the related rows. | Write the new key into their foreign key fields. |
+| `SetNull` | Set their foreign key fields to null. | Set their foreign key fields to null. |
+
+For example, `Profile.user` is `Restrict`, `Post.author`, `Attachment.post` and `Audit.user` are `Cascade`, `Comment.author` is `SetNull`, and `Audit` is `@@ignore`, so it is not in `tx.orm` and is changed through its table in `tx.sql`:
+
+```typescript
+await db.transaction(async (tx) => {
+  const { User, Post, Attachment, Comment, Profile } = tx.orm.public;
+
+  if (!(await User.where({ id }).first())) {
+    throw new Error(`User ${id} does not exist`);
+  }
+  if (await Profile.where({ userId: id }).first()) {
+    throw new Error(`User ${id} has a profile`);
+  }
+
+  const posts = await Post.where({ authorId: id }).select('id').all();
+  const postIds = posts.map((post) => post.id);
+  await Attachment.where((attachment) => attachment.postId.in(postIds)).deleteAndCount();
+  await Post.where({ authorId: id }).deleteAndCount();
+
+  const audits = tx.sql.public.Audit.delete()
+    .where((f, fns) => fns.eq(f.userId, id))
+    .build();
+  await tx.execute(audits);
+
+  await Comment.where({ authorId: id }).updateAndCount({ authorId: null });
+  await User.where({ id }).deleteAndCount();
+});
+```
+
+`.in([])` matches no row, so an empty list needs no check. An id is set like any other field: `User.where({ id }).updateAndCount({ id: newId })`.
+
+That still misses a row another transaction adds at the same time, which a foreign key would refuse. A row whose parent is gone gives `null` from `include`, even where the type has no `null`.
 
 ## Workflow — Polymorphic models
 

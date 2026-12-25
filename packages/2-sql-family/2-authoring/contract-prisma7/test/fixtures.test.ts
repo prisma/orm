@@ -128,6 +128,7 @@ describe('Prisma 7 fixtures', () => {
       'relation-ambiguous',
       'relation-argument-invalid',
       'relation-mode',
+      'relation-mode-optional-over-required',
       'relation-name-in-two-schemas',
       'relation-name-shared',
       'relation-nullability',
@@ -160,6 +161,10 @@ describe('Prisma 7 fixtures', () => {
       'updated-at-with-default',
       'view',
       'view-attributed-fields',
+      'view-fields',
+      'view-refused',
+      'view-relation-mode',
+      'view-relations',
     ]);
   });
 

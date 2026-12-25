@@ -4,6 +4,7 @@ Prisma 8 can read a model from a database view, plain or materialized. You decla
 
 - **Views work on PostgreSQL.** SQLite, MySQL and MariaDB refuse a contract that has one.
 - **You declare a view in a Prisma schema with `@@view`, or in a TypeScript contract with `.sql({ view: '…' })`.** Both say the same and store the same contract. An extension can have [a `@@view` of its own](#an-extension-with-a-view-attribute-of-its-own), which then wins in a Prisma schema.
+- **A Prisma 7 schema declares one with a `view` block,** which Prisma 8 [reads as it is](#use-the-views-of-a-prisma-7-schema) while you run it beside Prisma 7.
 - **Before you declare a view, upgrade every application that reads the contract.** Prisma 8.0 can't read a contract that has a view; it says that a newer release of Prisma wrote the file. Every application needs a release later than 8.0.
 
 ## Declare a view
@@ -471,9 +472,23 @@ In Prisma 8.0 the way to read a view was a model declared as a table, with the p
 3. If the view isn't `observed`, the migration has a step for it. Complete the statement in its comment with the view's SQL. An empty database gets the view. In one that has it, `CREATE OR REPLACE VIEW` gives a plain view this SQL, and `IF NOT EXISTS` leaves a materialized one as it is.
 4. Run the file with `node`, and then `prisma db migrate`.
 
+## Use the views of a Prisma 7 schema
+
+A project that runs Prisma 8 beside Prisma 7 reads its Prisma 7 schema with [`prisma7Schema`](../../packages/3-targets/postgres/9-facade/README.md), `view` blocks included. Leave the blocks as they are. `prisma contract emit` reads a block as a model over a view, and the Prisma 8 client reads it as above.
+
+- **Prisma 7 owns the migrations, so the view's SQL goes into a Prisma 7 migration,** as before. After each one, run `prisma contract emit` and `prisma db sign`. There is no step to fill in.
+- **Each field needs the type that the view returns.** Prisma 7 never checked that, so a view may declare `Int` for a `count(*)`, which is a `bigint`. `prisma db sign` then fails and names the field type for the Prisma 7 schema, here `BigInt`. Change the field, or cast in the view's SQL (`count(*)::int`), which keeps the type that your Prisma 7 code gets.
+- **A parameter that the schema doesn't write isn't compared.** `Decimal` matches the `numeric` of a `sum()`, and `DateTime` a `timestamp` of any precision.
+- **`@default`, `@updatedAt`, `onDelete` and `onUpdate` on a view have no effect in Prisma 8.** Fields with `@ignore` or `Unsupported(...)` and views with `@@ignore` aren't in the contract, and `db verify` doesn't check them.
+- **Prisma 8 never writes to a view,** not through a relation either, which the types of the Prisma 7 client allow. Write to the table.
+
+If you declared a view as a `model` so that Prisma 8.0 could read the schema, change it back to `view`, and its `@id` to `@unique`.
+
+When you stop using Prisma 7, `prisma contract print` writes the views in a Prisma 8 schema. The migration that builds an empty database, which your first `prisma migration plan` writes, then has a [step for the SQL of each view](#create-the-view).
+
 ## Move a view from a Prisma 7 schema
 
-A Prisma 8 schema has no `view` block. Change yours like this:
+This is for a project whose contract is a Prisma 8 schema. That has no `view` block, so change yours like this:
 
 1. Write `model` instead of `view`, and add `@@view`. Keep the names of the fields, `@map` and `@@map`.
 2. Give each field its Prisma 8 type. There is no `@db.…`: write the type itself. A bare `DateTime` was a `timestamp(3)` in Prisma 7 and is a `timestamptz(3)` in Prisma 8. For a `timestamp(3)`, write `DateTime(storage: timestamp)`. `prisma db verify` tells you when a type is wrong.

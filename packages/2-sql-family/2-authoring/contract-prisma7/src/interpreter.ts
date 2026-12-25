@@ -78,6 +78,7 @@ import {
   type ModelNode,
   type TableNode,
   type TableProperties,
+  type ViewModelNode,
 } from '@internal/sql-contract-ts/contract-builder';
 import { composedExtensionPackRefs } from '@internal/sql-contract-ts/family-wiring';
 import { blindCast } from '@internal/utils/casts';
@@ -93,6 +94,8 @@ import {
 import { lowerPrisma7Default } from './defaults';
 import {
   prisma7Diagnostic,
+  type ReferentialActionsNotApplied,
+  referentialActionsNotApplied,
   type UnmappedReason,
   unmappedFieldDiagnostics,
   unmappedFieldInPrimaryKey,
@@ -115,6 +118,15 @@ import {
   type RelationModel,
 } from './relations';
 import type { Prisma7TargetBinding } from './target-binding';
+import {
+  isViewBlock,
+  refusedViewName,
+  ViewsAsModelsDocumentAst,
+  viewAttributeRefusal,
+  viewKeyRefusal,
+  viewModelNode,
+  viewWithoutFields,
+} from './view-blocks';
 
 /** The generator `now()` resolves to for a column, which `@updatedAt` writes on create and on update; `undefined` when no generator function binds `now` to its codec. */
 function nowGeneratorFor(
@@ -158,6 +170,7 @@ export interface InterpretPrisma7DocumentsInput {
   readonly defaultNamespaceId: string;
   /** The capabilities the contract requires, as one list. */
   readonly requiredCapabilities: readonly string[];
+  readonly reportWarning: ((warning: ContractSourceDiagnostic) => void) | undefined;
 }
 
 const SUMMARY = 'Prisma 7 schema interpretation failed';
@@ -187,8 +200,11 @@ interface ModelDeclaration {
   readonly sourceId: string;
   readonly sources: PslSources;
   readonly namespaceId: string;
+  /** The name of the table, or of the view the model is read from. */
   readonly tableName: string;
-  /** The model is `@@ignore`: its table is kept, and the model stays out of the domain. */
+  /** The schema declares it as a `view` block. */
+  readonly isView: boolean;
+  /** The model is `@@ignore`: its table is kept, and the model stays out of the domain. A view is left out altogether. */
   readonly ignored: boolean;
   readonly id: IndexAttribute | undefined;
   readonly uniqueIndexes: readonly IndexAttribute[];
@@ -328,7 +344,7 @@ export function interpretPrisma7Documents(
 
   for (const { document, sources, sourceFile, sourceId } of input.documents) {
     const { symbolTable, diagnostics: tableDiagnostics } = buildSymbolTable({
-      documents: [document],
+      documents: [new ViewsAsModelsDocumentAst(document.syntax)],
       sources,
       defaultNamespaceId,
     });
@@ -378,16 +394,6 @@ export function interpretPrisma7Documents(
             enumBlocks.push({ block, sourceId, sources, sourceFile });
           }
           break;
-        case 'view':
-          diagnostics.push(
-            prisma7Diagnostic(
-              'PSL.PRISMA7_VIEW_UNSUPPORTED',
-              `View "${block.name}" is not supported in a Prisma 7 schema yet. Remove the view or replace it with a model over the underlying table.`,
-              sourceId,
-              keywordPslSpan(block.node.syntax, block.keyword, sources),
-            ),
-          );
-          break;
         default:
           unsupported(block.keyword, keywordPslSpan(block.node.syntax, block.keyword, sources));
       }
@@ -435,7 +441,8 @@ export function interpretPrisma7Documents(
       return argumentContext;
     };
     for (const symbol of Object.values(symbolTable.defaultNamespace.models)) {
-      if (!claimName('model', symbol.name, sourceId, symbol.span)) continue;
+      const kind = isViewBlock(symbol.node) ? 'view' : 'model';
+      if (!claimName(kind, symbol.name, sourceId, symbol.span)) continue;
       models.push(
         readModelDeclaration(
           symbol,
@@ -456,6 +463,7 @@ export function interpretPrisma7Documents(
     binding,
     diagnostics,
   );
+  const prismaMode = prismaRelationMode(datasources);
   reportTableCollisions(models, diagnostics);
 
   const enums = new Map<string, EnumDeclaration>();
@@ -523,6 +531,7 @@ export function interpretPrisma7Documents(
     relationModels.set(modelName, {
       modelName,
       tableName: build.declaration.tableName,
+      isView: build.declaration.isView,
       ignored: build.declaration.ignored,
       tableSpan:
         build.declaration.symbol.attributes.find((attribute) => attribute.name === 'map')?.span ??
@@ -542,13 +551,40 @@ export function interpretPrisma7Documents(
       relationFields: build.relationFields,
     });
   }
-  const lowered = lowerRelations(relationModels, binding, diagnostics);
+  const lowered = lowerRelations(
+    relationModels,
+    binding,
+    prismaMode === undefined ? 'foreignKeys' : 'prisma',
+    diagnostics,
+  );
 
   const modelNodes: ModelNode[] = [];
   const tables: TableNode[] = [];
+  const viewModels: ViewModelNode[] = [];
   for (const [modelName, build] of builds) {
     const model = relationModels.get(modelName);
     if (model === undefined) continue;
+    if (model.isView) {
+      if (model.ignored) continue;
+      if (build.columns.size === 0 && build.rejectedFields.size === 0) {
+        diagnostics.push(
+          viewWithoutFields(modelName, model.sourceId, viewKeywordSpan(build.declaration)),
+        );
+        continue;
+      }
+      for (const key of build.uniqueIndexes) indexColumns(model, key, diagnostics);
+      viewModels.push(
+        viewModelNode({
+          modelName,
+          viewName: model.tableName,
+          namespaceId: model.namespaceId,
+          fields: build.columns,
+          keys: build.uniqueIndexes,
+          relations: lowered.relations.get(modelName),
+        }),
+      );
+      continue;
+    }
     const idAttribute = build.declaration.id;
     if (idAttribute?.fields !== undefined) {
       diagnostics.push(
@@ -572,20 +608,8 @@ export function interpretPrisma7Documents(
       ...build.uniqueIndexes.map((attribute) => ({ attribute, unique: true })),
       ...build.declaration.indexes.map((attribute) => ({ attribute, unique: false })),
     ].flatMap(({ attribute, unique }) => {
-      if (attribute.fields?.some((name) => build.rejectedFields.has(name))) return [];
-      const columns =
-        attribute.fields === undefined ? undefined : keyColumns(model, attribute.fields);
-      if (columns === undefined) {
-        diagnostics.push(
-          prisma7Diagnostic(
-            'PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED',
-            `Model "${modelName}": an index names a field that is not a scalar column of the model.`,
-            model.sourceId,
-            attribute.span,
-          ),
-        );
-        return [];
-      }
+      const columns = indexColumns(model, attribute, diagnostics);
+      if (columns === undefined) return [];
       return [indexNode(model.tableName, columns, attribute, unique, binding.identifierMaxBytes)];
     });
     const foreignKeys = lowered.foreignKeys.get(modelName);
@@ -634,11 +658,27 @@ export function interpretPrisma7Documents(
     return notOk({ summary: SUMMARY, diagnostics });
   }
 
+  if (prismaMode !== undefined && lowered.actions.length > 0) {
+    input.reportWarning?.(
+      referentialActionsNotApplied({ ...prismaMode, actions: lowered.actions }),
+    );
+  }
+
+  let viewRefusal: { readonly viewName: string; readonly error: unknown } | undefined;
+  const createTargetNamespace = (namespace: SqlNamespaceInput): SqlNamespaceBase => {
+    try {
+      return binding.createNamespace(namespace);
+    } catch (error) {
+      const viewName = refusedViewName(error);
+      if (viewName !== undefined) viewRefusal = { viewName, error };
+      throw error;
+    }
+  };
   const createNamespace = (namespace: SqlNamespaceInput): SqlNamespaceBase => {
     const entities = namespaceEntities.get(namespace.id);
-    if (entities === undefined) return binding.createNamespace(namespace);
+    if (entities === undefined) return createTargetNamespace(namespace);
     const valueSet = { ...namespace.entries['valueSet'], ...entities['valueSet'] };
-    return binding.createNamespace({
+    return createTargetNamespace({
       ...namespace,
       entries: {
         ...namespace.entries,
@@ -648,25 +688,46 @@ export function interpretPrisma7Documents(
     });
   };
 
-  return ok(
-    buildSqlContractFromDefinition(
-      {
-        target: binding.target,
-        requiredCapabilities: input.requiredCapabilities,
-        warnings: undefined,
-        createNamespace,
-        ...ifDefined(
-          'extensions',
-          composedExtensionPackRefs(binding.target, input.composedExtensions),
+  try {
+    return ok(
+      buildSqlContractFromDefinition(
+        {
+          target: binding.target,
+          requiredCapabilities: input.requiredCapabilities,
+          warnings: undefined,
+          createNamespace,
+          ...ifDefined(
+            'extensions',
+            composedExtensionPackRefs(binding.target, input.composedExtensions),
+          ),
+          ...(namespaceEntities.size > 0 ? { namespaces: [...namespaceEntities.keys()] } : {}),
+          models: modelNodes,
+          ...(viewModels.length > 0 ? { viewModels } : {}),
+          ...(tables.length > 0 ? { tables } : {}),
+        },
+        input.codecLookup,
+        input.dataTypes.lookup,
+      ),
+    );
+  } catch (error) {
+    const refused = models.find(
+      (model) => model.isView && model.tableName === viewRefusal?.viewName,
+    );
+    if (refused === undefined || error !== viewRefusal?.error || !(error instanceof Error)) {
+      throw error;
+    }
+    return notOk({
+      summary: SUMMARY,
+      diagnostics: [
+        prisma7Diagnostic(
+          'PSL.PRISMA7_VIEW_UNSUPPORTED',
+          error.message,
+          refused.sourceId,
+          viewKeywordSpan(refused),
         ),
-        ...(namespaceEntities.size > 0 ? { namespaces: [...namespaceEntities.keys()] } : {}),
-        models: modelNodes,
-        ...(tables.length > 0 ? { tables } : {}),
-      },
-      input.codecLookup,
-      input.dataTypes.lookup,
-    ),
-  );
+      ],
+    });
+  }
 }
 
 /**
@@ -735,22 +796,23 @@ function checkDatasource(
       ),
     );
   }
-  const relationModeEdits = {
-    relationMode: 'Removing relationMode, or setting it to "foreignKeys"',
-    referentialIntegrity:
-      'Removing referentialIntegrity, or replacing it with relationMode = "foreignKeys"',
+}
+
+/** The datasource property that says `prisma`, and where: `relationMode`, or its older name. */
+function prismaRelationMode(
+  datasources: readonly SourceBlock[],
+): Pick<ReferentialActionsNotApplied, 'property' | 'sourceId' | 'span'> | undefined {
+  const [datasource] = datasources;
+  if (datasource === undefined) return undefined;
+  const property = ['relationMode', 'referentialIntegrity'].find(
+    (name) => scalarValue(datasource, name) === 'prisma',
+  );
+  if (property === undefined) return undefined;
+  return {
+    property,
+    sourceId: datasource.sourceId,
+    span: parameterSpan(datasource, property),
   };
-  for (const [property, edit] of Object.entries(relationModeEdits)) {
-    if (scalarValue(datasource, property) !== 'prisma') continue;
-    diagnostics.push(
-      prisma7Diagnostic(
-        'PSL.PRISMA7_RELATION_MODE_UNSUPPORTED',
-        `${property} = "prisma" is not supported: the contract declares the foreign keys its relations need, and in this mode Prisma 7 creates none. ${edit}, makes Prisma 7's next migration add those foreign keys, and that migration fails if any existing row breaks one.`,
-        datasource.sourceId,
-        parameterSpan(datasource, property),
-      ),
-    );
-  }
 }
 
 function reportTableCollisions(
@@ -765,14 +827,18 @@ function reportTableCollisions(
     group.push(model);
   }
   for (const group of byTable.values()) {
-    if (group.length < 2) continue;
+    const [first] = group;
+    if (first === undefined || group.length < 2) continue;
     const names = group.map((model) => `"${model.symbol.name}"`).join(', ');
+    const message = group.some((model) => model.isView)
+      ? `Models and views ${names} all have the name "${first.namespaceId}"."${first.tableName}" in the database; each needs a name of its own.`
+      : `Models ${names} all map to table "${first.namespaceId}"."${first.tableName}"; each model needs its own table.`;
     for (const model of group) {
       const mapAttribute = model.symbol.attributes.find((attribute) => attribute.name === 'map');
       diagnostics.push(
         prisma7Diagnostic(
           'PSL.PRISMA7_TABLE_COLLISION',
-          `Models ${names} all map to table "${model.namespaceId}"."${model.tableName}"; each model needs its own table.`,
+          message,
           model.sourceId,
           mapAttribute?.span ?? model.symbol.span,
         ),
@@ -794,6 +860,33 @@ function keyColumns(
   return columns;
 }
 
+/** The columns of an index or unique key, or `undefined`, with a diagnostic unless a field it names has one already. */
+function indexColumns(
+  model: RelationModel,
+  { fields, span }: IndexAttribute,
+  diagnostics: ContractSourceDiagnostic[],
+): readonly string[] | undefined {
+  if (fields?.some((name) => model.rejectedFields.has(name))) return undefined;
+  const columns = fields === undefined ? undefined : keyColumns(model, fields);
+  if (columns === undefined) {
+    diagnostics.push(
+      prisma7Diagnostic(
+        'PSL.PRISMA7_INDEX_ARGUMENT_UNSUPPORTED',
+        model.isView
+          ? `View "${model.modelName}": a unique key names a field that is not a scalar column of the view.`
+          : `Model "${model.modelName}": an index names a field that is not a scalar column of the model.`,
+        model.sourceId,
+        span,
+      ),
+    );
+  }
+  return columns;
+}
+
+function viewKeywordSpan({ symbol, sources }: ModelDeclaration): PslSpan {
+  return keywordPslSpan(symbol.node.syntax, 'view', sources);
+}
+
 function readModelDeclaration(
   symbol: ModelSymbol,
   sourceId: string,
@@ -803,6 +896,8 @@ function readModelDeclaration(
   diagnostics: ContractSourceDiagnostic[],
   argumentContext: () => AttributeCtx,
 ): ModelDeclaration {
+  const isView = isViewBlock(symbol.node);
+  const owner = `${isView ? 'View' : 'Model'} "${symbol.name}"`;
   let ignored = false;
   let tableName = symbol.name;
   let namespaceId = defaultNamespaceId;
@@ -810,10 +905,22 @@ function readModelDeclaration(
   const uniqueIndexes: IndexAttribute[] = [];
   const indexes: IndexAttribute[] = [];
   for (const attribute of symbol.attributes) {
-    if (['id', 'unique', 'index'].includes(attribute.name)) {
+    const refusal = isView
+      ? viewAttributeRefusal({
+          viewName: symbol.name,
+          attribute,
+          written: `@@${attribute.name}`,
+          sourceId,
+        })
+      : undefined;
+    if (refusal !== undefined) {
+      diagnostics.push(refusal);
+      continue;
+    }
+    if (!isView && ['id', 'unique', 'index'].includes(attribute.name)) {
       checkStatedConstraintNameLength({
         attribute,
-        owner: `Model "${symbol.name}"`,
+        owner,
         maxBytes: binding.identifierMaxBytes,
         sourceId,
         diagnostics,
@@ -835,7 +942,12 @@ function readModelDeclaration(
       }
       case 'unique': {
         const parsed = parseIndexAttribute(attribute, symbol.name, sourceId, binding, diagnostics);
-        if (parsed?.fields !== undefined) uniqueIndexes.push(parsed);
+        if (parsed?.fields === undefined) break;
+        const refused = isView
+          ? viewKeyRefusal({ viewName: symbol.name, key: parsed, sourceId })
+          : undefined;
+        if (refused === undefined) uniqueIndexes.push(parsed);
+        else diagnostics.push(refused);
         break;
       }
       case 'index': {
@@ -850,7 +962,7 @@ function readModelDeclaration(
         diagnostics.push(
           prisma7Diagnostic(
             'PSL.PRISMA7_UNKNOWN_ATTRIBUTE',
-            `Model "${symbol.name}": attribute "@@${attribute.name}" is not supported yet by the Prisma 7 contract source.`,
+            `${owner}: attribute "@@${attribute.name}" is not supported yet by the Prisma 7 contract source.`,
             sourceId,
             attribute.span,
           ),
@@ -863,6 +975,7 @@ function readModelDeclaration(
     sources,
     namespaceId,
     tableName,
+    isView,
     ignored,
     id,
     uniqueIndexes,
@@ -1147,6 +1260,14 @@ function extensionPackMissingMessage(
   return `${label}: native type "@db.${nativeType}" is a column type of the "${pack.id}" extension pack, which is not available. ${composePackAdvice(pack)}`;
 }
 
+/** The type of a view's field without the parameters the schema leaves to Prisma 7. Those say what Prisma 7 creates for a table, and it creates no view. */
+function withoutTypeParams({
+  typeParams: _,
+  ...descriptor
+}: ColumnNode['descriptor']): ColumnNode['descriptor'] {
+  return descriptor;
+}
+
 interface ReadFieldArgs {
   readonly field: FieldSymbol;
   readonly build: ModelBuild;
@@ -1182,8 +1303,22 @@ function readField(args: ReadFieldArgs): void {
   let defaultAttribute: ResolvedAttribute | undefined;
   let updatedAt: ResolvedAttribute | undefined;
   for (const attribute of field.attributes) {
+    const refusal =
+      model.isView && !isRelationField
+        ? viewAttributeRefusal({
+            viewName: model.symbol.name,
+            attribute,
+            written: `@${attribute.name}`,
+            sourceId,
+          })
+        : undefined;
+    if (refusal !== undefined) {
+      diagnostics.push(refusal);
+      continue;
+    }
     if (
-      isRelationField ? attribute.name === 'relation' : ['id', 'unique'].includes(attribute.name)
+      !model.isView &&
+      (isRelationField ? attribute.name === 'relation' : ['id', 'unique'].includes(attribute.name))
     ) {
       checkStatedConstraintNameLength({
         attribute,
@@ -1217,7 +1352,14 @@ function readField(args: ReadFieldArgs): void {
       }
     } else if (attribute.name === 'unique' && !isRelationField) {
       const parsed = parseIndexAttribute(attribute, label, sourceId, binding, diagnostics);
-      if (parsed !== undefined) build.uniqueIndexes.push({ ...parsed, fields: [field.name] });
+      const refused =
+        parsed !== undefined && model.isView
+          ? viewKeyRefusal({ viewName: model.symbol.name, key: parsed, sourceId })
+          : undefined;
+      if (refused !== undefined) diagnostics.push(refused);
+      else if (parsed !== undefined) {
+        build.uniqueIndexes.push({ ...parsed, fields: [field.name] });
+      }
     } else if (attribute.name === 'default' && !isRelationField) {
       defaultAttribute = attribute;
     } else if (attribute.name === 'updatedAt' && !isRelationField) {
@@ -1472,12 +1614,17 @@ function readField(args: ReadFieldArgs): void {
   if (!resolved.ok) {
     return;
   }
+  const descriptor =
+    model.isView && fieldType.kind === 'values' && !unsupported
+      ? withoutTypeParams(resolved.descriptor)
+      : resolved.descriptor;
+  const neverWritten = ignored || model.isView;
   const typeLookups = { codecLookup: input.codecLookup, dataTypeLookup: input.dataTypes.lookup };
   const updatedAtGenerator =
-    updatedAt === undefined || ignored
+    updatedAt === undefined || neverWritten
       ? undefined
       : nowGeneratorFor(input.generatorFunctions, input.dataTypes, resolved.descriptor);
-  if (updatedAt !== undefined && !ignored && updatedAtGenerator === undefined) {
+  if (updatedAt !== undefined && !neverWritten && updatedAtGenerator === undefined) {
     if (nativeType === undefined) {
       throw new InvariantError(
         `The Prisma 7 target binding has no "now" generator for codec "${resolved.descriptor.codecId}", which the DateTime scalar maps to.`,
@@ -1494,7 +1641,7 @@ function readField(args: ReadFieldArgs): void {
     return;
   }
   const lowered =
-    defaultAttribute === undefined
+    defaultAttribute === undefined || model.isView
       ? undefined
       : lowerPrisma7Default({
           attribute: defaultAttribute,
@@ -1527,10 +1674,10 @@ function readField(args: ReadFieldArgs): void {
           sourceId,
           diagnostics,
         });
-  if (defaultAttribute !== undefined && lowered === undefined) return;
+  if (defaultAttribute !== undefined && !model.isView && lowered === undefined) return;
   const column: ColumnNode = {
     columnName,
-    descriptor: resolved.descriptor,
+    descriptor,
     nullable: field.optional || field.list,
     many: field.list,
     ...(field.list ? { elementNullable: true } : {}),

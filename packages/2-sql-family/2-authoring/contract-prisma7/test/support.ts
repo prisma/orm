@@ -1,7 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import postgresAdapter from '@internal/adapter-postgres/control';
-import type { ContractSourceContext } from '@internal/config/config-types';
+import type {
+  ContractSourceContext,
+  ContractSourceDiagnostic,
+} from '@internal/config/config-types';
 import type { Contract } from '@internal/contract/types';
 import postgresDriver from '@internal/driver-postgres/control';
 import sql from '@internal/family-sql/control';
@@ -140,6 +143,7 @@ export function interpretSchemaTextResult(
   composedPacks: ReadonlyMap<string, Contract> = new Map(),
   defaultNamespaceId = postgresSourceContext(['schema.prisma']).defaultNamespaceId,
   extensions: readonly ControlExtensionDescriptor<'sql', 'postgres'>[] = [],
+  reportWarning?: (warning: ContractSourceDiagnostic) => void,
 ) {
   const context = postgresSourceContext(['schema.prisma'], extensions);
   const { document, sources } = parse(text, 'schema.prisma', { grammar: 'prisma-7' });
@@ -163,6 +167,7 @@ export function interpretSchemaTextResult(
     composedExtensions: [...context.composedExtensions, ...composedPacks.keys()],
     composedExtensionContracts: new Map([...context.composedExtensionContracts, ...composedPacks]),
     requiredCapabilities: [],
+    reportWarning,
   });
 }
 

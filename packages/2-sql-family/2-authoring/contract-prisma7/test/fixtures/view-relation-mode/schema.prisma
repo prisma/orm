@@ -1,0 +1,38 @@
+generator client {
+  provider        = "prisma-client"
+  output          = "../generated/prisma"
+  previewFeatures = ["views"]
+}
+
+datasource db {
+  provider     = "postgresql"
+  relationMode = "prisma"
+}
+
+model Stock {
+  id       String         @id
+  regionId String
+  region   Region?        @relation(fields: [regionId], references: [code])
+  metadata StockMetadata?
+  places   StockPlace[]
+}
+
+view StockMetadata {
+  stockId   String  @unique
+  stock     Stock   @relation(fields: [stockId], references: [id], onDelete: Cascade)
+  delivered Boolean
+}
+
+view StockPlace {
+  stockId  String
+  place    String
+  quantity BigInt
+  stock    Stock? @relation(fields: [stockId], references: [id])
+
+  @@unique([stockId, place])
+}
+
+view Region {
+  code   String  @unique
+  stocks Stock[]
+}
