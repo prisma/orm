@@ -14,7 +14,7 @@ Merge policy: the MongoDB GA coordinator checks each pull request after its revi
 | 6 | `db update` leaves an extension's collections alone | TML-4511 | – | In review, prisma/orm#31683 |
 | 7 | `db init` and `db update` on collections no contract declares | TML-4582, TML-4587 | 6 | In progress |
 | 8 | Names that begin with `prisma_` are Prisma's | TML-4592 | – | Next |
-| 9 | Finished operations are recorded | TML-4578, TML-4579, TML-4580, TML-4591 | 5 | Next |
+| 9 | Finished operations are recorded | TML-4578, TML-4579, TML-4580, TML-4591 | 5 | In progress |
 
 ## 1. BSON values in `ops.json`
 
@@ -76,7 +76,6 @@ Slice 4 needs nothing else from the others. At most one implementer runs at a ti
 
 **Outcome:** a migration that stopped goes on where it stopped, without repeating what the database can't show.
 
-- First a trial of the signature at the empty contract on a database without one: `db verify`, `migration status`, `db sign` and `8.0.1`.
 - Two pull requests. The first adds the field, its writes and the two comparisons, and changes nothing a run does. The second adds the rule, the messages and the trial with an agent that has only the messages.
 - ADR 190 holds the reasons for the narrow rule and for the copy, so that nobody simplifies them away. ADR 037 (journal and resume rules) and ADR 038 change with the rule.
 - Tests on a real server, through the commands: the four tickets; a fill with a document written after the stop; a copy with late writes to its source and an index on it that fails; an old index built again by hand after the new one couldn't be built; a finished index dropped by hand after a later operation failed; a `db update` that fails after a stop; a stop in the schema check after a transform without a check; a stopped migration planned again; `8.0.1` on a database that has the field.

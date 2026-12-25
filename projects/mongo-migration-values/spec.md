@@ -159,17 +159,17 @@ But for most operations the check is better than a record, because it also sees 
 - **Renaming a collection back by hand,** which the skill and an error advise today, now stops the run, and the message says to undo it. Those texts change, and then hold only for a database without a record.
 - **Editing a migration after a stop** works as today, except for a drop, rename or unchecked transform that has already run. Such an operation has to stay in the migration.
 - **Going back to the start by hand:** `db update` finishes without the record. To run the migration from its start again, the user removes the field in `mongosh`; the message gives the statement.
-- **`db sign` after a stop:** today it succeeds on a database whose data transform never finished, and only a sentence in an error warns of it. With the record it can know. It should refuse. If it signs, it removes the record, and puts it back when it undoes its signature.
+- **`db sign` after a stop:** today it succeeds on a database whose data transform never finished, and only a sentence in an error warns of it. With the record it knows, and refuses.
 - **A backup:** restored together with Prisma's collections from before the stop, all is of one moment. Restored without them, or taken during a stop, the uuids differ and the run stops, where today it would drop or copy again. Documents restored into the same collection keep its uuid, so a finished transform is then not repeated for them.
 - **Two runs at once:** the second takes over the id, and the first stops with `MIGRATION.CONCURRENT_CHANGE` at its next write, and not only at the end of a migration as today.
 - **Extensions** have their own signature document. The migrations of Prisma's own space are left out.
 - **8.0.1 on such a database** reads and writes the document as before, and leaves the field alone (read in its code). It has today's faults.
 
-**Open until tried**
+**A database without a signature.** Its first migration has no document to write into, and an application that had its database before Prisma starts there. So the runner writes the document at the empty contract, once an operation has changed the database. It is a place for the record and no signature: the Mongo family reads it as none, and `db sign` replaces it. Tried on real servers with the preview and with `8.0.1`: every command took the same path and gave the same exit code as without it. `8.0.1` shows it as a signature at contract `empty`, which is misleading but loses nothing.
 
-- **A database without a signature** has no document to write into. An application that had its database before Prisma starts there, so it has to be protected, too. First choice: write the signature at the empty contract once an operation has changed the database. `db verify`, `migration status`, `db sign` and 8.0.1 are tried with that before anything else is built. If it doesn't work, the coordinator and this project decide together what protects the first migration.
-- **`db sign`** refuses while a migration is unfinished. If that needs a new case in a framework type, it waits for Will's decision, and the rest goes on.
-- **A sharded cluster:** whether the uuids hold through `mongos`.
+**`db sign` while a migration is unfinished** refuses, with an error of the Mongo family, so no framework type changes. The ways on are `db migrate`, or, when the database already has what the migration would make, doing its remaining changes to documents by hand and removing the record with the statement the message prints. There is no flag for it: people would come to pass it by habit.
+
+**A sharded cluster:** through `mongos` the uuids behave as on a replica set, for sharded and other collections (tried with one shard). Resharding gives a new uuid, so a run would stop without need.
 
 It reaches users with the release after #31624, #31646, #31648 and #31686, or with the same one if it is ready. It doesn't hold them up.
 
