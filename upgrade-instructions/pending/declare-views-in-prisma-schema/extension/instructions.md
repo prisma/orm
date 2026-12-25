@@ -2,7 +2,7 @@
 changes:
   - id: sql-family-for-in-define-config
     summary: |
-      Only for a package that adds a SQL database and has a `defineConfig` of its own. The SQL family now has a model attribute `@@view`. In a project with an extension that has a `@@view` too, the extension's wins, but the editor fails on the Prisma schema unless the config's `family` comes from `sqlFamilyFor`, a new function in `@prisma/orm-family-sql/family/control`. Call it in your `defineConfig`.
+      Only for a package that adds a SQL database and has a `defineConfig` of its own. The SQL family now has a model attribute `@@view`. In a project with an extension that has a `@@view` too, the extension's wins, but the editor, and with some extensions every command, fails on the Prisma schema unless the config's `family` comes from `sqlFamilyFor`, a new function in `@prisma/orm-family-sql/family/control`. Call it in your `defineConfig`.
     detection:
       glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
       matches:

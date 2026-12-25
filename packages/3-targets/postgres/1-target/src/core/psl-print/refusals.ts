@@ -726,6 +726,7 @@ export function refuseManyToManyWithoutJunctionRelation(
 export type JunctionProblem =
   | 'no-relation-to-target'
   | 'target-without-key'
+  | 'target-not-by-key'
   | 'junction-key'
   | 'several-relations-to-target'
   | 'join';
@@ -748,6 +749,10 @@ export function refuseManyToManyJoinedDifferently(input: {
       `model "${targetModel}" has no primary key, which its junction model "${junctionModel}" has to refer to`,
       `Give "${targetModel}" a primary key`,
     ],
+    'target-not-by-key': [
+      `its junction model "${junctionModel}" refers to other fields of "${targetModel}" than its primary key`,
+      `Make the relation from "${junctionModel}" to "${targetModel}" refer to the primary key of "${targetModel}"`,
+    ],
     'junction-key': [
       `the primary key of its junction model "${junctionModel}" is not exactly the fields of the two relations to "${modelName}" and "${targetModel}"`,
       `Make those fields the primary key of "${junctionModel}"`,
@@ -758,7 +763,7 @@ export function refuseManyToManyJoinedDifferently(input: {
     ],
     join: [
       `it does not join the fields that the relations of its junction model "${junctionModel}" name, or names them in another order`,
-      `Make the relation and those of "${junctionModel}" name the same fields in the same order`,
+      `Make the relation and those of "${junctionModel}" name the same fields in the same order, for a table that of its primary key`,
     ],
   }[input.problem];
   throw unsupported(

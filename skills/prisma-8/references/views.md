@@ -159,7 +159,7 @@ Reading is as on a table, includes and filters through relations too. Methods th
 
 ## Common Pitfalls
 
-1. **Declaring the view as a table that Prisma doesn't manage,** with `@@control(external)` or `@@control(observed)` and no `@@view`. That was the way on 8.0. With `external`, `db verify` finds no such table and reports it as missing. To move, add `@@view`, or change `table` to `view` in `.sql()`, replace the primary key with a unique key, remove what describes a foreign key, and plan a migration. It drops nothing. Its step is for the view's SQL: where the view exists, `CREATE OR REPLACE VIEW` gives a plain one this SQL, and `IF NOT EXISTS` leaves a materialized one as it is.
+1. **Declaring the view as a table that Prisma doesn't manage,** with `@@control(external)` or `@@control(observed)` and no `@@view`. That was the way on 8.0. With `external`, `db verify` finds no such table and reports it as missing. To move, add `@@view`, or change `table` to `view` in `.sql()`, replace the primary key with a unique key, remove what describes a foreign key, and plan a migration. It drops nothing. Unless the view is `observed`, it has a step for the view's SQL: where the view exists, `CREATE OR REPLACE VIEW` gives a plain one this SQL, and `IF NOT EXISTS` leaves a materialized one as it is.
 2. **Deploying the contract before every application is upgraded.** 8.0 can't read a contract with a view, and says that a newer release wrote it.
 3. **`CREATE OR REPLACE VIEW` for changed columns.** PostgreSQL can only add columns at the end that way. Drop and create.
 

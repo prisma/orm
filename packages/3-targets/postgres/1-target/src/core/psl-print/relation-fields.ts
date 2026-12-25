@@ -142,7 +142,7 @@ export function owningPartner(
 
 /**
  * The junction-side relation that points back at the parent of a many-to-many
- * relation — the one whose columns are the junction's parent columns.
+ * relation — the one whose columns are the junction's parent columns, or else the same in another order.
  */
 export function junctionParentRelation(
   entry: ModelRelation,
@@ -151,6 +151,7 @@ export function junctionParentRelation(
   const through = entry.relation.through;
   if (through === undefined) return undefined;
   const ownerCoordinate = modelCoordinate(entry.owner.namespaceId, entry.owner.name);
+  let inAnotherOrder: ModelRelation | undefined;
   for (const [, relations] of relationsByModel) {
     for (const candidate of relations) {
       if (
@@ -162,21 +163,21 @@ export function junctionParentRelation(
       ) {
         continue;
       }
-      if (
-        sameColumns(columnsOf(candidate, candidate.relation.on.localFields), through.parentColumns)
-      ) {
-        return candidate;
+      const columns = columnsOf(candidate, candidate.relation.on.localFields);
+      if (sameColumns(columns, through.parentColumns)) return candidate;
+      if (sameColumns([...columns].sort(), [...through.parentColumns].sort())) {
+        inAnotherOrder ??= candidate;
       }
     }
   }
-  return undefined;
+  return inAnotherOrder;
 }
 
 /** The columns the PSL source reads for a many-to-many list field from two relations of a junction, or why it doesn't read the two as a junction. */
 type JunctionReading =
   | { readonly childColumns: readonly string[]; readonly targetColumns: readonly string[] }
   | 'junction-key'
-  | 'join';
+  | 'target-not-by-key';
 
 /**
  * A table's columns are read in the order of its primary key, which the junction has to reference in full. A view has none, so its columns are read as the junction's relation names them. The junction's primary key has exactly the columns of both relations, which they share only when a view is on either side.
@@ -206,7 +207,7 @@ function readJunction(
     targetColumns.length !== referenced.length ||
     !targetColumns.every((column) => referenced.includes(column))
   ) {
-    return 'join';
+    return 'target-not-by-key';
   }
   return {
     childColumns: targetColumns.flatMap((column) => local[referenced.indexOf(column)] ?? []),
@@ -239,9 +240,12 @@ export function junctionProblem(
   if (isStoredInTable(target) && target.table.primaryKey === undefined) return 'target-without-key';
   const readings = children.map((child) => readJunction(parent, child, entry.owner, target));
   const [reading, ...others] = readings.filter((candidate) => typeof candidate !== 'string');
-  if (reading === undefined) return readings.includes('join') ? 'join' : 'junction-key';
+  if (reading === undefined) {
+    return readings.includes('target-not-by-key') ? 'target-not-by-key' : 'junction-key';
+  }
   if (others.length > 0) return 'several-relations-to-target';
   return through !== undefined &&
+    sameColumns(columnsOf(parent, parent.relation.on.localFields), through.parentColumns) &&
     sameColumns(
       columnsIn(entry.owner, parent.relation.on.targetFields),
       columnsOf(entry, on.localFields),

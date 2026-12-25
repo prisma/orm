@@ -4,7 +4,7 @@ Prisma 8 can read a model from a database view, plain or materialized. You decla
 
 - **Views work on PostgreSQL.** SQLite, MySQL and MariaDB refuse a contract that has one.
 - **You declare a view in a Prisma schema with `@@view`, or in a TypeScript contract with `.sql({ view: '…' })`.** Both say the same and store the same contract. An extension can have [a `@@view` of its own](#an-extension-with-a-view-attribute-of-its-own), which then wins in a Prisma schema.
-- **Upgrade every application that reads the contract first.** Prisma 8.0 can't read a contract that has a view; it says that a newer release of Prisma wrote the file. Every application needs a release later than 8.0.
+- **Before you declare a view, upgrade every application that reads the contract.** Prisma 8.0 can't read a contract that has a view; it says that a newer release of Prisma wrote the file. Every application needs a release later than 8.0.
 
 ## Declare a view
 
@@ -50,7 +50,7 @@ model CustomerTotals {
 }
 ```
 
-For a `view` block from a Prisma 7 schema, see [Move a view from a Prisma 7 schema](#move-a-view-from-a-prisma-7-schema).
+`customer` is optional because no foreign key guarantees that the customer exists; see [Relations](#relations). For a `view` block from a Prisma 7 schema, see [Move a view from a Prisma 7 schema](#move-a-view-from-a-prisma-7-schema).
 
 ### In TypeScript
 
@@ -232,13 +232,13 @@ model Following {
 }
 ```
 
-Without the name, `followed` would match the relation `CustomerTotals.customer`, as `totals` does, and hold the customer's own row. `contract emit` refuses that for a view.
+`Following.totals` needs no name, because only the side that refers to the model with the list has to say which list it belongs to. Without the name, `followed` would match the relation `CustomerTotals.customer`, as `totals` does, and hold the customer's own row. `contract emit` refuses that for a view.
 
 #### In TypeScript
 
-`rel.hasMany`, `rel.hasOne` and `rel.manyToMany` join on the primary key of the model that has them. Name other fields in `localFields`. You need it in three cases.
+`rel.hasMany`, `rel.hasOne` and `rel.manyToMany` join on the primary key of the model that has them, or for a view on its unique key, if it has exactly one and that key is one field. Name other fields in `localFields`. You need it in three cases.
 
-**The model is read from a view, and the view doesn't have exactly one unique key, on one field.** With exactly one such key, the relation joins on it. With the fields `year` and `region` in `Order`, this relation of `RegionTotals` gives the orders of each row:
+**The model is read from a view that has no unique key, several, or one of several fields.** With the fields `year` and `region` in `Order`, this relation of `RegionTotals` gives the orders of each row:
 
 ```ts
 orders: rel.hasMany(Order, { by: ['year', 'region'], localFields: ['year', 'region'] })
@@ -254,7 +254,7 @@ orders: rel.hasMany(Order, { by: ['year', 'region'], localFields: ['year', 'regi
 totals: rel.hasOne(CustomerTotals, { by: 'customerEmail', localFields: 'email' })
 ```
 
-When you declare both sides of a relation, they have to join on the same fields. Two relations are the two sides of one when they name the same fields of the model that holds the reference, in `by` and `from`. Without `localFields` in this example, `Customer` would join on its `id` while the view refers to `email`. Such a contract is refused, with the fields to write.
+When you declare both sides of a relation, they have to join on the same fields. Here `by` in `Customer` and `from` in `CustomerTotals` both name `customerEmail`, so Prisma takes them for two sides of one relation. Without `localFields`, `Customer` would join on its `id` while the view refers to `email`. Such a contract is refused, with the fields to write.
 
 For a many-to-many relation, `through` is the junction, which has to be a table. If it has relations or foreign keys to the two models, this relation has to agree with them.
 
@@ -262,7 +262,7 @@ For a many-to-many relation, `through` is the junction, which has to be a table.
 | --- | --- | --- |
 | `from` | The junction: those that refer to this model | Required |
 | `to` | The junction: those that refer to the other model | Required |
-| `localFields` | This model: those that `from` refers to | Its primary key, or the one unique key of a view |
+| `localFields` | This model: those that `from` refers to | Its primary key, or for a view its unique key, if it has exactly one and that is one field |
 | `targetFields` | The other model: those that `to` refers to | The same |
 
 This relation goes into `Customer`:
@@ -300,7 +300,7 @@ Prisma leaves a step for your SQL in the migration:
 
 If the database has the view already and you don't use migrations there, run `prisma db sign`. It checks the view, and records in the database that it matches the contract.
 
-`prisma db init` and `prisma db update` never create a view. When a view is missing or different, they refuse before they change anything and say how to go on, or only warn if the view is `observed`. A development database that you keep up to date with `db update` therefore needs the view first, created with your own SQL. And `db init` alone can't build an empty database for a contract with an `external` view; migrations can.
+`prisma db init` and `prisma db update` never create a view. When a view is missing or different, they refuse before they change anything and say how to go on, or only warn if the view is `observed`. A development database that you keep up to date with `db update` therefore needs the view first, created with your own SQL. If the view reads a table that is new too, declare the table and run `db update`, create the view, and then declare the view. And `db init` alone can't build an empty database for a contract with an `external` view; migrations can.
 
 ## Read the view
 
@@ -345,7 +345,7 @@ Prisma doesn't refresh a materialized view. Do it with raw SQL when you need to:
 
 This is for a column that is added, removed or renamed, or gets another type. A change to what is optional or unique alone needs nothing from the view. Plan and run its migration all the same: it has no steps, and records the new contract in the database.
 
-Change the declaration, then run `prisma contract emit` and `prisma migration plan`. For a view that is `observed` the migration has no step: whoever owns the view changes it. For another view it has a step with a `placeholder(...)`. Replace the placeholder with the statements from the comment above it, completed with your `SELECT`. They drop the view and create it again, because `CREATE OR REPLACE VIEW` can change a view's columns only by adding some at the end. When that is all you do, you can use it here and keep the grants. Here `orders` becomes an `int`:
+Change the declaration, then run `prisma contract emit` and `prisma migration plan`. For a view that is `observed` the migration has no step: whoever owns the view changes it. For another view it has a step with a `placeholder(...)`. Replace the placeholder with the statements from the comment above it, completed with your `SELECT`. They drop the view and create it again, because `CREATE OR REPLACE VIEW` can change a view's columns only by adding some at the end. If you only add columns at the end, use `CREATE OR REPLACE VIEW` here, which keeps the grants. Here `orders` becomes an `int`:
 
 ```ts
 sql: `DROP VIEW "public"."customer_totals";
@@ -356,7 +356,7 @@ sql: `DROP VIEW "public"."customer_totals";
 
 - Dropping a view also drops its grants, and the indexes of a materialized view. `db verify` checks neither, so create them again in the same string.
 - If another view reads this one, drop that view in the same string first, and create it again last.
-- Delete the step only if the SQL in your earlier migrations already gives the view these columns. A new database is built from them.
+- Keep the step even if your own database already has the changed view: a new database is built from the migrations. Delete it only if the SQL in an earlier migration already gives the view these columns, for example when you had declared a type wrongly.
 
 Then run the file with `node`, and `prisma db migrate`.
 
@@ -411,7 +411,7 @@ A plain `db migrate` skips a migration that starts and ends at one contract, and
    ],
    ```
 3. Run the file with `node`.
-4. Run `prisma migration ref set production <migration>`, again with your newest migration from step 1. It makes the ref, or moves the one you have. If the ref was at an older migration, the next deploy applies every migration up to the newest one too, so move it only when they may all go out.
+4. Run `prisma migration ref set production <migration>`, with the directory name that you gave to `--from` in step 1. It makes the ref, or moves the one you have. If the ref was at an older migration, the next deploy applies every migration up to the newest one too, so move it only when they may all go out.
 5. Run `prisma migration ref invariant add production skip-refunds`, and commit the ref with the migration. If you deploy to other refs as well, such as one for staging, do steps 4 and 5 for each: a database whose ref doesn't require the invariant keeps the old SQL.
 6. Run `prisma db migrate --to production`, on your own database too. `--to` names the ref; it doesn't decide which database is changed.
 
@@ -425,7 +425,7 @@ From then on:
 ### A table under the view changes
 
 - **A column or a table is renamed.** The view follows, and you need no step. Plan it with `--rename`, as in `prisma migration plan --rename Order.price:Order.amount`.
-- **A column that the view reads is dropped, or gets another type.** PostgreSQL refuses that while the view exists. `db migrate` then fails, changes nothing, and names the views. In that migration, add a [step of your own](#write-a-step-of-your-own) that drops the view before the change, and one that creates it again after the change. If the view's declaration changes in the same migration, the step at the end is there already: leave the `DROP VIEW` out of it and use it to create the view.
+- **A column that the view reads is dropped, or gets another type.** PostgreSQL refuses that while the view exists. `db migrate` then fails, changes nothing, and names the views. In that migration, add a [step of your own](#write-a-step-of-your-own) that drops the view before the change, and one that creates it again after the change. If the view's declaration changes in the same migration, `migration plan` has already put a step for the view at the end: leave the `DROP VIEW` out of that one, and create the view in it.
 
 A view that reads another view has to be dropped before it and created after it.
 
@@ -453,7 +453,7 @@ rawSql({
 ```
 
 - `id` is unique in the migration. `label` and `description` are shown when it runs.
-- `operationClass` says what the step can do to your data. `widening` is right for creating, changing and dropping a view, because its rows can always be computed again.
+- `operationClass` says what the step can do to your data. `widening` is right for a step that changes or drops a view, because its rows can always be computed again. One that only creates a view can be `additive`.
 - Leave `postcheck` empty. Prisma skips a step whose postchecks hold already, and a check that the view exists holds for the old view, so its replacement would be skipped.
 
 ## Remove the view
@@ -476,25 +476,26 @@ In Prisma 8.0 the way to read a view was a model declared as a table, with the p
 A Prisma 8 schema has no `view` block. Change yours like this:
 
 1. Write `model` instead of `view`, and add `@@view`. Keep the names of the fields, `@map` and `@@map`.
-2. Give each field its Prisma 8 type. There is no `@db.…`: write the type itself. A bare `DateTime` was a `timestamp(3)` in Prisma 7 and is a `timestamptz(3)` in Prisma 8. For the first, write `DateTime(storage: timestamp)`. `prisma db verify` tells you when a type is wrong.
+2. Give each field its Prisma 8 type. There is no `@db.…`: write the type itself. A bare `DateTime` was a `timestamp(3)` in Prisma 7 and is a `timestamptz(3)` in Prisma 8. For a `timestamp(3)`, write `DateTime(storage: timestamp)`. `prisma db verify` tells you when a type is wrong.
 3. Keep `@unique` and `@@unique`, without a name for the key. Remove `@default` and `@updatedAt`, and in `@relation` everything but the name, `fields` and `references`. `prisma contract emit` names whatever else [a view can't state](#what-a-view-can-state).
 4. For a materialized view, look up its indexes in the database. A Prisma 7 schema couldn't state them, so write them in the SQL of the [migration that creates the view](#create-the-view).
 
 ## Move a contract from TypeScript to a Prisma schema
 
-`prisma contract print` writes a contract as a Prisma schema, views included. It refuses a contract with something that a schema can't say, and the error says what to change. A schema names the fields of a relation once, so it refuses a many-to-many relation to or from a view in these cases:
+`prisma contract print` writes a contract as a Prisma schema, views included. It refuses a contract with something that a schema can't say, and the error says what to change, or to keep the contract in TypeScript. A schema names the fields of a relation once, so it refuses a many-to-many relation to or from a view in these cases:
 
-- The junction has no relation to one of the two sides, or several to the other model.
+- The junction has no relation to one of the two sides, or several to the other model that could each be meant.
+- The other model is a table, and the junction doesn't refer to its primary key.
 - The relation joins other fields than the junction's own relations do, or names them in another order.
 - The primary key of the junction isn't exactly the fields of its two relations.
 
-It also refuses a `rel.hasMany` or `rel.hasOne` when the other model has no `rel.belongsTo` back that names the same fields in the same order, and two of them over the same fields of a view.
+It also refuses a `rel.hasMany` or `rel.hasOne` when the other model has no `rel.belongsTo` back that names the same fields in the same order. And it refuses two such relations that join the same fields of a view.
 
 ## An extension with a `@@view` attribute of its own
 
 An extension may have had a `@@view` before Prisma added this one. In a project with such an extension, `@@view` keeps the extension's meaning, so a Prisma schema there can't declare a database view. A TypeScript contract can, and `prisma contract print` refuses to write that contract as a Prisma schema. (If the extension stores entries of a kind named `view` in the contract, Prisma refuses them.)
 
-If your `prisma.config.ts` calls `defineConfig` from one of Prisma's database packages, such as `@prisma/orm-postgres/config`, you have nothing to do. A config that lists `family`, `target` and `adapter` itself has one gap, and so has the `defineConfig` of another database package that doesn't take care of this. The commands work there, but the editor shows no errors, completions, hover texts or colours for the schema, and its log says `Duplicate attribute spec registration for "view"`. In your own config, let the extension's attribute win there too:
+If your `prisma.config.ts` calls `defineConfig` from one of Prisma's database packages, such as `@prisma/orm-postgres/config`, you have nothing to do. With another config, the commands work but the editor may not: it shows no errors, completions, hover texts or colours for the schema, and the language server reports `Duplicate attribute spec registration for "view"`. That happens when the config lists `family`, `target` and `adapter` itself, or comes from the `defineConfig` of another database package that doesn't call `sqlFamilyFor`. In your own config, call it to let the extension's attribute win in the editor too:
 
 ```ts
 import sql, { sqlFamilyFor } from '@prisma/orm-family-sql/family/control';
@@ -503,7 +504,7 @@ import sql, { sqlFamilyFor } from '@prisma/orm-family-sql/family/control';
 family: sqlFamilyFor(sql, [acme]),
 ```
 
-If the extension registers its attribute only in `authoring.attributeSpecs`, the commands need this as well: without it they fail with `Duplicate authoring attributeSpecs entry "model.view"`.
+If the commands fail too, with `Duplicate authoring attributeSpecs entry "model.view"`, the same change repairs them. That happens with an extension that registers the attribute only in `authoring.attributeSpecs`.
 
 ## See also
 

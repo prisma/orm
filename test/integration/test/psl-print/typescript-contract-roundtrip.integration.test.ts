@@ -141,14 +141,17 @@ describe('a many-to-many relation between two tables, printed as PSL', () => {
       readonly toTag?: 'none' | 'two';
       readonly ownId?: boolean;
       readonly tagKey?: boolean;
+      readonly tagBy?: 'id' | 'number';
       readonly pinned?: boolean;
     } = {},
   ) {
     const Post = model('Post', { fields: { id: field.column(int4Column).id() } });
+    const tagBy = options.tagBy ?? 'id';
     const tagId = field.column(int4Column);
     const Tag = model('Tag', {
       fields: {
         id: options.tagKey === false ? tagId.unique() : tagId.id(),
+        number: field.column(int4Column).unique(),
         pinnedToId: field.column(int4Column),
       },
       relations: options.pinned
@@ -156,7 +159,7 @@ describe('a many-to-many relation between two tables, printed as PSL', () => {
         : {},
     }).sql({ table: 'tag' });
     const toPost = rel.belongsTo(Post, { from: 'postId', to: 'id' }).sql({ fk: {} });
-    const toTag = rel.belongsTo(Tag, { from: 'tagId', to: 'id' }).sql({ fk: {} });
+    const toTag = rel.belongsTo(Tag, { from: 'tagId', to: tagBy }).sql({ fk: {} });
     const PostTag = model('PostTag', {
       fields: {
         id: field.column(int4Column),
@@ -185,7 +188,7 @@ describe('a many-to-many relation between two tables, printed as PSL', () => {
             through: PostTag,
             from: 'postId',
             to: 'tagId',
-            targetFields: 'id',
+            targetFields: tagBy,
           }),
         }).sql({ table: 'post' }),
         Tag,
@@ -223,6 +226,11 @@ describe('a many-to-many relation between two tables, printed as PSL', () => {
       'model "Tag" has no primary key, which its junction model "PostTag" has to refer to',
     ],
     [
+      'target-not-by-key',
+      { tagBy: 'number' },
+      'its junction model "PostTag" refers to other fields of "Tag" than its primary key',
+    ],
+    [
       'junction-key',
       { ownId: true },
       'the primary key of its junction model "PostTag" is not exactly the fields of the two relations to "Post" and "Tag"',
@@ -233,6 +241,56 @@ describe('a many-to-many relation between two tables, printed as PSL', () => {
         code: 'CONTRACT.PRINT_UNSUPPORTED',
         message: `contract print: many-to-many relation "Post.tags" cannot be written in Prisma 8 PSL, because ${problem}.`,
         meta: { model: 'Post', field: 'tags', reason },
+      }),
+    );
+  });
+
+  it('is refused when it names the fields of the junction in another order than the junction does', () => {
+    const Post = model('Post', {
+      fields: { site: field.column(int4Column), number: field.column(int4Column) },
+    }).attributes(({ fields, constraints }) => ({
+      id: constraints.id([fields.site, fields.number]),
+    }));
+    const Tag = model('Tag', { fields: { id: field.column(int4Column).id() } }).sql({
+      table: 'tag',
+    });
+    const PostTag = model('PostTag', {
+      fields: {
+        site: field.column(int4Column),
+        number: field.column(int4Column),
+        tagId: field.column(int4Column),
+      },
+      relations: {
+        post: rel
+          .belongsTo(Post, { from: ['site', 'number'], to: ['site', 'number'] })
+          .sql({ fk: {} }),
+        tag: rel.belongsTo(Tag, { from: 'tagId', to: 'id' }).sql({ fk: {} }),
+      },
+    })
+      .attributes(({ fields, constraints }) => ({
+        id: constraints.id([fields.site, fields.number, fields.tagId]),
+      }))
+      .sql({ table: 'post_tag' });
+    const contract = defineContract({
+      requiredCapabilities: [...postgres18, ...postgresDriver],
+      models: {
+        Post: Post.relations({
+          tags: rel.manyToMany(Tag, {
+            through: PostTag,
+            from: ['number', 'site'],
+            to: 'tagId',
+            localFields: ['number', 'site'],
+          }),
+        }).sql({ table: 'post' }),
+        Tag,
+        PostTag,
+      },
+    });
+    expect(() => printContract(contract)).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PRINT_UNSUPPORTED',
+        message: expect.stringContaining('or names them in another order'),
+        meta: { model: 'Post', field: 'tags', reason: 'join' },
       }),
     );
   });
