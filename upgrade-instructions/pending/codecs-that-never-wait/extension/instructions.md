@@ -11,7 +11,7 @@ changes:
 
 ## `sql-codec-that-never-waits` (optional)
 
-You can skip this step: a codec that extends `CodecImpl` keeps working as it is. The step makes queries on the codec's columns cheaper, most of all queries that return many rows.
+You can skip this step: a codec that extends `CodecImpl` keeps working as it is, and your package keeps working with the earlier releases it accepts now. The step makes queries on the codec's columns cheaper, most of all queries that return many rows.
 
 For a codec that extends `CodecImpl`, the SQL runtime awaits `fromWire` for each value it reads and `toWire` for each value it writes. A codec that only calculates, such as one that parses text, can extend `SyncCodecImpl` instead, and its values then cost no promise, except inside a list.
 
@@ -22,10 +22,11 @@ Change a class that extends `CodecImpl` when both of these are true:
 
 In each such class:
 
-1. Extend `SyncCodecImpl`, from `@prisma/orm-family-sql/relational-core/ast`, instead of `CodecImpl`. The type parameters and the constructor stay the same. If your package does not list `@prisma/orm-family-sql` yet, add it the way it lists `@prisma/orm-framework`.
-2. Rename `toWire` to `toWireSync` and `fromWire` to `fromWireSync`. Make them return the value itself: remove `async` and `await`, change a return type `Promise<X>` to `X`, and change `Promise.resolve(value)` to `value`. Do not keep methods named `toWire` and `fromWire`, because `SyncCodecImpl` derives them.
-3. The third type parameter is what `toWire` writes. If `fromWire` accepted other types too, pass what it accepted as a fifth type parameter. A codec that writes a string, reads a string or an object, and gives the application a `Point` extends `SyncCodecImpl<Id, Traits, string, Point, string | object>`.
-4. Inside these two methods, change calls of `this.toWire(…)` and `this.fromWire(…)` to the synchronous names. Callers elsewhere need no change: `toWire` and `fromWire` still exist and still return promises.
+1. Extend `SyncCodecImpl`, from `@prisma/orm-family-sql/relational-core/ast`, instead of `CodecImpl`. The type parameters and the constructor stay the same, except as step 4 says. If your package does not list `@prisma/orm-family-sql` yet, add it the way it lists `@prisma/orm-framework`.
+2. Raise the ranges. `SyncCodecImpl` does not exist before the release you are upgrading to, so a package that imports it fails to load in an application on an earlier one. Start your peer ranges on the `@prisma/orm-*` packages at the release you are upgrading to, also where they are carets that already accept it, and number your own package from that release, as [number your package and declare ranges](https://github.com/prisma/orm/blob/main/skills/prisma-8/references/upgrade-extension.md#from-release-80-number-your-package-and-declare-ranges) describes.
+3. Rename `toWire` to `toWireSync` and `fromWire` to `fromWireSync`. Make them return the value itself: remove `async` and `await`, change a return type `Promise<X>` to `X`, and change `Promise.resolve(value)` to `value`. Do not keep methods named `toWire` and `fromWire`, because `SyncCodecImpl` derives them.
+4. Set the third type parameter to exactly what `toWire` returned, and, if `fromWire` accepted more than that, pass everything it accepted as a fifth type parameter. Then the types of `toWire` and `fromWire` stay as they were. A codec that writes a string, reads a string or an object, and gives the application a `Point` extends `SyncCodecImpl<Id, Traits, string, Point, string | object>`.
+5. Inside these two methods, change calls of `this.toWire(…)` and `this.fromWire(…)` to the synchronous names. Callers elsewhere need no change: `toWire` and `fromWire` still exist and still return promises.
 
 A whole codec, before and after:
 

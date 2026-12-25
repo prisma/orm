@@ -1,4 +1,5 @@
 import type { JsonValue } from '@internal/contract/types';
+import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import {
   type Codec,
   ColumnRef,
@@ -175,6 +176,24 @@ describe('decoding a row with codecs that never wait', () => {
     );
     expect(events).toEqual(['direct 1']);
   });
+
+  it('starts no waiting codec when a direct one aborts the signal', () => {
+    const controller = new AbortController();
+    const aborts = directTestCodec('test/aborts@1', { fromWire: () => controller.abort() });
+    const ast = SelectAst.from(TableSource.named('user')).withProjection([
+      ProjectionItem.of('a', ColumnRef.of('user', 'a'), { codecId: 'test/waits@1' }),
+      ProjectionItem.of('b', ColumnRef.of('user', 'b'), { codecId: 'test/aborts@1' }),
+    ]);
+    const decode = recordDecoder(
+      buildDecodeContext(ast, buildTestContractCodecs([waits, aborts])),
+      { signal: controller.signal },
+      sqlNativeArrayListDecoder,
+    );
+    expect(() => decode({ a: '1', b: '2' })).toThrow(
+      expect.objectContaining({ code: 'RUNTIME.ABORTED', details: { phase: 'decode' } }),
+    );
+    expect(events).toEqual([]);
+  });
 });
 
 describe('decoding a row that arrives as a list of values', () => {
@@ -264,5 +283,66 @@ describe('encoding parameters with codecs that never wait', () => {
     });
     await settleUnhandled();
     expect({ events, unhandled }).toEqual({ events: ['direct bad'], unhandled: [] });
+  });
+
+  it('starts no waiting codec when a direct one aborts the signal', async () => {
+    const controller = new AbortController();
+    const aborts = directTestCodec('test/aborts@1', { toWire: () => controller.abort() });
+    await expect(
+      encodeParamsWithMetadata(
+        ['1', '2'],
+        ['test/waits@1', 'test/aborts@1'].map((codecId) => ({
+          codec: { codecId },
+          name: undefined,
+        })),
+        { signal: controller.signal },
+        buildTestContractCodecs([waits, aborts]),
+      ),
+    ).rejects.toMatchObject({ code: 'RUNTIME.ABORTED', details: { phase: 'encode' } });
+    expect(events).toEqual([]);
+  });
+
+  it('resolves a value that is a promise, with and without a codec', async () => {
+    const queryResult = new AsyncIterableResult(
+      (async function* () {
+        yield 'row';
+      })(),
+    );
+    const encoded = await encode(
+      [Promise.resolve('direct'), 'test/own-read@1'],
+      [queryResult, 'test/own-read@1'],
+      [Promise.resolve('no codec')],
+      [[Promise.resolve('in a list')], 'test/own-read@1', true],
+    );
+    expect(encoded).toEqual(['direct', ['row'], 'no codec', ['in a list']]);
+  });
+
+  it('reports a rejected promise given as a value as a failure to encode it', async () => {
+    await expect(
+      encode([Promise.reject(new Error('no name')), 'test/own-read@1']),
+    ).rejects.toMatchObject({ code: 'RUNTIME.ENCODE_FAILED', cause: new Error('no name') });
+  });
+
+  it('leaves no rejection unhandled when a direct codec fails beside promises given as values', async () => {
+    const later = (reason: string) =>
+      new Promise((_resolve, reject) => setTimeout(() => reject(new Error(reason)), 1));
+    let queried = false;
+    const queryResult = new AsyncIterableResult(
+      (async function* () {
+        queried = true;
+        yield 'row';
+      })(),
+    );
+    await expect(
+      encode(
+        [later('before'), 'test/own-read@1'],
+        [queryResult, 'test/own-read@1'],
+        ['bad', 'test/direct@1'],
+        [later('after')],
+        [[later('in a list')], 'test/own-read@1', true],
+      ),
+    ).rejects.toThrow('direct failed');
+    await settleUnhandled();
+    expect({ unhandled, queried }).toEqual({ unhandled: [], queried: false });
   });
 });

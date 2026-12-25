@@ -23,6 +23,9 @@ const typeParams: Readonly<Record<string, JsonValue>> = {
   'arktype/json@1': { expression: document.expression, jsonIr: document.json },
 };
 
+/** The folders of `packages/3-extensions` that are not extension packs, so have no runtime entry and no codecs. */
+const foldersWithoutRuntimeEntry = ['middleware-cache', 'sql-orm-client'];
+
 const extensionsFolder = resolve(import.meta.dirname, '../../../../packages/3-extensions');
 
 /** Every extension in the repository, so that a new one is covered without a change here. */
@@ -30,7 +33,12 @@ async function extensionCodecs(): Promise<[string, readonly AnyCodecDescriptor[]
   const found: [string, readonly AnyCodecDescriptor[]][] = [];
   for (const name of readdirSync(extensionsFolder)) {
     const entry = join(extensionsFolder, name, 'src/exports/runtime.ts');
-    if (!existsSync(entry)) continue;
+    if (foldersWithoutRuntimeEntry.includes(name)) continue;
+    if (!existsSync(entry)) {
+      throw new Error(
+        `${name} has no src/exports/runtime.ts, so its codecs cannot be checked. If it has none, name it in foldersWithoutRuntimeEntry.`,
+      );
+    }
     const { default: extension } = await import(entry);
     const codecs: readonly AnyCodecDescriptor[] = extension.codecs();
     if (codecs.length > 0) found.push([name, codecs]);
@@ -72,6 +80,11 @@ describe('the SQL codecs we ship never wait', () => {
         'postgis',
       ]),
     );
+  });
+
+  it('lists only codecs that exist as waiting', () => {
+    const ids = shipped.flatMap(([, codecs]) => codecs.map(({ codecId }) => codecId));
+    expect(ids).toEqual(expect.arrayContaining(Object.keys(codecsThatWait)));
   });
 
   it.each(shipped)(

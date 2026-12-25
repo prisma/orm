@@ -15,6 +15,7 @@ import {
 import { writesDirectly } from '@internal/sql-relational-core/family-wiring';
 import type { SqlExecutionPlan } from '@internal/sql-relational-core/plan';
 import { isInvariantError } from '@internal/utils/invariant-error';
+import { isThenable } from '@internal/utils/promise';
 import { isStructuredError } from '@internal/utils/structured-error';
 
 export interface ParamMetadata {
@@ -135,7 +136,7 @@ async function encodeWaiting(
 }
 
 /**
- * Encodes the parameters of one statement. Every value that needs no waiting is written first, without a promise; the parameters whose codec waits, and list parameters, are started after it and run concurrently. In the other order, a direct codec that throws would leave a promise behind that nobody handles. A codec's failure is wrapped in `RUNTIME.ENCODE_FAILED` with `{ label, codec, paramIndex }`.
+ * Encodes the parameters of one statement. Every value that needs no waiting is written first, without a promise; the parameters whose codec waits, and list parameters, are started after it and run concurrently. In the other order, a direct codec that throws would leave a promise behind that nobody handles. A value that is itself a promise waits too, whatever its codec, so that a promise never reaches the driver. A codec's failure is wrapped in `RUNTIME.ENCODE_FAILED` with `{ label, codec, paramIndex }`.
  *
  * Codecs receive `ctx` as it is, without a `column`: encode-time column context is the middleware's domain. When `ctx.signal` is provided:
  *
@@ -150,6 +151,53 @@ export async function encodeParams(
   return encodeParamsWithMetadata(plan.params, deriveParamMetadata(plan.ast), ctx, contractCodecs);
 }
 
+interface WaitingParam {
+  readonly index: number;
+  readonly start: () => Promise<unknown>;
+}
+
+/** Encodes what needs no waiting, and lists the parameters that do, without starting them. */
+function encodeWithoutWaiting(
+  values: readonly unknown[],
+  metadata: readonly ParamMetadata[],
+  ctx: SqlCodecCallContext,
+  contractCodecs: ContractCodecRegistry | undefined,
+): { readonly encoded: unknown[]; readonly waiting: readonly WaitingParam[] } {
+  const encoded: unknown[] = [];
+  const waiting: WaitingParam[] = [];
+  for (let index = 0; index < values.length; index++) {
+    const value = values[index] ?? null;
+    const param = metadata[index] ?? NO_METADATA;
+    const codec = value === null ? undefined : resolveParamCodec(param, contractCodecs);
+    let start: WaitingParam['start'];
+    if (!codec) {
+      if (!isThenable(value)) {
+        encoded.push(value);
+        continue;
+      }
+      start = async () => value;
+    } else if (param.codec?.many) {
+      start = () => encodeList(value, param, index, codec, ctx);
+    } else if (writesDirectly(codec) && !isThenable(value)) {
+      encoded.push(encodeDirectly(value, param, index, codec, ctx));
+      continue;
+    } else {
+      start = () => encodeWaiting(value, param, index, codec, ctx);
+    }
+    encoded.push(null);
+    waiting.push({ index, start });
+  }
+  checkAborted(ctx, 'encode');
+  return { encoded, waiting };
+}
+
+/** Marks promises the caller gave as values, alone or in a list, as handled, for a statement that fails before it awaits them. */
+function handleRejections(values: readonly unknown[]): void {
+  for (const value of values.flat()) {
+    if (value instanceof Promise) value.catch(() => undefined);
+  }
+}
+
 export async function encodeParamsWithMetadata(
   values: readonly unknown[],
   metadata: readonly ParamMetadata[],
@@ -162,26 +210,15 @@ export async function encodeParamsWithMetadata(
     return values;
   }
 
-  const encoded: unknown[] = [];
-  const waiting: { readonly index: number; readonly start: () => Promise<unknown> }[] = [];
-  for (let index = 0; index < values.length; index++) {
-    const value = values[index] ?? null;
-    const param = metadata[index] ?? NO_METADATA;
-    const codec = value === null ? undefined : resolveParamCodec(param, contractCodecs);
-    if (!codec) {
-      encoded.push(value);
-    } else if (param.codec?.many) {
-      encoded.push(null);
-      waiting.push({ index, start: () => encodeList(value, param, index, codec, ctx) });
-    } else if (writesDirectly(codec)) {
-      encoded.push(encodeDirectly(value, param, index, codec, ctx));
-    } else {
-      encoded.push(null);
-      waiting.push({ index, start: () => encodeWaiting(value, param, index, codec, ctx) });
-    }
+  let direct: ReturnType<typeof encodeWithoutWaiting>;
+  try {
+    direct = encodeWithoutWaiting(values, metadata, ctx, contractCodecs);
+  } catch (error) {
+    handleRejections(values);
+    throw error;
   }
-  checkAborted(ctx, 'encode');
 
+  const { encoded, waiting } = direct;
   if (waiting.length > 0) {
     const work = Promise.all(waiting.map(({ start }) => start()));
     const settled = await raceAgainstAbort(work, ctx.signal, 'encode');
