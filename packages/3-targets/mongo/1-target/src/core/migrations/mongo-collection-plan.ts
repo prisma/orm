@@ -389,7 +389,7 @@ function planMutableOptionsDiffCall(
     },
     {
       id: `options.${collName}.update`,
-      label: `Update mutable options on ${collName}`,
+      label: `Switch ${desiredCSPPI.enabled ? 'on' : 'off'} change stream images on ${collName}`,
       operationClass: 'widening',
     },
   );

@@ -27,6 +27,7 @@ import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, type Result } from '@internal/utils/result';
 import { unrewritableFieldNameReason } from './migration-factories';
+import { imagesSwitchedOffWarnings } from './mongo-change-stream-images';
 import { ownedByAnotherSpace } from './mongo-collection-ownership';
 import { collectionPlanOf, collectionPlanSchemasOf } from './mongo-collection-plan';
 import {
@@ -240,6 +241,7 @@ function planMongoCalls(
       );
       continue;
     }
+    warnings.push(...imagesSwitchedOffWarnings(collName, schemas));
     const planned = plan.diff;
     collCreates.push(...planned.collCreates);
     drops.push(...planned.drops);

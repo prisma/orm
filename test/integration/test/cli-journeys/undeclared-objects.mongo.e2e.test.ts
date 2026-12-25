@@ -169,6 +169,31 @@ describe('Journey: db init on a MongoDB database with undeclared objects', {
     expectSuccess(await runDbVerify(ctx, ['--json']), 'db verify');
   });
 
+  it('db update says in its plan that it switches change stream images off, and how to keep them', async () => {
+    const { ctx, db } = await setup();
+    expectSuccess(await runDbInit(ctx, ['--no-interactive']), 'db init');
+    await db.command({ collMod: 'users', changeStreamPreAndPostImages: { enabled: true } });
+
+    const human = await runDbUpdate(ctx, ['--no-interactive', '--dry-run']);
+    const json = await runDbUpdate(ctx, ['--no-interactive', '--dry-run', '--json']);
+
+    expectSuccess(human, 'db update --dry-run');
+    expect(human.stderr).toContain('Switch off change stream images on users');
+    expect(human.stderr).toContain('MIGRATION.CHANGE_STREAM_IMAGES_SWITCHED_OFF');
+    expect(human.stderr).toContain('changeStreamPreAndPostImages: { enabled: true }');
+    expect(JSON.parse(json.stdout)).toMatchObject({
+      result: {
+        operations: expect.arrayContaining([
+          expect.objectContaining({
+            id: 'options.users.update',
+            label: 'Switch off change stream images on users',
+          }),
+        ]),
+      },
+      diagnostics: [{ code: 'MIGRATION.CHANGE_STREAM_IMAGES_SWITCHED_OFF', severity: 'warn' }],
+    });
+  });
+
   it('still refuses to replace an index the contract declares with other options', async () => {
     const { ctx, db } = await setup();
     expectSuccess(await runDbInit(ctx, ['--no-interactive']), 'first db init');
