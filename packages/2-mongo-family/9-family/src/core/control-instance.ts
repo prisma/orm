@@ -60,8 +60,7 @@ import { verifyMongoSchema } from './schema-verify/verify-mongo-schema';
 export interface MongoControlFamilyInstance
   extends ControlFamilyInstance<'mongo', MongoSchemaIR>,
     SchemaViewCapable<MongoSchemaIR>,
-    OperationPreviewCapable,
-    SchemaSubjectClassifierCapable {
+    OperationPreviewCapable {
   /**
    * The family seam-of-record for on-disk contract reads. Structurally
    * validates the JSON envelope, then casts to the framework `Contract`
@@ -351,7 +350,7 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
     return comparison.kind === 'held' ? undefined : databasePoliciesConflict(checked, comparison);
   }
 
-  return {
+  const instance: MongoControlFamilyInstance & SchemaSubjectClassifierCapable = {
     familyId: 'mongo' as const,
 
     get signatureLocation(): string {
@@ -538,4 +537,5 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
       return [];
     },
   };
+  return instance;
 }

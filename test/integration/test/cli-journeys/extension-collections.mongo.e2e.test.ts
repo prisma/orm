@@ -164,7 +164,7 @@ describe('Journey: MongoDB collections an extension declares', {
     'db update again changes nothing, under %s',
     async (dataLoss) => {
       const { ctx, db, state, before } = await setupApplied();
-      await db.collection<{ _id: number }>('prisma_config').insertOne({
+      await db.collection<{ _id: number; policies: object }>('prisma_config').insertOne({
         _id: 1,
         policies: {
           change: ['migrate', 'reconcile'],
