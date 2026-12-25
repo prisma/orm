@@ -86,7 +86,7 @@ Give that reviewer the fixed text "What to tell a reviewer" in the `drive-review
 
 - **Who you are:** `reviewers/product.md` of the skill.
 - **The work:** the worktree and range, the description and the diff in the coordinator's `wip/drive/mongodb-ga/judge/`.
-- **It answers to:** [the plan](plan.md) with [the bar](ga-bar.md), then the project's brief or spec, then the slice's spec.
+- **It answers to:** [the plan](plan.md), whose section "The bar" says what GA requires, then the project's brief or spec, then the slice's spec.
 - **Sources:** `docs/design/00-purpose/`, the subsystem documents and decision records the spec names, [decisions.md](decisions.md), [rollout.md](rollout.md), `docs/oss/versioning.md` and `.agents/rules/`.
 
 A doubt of your own goes into the project's spec, or you look into it yourself. Then decide, with the review and with what Will looks at: whether the change has a place and is wanted now, whether it fits the direction and the architecture, whether it stayed on its problem, and whether it commits us to an interface or a format we can't keep.
