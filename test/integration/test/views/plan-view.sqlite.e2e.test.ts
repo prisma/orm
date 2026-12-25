@@ -460,7 +460,7 @@ withTempDir(({ createTempDir }) => {
       'fails for a view that leaves the contract with the table, as the plan warned, on every database',
       onProject(async (project) => {
         await migrated(project, both);
-        await project.emit({ tables: dropped.tables });
+        await project.emit({ ...dropped, views: {} });
         const { migrationTs, planned } = await project.plan('drop_orders', ...drop);
         expect(textOf(planned)).toContain(
           'So a plan that drops a table ends with a step that reads the view',

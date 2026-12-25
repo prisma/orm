@@ -89,14 +89,14 @@ import { sqliteMarkedRemoval, sqliteStoredValueCallClasses } from './stored-valu
 import {
   type BlockingViewsFailure,
   blockingViewsFailure,
-  contractsWithViews,
+  declaresViews,
   listed,
   type UnreadableView,
   unreadableViews,
-  viewDeclaredByAny,
   viewInError,
 } from './unreadable-views';
 import { SQLITE_DROPPED_TABLE_TEXTS, SQLITE_VIEW_TEXTS } from './view-advice';
+import { declaredViewNamed } from './view-planning';
 
 const NOT_NULL_VIOLATION_SQLSTATE = '23502';
 
@@ -108,8 +108,6 @@ interface PlanPosition {
   readonly edges: readonly { readonly operationCount: number; readonly dirName: string }[];
   /** Whether the database was signed with another contract than the run goes to. */
   readonly signedWithOther: boolean;
-  /** The contracts this run brings the database to that declare a view, the last one first. */
-  readonly contractsWithViews: readonly Contract<SqlStorage>[];
 }
 
 /** The directory of the migration that an operation is in; `undefined` for an operation `db init` or `db update` planned. */
@@ -432,15 +430,14 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     const runPostchecks = checks?.postchecks !== false;
     const runIdempotency = checks?.idempotencyChecks !== false;
 
-    const contracts = contractsWithViews(options);
-    const unreadableBefore = contracts.length === 0 ? [] : await unreadableViews(driver);
+    const checksViews = declaresViews(options.destinationContract);
+    const unreadableBefore = checksViews ? await unreadableViews(driver) : [];
     const positionOf = (operationIndex: number): PlanPosition => ({
       contract: options.destinationContract,
       operationIndex,
       operations: ops,
       edges: options.migrationEdges,
       signedWithOther,
-      contractsWithViews: contracts,
     });
 
     let operationsExecuted = 0;
@@ -502,22 +499,22 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
         options.callbacks?.onOperationComplete?.(operation);
       }
     }
-    if (contracts.length > 0) {
-      const broken = await this.brokenViews(driver, unreadableBefore, contracts);
+    if (checksViews) {
+      const broken = await this.brokenViews(driver, unreadableBefore, options.destinationContract);
       if (broken.length > 0) return this.brokenViewsFailure(broken, positionOf);
     }
     return ok({ operationsExecuted, executedOperations });
   }
 
-  /** The views a contract of the run declares that could be read before the operations and can't be now. SQLite drops a table under a view without an error. */
+  /** The views the contract declares that could be read before the operations and can't be now. SQLite drops a table under a view without an error. */
   private async brokenViews(
     driver: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>['driver'],
     unreadableBefore: readonly UnreadableView[],
-    contracts: readonly Contract<SqlStorage>[],
+    contract: Contract<SqlStorage>,
   ): Promise<readonly UnreadableView[]> {
     const before = new Set(unreadableBefore.map(({ name }) => name));
     return (await unreadableViews(driver)).filter(
-      ({ name }) => !before.has(name) && viewDeclaredByAny(contracts, name) !== undefined,
+      ({ name }) => !before.has(name) && declaredViewNamed(contract, name) !== undefined,
     );
   }
 
@@ -534,7 +531,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     const position = positionOf(dropIndex === -1 ? operations.length - 1 : dropIndex);
     const { why, meta } = blockingViewsFailure({
       names: broken.map(({ name }) => name),
-      contracts: position.contractsWithViews,
+      contract: position.contract,
       migration: directoryOf(position),
       offerMigration: position.signedWithOther,
       step: drop === undefined ? 'the change that breaks it' : 'the step that drops the table',
@@ -548,14 +545,14 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     );
   }
 
-  /** The failure of a statement that SQLite refuses because of a view, when a contract of the run declares one. The statement is undone and the transaction goes on, so the views that can't be read at this point are all that are in the way of a table's rebuild. */
+  /** The failure of a statement that SQLite refuses because of a view, when the contract declares one. The statement is undone and the transaction goes on, so the views that can't be read at this point are all that are in the way of a table's rebuild. */
   private async viewFailure(
     driver: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>['driver'],
     error: unknown,
     operation: SqlMigrationPlanOperation<SqlitePlanTargetDetails>,
     plan: PlanPosition,
   ): Promise<{ readonly summary: string; readonly failure: BlockingViewsFailure } | undefined> {
-    if (plan.contractsWithViews.length === 0 || !SqlQueryError.is(error)) return undefined;
+    if (!declaresViews(plan.contract) || !SqlQueryError.is(error)) return undefined;
     const named = viewInError(error.message);
     if (named === undefined) return undefined;
     const names = [
@@ -565,7 +562,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
       summary: `${operation.label} cannot run because of ${names.length === 1 ? 'view' : 'views'} ${listed(names.map(quoteIdentifier))}: ${named.reason}.`,
       failure: blockingViewsFailure({
         names,
-        contracts: plan.contractsWithViews,
+        contract: plan.contract,
         migration: directoryOf(plan),
         offerMigration: plan.signedWithOther,
         step: 'the one that fails',

@@ -1,13 +1,11 @@
 import type { Contract } from '@internal/contract/types';
 import {
   contractViewNamesByNamespace,
-  type DeclaredView,
   declaredViewsBlockAdvice,
   type ViewTexts,
 } from '@internal/family-sql/control';
 import type { SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
 import { SqlQueryError } from '@internal/sql-errors';
-import { blindCast } from '@internal/utils/casts';
 import { quoteIdentifier } from '../sql-utils';
 import { sqliteIdentifiersCollide } from './identifier-case';
 import { declaredViewNamed } from './view-planning';
@@ -37,37 +35,9 @@ export async function unreadableViews(driver: Driver): Promise<readonly Unreadab
   return unreadable;
 }
 
-/**
- * The contracts a run brings the database to that declare a view, the last one first. A view can leave the contract in a later migration of the same run, so the contract of every migration counts. An edge holds its contract as JSON, which has the entries this reads.
- */
-export function contractsWithViews({
-  destinationContract,
-  migrationEdges,
-}: {
-  readonly destinationContract: Contract<SqlStorage>;
-  readonly migrationEdges: readonly { readonly destinationContractJson?: unknown }[];
-}): readonly Contract<SqlStorage>[] {
-  return [
-    destinationContract,
-    ...[...migrationEdges].reverse().map(({ destinationContractJson }) => destinationContractJson),
-  ]
-    .filter((contract) =>
-      [...contractViewNamesByNamespace(contract).values()].some((names) => names.length > 0),
-    )
-    .map((contract) =>
-      blindCast<
-        Contract<SqlStorage>,
-        'the destination contract, or the recorded contract of a migration, whose views were read'
-      >(contract),
-    );
-}
-
-/** The view that one of the contracts declares under a name, by the first that does. */
-export function viewDeclaredByAny(
-  contracts: readonly Contract<SqlStorage>[],
-  name: string,
-): DeclaredView | undefined {
-  return contracts.map((contract) => declaredViewNamed(contract, name)).find(Boolean);
+/** Whether a contract declares a view. Without one, a run asks the database nothing about views. */
+export function declaresViews(contract: Contract<SqlStorage>): boolean {
+  return [...contractViewNamesByNamespace(contract).values()].some((names) => names.length > 0);
 }
 
 /** SQLite's errors for a change of a table that leaves a view unreadable, and for any such change while a view is. */
@@ -86,10 +56,10 @@ export interface BlockingViewsFailure {
     | { readonly blockingObjects: readonly { readonly kind: 'view'; readonly name: string }[] };
 }
 
-/** What a failure says about the views in its way. An `external` view that a contract of the run declares gets the way through the contract or a migration, and any other the ordinary advice, because the command goes on without it. */
+/** What a failure says about the views in its way. An `external` view that the contract declares gets the way through the contract or a migration, and any other the ordinary advice, because the command goes on without it. */
 export function blockingViewsFailure(input: {
   readonly names: readonly string[];
-  readonly contracts: readonly Contract<SqlStorage>[];
+  readonly contract: Contract<SqlStorage>;
   readonly migration: string | undefined;
   readonly offerMigration: boolean;
   readonly step: string;
@@ -97,7 +67,7 @@ export function blockingViewsFailure(input: {
   readonly reason: string;
 }): BlockingViewsFailure {
   const views = input.names.flatMap((name) => {
-    const view = viewDeclaredByAny(input.contracts, name);
+    const view = declaredViewNamed(input.contract, name);
     return view?.control === 'external' ? [view] : [];
   });
   const others = input.names.filter(
