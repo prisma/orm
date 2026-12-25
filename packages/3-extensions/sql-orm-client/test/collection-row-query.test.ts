@@ -175,6 +175,29 @@ describe('collection row query', () => {
   });
 
   it.each([
+    ['of the selected shape', {}],
+    ['of another shape', { extra: true }],
+  ])('names the column whose promise rejects in an included row %s', async (_shape, extra) => {
+    const { collection } = createCollectionFor('User');
+    const query = describeCollectionRows({
+      context: collection.ctx.context,
+      state: collection.select('name').include('posts', (posts) => posts.select('title')).state,
+      modelName: collection.modelName,
+      namespaceId: 'public',
+    });
+    const cause = new Error('no value');
+    const title = Promise.reject(cause);
+
+    await expect(
+      query.consume(source([{ name: 'A', posts: [{ title, ...extra }] }])).toArray(),
+    ).rejects.toMatchObject({
+      code: 'RUNTIME.DECODE_FAILED',
+      details: { table: 'posts', column: 'title', codec: 'pg/text@1' },
+      cause,
+    });
+  });
+
+  it.each([
     ['rejects', () => Promise.reject(new Error('no value'))],
     ['never settles', () => new Promise(() => {})],
   ])(
