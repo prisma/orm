@@ -97,6 +97,7 @@ import {
 import { FilterEvaluator } from './filter-evaluator';
 import {
   type RemoveStoredValueOptions,
+  rawAggregate,
   unrewritableFieldNameReason,
   unrewritableKeyReason,
 } from './migration-factories';
@@ -122,6 +123,8 @@ import {
   signatureMovedSinceRead,
   signatureNotAtPlanStart,
 } from './mongo-apply-records';
+import { type CopyTarget, copyTargetOf } from './mongo-copy-target';
+import { ASIDE_TEXT, dropOfRenamedCollection } from './mongo-dropped-after-rename';
 import { deserializeMongoOps } from './mongo-ops-serializer';
 import {
   outCopyRerunText,
@@ -131,6 +134,7 @@ import {
 } from './mongo-out-copy-reruns';
 import {
   byHandRenamePlacement,
+  EXTENSION_MIGRATION_TEXT,
   joinedClauses,
   joinedList,
   quotedList,
@@ -533,14 +537,24 @@ function renameTargetExistsRefusal(
     return undefined;
   }
   const { collection: from, to } = rename;
-  const drop = rerunText(
-    `If ${to} holds nothing you need, drop it, then run the command again`,
+  const look = `Look at ${to}. After an earlier run that stopped, it may hold the documents that were in ${from}`;
+  const readAgain = before.operations.some(
+    (operation) => isMongoDmlOperation(operation) && operation.postcheck.length === 0,
+  )
+    ? ` But first look at the operations without a check that this migration ran before the rename: they run again. If one of them reads ${from}, as a copy with $out does, ${migration.space === APP_SPACE_ID ? 'give it a check in migration.ts and run that file with node' : 'you need a version of the extension that gives it a check'} before you rename ${from}, because from a missing ${from} it would empty what it filled.`
+    : '';
+  const aside = rerunText(
+    `${look}: then copy what you need of ${from} into ${to}, and rename ${from} to an unused name.${readAgain} Otherwise rename ${to} to an unused name. ${ASIDE_TEXT} Then run the command again`,
+    before,
+  );
+  const exported = rerunText(
+    `${look}. Do not rename a collection to an unused name in this database, because db update drops a collection that the contract does not have. Export what you need of ${to} with mongodump, and import it into ${to} after the run. Then drop ${to}, then run the command again`,
     before,
   );
   const why = {
-    appMigration: `${drop} If an earlier operation of the same migration created ${to}, as a createIndex on ${to} does, change its migration.ts: ${byHandRenamePlacement(from, to)}. Then run node on that migration.ts; then drop ${to}; then run the command again. If ${to} is a temporary name that a refused rename suggested, you can instead delete this migration; then ${thenEmit(newTemporaryName(to))}; then plan again.`,
-    extensionMigration: `${drop} ${EXTENSION_MIGRATION_TEXT}.`,
-    contract: `${drop} If ${to} is a temporary name that a refused rename suggested, you can instead ${thenEmit(newTemporaryName(to))}; then run the command again.`,
+    appMigration: `${aside} If an earlier operation of the same migration created ${to}, as a createIndex on ${to} does, change its migration.ts: ${byHandRenamePlacement(from, to)}. Then run node on that migration.ts; then drop ${to}; then run the command again. If ${to} is a temporary name that a refused rename suggested, you can instead delete this migration; then ${thenEmit(newTemporaryName(to))}; then plan again.`,
+    extensionMigration: `${aside} ${EXTENSION_MIGRATION_TEXT}.`,
+    contract: `${exported} If ${to} is a temporary name that a refused rename suggested, you can instead ${thenEmit(newTemporaryName(to))}; then run the command again.`,
   }[sourceOf(migration)];
   return runnerFailure(
     'MIGRATION.PRECHECK_FAILED',
@@ -665,9 +679,6 @@ function sourceOf(migration: MigrationOfOperation): OperationSource {
   if (migration.dirName === undefined) return 'contract';
   return migration.space === APP_SPACE_ID ? 'appMigration' : 'extensionMigration';
 }
-
-const EXTENSION_MIGRATION_TEXT =
-  'This migration belongs to an extension, so only a new version of the extension can change its operations';
 
 /**
  * For a data operation of an extension's migration, which has no migration.ts in the project, why
@@ -1573,41 +1584,6 @@ function ranBefore(
   return { operations: position.plan.slice(position.migrationStart, end), skips: position.skips };
 }
 
-/** The collection a raw aggregate's `$merge` or `$out` stage writes into, with its database when the stage names one. */
-interface CopyTarget {
-  readonly stage: '$merge' | '$out';
-  readonly collection: string;
-  readonly database: string | undefined;
-}
-
-function namespaceTarget(stage: CopyTarget['stage'], into: unknown): CopyTarget | undefined {
-  if (typeof into === 'string') return { stage, collection: into, database: undefined };
-  if (typeof into !== 'object' || into === null) return undefined;
-  const coll: unknown = Reflect.get(into, 'coll');
-  const db: unknown = Reflect.get(into, 'db');
-  return typeof coll === 'string'
-    ? { stage, collection: coll, database: typeof db === 'string' ? db : undefined }
-    : undefined;
-}
-
-function copyTargetOf(plan: MongoQueryPlan): CopyTarget | undefined {
-  if (!(plan.command instanceof RawAggregateCommand)) return undefined;
-  for (const stage of plan.command.pipeline) {
-    const merge: unknown = Reflect.get(stage, '$merge');
-    if (merge !== undefined) {
-      return namespaceTarget(
-        '$merge',
-        typeof merge === 'object' && merge !== null && Object.hasOwn(merge, 'into')
-          ? Reflect.get(merge, 'into')
-          : merge,
-      );
-    }
-    const out: unknown = Reflect.get(stage, '$out');
-    if (out !== undefined) return namespaceTarget('$out', out);
-  }
-  return undefined;
-}
-
 /** What a later operation of the migration does to the validator of the collection a copy writes into, and the name the collection has by then. */
 type LaterValidator =
   | { readonly kind: 'replaced' | 'unchecked' | 'removed'; readonly collection: string }
@@ -2146,6 +2122,17 @@ export class MongoMigrationRunner {
 
     const planStart = signatureNotAtPlanStart(signature, options.plan, progress);
     if (planStart !== undefined) return notOk(planStart);
+    const dropAfterRename = await dropOfRenamedCollection(
+      operations,
+      migrations,
+      {
+        inspection: this.deps.inspectionExecutor,
+        countDocuments: (collection) => this.countDocuments(collection),
+        databaseOf: (collection) => this.databaseOf(collection),
+      },
+      space,
+    );
+    if (dropAfterRename !== undefined) return notOk(dropAfterRename);
     progress.startedAt = signature?.storageHash ?? null;
 
     const run: SpaceRun = { options, space, progress, signature, foundDone: [] };
@@ -3023,6 +3010,35 @@ export class MongoMigrationRunner {
       !Number.isSafeInteger(target + selected)
       ? undefined
       : { target, selected };
+  }
+
+  /** The number of documents in `collection`, for a message: `undefined` when it cannot be read. It comes from the collection's metadata, so it takes no longer for a large collection, but can be a little off after a crash; that a collection is empty is checked. */
+  private async countDocuments(collection: string): Promise<number | undefined> {
+    try {
+      const row = await this.firstRow(
+        rawAggregate(collection, [
+          { $collStats: { count: {} } },
+          { $group: { _id: null, documents: { $sum: '$count' } } },
+        ]),
+      );
+      const documents = exactCount(row?.['documents']);
+      if (documents !== 0) return documents;
+      const first = await this.firstRow(rawAggregate(collection, [{ $limit: 1 }]));
+      return first === undefined ? 0 : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** The name of the database that `collection` is in, or `undefined` when it cannot be read. A database's name has no dot. */
+  private async databaseOf(collection: string): Promise<string | undefined> {
+    try {
+      const row = await this.firstRow(rawAggregate(collection, [{ $collStats: {} }]));
+      const namespace = row?.['ns'];
+      return typeof namespace === 'string' ? namespace.split('.', 1)[0] : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   private async firstRow(plan: MongoQueryPlan): Promise<Record<string, unknown> | undefined> {

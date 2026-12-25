@@ -8,6 +8,7 @@ Merge policy: the MongoDB GA coordinator checks each pull request after its revi
 | --- | --- | --- | --- | --- |
 | 1 | BSON values in `ops.json` | TML-4140 | – | Merged, [#31624](https://github.com/prisma/orm/pull/31624) |
 | 2 | Each migration is recorded when it has finished | TML-4477 | – | Merged, [#31646](https://github.com/prisma/orm/pull/31646) |
+| 2b | `db migrate` stops before it drops a collection that a later migration has renamed into place | TML-4581 | 2 | Merged, [#31686](https://github.com/prisma/orm/pull/31686) |
 | 3 | Transforms from the typed builder | TML-2506 | 1 | Not started |
 | 4 | The whole validator | TML-4138, TML-4478 | 1 (comparison) | Not started |
 
