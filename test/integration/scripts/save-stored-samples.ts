@@ -253,12 +253,29 @@ const savePostgresDbUpdate = (destination: Destination) =>
     }),
   );
 
-/** A project whose contract is written in TypeScript. */
+/** A project whose contract is written in TypeScript and has a view, whose SQL the author puts in the migration. */
 const savePostgresTypescript = (destination: Destination) =>
   onPostgres(async (url) => {
     const running = startProject(destination, 'postgres-typescript', url);
     await running.prisma('contract', 'emit');
-    await running.prisma('db', 'init');
+    await running.prisma('migration', 'plan', '--name', 'init');
+    const planned = plannedMigration(join(running.project, 'migrations/app'), 'init');
+    const migrationFile = join(running.project, 'migrations/app', planned, 'migration.ts');
+    writeFileSync(
+      migrationFile,
+      [
+        [
+          `placeholder('the SQL of view "public"."shelf"')`,
+          `'CREATE OR REPLACE VIEW "public"."shelf" AS SELECT "authorId", count(*) AS "books" FROM "public"."book" GROUP BY "authorId"'`,
+        ],
+        ['  placeholder,\n', ''],
+      ].reduce(
+        (text, [from = '', to = '']) => replaced(text, from, to),
+        readFileSync(migrationFile, 'utf8'),
+      ),
+    );
+    await running.node(migrationFile);
+    await running.prisma('db', 'migrate');
     await running.writeRows();
     writeFileSync(join(running.project, 'database.json'), await recordedByPostgres(url));
   });

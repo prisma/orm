@@ -2,7 +2,7 @@
   "roles": [],
   "holds": {
     "contracts": 2,
-    "migrations": 0,
+    "migrations": 1,
     "refs": 1
   }
 }

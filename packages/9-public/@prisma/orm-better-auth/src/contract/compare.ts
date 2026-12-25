@@ -51,6 +51,12 @@ export type ContractProblem =
       readonly model: string;
       readonly namespaceIds: readonly string[];
     }
+  | {
+      readonly kind: 'read-from-view';
+      readonly model: string;
+      /** The database view the model is read from. */
+      readonly view: string;
+    }
   | { readonly kind: 'missing-field'; readonly model: string; readonly field: string }
   | {
       readonly kind: 'wrong-type';
@@ -169,6 +175,11 @@ function compareFoundModel(
 ): string[] {
   const fields = found.model.fields;
   const model = found.name;
+  const view = found.model.storage['view'];
+  if (typeof view === 'string') {
+    problems.push({ kind: 'read-from-view', model, view });
+    return [];
+  }
   const missingFields: string[] = [];
 
   const id = fields['id'];

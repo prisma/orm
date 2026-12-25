@@ -155,6 +155,42 @@ Then run`);
 });
 
 describe('contractMessage on postgres', () => {
+  it('asks for a table when a model is read from a view, as the only change to the model', async () => {
+    const contract = await fixture().contractOf(
+      'postgres',
+      pslForConfiguration(fixture().emptyContract('postgres'), {}),
+    );
+    const { public: domain } = contract.domain.namespaces;
+    const session = domain?.models['Session'];
+    if (domain === undefined || session === undefined) throw new Error('No model Session');
+    const { table: _, ...storage } = session.storage;
+    const fromView = {
+      ...contract,
+      domain: {
+        namespaces: {
+          public: {
+            ...domain,
+            models: {
+              ...domain.models,
+              Session: { ...session, fields: {}, storage: { ...storage, view: 'sessions' } },
+            },
+          },
+        },
+      },
+    };
+    expect(contractMessage(compare(fromView, {}))).toBe(
+      [
+        'Your Prisma contract does not match what Better Auth needs.',
+        '',
+        'Change in your contract:',
+        '',
+        '  Session: must be stored in a table, because Better Auth writes to it, and nothing writes to a view (it is read from the view "sessions")',
+        '',
+        'Then run `prisma contract emit` and update your database.',
+      ].join('\n'),
+    );
+  });
+
   it('lists a model in more than one namespace as a change', async () => {
     const empty = fixture().emptyContract('postgres');
     const authModels = pslForConfiguration(empty, {}, { namespace: 'auth' });

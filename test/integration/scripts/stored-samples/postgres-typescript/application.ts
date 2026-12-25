@@ -27,6 +27,10 @@ export const rows = {
     { ...book, author },
     { ...orphan, author: null },
   ],
+  shelves: [
+    { authorId: author.id, books: 1n, author },
+    { authorId: orphan.authorId, books: 1n, author: null },
+  ],
 };
 
 export async function writeRows(url: string) {
@@ -51,11 +55,14 @@ export async function addRow(url: string) {
 export async function readRows(url: string, log: Log) {
   const db = client(url, log);
   try {
-    const { Author, Book } = db.orm.public;
+    const { Author, Book, Shelf } = db.orm.public;
     return {
       authors: await Author.all(),
       books: await Book.include('author')
         .orderBy((b) => b.title.asc())
+        .all(),
+      shelves: await Shelf.include('author')
+        .orderBy((s) => s.authorId.asc())
         .all(),
     };
   } finally {

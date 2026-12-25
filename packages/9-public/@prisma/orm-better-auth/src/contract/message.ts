@@ -21,6 +21,11 @@ function changeLines(comparison: ContractComparison): string[] {
       case 'ambiguous-model':
         lines.push(ambiguousModelMessage(problem.model, problem.namespaceIds));
         break;
+      case 'read-from-view':
+        lines.push(
+          `${problem.model}: must be stored in a table, because Better Auth writes to it, and nothing writes to a view (it is read from the view "${problem.view}")`,
+        );
+        break;
       case 'optional-field-not-nullable':
         lines.push(
           `${problem.model}.${problem.field}: must be \`${pslTypeOf(problem.attribute, problem.reference, comparison)}?\`, because Better Auth can write null to it`,
