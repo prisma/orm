@@ -14,6 +14,10 @@ function member(value: unknown, key: string): unknown {
   return typeof value === 'object' && value !== null ? Reflect.get(value, key) : undefined;
 }
 
+function textOf(value: unknown): string | undefined {
+  return typeof value === 'string' || typeof value === 'number' ? String(value) : undefined;
+}
+
 function integerOf(value: unknown): bigint | undefined {
   if (typeof value === 'number') return Number.isSafeInteger(value) ? BigInt(value) : undefined;
   return typeof value === 'string' && /^[+-]?\d+$/.test(value)
@@ -80,8 +84,10 @@ function readLeniently(document: object, key: string): unknown {
       const number = numberOf(value);
       return number === undefined ? undefined : doubleForm(number);
     }
-    case '$numberDecimal':
-      return { $numberDecimal: usualDecimal128Text(String(value)) };
+    case '$numberDecimal': {
+      const text = textOf(value);
+      return text === undefined ? undefined : { $numberDecimal: usualDecimal128Text(text) };
+    }
     case '$binary':
       return typeof value === 'string'
         ? binaryOf(value, Reflect.get(document, '$type'))
@@ -92,13 +98,17 @@ function readLeniently(document: object, key: string): unknown {
       return {
         $timestamp: { t: numberOf(member(value, 't')), i: numberOf(member(value, 'i')) },
       };
-    case '$regularExpression':
-      return {
-        $regularExpression: {
-          pattern: member(value, 'pattern'),
-          options: [...String(member(value, 'options') ?? '')].sort().join(''),
-        },
-      };
+    case '$regularExpression': {
+      const options = textOf(member(value, 'options') ?? '');
+      return options === undefined
+        ? undefined
+        : {
+            $regularExpression: {
+              pattern: member(value, 'pattern'),
+              options: [...options].sort().join(''),
+            },
+          };
+    }
     case '$minKey':
     case '$maxKey':
       return { [key]: 1 };

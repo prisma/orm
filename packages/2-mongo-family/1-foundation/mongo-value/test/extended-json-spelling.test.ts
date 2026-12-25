@@ -47,6 +47,8 @@ describe('rightExtendedJson', () => {
     [{ $numberLong: 2 ** 53 }],
     [{ $numberDouble: '' }],
     [{ $numberDecimal: 'five' }],
+    [{ $numberDecimal: { toString: null } }],
+    [{ $regularExpression: { pattern: 'a', options: { toString: null } } }],
     [{ $binary: { base64: '*', subType: '00' } }],
     [{ $uuid: 'x' }],
     [{ $timestamp: { t: -1, i: 0 } }],
