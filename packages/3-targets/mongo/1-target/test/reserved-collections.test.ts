@@ -391,17 +391,30 @@ describe('a project whose documents are in a collection whose name is now reserv
 });
 
 describe('why a declared collection is reported as missing though the database has it', () => {
-  it('says that it is there and how to rename it', () => {
+  it('says that it is there and how to rename it without losing a write', () => {
     expect(unreadCollectionWhy('prisma_locks')).toBe(
-      'The database has this collection, but it is not read, because names that begin with "prisma_" are Prisma\'s. Do not create it: its documents are there. Instead map the model to a collection of another name in the contract source, and run `prisma contract emit`. Then rename the collection to that name: with `prisma migration plan` and `prisma db migrate` when Prisma\'s migrations already change this database, otherwise by hand, with db.getCollection("prisma_locks").renameCollection(<new name>). If the contract is an extension\'s, ask its author for a version with another name.',
+      'The database has this collection, but it is not read, because names that begin with "prisma_" are Prisma\'s. Do not create it: its documents are there. Instead map every model stored in it to one other collection name in the contract source, and run `prisma contract emit`. If an application still runs with Prisma 6, give its schema the new name too. Stop every write to the collection until the application that uses the new name is deployed, because a write would create the old collection again. Then rename the collection: with `prisma migration plan` and `prisma db migrate` when Prisma\'s migrations already change this database, otherwise by hand, with db.getCollection("prisma_locks").renameCollection(<new name>). Then run this command again.',
     );
   });
 
-  it.each(['prisma_signatures', 'prisma_config', 'prisma_ledger', '_prisma_migrations'])(
-    'never says to rename %s',
+  const RECORD_NAMES = [
+    'prisma_signatures',
+    'prisma_config',
+    'prisma_ledger',
+    '_prisma_migrations',
+  ];
+
+  it.each(RECORD_NAMES)('never says to rename %s', (collection) => {
+    expect(unreadCollectionWhy(collection)).toBe(
+      "Prisma keeps its own records in a collection of this name, so no contract may store a model in it. If the documents in it are your application's, run `prisma db sign` first: it says how to move them before it changes anything. Otherwise leave the collection as it is, map every model stored in it to one other collection name in the contract source, and run `prisma contract emit`.",
+    );
+  });
+
+  it.each(['prisma_locks', ...RECORD_NAMES])(
+    'tells the user of an extension that declares %s only what the user can do',
     (collection) => {
-      expect(unreadCollectionWhy(collection)).toBe(
-        'Prisma keeps its own records in this collection, so no contract may store a model in it. Leave the collection as it is, map the model to a collection of another name in the contract source, and run `prisma contract emit`.',
+      expect(unreadCollectionWhy(collection, 'audit')).toBe(
+        'The database has this collection, but it is not read, because names that begin with "prisma_" are Prisma\'s. The contract is that of extension "audit": ask its author for a version that stores its documents in a collection of another name.',
       );
     },
   );

@@ -1063,7 +1063,7 @@
 ./family/control-adapter: interface LedgerEntryInsert, readonly required property migrationName: string
 ./family/control-adapter: interface LedgerEntryInsert, readonly required property operations: readonly unknown[]
 ./family/control-adapter: interface LedgerEntryInsert, readonly required property to: string
-./family/control-adapter: interface MongoControlAdapter, optional method explainUnreadCollection?(collection: string): string
+./family/control-adapter: interface MongoControlAdapter, optional method explainUnreadCollection?(collection: string, extension?: string): string
 ./family/control-adapter: interface MongoControlAdapter, readonly required property databaseConfigLocation: string
 ./family/control-adapter: interface MongoControlAdapter, readonly required property signatureLocation: string
 ./family/control-adapter: interface MongoControlAdapter, required method createRunnerDependencies(driver: ControlDriverInstance<'mongo', TTarget>): MongoRunnerDependencies
@@ -1173,7 +1173,6 @@
 ./family/schema-verify: function verifyMongoSchema(options: VerifyMongoSchemaOptions): VerifyDatabaseSchemaResult
 ./family/schema-verify: interface VerifyMongoSchemaOptions
 ./family/schema-verify: interface VerifyMongoSchemaOptions, readonly optional property context?: OperationContext
-./family/schema-verify: interface VerifyMongoSchemaOptions, readonly optional property explainUnreadCollection?: ((collection: string) => string) | undefined
 ./family/schema-verify: interface VerifyMongoSchemaOptions, readonly required property contract: MongoContract
 ./family/schema-verify: interface VerifyMongoSchemaOptions, readonly required property frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'mongo', string>>
 ./family/schema-verify: interface VerifyMongoSchemaOptions, readonly required property schema: MongoSchemaIR
@@ -1238,7 +1237,7 @@
 ./family: interface LedgerEntryInsert, readonly required property migrationName: string
 ./family: interface LedgerEntryInsert, readonly required property operations: readonly unknown[]
 ./family: interface LedgerEntryInsert, readonly required property to: string
-./family: interface MongoControlAdapter, optional method explainUnreadCollection?(collection: string): string
+./family: interface MongoControlAdapter, optional method explainUnreadCollection?(collection: string, extension?: string): string
 ./family: interface MongoControlAdapter, readonly required property databaseConfigLocation: string
 ./family: interface MongoControlAdapter, readonly required property signatureLocation: string
 ./family: interface MongoControlAdapter, required method createRunnerDependencies(driver: ControlDriverInstance<'mongo', TTarget>): MongoRunnerDependencies
@@ -1291,7 +1290,6 @@
 ./family: interface PrismaCollectionsMissing, readonly required property signatureLocation: string
 ./family: interface VerifyMongoSchemaOptions
 ./family: interface VerifyMongoSchemaOptions, readonly optional property context?: OperationContext
-./family: interface VerifyMongoSchemaOptions, readonly optional property explainUnreadCollection?: ((collection: string) => string) | undefined
 ./family: interface VerifyMongoSchemaOptions, readonly required property contract: MongoContract
 ./family: interface VerifyMongoSchemaOptions, readonly required property frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'mongo', string>>
 ./family: interface VerifyMongoSchemaOptions, readonly required property schema: MongoSchemaIR

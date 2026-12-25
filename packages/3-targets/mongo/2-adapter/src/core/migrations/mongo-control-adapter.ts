@@ -163,7 +163,8 @@ function ledgerEntryId(parts: readonly string[]): ObjectId {
 }
 
 export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
-  readonly explainUnreadCollection?: (collection: string) => string = unreadCollectionWhy;
+  readonly explainUnreadCollection?: (collection: string, extension?: string) => string =
+    unreadCollectionWhy;
 
   readonly familyId = 'mongo' as const;
   readonly targetId = 'mongo' as const;

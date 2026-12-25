@@ -53,6 +53,7 @@ import { MongoContractSerializer } from './ir/mongo-contract-serializer';
 import { mongoOperationsToPreview } from './operation-preview';
 import { mongoStorageNameOf } from './operation-storage-name';
 import { mongoSchemaToView } from './schema-to-view';
+import { explainUnreadCollections } from './schema-verify/explain-unread-collections';
 import { verifyMongoSchema } from './schema-verify/verify-mongo-schema';
 
 export interface MongoControlFamilyInstance
@@ -453,15 +454,21 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
       readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'mongo', string>>;
     }): VerifyDatabaseSchemaResult {
       const contract = asValidatedMongoContract(options.contract);
-      const unread = options.schema.unreadCollections !== undefined;
-      const controlAdapter = unread ? getControlAdapter() : undefined;
-      return verifyMongoSchema({
+      const result = verifyMongoSchema({
         contract,
         schema: options.schema,
         strict: options.strict,
         frameworkComponents: options.frameworkComponents,
-        explainUnreadCollection: controlAdapter?.explainUnreadCollection?.bind(controlAdapter),
       });
+      const { unreadCollections } = options.schema;
+      if (result.ok || unreadCollections === undefined) return result;
+      const controlAdapter = getControlAdapter();
+      const extension = extensions.find(
+        ({ contractSpace }) => contractSpace?.headRef.hash === contract.storage.storageHash,
+      );
+      return explainUnreadCollections(result, unreadCollections, (collection) =>
+        controlAdapter.explainUnreadCollection?.(collection, extension?.id),
+      );
     },
 
     async signSpaces(options): Promise<SignSpacesResult> {

@@ -126,6 +126,78 @@ describe('Journey: MongoDB collection names that begin with prisma_', {
     expect(await db.collection('app_locks').countDocuments()).toBe(1);
   });
 
+  it('a project that comes from Prisma 6 follows what db sign says, and signs with its documents', async () => {
+    const { ctx, db } = await setup('locks');
+    const config = readFileSync(
+      join(fixtureAppDir, 'fixtures/mongo-cli-journeys/prisma.config.prisma6.ts'),
+      'utf-8',
+    );
+    const url = new URL(replSet.getUri());
+    url.pathname = `/${db.databaseName}`;
+    writeFileSync(
+      ctx.configPath,
+      config.replace('{{DB_URL}}', () => url.toString()),
+      'utf-8',
+    );
+    const storeIn = async (collection: string) => {
+      writeFileSync(
+        join(ctx.testDir, 'schema.prisma'),
+        `datasource db {\n  provider = "mongodb"\n  url      = env("DATABASE_URL")\n}\n\nmodel Lock {\n  id   String @id @default(auto()) @map("_id") @db.ObjectId\n  name String @unique\n\n  @@map("${collection}")\n}\n`,
+        'utf-8',
+      );
+      expectSuccess(await runContractEmit(ctx), `contract emit with ${collection}`);
+    };
+    const indexIn = (collection: string) =>
+      db
+        .collection(collection)
+        .createIndex({ name: 1 }, { unique: true, name: 'prisma_locks_name_key' });
+    await db.collection('prisma_locks').insertOne({ name: 'kept' });
+    await indexIn('prisma_locks');
+    await storeIn('prisma_locks');
+
+    const refused = await runDbSign(ctx, []);
+
+    expect(refused.exitCode).not.toBe(0);
+    expect(refused.stderr).toContain('missing: prisma_locks. The database has this collection');
+    expect(refused.stderr).toContain('still runs with Prisma 6');
+
+    await storeIn('app_locks');
+    await db.collection('prisma_locks').rename('app_locks');
+    const oldIndexName = await runDbSign(ctx, []);
+    expect(oldIndexName.exitCode).not.toBe(0);
+    expect(oldIndexName.stderr).toContain('mismatch: app_locks/index:app_locks_name_key');
+    expect(oldIndexName.stderr).toContain('db update');
+
+    expectSuccess(await runDbUpdate(ctx, ['--no-interactive']), 'db update after the rename');
+    expect((await db.collection('app_locks').indexes()).map(({ name }) => name)).toEqual([
+      '_id_',
+      'app_locks_name_key',
+    ]);
+    expectSuccess(await runDbSign(ctx, []), 'db sign after db update');
+    expectSuccess(await runDbVerify(ctx, []), 'db verify after the rename');
+    expect(await db.collection('app_locks').find().toArray()).toMatchObject([{ name: 'kept' }]);
+  });
+
+  it('db verify sends the owner of a collection prisma_config to db sign, which says how to move it and changes nothing', async () => {
+    const { ctx, db } = await setup('prisma_config');
+    await db.collection('prisma_config').insertOne({ name: 'kept' });
+
+    const verify = await runDbVerify(ctx, ['--schema-only']);
+    const sign = await runDbSign(ctx, []);
+
+    expect(verify.exitCode).not.toBe(0);
+    expect(verify.stderr).toContain(
+      "If the documents in it are your application's, run `prisma db sign` first",
+    );
+    expect(sign.exitCode).not.toBe(0);
+    expect(sign.stderr).toContain('prisma_config');
+    expect(sign.stderr).toContain('renameCollection');
+    expect((await db.listCollections().toArray()).map(({ name }) => name)).toEqual([
+      'prisma_config',
+    ]);
+    expect(await db.collection('prisma_config').find().toArray()).toMatchObject([{ name: 'kept' }]);
+  });
+
   it('refuses a contract that declares one', async () => {
     const { ctx } = await setup('prisma_locks');
 
