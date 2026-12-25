@@ -27,7 +27,7 @@ Open this list before you propose a new feature or surface, or judge a feature r
 - [ADR 298](adrs/ADR%20298%20-%20Prisma%208%20has%20no%20fluent%20relation%20API.md): no fluent relation API; load related rows with `.include(...)`.
 - [ADR 299](adrs/ADR%20299%20-%20Prisma%208%20has%20no%20Prisma.skip.md): no `Prisma.skip`; an optional filter is written with the collection's `with`, and optional equality filters with `with(optionalFilters({ … }))`.
 - [ADR 300](adrs/ADR%20300%20-%20Prisma%208%20has%20no%20omit%20under%20that%20name.md): no `omit` under that name; name the fields you want with `select(...)`.
-- [ADR 301](adrs/ADR%20301%20-%20Prisma%208%20has%20no%20relationMode%20prisma.md): no `relationMode = "prisma"`; use foreign keys in the database.
+- [ADR 301](adrs/ADR%20301%20-%20Prisma%208%20has%20no%20relationMode%20prisma.md): no `relationMode = "prisma"`; use foreign keys in the database. A Prisma 7 schema that has it can still be a contract source.
 - [ADR 302](adrs/ADR%20302%20-%20Prisma%208%20does%20not%20split%20large%20IN%20lists.md): Prisma 8 does not split large `IN` lists; load related rows with `.include(...)`, which the database joins.
 - [ADR 303](adrs/ADR%20303%20-%20Prisma%208%20has%20no%20read%20replicas%20in%20the%20core.md): no read replicas in the core; create a separate `db` client for each data store.
 - [ADR 304](adrs/ADR%20304%20-%20Prisma%208%20has%20no%20automatic%20batching.md): no automatic batching of lookups; load related rows with `.include(...)`, which the database joins.

@@ -1195,11 +1195,23 @@ The Prisma 7 schema has no `datasource` block, or its `provider` is not one the 
 
 ### PSL.PRISMA7_REFERENTIAL_ACTION_UNSUPPORTED
 
-`SetNull` on a relation over a required foreign key field, or `SetDefault` over a required field with no column default. Make the fields optional, give them a column default, or choose another action. Reported by the Prisma 7 contract source (`prisma7Schema`) during `contract emit` or `contract print`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
+`SetNull` on a relation over a required foreign key field, or `SetDefault` over a required field with no column default. Not raised with `relationMode = "prisma"`, where there is no foreign key to describe. Make the fields optional, give them a column default, or choose another action. Reported by the Prisma 7 contract source (`prisma7Schema`) during `contract emit` or `contract print`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
+
+### PSL.PRISMA7_REFERENTIAL_ACTIONS_NOT_APPLIED
+
+A warning, not an error: `contract emit` still writes the contract. The Prisma 7 schema has `relationMode = "prisma"`, or the older `referentialIntegrity = "prisma"`, so its database has no foreign keys, and the Prisma 7 client carries out `onDelete` and `onUpdate` itself. Prisma 8 does not. A delete that Prisma 7 would refuse succeeds, and where Prisma 7 would change the related rows, they stay as they are. A row can then point at one that is gone, and `include` gives `null` for it, even for a required relation, whose type has no `null`.
+
+Before Prisma 8 deletes a row or changes its key, check or change the related rows in the same transaction. That still misses a row another transaction adds at the same time, which a foreign key would refuse. To add foreign keys, set `relationMode = "foreignKeys"`, in place of `referentialIntegrity` if the schema has that, and let Prisma 7 migrate. That migration fails if any existing row breaks a foreign key.
+
+The message lists the relation fields that have `fields:`, grouped by action: those the schema writes first, then the defaults, marked "the Prisma 7 default". Reported once by the Prisma 7 contract source (`prisma7Schema`), at the `relationMode` or `referentialIntegrity` line, in the `diagnostics` of a successful `contract emit`, with severity `warn`. `where` carries `path` and `line`, and `meta` carries the source's `span`.
 
 ### PSL.PRISMA7_RELATION_MODE_UNSUPPORTED
 
-`relationMode = "prisma"`, or the older `referentialIntegrity = "prisma"`. Remove it or set `relationMode = "foreignKeys"`. Reported by the Prisma 7 contract source (`prisma7Schema`) during `contract emit` or `contract print`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
+With `relationMode = "prisma"`, or the older `referentialIntegrity = "prisma"`, an optional relation field over required foreign key fields that is not ignored, such as `author User?` over `authorId Int`. The database has no foreign key, so the related row can be missing, and a contract cannot say that yet. Prisma 8 does not silently treat the row as always present. Version 8.0.1 raised this code for every schema with that setting; later versions read the others.
+
+If you accept that the row is treated as always present, remove the `?`. Prisma 7's next migration is then empty, and both clients type the relation as never null. It can still be `null` where the row is missing, and Prisma 7 then rejects a filter such as `where: { author: null }`.
+
+Reported by the Prisma 7 contract source (`prisma7Schema`) during `contract emit` or `contract print`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
 
 ### PSL.PRISMA7_RELATION_NAME_SHARED
 
