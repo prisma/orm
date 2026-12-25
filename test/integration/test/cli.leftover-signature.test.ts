@@ -181,6 +181,84 @@ withTempDir(({ createTempDir }) => {
       timeouts.spinUpPpgDev,
     );
   });
+  describe.each([
+    { policy: 'data-loss-with-consent', consent: ['--delete', 'public.test_box'] },
+    { policy: 'data-loss-permitted', consent: [] },
+  ])(
+    'db update after an extension with a table is removed, under $policy',
+    ({ policy, consent }) => {
+      it(
+        'says that it drops the table it drops, and that the rest stays',
+        async () => {
+          await withDevDatabase(async ({ connectionString }) => {
+            const project = setupTestDirectoryFromFixtures(
+              createTempDir,
+              'db-init-with-contract-space',
+              'prisma.config.with-db.ts',
+              { '{{DB_URL}}': connectionString },
+            );
+            const run = async (...argv: readonly string[]) => {
+              const ran = await runOnEngine(project, [...argv, '--no-interactive', '--no-color']);
+              expect(ran.exitCode, `${argv.join(' ')}: ${ran.stdout}\n${ran.stderr}`).toBe(0);
+              return `${ran.stdout}\n${ran.stderr}`;
+            };
+            await run('contract', 'emit');
+            writeFileSync(
+              project.configPath,
+              readFileSync(project.configPath, 'utf-8').replace(
+                'extensions: [testContractSpaceExtension],',
+                'extensions: [],',
+              ),
+            );
+            await run('contract', 'emit');
+            await run('db', 'update');
+            await withClient(connectionString, async (client) => {
+              await client.query('CREATE TABLE test_box (x int4 NOT NULL, y int4 NOT NULL)');
+              await client.query('INSERT INTO test_box VALUES (1, 2)');
+              await client.query('CREATE VIEW test_box_view AS SELECT 1 AS x');
+              await client.query(
+                'INSERT INTO prisma.signatures (space, core_hash, profile_hash) VALUES ($1, $2, $2)',
+                [EXT_SPACE_ID, EXT_HEAD_HASH],
+              );
+              await client.query('DELETE FROM prisma.config');
+              await client.query('INSERT INTO prisma.config (policies) VALUES ($1)', [
+                JSON.stringify({
+                  change: ['migrate', 'reconcile'],
+                  dataProtection: {
+                    dataLoss: policy,
+                    accessWidening: 'access-widening-with-consent',
+                  },
+                }),
+              ]);
+            });
+            const leftOfExtension = () =>
+              withClient(connectionString, async (client) => {
+                const { rows } = await client.query<{ relname: string }>(
+                  "SELECT relname FROM pg_class WHERE relname LIKE 'test_box%' ORDER BY relname",
+                );
+                return rows.map(({ relname }) => relname);
+              });
+
+            const initDryRun = await run('db', 'init', '--dry-run');
+            expect(initDryRun).toContain('The database objects it created stay in the database;');
+
+            const dryRun = await run('db', 'update', '--dry-run');
+            expect(dryRun).toContain('Drop table "test_box"');
+            expect(dryRun).toContain('To keep one, declare it in your own contract first.');
+            expect(dryRun).not.toContain('The database objects it created stay');
+            expect(await leftOfExtension()).toEqual(['test_box', 'test_box_view']);
+
+            const update = await run('db', 'update', ...consent);
+            expect(update).toContain('those listed as drops above are gone');
+            expect(update).not.toContain('The database objects it created stay');
+            expect(await leftOfExtension()).toEqual(['test_box_view']);
+          });
+        },
+        timeouts.spinUpPpgDev,
+      );
+    },
+  );
+
   describe('removing an extension whose signature a real apply wrote', () => {
     it(
       'leaves the row while db migrate has nothing to apply, and removes it with the next migration',

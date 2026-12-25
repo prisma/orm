@@ -80,7 +80,7 @@ function spaceNodes(
 }
 
 /**
- * The signatures of spaces the project no longer has that a run removed, or that an apply would remove. Removing a signature drops nothing the space created.
+ * The signatures of spaces the project no longer has that a run removed, or that an apply would remove. Removing a signature drops nothing the space created, but a `db update` plan drops the objects it finds that no contract declares: `dropsUndeclared` says that this run's operations can include such drops.
  */
 export function leftoverSignatureBlocks(
   signatures:
@@ -94,6 +94,7 @@ export function leftoverSignatureBlocks(
   tense: 'removed' | 'would remove' | 'not removed after apply' | 'not removed after sign',
   configuredExtensionIds: ReadonlySet<string>,
   invocation: CliInvocation,
+  dropsUndeclared = false,
 ): readonly Block[] {
   if (signatures === undefined || signatures.length === 0) return [];
   if (tense === 'not removed after apply' || tense === 'not removed after sign') {
@@ -117,13 +118,19 @@ export function leftoverSignatureBlocks(
       const one = items.length === 1;
       const names = items.map(({ space }) => `"${space}"`).join(', ');
       const what = `${verb} the ${one ? 'signature of extension' : 'signatures of extensions'} ${names}, ${leftoverExtensionClause(kind, one)}: the record Prisma keeps of the contract ${one ? 'its' : 'their'} part of the database is at.`;
+      const it = one ? 'it' : 'they';
+      const created = dropsUndeclared
+        ? tense === 'removed'
+          ? `Of the database objects ${it} created, those listed as drops above are gone, because no contract declares them. The others stay in the database`
+          : `An apply drops those of the database objects ${it} created that are listed as drops above, because no contract declares them. To keep one, declare it in your own contract first. The others stay in the database`
+        : `The database objects ${it} created stay${kind === 'removed' ? ' in the database' : ''}`;
       return {
         kind: 'summary',
         status: 'info',
         text:
           kind === 'removed'
-            ? `${what} The database objects ${one ? 'it' : 'they'} created stay in the database; drop them yourself if you no longer need them.`
-            : `${what} The database objects ${one ? 'it' : 'they'} created stay. A database extension such a package needs is declared by your contract now.`,
+            ? `${what} ${created}; drop them yourself if you no longer need them.`
+            : `${what} ${created}. A database extension such a package needs is declared by your contract now.`,
       };
     },
   );
@@ -335,6 +342,7 @@ function planBlocks(
   invocation: CliInvocation,
   migrationPlan: MigrationPlanArguments | undefined,
   configuredExtensionIds: ReadonlySet<string>,
+  dropsUndeclared: boolean,
 ): readonly Block[] {
   const planned = result.plannedAdvanceRef;
   return [
@@ -348,6 +356,7 @@ function planBlocks(
       'would remove',
       configuredExtensionIds,
       invocation,
+      dropsUndeclared,
     ),
     {
       kind: 'fields',
@@ -440,6 +449,7 @@ function applyBlocks(
   invocation: CliInvocation,
   migrationPlan: MigrationPlanArguments | undefined,
   configuredExtensionIds: ReadonlySet<string>,
+  dropsUndeclared: boolean,
 ): readonly Block[] {
   const advanced = result.advancedRef;
   return [
@@ -454,12 +464,14 @@ function applyBlocks(
       'removed',
       configuredExtensionIds,
       invocation,
+      dropsUndeclared,
     ),
     ...leftoverSignatureBlocks(
       result.signaturesNotRemoved,
       'not removed after apply',
       configuredExtensionIds,
       invocation,
+      dropsUndeclared,
     ),
     ...(advanced === null || advanced === undefined
       ? []
@@ -479,17 +491,20 @@ function applyBlocks(
 /**
  * What a `db init` / `db update` result looks like in human mode. Printed commands repeat
  * `invocation`, and a printed `migration plan` is `migrationPlan`, which `db init`
- * does not give.
+ * does not give. `command` tells whether the plan could drop what no contract declares, which only
+ * `db update` does.
  */
 export function migrationResultBlocks(
   result: MigrationCommandResult,
   invocation: CliInvocation,
   migrationPlan: MigrationPlanArguments | undefined,
   configuredExtensionIds: ReadonlySet<string>,
+  command: 'db init' | 'db update',
 ): readonly Block[] {
+  const dropsUndeclared = command === 'db update' && result.plan.operations.length > 0;
   return result.mode === 'plan'
-    ? planBlocks(result, invocation, migrationPlan, configuredExtensionIds)
-    : applyBlocks(result, invocation, migrationPlan, configuredExtensionIds);
+    ? planBlocks(result, invocation, migrationPlan, configuredExtensionIds, dropsUndeclared)
+    : applyBlocks(result, invocation, migrationPlan, configuredExtensionIds, dropsUndeclared);
 }
 
 /** Where the user goes next, as typed actions rather than trailing prose. */

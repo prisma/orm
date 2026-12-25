@@ -284,6 +284,31 @@ describe('executeMigrate and a signature of a space the project no longer has', 
     });
   });
 
+  describe('in a run that can drop what no contract declares, as `db update` can', () => {
+    const textOf = (tense: 'removed' | 'would remove', configured: readonly string[]) =>
+      leftoverSignatureBlocks([LEFTOVER], tense, new Set(configured), INVOCATION, true).map(
+        (block) => Reflect.get(block, 'text'),
+      );
+
+    it('says in a dry run that an apply drops the listed objects, and how to keep one', () => {
+      expect(textOf('would remove', [])).toEqual([
+        'Would remove the signature of extension "pgvector", which is no longer in `extensions`: the record Prisma keeps of the contract its part of the database is at. An apply drops those of the database objects it created that are listed as drops above, because no contract declares them. To keep one, declare it in your own contract first. The others stay in the database; drop them yourself if you no longer need them.',
+      ]);
+    });
+
+    it('says after an apply that the listed objects are gone', () => {
+      expect(textOf('removed', [])).toEqual([
+        'Removed the signature of extension "pgvector", which is no longer in `extensions`: the record Prisma keeps of the contract its part of the database is at. Of the database objects it created, those listed as drops above are gone, because no contract declares them. The others stay in the database; drop them yourself if you no longer need them.',
+      ]);
+    });
+
+    it('does not suggest dropping the others for an extension still in `extensions`', () => {
+      expect(textOf('removed', ['pgvector'])).toEqual([
+        'Removed the signature of extension "pgvector", whose package no longer keeps its own migrations: the record Prisma keeps of the contract its part of the database is at. Of the database objects it created, those listed as drops above are gone, because no contract declares them. The others stay in the database. A database extension such a package needs is declared by your contract now.',
+      ]);
+    });
+  });
+
   it('repeats --db in the command it prints when the run was given one', () => {
     const [block] = leftoverSignatureBlocks(
       [{ ...LEFTOVER, reason: 'connection lost', next: 'db-sign' }],
