@@ -100,7 +100,7 @@ export function describeOrmIncludesWithoutAKey(
           ]);
         }));
 
-      it.each(['byAt', 'byDay', 'byAmount', 'byBig', 'byToken'] as const)(
+      it.each(['byAt', 'byDay', 'byAmount', 'byBig', 'byToken', 'byPrecise'] as const)(
         'matches the exact value of a column of another type: %s',
         (relation) =>
           using(async ({ Entry }) => {
