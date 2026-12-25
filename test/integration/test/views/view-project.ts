@@ -45,6 +45,11 @@ export function viewProject(createTempDir: () => string, connectionString: strin
     return result;
   };
 
+  const emitSource = async (source: string): Promise<void> => {
+    writeFileSync(project.contractPath, source);
+    await succeed('contract', 'emit');
+  };
+
   const migrations = join(project.testDir, 'migrations/app');
   const directories = (): readonly string[] =>
     existsSync(migrations)
@@ -56,12 +61,17 @@ export function viewProject(createTempDir: () => string, connectionString: strin
     run,
     succeed,
     /** Changes the contract source and emits it. */
-    async emit(spec: ContractSpec): Promise<void> {
-      writeFileSync(
-        project.contractPath,
+    emit: (spec: ContractSpec): Promise<void> =>
+      emitSource(
         `import { contractWith } from ${JSON.stringify(CONTRACT_WITH)};\nexport const contract = contractWith(${JSON.stringify(spec)});\n`,
-      );
-      await succeed('contract', 'emit');
+      ),
+    emitSource,
+    /** Writes an empty migration that starts and ends at the contract, and returns the path of its migration.ts. */
+    async newMigration(name: string, from: string): Promise<string> {
+      await succeed('migration', 'new', '--name', name, '--from', from);
+      const written = directories().find((directory) => directory.endsWith(`_${name}`));
+      if (written === undefined) throw new Error(`No migration ${name} was written.`);
+      return join(migrations, written, 'migration.ts');
     },
     /** Plans a migration and returns the path of its migration.ts, with the run, and that of a baseline the plan wrote before it. */
     async plan(name: string, ...argv: readonly string[]) {
