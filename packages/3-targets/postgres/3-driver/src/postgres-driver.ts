@@ -304,16 +304,16 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     try {
       return await attempt(name);
     } catch (error) {
-      if (
-        !isStalePreparedStatementError(error) ||
-        transactionEndingsOn(this.heldClient()) !== endings
-      ) {
+      if (!isStalePreparedStatementError(error)) {
         throw error;
       }
       // pg's parsedStatements still records the old name; only a fresh name
       // forces pg to re-Parse on this Client.
       const retryName = this.options.handleAllocator.mint();
       preparedStatementHandle.set(retryName);
+      if (transactionEndingsOn(this.heldClient()) !== endings) {
+        throw error;
+      }
       try {
         return await attempt(retryName);
       } catch (retryError) {
@@ -392,6 +392,7 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
   private async *runQuery<Row>(request: SqlExecuteRequest, name?: string): AsyncIterable<Row> {
     const client = this.heldClient() ?? (await this.acquireClient());
     const endings = transactionEndingsOn(this.heldClient());
+    let cursorFailure: unknown;
     let rows: ReadonlyArray<Record<string, unknown>>;
     try {
       if (!this.options.cursorDisabled) {
@@ -445,17 +446,20 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
           // real pg errors and errors from a lost connection propagate.
           if (
             hasLostConnection(client) ||
-            transactionEndingsOn(this.heldClient()) !== endings ||
             !(cursorError instanceof Error) ||
             isPostgresError(cursorError)
           ) {
             throw cursorError;
           }
+          cursorFailure = cursorError;
         } finally {
           await close();
         }
       }
 
+      if (transactionEndingsOn(this.heldClient()) !== endings) {
+        throw cursorFailure;
+      }
       rows = await this.executeBuffered(client, request.sql, request.params, name);
     } catch (error) {
       throw normalizeStatementError(client, error);
@@ -615,6 +619,28 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
   }
 }
 
+/** A queryable on a client the caller holds. */
+abstract class PostgresHeldQueryable extends PostgresQueryable {
+  protected readonly client: PoolClient | Client;
+
+  constructor(client: PoolClient | Client, options: ConnectionOptions) {
+    super(options);
+    this.client = client;
+  }
+
+  protected override heldClient(): PoolClient | Client {
+    return this.client;
+  }
+
+  override acquireClient(): Promise<PoolClient | Client> {
+    return Promise.resolve(this.client);
+  }
+
+  override releaseClient(_client: PoolClient | Client): Promise<void> {
+    return Promise.resolve();
+  }
+}
+
 /**
  * Transaction-open flag shared between a connection and the driver whose
  * socket it borrows. A direct driver runs every query — connection-scoped or
@@ -629,8 +655,7 @@ interface SharedTransactionState {
   unfinishedOnServer: boolean;
 }
 
-class PostgresConnectionImpl extends PostgresQueryable implements SqlConnection {
-  #connection: PoolClient | Client;
+class PostgresConnectionImpl extends PostgresHeldQueryable implements SqlConnection {
   #onRelease: (() => void) | undefined;
   #onDestroy: ((reason: unknown) => Promise<void> | void) | undefined;
   #txState: SharedTransactionState;
@@ -642,23 +667,10 @@ class PostgresConnectionImpl extends PostgresQueryable implements SqlConnection 
     onDestroy?: (reason: unknown) => Promise<void> | void,
     txState?: SharedTransactionState,
   ) {
-    super(options);
-    this.#connection = connection;
+    super(connection, options);
     this.#onRelease = onRelease;
     this.#onDestroy = onDestroy;
     this.#txState = txState ?? { open: false, unfinishedOnServer: false };
-  }
-
-  protected override heldClient(): PoolClient | Client {
-    return this.#connection;
-  }
-
-  override acquireClient(): Promise<PoolClient | Client> {
-    return Promise.resolve(this.#connection);
-  }
-
-  override releaseClient(_client: PoolClient | Client): Promise<void> {
-    return Promise.resolve();
   }
 
   protected override inExplicitTransaction(): boolean {
@@ -676,18 +688,18 @@ class PostgresConnectionImpl extends PostgresQueryable implements SqlConnection 
       start?.isolationLevel !== undefined
         ? statements[validatePostgresIsolationLevel(start.isolationLevel)]
         : 'BEGIN';
-    const releaseLock = await acquireClientQueryLock(this.#connection);
+    const releaseLock = await acquireClientQueryLock(this.client);
     try {
-      assertClientUsable(this.#connection);
-      await this.#connection.query(sql).catch(rethrowClientError(this.#connection));
-      firstFailureSinceLastSuccess.delete(this.#connection);
+      assertClientUsable(this.client);
+      await this.client.query(sql).catch(rethrowClientError(this.client));
+      firstFailureSinceLastSuccess.delete(this.client);
     } finally {
       releaseLock();
     }
     this.#txState.open = true;
     this.#txState.unfinishedOnServer = true;
     return new PostgresTransactionImpl(
-      this.#connection,
+      this.client,
       this.options,
       () => {
         this.#txState.open = false;
@@ -699,7 +711,7 @@ class PostgresConnectionImpl extends PostgresQueryable implements SqlConnection 
   }
 
   async release(): Promise<void> {
-    const conn = this.#connection;
+    const conn = this.client;
     if ('release' in conn) {
       conn.release();
     }
@@ -715,7 +727,7 @@ class PostgresConnectionImpl extends PostgresQueryable implements SqlConnection 
     this.#onDestroy = undefined;
     this.#onRelease = undefined;
 
-    const conn = this.#connection;
+    const conn = this.client;
     markClientAbandoned(conn);
     void closeClientStreams(conn).catch(() => undefined);
     if ('release' in conn) {
@@ -738,8 +750,7 @@ class PostgresConnectionImpl extends PostgresQueryable implements SqlConnection 
   }
 }
 
-class PostgresTransactionImpl extends PostgresQueryable implements SqlTransaction {
-  #connection: PoolClient | Client;
+class PostgresTransactionImpl extends PostgresHeldQueryable implements SqlTransaction {
   #onSettled: (() => void) | undefined;
   readonly #onEnded: () => void;
 
@@ -749,22 +760,9 @@ class PostgresTransactionImpl extends PostgresQueryable implements SqlTransactio
     onSettled: () => void,
     onEnded: () => void,
   ) {
-    super(options);
-    this.#connection = connection;
+    super(connection, options);
     this.#onSettled = onSettled;
     this.#onEnded = onEnded;
-  }
-
-  protected override heldClient(): PoolClient | Client {
-    return this.#connection;
-  }
-
-  override acquireClient(): Promise<PoolClient | Client> {
-    return Promise.resolve(this.#connection);
-  }
-
-  override releaseClient(_client: PoolClient | Client): Promise<void> {
-    return Promise.resolve();
   }
 
   protected override inExplicitTransaction(): boolean {
@@ -784,14 +782,12 @@ class PostgresTransactionImpl extends PostgresQueryable implements SqlTransactio
   // no longer matches reality.
   async commit(): Promise<void> {
     await endTransactionOn(
-      this.#connection,
+      this.client,
       async () => {
-        const result = await this.#connection
-          .query('COMMIT')
-          .catch(rethrowClientError(this.#connection));
+        const result = await this.client.query('COMMIT').catch(rethrowClientError(this.client));
         this.#onEnded();
         if (result.command === 'ROLLBACK') {
-          throw transactionRolledBackError(firstFailureSinceLastSuccess.get(this.#connection));
+          throw transactionRolledBackError(firstFailureSinceLastSuccess.get(this.client));
         }
       },
       () => this.#settle(),
@@ -800,9 +796,9 @@ class PostgresTransactionImpl extends PostgresQueryable implements SqlTransactio
 
   async rollback(): Promise<void> {
     await endTransactionOn(
-      this.#connection,
+      this.client,
       async () => {
-        await this.#connection.query('ROLLBACK').catch(rethrowClientError(this.#connection));
+        await this.client.query('ROLLBACK').catch(rethrowClientError(this.client));
         this.#onEnded();
       },
       () => this.#settle(),
@@ -810,30 +806,16 @@ class PostgresTransactionImpl extends PostgresQueryable implements SqlTransactio
   }
 
   async savepoint(name: string): Promise<SqlTransaction> {
-    return openPostgresSavepoint(this.#connection, this.options, name);
+    return openPostgresSavepoint(this.client, this.options, name);
   }
 }
 
-class PostgresSavepointImpl extends PostgresQueryable implements SqlTransaction {
-  readonly #connection: PoolClient | Client;
+class PostgresSavepointImpl extends PostgresHeldQueryable implements SqlTransaction {
   readonly #name: string;
 
   constructor(connection: PoolClient | Client, options: ConnectionOptions, name: string) {
-    super(options);
-    this.#connection = connection;
+    super(connection, options);
     this.#name = name;
-  }
-
-  protected override heldClient(): PoolClient | Client {
-    return this.#connection;
-  }
-
-  override acquireClient(): Promise<PoolClient | Client> {
-    return Promise.resolve(this.#connection);
-  }
-
-  override releaseClient(_client: PoolClient | Client): Promise<void> {
-    return Promise.resolve();
   }
 
   protected override inExplicitTransaction(): boolean {
@@ -841,15 +823,15 @@ class PostgresSavepointImpl extends PostgresQueryable implements SqlTransaction 
   }
 
   async commit(): Promise<void> {
-    await endSavepoint(this.#connection, `RELEASE SAVEPOINT ${this.#name}`);
+    await endSavepoint(this.client, `RELEASE SAVEPOINT ${this.#name}`);
   }
 
   async rollback(): Promise<void> {
-    await endSavepoint(this.#connection, `ROLLBACK TO SAVEPOINT ${this.#name}`);
+    await endSavepoint(this.client, `ROLLBACK TO SAVEPOINT ${this.#name}`);
   }
 
   async savepoint(name: string): Promise<SqlTransaction> {
-    return openPostgresSavepoint(this.#connection, this.options, name);
+    return openPostgresSavepoint(this.client, this.options, name);
   }
 }
 

@@ -120,6 +120,7 @@ import type {
 import {
   type OpenTransaction,
   OuterTransaction,
+  resultAfterTransactionClosedError,
   savepointOptionsUnsupportedError,
   type TransactionRuntime,
   transactionClosedError,
@@ -1948,11 +1949,11 @@ function guardedTransactionContext(
     }
     for await (const row of open()) {
       if (isClosed()) {
-        throw transactionClosedError();
+        throw resultAfterTransactionClosedError();
       }
       yield row;
       if (isClosed()) {
-        throw transactionClosedError();
+        throw resultAfterTransactionClosedError();
       }
     }
   }
