@@ -23,6 +23,7 @@ export const deleteRule: Rule = (graph, node, inputs) => {
   const read = findOfSameCondition(graph, inputs, table, where);
   if (
     read === undefined ||
+    read.find.returns.length === 0 ||
     graph.readersOf(read.id).length > 0 ||
     !readsTableAsFound(graph, inputs, read, table)
   ) {

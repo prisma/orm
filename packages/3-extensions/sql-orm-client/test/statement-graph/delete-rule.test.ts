@@ -97,6 +97,13 @@ describe('the delete rule, on a contract with returning', () => {
       },
     ],
     [
+      'the Find of the same condition reads no column',
+      (graph: Graph) => {
+        const found = findUsers([nameIsAda], []);
+        return { find: addWithState(graph, found), where: found.ast.where };
+      },
+    ],
+    [
       'a node already reads the Find',
       (graph: Graph) => {
         const found = findUsers([nameIsAda], ['id', 'name']);

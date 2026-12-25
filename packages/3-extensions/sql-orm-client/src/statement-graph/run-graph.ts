@@ -238,7 +238,17 @@ function rowsOf(
 }
 
 function rowStream(executed: Executed): AsyncIterableResult<StorageRow> {
-  return executed instanceof AsyncIterableResult ? executed : streamOf([]);
+  return executed instanceof AsyncIterableResult
+    ? executed
+    : new AsyncIterableResult(rowsWithoutColumns(executed));
+}
+
+/** A row without columns for each row a write without `RETURNING` wrote, once the write has finished. */
+async function* rowsWithoutColumns(
+  written: Promise<SqlStatementStats>,
+): AsyncGenerator<StorageRow, void, unknown> {
+  const { affectedRows } = await written;
+  for (let row = 0; row < affectedRows; row++) yield {};
 }
 
 function streamOf(rows: readonly StorageRow[]): AsyncIterableResult<StorageRow> {
