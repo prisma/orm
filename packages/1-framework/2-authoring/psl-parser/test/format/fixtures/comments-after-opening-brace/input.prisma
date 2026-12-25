@@ -5,3 +5,8 @@ model X { /* mark1 */ // mark2
 enum Role { /* first *//* second */ /* third */
   USER
 }
+
+model Account { /* internal */ /// Applies to the whole block.
+
+  id Int @id
+}

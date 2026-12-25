@@ -8,3 +8,9 @@ enum Role { /* first */
   /* third */
   USER
 }
+
+model Account { /* internal */
+  /// Applies to the whole block.
+
+  id Int @id
+}
