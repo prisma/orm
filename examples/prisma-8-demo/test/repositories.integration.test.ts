@@ -1371,7 +1371,7 @@ describe('ORM client integration examples', () => {
           await seedOrmClientData(runtime);
 
           // Spy *after* seeding so we don't count seed inserts.
-          const driverQuerySpy = vi.spyOn(driver, 'query');
+          const driverQuerySpy = vi.spyOn(driver, 'queryAll');
 
           const first = await ormClientFindUserByIdCached(seededUserIds.admin, orm);
           const driverCallsAfterFirst = driverQuerySpy.mock.calls.length;
@@ -1409,7 +1409,7 @@ describe('ORM client integration examples', () => {
             'admin-renamed@example.com',
             orm,
           );
-          const driverQuerySpy = vi.spyOn(driver, 'query');
+          const driverQuerySpy = vi.spyOn(driver, 'queryAll');
           const after = await ormClientFindUserByIdCached(seededUserIds.admin, orm);
 
           expect({
@@ -1436,7 +1436,7 @@ describe('ORM client integration examples', () => {
 
         try {
           await seedOrmClientData(runtime);
-          const driverQuerySpy = vi.spyOn(driver, 'query');
+          const driverQuerySpy = vi.spyOn(driver, 'queryAll');
 
           // Prime the cache.
           await ormClientFindUserByIdCached(seededUserIds.admin, orm);
@@ -1467,7 +1467,7 @@ describe('ORM client integration examples', () => {
 
         try {
           await seedOrmClientData(runtime);
-          const driverQuerySpy = vi.spyOn(driver, 'query');
+          const driverQuerySpy = vi.spyOn(driver, 'queryAll');
 
           const first = await ormClientGetUsersCached(2, orm);
           const callsAfterFirst = driverQuerySpy.mock.calls.length;
@@ -1502,7 +1502,7 @@ describe('ORM client integration examples', () => {
 
         try {
           await seedOrmClientData(runtime);
-          const driverQuerySpy = vi.spyOn(driver, 'query');
+          const driverQuerySpy = vi.spyOn(driver, 'queryAll');
 
           // Prime the cache under an explicit key.
           const first = await ormClientGetUsersCached(2, orm, { key: 'user-list:demo' });
