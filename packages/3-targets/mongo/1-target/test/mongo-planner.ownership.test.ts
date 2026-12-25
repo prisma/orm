@@ -146,7 +146,7 @@ describe('MongoMigrationPlanner, collections of other contract spaces', () => {
         kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
           'Cannot rename model "Event" to "AppEvent": another contract space declares collection "events"',
-        why: 'The statement renames collection "events" to "app_events", which would take that contract space\'s collection away. If collection "events" holds the documents of model "Event", make this change first, without the extension that declares the collection, and add the extension afterwards. If the documents belong to the extension, leave out this statement: collection "events" then stays as it is, and collection "app_events" starts without documents.',
+        why: 'The statement renames collection "events" to "app_events", which would take that contract space\'s collection away. If collection "events" holds the documents of model "Event", make this change first, without the extension that declares the collection, and apply it to every database. Add the extension only after that, because a command applies an extension\'s migrations before the application\'s. If the documents belong to the extension, leave out this statement: collection "events" then stays as it is, and collection "app_events" starts without documents.',
       },
     ]);
   });
@@ -182,7 +182,7 @@ describe('MongoMigrationPlanner, collections of other contract spaces', () => {
         kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary:
           'Cannot rename collection "events" to "app_events": another contract space declares collection "events"',
-        why: 'The collection of model "Event" changes from "events" to "app_events", and another contract space declares collection "events", so a rename would take that contract space\'s collection away. If collection "events" holds the documents of model "Event", make this change first, without the extension that declares the collection, and add the extension afterwards. If the documents belong to the extension, remove model "Event" from the contract source in one change and add it back in a second, which starts collection "app_events" without documents.',
+        why: 'The collection of model "Event" changes from "events" to "app_events", and another contract space declares collection "events", so a rename would take that contract space\'s collection away. If collection "events" holds the documents of model "Event", make this change first, without the extension that declares the collection, and apply it to every database. Add the extension only after that, because a command applies an extension\'s migrations before the application\'s. If the documents belong to the extension, remove model "Event" from the contract source in one change and add it back in a second, which starts collection "app_events" without documents.',
       },
     ]);
   });

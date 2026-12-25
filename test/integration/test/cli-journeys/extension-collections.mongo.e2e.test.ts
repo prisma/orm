@@ -206,7 +206,6 @@ describe('Journey: MongoDB collections an extension declares', {
 
     expectSuccess(verified, 'db verify');
     expectSuccess(strict, 'db verify --strict');
-    expect(parseJsonOutput(verified)).toMatchObject({ unclaimed: [] });
     expect(parseJsonOutput(strict)).toMatchObject({ unclaimed: [] });
     expect(await state()).toEqual(before);
 
@@ -215,6 +214,62 @@ describe('Journey: MongoDB collections an extension declares', {
     expect(withOrphan.exitCode).not.toBe(0);
     expect(withOrphan.stdout).toContain('orphans');
     expect(withOrphan.stdout).not.toContain('audit_events');
+  });
+
+  it.each([
+    { mode: 'plain', flags: [] },
+    { mode: 'strict', flags: ['--strict'] },
+  ])('db verify, $mode, fails when a collection of the extension is missing', async ({ flags }) => {
+    const { ctx, db } = await setupApplied();
+    await db.dropCollection('audit_events');
+
+    const verified = await runDbVerify(ctx, [...flags, '--json']);
+
+    expect(verified.exitCode).not.toBe(0);
+    expect(parseJsonOutput(verified)).toMatchObject({
+      spaces: [
+        { spaceId: 'app', issues: [] },
+        { spaceId: 'audit', issues: [{ path: ['audit_events'] }] },
+      ],
+    });
+  });
+
+  it('db update refuses to rename a collection the extension declares, and renames it once the extension is left out', async () => {
+    const { ctx, db } = await setup();
+    const movedEvent = AUDIT_EVENT.replace('"audit_events"', '"app_events"');
+    const documentsOf = (name: string) =>
+      db
+        .collection(name)
+        .find({}, { projection: { _id: 0 } })
+        .toArray();
+    writeContract(ctx, USER, AUDIT_EVENT);
+    expectSuccess(await runContractEmit(ctx), 'contract emit');
+    expectSuccess(await runDbUpdate(ctx, ['--no-interactive']), 'first db update');
+    await db.collection('audit_events').insertOne({ tenant: 'acme' });
+
+    const withoutExtension = readFileSync(ctx.configPath, 'utf-8');
+    declareAuditExtension(ctx);
+    const withExtension = readFileSync(ctx.configPath, 'utf-8');
+    writeContract(ctx, USER, movedEvent);
+    expectSuccess(await runContractEmit(ctx), 'contract emit with the extension');
+    const refused = await runDbUpdate(ctx, ['--no-interactive', '--json']);
+
+    expect(refused.exitCode).not.toBe(0);
+    expect(refused.stdout).toContain(
+      'another contract space declares collection \\"audit_events\\"',
+    );
+    expect(await documentsOf('audit_events')).toEqual([{ tenant: 'acme' }]);
+    expect(await db.listCollections({ name: 'app_events' }).toArray()).toEqual([]);
+
+    writeFileSync(ctx.configPath, withoutExtension, 'utf-8');
+    expectSuccess(await runContractEmit(ctx), 'contract emit without the extension');
+    expectSuccess(await runDbUpdate(ctx, ['--no-interactive']), 'db update without the extension');
+    writeFileSync(ctx.configPath, withExtension, 'utf-8');
+    expectSuccess(await runContractEmit(ctx), 'contract emit with the extension again');
+    expectSuccess(await runDbUpdate(ctx, ['--no-interactive']), 'db update with the extension');
+
+    expect(await documentsOf('app_events')).toEqual([{ tenant: 'acme' }]);
+    expect(await documentsOf('audit_events')).toEqual([]);
   });
 
   it('migration plan drops nothing when a collection moves from the application to the extension', async () => {

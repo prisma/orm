@@ -701,7 +701,7 @@ function anotherSpaceOwnsRefusals(
   const { from, to } = change;
   const moving = modelsText(change.renames.map((rename) => rename.from));
   const owned = `another contract space declares collection "${from}"`;
-  const keep = `If collection "${from}" holds the documents of ${moving}, make this change first, without the extension that declares the collection, and add the extension afterwards.`;
+  const keep = `If collection "${from}" holds the documents of ${moving}, make this change first, without the extension that declares the collection, and apply it to every database. Add the extension only after that, because a command applies an extension's migrations before the application's.`;
   const statements = change.renames.flatMap(({ statement }) =>
     statement === undefined ? [] : [statement],
   );
