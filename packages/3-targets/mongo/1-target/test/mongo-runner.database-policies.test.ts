@@ -27,6 +27,7 @@ import { mongoTargetDescriptor } from '../src/core/migrations/control-target';
 import { createCollection } from '../src/core/migrations/migration-factories';
 import { serializeMongoOps } from '../src/core/migrations/mongo-ops-serializer';
 import { MongoMigrationRunner } from '../src/core/migrations/mongo-runner';
+import { recordOps } from './mongo-runner-harness';
 
 const ALL_POLICY: MigrationOperationPolicy = {
   allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'],
@@ -109,7 +110,7 @@ class PrismaCollectionsStore {
         ...this.signature,
         storageHash: destination.storageHash,
         profileHash: destination.profileHash,
-        updatedAt: new Date(1),
+        updatedAt: new Date(this.signature.updatedAt.getTime() + 1),
       };
       return true;
     },
@@ -129,15 +130,12 @@ class PrismaCollectionsStore {
       this.config = policies;
       return true;
     },
-    readProgress: async () => undefined,
-    writeProgress: async (_space, existing, { migration }, profileHash) => {
-      if (existing === null) {
-        this.signature = { ...signatureAt(migration.from), profileHash, invariants: [] };
-      }
-      return true;
-    },
-    takeOverProgress: async () => true,
-    removeProgress: async () => {},
+    ...recordOps(
+      async () => this.signature,
+      (storageHash, profileHash) => {
+        this.signature = { ...signatureAt(storageHash), profileHash, invariants: [] };
+      },
+    ),
     writeLedgerEntries: async (space, startedFrom, entries) => {
       for (const entry of entries) {
         const key = [space, startedFrom, entry.from, entry.to, entry.migrationHash].join('\0');
@@ -651,7 +649,7 @@ describe('MongoMigrationRunner database policies', () => {
         ...dependencies,
         prismaCollectionOps: {
           ...store.ops,
-          writeProgress: async () => {
+          initUnfinishedMigration: async () => {
             store.signature = signatureAt('other');
             return false;
           },

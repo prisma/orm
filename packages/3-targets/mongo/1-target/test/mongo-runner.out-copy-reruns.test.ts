@@ -19,6 +19,7 @@ import {
   makeRunPlan,
   NOOP_SIGNATURE_OPS,
   type Row,
+  recordOps,
 } from './mongo-runner-harness';
 
 /** Runs `ops` as an application migration on disk, as every dataTransform comes from a migration.ts. */
@@ -157,15 +158,17 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
   });
 
   it('says nothing about the copy when the apply fails after its last operation', async () => {
+    const readSignature = async () => ({
+      storageHash: EMPTY_CONTRACT_HASH,
+      profileHash: 'origin',
+      updatedAt: new Date(0),
+      invariants: [],
+    });
     const harness = makeHarness({
       prismaCollectionOps: {
         ...NOOP_SIGNATURE_OPS,
-        readSignature: async () => ({
-          storageHash: EMPTY_CONTRACT_HASH,
-          profileHash: 'origin',
-          updatedAt: new Date(0),
-          invariants: [],
-        }),
+        readSignature,
+        ...recordOps(readSignature),
         updateSignature: async () => false,
       },
     });

@@ -16,7 +16,7 @@ import { deriveProvidedInvariants } from '@internal/migration-tools/invariants';
 import { ledgerOriginFromStored } from '@internal/migration-tools/ledger-origin';
 import type { MongoContract } from '@internal/mongo-contract';
 import type { MongoMigrationRunnerErrorCode } from '../mongo-target-errors';
-import type { ApplyProgress } from './mongo-apply-progress';
+import { type ApplyProgress, beforeChange } from './mongo-apply-progress';
 import type { PlannedMigration } from './mongo-planned-migrations';
 
 /** A failure of the Mongo runner: one of the codes it returns. */
@@ -37,18 +37,17 @@ export interface SpaceApply {
   signature: Pick<ContractSignatureRecord, 'storageHash' | 'profileHash' | 'invariants'> | null;
   /** Migrations of a database without a signature whose every operation was found done, to be recorded once an operation of a later one changes the database. Until then the database may be one whose schema is already ahead, which `db sign` adopts. */
   foundDone: readonly PlannedMigration[];
-  /** The record of the operations that have finished in the migration being applied; see `mongo-progress-records.ts`. */
-  record: OperationRecord;
+  /** This run's hold on the record of the unfinished migration; see `mongo-unfinished-migration.ts`. */
+  readonly unfinished: UnfinishedMigrationState;
 }
 
-/** What this run knows of the record of finished operations in the space's signature document. */
-export interface OperationRecord {
+export interface UnfinishedMigrationState {
   /** The id by which the record names this run as its owner. */
-  readonly id: string;
-  /** `none`: there is none. `kept`: an earlier run's, which this one took over and has not yet gone beyond. `own`: this run wrote it. `left`: an earlier run's that does not fit, which stays as it is. */
-  readonly state: 'none' | 'kept' | 'own' | 'left';
-  /** How many operations of the migration lie up to the last one that a kept record holds. */
-  readonly covered: number;
+  readonly runId: string;
+  /** The run that owns the record as far as this one knows, `null` when there is none. Another owner in the database means that another run has taken over. */
+  owner: string | null;
+  /** Whether this run has written the record of the migration it is applying. */
+  written: boolean;
 }
 
 const PLANNED_ELSEWHERE_WHY =
@@ -82,7 +81,7 @@ function signatureMovedWhy(
 }
 
 /** The failure of a run that another one took the migration over from, or was first to write the record of. */
-export function recordTakenOverFailure({
+export function takenOverFailure({
   space,
   signature,
   options,
@@ -94,7 +93,7 @@ export function recordTakenOverFailure({
     {
       why: `Another command started to apply migrations to space "${space}" while this run was applying them. ${progress.operationsChangedDatabase ? CHECK_AFTER_OVERLAP : NOTHING_CHANGED}`,
       meta: {
-        reason: 'operationProgress',
+        reason: 'unfinishedMigration',
         spaceId: space,
         expectedStorageHash: ledgerOriginFromStored(signature?.storageHash ?? null),
         destinationStorageHash: options.plan.destination.storageHash,
@@ -219,7 +218,7 @@ export function signatureHolds(
 }
 
 /**
- * Whether another run moved the signature since this one last read or wrote it, to another contract or by adding an invariant, as a migration that starts and ends at one contract does. MongoDB has no lock to hold, so two runs can work at once. Read before each operation, this stops the one that is behind early, before it undoes more of what the other did. Read again before a migration that starts and ends at one contract is recorded, it finds two runs inside the same transform, which the swap can't.
+ * Whether another run moved the signature since this one last read or wrote it, to another contract or by adding an invariant, as a migration that starts and ends at one contract does, or took over the record of the unfinished migration. MongoDB has no lock to hold, so two runs can work at once. Read before each operation, this stops the one that is behind early, before it undoes more of what the other did. Read again before a migration that starts and ends at one contract is recorded, it finds two runs inside the same transform, which the swap can't.
  */
 export async function signatureMovedSinceRead(
   prismaCollectionOps: PrismaCollectionOperations,
@@ -229,9 +228,12 @@ export async function signatureMovedSinceRead(
   const { space, options, progress } = run;
   const expected = run.signature?.storageHash ?? null;
   const known = run.signature?.invariants ?? [];
-  const found = await prismaCollectionOps.readSignature(space);
+  const { signature: found, recordOwner } =
+    await prismaCollectionOps.readSignatureWithRecordOwner(space);
   const sameInvariants = (found?.invariants ?? []).every((id) => known.includes(id));
-  if ((found?.storageHash ?? null) === expected && sameInvariants) return undefined;
+  if ((found?.storageHash ?? null) === expected && sameInvariants) {
+    return recordOwner === run.unfinished.owner ? undefined : takenOverFailure(run);
+  }
   return storageHashMovedFailure(
     space,
     expected,
@@ -267,12 +269,14 @@ async function updateSignature(
   destination: ContractSignatureInsert,
   operationsChangedDatabase: boolean,
 ): Promise<MongoMigrationRunnerFailure | undefined> {
-  const { space, record } = run;
-  const expected = { storageHash: expectedFrom, run: record.id };
+  const { space, unfinished } = run;
+  const expected = { storageHash: expectedFrom, recordOwner: unfinished.owner };
   if (await prismaCollectionOps.updateSignature(space, expected, destination)) return undefined;
-  const recorded = await prismaCollectionOps.readProgress(space);
-  if (recorded !== undefined && recorded.run !== record.id) return recordTakenOverFailure(run);
-  const found = await prismaCollectionOps.readSignature(space);
+  const { signature: found, recordOwner } =
+    await prismaCollectionOps.readSignatureWithRecordOwner(space);
+  if (found?.storageHash === expectedFrom && recordOwner !== unfinished.owner) {
+    return takenOverFailure(run);
+  }
   const failure = signatureSwapFailure(found, expectedFrom);
   if (failure.kind === 'signatureChanged') {
     return signatureChangedFailure(space, expectedFrom, destination);
@@ -393,7 +397,9 @@ export async function recordMigrations(
   run: SpaceApply,
   migrations: readonly PlannedMigration[],
 ): Promise<MongoMigrationRunnerFailure | undefined> {
-  const { options, space, progress, signature } = run;
+  const { options, space, progress, signature, unfinished } = run;
+  const stopped = await beforeChange(progress);
+  if (stopped !== undefined) return stopped;
   const changedDatabase =
     progress.operationsChangedDatabase || (progress.inFlight && progress.inFlightMayHaveWritten);
   const destination = signatureAfter(run, migrations);
@@ -440,6 +446,8 @@ export async function recordMigrations(
     invariants: [...new Set([...(signature?.invariants ?? []), ...destination.invariants])],
   };
   run.foundDone = [];
+  unfinished.owner = null;
+  unfinished.written = false;
   return undefined;
 }
 

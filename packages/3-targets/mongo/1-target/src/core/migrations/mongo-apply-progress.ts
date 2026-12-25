@@ -1,4 +1,5 @@
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
+import type { MongoMigrationRunnerFailure } from './mongo-apply-records';
 import type { PlannedMigration } from './mongo-planned-migrations';
 
 /**
@@ -46,8 +47,8 @@ export interface ApplyProgress {
   recording: readonly PlannedMigration[];
   /** Whether the run is writing down that an operation has finished. */
   notingOperation: boolean;
-  /** Runs once, before the first command of an operation that can change the database. */
-  beforeFirstChange: (() => Promise<void>) | undefined;
+  /** Runs once, before the run changes the database: before the first command of an operation, or before the first write of the ledger and the signature when no operation has to run. A failure stops the run. */
+  beforeFirstChange: (() => Promise<MongoMigrationRunnerFailure | undefined>) | undefined;
   /** What another command changed, when the run found that out only while it recorded migrations after a stop. The stop stays the failure, and this is added to it. */
   changeFoundAfterStop: { readonly of: 'signature' | 'policies'; readonly why: string } | undefined;
 }
@@ -74,11 +75,13 @@ export function newApplyProgress(): ApplyProgress {
   };
 }
 
-/** Runs what has to happen before an operation changes the database, once. */
-export async function beforeChange(progress: ApplyProgress): Promise<void> {
+/** Runs what has to happen before the run changes the database, once. */
+export async function beforeChange(
+  progress: ApplyProgress,
+): Promise<MongoMigrationRunnerFailure | undefined> {
   const { beforeFirstChange } = progress;
   progress.beforeFirstChange = undefined;
-  await beforeFirstChange?.();
+  return beforeFirstChange?.();
 }
 
 /** Notes that a command of an operation changed the database. */

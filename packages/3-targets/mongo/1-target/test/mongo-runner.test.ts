@@ -46,6 +46,7 @@ import {
   NOOP_SIGNATURE_OPS,
   PLAN_META,
   RUN_COLLECTION,
+  recordOps,
   rememberingSignatureOps,
   StubInspectionExecutor,
   StubMongoAdapter,
@@ -328,14 +329,16 @@ describe('MongoMigrationRunner schema verification', () => {
 
   it('skips verification when the no-op short-circuit fires (no operations + signature matches destination)', async () => {
     const { ops, calls } = makeTrackingSignatureOps();
+    const readSignature = async () => ({
+      storageHash: 'dest',
+      profileHash: 'dest',
+      updatedAt: new Date(),
+      invariants: [],
+    });
     const trackingReadSignature: PrismaCollectionOperations = {
       ...ops,
-      readSignature: async () => ({
-        storageHash: 'dest',
-        profileHash: 'dest',
-        updatedAt: new Date(),
-        invariants: [],
-      }),
+      readSignature,
+      ...recordOps(readSignature),
     };
     let introspectCalls = 0;
     const driver = new StubMongoDriver();

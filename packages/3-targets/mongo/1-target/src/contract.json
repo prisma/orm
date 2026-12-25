@@ -160,13 +160,6 @@
                   "kind": "scalar"
                 }
               },
-              "progress": {
-                "nullable": true,
-                "type": {
-                  "codecId": "mongo/bson@1",
-                  "kind": "scalar"
-                }
-              },
               "space": {
                 "nullable": false,
                 "type": {
@@ -178,6 +171,13 @@
                 "nullable": false,
                 "type": {
                   "codecId": "mongo/string@1",
+                  "kind": "scalar"
+                }
+              },
+              "unfinishedMigration": {
+                "nullable": true,
+                "type": {
+                  "codecId": "mongo/bson@1",
                   "kind": "scalar"
                 }
               },
@@ -199,14 +199,14 @@
                 "profileHash": {
                   "field": "profileHash"
                 },
-                "progress": {
-                  "field": "progress"
-                },
                 "space": {
                   "field": "_id"
                 },
                 "storageHash": {
                   "field": "storageHash"
+                },
+                "unfinishedMigration": {
+                  "field": "unfinishedMigration"
                 },
                 "updatedAt": {
                   "field": "updatedAt"
@@ -310,10 +310,10 @@
                     "profileHash": {
                       "bsonType": "string"
                     },
-                    "progress": {},
                     "storageHash": {
                       "bsonType": "string"
                     },
+                    "unfinishedMigration": {},
                     "updatedAt": {
                       "bsonType": "date"
                     }
@@ -337,7 +337,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "7f9f33972acb4ddd3f8fbdcf30dfc4d4216ab670fe2d1f0afb49e2ff54417705"
+    "storageHash": "b3d8e5e6632ded8c4c99cf2bb72fb3464db1abe13b66410f952bfb85c9b5f5bd"
   },
   "requiredCapabilities": [],
   "extensions": {},

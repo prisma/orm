@@ -1,7 +1,7 @@
 [
   {
-    "id": "_prisma.allow-signature-progress",
-    "label": "Allow the field \"progress\" in collection \"prisma_signatures\"",
+    "id": "_prisma.allow-unfinished-migration",
+    "label": "Allow the field \"unfinishedMigration\" in collection \"prisma_signatures\"",
     "operationClass": "widening",
     "precheck": [
       {
@@ -42,7 +42,7 @@
                 "profileHash": {
                   "bsonType": "string"
                 },
-                "progress": {},
+                "unfinishedMigration": {},
                 "storageHash": {
                   "bsonType": "string"
                 },
@@ -105,7 +105,7 @@
                   "profileHash": {
                     "bsonType": "string"
                   },
-                  "progress": {},
+                  "unfinishedMigration": {},
                   "storageHash": {
                     "bsonType": "string"
                   },

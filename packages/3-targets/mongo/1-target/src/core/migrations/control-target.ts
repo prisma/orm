@@ -37,10 +37,10 @@ import createCollectionsMetadata from '../../../migrations/20261214T1200_create_
 import createCollectionsOps from '../../../migrations/20261214T1200_create_prisma_collections/ops.json' with {
   type: 'json',
 };
-import addSignatureProgressMetadata from '../../../migrations/20261225T1900_add_signature_progress/migration.json' with {
+import addUnfinishedMigrationMetadata from '../../../migrations/20261225T1900_add_unfinished_migration/migration.json' with {
   type: 'json',
 };
-import addSignatureProgressOps from '../../../migrations/20261225T1900_add_signature_progress/ops.json' with {
+import addUnfinishedMigrationOps from '../../../migrations/20261225T1900_add_unfinished_migration/ops.json' with {
   type: 'json',
 };
 import headRef from '../../../migrations/refs/head.json' with { type: 'json' };
@@ -79,9 +79,9 @@ const prismaCollectionsSpace = contractSpaceFromJson<MongoContract>({
       ops: createCollectionsOps,
     },
     {
-      dirName: '20261225T1900_add_signature_progress',
-      metadata: addSignatureProgressMetadata,
-      ops: addSignatureProgressOps,
+      dirName: '20261225T1900_add_unfinished_migration',
+      metadata: addUnfinishedMigrationMetadata,
+      ops: addUnfinishedMigrationOps,
     },
   ],
   headRef,

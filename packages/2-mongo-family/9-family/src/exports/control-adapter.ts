@@ -1,11 +1,14 @@
 export type {
   CollectionIdentity,
+  FinishedCommand,
   FinishedOperation,
   LedgerEntryInsert,
   MongoControlAdapter,
   MongoControlAdapterDescriptor,
   MongoRunnerDependencies,
-  OperationProgress,
   PrismaCollectionOperations,
   SignatureExpectation,
+  SignatureWithRecordOwner,
+  UnfinishedMigration,
+  UnfinishedMigrationRead,
 } from '../core/control-adapter';

@@ -1,6 +1,6 @@
 import type { ContractSignatureRecord } from '@internal/contract/types';
 import { parseSignatureRowSafely } from '@internal/errors/execution';
-import type { OperationProgress } from '@internal/family-mongo/control-adapter';
+import type { UnfinishedMigrationRead } from '@internal/family-mongo/control-adapter';
 import { PRISMA_COLLECTION_NAMES } from '@internal/target-mongo/prisma-collections';
 import { type } from 'arktype';
 import { mongoAdapterError } from './errors';
@@ -43,32 +43,66 @@ export function parseMongoSignatureDocSafely(doc: unknown, space: string): Contr
   });
 }
 
-/** The optional field of a signature document that holds what has finished of an unfinished migration. */
-const MongoProgressSchema = type({
+/** The form in which this release writes the record of an unfinished migration. Every form keeps `form`, `run` and `signedAt`, so an earlier release can tell whose the record is, whether it is still in force, and that it cannot read the rest. */
+export const UNFINISHED_MIGRATION_FORM = 1;
+
+const UnfinishedMigrationSchema = type({
   run: 'string',
-  signedAt: 'Date',
   migration: { name: 'string', from: 'string', to: 'string' },
-  operations: type({ id: 'string', commands: 'unknown[]', unchecked: 'boolean' }).array(),
-  collections: type({ name: 'string', uuid: 'string' }).array(),
+  operations: type({
+    id: 'string',
+    hash: 'string',
+    commands: type({
+      kind: 'string',
+      'collection?': 'string',
+      'to?': 'string',
+      'copiesInto?': {
+        stage: "'$out' | '$merge'",
+        collection: 'string',
+        'database?': 'string',
+      },
+    }).array(),
+    unchecked: 'boolean',
+  }).array(),
+  collections: type({ name: 'string', uuid: 'string | null' }).array(),
+  '+': 'delete',
 });
 
-/** The record of finished operations of a signature document, or `undefined` when it has none, or one from before the signature was last written: a release that does not know the field leaves it when it writes the signature. */
-export function parseMongoProgress(doc: unknown): OperationProgress | undefined {
-  if (typeof doc !== 'object' || doc === null) return undefined;
-  const stored: unknown = Reflect.get(doc, 'progress');
-  if (stored === undefined || stored === null) return undefined;
-  const result = MongoProgressSchema(stored);
+function fieldOf(value: unknown, field: string): unknown {
+  return typeof value === 'object' && value !== null ? Reflect.get(value, field) : undefined;
+}
+
+/** The record of an unfinished migration that is in force. One whose `signedAt` is not the document's `updatedAt` is not: a release that does not know the field leaves it when it writes the signature. */
+function recordInForce(doc: unknown): unknown {
+  const record = fieldOf(doc, 'unfinishedMigration');
+  const signedAt = fieldOf(record, 'signedAt');
+  const updatedAt = fieldOf(doc, 'updatedAt');
+  return signedAt instanceof Date &&
+    updatedAt instanceof Date &&
+    signedAt.getTime() === updatedAt.getTime()
+    ? record
+    : undefined;
+}
+
+/** The run that owns the record of a signature document, or `null` when it has none in force. */
+export function recordOwnerOf(doc: unknown): string | null {
+  const record = recordInForce(doc);
+  if (record === undefined) return null;
+  const run = fieldOf(record, 'run');
+  return typeof run === 'string' ? run : '';
+}
+
+export function parseUnfinishedMigration(doc: unknown): UnfinishedMigrationRead {
+  const record = recordInForce(doc);
+  if (record === undefined) return { kind: 'none' };
+  if (fieldOf(record, 'form') !== UNFINISHED_MIGRATION_FORM) return { kind: 'laterForm' };
+  const result = UnfinishedMigrationSchema(record);
   if (result instanceof type.errors) {
     throw mongoAdapterError(
       'CONTRACT.SIGNATURE_ROW_CORRUPT',
-      `Invalid record of finished operations on ${MONGO_SIGNATURE_COLLECTION}: ${result.summary}`,
+      `Invalid record of an unfinished migration on ${MONGO_SIGNATURE_COLLECTION}: ${result.summary}`,
       { meta: { collection: MONGO_SIGNATURE_COLLECTION, detail: result.summary } },
     );
   }
-  const updatedAt: unknown = Reflect.get(doc, 'updatedAt');
-  if (!(updatedAt instanceof Date) || updatedAt.getTime() !== result.signedAt.getTime()) {
-    return undefined;
-  }
-  const { run, migration, operations, collections } = result;
-  return { run, migration, operations, collections };
+  return { kind: 'found', unfinished: result };
 }

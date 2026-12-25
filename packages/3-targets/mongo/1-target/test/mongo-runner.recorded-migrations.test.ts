@@ -27,6 +27,7 @@ import {
   makeHarness,
   makePlan,
   NOOP_SIGNATURE_OPS,
+  recordOps,
 } from './mongo-runner-harness';
 
 const unchecked = (name: string) =>
@@ -72,22 +73,22 @@ function harnessWithSignature(ddlError?: unknown) {
     written.push(storageHash);
     return Promise.resolve(true);
   };
+  const readSignature = async () => {
+    const storageHash = written.at(-1) ?? placeholder;
+    return storageHash === undefined
+      ? null
+      : { storageHash, profileHash: 'dest', updatedAt: new Date(0), invariants: [] };
+  };
   const harness = makeHarness({
     ddlError,
     prismaCollectionOps: {
       ...NOOP_SIGNATURE_OPS,
-      readSignature: async () => {
-        const storageHash = written.at(-1) ?? placeholder;
-        return storageHash === undefined
-          ? null
-          : { storageHash, profileHash: 'dest', updatedAt: new Date(0), invariants: [] };
-      },
+      readSignature,
       initSignature: (_space, { storageHash }) => write(storageHash),
       updateSignature: (_space, _expected, { storageHash }) => write(storageHash),
-      writeProgress: async (_space, existing, { migration }) => {
-        if (existing === null) placeholder = migration.from;
-        return true;
-      },
+      ...recordOps(readSignature, (storageHash) => {
+        placeholder = storageHash;
+      }),
     },
   });
   return { harness, written };
@@ -175,6 +176,15 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
       const ops = harness.deps.prismaCollectionOps;
       const { initSignature, readSignature } = ops;
       let other = false;
+      const readOther = async (space: string) =>
+        other && !signs
+          ? {
+              storageHash: 'elsewhere',
+              profileHash: 'dest',
+              updatedAt: new Date(0),
+              invariants: [],
+            }
+          : readSignature(space);
       Object.assign(ops, {
         readDatabaseConfig: async () => ({
           policies: other ? policies : DEFAULT_DATABASE_POLICIES,
@@ -183,15 +193,8 @@ describe('MongoMigrationRunner, a run whose second migration stops', () => {
           other = true;
           return signs ? initSignature(...args) : false;
         },
-        readSignature: async (space: string) =>
-          other && !signs
-            ? {
-                storageHash: 'elsewhere',
-                profileHash: 'dest',
-                updatedAt: new Date(0),
-                invariants: [],
-              }
-            : readSignature(space),
+        readSignature: readOther,
+        ...recordOps(readOther),
       });
       harness.driver.failUpdateManyWith(new Error('connection dropped'));
 

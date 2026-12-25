@@ -446,10 +446,10 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
 
         const loser = await run([countOnly], {
           destinationFields: [],
-          override: ({ readSignature }) => ({
-            readSignature: async (space) => {
+          override: ({ readSignatureWithRecordOwner }) => ({
+            readSignatureWithRecordOwner: async (space) => {
               reads += 1;
-              if (reads === 3) {
+              if (reads === 2) {
                 await adapter.updateSignature(
                   driver,
                   APP_SPACE_ID,
@@ -457,7 +457,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
                   { storageHash: START, profileHash: 'p1', invariants: ['counted-only'] },
                 );
               }
-              return readSignature(space);
+              return readSignatureWithRecordOwner(space);
             },
           }),
         });
@@ -487,10 +487,10 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
         ],
         {
           destinationFields: [],
-          override: ({ readSignature }) => ({
-            readSignature: async (space) => {
+          override: ({ readSignatureWithRecordOwner }) => ({
+            readSignatureWithRecordOwner: async (space) => {
               reads += 1;
-              if (reads === 3) {
+              if (reads === 2) {
                 await adapter.updateSignature(
                   driver,
                   APP_SPACE_ID,
@@ -498,7 +498,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
                   { storageHash: START, profileHash: 'p1', invariants: ['counted-only'] },
                 );
               }
-              return readSignature(space);
+              return readSignatureWithRecordOwner(space);
             },
           }),
         },
@@ -543,11 +543,11 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
       let reads = 0;
 
       const loser = await run([first, second], {
-        override: ({ readSignature }) => ({
-          readSignature: async (space) => {
+        override: ({ readSignatureWithRecordOwner }) => ({
+          readSignatureWithRecordOwner: async (space) => {
             reads += 1;
-            if (reads === 3) await moveSignature(START, SECOND);
-            return readSignature(space);
+            if (reads === 2) await moveSignature(START, SECOND);
+            return readSignatureWithRecordOwner(space);
           },
         }),
       });
@@ -588,10 +588,10 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
     it('does not overwrite the first signature another run wrote', async () => {
       const loser = await run([first, second], {
         unsigned: true,
-        override: ({ writeProgress }) => ({
-          writeProgress: async (...args) => {
+        override: ({ initUnfinishedMigration }) => ({
+          initUnfinishedMigration: async (...args) => {
             await sign(SECOND);
-            return writeProgress(...args);
+            return initUnfinishedMigration(...args);
           },
         }),
       });

@@ -14,11 +14,11 @@ import type {
 } from '@internal/mongo-query-ast/control';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
 
-/** What a write of the signature expects to find: the storage hash, the profile hash when given, and, when `run` is given, no record of finished operations of another run. */
+/** What a write of the signature expects to find: the storage hash, the profile hash when given, and, when `recordOwner` is given, the record of an unfinished migration: that run's, or, for `null`, none. */
 export interface SignatureExpectation {
   readonly storageHash: string;
   readonly profileHash?: string;
-  readonly run?: string;
+  readonly recordOwner?: string | null;
 }
 
 /** A ledger entry as the runner writes it, one per applied migration. */
@@ -30,29 +30,55 @@ export interface LedgerEntryInsert {
   readonly operations: readonly unknown[];
 }
 
-/** An operation that has finished: its id, its commands as the migration's `ops.json` holds them, and whether it is a data transform without a check. */
+/** What a command of a finished operation did, and the names it works on. It holds no document and no value, so no data of the application gets into the signature. */
+export interface FinishedCommand {
+  readonly kind: string;
+  readonly collection?: string;
+  /** The new name, for a rename. */
+  readonly to?: string;
+  readonly copiesInto?: {
+    readonly stage: '$out' | '$merge';
+    readonly collection: string;
+    readonly database?: string;
+  };
+}
+
+/** An operation that has finished. `hash` is of its whole commands, so a later run can tell whether the migration still has it. `unchecked` marks a data transform without a check. */
 export interface FinishedOperation {
   readonly id: string;
-  readonly commands: readonly unknown[];
+  readonly hash: string;
+  readonly commands: readonly FinishedCommand[];
   readonly unchecked: boolean;
 }
 
-/** A collection as MongoDB identifies it: it keeps its uuid through renames, writes, index changes and `collMod`, and gets a new one when it is dropped and made again or replaced by `$out`. */
+/** A collection as MongoDB identifies it: it keeps its uuid through renames, writes, index changes and `collMod`, and gets a new one when it is dropped and made again or replaced by `$out`. `null` for one that was missing although a finished operation had left it. */
 export interface CollectionIdentity {
   readonly name: string;
-  readonly uuid: string;
+  readonly uuid: string | null;
 }
 
 /**
- * What has finished of a migration that has not, kept in the optional field `progress` of the space's signature document. See ADR 190, "The operations that have finished".
+ * What has finished of a migration that has not, kept in the optional field `unfinishedMigration` of the space's signature document. See ADR 190, "The operations that have finished".
  */
-export interface OperationProgress {
+export interface UnfinishedMigration {
   /** The id of the run that wrote it last or took it over. */
   readonly run: string;
   readonly migration: { readonly name: string; readonly from: string; readonly to: string };
   readonly operations: readonly FinishedOperation[];
   /** The collections the finished operations left, as they were when the last of them finished. */
   readonly collections: readonly CollectionIdentity[];
+}
+
+/** The record of an unfinished migration as a read finds it. `laterForm`: a later release wrote it, in a form this one does not know. */
+export type UnfinishedMigrationRead =
+  | { readonly kind: 'none' }
+  | { readonly kind: 'found'; readonly unfinished: UnfinishedMigration }
+  | { readonly kind: 'laterForm' };
+
+/** A space's signature, and the run that owns its record of an unfinished migration, `null` when there is no record. */
+export interface SignatureWithRecordOwner {
+  readonly signature: ContractSignatureRecord | null;
+  readonly recordOwner: string | null;
 }
 
 /**
@@ -76,19 +102,37 @@ export interface PrismaCollectionOperations {
     expected: SignatureExpectation,
     destination: ContractSignatureInsert,
   ): Promise<boolean>;
-  /** Reads what has finished of an unfinished migration; see `MongoControlAdapter.readProgress`. */
-  readProgress(space: string): Promise<OperationProgress | undefined>;
-  /** Records what has finished; see `MongoControlAdapter.writeProgress`. */
-  writeProgress(
+  /** Reads the signature together with the owner of the record; see `MongoControlAdapter.readSignatureWithRecordOwner`. */
+  readSignatureWithRecordOwner(space: string): Promise<SignatureWithRecordOwner>;
+  /** Reads the record of an unfinished migration; see `MongoControlAdapter.readUnfinishedMigration`. */
+  readUnfinishedMigration(space: string): Promise<UnfinishedMigrationRead>;
+  /** Writes the record on a database without a signature; see `MongoControlAdapter.initUnfinishedMigration`. */
+  initUnfinishedMigration(
     space: string,
-    signature: { readonly storageHash: string } | null,
-    progress: OperationProgress,
+    unfinished: UnfinishedMigration,
     profileHash: string,
   ): Promise<boolean>;
-  /** Makes `run` the owner of the record; see `MongoControlAdapter.takeOverProgress`. */
-  takeOverProgress(space: string, from: string, run: string): Promise<boolean>;
-  /** Removes the record; see `MongoControlAdapter.removeProgress`. */
-  removeProgress(space: string): Promise<void>;
+  /** Writes the whole record; see `MongoControlAdapter.writeUnfinishedMigration`. */
+  writeUnfinishedMigration(
+    space: string,
+    expected: { readonly storageHash: string; readonly recordOwner: string | null },
+    unfinished: UnfinishedMigration,
+  ): Promise<boolean>;
+  /** Adds an operation to the record; see `MongoControlAdapter.addFinishedOperation`. */
+  addFinishedOperation(
+    space: string,
+    expected: { readonly storageHash: string; readonly recordOwner: string },
+    operation: FinishedOperation,
+    collections: readonly CollectionIdentity[],
+  ): Promise<boolean>;
+  /** Makes `run` the owner of the record; see `MongoControlAdapter.takeOverUnfinishedMigration`. */
+  takeOverUnfinishedMigration(
+    space: string,
+    from: string,
+    run: string,
+  ): Promise<UnfinishedMigrationRead>;
+  /** Removes the record; see `MongoControlAdapter.removeUnfinishedMigration`. */
+  removeUnfinishedMigration(space: string): Promise<void>;
   /** Deletes the signature of `space` while it holds `storageHash`; see `MongoControlAdapter.deleteSignature`. */
   deleteSignature(space: string, storageHash: string): Promise<boolean>;
   /** Records the database's policies; see `MongoControlAdapter.recordDatabasePolicies`. */
@@ -177,7 +221,7 @@ export interface MongoControlAdapter<TTarget extends string = string>
   ): Promise<boolean>;
 
   /**
-   * Atomically updates the signature document of `space` while it holds the storage hash of `expected` and, when `expected` gives them, its profile hash and no record of another run. The update removes the record of finished operations. Returns `true` when the swap succeeded, `false` when another process changed the signature or took the record over first.
+   * Atomically updates the signature document of `space` while it holds the storage hash of `expected` and, when `expected` gives them, its profile hash and the owner of its record. The update removes the record of an unfinished migration. Returns `true` when the swap succeeded, `false` when another process changed the signature or took the record over first.
    */
   updateSignature(
     driver: ControlDriverInstance<'mongo', TTarget>,
@@ -186,35 +230,62 @@ export interface MongoControlAdapter<TTarget extends string = string>
     destination: ContractSignatureInsert,
   ): Promise<boolean>;
 
-  /**
-   * Reads what has finished of a migration that has not finished in `space`, or `undefined` when nothing is recorded. A record from before the last write of the signature is not read: a release that does not know the field leaves it when it writes the signature.
-   */
-  readProgress(
+  /** Reads the signature of `space` as `readSignature` does, together with the run that owns its record of an unfinished migration. The runner asks this before each operation, so it does not read the record itself. */
+  readSignatureWithRecordOwner(
     driver: ControlDriverInstance<'mongo', TTarget>,
     space: string,
-  ): Promise<OperationProgress | undefined>;
+  ): Promise<SignatureWithRecordOwner>;
 
   /**
-   * Records what has finished, without a change to when the signature was written. With a signature, only while it holds the given storage hash and no other run's record. Without one, it inserts the document at the contract the migration starts from, which is the empty one, with `profileHash`: a place for the record, which reads as no signature (ADR 190). Returns `false` when another process was first.
+   * Reads what has finished of a migration that has not finished in `space`. A record from before the last write of the signature counts as none, whatever its form: a release that does not know the field leaves it when it writes the signature.
    */
-  writeProgress(
+  readUnfinishedMigration(
     driver: ControlDriverInstance<'mongo', TTarget>,
     space: string,
-    signature: { readonly storageHash: string } | null,
-    progress: OperationProgress,
+  ): Promise<UnfinishedMigrationRead>;
+
+  /**
+   * Inserts the document of a space that has none, at the contract the migration starts from, which is the empty one, with `profileHash`: a place for the record, which reads as no signature (ADR 190). Returns `false` when another process wrote the space's document first.
+   */
+  initUnfinishedMigration(
+    driver: ControlDriverInstance<'mongo', TTarget>,
+    space: string,
+    unfinished: UnfinishedMigration,
     profileHash: string,
   ): Promise<boolean>;
 
-  /** Makes `run` the owner of the record that `from` owns, so that a run which still works on it stops at its next write. Returns `false` when `from` no longer owns it. */
-  takeOverProgress(
+  /**
+   * Writes the whole record, without a change to when the signature was written, while the signature holds the given storage hash and the record belongs to `recordOwner`, or, for `null`, there is none. Returns `false` otherwise.
+   */
+  writeUnfinishedMigration(
+    driver: ControlDriverInstance<'mongo', TTarget>,
+    space: string,
+    expected: { readonly storageHash: string; readonly recordOwner: string | null },
+    unfinished: UnfinishedMigration,
+  ): Promise<boolean>;
+
+  /** Adds an operation to the record that `recordOwner` owns, and replaces its collections. Returns `false` when the signature moved or the record has no owner or another one. */
+  addFinishedOperation(
+    driver: ControlDriverInstance<'mongo', TTarget>,
+    space: string,
+    expected: { readonly storageHash: string; readonly recordOwner: string },
+    operation: FinishedOperation,
+    collections: readonly CollectionIdentity[],
+  ): Promise<boolean>;
+
+  /** Makes `run` the owner of the record that `from` owns, so that a run which still works on it stops before its next operation, and returns the record as it was then. `none` when `from` no longer owns it. */
+  takeOverUnfinishedMigration(
     driver: ControlDriverInstance<'mongo', TTarget>,
     space: string,
     from: string,
     run: string,
-  ): Promise<boolean>;
+  ): Promise<UnfinishedMigrationRead>;
 
-  /** Removes the record of finished operations of `space`, for a command that changes the database in another way than the migration it is of. */
-  removeProgress(driver: ControlDriverInstance<'mongo', TTarget>, space: string): Promise<void>;
+  /** Removes the record of `space` in whatever form it is, for a command that changes the database in another way than the migration it is of. */
+  removeUnfinishedMigration(
+    driver: ControlDriverInstance<'mongo', TTarget>,
+    space: string,
+  ): Promise<void>;
 
   /**
    * Deletes the signature document of `space` while it holds `storageHash`, with one filtered delete. Returns `true` when it deleted the document, `false` when there was none or it held another hash.

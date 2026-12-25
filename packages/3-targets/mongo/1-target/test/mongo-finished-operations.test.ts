@@ -20,10 +20,9 @@ import {
   collectionsLeftBy,
   collectionsReplacedSince,
   finishedOperationOf,
-  lengthCoveredBy,
   operationMissingFrom,
   operationsKnownByRecord,
-} from '../src/core/migrations/mongo-operation-progress';
+} from '../src/core/migrations/mongo-finished-operations';
 import { serializeMongoOps } from '../src/core/migrations/mongo-ops-serializer';
 
 /** The operations as `ops.json` holds them and a record keeps them. */
@@ -57,6 +56,29 @@ const typedCopy = (stage: MongoOutStage | MongoMergeStage) =>
   });
 
 const DATABASE = 'shop';
+
+describe('finishedOperationOf', () => {
+  it('holds what the commands did and the names, and none of their values', () => {
+    const [stored] = recorded(
+      dataTransform('move', {
+        run: () => rawAggregate('users', [{ $match: { ssn: '123-45' } }, { $out: 'people' }]),
+      }),
+    );
+
+    expect(stored).toEqual({
+      id: 'data_transform.move',
+      hash: expect.stringMatching(/^[0-9a-f]{64}$/),
+      commands: [
+        {
+          kind: 'rawAggregate',
+          collection: 'users',
+          copiesInto: { stage: '$out', collection: 'people' },
+        },
+      ],
+      unchecked: true,
+    });
+  });
+});
 
 describe('operationsKnownByRecord', () => {
   it.each([
@@ -133,15 +155,6 @@ describe('operationMissingFrom', () => {
   });
 });
 
-describe('lengthCoveredBy', () => {
-  it('counts up to the last operation the record holds', () => {
-    expect(lengthCoveredBy(recorded(FILL, INDEX), recorded(FILL, VALIDATE, INDEX, INCREMENT))).toBe(
-      3,
-    );
-    expect(lengthCoveredBy(recorded(FILL), recorded(INDEX))).toBe(0);
-  });
-});
-
 describe('the collections of a record', () => {
   const live = [
     { name: 'accounts', uuid: 'a1' },
@@ -169,13 +182,45 @@ describe('the collections of a record', () => {
   );
 
   it.each([
+    ['created', createCollection('gone')],
+    ['got an index', createIndex('gone', [{ field: 'n', direction: 1 }])],
+    ['was renamed to', renameCollection('people', 'gone')],
+    ['was made by $out', copy({ $out: 'gone' })],
+  ])('hold one as missing that an operation %s', (_name, operation) => {
+    const left = collectionsLeftBy(recorded(operation), live, DATABASE);
+
+    expect(left).toContainEqual({ name: 'gone', uuid: null });
+    expect(collectionsReplacedSince(left, live, undefined, DATABASE)).toEqual([
+      { name: 'gone', uuid: null },
+    ]);
+  });
+
+  it('leave out one that never had to exist, and one without a uuid', () => {
+    const operations = recorded(copy({ $merge: 'maybe' }), createCollection('series'));
+    const now = [...live, { name: 'series', uuid: undefined }];
+
+    expect(collectionsLeftBy(operations, now, DATABASE)).toEqual([
+      { name: 'accounts', uuid: 'a1' },
+    ]);
+  });
+
+  it.each([
     ['is gone', live.slice(1)],
     ['is another one', [{ name: 'accounts', uuid: 'a2' }, ...live.slice(1)]],
   ])('show that one %s', (_name, now) => {
     expect(collectionsReplacedSince(live, now, undefined, DATABASE)).toEqual([live[0]]);
   });
 
-  it('leave out what the interrupted operation works on', () => {
+  it.each([
+    ['an index', createIndex('accounts', [{ field: 'n', direction: 1 }])],
+    ['a validator', setValidation('accounts', { bsonType: 'object' })],
+  ])('show that one is gone when the run stopped at %s on it', (_name, stopped) => {
+    const [interrupted] = recorded(stopped);
+
+    expect(collectionsReplacedSince(live, live.slice(1), interrupted, DATABASE)).toEqual([live[0]]);
+  });
+
+  it('leave out what the interrupted operation renames', () => {
     const [interrupted] = recorded(renameCollection('accounts', 'people'));
 
     expect(collectionsReplacedSince(live, live.slice(1), interrupted, DATABASE)).toEqual([]);

@@ -147,10 +147,10 @@ import {
   type PlannedMigration,
   plannedMigrationsOf,
 } from './mongo-planned-migrations';
-import { noteFinishedOperation, openRecord } from './mongo-progress-records';
 import { adviceBeforeRepair, recordedMigrationsText } from './mongo-recorded-migrations';
 import { type RewriteCollection, rewriteRefusals } from './mongo-rewrite-refusals';
 import { storedKeyFieldAt } from './mongo-stored-key-fills';
+import { noteFinishedOperation, openUnfinishedMigration } from './mongo-unfinished-migration';
 import { callInSentence, RemoveStoredValueCall, ReplaceStoredValueCall } from './op-factory-call';
 import {
   documentsWithObject,
@@ -317,6 +317,7 @@ function thrownFailure(
   error: unknown,
   stoppedOperationFinished: boolean,
   before: Ran,
+  notingOperation: boolean,
 ): MongoMigrationRunnerFailure {
   const reason = error instanceof Error ? error.message : String(error);
   return migrationRunnerFailure(
@@ -325,7 +326,7 @@ function thrownFailure(
       ? `The apply stopped after operation ${operation.id} finished: ${reason}`
       : `Operation ${operation.id} failed: ${reason}`,
     {
-      why: rerunText('Fix what the error names, then run the command again', before),
+      why: `${notingOperation ? 'Prisma could not write down in prisma_signatures that the operation has finished, so the next run may repeat it. Do not run the command again before that is fixed, for example a missing right to write there. ' : ''}${rerunText('Fix what the error names, then run the command again', before)}`,
       meta: { operationId: operation.id },
       cause: error,
     },
@@ -2067,10 +2068,16 @@ export class MongoMigrationRunner {
         throw text === undefined ? error : rewritten(error, { why: withSentence(error.why, text) });
       } else {
         result = notOk(
-          thrownFailure(stopped, error, !inFlight, {
-            operations: operationsThatMayHaveRun(progress),
-            skips: runSkips(options.executionChecks),
-          }),
+          thrownFailure(
+            stopped,
+            error,
+            !inFlight,
+            {
+              operations: operationsThatMayHaveRun(progress),
+              skips: runSkips(options.executionChecks),
+            },
+            progress.notingOperation,
+          ),
         );
       }
     }
@@ -2140,8 +2147,14 @@ export class MongoMigrationRunner {
       progress,
       signature,
       foundDone: [],
-      record: { id: globalThis.crypto.randomUUID(), state: 'none', covered: 0 },
+      unfinished: { runId: globalThis.crypto.randomUUID(), owner: null, written: false },
     };
+    const unreadable = await openUnfinishedMigration(
+      this.unfinishedMigrationDependencies(),
+      run,
+      migrations[0],
+    );
+    if (unreadable !== undefined) return notOk(unreadable);
     let operationsExecuted = 0;
     for (const migration of migrations) {
       const applied = await this.applyMigration(run, migration, migration === migrations.at(-1));
@@ -2161,8 +2174,6 @@ export class MongoMigrationRunner {
   ): Promise<SpaceApplyResult> {
     const { options, space, progress } = run;
     const { prismaCollectionOps } = this.deps;
-    const takenOver = await openRecord(this.recordDependencies(), run, migration);
-    if (takenOver !== undefined) return notOk(takenOver);
     const ran = await this.runOperations(run, migration);
     if (!ran.ok) return ran;
 
@@ -2269,7 +2280,7 @@ export class MongoMigrationRunner {
         if (failure !== undefined) return notOk(failure);
       }
       const failure = await noteFinishedOperation(
-        this.recordDependencies(),
+        this.unfinishedMigrationDependencies(),
         run,
         migration,
         operationIndex,
@@ -2378,7 +2389,8 @@ export class MongoMigrationRunner {
       }
     }
 
-    await beforeChange(progress);
+    const stopped = await beforeChange(progress);
+    if (stopped !== undefined) return { executed: false, failure: notOk(stopped) };
     for (const [stepIndex, step] of operation.execute.entries()) {
       progress.inFlightMayHaveWritten = stepIndex > 0;
       try {
@@ -2507,7 +2519,8 @@ export class MongoMigrationRunner {
       }
     }
 
-    await beforeChange(progress);
+    const stopped = await beforeChange(progress);
+    if (stopped !== undefined) return { executed: false, failure: notOk(stopped) };
     for (const plan of op.run) {
       const wireCommand = await adapter.lower(plan, {});
       progress.inFlightMayHaveWritten = true;
@@ -3047,7 +3060,7 @@ export class MongoMigrationRunner {
     }
   }
 
-  private recordDependencies() {
+  private unfinishedMigrationDependencies() {
     return {
       prismaCollectionOps: this.deps.prismaCollectionOps,
       inspectionExecutor: this.deps.inspectionExecutor,

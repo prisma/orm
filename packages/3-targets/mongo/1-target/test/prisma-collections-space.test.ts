@@ -13,7 +13,7 @@ import FirstMigration from '../migrations/20261214T1200_create_prisma_collection
 import ops from '../migrations/20261214T1200_create_prisma_collections/ops.json' with {
   type: 'json',
 };
-import SecondMigration from '../migrations/20261225T1900_add_signature_progress/migration';
+import SecondMigration from '../migrations/20261225T1900_add_unfinished_migration/migration';
 import contractJson from '../src/contract.json' with { type: 'json' };
 import { deserializeMongoOps } from '../src/core/migrations/mongo-ops-serializer';
 import { PRISMA_COLLECTION_NAMES } from '../src/core/prisma-collections';

@@ -19,7 +19,7 @@ import type {
 } from '@internal/target-mongo/codec-types';
 
 export type StorageHash =
-  StorageHashBase<'7f9f33972acb4ddd3f8fbdcf30dfc4d4216ab670fe2d1f0afb49e2ff54417705'>;
+  StorageHashBase<'b3d8e5e6632ded8c4c99cf2bb72fb3464db1abe13b66410f952bfb85c9b5f5bd'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
@@ -66,9 +66,9 @@ export namespace Models {
   export type unbound_Signature = {
     invariants: FieldOutputTypes['unbound']['Signature']['invariants'];
     profileHash: FieldOutputTypes['unbound']['Signature']['profileHash'];
-    progress: FieldOutputTypes['unbound']['Signature']['progress'];
     space: FieldOutputTypes['unbound']['Signature']['space'];
     storageHash: FieldOutputTypes['unbound']['Signature']['storageHash'];
+    unfinishedMigration: FieldOutputTypes['unbound']['Signature']['unfinishedMigration'];
     updatedAt: FieldOutputTypes['unbound']['Signature']['updatedAt'];
     readonly [RelationKeys]?: never;
   };
@@ -154,8 +154,8 @@ type ContractBase = Omit<
                       readonly items: { readonly bsonType: 'string' };
                     };
                     readonly profileHash: { readonly bsonType: 'string' };
-                    readonly progress: {};
                     readonly storageHash: { readonly bsonType: 'string' };
+                    readonly unfinishedMigration: {};
                     readonly updatedAt: { readonly bsonType: 'date' };
                   };
                   readonly required: readonly [
@@ -280,10 +280,6 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/string@1' };
               };
-              readonly progress: {
-                readonly nullable: true;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/bson@1' };
-              };
               readonly space: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/string@1' };
@@ -291,6 +287,10 @@ type ContractBase = Omit<
               readonly storageHash: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/string@1' };
+              };
+              readonly unfinishedMigration: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/bson@1' };
               };
               readonly updatedAt: {
                 readonly nullable: false;
@@ -303,9 +303,9 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly invariants: { readonly field: 'invariants' };
                 readonly profileHash: { readonly field: 'profileHash' };
-                readonly progress: { readonly field: 'progress' };
                 readonly space: { readonly field: '_id' };
                 readonly storageHash: { readonly field: 'storageHash' };
+                readonly unfinishedMigration: { readonly field: 'unfinishedMigration' };
                 readonly updatedAt: { readonly field: 'updatedAt' };
               };
             };

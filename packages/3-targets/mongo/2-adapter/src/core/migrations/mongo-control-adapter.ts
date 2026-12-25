@@ -7,11 +7,15 @@ import {
 } from '@internal/errors/execution';
 import { errorPrismaCollectionsMissing } from '@internal/family-mongo/control';
 import type {
+  CollectionIdentity,
+  FinishedOperation,
   LedgerEntryInsert,
   MongoControlAdapter,
   MongoRunnerDependencies,
-  OperationProgress,
   SignatureExpectation,
+  SignatureWithRecordOwner,
+  UnfinishedMigration,
+  UnfinishedMigrationRead,
 } from '@internal/family-mongo/control-adapter';
 import {
   APP_SPACE_ID,
@@ -30,6 +34,7 @@ import type { MongoCodecRegistry } from '@internal/mongo-codec';
 import type { MongoAdapter, MongoQueryable } from '@internal/mongo-lowering';
 import type { AnyMongoDdlCommand } from '@internal/mongo-query-ast/control';
 import {
+  AggregateCommand,
   type AnyMongoCommand,
   MongoAggCond,
   type MongoAggExpr,
@@ -38,6 +43,7 @@ import {
   MongoAggMap,
   MongoAggOperator,
   MongoExprFilter,
+  MongoProjectStage,
   type MongoQueryPlan,
 } from '@internal/mongo-query-ast/execution';
 import { fn } from '@internal/mongo-query-builder';
@@ -65,8 +71,10 @@ import {
   MONGO_DATABASE_CONFIG_LOCATION,
   MONGO_LEDGER_COLLECTION,
   MONGO_SIGNATURE_COLLECTION,
-  parseMongoProgress,
   parseMongoSignatureDocSafely,
+  parseUnfinishedMigration,
+  recordOwnerOf,
+  UNFINISHED_MIGRATION_FORM,
 } from '../signature-ledger';
 import { MongoInspectionExecutor } from './inspection-executor';
 import { extractDb, requireMongoControlDriver } from './mongo-control-driver';
@@ -164,23 +172,72 @@ function ledgerEntryId(parts: readonly string[]): ObjectId {
   return new ObjectId(createHash('sha256').update(parts.join('\0')).digest('hex').slice(0, 24));
 }
 
-/** Holds while the document has no record of finished operations of another run: none, one of `run`, or one from before the signature was last written. */
-function noOtherRunsRecord(run: string | undefined): MongoAggExpr {
-  return MongoAggOperator.of('$or', [
-    MongoAggOperator.of('$in', [typeOf('progress'), MongoAggLiteral.of(['missing', 'null'])]),
-    MongoAggOperator.of('$ne', [
-      MongoAggFieldRef.of('progress.signedAt'),
-      MongoAggFieldRef.of('updatedAt'),
-    ]),
-    ...(run === undefined
-      ? []
-      : [
-          MongoAggOperator.of('$eq', [
-            MongoAggFieldRef.of('progress.run'),
-            MongoAggLiteral.of(run),
-          ]),
-        ]),
+const RECORD = 'unfinishedMigration';
+
+const SIGNATURE_FIELDS = {
+  _id: 1,
+  storageHash: 1,
+  profileHash: 1,
+  invariants: 1,
+  updatedAt: 1,
+} as const;
+
+/** `command` with only `fields` in its documents: no read of a signature brings the record along unasked. */
+function withFields(
+  { collection: name, pipeline }: AggregateCommand,
+  fields: Readonly<Record<string, 1>>,
+): AggregateCommand {
+  return new AggregateCommand(name, [...pipeline, new MongoProjectStage({ ...fields })]);
+}
+
+/** Holds while the document's record of an unfinished migration belongs to `owner`, or, for `null`, while it has none in force. */
+function recordBelongsTo(owner: string | null): MongoAggExpr {
+  const inForce = MongoAggOperator.of('$eq', [
+    MongoAggFieldRef.of(`${RECORD}.signedAt`),
+    MongoAggFieldRef.of('updatedAt'),
   ]);
+  return owner === null
+    ? MongoAggOperator.of('$not', [inForce])
+    : MongoAggOperator.of('$and', [
+        inForce,
+        MongoAggOperator.of('$eq', [
+          MongoAggFieldRef.of(`${RECORD}.run`),
+          MongoAggLiteral.of(owner),
+        ]),
+      ]);
+}
+
+/** The record as it is stored. `undefined` fields are left out, since MongoDB would store them as `null`. */
+function storedRecord(unfinished: UnfinishedMigration): Readonly<Record<string, MongoValue>> {
+  const { run, migration, operations, collections } = unfinished;
+  return {
+    form: UNFINISHED_MIGRATION_FORM,
+    run,
+    migration: { name: migration.name, from: migration.from, to: migration.to },
+    operations: operations.map(storedOperation),
+    collections: collections.map(({ name, uuid }) => ({ name, uuid })),
+  };
+}
+
+function storedOperation({ id, hash, commands, unchecked }: FinishedOperation): MongoValue {
+  return {
+    id,
+    hash,
+    commands: commands.map(({ kind, collection, to, copiesInto }) => ({
+      kind,
+      ...ifDefined('collection', collection),
+      ...ifDefined('to', to),
+      ...ifDefined(
+        'copiesInto',
+        copiesInto && {
+          stage: copiesInto.stage,
+          collection: copiesInto.collection,
+          ...ifDefined('database', copiesInto.database),
+        },
+      ),
+    })),
+    unchecked,
+  };
 }
 
 export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
@@ -260,23 +317,33 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     space: string,
   ): Promise<ContractSignatureRecord | null> {
-    const docs = await withSignatureReadErrorHandling(
+    const doc = await this.#readSignatureDocument(driver, space);
+    return doc === undefined ? null : parseMongoSignatureDocSafely(doc, space);
+  }
+
+  async #readSignatureDocument(
+    driver: ControlDriverInstance<'mongo', 'mongo'>,
+    space: string,
+    further: Readonly<Record<string, 1>> = {},
+  ): Promise<Document | undefined> {
+    const [doc] = await withSignatureReadErrorHandling(
       async () => {
         await ensurePrismaContractSpaceNotBehind(extractDb(driver), space);
         return this.#execute(
           driver,
-          this.#signatures
-            .aggregate()
-            .match((f) => f._id.eq(space))
-            .limit(1)
-            .build(),
+          withFields(
+            this.#signatures
+              .aggregate()
+              .match((f) => f._id.eq(space))
+              .limit(1)
+              .build(),
+            { ...SIGNATURE_FIELDS, ...further },
+          ),
         );
       },
       { space, signatureLocation: MONGO_SIGNATURE_COLLECTION },
     );
-    const doc = docs[0];
-    if (!doc) return null;
-    return parseMongoSignatureDocSafely(doc, space);
+    return doc;
   }
 
   async readDatabaseConfig(
@@ -315,10 +382,13 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
         await ensurePrismaContractSpaceNotBehind(extractDb(driver), undefined);
         return this.#execute(
           driver,
-          this.#signatures
-            .aggregate()
-            .match((f) => f._id.type('string'))
-            .build(),
+          withFields(
+            this.#signatures
+              .aggregate()
+              .match((f) => f._id.type('string'))
+              .build(),
+            SIGNATURE_FIELDS,
+          ),
         );
       },
       { space: APP_SPACE_ID, signatureLocation: MONGO_SIGNATURE_COLLECTION },
@@ -376,82 +446,90 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
         invariants === undefined ? undefined : this.#invariantMergeExpr(invariants),
       ),
     };
-    const { profileHash, run } = expected;
+    const { profileHash, recordOwner } = expected;
     const atHash = this.#signatures
       .match((f) => f._id.eq(space))
       .match((f) => f.storageHash.eq(expected.storageHash));
     const atHashes =
       profileHash === undefined ? atHash : atHash.match((f) => f.profileHash.eq(profileHash));
     const atExpected =
-      run === undefined
+      recordOwner === undefined
         ? atHashes
-        : atHashes.match(() => MongoExprFilter.of(noOtherRunsRecord(run)));
+        : atHashes.match(() => MongoExprFilter.of(recordBelongsTo(recordOwner)));
     const docs = await this.#execute(
       driver,
-      atExpected.findOneAndUpdate((f) => [f.stage.set(fields), f.stage.unset('progress')], {
+      atExpected.findOneAndUpdate((f) => [f.stage.set(fields), f.stage.unset(RECORD)], {
         upsert: false,
       }),
     );
     return docs.length > 0;
   }
 
-  async readProgress(
+  async readSignatureWithRecordOwner(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     space: string,
-  ): Promise<OperationProgress | undefined> {
-    const [doc] = await this.#execute(
-      driver,
-      this.#signatures
-        .aggregate()
-        .match((f) => f._id.eq(space))
-        .limit(1)
-        .build(),
-    );
-    return parseMongoProgress(doc);
+  ): Promise<SignatureWithRecordOwner> {
+    const doc = await this.#readSignatureDocument(driver, space, {
+      [`${RECORD}.run`]: 1,
+      [`${RECORD}.signedAt`]: 1,
+    });
+    return {
+      signature: doc === undefined ? null : parseMongoSignatureDocSafely(doc, space),
+      recordOwner: recordOwnerOf(doc),
+    };
   }
 
-  async writeProgress(
+  async readUnfinishedMigration(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     space: string,
-    signature: { readonly storageHash: string } | null,
-    progress: OperationProgress,
+  ): Promise<UnfinishedMigrationRead> {
+    return parseUnfinishedMigration(
+      await this.#readSignatureDocument(driver, space, { [RECORD]: 1 }),
+    );
+  }
+
+  async initUnfinishedMigration(
+    driver: ControlDriverInstance<'mongo', 'mongo'>,
+    space: string,
+    unfinished: UnfinishedMigration,
     profileHash: string,
   ): Promise<boolean> {
-    const { run, migration, operations, collections } = progress;
-    const stored = blindCast<
-      Readonly<Record<string, MongoValue>>,
-      'the commands come from ops.json, and the rest is text, so every value is a BSON value'
-    >({ run, migration, operations, collections });
-    if (signature === null) {
-      const updatedAt = new Date();
-      try {
-        await this.#execute(
-          driver,
-          this.#signatures.insertOne({
-            _id: space,
-            storageHash: migration.from,
-            profileHash,
-            invariants: [],
-            updatedAt,
-            progress: { ...stored, signedAt: updatedAt },
-          }),
-        );
-        return true;
-      } catch (error) {
-        if (isDuplicateKeyError(error)) return false;
-        throw error;
-      }
+    const updatedAt = new Date();
+    try {
+      await this.#execute(
+        driver,
+        this.#signatures.insertOne({
+          _id: space,
+          storageHash: unfinished.migration.from,
+          profileHash,
+          invariants: [],
+          updatedAt,
+          [RECORD]: { ...storedRecord(unfinished), signedAt: updatedAt },
+        }),
+      );
+      return true;
+    } catch (error) {
+      if (isDuplicateKeyError(error)) return false;
+      throw error;
     }
+  }
+
+  async writeUnfinishedMigration(
+    driver: ControlDriverInstance<'mongo', 'mongo'>,
+    space: string,
+    expected: { readonly storageHash: string; readonly recordOwner: string | null },
+    unfinished: UnfinishedMigration,
+  ): Promise<boolean> {
     const docs = await this.#execute(
       driver,
       this.#signatures
         .match((f) => f._id.eq(space))
-        .match((f) => f.storageHash.eq(signature.storageHash))
-        .match(() => MongoExprFilter.of(noOtherRunsRecord(run)))
+        .match((f) => f.storageHash.eq(expected.storageHash))
+        .match(() => MongoExprFilter.of(recordBelongsTo(expected.recordOwner)))
         .findOneAndUpdate(
           (f) => [
-            f.stage.set({ progress: MongoAggLiteral.of(stored) }),
-            f.stage.set({ 'progress.signedAt': MongoAggFieldRef.of('updatedAt') }),
+            f.stage.set({ [RECORD]: MongoAggLiteral.of(storedRecord(unfinished)) }),
+            f.stage.set({ [`${RECORD}.signedAt`]: MongoAggFieldRef.of('updatedAt') }),
           ],
           { upsert: false },
         ),
@@ -459,32 +537,56 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
     return docs.length > 0;
   }
 
-  async takeOverProgress(
+  async addFinishedOperation(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     space: string,
-    from: string,
-    run: string,
+    expected: { readonly storageHash: string; readonly recordOwner: string },
+    operation: FinishedOperation,
+    collections: readonly CollectionIdentity[],
   ): Promise<boolean> {
     const docs = await this.#execute(
       driver,
       this.#signatures
         .match((f) => f._id.eq(space))
-        .match(() =>
-          MongoExprFilter.of(
-            MongoAggOperator.of('$eq', [
-              MongoAggFieldRef.of('progress.run'),
-              MongoAggLiteral.of(from),
-            ]),
-          ),
-        )
-        .findOneAndUpdate((f) => [f.stage.set({ 'progress.run': MongoAggLiteral.of(run) })], {
-          upsert: false,
-        }),
+        .match((f) => f.storageHash.eq(expected.storageHash))
+        .match(() => MongoExprFilter.of(recordBelongsTo(expected.recordOwner)))
+        .findOneAndUpdate(
+          (f) => [
+            f.stage.set({
+              [`${RECORD}.operations`]: MongoAggOperator.of('$concatArrays', [
+                MongoAggFieldRef.of(`${RECORD}.operations`),
+                MongoAggLiteral.of([storedOperation(operation)]),
+              ]),
+              [`${RECORD}.collections`]: MongoAggLiteral.of(
+                collections.map(({ name, uuid }) => ({ name, uuid })),
+              ),
+            }),
+          ],
+          { upsert: false },
+        ),
     );
     return docs.length > 0;
   }
 
-  async removeProgress(
+  async takeOverUnfinishedMigration(
+    driver: ControlDriverInstance<'mongo', 'mongo'>,
+    space: string,
+    from: string,
+    run: string,
+  ): Promise<UnfinishedMigrationRead> {
+    const [doc] = await this.#execute(
+      driver,
+      this.#signatures
+        .match((f) => f._id.eq(space))
+        .match(() => MongoExprFilter.of(recordBelongsTo(from)))
+        .findOneAndUpdate((f) => [f.stage.set({ [`${RECORD}.run`]: MongoAggLiteral.of(run) })], {
+          upsert: false,
+        }),
+    );
+    return parseUnfinishedMigration(doc);
+  }
+
+  async removeUnfinishedMigration(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     space: string,
   ): Promise<void> {
@@ -492,7 +594,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
       driver,
       this.#signatures
         .match((f) => f._id.eq(space))
-        .findOneAndUpdate((f) => [f.stage.unset('progress')], { upsert: false }),
+        .findOneAndUpdate((f) => [f.stage.unset(RECORD)], { upsert: false }),
     );
   }
 
@@ -697,12 +799,18 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
           this.initSignature(controlDriver, space, destination),
         updateSignature: (space, expected, destination) =>
           this.updateSignature(controlDriver, space, expected, destination),
-        readProgress: (space) => this.readProgress(controlDriver, space),
-        writeProgress: (space, signature, progress, profileHash) =>
-          this.writeProgress(controlDriver, space, signature, progress, profileHash),
-        takeOverProgress: (space, from, run) =>
-          this.takeOverProgress(controlDriver, space, from, run),
-        removeProgress: (space) => this.removeProgress(controlDriver, space),
+        readSignatureWithRecordOwner: (space) =>
+          this.readSignatureWithRecordOwner(controlDriver, space),
+        readUnfinishedMigration: (space) => this.readUnfinishedMigration(controlDriver, space),
+        initUnfinishedMigration: (space, unfinished, profileHash) =>
+          this.initUnfinishedMigration(controlDriver, space, unfinished, profileHash),
+        writeUnfinishedMigration: (space, expected, unfinished) =>
+          this.writeUnfinishedMigration(controlDriver, space, expected, unfinished),
+        addFinishedOperation: (space, expected, operation, collections) =>
+          this.addFinishedOperation(controlDriver, space, expected, operation, collections),
+        takeOverUnfinishedMigration: (space, from, run) =>
+          this.takeOverUnfinishedMigration(controlDriver, space, from, run),
+        removeUnfinishedMigration: (space) => this.removeUnfinishedMigration(controlDriver, space),
         deleteSignature: (space, storageHash) =>
           this.deleteSignature(controlDriver, space, storageHash),
         recordDatabasePolicies: (policies, checkedPolicies) =>
