@@ -3068,6 +3068,8 @@ On MongoDB, `db sign` was run on a database in which an earlier `db migrate` sto
 
 Run `prisma db migrate`, which finishes the migration. Only if it can't be finished, because the database already has what it would make: first make by hand every change to documents that it still has to make, then remove the record with the `mongosh` statement the message prints, and run `prisma db sign` again. Don't run `prisma db migrate` once the record is removed, also when `db sign` then refuses for another reason: it would start the migration from its first operation. When the schema doesn't fit the contract, `db sign` reports that instead.
 
+`prisma db update` and `prisma db init` don't refuse. They end an unfinished migration without a warning, and its remaining changes to documents won't run.
+
 Payload: `spaceId`, `migration` (`name`, `from`, `to`) and `finishedOperations`, the ids of the operations that have finished. The last two are missing when a later release wrote the record in a form this one can't read.
 
 ### MIGRATION.UNKNOWN_INVARIANT
