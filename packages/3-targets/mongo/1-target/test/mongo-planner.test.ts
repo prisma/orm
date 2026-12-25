@@ -357,8 +357,12 @@ describe('MongoMigrationPlanner', () => {
   });
 
   describe('policy gating', () => {
-    it('returns conflicts when the policy disallows an index drop', () => {
-      const contract = makeContract({ users: {} });
+    it('returns conflicts when the policy disallows the drop of an index the contract replaces', () => {
+      const contract = makeContract({
+        users: {
+          indexes: [{ name: 'email_1', keys: [{ field: 'email', direction: 1 }], unique: true }],
+        },
+      });
       const origin = irWithCollection('users', [ascIndex('email')]);
       const result = planner.plan({
         spaceId: 'app',
@@ -387,7 +391,15 @@ describe('MongoMigrationPlanner', () => {
     });
 
     it('returns all disallowed operations as separate conflicts', () => {
-      const contract = makeContract({});
+      const contract = makeContract({
+        users: {
+          indexes: ['email', 'name'].map((field) => ({
+            name: `${field}_1`,
+            keys: [{ field, direction: 1 }],
+            unique: true,
+          })),
+        },
+      });
       const origin = new MongoSchemaIR(
         [
           new MongoSchemaCollection({
@@ -410,7 +422,7 @@ describe('MongoMigrationPlanner', () => {
       });
       expect(result.kind).toBe('failure');
       if (result.kind !== 'failure') throw new Error('Expected failure');
-      expect(result.conflicts).toHaveLength(3);
+      expect(result.conflicts).toHaveLength(2);
     });
 
     it('rejects a validator add, which is widening, with additive-only policy', () => {
@@ -1760,9 +1772,15 @@ describe('MongoMigrationPlanner', () => {
         frameworkComponents: [],
         snapshotsImportPath: '../../snapshots',
       });
-      expect(result.kind).toBe('failure');
-      if (result.kind !== 'failure') throw new Error('Expected failure');
-      expect(result.conflicts.some((c) => c.summary.includes('immutable'))).toBe(true);
+      expect(result).toMatchObject({
+        kind: 'failure',
+        conflicts: [
+          {
+            summary:
+              'Collection "events" has the option "capped", which the contract does not declare',
+          },
+        ],
+      });
     });
 
     it('reports conflict when clusteredIndex changes', () => {

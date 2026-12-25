@@ -135,6 +135,7 @@ function updatePresentations(inputs: {
         inputs.invocation,
         inputs.migrationPlan,
         inputs.configuredExtensionIds,
+        'db update',
       ),
     ],
     json: () => inputs.output,

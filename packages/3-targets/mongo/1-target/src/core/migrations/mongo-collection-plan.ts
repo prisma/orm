@@ -168,10 +168,28 @@ function withoutServerFilled(
   );
 }
 
+type ImmutableOption = 'capped' | 'timeseries' | 'collation' | 'clusteredIndex';
+
+/** An option can change what a collection does with its documents, as a capped one deletes the oldest, so the user decides whether to declare or remove it. */
+function undeclaredOptionConflict(
+  collection: string,
+  option: ImmutableOption,
+  fromDatabase: boolean,
+): MongoPlannerConflict {
+  const keep = `declare it in the \`collectionOptions\` of a model stored in "${collection}", which only a TypeScript contract has; then run \`prisma contract emit\` and this command again.`;
+  return {
+    kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+    summary: `Collection "${collection}" has the option "${option}", which the contract does not declare`,
+    why: fromDatabase
+      ? `MongoDB cannot remove "${option}" from a collection that exists. To keep the option, ${keep} To remove it, follow "Removing an option from a MongoDB collection" in the error reference for MIGRATION.PLANNING_FAILED. Copying the documents alone loses the indexes and the validator.`
+      : `MongoDB cannot remove "${option}" from a collection that exists, and \`migration plan\` cannot plan to replace the collection. Keep the option: ${keep}`,
+  };
+}
+
 function hasImmutableOptionChange(
   origin: MongoSchemaCollectionOptions | undefined,
   dest: MongoSchemaCollectionOptions | undefined,
-): string | undefined {
+): ImmutableOption | undefined {
   if (canonicalize(origin?.capped) !== canonicalize(dest?.capped)) return 'capped';
   if (
     canonicalize(withoutServerFilled('timeseries', origin?.timeseries, dest?.timeseries)) !==
@@ -217,6 +235,7 @@ function planCollectionDiff(
   originColl: MongoSchemaCollection | undefined,
   destColl: MongoSchemaCollection | undefined,
   writtenDestColl: MongoSchemaCollection | undefined,
+  fromDatabase: boolean,
 ): CollectionDiff {
   const collCreates: OpFactoryCall[] = [];
   const drops: OpFactoryCall[] = [];
@@ -251,11 +270,15 @@ function planCollectionDiff(
   } else {
     const immutableChange = hasImmutableOptionChange(originColl.options, destColl.options);
     if (immutableChange) {
-      conflicts.push({
-        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
-        summary: `Cannot change immutable collection option '${immutableChange}' on ${collName}`,
-        why: `MongoDB does not support modifying the '${immutableChange}' option after collection creation`,
-      });
+      conflicts.push(
+        destColl.options?.[immutableChange] === undefined
+          ? undeclaredOptionConflict(collName, immutableChange, fromDatabase)
+          : {
+              kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+              summary: `Cannot change immutable collection option '${immutableChange}' on ${collName}`,
+              why: `MongoDB does not support modifying the '${immutableChange}' option after collection creation`,
+            },
+      );
     }
 
     const mutableCall = planMutableOptionsDiffCall(collName, originColl.options, destColl.options);
@@ -445,6 +468,7 @@ export function collectionPlanOf(
     origin,
     schemas.destination.collection(collection),
     schemas.writtenDestination.collection(collection),
+    schemas.origin.fromDatabase,
   );
   const control = collectionControlOf(contracts.contract, contracts.fromContract, collection);
   return plansChangesTo(control.policy, origin !== undefined)

@@ -77,6 +77,7 @@ function initPresentations(inputs: {
         inputs.invocation,
         undefined,
         inputs.configuredExtensionIds,
+        'db init',
       ),
     ],
     json: () => inputs.output,

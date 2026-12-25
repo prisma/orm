@@ -21,7 +21,7 @@ import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { executeMigrate } from '../../src/control-api/operations/migrate';
 import type { MigrateSuccess } from '../../src/control-api/types';
-import { leftoverSignatureBlocks } from '../../src/orm/db/migration-blocks';
+import { leftoverSignatureBlocks, migrationResultBlocks } from '../../src/orm/db/migration-blocks';
 import { dbMigrateApplyOutputOf } from '../../src/orm/output/db';
 import type { CliInvocation } from '../../src/utils/printed-command';
 import { databaseConfig } from '../helpers/database-config';
@@ -248,7 +248,7 @@ describe('executeMigrate and a signature of a space the project no longer has', 
 
     it('says the database objects stay and the contract declares the extension, not to drop them', () => {
       expect(text(leftoverSignatureBlocks([LEFTOVER], 'removed', configured, INVOCATION))).toEqual([
-        'Removed the signature of extension "pgvector", whose package no longer keeps its own migrations: the record Prisma keeps of the contract its part of the database is at. The database objects it created stay. A database extension such a package needs is declared by your contract now.',
+        'Removed the signature of extension "pgvector", whose package no longer keeps its own migrations: the record Prisma keeps of the contract its part of the database is at. The database objects it created stay. A later `db update` can drop those that no contract declares. A database extension such a package needs is declared by your contract now.',
       ]);
     });
 
@@ -263,8 +263,8 @@ describe('executeMigrate and a signature of a space the project no longer has', 
           ),
         ),
       ).toEqual([
-        'Would remove the signature of extension "pgvector", whose package no longer keeps its own migrations: the record Prisma keeps of the contract its part of the database is at. The database objects it created stay. A database extension such a package needs is declared by your contract now.',
-        'Would remove the signature of extension "audit", which is no longer in `extensions`: the record Prisma keeps of the contract its part of the database is at. The database objects it created stay in the database; drop them yourself if you no longer need them.',
+        'Would remove the signature of extension "pgvector", whose package no longer keeps its own migrations: the record Prisma keeps of the contract its part of the database is at. The database objects it created stay. A later `db update` can drop those that no contract declares. A database extension such a package needs is declared by your contract now.',
+        'Would remove the signature of extension "audit", which is no longer in `extensions`: the record Prisma keeps of the contract its part of the database is at. The database objects it created stay in the database; drop them yourself if you no longer need them. A later `db update` can drop those that no contract declares.',
       ]);
     });
 
@@ -283,6 +283,75 @@ describe('executeMigrate and a signature of a space the project no longer has', 
       ]);
     });
   });
+
+  describe('in a run that can drop what no contract declares, as `db update` can', () => {
+    const textOf = (tense: 'removed' | 'would remove', configured: readonly string[]) =>
+      leftoverSignatureBlocks(
+        [LEFTOVER],
+        tense,
+        new Set(configured),
+        INVOCATION,
+        'dropped-by-this-run',
+      ).map((block) => Reflect.get(block, 'text'));
+
+    it('says in a dry run that an apply drops the listed objects, and how to keep one', () => {
+      expect(textOf('would remove', [])).toEqual([
+        'Would remove the signature of extension "pgvector", which is no longer in `extensions`: the record Prisma keeps of the contract its part of the database is at. An apply drops any object it created that is listed as a drop above, because no contract declares it. To keep the object, declare it in your own contract first, with its indexes. Everything else it created stays in the database; drop it yourself if you no longer need it.',
+      ]);
+    });
+
+    it('says after an apply that the listed objects are gone', () => {
+      expect(textOf('removed', [])).toEqual([
+        'Removed the signature of extension "pgvector", which is no longer in `extensions`: the record Prisma keeps of the contract its part of the database is at. Any object it created that is listed as a drop above is gone, because no contract declares it. Everything else it created stays in the database; drop it yourself if you no longer need it.',
+      ]);
+    });
+
+    it('does not suggest dropping the others for an extension still in `extensions`', () => {
+      expect(textOf('removed', ['pgvector'])).toEqual([
+        'Removed the signature of extension "pgvector", whose package no longer keeps its own migrations: the record Prisma keeps of the contract its part of the database is at. Any object it created that is listed as a drop above is gone, because no contract declares it. Everything else it created stays. A database extension such a package needs is declared by your contract now.',
+      ]);
+    });
+  });
+
+  it.each([
+    { command: 'db update', operationClass: 'destructive', says: 'An apply drops any object' },
+    { command: 'db update', operationClass: 'widening', says: 'An apply drops any object' },
+    {
+      command: 'db update',
+      operationClass: 'additive',
+      says: 'The database objects it created stay',
+    },
+    {
+      command: 'db init',
+      operationClass: 'additive',
+      says: 'The database objects it created stay',
+    },
+  ] as const)(
+    '$command with a $operationClass operation says "$says"',
+    ({ command, operationClass, says }) => {
+      const blocks = migrationResultBlocks(
+        {
+          mode: 'plan',
+          plan: {
+            destination: { storageHash: APP_HEAD },
+            operations: [{ id: 'one', label: 'One operation', operationClass }],
+          },
+          signaturesToRemove: [LEFTOVER],
+          advancedRef: null,
+          plannedAdvanceRef: null,
+          summary: '',
+        },
+        INVOCATION,
+        undefined,
+        new Set(),
+        command,
+      );
+
+      expect(blocks).toContainEqual(
+        expect.objectContaining({ kind: 'summary', text: expect.stringContaining(says) }),
+      );
+    },
+  );
 
   it('repeats --db in the command it prints when the run was given one', () => {
     const [block] = leftoverSignatureBlocks(

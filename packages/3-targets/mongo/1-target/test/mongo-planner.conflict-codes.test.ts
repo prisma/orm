@@ -75,9 +75,19 @@ describe('a Mongo planner conflict', () => {
       { fromDatabase: false },
     );
 
-    expect(conflictsOf(contractWith(), live, { allowedOperationClasses: ['additive'] })).toEqual([
-      { kind: 'MIGRATION.POLICY_VIOLATION', refusedOperationClass: 'widening' },
-    ]);
+    expect(
+      conflictsOf(contractWith(), live, { allowedOperationClasses: ['additive', 'destructive'] }),
+    ).toEqual([{ kind: 'MIGRATION.POLICY_VIOLATION', refusedOperationClass: 'widening' }]);
+  });
+
+  it('names the destructive class when the policy leaves out only that one', () => {
+    const live = new MongoSchemaIR([new MongoSchemaCollection({ name: 'orphans' })], {
+      fromDatabase: false,
+    });
+
+    expect(
+      conflictsOf(contractWith(), live, { allowedOperationClasses: ['additive', 'widening'] }),
+    ).toEqual([{ kind: 'MIGRATION.POLICY_VIOLATION', refusedOperationClass: 'destructive' }]);
   });
 
   it('is a change the plan cannot make, naming no class, when MongoDB cannot change a collection option', () => {

@@ -197,6 +197,31 @@ describe('Journey: MongoDB collections an extension declares', {
     expect(await state()).toEqual(before);
   });
 
+  it('db init leaves the collection of a removed extension, and db update says that it drops it', async () => {
+    const { ctx, db, state, before } = await setupApplied();
+    const config = readFileSync(ctx.configPath, 'utf-8');
+    writeFileSync(ctx.configPath, config.replace('extensions: [audit],', ''), 'utf-8');
+    expectSuccess(await runContractEmit(ctx), 'contract emit without the extension');
+
+    const initDryRun = await runDbInit(ctx, ['--no-interactive', '--dry-run']);
+    expectSuccess(initDryRun, 'db init --dry-run');
+    expect(initDryRun.stderr).toContain('The database objects it created stay in the database;');
+
+    const dryRun = await runDbUpdate(ctx, ['--no-interactive', '--dry-run']);
+    expectSuccess(dryRun, 'db update --dry-run');
+    expect(dryRun.stderr).toContain('Drop collection audit_events');
+    expect(dryRun.stderr).toContain(
+      'To keep the object, declare it in your own contract first, with its indexes.',
+    );
+    expect(await state()).toEqual(before);
+
+    const update = await runDbUpdate(ctx, ['--no-interactive', '--delete', 'audit_events']);
+    expectSuccess(update, 'db update --delete audit_events');
+    expect(update.stderr).toContain('that is listed as a drop above is gone');
+    expect(update.stderr).not.toContain('The database objects it created stay');
+    expect(await db.listCollections({ name: 'audit_events' }).toArray()).toEqual([]);
+  });
+
   it('db init and db verify, with --strict too, accept both collections', async () => {
     const { ctx, db, state, before } = await setupApplied();
 

@@ -104,7 +104,7 @@ export function orphanSignatureAdvice(
     fix: [
       `If this project used to have ${one ? 'the extension' : 'them'}, restore ${snapshots} from version control and run the command again, which then removes the ${one ? 'record' : 'records'}: ${restore}.`,
       `If another deployment or branch of the project that uses ${one ? 'the extension' : 'them'} shares this database, such as a shared development database, run the command from that version, or use a database of your own.`,
-      `If neither applies, delete the ${one ? 'record' : 'records'} from \`${signatureLocation}\` yourself: ${deletes}. This is safe only when no version of the project that uses ${one ? 'the extension' : 'them'} runs against this database; the objects ${one ? 'it' : 'they'} created stay.`,
+      `If neither applies, delete the ${one ? 'record' : 'records'} from \`${signatureLocation}\` yourself: ${deletes}. This is safe only when no version of the project that uses ${one ? 'the extension' : 'them'} runs against this database. It drops none of the objects ${one ? 'it' : 'they'} created, but a later \`db update\` can drop those that no contract declares.`,
     ].join(' '),
   };
 }
