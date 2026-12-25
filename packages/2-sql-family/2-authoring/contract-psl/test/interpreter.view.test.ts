@@ -497,7 +497,7 @@ describe('what a view may not state', () => {
       {
         code: 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE',
         message:
-          'Field "Totals.at" uses unsupported attribute "@updatedAt". Its model is read from a view, which is never written. Remove it.',
+          'Field "Totals.at" uses unsupported attribute "@updatedAt". Remove it if @@view declares a database view, which is never written. Otherwise: Use @onCreate(now()) @onUpdate(now()), or type the field temporal.UpdatedAt.',
         at: '@updatedAt',
       },
     ]);

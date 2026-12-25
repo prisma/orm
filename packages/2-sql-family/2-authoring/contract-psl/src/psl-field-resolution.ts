@@ -156,8 +156,8 @@ const REMOVED_ATTRIBUTE_RULES: ReadonlyMap<string, RemovedAttributeRule> = new M
   }
 }
 
-/** An extension's own `@@view` takes arguments; ours takes none. */
-function isDeclaredView(owner: UnsupportedAttribute['owner']): boolean {
+/** Whether the model has a `@@view` without arguments, which is ours unless an extension has one of its own. Only the stack knows that, and it isn't given here. */
+function mayBeView(owner: UnsupportedAttribute['owner']): boolean {
   return (
     owner.kind === 'model' &&
     'attributes' in owner &&
@@ -194,8 +194,8 @@ export function describeUnsupportedSqlAttribute(sources: PslSources): DescribeUn
     const message =
       removedRule === undefined || removedRule.suppressWhen(field)
         ? baseMessage
-        : isDeclaredView(owner)
-          ? `${baseMessage}. Its model is read from a view, which is never written. Remove it.`
+        : mayBeView(owner)
+          ? `${baseMessage}. Remove it if @@view declares a database view, which is never written. Otherwise: ${removedRule.hint}`
           : `${baseMessage}. ${removedRule.hint}`;
 
     return {

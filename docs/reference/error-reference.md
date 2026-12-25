@@ -1471,7 +1471,7 @@ The same code reports a discriminator the discriminator rule refuses, in SQL and
 
 ### PSL_UNSUPPORTED_FIELD_ATTRIBUTE
 
-A field carries an attribute the schema's family does not take. For `@updatedAt`, which Prisma 8 PSL does not take, the message names the replacement: `Field "<Model>.<field>" uses unsupported attribute "@updatedAt". Use @onCreate(now()) @onUpdate(now()), or type the field temporal.UpdatedAt.` The hint is left out when the field already writes `@onUpdate`. In a model with `@@view` the message goes on `Its model is read from a view, which is never written. Remove it.` instead. Reported at the attribute, in SQL and Mongo schemas.
+A field carries an attribute the schema's family does not take. For `@updatedAt`, which Prisma 8 PSL does not take, the message names the replacement: `Field "<Model>.<field>" uses unsupported attribute "@updatedAt". Use @onCreate(now()) @onUpdate(now()), or type the field temporal.UpdatedAt.` The hint is left out when the field already writes `@onUpdate`. In a model with `@@view` the hint starts with `Remove it if @@view declares a database view, which is never written. Otherwise:`. Reported at the attribute, in SQL and Mongo schemas.
 
 ## ORM
 
