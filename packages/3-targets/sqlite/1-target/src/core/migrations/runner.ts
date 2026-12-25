@@ -79,7 +79,6 @@ import {
   sqliteDatabaseCapabilitiesNotProvidedHook,
 } from './database-capabilities';
 import { verifySqliteDatabaseSchema } from './diff-database-schema';
-import { sqliteIdentifiersCollide } from './identifier-case';
 import { holdingStoredValue } from './operations/stored-values';
 import { affinityStorageClasses, conversionCopyOf, rebuiltTableName } from './operations/tables';
 import { variantRowsCondition } from './operations/variant-rows';
@@ -88,16 +87,15 @@ import { readSqliteOperations } from './read-operations';
 import { SQLITE_RESERVED_TABLES } from './reserved-tables';
 import { sqliteMarkedRemoval, sqliteStoredValueCallClasses } from './stored-value-calls';
 import {
-  type BlockingViewsFailure,
-  blockingViewsFailure,
-  declaresViews,
+  concernsViews,
   listed,
-  type UnreadableView,
   unreadableOf,
+  type ViewsFailure,
   viewInError,
+  viewsFailure,
   viewsWithReasons,
 } from './unreadable-views';
-import { SQLITE_DROPPED_TABLE_TEXTS, SQLITE_VIEW_TEXTS } from './view-advice';
+import { SQLITE_BROKEN_VIEW_TEXTS, SQLITE_VIEW_TEXTS } from './view-advice';
 import { declaredViewNamed } from './view-planning';
 
 const NOT_NULL_VIOLATION_SQLSTATE = '23502';
@@ -110,6 +108,13 @@ interface PlanPosition {
   readonly edges: readonly { readonly operationCount: number; readonly dirName: string }[];
   /** Whether the database was signed with another contract than the run goes to. */
   readonly signedWithOther: boolean;
+  /** The database's views before the first operation, each with the reason why it can't be read, if it can't. Only for a run that has to do with views. */
+  readonly viewsBefore: ReadonlyMap<string, string | undefined> | undefined;
+}
+
+function migrationInWords(plan: PlanPosition): string | undefined {
+  const directory = directoryOf(plan);
+  return directory === undefined ? undefined : `migration "${directory}"`;
 }
 
 /** The directory of the migration that an operation is in; `undefined` for an operation `db init` or `db update` planned. */
@@ -432,8 +437,8 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     const runPostchecks = checks?.postchecks !== false;
     const runIdempotency = checks?.idempotencyChecks !== false;
 
-    const before = declaresViews(options.destinationContract)
-      ? { views: await viewsWithReasons(driver), tables: await tableNames(driver) }
+    const viewsBefore = concernsViews(options.destinationContract, ops)
+      ? await viewsWithReasons(driver)
       : undefined;
     const positionOf = (operationIndex: number): PlanPosition => ({
       contract: options.destinationContract,
@@ -441,6 +446,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
       operations: ops,
       edges: options.migrationEdges,
       signedWithOther,
+      viewsBefore,
     });
 
     let operationsExecuted = 0;
@@ -502,82 +508,58 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
         options.callbacks?.onOperationComplete?.(operation);
       }
     }
-    if (before !== undefined) {
-      const broken = await this.viewsBrokenByDrops(driver, before, positionOf(0));
-      const [first] = broken;
-      if (first !== undefined) {
-        const position = positionOf(first.operationIndex);
-        const migration = directoryOf(position);
-        return this.brokenViewsFailure(
-          broken.filter((view) => directoryOf(positionOf(view.operationIndex)) === migration),
-          position,
-        );
-      }
-    }
+    const brokenViews = await this.brokenViewsFailure(driver, positionOf(ops.length - 1));
+    if (brokenViews !== undefined) return brokenViews;
     return ok({ operationsExecuted, executedOperations });
   }
 
-  /** The views the contract declares that could be read before the operations and can't be now, because an operation dropped a table the database had: SQLite does that under a view without an error. Any other view that can't be read is for the check of the schema to report. */
-  private async viewsBrokenByDrops(
+  /** The failure of a run after which a view that the contract declares can't be read, unless it couldn't be read before: SQLite makes many changes that a view can't follow without an error. */
+  private async brokenViewsFailure(
     driver: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>['driver'],
-    before: {
-      readonly views: ReadonlyMap<string, string | undefined>;
-      readonly tables: readonly string[];
-    },
-    { contract, operations }: PlanPosition,
-  ): Promise<readonly (UnreadableView & { readonly operationIndex: number })[]> {
-    return unreadableOf(await viewsWithReasons(driver)).flatMap((view) => {
-      const readBefore = before.views.has(view.name) && before.views.get(view.name) === undefined;
-      const missing = missingTable(view.reason);
-      const table = before.tables.find(
-        (name) => missing !== undefined && sqliteIdentifiersCollide(name, missing),
-      );
-      if (
-        !readBefore ||
-        table === undefined ||
-        declaredViewNamed(contract, view.name) === undefined
-      ) {
-        return [];
-      }
-      const planned = operations.findIndex(({ id }) => id === `dropTable.${table}`);
-      const byHand = operations.findIndex(({ execute }) =>
-        execute.some(({ sql }) => dropsTableNamed(sql, table)),
-      );
-      const operationIndex = [planned, byHand, operations.length - 1].find((index) => index !== -1);
-      return operationIndex === undefined ? [] : [{ ...view, operationIndex }];
-    });
-  }
-
-  private brokenViewsFailure(
-    broken: readonly UnreadableView[],
-    position: PlanPosition,
-  ): Result<never, SqlMigrationRunnerFailure> {
-    const drop = position.operations[position.operationIndex];
+    plan: PlanPosition,
+  ): Promise<Result<never, SqlMigrationRunnerFailure> | undefined> {
+    const { viewsBefore, contract, edges } = plan;
+    if (viewsBefore === undefined) return undefined;
+    const broken = unreadableOf(await viewsWithReasons(driver)).filter(
+      ({ name }) =>
+        viewsBefore.get(name) === undefined && declaredViewNamed(contract, name) !== undefined,
+    );
+    if (broken.length === 0) return undefined;
+    const ofMigrations = edges.some(({ dirName }) => dirName !== '');
+    const migration = edges.length > 1 ? 'the migration that breaks it' : migrationInWords(plan);
     const reason = broken.map((view) => `${quoteIdentifier(view.name)}: ${view.reason}`).join('; ');
-    const { why, meta } = blockingViewsFailure({
+    const { why, meta } = viewsFailure({
       names: broken.map(({ name }) => name),
-      contract: position.contract,
-      migration: directoryOf(position),
-      offerMigration: position.signedWithOther,
-      step: 'the step that drops the table',
-      texts: SQLITE_DROPPED_TABLE_TEXTS,
+      contract,
+      viewsBefore,
+      migration: ofMigrations ? migration : undefined,
+      offerMigration: plan.signedWithOther,
+      step: 'the change that breaks it',
+      texts: SQLITE_BROKEN_VIEW_TEXTS,
       reason,
     });
     return runnerFailure(
       'MIGRATION.EXECUTION_FAILED',
-      `${drop?.label} leaves ${broken.length === 1 ? 'a view' : 'views'} that can't be read. ${reason}.`,
-      { why, meta: { ...meta, ...ifDefined('operationId', drop?.id) } },
+      `The run leaves ${broken.length === 1 ? 'a view' : 'views'} that can't be read. ${reason}.`,
+      {
+        why:
+          ofMigrations && 'dependentViews' in meta
+            ? `${why} If the SQL of the view itself is wrong, correct that instead.`
+            : why,
+        meta,
+      },
     );
   }
 
-  /** The failure of a statement that SQLite refuses because of a view, when the contract declares one. The statement is undone and the transaction goes on, so the views that can't be read at this point are all that are in the way of a table's rebuild. */
+  /** The failure of a statement that SQLite refuses because of a view, in a run that has to do with views. The statement is undone and the transaction goes on, so the views that can't be read at this point are all that are in the way of a table's rebuild. */
   private async viewFailure(
     driver: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>['driver'],
     error: unknown,
     operation: SqlMigrationPlanOperation<SqlitePlanTargetDetails>,
     plan: PlanPosition,
-  ): Promise<{ readonly summary: string; readonly failure: BlockingViewsFailure } | undefined> {
-    if (!declaresViews(plan.contract) || !SqlQueryError.is(error)) return undefined;
+  ): Promise<{ readonly summary: string; readonly failure: ViewsFailure } | undefined> {
+    const { viewsBefore } = plan;
+    if (viewsBefore === undefined || !SqlQueryError.is(error)) return undefined;
     if (!error.message.startsWith('error in view ')) return undefined;
     const views = await viewsWithReasons(driver);
     const named = viewInError(error.message, views.keys());
@@ -585,10 +567,11 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     const names = [...new Set([named.name, ...unreadableOf(views).map(({ name }) => name)])].sort();
     return {
       summary: `${operation.label} cannot run because of ${names.length === 1 ? 'view' : 'views'} ${listed(names.map(quoteIdentifier))}: ${named.reason}.`,
-      failure: blockingViewsFailure({
+      failure: viewsFailure({
         names,
         contract: plan.contract,
-        migration: directoryOf(plan),
+        viewsBefore,
+        migration: migrationInWords(plan),
         offerMigration: plan.signedWithOther,
         step: 'the one that fails',
         texts: SQLITE_VIEW_TEXTS,
@@ -1217,25 +1200,6 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
   ): Promise<void> {
     await driver.query('ROLLBACK');
   }
-}
-
-async function tableNames(
-  driver: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>['driver'],
-): Promise<readonly string[]> {
-  const { rows } = await driver.query<{ name: string }>(
-    "SELECT name FROM sqlite_master WHERE type = 'table'",
-  );
-  return rows.map(({ name }) => name);
-}
-
-/** Whether a statement that a user wrote looks like the one that drops a table. It only chooses which step the advice names. */
-function dropsTableNamed(sql: string, table: string): boolean {
-  return /^\s*drop\s+table\b/i.test(sql) && sql.toLowerCase().includes(table.toLowerCase());
-}
-
-/** The table that SQLite's reason says is missing, as in `no such table: main.order`. */
-function missingTable(reason: string): string | undefined {
-  return /^no such table: (?:main\.)?(.+)$/s.exec(reason)?.[1];
 }
 
 /** The rows `PRAGMA foreign_key_check` reports, as how many rows of each table reference rows of another. */

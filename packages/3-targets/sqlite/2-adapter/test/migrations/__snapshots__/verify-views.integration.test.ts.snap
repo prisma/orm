@@ -58,7 +58,7 @@ exports[`a difference > is found for a view that can't be read, and is a warning
 [
   [
     "totals",
-    "The database has view "totals" and can't read it: no such table: main.gone. Drop the view and create it again with your own SQL. \`db update\` doesn't change views.",
+    "The database has view "totals" and can't read it: no such table: main.gone. Put back what it reads, or drop the view and create it again with other SQL. \`db update\` doesn't change views.",
   ],
 ]
 `;

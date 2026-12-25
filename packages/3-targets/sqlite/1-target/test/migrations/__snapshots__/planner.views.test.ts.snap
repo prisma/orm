@@ -85,7 +85,7 @@ exports[`db init and db update > are refused with both ways where tables change 
       "namespaceId": "unbound",
     },
     "summary": "View "totals" doesn't match the contract. The database has no view "totals".",
-    "why": "Prisma never creates or changes a view, and this run would also change other things, which a view may read. If you change this database with \`prisma db migrate\`: run \`prisma migration plan\`, unless a migration on disk already leads to this contract. Each view has a step in the migration.ts of the migration that adds or changes it: write the SQL that creates the view into that step, run the file with \`node\`, and apply the migration with \`prisma db migrate\`. If you change it with \`prisma db update\`: take the view out of the contract source, run \`prisma contract emit\`, drop it with \`DROP VIEW "totals"\` (also drop every other view that reads the same table or this view, and give each statement an entry of its own in a migration's \`execute\`), if the database has it and what this run changes is read by it, and run this command. Then create or replace the view with your own SQL, put it back into the contract source, run \`prisma contract emit\`, and run this command again. If something else has the view's name, drop or rename that first.",
+    "why": "Prisma never creates or changes a view, and this run would also change other things, which a view may read. If you change this database with \`prisma db migrate\`: run \`prisma migration plan\`, unless a migration on disk already leads to this contract. Each view has a step in the migration.ts of the migration that adds or changes it: write the SQL that creates the view into that step, run the file with \`node\`, and apply the migration with \`prisma db migrate\`. If you change it with \`prisma db update\`: take the view out of the contract source, run \`prisma contract emit\`, drop it with \`DROP VIEW "totals"\` (also drop every other view that reads what you drop), if the database has it, and run this command. Then create or replace the view with your own SQL, put it back into the contract source, run \`prisma contract emit\`, and run this command again. If something else has the view's name, drop or rename that first.",
   },
 ]
 `;
@@ -183,7 +183,7 @@ export default class M extends Migration<Start, End> {
   override get operations() {
     return [
       // The declaration of view "totals" changed: column "orders" changes from integer to text; column "spent" of type real is new; column "gone" is gone.
-      // If the view in the database was right all along and only the declaration is corrected, delete this step.
+      // If only the declaration is corrected, and earlier migrations already give the view these columns, in a new and empty database too, delete this step.
       // Otherwise replace each placeholder(...) with a string that holds your SQL, because Prisma doesn't change views. The first drops the view:
       //   DROP VIEW "totals"
       // and the second creates it again:

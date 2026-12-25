@@ -96,6 +96,17 @@ describe('migration plan', () => {
     },
   );
 
+  it('plans a view whose name changes only in letter case as one view that changes', () => {
+    const from = contractOf({ view: { Totals: viewOf({ customer_id: integer }) } });
+    const to = contractOf({ view: { totals: viewOf({ customer_id: integer, spent: real }) } });
+    const result = planFromContract({ from, to });
+
+    expect(migrationTs(result)).toContain(
+      'The declaration of view "totals" changed: its name changes from "Totals" to "totals"; column "spent" of type real is new.',
+    );
+    expect(succeeded(result).warnings).toBeUndefined();
+  });
+
   it('treats a view that was observed as new', async () => {
     const from = contractOf({ view: { totals: viewOf({}, 'observed') } });
     const source = migrationTs(
@@ -119,7 +130,7 @@ describe('migration plan', () => {
             "namespaceId": "unbound",
           },
           "summary": "View "totals" is no longer in the contract, and this plan leaves it in the database.",
-          "why": "Prisma never drops a view. To drop it, run \`DROP VIEW "totals"\` (also drop every other view that reads the same table or this view, and give each statement an entry of its own in a migration's \`execute\`) yourself. If this plan drops or changes a table or a column that the view uses, the view has to be dropped before that: for a migration, in a \`rawSql\` step before the change. SQLite itself drops a table that a view reads without an error. So a plan that drops a table ends with a step that reads the view, and fails if the view can't be read.",
+          "why": "Prisma never drops a view. To drop it, run \`DROP VIEW "totals"\` (also drop every other view that reads what you drop) yourself. If this plan drops or changes a table or a column that the view uses, the view has to be dropped before that: for a migration, in a \`rawSql\` step before the change. SQLite itself drops a table that a view reads without an error. So a plan that drops a table ends with a step that reads the view, and fails if the view can't be read.",
         },
       ]
     `);
@@ -307,7 +318,7 @@ describe('db init and db update', () => {
             "namespaceId": "unbound",
           },
           "summary": "A table cannot have the name of view "totals" yet: the contract declared that view before, and the database has it.",
-          "why": "Prisma never drops a view. Drop it with \`DROP VIEW "totals"\` (also drop every other view that reads the same table or this view, and give each statement an entry of its own in a migration's \`execute\`); then run this command again.",
+          "why": "Prisma never drops a view. Drop it with \`DROP VIEW "totals"\` (also drop every other view that reads what you drop); then run this command again.",
         },
       ]
     `);

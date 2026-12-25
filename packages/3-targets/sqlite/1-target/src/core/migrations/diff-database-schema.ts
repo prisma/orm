@@ -24,6 +24,7 @@ import { relationalNodeGranularity, SqlColumnIR, SqlSchemaIR } from '@internal/s
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { sqliteResolveDefault } from '../default-normalizer';
+import { declaredViewNamed } from './view-planning';
 import { isViewIssue, sqliteViewTypes, withSqliteViewAdvice } from './view-types';
 
 interface SqliteDiffDatabaseSchemaInput {
@@ -126,7 +127,11 @@ export function diffSqliteSchema(input: {
           SqlSchemaIR,
           'the SQLite introspection adapter always produces a flat SqlSchemaIR root'
         >(input.schema);
-  const views = sqliteViewTypes(expected, actual);
+  const views = sqliteViewTypes(
+    expected,
+    actual,
+    (name) => declaredViewNamed(input.contract, name)?.control === 'observed',
+  );
   const issues = withSqliteViewAdvice(diffSchemas(expected, views.actual));
   const namespacesWithTables = Object.values(input.contract.storage.namespaces).filter(
     (ns) => Object.keys(ns.entries.table ?? {}).length > 0,

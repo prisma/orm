@@ -657,7 +657,11 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
         seenWarnings.add(key);
         return true;
       })
-      .concat(variantMoves.map(variantStorageMoveNotice), views.warnings);
+      .concat(
+        variantMoves.map(variantStorageMoveNotice),
+        views.removedWarnings,
+        views.differenceWarnings,
+      );
 
     return Object.freeze({
       kind: 'success' as const,

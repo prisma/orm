@@ -24,6 +24,8 @@ const real = column('sqlite/real', 'sqlite/real@1');
 const text = column('sqlite/text', 'sqlite/text@1');
 const blob = column('sqlite/blob', 'sqlite/blob@1');
 const datetime = column('sqlite/datetime', 'sqlite/datetime@1');
+const decimal = column('sqlite/decimal', 'sqlite/decimal@1');
+const json = column('sqlite/json', 'sqlite/json@1');
 const boolean = column('sqlite/boolean', 'sqlite/boolean@1');
 const raw = (sql: string): StorageColumn => ({
   ...column('sql/raw', 'sql/raw@1'),
@@ -121,7 +123,6 @@ describe('the cast that a type difference names', () => {
     ['integer', integer, 'integer'],
     ['real', real, 'real'],
     ['text', text, 'text'],
-    ['datetime', datetime, 'text'],
     ['boolean', boolean, 'integer'],
   ])('makes a column declared as %s verify', async (_what, declared, cast) => {
     createView('SELECT old AS c FROM item');
@@ -135,12 +136,58 @@ describe('the cast that a type difference names', () => {
   });
 });
 
+it.each([
+  ['a DateTime', datetime],
+  ['a Json', json],
+])('lets %s take the values as they are, for a column of another type', async (_what, declared) => {
+  createView('SELECT old AS c FROM item');
+  const { issues } = await verify(contractWith({ c: declared }));
+  expect(issues[0]?.[1]).toContain('write +<column> in the view');
+  expect(issues[0]?.[1]).not.toContain('cast(');
+
+  database.driver.db.exec('DROP VIEW totals');
+  createView('SELECT +old AS c FROM item');
+  expect(await verify(contractWith({ c: declared }))).toEqual(CLEAN);
+});
+
+it('tells the author of a Decimal to declare a total as a Float', async () => {
+  createView('SELECT cast(sum(size) AS real) AS c FROM item');
+  const { issues } = await verify(contractWith({ c: decimal }));
+
+  expect(issues[0]?.[1]).toContain('such as Float');
+  expect(issues[0]?.[1]).toContain('a total or another calculation has to be a Float');
+});
+
 describe('a column whose type SQLite does not report', () => {
+  it('gives a Decimal advice of its own, and a DateTime and a Json none', async () => {
+    createView('SELECT sum(size) AS total, max(old) AS last, max(name) AS doc FROM item');
+    const columns = { total: decimal, last: datetime, doc: json };
+
+    expect(await verify(contractWith(columns))).toMatchInlineSnapshot(`
+      {
+        "issues": [],
+        "ok": true,
+        "warnings": [
+          [
+            "totals",
+            "SQLite reports no type for "total", so Prisma checked only that it exists. For "total": SQLite calculates with floating-point numbers, so a total or another calculation has to be a Float, with cast(<expression> as real). Only where the view passes on a stored Decimal unchanged, write cast(<expression> as text).",
+          ],
+        ],
+      }
+    `);
+  });
+
+  it("is not mentioned for an observed view, whose SQL is somebody else's", async () => {
+    createView('SELECT count(*) AS n FROM item');
+
+    expect(await verify(contractWith({ n: integer }, 'observed'))).toEqual(CLEAN);
+  });
+
   it('passes with one warning for the view, which names the cast that settles each', async () => {
     createView(
       'SELECT count(*) AS n, max(name) AS last, sum(size) AS total, id FROM item GROUP BY id',
     );
-    const contract = contractWith({ n: integer, last: datetime, total: real, id: integer });
+    const contract = contractWith({ n: integer, last: text, total: real, id: integer });
 
     for (const strict of [false, true]) {
       const { ok, issues, warnings } = await verify(contract, strict);
@@ -152,7 +199,7 @@ describe('a column whose type SQLite does not report', () => {
         [
           [
             "totals",
-            "SQLite reports no type for "n", "last", "total", so Prisma checked only that they exist. To have their types checked, write a cast in the view's SQL: cast(<expression> as integer) for "n", cast(<expression> as text) for "last", cast(<expression> as real) for "total".",
+            "SQLite reports no type for "n", "last", "total", so Prisma checked only that they exist. To have their types checked, cast in the view's SQL what already gives such values, because a cast converts others: cast(<expression> as integer) for "n", cast(<expression> as text) for "last", cast(<expression> as real) for "total".",
           ],
         ]
       `);

@@ -1,6 +1,6 @@
 /** What the advice about views says differently for each database. */
 export interface ViewTexts {
-  /** The SQL that drops views, given by the names SQL uses for them, with what to look out for. */
+  /** The SQL that drops views, given by the names SQL uses for them, and a reminder of the views that read these. It stands wherever a user drops a view, also where nothing else changes. */
   readonly dropViews: (sqlNames: readonly string[]) => string;
   /** Why an empty database can't have the view first, as in "a view can't exist before the tables it reads". */
   readonly tablesComeFirst: string;
@@ -10,6 +10,8 @@ export interface ViewTexts {
   readonly whatAViewUses: string;
   /** What happens when a plan changes something that a view reads, as a clause. */
   readonly whenAViewReadsAChange: string;
+  /** Whether a view can be in the way of a change to something it doesn't read. Then a view is dropped before a change in any case. */
+  readonly viewsBlockOtherChanges?: boolean;
   /** What happens to a view that left the contract when the plan drops what it uses, as a sentence, where the database doesn't refuse that. */
   readonly whenARemovedViewIsBroken?: string;
 }
@@ -43,9 +45,9 @@ function withoutViewsFirst(
   texts: ViewTexts,
 ): string {
   const [it, them] = views.length === 1 ? ['the view', 'it'] : ['the views', 'them'];
-  const condition = onlyIfInTheWay
-    ? `, if the database has ${them} and what this run changes is read by ${them}`
-    : '';
+  const readers =
+    texts.viewsBlockOtherChanges === true ? '' : ` and what this run changes is read by ${them}`;
+  const condition = onlyIfInTheWay ? `, if the database has ${them}${readers}` : '';
   return `take ${it} out of the contract source, run \`prisma contract emit\`, drop ${them} with ${dropViewsText(views, texts)}${condition}, and run this command. Then create or replace ${it} with your own SQL, put ${them} back into the contract source, run \`prisma contract emit\`, and run this command again. ${texts.beforeTheView}`;
 }
 
@@ -74,7 +76,7 @@ export interface BlockingViewsAdviceInput {
   readonly views: readonly NamedView[];
   /** The other objects in the way, as a list in words, such as `function f()`. */
   readonly others: string | undefined;
-  /** The directory of the migration that failed, when one did. */
+  /** The migration to change, in words, such as `migration "20260101T1200_init"`, when one failed. */
   readonly migration: string | undefined;
   /** Whether `migration plan` would write a migration for the change: not when the database is signed with the contract the run goes to, and has only drifted from it. */
   readonly offerMigration: boolean;
@@ -83,7 +85,7 @@ export interface BlockingViewsAdviceInput {
   readonly texts: ViewTexts;
 }
 
-/** How to go on when a view that Prisma's contract declares reads what an operation changes. Dropping the view by hand and running the command again would not help: `db update` refuses while a declared view is missing, and `db migrate` rolls back. */
+/** How to go on when a view that Prisma's contract declares reads what an operation changes. It is for a database that undoes the whole run when an operation fails: only there can the failed migration be changed and run again. Dropping the view by hand and running the command again would not help there, because `db update` refuses while a declared view is missing, and `db migrate` rolls back. A database that keeps the operations before the failure needs advice of its own. */
 export function declaredViewsBlockAdvice(input: BlockingViewsAdviceInput): string {
   const { views, texts, step } = input;
   const them = views.length === 1 ? 'it' : 'them';
@@ -101,6 +103,6 @@ export function declaredViewsBlockAdvice(input: BlockingViewsAdviceInput): strin
             : undefined,
           withoutViewsFirst(views, false, texts),
         )
-      : `If no other database has applied migration "${input.migration}", change its migration.ts: ${steps} Then run the file with \`node\`, and run \`prisma db migrate\` again.`;
+      : `If no other database has applied ${input.migration}, change its migration.ts: ${steps} Then run the file with \`node\`, and run \`prisma db migrate\` again.`;
   return `${texts.whenAViewReadsAChange}, and Prisma never drops a view. ${advice}${others}`;
 }
