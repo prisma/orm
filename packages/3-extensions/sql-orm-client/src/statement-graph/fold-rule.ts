@@ -7,9 +7,11 @@ import type { Rule } from './rules';
 import { Update } from './update';
 
 /**
- * `updateAll()` and `deleteAll()` returning rows first find the rows matching the caller's condition and then limit the write to their keys, so that on a database without `RETURNING` the write changes exactly the rows the call reports.
+ * A write returning rows first finds the rows matching the caller's condition and then limits the write to their keys, so that on a database without `RETURNING` the write changes exactly the rows the call reports.
  *
  * With `RETURNING` the write reports the rows it changed itself, so the keys are not needed: the write runs on the caller's condition alone. When another node already reads the found rows, not only waits for them, the call reports those rows, so the write keeps their keys.
+ *
+ * This rule decides for `deleteAll()`, for `deleteFirst()` by a unique key, and for `updateFirst()` by a unique key with nested writes that only wait for the row. `updateAll()` and other calls of `updateFirst()` by a unique key do not build the lookup this rule would fold: see `skipped-steps.ts`.
  */
 export function foldRule(contract: Contract<SqlStorage>): Rule {
   return (graph, node, inputs) => {

@@ -114,6 +114,10 @@ export class Graph {
     ).map((table) => new StateEdge(this.#stateOf(table), table));
   }
 
+  latestStateOf(table: TableStorageCoordinate): NodeId | undefined {
+    return this.#states.get(tableKey(table));
+  }
+
   nodeAt(id: NodeId): Node | undefined {
     return this.#nodes[this.#present(id)];
   }
@@ -144,9 +148,11 @@ export class Graph {
   }
 
   nodes(): readonly (readonly [NodeId, Node])[] {
-    return this.#nodes.flatMap((node, position) =>
-      node === undefined ? [] : [[idAt(position), node] as const],
-    );
+    const present: (readonly [NodeId, Node])[] = [];
+    this.#nodes.forEach((node, position) => {
+      if (node !== undefined) present.push([idAt(position), node]);
+    });
+    return present;
   }
 
   entries(): readonly Entry[] {
@@ -201,13 +207,11 @@ export class Graph {
   #append<Inputs extends Slots>(node: Node<Inputs>): NodeId<Inputs> {
     const id = idAt<Inputs>(this.#nodes.length);
     this.#nodes.push(node);
-    this.#inputs.push(
-      Object.fromEntries(
-        Object.entries(node.slots)
-          .filter(([, kind]) => kind === 'list')
-          .map(([name]) => [name, []]),
-      ),
-    );
+    const inputs: Record<string, Slot> = {};
+    for (const [name, kind] of Object.entries(node.slots)) {
+      if (kind === 'list') inputs[name] = [];
+    }
+    this.#inputs.push(inputs);
     this.#readers.push([]);
     return id;
   }
@@ -266,12 +270,19 @@ function edgesIn(slots: Slots): readonly Edge<unknown>[] {
 }
 
 function tablesReadBy(statements: readonly StatementAst[]): readonly TableStorageCoordinate[] {
-  return uniqueTables(statements.flatMap((ast) => collectTableSources(ast).map(storageOf)));
+  return uniqueTables(statements.flatMap((ast) => tableSourcesOf(ast).map(storageOf)));
+}
+
+function tableSourcesOf(ast: StatementAst): readonly TableSource[] {
+  return ast.kind === 'insert' && ast.onConflict === undefined && ast.returning === undefined
+    ? [ast.table]
+    : collectTableSources(ast);
 }
 
 function uniqueTables(
   tables: readonly TableStorageCoordinate[],
 ): readonly TableStorageCoordinate[] {
+  if (tables.length < 2) return tables;
   return [...new Map(tables.map((table) => [tableKey(table), table])).values()];
 }
 
