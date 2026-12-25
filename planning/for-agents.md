@@ -136,7 +136,13 @@ If you notice that you pass things on without judging them, start a separate rev
 
 ## The page of what needs Will
 
-Will asked on 2026-12-25 for one place that shows what needs his attention and stays current, because he can't keep track of it in the chat. It is [the README of the branch `planning/mongodb-ga-status`](https://github.com/prisma/orm/blob/planning/mongodb-ga-status/README.md). [update.py](status/update.py) writes it from GitHub's live state and from [items.json](status/items.json). The Orca automation "MongoDB GA status page" runs it every five minutes through `status/refresh.sh`, which always fails on purpose, so that no agent starts. Errors and new approvals are in `wip/drive/mongodb-ga/status-news.log` of the coordinator's workspace. Every message that asks him for an approval links to it: he had to ask where the list is although it existed.
+Will asked on 2026-12-25 for one place that shows what needs his attention and stays current, because he can't keep track of it in the chat. It is [the README of the branch `planning/mongodb-ga-status`](https://github.com/prisma/orm/blob/planning/mongodb-ga-status/README.md). [update.py](status/update.py) writes it from GitHub's live state and from [items.json](status/items.json). The Orca automation "MongoDB GA status page" runs it every five minutes through `status/refresh.sh`, which always fails on purpose, so that no agent starts. Errors, approvals and merges go to `wip/drive/mongodb-ga/status-news.log` of the coordinator's workspace. The log wakes nobody, and Orca lets a script send no mail in the name of a session. The owner of a pull request is woken when it merges and reports it to you. That can release work of another session, so pass it on, and read the log whenever you are awake:
+
+| Merged | Tell |
+| --- | --- |
+| prisma/orm#31632, #31640, #31619, #31621, #31625 | neville-65 (2.1) |
+| prisma/orm#31622, #31655, when approved | parmenides-35 (1.8) |
+| prisma/orm#31637, #31648, #31650 | geronimo-11 (1.11) starts TML-4560 | Every message that asks him for an approval links to it: he had to ask where the list is although it existed.
 
 GitHub can't tell what Will should weigh, so `items.json` is yours to keep. When a pull request is ready for him, set `asked` and `weigh`. Until then, `next` says what it waits for. Remove an entry from `other` when he has dealt with it. Commit the file; the page takes it from the working tree.
 
