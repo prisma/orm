@@ -108,17 +108,130 @@ describe('a condition an operation joins with its own in $and', () => {
     ]);
   });
 
-  it('is given in the message without the option', async () => {
-    const [first] = await conditionsRemovedByRun(
-      [entryOf(change('m', own))],
-      [users(kept)],
-      async () => false,
-    );
-    if (first === undefined) throw new Error('Expected conditions');
-    const { why } = removedConditionsFailure([first], { rerun: 'Again.', started: false });
-    expect(why).toContain(
-      'It sets $expr to another value. To keep both, write into its validator in place of its $expr: $and: [{ $expr: <its own> }, { $expr: { $ne: ["$a", 1] } }].\n',
-    );
-    expect(why).not.toContain('nothing stops at a later operation');
+  describe('as the message gives it', () => {
+    const X = { b: { $gt: 1 } };
+    const Y = { c: { $gt: 2 } };
+
+    async function whyOf(
+      operations: readonly AnyMongoMigrationOperation[],
+      live: Record<string, unknown>,
+    ) {
+      const [first, ...others] = await conditionsRemovedByRun(
+        operations.map(entryOf),
+        [users(live)],
+        async () => false,
+      );
+      if (first === undefined) throw new Error('Expected conditions');
+      const failure = removedConditionsFailure([first, ...others], {
+        rerun: 'Again.',
+        started: false,
+      });
+      return failure.why ?? '';
+    }
+
+    const evaluated = (members: string): Record<string, unknown> =>
+      new Function(`return { ${members} };`)();
+
+    /** The validator after a user has written into it what the message gives for the operation `id`. */
+    function pasted(why: string, id: string, validator: Record<string, unknown>) {
+      const lines = why.split('\n');
+      const line = lines.find((text) => text.startsWith(`- Operation ${id} `)) ?? '';
+      const join = / in place of its ([^:]+): (\$and: \[.*?\])\.(?: |$)/.exec(line);
+      const beside = / beside its own \$jsonSchema: (.*)$/;
+      const shared = lines.find((text) => text.startsWith('In migration.ts, to keep')) ?? '';
+      const keep = beside.exec(line) ?? beside.exec(shared);
+      const replaced = join?.[1]?.split(', ') ?? [];
+      const added = [join?.[2], keep?.[1]].filter((text) => text !== undefined).join(', ');
+      expect(added.match(/\$and:/g) ?? []).toHaveLength(join || /\$and:/.test(added) ? 1 : 0);
+      const left = Object.entries(validator).filter(([name]) => !replaced.includes(name));
+      const result = evaluated(added);
+      for (const [name] of left) expect(result).not.toHaveProperty([name]);
+      return { ...Object.fromEntries(left), ...result };
+    }
+
+    it.each([
+      [
+        'an operation with only the same name',
+        { $jsonSchema, ...own },
+        kept,
+        { $jsonSchema, $and: [own, kept] },
+      ],
+      [
+        'an operation that has a $and of its own',
+        { $jsonSchema, $and: [X], ...own },
+        kept,
+        { $jsonSchema, $and: [X, own, kept] },
+      ],
+      [
+        'a database that has a $and too',
+        { $jsonSchema, ...own },
+        { ...kept, $and: [Y] },
+        { $jsonSchema, $and: [own, kept, Y] },
+      ],
+      [
+        'a $and on both sides, with one entry in common',
+        { $jsonSchema, $and: [X], ...own },
+        { ...kept, $and: [X, Y] },
+        { $jsonSchema, $and: [X, own, kept, Y] },
+      ],
+      [
+        'a $and on both sides and no other name in common',
+        { $jsonSchema, $and: [X] },
+        { ...kept, $and: [Y] },
+        { $jsonSchema, $and: [X, Y], ...kept },
+      ],
+      [
+        'another condition beside the joined one',
+        { $jsonSchema, ...own },
+        { ...kept, ...Y },
+        { $jsonSchema, $and: [own, kept], ...Y },
+      ],
+    ])('loses nothing with %s', async (_name, validator, live, expected) => {
+      const result = pasted(await whyOf([change('m', validator)], live), 'm', validator);
+
+      expect(result).toEqual(expected);
+      expect(await stopsAt([change('m', result)], live)).toEqual([]);
+    });
+
+    it('gives each operation its own text when they differ', async () => {
+      const first = { $jsonSchema, $and: [Y, X] };
+      const second = { $jsonSchema, ...own };
+      const live = { ...kept, $and: [Y] };
+      const why = await whyOf([change('m1', first), change('m2', second)], live);
+
+      const changed = [pasted(why, 'm1', first), pasted(why, 'm2', second)];
+      expect(changed).toEqual([
+        { $jsonSchema, $and: [Y, X], ...kept },
+        { $jsonSchema, $and: [own, kept, Y] },
+      ]);
+      expect(
+        await stopsAt(
+          changed.map((validator) => change('m', validator)),
+          live,
+        ),
+      ).toEqual([]);
+    });
+
+    it('does not ask for the option', async () => {
+      const why = await whyOf([change('m', own)], kept);
+      expect(why).toContain(
+        'It sets $expr to another value. To keep both, write into its validator in place of its $expr: $and: [{ $expr: { $ne: ["$a", 2] } }, { $expr: { $ne: ["$a", 1] } }].',
+      );
+      expect(why).not.toContain('nothing stops at a later operation');
+    });
+  });
+
+  describe('when the option accepts a $and that the operation keeps in part', () => {
+    const [a, b] = [{ a: 1 }, { b: 2 }];
+    const live = { $and: [a, b] };
+    const keepsPart = change('part', a, live);
+
+    it.each([
+      ['goes on following the part it keeps', change('drops', {}), [['drops', '$and']]],
+      ['goes on where a later operation keeps that part', change('keeps', { $and: [a] }), []],
+      ['goes on where a later operation accepts that part', change('accepts', {}, a), []],
+    ])('%s', async (_name, later, expected) => {
+      expect(await stopsAt([keepsPart, later], live)).toEqual(expected);
+    });
   });
 });

@@ -569,8 +569,7 @@ export function sourceOnOneLine(value: unknown): string {
   return jsonToTsSource(value);
 }
 
-/** A key as an object literal in TypeScript has it. */
-export function propertyName(key: string): string {
+function propertyName(key: string): string {
   if (key === '__proto__') return `[${tsStringLiteral(key)}]`;
   return /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(key) ? key : tsStringLiteral(key);
 }

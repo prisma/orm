@@ -281,14 +281,11 @@ describe('conditionsRemovedByRun', () => {
     const lines = why?.split('\n') ?? [];
     expect(lines.filter((line) => line.startsWith('db.runCommand('))).toHaveLength(2);
     expect(lines.filter((line) => line.startsWith('- Operation'))).toEqual([
-      '- Operation collection.users.collMod of migration m1 would remove the condition $expr.',
-      '- Operation collection.users.collMod of migration m2 would remove the condition $expr. It sets $expr to another value. To keep both, write into its validator in place of its $expr: $and: [{ $expr: <its own> }, { $expr: { $ne: ["$a", 1] } }].',
+      '- Operation collection.users.collMod of migration m1 would remove the condition $expr. To keep $expr, write into its validator, beside its own $jsonSchema: $expr: { $ne: ["$a", 1] }',
+      '- Operation collection.users.collMod of migration m2 would remove the condition $expr. It sets $expr to another value. To keep both, write into its validator in place of its $expr: $and: [{ $expr: { $ne: ["$a", 2] } }, { $expr: { $ne: ["$a", 1] } }].',
     ]);
     expect(lines[0]).toContain('in place of the $expr an operation below sets');
     expect(why).toContain('That does not help this run');
-    expect(lines).toContain(
-      'In migration.ts, to keep it, write into the validator of each of these operations, beside its own $jsonSchema, except a condition that it sets to another value: $expr: { $ne: ["$a", 1] }',
-    );
   });
 
   it('names the collection as a later operation renames it, in the line that adds the rule', async () => {
@@ -416,7 +413,9 @@ describe('conditionsRemovedByRun', () => {
     );
     if (first === undefined) throw new Error('Expected conditions');
     const { why } = removedConditionsFailure([first], { rerun: 'Again.', started: false });
-    expect(why).toContain('$and: [{ "address.zip": <its own> }, { "address.zip": { $ne: "" } }]');
+    expect(why).toContain(
+      '$and: [{ "address.zip": { $type: "string" } }, { "address.zip": { $ne: "" } }]',
+    );
   });
 
   it('accepts a reference with $db as the message prints it', async () => {

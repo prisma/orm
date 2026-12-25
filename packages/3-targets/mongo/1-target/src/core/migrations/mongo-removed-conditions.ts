@@ -19,7 +19,7 @@ import {
   referenceNote,
   setValidatorCommand,
 } from './mongo-replaced-validators';
-import { propertyName, sourceOnOneLine } from './op-factory-call';
+import { sourceOnOneLine } from './op-factory-call';
 
 type CollectionInfo = Readonly<Record<string, unknown>>;
 
@@ -45,8 +45,8 @@ export interface RemovedConditions extends MigrationOperation {
   readonly collection: string;
   readonly live: LiveValidator;
   readonly conditions: readonly string[];
-  /** The conditions among them that the operation sets to another value. */
-  readonly replaced: readonly string[];
+  /** The validator the operation sets. */
+  readonly validator: Validator;
 }
 
 function liveValidatorOf(info: CollectionInfo): LiveValidator | undefined {
@@ -103,11 +103,17 @@ function holds(conditions: Validator, name: string, value: unknown): boolean {
     return true;
   }
   const entries = name === '$and' ? entriesOfAnd(value) : [];
-  return (
-    entries.length > 0 &&
-    entries.every((entry) =>
-      Object.entries(entry).every(([inner, wanted]) => holds(conditions, inner, wanted)),
-    )
+  return entries.length > 0 && entries.every((entry) => holdsAll(conditions, entry));
+}
+
+function holdsAll(conditions: Validator, wanted: Validator): boolean {
+  return Object.entries(wanted).every(([name, value]) => holds(conditions, name, value));
+}
+
+/** The conditions of a `$and`, each as an entry of its own. */
+function conditionsOfAnd(value: unknown): readonly Validator[] {
+  return entriesOfAnd(value).flatMap((entry) =>
+    Object.entries(entry).map(([name, inner]) => ({ [name]: inner })),
   );
 }
 
@@ -151,7 +157,7 @@ class HeldConditions {
   }
 
   /**
-   * Goes through an operation that is still to run, and gives the conditions it would remove. One that it sets to the same value, also in its `$and`, stays, and one that its author named in `removeConditions` with that value is followed no further. One that is reported is still followed, so that every operation that would remove it is named.
+   * Goes through an operation that is still to run, and gives the conditions it would remove. One that it sets to the same value, also in its `$and`, stays, and one that its author named in `removeConditions` with that value is followed no further, except for the parts of a `$and` that the operation keeps. One that is reported is still followed, so that every operation that would remove it is named.
    */
   pass(entry: MigrationOperation): readonly RemovedConditions[] {
     const removed: RemovedConditions[] = [];
@@ -182,15 +188,20 @@ class HeldConditions {
     const held = this.held.get(collection);
     if (held === undefined) return undefined;
     const accepted = entry.operation.meta?.removeConditions ?? {};
+    const keeps = (entry: Validator) => holdsAll(validator, entry);
     const conditions: string[] = [];
     for (const [name, value] of held.conditions) {
       if (holds(validator, name, value)) continue;
-      if (holds(accepted, name, value)) held.conditions.delete(name);
-      else conditions.push(name);
+      if (!holds(accepted, name, value)) {
+        conditions.push(name);
+        continue;
+      }
+      const kept = name === '$and' ? conditionsOfAnd(value).filter(keeps) : [];
+      if (kept.length === 0) held.conditions.delete(name);
+      else held.conditions.set(name, kept);
     }
     if (conditions.length === 0) return undefined;
-    const replaced = conditions.filter((name) => Object.hasOwn(validator, name));
-    return { ...entry, collection, live: held.live, conditions, replaced };
+    return { ...entry, collection, live: held.live, conditions, validator };
   }
 }
 
@@ -234,9 +245,7 @@ export function conditionsRemovedNow(
         holds(validator, name, live.validator[name]),
       );
     const conditions = removed.conditions.filter(lost);
-    return conditions.length === 0
-      ? []
-      : [renamedBy(later, { ...removed, conditions, replaced: removed.replaced.filter(lost) })];
+    return conditions.length === 0 ? [] : [renamedBy(later, { ...removed, conditions })];
   });
 }
 
@@ -300,41 +309,66 @@ function otherValueText(removed: RemovedConditions): string {
   return ` Its removeConditions names ${names.join(', ')} with another value than this database holds: ${values}.${advice}`;
 }
 
-/** How to keep a rule in an operation that sets a condition of the same name to another value. */
-function joinText({ live, replaced }: RemovedConditions): string {
-  const names = replaced.join(', ');
-  const parts = replaced.flatMap((name) =>
-    name === '$and'
-      ? ['<the entries of both>']
-      : [`{ ${propertyName(name)}: <its own> }`, sourceOnOneLine({ [name]: live.validator[name] })],
-  );
-  return ` It sets ${names} to another value. To keep both, write into its validator in place of its ${names}: $and: [${parts.join(', ')}].`;
+/** The conditions that the operation sets to another value. */
+function replacedOf({ conditions, validator }: RemovedConditions): readonly string[] {
+  return conditions.filter((name) => Object.hasOwn(validator, name));
 }
 
-function operationText(removed: RemovedConditions): string {
-  const { operation, migration, space, conditions, replaced } = removed;
-  const owner = isOfExtension(removed) ? ` of extension ${JSON.stringify(space)}` : '';
-  const joined = replaced.length === 0 || isOfExtension(removed) ? '' : joinText(removed);
-  return `- Operation ${operation.id} of migration ${migration}${owner} would remove ${counted(conditions).conditions}.${otherValueText(removed)}${joined}`;
+/** The conditions that go into one `$and` with the operation's own: an object holds one `$and`, so when there is one to write, it takes the entries of the database's too. */
+function joinedOf(removed: RemovedConditions): readonly string[] {
+  const replaced = replacedOf(removed);
+  return removed.conditions.filter(
+    (name) => replaced.includes(name) || (name === '$and' && replaced.length > 0),
+  );
 }
 
-/** What to write into the operations that set no condition of the same name. The others are told to join the two. */
-function keepText(removed: readonly RemovedConditions[]): readonly string[] {
-  const missing = removed.flatMap(({ conditions, replaced, live }) =>
-    conditions
-      .filter((name) => !replaced.includes(name))
-      .map((name) => [name, live.validator[name]] as const),
-  );
-  if (missing.length === 0) return [];
-  const rules = Object.fromEntries(missing);
-  const { them } = counted(Object.keys(rules));
-  const where = removed.length === 1 ? 'that operation' : 'each of these operations';
-  const except = removed.some(({ replaced }) => replaced.length > 0)
-    ? ', except a condition that it sets to another value'
-    : '';
-  return [
-    `In migration.ts, to keep ${them}, write into the validator of ${where}, beside its own $jsonSchema${except}: ${sourceOnOneLine(rules).slice(2, -2)}`,
+/** How to keep a rule in an operation that sets a condition of the same name to another value: the whole `$and`, with what the operation has already. */
+function joinText(removed: RemovedConditions): string {
+  const { live, validator } = removed;
+  const names = replacedOf(removed);
+  if (names.length === 0) return '';
+  const others = names.filter((name) => name !== '$and');
+  const missing = joinedOf(removed).includes('$and')
+    ? entriesOfAnd(live.validator['$and']).filter((entry) => !holdsAll(validator, entry))
+    : [];
+  const entries = [
+    ...entriesOfAnd(validator['$and']),
+    ...others.map((name) => valuesOf(validator, [name])),
+    ...others.map((name) => valuesOf(live.validator, [name])),
+    ...missing,
   ];
+  const places = Object.hasOwn(validator, '$and') ? ['$and', ...others] : others;
+  return ` It sets ${names.join(', ')} to another value. To keep both, write into its validator in place of its ${places.join(', ')}: $and: ${sourceOnOneLine(entries)}.`;
+}
+
+/** The conditions to write beside the operation's `$jsonSchema`. */
+function keptBeside(removed: RemovedConditions): readonly string[] {
+  const joined = joinedOf(removed);
+  return removed.conditions.filter((name) => !joined.includes(name));
+}
+
+function besideText({ live }: RemovedConditions, names: readonly string[]): string {
+  return `beside its own $jsonSchema: ${sourceOnOneLine(valuesOf(live.validator, names)).slice(2, -2)}`;
+}
+
+/** Whether every operation needs the same text to keep all the conditions `names`, so that the message can give it once. */
+function keepsAlike(removed: readonly RemovedConditions[], names: readonly string[]): boolean {
+  return removed.every((entry) => keptBeside(entry).length === names.length);
+}
+
+function operationText(removed: RemovedConditions, alike: boolean): string {
+  const { operation, migration, space, conditions } = removed;
+  const extension = isOfExtension(removed);
+  const owner = extension ? ` of extension ${JSON.stringify(space)}` : '';
+  const keep = alike || extension ? [] : keptBeside(removed);
+  return [
+    `- Operation ${operation.id} of migration ${migration}${owner} would remove ${counted(conditions).conditions}.`,
+    otherValueText(removed),
+    extension ? '' : joinText(removed),
+    keep.length === 0
+      ? ''
+      : ` To keep ${keep.join(', ')}, write into its validator, ${besideText(removed, keep)}`,
+  ].join('');
 }
 
 /** What a run would remove from one validator: the lines for `mongosh` once, then every operation concerned. */
@@ -351,7 +385,8 @@ function collectionText(removed: readonly [RemovedConditions, ...RemovedConditio
   const adds = addConditionsCommand(collection, lost);
   const accepts = acceptText(first.operation, lost);
   const removes = setValidatorCommand({ ...live, validator: kept });
-  const replaced = [...new Set(removed.flatMap((entry) => entry.replaced))];
+  const alike = keepsAlike(removed, names);
+  const replaced = [...new Set(removed.flatMap(replacedOf))];
   const replaces =
     replaced.length === 0 ? '' : `, in place of the ${replaced.join(', ')} an operation below sets`;
   return [
@@ -361,11 +396,15 @@ function collectionText(removed: readonly [RemovedConditions, ...RemovedConditio
     `In mongosh, this line removes ${them} from this database:`,
     removes,
     ...referenceNote(removes),
-    ...removed.map(operationText),
+    ...removed.map((entry) => operationText(entry, alike)),
     ...(isOfExtension(first)
       ? []
       : [
-          ...keepText(removed),
+          ...(!alike
+            ? []
+            : [
+                `In migration.ts, to keep ${them}, write into the validator of ${removed.length === 1 ? 'that operation' : 'each of these operations'}, ${besideText(first, names)}`,
+              ]),
           `In migration.ts, to let the migration remove ${them} from every database that holds ${them} with ${names.length === 1 ? 'this value' : 'these values'}, write in the last argument of ${removed.length === 1 ? 'that operation' : 'the first operation that would remove it'}: ${accepts}`,
           ...(names.length > 1 && removed.length > 1
             ? ['The next run may still name a later one of these operations.']
