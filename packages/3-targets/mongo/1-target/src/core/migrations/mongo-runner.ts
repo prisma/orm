@@ -1695,16 +1695,6 @@ function unfinishedIndexFailure(
   );
 }
 
-/** Whether an after-check of `operation` requires an index in the list of `collection`. */
-function checksListedIndex(operation: MongoMigrationPlanOperation, collection: string): boolean {
-  return operation.postcheck.some(
-    ({ source, expect }) =>
-      source instanceof ListIndexesCommand &&
-      source.collection === collection &&
-      expect === 'exists',
-  );
-}
-
 function isUnauthorizedError(error: unknown): error is object {
   return (
     typeof error === 'object' && error !== null && Reflect.get(error, 'code') === MONGO_UNAUTHORIZED
@@ -2627,7 +2617,7 @@ export class MongoMigrationRunner {
       skips &&
       (await this.allChecksSatisfied(operation.postcheck, inspectionExecutor, filterEvaluator))
     ) {
-      const failure = await this.waitForIndexBuilds(operation, before, (command) =>
+      const failure = await this.waitForIndexBuilds(operation, filterEvaluator, before, (command) =>
         runStep(command, true),
       );
       return { executed: false, ...ifDefined('failure', failure) };
@@ -2703,17 +2693,18 @@ export class MongoMigrationRunner {
   }
 
   /**
-   * Repeats the `createIndex` steps, and no other, of an operation whose after-checks already hold, when one of those checks found an index in the list, because the list also has an index whose build has not ended. The same `createIndexes` waits for the build and reports its failure; for a finished index it changes nothing. The index on `_id` is left out: every collection has it from its creation, and introspection does not list it. See ADR 188, "An index that is still being built". MongoDB refuses the command when the user may not create indexes, or when it calls the listed index a different one though the check accepts it, such as a hidden one. The schema read from the database then says whether the index is finished.
+   * Repeats the `createIndex` steps, and no other, of an operation whose after-checks already hold, when one of those checks found the index in the list, because the list also has an index whose build has not ended. The same `createIndexes` waits for the build and reports its failure; for a finished index it changes nothing. The index on `_id` is left out: every collection has it from its creation, and introspection does not list it. See ADR 188, "An index that is still being built". MongoDB refuses the command when the user may not create indexes, or when it calls the listed index a different one though the check accepts it, such as a hidden one. The schema read from the database then says whether the index is finished.
    */
   private async waitForIndexBuilds(
     operation: MongoMigrationPlanOperation,
+    filterEvaluator: FilterEvaluator,
     before: Ran,
     repeatStep: (command: CreateIndexCommand) => Promise<MongoMigrationRunnerResult | undefined>,
   ): Promise<MongoMigrationRunnerResult | undefined> {
     for (const { command } of operation.execute) {
       if (!(command instanceof CreateIndexCommand)) continue;
       if (indexNameOf(command) === ID_INDEX_NAME) continue;
-      if (!checksListedIndex(operation, command.collection)) continue;
+      if (!(await this.isCheckedIndex(operation, command, filterEvaluator))) continue;
       try {
         const failed = await repeatStep(command);
         if (failed !== undefined) return failed;
@@ -2726,6 +2717,23 @@ export class MongoMigrationRunner {
       }
     }
     return undefined;
+  }
+
+  /** Whether an after-check of `operation` finds the index `command` creates in the list. An operation can also create an index that it drops again, which must not come back. When a check that held finds no index any more, a build has failed since, so the step is repeated and reports it. */
+  private async isCheckedIndex(
+    operation: MongoMigrationPlanOperation,
+    command: CreateIndexCommand,
+    filterEvaluator: FilterEvaluator,
+  ): Promise<boolean> {
+    for (const { source, filter, expect } of operation.postcheck) {
+      if (!(source instanceof ListIndexesCommand) || expect !== 'exists') continue;
+      if (source.collection !== command.collection) continue;
+      const indexes = await this.deps.inspectionExecutor.listIndexes(source);
+      const found = indexes.filter((index) => filterEvaluator.evaluate(filter, index));
+      if (found.length === 0) return true;
+      if (found.some(({ name }) => name === indexNameOf(command))) return true;
+    }
+    return false;
   }
 
   /** The index as introspection reads it, or `undefined` when the database does not have it. */

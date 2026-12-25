@@ -31,7 +31,7 @@ Below, "8.0.1" stands for that release (`8.0.1-ea.0` for the MongoDB packages) a
 
 **When.** Do this after you have installed the new release, and before you run `prisma contract emit` or plan a migration. `prisma db verify` compares the database with the emitted contract, so it needs the one 8.0.1 emitted. Don't run the check with 8.0.1 itself: it doesn't see that an index is still being built.
 
-If a `prisma db migrate` of 8.0.1 stopped on a database and none has finished there since, follow `mongo-recorded-migrations` in this upgrade for that database instead. It includes this check.
+If a `prisma db migrate` of 8.0.1 stopped on a database and none has finished there since, follow `mongo-recorded-migrations` in this upgrade for that database. Its last step says when to come back to this check.
 
 ### Check each database
 
@@ -81,7 +81,7 @@ Create the index in `mongosh`. `prisma db update` would also drop an index that 
    );
    ```
 
-   Documents without the field count as holding `null`, so two of them repeat a value, unless the index is `sparse`. If the index has a `partialFilterExpression`, put `{ $match: <that expression> }` first: only those documents matter.
+   If the index has a `collation`, put it beside `allowDiskUse`, or the query misses values that differ only in case, for example.    Documents without the field count as holding `null`, so two of them repeat a value, unless the index is `sparse`. If the index has a `partialFilterExpression`, put `{ $match: <that expression> }` first: only those documents matter.
 3. **If there are any, let the user decide** which documents to change, and how. Show them the whole documents, and name the `_id` of each one that would change and its new value, after you have checked that no other document has that value. Never delete or change one on your own. The `_id`s of two documents made in the same second don't show which is older. The application should stop writing repeated values too, or new ones appear until the index is there.
 4. **Create the index** with the command from step 1. If documents still repeat a value, it fails with `DuplicateKey`, names the value and changes no document. Go back to step 2.
 5. **Run `prisma db verify --db <url>` again,** or, if a migration is pending, the command with `--schema-only`. The index must no longer be reported. With a pending migration the command still fails, but lists only that migration's changes. That is right: `prisma db migrate` can now run as usual, and the full `prisma db verify` passes after it.

@@ -119,19 +119,10 @@ describe('a run killed while MongoDB builds an index', {
       const signedOrWaiting = new Promise<void>((resolve) => {
         endWait = resolve;
       });
-      let inspections = 0;
-      const second = run(client, ({ executeDdl, inspectionExecutor, prismaCollectionOps }) => ({
+      const second = run(client, ({ executeDdl, prismaCollectionOps }) => ({
         executeDdl: (command) => {
           endWait();
           return executeDdl(command);
-        },
-        inspectionExecutor: {
-          listCollections: (command) => inspectionExecutor.listCollections(command),
-          listIndexes: (command) => {
-            inspections += 1;
-            if (inspections > 1) endWait();
-            return inspectionExecutor.listIndexes(command);
-          },
         },
         prismaCollectionOps: {
           ...prismaCollectionOps,

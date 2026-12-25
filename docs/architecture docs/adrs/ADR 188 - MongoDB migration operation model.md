@@ -53,7 +53,7 @@ const op: MongoMigrationPlanOperation = {
 };
 ```
 
-Every piece — `CreateIndexCommand`, `ListIndexesCommand`, `MongoFieldFilter`, `MongoAndExpr` — is a frozen AST node with plain-property fields. The runner runs the same three-phase loop for every operation, whatever its commands do: evaluate prechecks, dispatch execute commands, evaluate postchecks. When an operation's postchecks already hold before the loop starts, the operation ran earlier, and the runner skips it. There is one exception: before it skips an operation, it sends its `createIndex` steps again, as [An index that is still being built](#an-index-that-is-still-being-built) describes.
+Every piece — `CreateIndexCommand`, `ListIndexesCommand`, `MongoFieldFilter`, `MongoAndExpr` — is a frozen AST node with plain-property fields. The runner runs the same three-phase loop for every operation, whatever its commands do: evaluate prechecks, dispatch execute commands, evaluate postchecks. When an operation's postchecks already hold before the loop starts, the operation ran earlier, and the runner skips it. There is one exception: before it skips an operation whose postcheck found an index in the list, it sends the `createIndex` step of that index again, as [An index that is still being built](#an-index-that-is-still-being-built) describes.
 
 ## Decision
 
@@ -144,7 +144,7 @@ Say a run of `db migrate` creates a unique index on a large collection and is ki
 So `createIndex` steps are an exception to the runner's generic loop:
 
 1. The runner evaluates an operation's postchecks. When they do not hold, the loop runs as usual.
-2. When they hold and one of them found an index with `listIndexes`, the runner sends the `createIndex` steps on the same collection again, and no other step. In the grounding example, the postcheck finds `email_1`, so its `CreateIndexCommand` is sent again. A step for the index named `_id_` is not sent again: every collection has that index from its creation.
+2. When they hold and one of them found an index with `listIndexes`, the runner sends the `createIndex` step of that index again, and no other step. An operation can also create an index and drop it again, and that one must not come back. In the grounding example, the postcheck finds `email_1`, so its `CreateIndexCommand` is sent again. A step for the index named `_id_` is not sent again: every collection has that index from its creation.
 3. Then it skips the operation, as it skips every operation whose postchecks hold. So the migration is recorded ([ADR 190](ADR%20190%20-%20CAS-based%20concurrency%20and%20migration%20state%20storage%20for%20MongoDB.md#one-signature-write-for-each-migration)) only after the wait.
 
 A `createIndex` step is MongoDB's command `createIndexes`, and the server decides what it means:
@@ -169,10 +169,10 @@ The last state does not pass by itself. Introspection sees it when the shard tha
 
 What the commands do with an index that is `building` or has `missingOnShards`:
 
-- **The contract has it.** A schema check reports it and says why, so `db sign` does not sign. `db init` and `db update` plan a `createIndex`. Its postcheck already holds, so the runner sends the step again, which waits for the build or creates the index on the shards that lack it. The general advice for a schema that differs still follows the report. Running `db update` is right, but changing the contract is not.
+- **The contract has it.** A schema check reports it and says why, so `db sign` does not sign. `db init` and `db update` plan a `createIndex`. When the index has the contract's name, its postcheck already holds, so the runner sends the step again, which waits for the build or creates the index on the shards that lack it. The general advice for a schema that differs still follows the report. Running `db update` is right, but changing the contract is not. An index under another name is not waited for: `db update` drops it, which ends the build, and creates it under the contract's name, and `db init` refuses that drop.
 - **The contract does not have it.** It is an extra index like any other: a failure only with `--strict`. `db update` drops it from a collection Prisma manages, which ends a build, and `db init` refuses that, as it refuses every drop.
 
-This read needs the `collStats` right. Without it every command that reads the schema stops with `CONTRACT.INDEX_BUILDS_READ_FAILED`, also when nothing is being built, because it cannot know that. `db migrate` asks before it applies any of the user's migrations. The built-in roles `read` and `readWrite` include the right.
+This read needs the `collStats` right. Without it every command that reads the schema stops with `CONTRACT.INDEX_BUILDS_READ_FAILED`, also when nothing is being built, because it cannot know that. `db migrate` asks before it applies any of the user's migrations, on the collection of the signatures only, so a right given for single collections can still fail a later read. The built-in roles `read` and `readWrite` include the right.
 
 **Rejected: `listIndexes` with `includeBuildUUIDs`.** It marks an unfinished index in the list itself and needs no further right. But through `mongos` only one shard answers: with a build running on the other of two shards, it reported the index as finished (MongoDB 8.0.40 and 9.0.9), and `db sign` would have signed. It also marks nothing on a standalone server, and MongoDB's manual does not document it.
 

@@ -169,7 +169,7 @@ The classes below describe how operations behave on replay. The runner does not 
 
 - **Pre:** target does not exist
 - **Post:** target exists and matches its definition by structure
-- **Already applied:** post holds before the run, so the runner skips the operation. Before it skips the creation of a MongoDB index, it sends the command again, because MongoDB lists an index whose build can still fail ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#an-index-that-is-still-being-built))
+- **Already applied:** post holds before the run, so the runner skips the operation. When the check found a MongoDB index in the list of indexes, the runner sends its `createIndexes` again before it skips, because MongoDB lists an index whose build can still fail ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#an-index-that-is-still-being-built))
 
 ### 2. Effect-idempotent
 

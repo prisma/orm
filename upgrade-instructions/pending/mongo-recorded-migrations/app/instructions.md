@@ -104,7 +104,7 @@ Don't use `prisma db sign` or `prisma db update` on such a database, also when `
    ```
 
 7. **Check it.** `prisma migration status --db <url>` now lists the migration that stopped as the first pending one. It doesn't show a forgotten invariant, which would make a later deploy ask for that data change a second time, so compare `invariants` in `db.prisma_signatures.findOne({ _id: 'app' })` with your list from step 4. Every one of your list has to be there, and it can hold others from earlier migrations, which stay. If one is missing, add it before you go on.
-8. **Finish the migration that stopped.** Two kinds of operation in it run again although they had finished, so look for them first:
+8. **Finish the migration that stopped.** First check the indexes of all recorded migrations, as `mongo-missing-indexes` in this upgrade says for a pending migration, counting those you recorded in step 6 as applied. Two kinds of operation in the migration that stopped run again although they had finished, so look for them next:
    - **`dropCollection`,** when the same migration uses the name again. If it drops `a` and has already renamed `b` to `a`, rename the collection back, with `db.a.renameCollection('b')` in `mongosh`; the run then renames it again. If it has created `a` anew, stop and ask the user: running it deletes what is in `a`.
    - **A data transform without a `check`.** If running it twice would change the data twice, or overwrite newer values, first give it a `check` that finds only the documents still to change, and run its `migration.ts` with `node`. If nothing in a document shows whether the transform has changed it, as after `$inc` on a field that was there before, stop and ask the user.
 

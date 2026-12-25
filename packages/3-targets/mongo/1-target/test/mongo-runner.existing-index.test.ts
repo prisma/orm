@@ -2,6 +2,7 @@ import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { MongoContract } from '@internal/mongo-contract';
 import {
   type AnyMongoMigrationOperation,
+  CreateIndexCommand,
   ListCollectionsCommand,
   ListIndexesCommand,
   MongoFieldFilter,
@@ -94,6 +95,49 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
 
       expect(harness.ddlCalls).toEqual([]);
     }
+  });
+
+  describe('an operation that creates two indexes and drops the first again', () => {
+    const createNameIndex = createIndex('users', [{ field: 'name', direction: 1 }]);
+    const dropNameIndex = dropIndex('users', [{ field: 'name', direction: 1 }]);
+    const operation = {
+      ...createEmailIndex,
+      execute: [...createNameIndex.execute, ...createEmailIndex.execute, ...dropNameIndex.execute],
+      postcheck: [...createEmailIndex.postcheck, ...dropNameIndex.postcheck],
+    };
+    const created = (harness: Harness) => {
+      const names: (string | undefined)[] = [];
+      const { executeDdl } = harness.deps;
+      Object.assign(harness.deps, {
+        executeDdl: (command: Parameters<typeof executeDdl>[0]) => {
+          names.push(command instanceof CreateIndexCommand ? command.name : command.kind);
+          return executeDdl(command);
+        },
+      });
+      return names;
+    };
+
+    it('sends only the step of the index it keeps again', async () => {
+      const harness = harnessWithIndex();
+      const names = created(harness);
+
+      (await execute(harness, [operation])).assertOk();
+
+      expect(names).toEqual(['email_1']);
+    });
+
+    it('sends the steps again when the index it keeps is gone since the check', async () => {
+      const harness = harnessWithIndex();
+      const names = created(harness);
+      const listed = [harness.inspectionExecutor.indexes, []];
+      Object.assign(harness.inspectionExecutor, {
+        listIndexes: async () => listed.shift() ?? [],
+      });
+
+      await execute(harness, [createEmailIndex]);
+
+      expect(names).toEqual(['email_1']);
+    });
   });
 
   describe('when MongoDB refuses the repeated command', () => {
