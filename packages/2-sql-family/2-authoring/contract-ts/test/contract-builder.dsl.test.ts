@@ -813,7 +813,9 @@ describe('contract DSL authoring surface', () => {
           Post,
         },
       }),
-    ).toThrow('Relation "User.posts" maps 2 anchor field(s) to 1 child field(s).');
+    ).toThrow(
+      'Relation "User.posts" joins on the primary key of model "User", which has 2 field(s), while `by` names 1. Name a field of model "User" in `localFields` for each field in `by`, in the same order.',
+    );
   });
 
   it('rejects many-to-many relations whose through mappings do not match anchor arity', () => {
@@ -852,7 +854,9 @@ describe('contract DSL authoring surface', () => {
           PostTag,
         },
       }),
-    ).toThrow('Relation "Post.tags" has mismatched many-to-many field counts.');
+    ).toThrow(
+      'Relation "Post.tags" joins on the primary key of model "Post", which has 1 field(s), while `from` names 2.',
+    );
   });
 
   it('types local refs and named model tokens separately', () => {

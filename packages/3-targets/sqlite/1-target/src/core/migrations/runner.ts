@@ -79,6 +79,7 @@ import {
   sqliteDatabaseCapabilitiesNotProvidedHook,
 } from './database-capabilities';
 import { verifySqliteDatabaseSchema } from './diff-database-schema';
+import { sqliteIdentifiersCollide } from './identifier-case';
 import { holdingStoredValue } from './operations/stored-values';
 import { affinityStorageClasses, conversionCopyOf, rebuiltTableName } from './operations/tables';
 import { variantRowsCondition } from './operations/variant-rows';
@@ -521,7 +522,9 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
       const readBefore = before.has(view.name) && before.get(view.name) === undefined;
       if (!readBefore || declaredViewNamed(contract, view.name) === undefined) return [];
       const dropped = `dropTable.${missingTable(view.reason)}`;
-      const operationIndex = operations.findIndex(({ id }) => id === dropped);
+      const operationIndex = operations.findIndex(({ id }) =>
+        sqliteIdentifiersCollide(id, dropped),
+      );
       return operationIndex === -1 ? [] : [{ ...view, operationIndex }];
     });
   }
@@ -556,14 +559,11 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     plan: PlanPosition,
   ): Promise<{ readonly summary: string; readonly failure: BlockingViewsFailure } | undefined> {
     if (!declaresViews(plan.contract) || !SqlQueryError.is(error)) return undefined;
-    const named = viewInError(error.message);
+    if (!error.message.startsWith('error in view ')) return undefined;
+    const views = await viewsWithReasons(driver);
+    const named = viewInError(error.message, views.keys());
     if (named === undefined) return undefined;
-    const names = [
-      ...new Set([
-        named.name,
-        ...unreadableOf(await viewsWithReasons(driver)).map(({ name }) => name),
-      ]),
-    ].sort();
+    const names = [...new Set([named.name, ...unreadableOf(views).map(({ name }) => name)])].sort();
     return {
       summary: `${operation.label} cannot run because of ${names.length === 1 ? 'view' : 'views'} ${listed(names.map(quoteIdentifier))}: ${named.reason}.`,
       failure: blockingViewsFailure({

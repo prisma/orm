@@ -132,9 +132,12 @@ function assertHasOneKeyUnique(
     hasSameColumns(relation.on.childColumns, columns),
   );
   if (unique) return;
+  const fix = isViewModelNode(targetModel)
+    ? `The model is read from the view "${targetModel.viewName}". If the view's SQL guarantees that no two rows share the values of these fields, state a unique key over exactly them, in TypeScript with .unique() or \`uniques\`; nothing checks it. Otherwise`
+    : 'Add a unique constraint over exactly those fields, or';
   throw contractError(
     'CONTRACT.RELATION_INVALID',
-    `Relation "${semanticModel.modelName}.${relation.fieldName}" is one-to-one, but the fields ${targetFields.map((name) => `"${name}"`).join(', ')} of model "${targetModel.modelName}" are not unique. Add a unique constraint over exactly those fields, or make "${relation.fieldName}" a hasMany relation.`,
+    `Relation "${semanticModel.modelName}.${relation.fieldName}" is one-to-one, but the fields ${targetFields.map((name) => `"${name}"`).join(', ')} of model "${targetModel.modelName}" are not unique. ${fix} make "${relation.fieldName}" a hasMany relation.`,
     {
       meta: {
         modelName: semanticModel.modelName,

@@ -86,6 +86,14 @@ test('a value is typed after a function', () => {
   const link = (...args: Parameters<typeof rel.manyToMany>) => rel.manyToMany(...args);
   link('Post', { through: 'Link', from: 'userId', to: 'postId' });
 
+  const modelName: Parameters<typeof rel.hasMany>[0] = 'Post';
+  expectTypeOf(modelName).toEqualTypeOf<string>();
+  const junction: Parameters<typeof rel.manyToMany>[1] = { through: 'Link', from: 'a', to: 'b' };
+  const junctionName: string = junction.through;
+  expectTypeOf(junctionName).toEqualTypeOf<string>();
+  const owner: Parameters<typeof rel.belongsTo>[0] = 'User';
+  expectTypeOf(owner).toEqualTypeOf<string>();
+
   type Stage = Parameters<typeof User.sql>[0];
   const stage: Stage = { table: 'users' };
   const models: Record<string, ModelLike> = { User: User.sql(stage) };
@@ -116,6 +124,13 @@ test('wrappers', () => {
   }
   const children = childrenOf('Post', 'userId');
   expectTypeOf<ByOf<typeof children>>().toEqualTypeOf<'userId'>();
+  function parentOf<const Name extends string>(name: Name) {
+    return rel.belongsTo(name, { from: 'userId', to: 'id', optional: true });
+  }
+  model('Post', {
+    fields: { userId: field.column(int).optional() },
+    relations: { user: parentOf('User'), post: rel.hasMany(flag ? User : Post, { by: 'id' }) },
+  });
   function withOptions<O extends { readonly by: string }>(options: O) {
     return rel.hasOne('Post', options);
   }

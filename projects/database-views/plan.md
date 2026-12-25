@@ -15,7 +15,7 @@ Spec: [spec.md](spec.md). Coordinator: isabella-33.
 | 3a | PostgreSQL verifies a view | 2a | Merged, #31662 |
 | 3b | PostgreSQL plans around a view | 3a | Merged, #31667 |
 | 3c | TypeScript declares a view | 2b, 3b | Merged, #31669 |
-| 4 | `@@view` in a Prisma 8 schema, and `contract print` | 3c | Not started |
+| 4 | `@@view` in a Prisma 8 schema, and `contract print` | 3c | In progress |
 | 5 | The Prisma 7 reader reads `view` blocks | 4, TML-4404 | Not started |
 | 6a | SQLite | 3c | Merged, #31671 |
 | 6b | Includes match by the relation's columns | 6a | Not started |
@@ -137,6 +137,8 @@ The stored form sorts a view's unique keys and the columns within each, so a man
 - The docs say that an application whose extension has its own `@@view` can't declare a view in a Prisma schema, and a test shows that a schema that tries gets an error that makes sense.
 
 The two view fixtures of 2a change their source to a Prisma schema, and their output must stay the same.
+
+A many-to-many relation to a view needs work in the Prisma schema reader: it accepts a junction only when its key refers to the target's `@id` (`PSL_JUNCTION_TARGET_FK_NOT_ID`), which a view doesn't have. The junction's own `@relation(references: …)` names the view's columns, and the stored relation gets them as `through.targetColumns`. For a table the reader stays as it is; TML-2933 has that.
 
 **Criteria.** 10 in PSL.
 

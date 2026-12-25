@@ -444,11 +444,11 @@ withTempDir(({ createTempDir }) => {
     it(
       'fails a db update, changes nothing, and gives a way that works',
       onProject(async (project) => {
-        await moveByDbUpdate(project, both, CREATE_VIEW);
+        await moveByDbUpdate(project, both, CREATE_VIEW.replace('FROM orders', 'FROM Orders'));
         await project.emit(dropped);
 
         const failed = failureText(await project.run('db', 'update', ...drop));
-        expect(failed).toContain('"totals": no such table: main.orders');
+        expect(failed).toContain('"totals": no such table: main.Orders');
         expect(failed).toContain('take the view out of the contract source');
         expect(stateOf(project.file).relations).toMatchObject({ orders: 'table' });
 

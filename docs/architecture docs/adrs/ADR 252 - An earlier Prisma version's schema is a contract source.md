@@ -49,7 +49,7 @@ view ActiveUsers {
 ```
 
 ```text
-[PSL.PRISMA7_VIEW_UNSUPPORTED] ./schema.prisma:5:1 View "ActiveUsers" is not supported; Prisma 8 has no views. Remove the view or replace it with a model over the underlying table.
+[PSL.PRISMA7_VIEW_UNSUPPORTED] ./schema.prisma:5:1 View "ActiveUsers" is not supported in a Prisma 7 schema yet. Remove the view or replace it with a model over the underlying table.
 ```
 
 ## Why read the schema directly

@@ -122,7 +122,7 @@ A table needs `localFields` too when the view refers to it by another field than
 totals: rel.hasOne(CustomerTotals, { by: 'customerEmail', localFields: 'email' })
 ```
 
-When you declare both sides of a relation, they have to join on the same fields. The build refuses the relation if they don't.
+When you declare both sides of a relation, they have to join on the same fields. The build refuses the relation if they don't, and names the fields to write. A foreign key that the junction or the other table states counts as a side too.
 
 A many-to-many relation goes through a junction, a model whose rows link the two others. The junction has to be a table. `from` and `to` name its fields, `localFields` the fields of this model that `from` refers to, and `targetFields` the fields of the other model that `to` refers to:
 
@@ -292,6 +292,8 @@ SQLite reports no type for "orders", so Prisma checked only that it exists. To h
 ```
 
 `prisma db sign` prints no warnings, so it signs such a database without saying what it couldn't check. With a cast, SQLite reports a type and both commands compare it. Cast to the type that stores the field: `integer` for `Int`, `BigInt` and `Boolean`, `real` for `Float`, `text` for `String`, `DateTime` and `Json`, and `blob` for `Bytes`. For a field that is stored as another type, such as ``type.Raw(sql`varchar(20)`)``, there is no warning, because no cast would settle it.
+
+SQLite reports `BLOB` for a column declared as `blob` and also for some that have no type, such as one that a `UNION` of two types gives. Prisma can't tell them apart. So a view column that returns a `blob` passes with the same warning when you declare another type.
 
 ### One statement in each string
 

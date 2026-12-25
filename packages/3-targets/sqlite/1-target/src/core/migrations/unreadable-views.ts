@@ -49,13 +49,14 @@ export function declaresViews(contract: Contract<SqlStorage>): boolean {
   return [...contractViewNamesByNamespace(contract).values()].some((names) => names.length > 0);
 }
 
-/** SQLite's errors for a change of a table that leaves a view unreadable, and for any such change while a view is. */
-const ERROR_IN_VIEW = /^error in view (.+?)(?: after drop column)?: (.+)$/s;
-
-/** The view an error of SQLite names, or `undefined` for an error about something else. */
-export function viewInError(message: string): UnreadableView | undefined {
-  const [, name, reason] = ERROR_IN_VIEW.exec(message) ?? [];
-  return name === undefined || reason === undefined ? undefined : { name, reason };
+/** The view that an error of SQLite names, as in `error in view totals: no such table: main.order` and `error in view totals after drop column: no such column: price`, or `undefined` for an error about something else. A name can hold any text, so it is looked for among `names`, the longest first. */
+export function viewInError(message: string, names: Iterable<string>): UnreadableView | undefined {
+  for (const name of [...names].sort((left, right) => right.length - left.length)) {
+    for (const start of [`error in view ${name}: `, `error in view ${name} after drop column: `]) {
+      if (message.startsWith(start)) return { name, reason: message.slice(start.length) };
+    }
+  }
+  return undefined;
 }
 
 export interface BlockingViewsFailure {

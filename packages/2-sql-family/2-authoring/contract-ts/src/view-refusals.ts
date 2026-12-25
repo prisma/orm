@@ -1,5 +1,6 @@
 import { contractError } from './contract-errors';
 import type { RuntimeModelSpec } from './runtime-model-spec';
+import { refusedOnView } from './view-allowed';
 
 type AuthoredViewModel = Pick<
   RuntimeModelSpec,
@@ -21,8 +22,6 @@ export function authoredViewName(
   );
 }
 
-const allowedInSql: Readonly<Record<string, true>> = { view: true, control: true };
-
 const sqlRefusals: Readonly<Record<string, string>> = {
   table:
     'states both `table` and `view` in .sql(). A model is stored in a table or read from a view; keep one of them.',
@@ -43,12 +42,12 @@ function refusalOf({
   attributesSpec,
   sqlSpec,
 }: AuthoredViewModel): { readonly property: string; readonly text: string } | undefined {
-  for (const [property, value] of Object.entries(sqlSpec ?? {})) {
-    if (value === undefined || Object.hasOwn(allowedInSql, property)) continue;
-    const text = Object.hasOwn(sqlRefusals, property) ? sqlRefusals[property] : undefined;
+  const inSql = refusedOnView('sql', sqlSpec);
+  if (inSql !== undefined) {
+    const text = Object.hasOwn(sqlRefusals, inSql) ? sqlRefusals[inSql] : undefined;
     return {
-      property,
-      text: text ?? `states \`${property}\` in .sql(), which is not allowed for a view. Remove it.`,
+      property: inSql,
+      text: text ?? `states \`${inSql}\` in .sql(), which is not allowed for a view. Remove it.`,
     };
   }
   for (const [fieldName, builder] of Object.entries(fieldBuilders)) {
@@ -71,6 +70,13 @@ function refusalOf({
         text: `has a value that Prisma generates on the field "${fieldName}", from .onCreate(), .onUpdate() or a type such as type.temporal.UpdatedAt(). A view is never written. Give the field its type alone, such as type.DateTime().`,
       };
     }
+    const inField = refusedOnView('field', state);
+    if (inField !== undefined) {
+      return {
+        property: inField,
+        text: `states \`${inField}\` on the field "${fieldName}", which is not allowed for a view. Remove it.`,
+      };
+    }
     if (state.unique?.name !== undefined) {
       return {
         property: 'uniques',
@@ -78,27 +84,42 @@ function refusalOf({
       };
     }
   }
-  if (attributesSpec?.id !== undefined) {
+  const inAttributes = refusedOnView('attributes', attributesSpec);
+  if (inAttributes === 'id') {
     return {
       property: 'id',
       text: `has an \`id\` in .attributes(). ${noPrimaryKey} If the fields identify a row, write them in \`uniques\` instead.`,
     };
   }
-  const named = attributesSpec?.uniques?.find(({ name }) => name !== undefined);
-  if (named !== undefined) {
+  if (inAttributes !== undefined) {
+    return {
+      property: inAttributes,
+      text: `states \`${inAttributes}\` in .attributes(), which is not allowed for a view. Remove it.`,
+    };
+  }
+  for (const unique of attributesSpec?.uniques ?? []) {
+    const inKey = refusedOnView('uniqueKey', unique);
+    if (inKey === undefined) continue;
     return {
       property: 'uniques',
-      text: `names a unique key "${named.name}" in .attributes(). ${noConstraintName} Write constraints.unique([...]) without one.`,
+      text:
+        inKey === 'name'
+          ? `names a unique key "${unique.name}" in .attributes(). ${noConstraintName} Write constraints.unique([...]) without one.`
+          : `states \`${inKey}\` for a unique key in .attributes(). On a view such a key is only the fields that identify a row. Remove it.`,
     };
   }
   for (const [relationName, builder] of Object.entries(relations)) {
     const relation = builder.build();
-    if (relation.kind === 'belongsTo' && relation.sql?.fk !== undefined) {
-      return {
-        property: 'foreignKeys',
-        text: `gives the relation "${relationName}" a foreign key with .sql({ fk }). Remove it and keep the relation.`,
-      };
-    }
+    const inRelation =
+      relation.kind === 'belongsTo' ? refusedOnView('relationSql', relation.sql) : undefined;
+    if (inRelation === undefined) continue;
+    return {
+      property: inRelation === 'fk' ? 'foreignKeys' : inRelation,
+      text:
+        inRelation === 'fk'
+          ? `gives the relation "${relationName}" a foreign key with .sql({ fk }). Remove it and keep the relation.`
+          : `states \`${inRelation}\` in .sql() of the relation "${relationName}", which is not allowed for a view. Remove it and keep the relation.`,
+    };
   }
   return undefined;
 }
