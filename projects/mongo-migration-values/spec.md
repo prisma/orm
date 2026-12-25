@@ -126,6 +126,53 @@ This is what ADR 001 says of an edge ("update signature to `toHash`, write ledge
 
 No file format, collection or framework package changes. The invariants of a migration come from its operations, which carry them.
 
+### 5. Each finished operation of a running migration is recorded
+
+Closes TML-4578, TML-4579, TML-4580 and TML-4591. A check describes the database right after its own operation, and a later operation of the same migration may change that on purpose. After "copy, drop, rename" the database looks as it did before the first run. #31646 met this between migrations and recorded each one. Within a migration ADR 190 still relies on the checks, and the four tickets show where that fails.
+
+But for most operations the check is better than a record, because it also sees what was written after the stop. Take a planned migration that fills a new field and then sets a validator that requires it. The fill finishes, the old application adds a document without the field, and the validator stops the run. Today the next run fills the late document and finishes. A record that said "the fill is done" would stop there every time.
+
+**When the record is used.** **The record decides** whether an operation has run when it is:
+- a drop, a rename or a create of a collection;
+- a transform without a check;
+- any operation on a name that a later finished operation has dropped, renamed or made anew.
+
+**Today's checks decide** about everything else, also when it is recorded.
+
+**Indexes:** the checks come first, because dropping or building an index loses no document. A create that is recorded runs again when the index is missing, for example because somebody dropped it. A drop that is recorded runs again when its before-check holds, for example because somebody built the old index again by hand while the new one couldn't be built; if the before-check fails, the record says that the drop has finished, and it is skipped. When the collection was renamed or replaced in between, the name means another collection, and the record decides.
+
+**One exception, for a copy** (`$out`, `$merge`) that has finished while its source still exists and a pending operation drops that source. The old application may have written to the source since, and skipping the copy would lose those documents with the drop. If the copy is a `$out` into another collection and everything after it worked only on that target, the run goes back to the copy. In every other case, also in doubt, it stops and says what to compare. This part stays small on purpose: each case it accepted more would make it one of the rules the record replaces. It is a function of its own, with a test for each boundary.
+
+**Before it uses the record,** the run compares two things, and stops before it changes anything when one differs:
+1. The finished operations for which the record decides are still in the migration, in the same order. Their commands are compared, not their texts. All others may be changed, moved or planned again.
+2. Each collection that the finished operations left still has its uuid. MongoDB keeps the uuid through renames, `collMod`, index changes and writes, and gives a new one after a drop, `$out` and `mongorestore --drop` (tried on MongoDB 8). So it shows that somebody renamed, replaced or restored a collection. It says nothing about the documents in it. Collections that the interrupted operation itself drops, renames or replaces are left out.
+
+**The record.** An optional field `progress` in the space's document in `prisma_signatures`: the id of the run, the `updatedAt` the signature had, the finished operations, and the name and uuid of the collections they left.
+
+- It is written after each operation, and only while the signature and the run's id are as this run left them. It doesn't change `updatedAt`.
+- The update that moves the signature removes it, so a migration is never recorded with its progress left over. That update also requires the run's id.
+- A record whose `updatedAt` isn't the document's is ignored: a release that doesn't know the field has written the signature since.
+- `db update` and `db init` remove it before their first change, not after, because a run of theirs that fails would leave a record that isn't true.
+
+**What changes for users**
+
+- **Renaming a collection back by hand,** which the skill and an error advise today, now stops the run, and the message says to undo it. Those texts change, and then hold only for a database without a record.
+- **Editing a migration after a stop** works as today, except for a drop, rename or unchecked transform that has already run. Such an operation has to stay in the migration.
+- **Going back to the start by hand:** `db update` finishes without the record. To run the migration from its start again, the user removes the field in `mongosh`; the message gives the statement.
+- **`db sign` after a stop:** today it succeeds on a database whose data transform never finished, and only a sentence in an error warns of it. With the record it can know. It should refuse. If it signs, it removes the record, and puts it back when it undoes its signature.
+- **A backup:** restored together with Prisma's collections from before the stop, all is of one moment. Restored without them, or taken during a stop, the uuids differ and the run stops, where today it would drop or copy again. Documents restored into the same collection keep its uuid, so a finished transform is then not repeated for them.
+- **Two runs at once:** the second takes over the id, and the first stops with `MIGRATION.CONCURRENT_CHANGE` at its next write, and not only at the end of a migration as today.
+- **Extensions** have their own signature document. The migrations of Prisma's own space are left out.
+- **8.0.1 on such a database** reads and writes the document as before, and leaves the field alone (read in its code). It has today's faults.
+
+**Open until tried**
+
+- **A database without a signature** has no document to write into. An application that had its database before Prisma starts there, so it has to be protected, too. First choice: write the signature at the empty contract once an operation has changed the database. `db verify`, `migration status`, `db sign` and 8.0.1 are tried with that before anything else is built. If it doesn't work, the coordinator and this project decide together what protects the first migration.
+- **`db sign`** refuses while a migration is unfinished. If that needs a new case in a framework type, it waits for Will's decision, and the rest goes on.
+- **A sharded cluster:** whether the uuids hold through `mongos`.
+
+It reaches users with the release after #31624, #31646, #31648 and #31686, or with the same one if it is ready. It doesn't hold them up.
+
 ### What a user has to know
 
 Files that are not written again keep their content and their hash. Running an unchanged `migration.ts` again gives another hash in two cases: a `collMod` with a `$jsonSchema`, and a check from the typed builder. ADR 331 tells people to repair a lost `migration.json` that way, so it gets this exception. The upgrade instructions say:
@@ -144,6 +191,9 @@ Files that are not written again keep their content and their hash. Running an u
 - **Our own tags, or codec ids beside each value.** Extended JSON is MongoDB's standard, its users know it, and `mongo/bson@1` stores it in `contract.json` already.
 - **A reader for each typed command, stage and expression.** It would freeze some 45 classes of our syntax tree in a stored format, and every stage added later would be a format change.
 - **Have the framework convert to JSON before it hashes.** It would turn the refusal into a transform that matches nothing.
+- **A collection of its own.** 8.0.1 knows Prisma's collections by their exact names, so its `db update` would plan to drop a new one, and its `db verify --strict` would fail. It also couldn't be removed in the write that moves the signature.
+- **Skipping every recorded operation.** A fill would not be repeated for documents written after the stop, and a copy that finished before the stop would be followed by the drop of a source that has new documents.
+- **Refusing migrations that use a name twice.** Migrations with TML-4578 come from the planner and are on disk already. And TML-4591 after the rename can't be seen in the database at all.
 
 ## Non-goals
 

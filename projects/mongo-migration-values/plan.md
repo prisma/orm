@@ -6,10 +6,15 @@ Merge policy: the MongoDB GA coordinator checks each pull request after its revi
 
 | # | Slice | Ticket | Depends on | State |
 | --- | --- | --- | --- | --- |
-| 1 | BSON values in `ops.json` | TML-4140 | – | In progress |
-| 2 | Each migration is recorded when it has finished | TML-4477 | TML-4483 (merge order) | In progress |
-| 3 | Transforms from the typed builder | TML-2506 | 1 | In progress |
-| 4 | The whole validator | TML-4138, TML-4478 | 1 (comparison) | In progress |
+| 1 | BSON values in `ops.json` | TML-4140 | – | Ready, prisma/orm#31624 |
+| 2 | Each migration is recorded when it has finished | TML-4477 | TML-4483 (merge order) | Ready, prisma/orm#31646 |
+| 3 | Transforms from the typed builder | TML-2506 | 1 | Ready, prisma/orm#31657 |
+| 4 | The whole validator | TML-4138, TML-4478 | 1 (comparison) | Ready, prisma/orm#31660 |
+| 5 | A run stops before it drops a collection that an earlier run renamed into place | TML-4581 | 2, same release | In review, prisma/orm#31686 |
+| 6 | `db update` leaves an extension's collections alone | TML-4511 | – | In review, prisma/orm#31683 |
+| 7 | `db init` and `db update` on collections no contract declares | TML-4582, TML-4587 | 6 | In progress |
+| 8 | Names that begin with `prisma_` are Prisma's | TML-4592 | – | Next |
+| 9 | Finished operations are recorded | TML-4578, TML-4579, TML-4580, TML-4591 | 5 | Next |
 
 ## 1. BSON values in `ops.json`
 
@@ -58,6 +63,23 @@ Merge policy: the MongoDB GA coordinator checks each pull request after its revi
 - Uses the comparison slice 1 corrects, so it starts from slice 1's branch while that is unmerged.
 
 Slice 4 needs nothing else from the others. At most one implementer runs at a time on this machine, so the order is 1, 2, 3, 4, and a slice waiting for approval does not hold up the next.
+
+## 8. Names that begin with `prisma_` are Prisma's
+
+**Outcome:** a later 8.x can add a collection for its own records without an earlier release planning to drop it.
+
+- First run it: `db update` of the released version on a database with an unknown `prisma_…` collection.
+- No command plans to drop such a collection, and a contract that declares one is refused, with the way on in the message. ADR 338 announces the refusal; ADR 339 says that `8.0.1` would still plan to drop a new one.
+- Whether SQLite and MySQL have the same fault is found by reading. If so, a ticket, and no change here.
+
+## 9. Finished operations are recorded
+
+**Outcome:** a migration that stopped goes on where it stopped, without repeating what the database can't show.
+
+- First a trial of the signature at the empty contract on a database without one: `db verify`, `migration status`, `db sign` and `8.0.1`.
+- Two pull requests. The first adds the field, its writes and the two comparisons, and changes nothing a run does. The second adds the rule, the messages and the trial with an agent that has only the messages.
+- ADR 190 holds the reasons for the narrow rule and for the copy, so that nobody simplifies them away. ADR 037 (journal and resume rules) and ADR 038 change with the rule.
+- The advice to rename a collection back stays for databases without a record, such as those that `8.0.1` stopped.
 
 ## Close-out
 
