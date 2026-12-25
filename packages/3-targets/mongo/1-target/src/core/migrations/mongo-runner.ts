@@ -122,6 +122,8 @@ import {
   signatureMovedSinceRead,
   signatureNotAtPlanStart,
 } from './mongo-apply-records';
+import { type CopyTarget, copyTargetOf } from './mongo-copy-target';
+import { dropOfRenamedCollection } from './mongo-dropped-after-rename';
 import { deserializeMongoOps } from './mongo-ops-serializer';
 import {
   outCopyRerunText,
@@ -1573,41 +1575,6 @@ function ranBefore(
   return { operations: position.plan.slice(position.migrationStart, end), skips: position.skips };
 }
 
-/** The collection a raw aggregate's `$merge` or `$out` stage writes into, with its database when the stage names one. */
-interface CopyTarget {
-  readonly stage: '$merge' | '$out';
-  readonly collection: string;
-  readonly database: string | undefined;
-}
-
-function namespaceTarget(stage: CopyTarget['stage'], into: unknown): CopyTarget | undefined {
-  if (typeof into === 'string') return { stage, collection: into, database: undefined };
-  if (typeof into !== 'object' || into === null) return undefined;
-  const coll: unknown = Reflect.get(into, 'coll');
-  const db: unknown = Reflect.get(into, 'db');
-  return typeof coll === 'string'
-    ? { stage, collection: coll, database: typeof db === 'string' ? db : undefined }
-    : undefined;
-}
-
-function copyTargetOf(plan: MongoQueryPlan): CopyTarget | undefined {
-  if (!(plan.command instanceof RawAggregateCommand)) return undefined;
-  for (const stage of plan.command.pipeline) {
-    const merge: unknown = Reflect.get(stage, '$merge');
-    if (merge !== undefined) {
-      return namespaceTarget(
-        '$merge',
-        typeof merge === 'object' && merge !== null && Object.hasOwn(merge, 'into')
-          ? Reflect.get(merge, 'into')
-          : merge,
-      );
-    }
-    const out: unknown = Reflect.get(stage, '$out');
-    if (out !== undefined) return namespaceTarget('$out', out);
-  }
-  return undefined;
-}
-
 /** What a later operation of the migration does to the validator of the collection a copy writes into, and the name the collection has by then. */
 type LaterValidator =
   | { readonly kind: 'replaced' | 'unchecked' | 'removed'; readonly collection: string }
@@ -2146,6 +2113,12 @@ export class MongoMigrationRunner {
 
     const planStart = signatureNotAtPlanStart(signature, options.plan, progress);
     if (planStart !== undefined) return notOk(planStart);
+    const dropAfterRename = await dropOfRenamedCollection(
+      operations,
+      migrations,
+      this.deps.inspectionExecutor,
+    );
+    if (dropAfterRename !== undefined) return notOk(dropAfterRename);
     progress.startedAt = signature?.storageHash ?? null;
 
     const run: SpaceRun = { options, space, progress, signature, foundDone: [] };

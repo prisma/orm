@@ -62,36 +62,54 @@ describe('two pending migrations, the first dropping a collection and the second
   });
 
   /** Runs what is pending after the contract the database is recorded at, as `db migrate` does. */
-  async function migrate(second: readonly AnyMongoMigrationOperation[]): Promise<string> {
+  async function run(second: readonly AnyMongoMigrationOperation[]) {
     const migrations = [
       { dirName: '001_drop', from: START, to: DROPPED, operations: [dropCollection('notes')] },
       { dirName: '002_rename', from: DROPPED, to: RENAMED, operations: second },
     ];
     const recorded = (await adapter.readSignature(driver, APP_SPACE_ID))?.storageHash;
     const pending = migrations.slice(migrations.findIndex(({ from }) => from === recorded));
-    const result = await new MongoMigrationRunner(adapter.createRunnerDependencies(driver)).execute(
-      {
-        plan: {
-          targetId: 'mongo',
-          origin: { storageHash: pending[0]?.from ?? '' },
-          destination: { storageHash: RENAMED },
-          operations: JSON.parse(serializeMongoOps(pending.flatMap((m) => m.operations))),
-        },
-        migrationEdges: pending.map(({ dirName, from, to, operations }) => ({
-          dirName,
-          migrationHash: `hash-${dirName}`,
-          from,
-          to,
-          operationCount: operations.length,
-        })),
-        destinationContract,
-        policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
-        frameworkComponents: [],
-        strictVerification: false,
+    return new MongoMigrationRunner(adapter.createRunnerDependencies(driver)).execute({
+      plan: {
+        targetId: 'mongo',
+        origin: { storageHash: pending[0]?.from ?? '' },
+        destination: { storageHash: RENAMED },
+        operations: JSON.parse(serializeMongoOps(pending.flatMap((m) => m.operations))),
       },
-    );
+      migrationEdges: pending.map(({ dirName, from, to, operations }) => ({
+        dirName,
+        migrationHash: `hash-${dirName}`,
+        from,
+        to,
+        operationCount: operations.length,
+      })),
+      destinationContract,
+      policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
+      frameworkComponents: [],
+      strictVerification: false,
+    });
+  }
+
+  async function migrate(second: readonly AnyMongoMigrationOperation[]): Promise<string> {
+    const result = await run(second);
     return result.ok ? 'ok' : result.failure.code;
   }
+
+  /** Runs both migrations until the index stops the second, and leaves the records as 8.0.1 did: the signature unmoved, and no ledger entry. */
+  async function stopAs801Did(second: readonly AnyMongoMigrationOperation[]): Promise<void> {
+    expect(await migrate(second)).toBe('MIGRATION.EXECUTION_FAILED');
+    await moveSignature(DROPPED, START);
+    await db().collection('prisma_ledger').deleteMany({});
+    await removeDuplicate();
+  }
+
+  const moveSignature = (from: string, to: string) =>
+    adapter.updateSignature(
+      driver,
+      APP_SPACE_ID,
+      { storageHash: from },
+      { storageHash: to, profileHash: 'p1' },
+    );
 
   async function database() {
     const texts = async (name: string) =>
@@ -138,4 +156,52 @@ describe('two pending migrations, the first dropping a collection and the second
       });
     },
   );
+
+  describe('on a database that 8.0.1 stopped after the rename', () => {
+    const second = [RENAME, UNIQUE_CODE];
+
+    it('stop before the drop, and finish once the signature is corrected', async () => {
+      await stopAs801Did(second);
+      const before = await database();
+
+      const { code, message, why, meta } = (await run(second)).assertNotOk();
+
+      expect({ code, message, meta }).toMatchObject({
+        code: 'MIGRATION.PRECHECK_FAILED',
+        message:
+          'Nothing was dropped: migration "001_drop" would drop collection notes, which may hold the documents of collection memos',
+        meta: {
+          databaseUnchanged: true,
+          droppedCollection: 'notes',
+          renamedCollection: 'memos',
+          droppingMigration: '001_drop',
+          renamingMigration: '002_rename',
+        },
+      });
+      expect(why).toContain('"mongo-recorded-migrations" in the upgrade instructions');
+      expect(why).not.toContain('edit its migration.ts');
+      expect(await database()).toEqual(before);
+
+      await moveSignature(START, DROPPED);
+
+      expect({ outcome: await migrate(second), ...(await database()) }).toEqual({
+        outcome: 'ok',
+        notes: ['memo 1', 'memo 2'],
+        memos: [],
+        orderIndexes: ['_id_', 'code_unique'],
+      });
+    });
+
+    it('stop and point to a backup when a second run has dropped the documents', async () => {
+      await stopAs801Did(second);
+      await db().dropCollection('notes');
+
+      const { message, why } = (await run(second)).assertNotOk();
+
+      expect(message).toBe(
+        'Nothing was dropped: collections memos and notes are both missing, and their documents may be gone',
+      );
+      expect(why).toContain('Look for memos in a backup');
+    });
+  });
 });

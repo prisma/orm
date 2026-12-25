@@ -63,7 +63,8 @@ function repairText(stopped: string, from: string): string {
   return `If ${JSON.stringify(stopped)} itself has to change, edit its migration.ts, run it with node, and keep the contract it ends at. Only if that cannot work, delete its directory and plan another with migration plan --from ${from}. Do not change a recorded migration.`;
 }
 
-const UPGRADE_SECTION = `"mongo-recorded-migrations" in the upgrade instructions (${APP_UPGRADE_GUIDES_URL})`;
+/** Where the upgrade instructions say how to correct a database on which 8.0.1 stopped. */
+export const UPGRADE_SECTION = `"mongo-recorded-migrations" in the upgrade instructions (${APP_UPGRADE_GUIDES_URL})`;
 
 /**
  * What to consider before the advice of a check that stops `db migrate` at the first migration of a run, before anything changed.

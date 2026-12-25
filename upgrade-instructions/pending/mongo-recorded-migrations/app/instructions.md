@@ -19,6 +19,8 @@ This applies to a project with MongoDB migrations. Below, "8.0.1" stands for tha
 - **Yes, and no run has finished there since:** keep every deploy from running `prisma db migrate` on it, and correct it as below. Running it again can delete documents, and no message says so.
 - **Yes, but a later run finished:** the database needs no correction, but that run may have deleted documents. If a migration drops a collection `a`, and it or a later one renames `b` to `a`, compare `a` with `b` in a backup from before the first stop; the backup's `a` is the collection that was to be dropped. If documents are missing, ask the user which to bring back.
 
+The new release stops by itself, with an error that starts with `Nothing was dropped:`, when a rename has already run and `b` is missing. Ask anyway, because it can't see two other states and deletes the documents there: the application has written to `b` again since, or a later migration has created `a` anew instead of renaming `b` to it. 8.0.1 never stops by itself.
+
 ### Free a database that 8.0.1 stopped in a later migration
 
 8.0.1 applied several pending migrations as one run and recorded them only at its end. When it stopped in the second or a later one, the ones before had finished, but the database's contract signature did not say so. So every later run, also of the new release, starts at the first of them again. That can do one of these:
