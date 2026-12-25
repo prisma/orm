@@ -41,7 +41,10 @@ import type {
 } from '@internal/sql-relational-core/ast';
 import { collectOrderedParamRefs } from '@internal/sql-relational-core/ast';
 import type { CodecTypesBase } from '@internal/sql-relational-core/expression';
-import type { PreparedExecuteRequest } from '@internal/sql-relational-core/family-wiring';
+import {
+  type PreparedExecuteRequest,
+  sharedGetter,
+} from '@internal/sql-relational-core/family-wiring';
 import {
   createSqlParamRefMutator,
   type SqlParamRefMutator,
@@ -332,7 +335,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   readonly #preparedStatementHandles = new WeakMap<object, unknown>();
   // Decided once when the runtime is created: a transaction keeps its finished statements to finalize them only when some middleware implements activityFinalized.
   readonly #holdFinishedChildren: boolean;
-  // Each open transaction, keyed by its connection until its commit() or rollback() is called; V8 keeps the value of an entry never deleted until a full garbage collection. A statement sent on the connection is the transaction's child, as one sent on a TransactionQueryable is. The statement looks its transaction up when it starts and checks it again just before it reaches the driver, so it is refused if the transaction closed in between.
+  // Each open transaction, keyed by its connection until its commit() or rollback() is called. The entry is always deleted then, because one left behind keeps the transaction in memory. A statement sent on the connection is the transaction's child, as one sent on a TransactionQueryable is. The statement looks its transaction up when it starts and checks it again just before it reaches the driver, so it is refused if the transaction closed in between.
   readonly #transactions = new WeakMap<SqlQueryable, OpenTransaction>();
   readonly #startingTransactions = new WeakSet<SqlConnection>();
   readonly #transactionRuntime: TransactionRuntime = {
@@ -1877,7 +1880,7 @@ interface ConnectionState {
 }
 
 /**
- * Adds a client's members to the context `withTransaction` passes. The context's own members are copied as they are defined, hidden from a spread, so live accessors such as `invalidated` keep reading the transaction's state. The context is not the prototype: V8 keeps an object used as a prototype, and all it refers to, until a full garbage collection.
+ * Adds a client's members to the context `withTransaction` passes. The context's own members are copied as they are defined, hidden from a spread, so an accessor such as `invalidated` keeps reading the transaction's state. A data property has the value it had at the call; changing it on the context later does not change it here. The context is not the prototype, because V8 would then keep the whole transaction; see "What a call may leave behind" in the runtime subsystem doc.
  */
 export function withTransactionMembers<TMembers extends object>(
   txCtx: TransactionContext,
@@ -1897,31 +1900,7 @@ export function withTransactionMembers<TMembers extends object>(
   return tx;
 }
 
-const isInvalidated = Symbol('isInvalidated');
-
-// Every context has the same getter function, because V8 gives an object with a getter of its own a hidden class of its own, which keeps the whole transaction until a full garbage collection.
-const invalidatedProperty: PropertyDescriptor & ThisType<{ [isInvalidated](): boolean }> = {
-  enumerable: true,
-  configurable: true,
-  get() {
-    return this[isInvalidated]();
-  },
-};
-
-function withLiveInvalidated<T extends object>(
-  context: T,
-  isClosed: () => boolean,
-): T & Pick<TransactionContext, 'invalidated'> {
-  return blindCast<
-    T & Pick<TransactionContext, 'invalidated'>,
-    'invalidatedProperty defines the member'
-  >(
-    Object.defineProperties(context, {
-      [isInvalidated]: { value: isClosed },
-      invalidated: invalidatedProperty,
-    }),
-  );
-}
+const withInvalidated = sharedGetter('invalidated', (isClosed: () => boolean) => isClosed());
 
 export async function withTransaction<R>(
   runtime: ConnectionProvider,
@@ -2096,7 +2075,7 @@ function guardedTransactionContext(
     };
   }
 
-  return withLiveInvalidated(
+  return withInvalidated(
     {
       ...guardedQueryable(transaction),
       [activitySource]: guardedSource(transaction),

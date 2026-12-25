@@ -69,9 +69,12 @@ describe('no-per-call-hidden-class', () => {
   }
   return { expression, declaration, *method() { yield value; } };
 }
+export class Rows {
+  rows = async function* () {};
+}
 export const arrow = (value: number) => function* () { yield value; };
 `;
-    assert.deepEqual(reportedLines(source), [2, 5, 8, 10]);
+    assert.deepEqual(reportedLines(source), [2, 5, 8, 11, 13]);
   });
 
   it('reports getters written inline in a descriptor inside a function', () => {
@@ -88,8 +91,12 @@ export const arrow = (value: number) => function* () { yield value; };
     },
   });
 }
+export const inherit = (value: number) => Object.create({}, { x: { get: () => value } });
+export function reflect(target: object, value: number) {
+  Reflect.defineProperty(target, 'x', { get: () => value });
+}
 `;
-    assert.deepEqual(reportedLines(source), [2, 4, 10]);
+    assert.deepEqual(reportedLines(source), [2, 4, 10, 14, 16]);
   });
 
   it('accepts a shared getter function, a plain value and a descriptor at module level', () => {

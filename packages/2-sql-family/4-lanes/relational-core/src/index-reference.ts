@@ -160,7 +160,7 @@ export function createIndexReferences(
 
 const ambiguousNameGetters = new WeakMap<IndexReferencesInput['table'], Map<string, () => never>>();
 
-/** One getter per table and name: V8 gives an object with a getter of its own a hidden class of its own, which keeps the whole query until a full garbage collection. */
+/** One getter per table and name, not per query; see "What a call may leave behind" in the runtime subsystem doc. */
 function refuseAmbiguousName(
   { namespaceId, tableName, table }: IndexReferencesInput,
   authoredName: string,
