@@ -28,6 +28,8 @@ export interface ReadOfWrittenRows {
  * Writes that return rows (`create()`, `createAll()`, `updateFirst()`, `updateAll()`, `upsert()`) read the rows back after writing them, because on a database without `RETURNING` a write does not report what it wrote.
  *
  * With `RETURNING` the write reports those rows itself, so the read-back is not needed. A read-back that loads includes stays, since `RETURNING` cannot load related rows.
+ *
+ * Builders ask `writeReporting` first and leave such a read-back out, so this rule folds only one that is added in another way.
  */
 export function readBackRule(contract: Contract<SqlStorage>): Rule {
   return (graph, node, inputs) => {

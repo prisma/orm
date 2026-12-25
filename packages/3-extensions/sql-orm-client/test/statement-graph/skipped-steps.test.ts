@@ -1,9 +1,13 @@
+import { int4Column, textColumn } from '@internal/adapter-postgres/column-types';
+import type { Contract } from '@internal/contract/types';
+import type { SqlStorage } from '@internal/sql-contract/types';
+import type { AnyExpression } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { describe, expect, it, vi } from 'vitest';
 import { Collection } from '../../src/collection';
-import { all } from '../../src/filters';
+import { all, and, or } from '../../src/filters';
 import type { CollectionState } from '../../src/types';
-import { withoutCapabilityKeys } from '../collection-fixtures';
+import { defineContract, field, model } from '../contract-builder';
 import polymorphicJson from '../fixtures/polymorphism/generated/contract.json' with {
   type: 'json',
 };
@@ -15,7 +19,7 @@ import {
   createMockRuntime,
   deserializeTestContract,
   getTestContract,
-  type TestContract,
+  withCapabilities,
 } from '../helpers';
 
 const route = vi.hoisted(() => ({ full: false, skipped: 0 }));
@@ -39,7 +43,13 @@ vi.mock('../../src/statement-graph/skipped-steps', async (importOriginal) => {
 type Data = Record<string, unknown>;
 type Fields = Record<
   string,
-  { eq(value: unknown): unknown; neq(value: unknown): unknown; asc(): unknown }
+  {
+    eq(value: unknown): AnyExpression;
+    neq(value: unknown): AnyExpression;
+    in(values: readonly unknown[]): AnyExpression;
+    some(): AnyExpression;
+    asc(): unknown;
+  }
 >;
 
 /** A collection with the methods the cases below call by name on any model. */
@@ -65,7 +75,7 @@ interface Chain {
 
 interface Subject {
   readonly model: string;
-  readonly contract: TestContract;
+  readonly contract: Contract<SqlStorage>;
   readonly variant?: string;
   readonly variants: readonly string[];
   readonly row: Data;
@@ -79,6 +89,17 @@ interface Subject {
 const polymorphic = deserializeTestContract(polymorphicJson);
 const withDefaults = deserializeTestContract(defaultsJson);
 const task = { id: 1, title: 'A' };
+
+const text = () => field.column(textColumn);
+
+/** Tables without a primary key: one whose identity is its unique key, and two with none. */
+const withoutPrimaryKey = defineContract({
+  models: {
+    Slot: model('Slot', { fields: { code: text().unique(), label: text() } }),
+    Badge: model('Badge', { fields: { code: text().optional().unique(), label: text() } }),
+    Log: model('Log', { fields: { code: field.column(int4Column), label: text() } }),
+  },
+});
 
 const subjects: readonly Subject[] = [
   {
@@ -139,7 +160,24 @@ const subjects: readonly Subject[] = [
       nested: [],
     }),
   ),
+  ...['Slot', 'Badge', 'Log'].map(
+    (name): Subject => ({
+      model: name,
+      contract: withoutPrimaryKey,
+      variants: [],
+      row: { code: name === 'Log' ? 1 : 'A', label: 'before' },
+      keys: name === 'Log' ? [] : [{ code: 'A' }],
+      field: 'label',
+      nested: [],
+    }),
+  ),
 ];
+
+function fieldOf(fields: Fields, name: string): Fields[string] {
+  const accessor = fields[name];
+  if (accessor === undefined) throw new Error(`no field ${name}`);
+  return accessor;
+}
 
 /** What a caller can do to each part of a collection's state. A new part does not compile until it has its cases. */
 const statesOf = {
@@ -147,21 +185,37 @@ const statesOf = {
   variantFilter: () => [],
   whereCalled: () => [(c) => c.where({})],
   whereAll: () => [(c) => c.where(all())],
-  filters: ({ keys, field }) => [
+  filters: ({ keys, field, relation }) => [
     ...keys.map((key) => (c: Chain) => c.where(key)),
     ...keys.flatMap((key) =>
       Object.keys(key).map((name) => (c: Chain) => c.where({ [name]: null })),
     ),
     ...keys.map((key) => (c: Chain) => c.where(Object.fromEntries(Object.entries(key).slice(1)))),
     (c) => c.where({ [field]: 'before' }),
-    (c) => c.where((fields: Fields) => fields[field]?.neq('before')),
+    (c) => c.where((fields: Fields) => fieldOf(fields, field).neq('before')),
+    (c) => c.where((fields: Fields) => fieldOf(fields, field).in(['before', 'after'])),
+    ...keys.flatMap((key) => {
+      const named = (fields: Fields) =>
+        and(...Object.entries(key).map(([name, value]) => fieldOf(fields, name).eq(value)));
+      return [
+        (c: Chain) =>
+          c.where((fields: Fields) => or(named(fields), fieldOf(fields, field).eq('before'))),
+        (c: Chain) =>
+          c.where((fields: Fields) =>
+            and(...Object.entries(key).map(([name, value]) => fieldOf(fields, name).in([value]))),
+          ),
+      ];
+    }),
+    ...(relation === undefined
+      ? []
+      : [(c: Chain) => c.where((fields: Fields) => fieldOf(fields, relation).some())]),
   ],
   variantValue: ({ variants }) => variants.map((variant) => (c) => c.variant(variant)),
   selectedFields: ({ field }) => [(c) => c.select(field), (c) => c.select()],
   includes: ({ relation }) => (relation === undefined ? [] : [(c) => c.include(relation)]),
-  orderBy: ({ field }) => [(c) => c.orderBy((fields) => fields[field]?.asc())],
+  orderBy: ({ field }) => [(c) => c.orderBy((fields) => fieldOf(fields, field).asc())],
   cursor: ({ field }) => [
-    (c) => c.orderBy((fields) => fields[field]?.asc()).cursor({ [field]: 'A' }),
+    (c) => c.orderBy((fields) => fieldOf(fields, field).asc()).cursor({ [field]: 'A' }),
   ],
   distinct: ({ field }) => [(c) => c.distinct(field)],
   distinctOn: ({ field }) => [(c) => c.distinctOn(field)],
@@ -229,7 +283,7 @@ function updatesOf({ row, keys, field, nested }: Subject): readonly unknown[] {
   ];
 }
 
-function contextOf(contract: TestContract): ExecutionContext<TestContract> {
+function contextOf(contract: Contract<SqlStorage>): ExecutionContext<Contract<SqlStorage>> {
   const context = buildTestContextFromContract(contract);
   return {
     ...context,
@@ -246,7 +300,7 @@ function storedRow({ row }: Subject, columns: readonly string[]): Data {
 
 async function outcomeOf(
   subject: Subject,
-  context: ExecutionContext<TestContract>,
+  context: ExecutionContext<Contract<SqlStorage>>,
   change: (c: Chain) => Chain,
   call: Call,
   found: boolean,
@@ -282,12 +336,18 @@ async function outcomeOf(
   };
 }
 
+function withoutReturning(contract: Contract<SqlStorage>): Contract<SqlStorage> {
+  const { requiredCapabilities = [] } = contract;
+  return withCapabilities(
+    contract,
+    requiredCapabilities.filter((key) => key !== 'db.returning'),
+  );
+}
+
 async function compareRoutes(calls: (subject: Subject) => readonly Call[], returning: boolean) {
   const counts = { skipped: 0, built: 0 };
   for (const subject of subjects) {
-    const context = contextOf(
-      returning ? subject.contract : withoutCapabilityKeys(subject.contract, ['returning']),
-    );
+    const context = contextOf(returning ? subject.contract : withoutReturning(subject.contract));
     for (const change of changesOf(subject)) {
       for (const call of calls(subject)) {
         for (const found of [true, false]) {
