@@ -1,4 +1,7 @@
-import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
+import type {
+  AnyMongoMigrationOperation,
+  ListIndexesCommand,
+} from '@internal/mongo-query-ast/control';
 import {
   RawFindOneAndUpdateCommand,
   RawInsertOneCommand,
@@ -38,8 +41,44 @@ async function stopOf(
   collections: readonly string[],
   dirNameOf: (index: number) => string = (index) => `${index + 1}`,
 ) {
-  const inspection = new StubInspectionExecutor();
-  inspection.collections = collections.map((name) => ({ name }));
+  return stopOn(
+    migrations,
+    Object.fromEntries(collections.map((name) => [name, MANAGED])),
+    dirNameOf,
+  );
+}
+
+interface Collection {
+  readonly type?: string;
+  readonly options?: Readonly<Record<string, unknown>>;
+  readonly indexes?: readonly string[];
+}
+
+/** As Prisma makes a collection for a model, and as MongoDB makes one for a write. */
+const MANAGED: Collection = { options: { validator: { $jsonSchema: {} } } };
+const BARE: Collection = {};
+
+class InspectionOf extends StubInspectionExecutor {
+  constructor(private readonly live: Readonly<Record<string, Collection>>) {
+    super();
+    this.collections = Object.entries(live).map(([name, { type, options }]) => ({
+      name,
+      type: type ?? 'collection',
+      options: options ?? {},
+    }));
+  }
+
+  override async listIndexes(command: ListIndexesCommand) {
+    return ['_id_', ...(this.live[command.collection]?.indexes ?? [])].map((name) => ({ name }));
+  }
+}
+
+async function stopOn(
+  migrations: readonly (readonly AnyMongoMigrationOperation[])[],
+  live: Readonly<Record<string, Collection>>,
+  dirNameOf: (index: number) => string = (index) => `${index + 1}`,
+) {
+  const inspection = new InspectionOf(live);
   let end = 0;
   const planned = migrations.map((operations, index) => {
     const start = end;
@@ -149,12 +188,56 @@ describe('dropOfRenamedCollection', () => {
         /Only if you have looked at a and it does not hold the documents that were in b: restore b, or create it empty if it held nothing, and run the command again, which then drops a\.$/,
       );
     }
-    expect(whys[1]).toMatch(/look at a\..*rename it back in mongosh .*Only if you have looked/);
+    expect(whys[1]).toMatch(
+      /Look at what a holds\..*rename it back in mongosh .*Only if you have looked/,
+    );
   });
 
   it('says to create the collection empty only when it is known to have held nothing, when both are missing', async () => {
     expect((await stopOf([[DROP], [RENAME]], []))?.why).toMatch(
       /Only if you know that b held nothing, create it empty instead\.$/,
     );
+  });
+
+  describe('when the collection to rename exists', () => {
+    it.each([
+      ['in two migrations', [[DROP], [RENAME]]],
+      ['in one migration', [[DROP, RENAME]]],
+      ['whose validator changes after it', [[DROP], [RENAME, setValidation('a', {})]]],
+    ])('stops when only the one to drop has a validator, %s', async (_name, migrations) => {
+      const stop = await stopOn(migrations, { a: MANAGED, b: BARE });
+
+      expect(stop?.message).toContain('which may hold the documents of collection b');
+      expect(stop?.why).toMatch(
+        /MongoDB has probably made b for a write.* Look at what a holds\..* If it does not, rename a to an unused name and run the command again, which then drops nothing\.$/,
+      );
+    });
+
+    it.each<[string, Readonly<Record<string, Collection>>]>([
+      ['has a validator', { a: MANAGED, b: MANAGED }],
+      ['has an index', { a: MANAGED, b: { indexes: ['n_1'] } }],
+      ['is capped', { a: MANAGED, b: { options: { capped: true, size: 4096 } } }],
+      ['is a time series', { a: MANAGED, b: { type: 'timeseries' } }],
+      ['has no validator, like the one to drop', { a: { indexes: ['n_1'] }, b: BARE }],
+      ['is all there is, as after the one to drop was renamed', { aside: MANAGED, b: BARE }],
+    ])('lets the run go on when it %s', async (_name, live) => {
+      expect(await stopOn([[DROP], [RENAME]], live)).toBeUndefined();
+    });
+
+    it('says to move the new collection aside before the rename back in one migration', async () => {
+      const stop = await stopOn([[DROP, RENAME]], { a: MANAGED, b: BARE });
+
+      expect(stop?.why).toMatch(
+        /rename b to an unused name, .*Then rename it back in mongosh with db\.getCollection\("a"\)\.renameCollection\("b"\)/,
+      );
+    });
+  });
+
+  it('leaves out a later match that would drop nothing', async () => {
+    const other = [dropCollection('x'), renameCollection('y', 'x'), renameCollection('z', 'y')];
+
+    const stop = await stopOf([[DROP], [RENAME], other], ['a', 'y']);
+
+    expect(stop?.meta).toMatchObject({ droppedCollection: 'a' });
   });
 });

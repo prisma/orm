@@ -536,7 +536,7 @@ function renameTargetExistsRefusal(
   }
   const { collection: from, to } = rename;
   const drop = rerunText(
-    `If ${to} holds nothing you need, drop it, then run the command again`,
+    `Look at ${to}. After an earlier run that stopped, it may hold the documents that were in ${from}: then copy what you need of ${from} into ${to}, and rename ${from} to an unused name. Otherwise rename ${to} to an unused name. Then run the command again`,
     before,
   );
   const why = {

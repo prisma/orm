@@ -4,7 +4,12 @@ import { APP_SPACE_ID } from '@internal/framework-components/control';
 import { MongoCollection } from '@internal/mongo-contract';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
 import { MongoMigrationRunner, serializeMongoOps } from '@internal/target-mongo/control';
-import { createIndex, dropCollection, renameCollection } from '@internal/target-mongo/migration';
+import {
+  createIndex,
+  dropCollection,
+  renameCollection,
+  setValidation,
+} from '@internal/target-mongo/migration';
 import { timeouts } from '@repo/test-utils';
 import { MongoClient } from 'mongodb';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -62,11 +67,21 @@ describe('two pending migrations, the first dropping a collection and the second
   });
 
   /** Runs what is pending after the contract the database is recorded at, as `db migrate` does. */
-  async function run(second: readonly AnyMongoMigrationOperation[]) {
-    const migrations = [
+  async function run(second: readonly AnyMongoMigrationOperation[], joined = false) {
+    const separate = [
       { dirName: '001_drop', from: START, to: DROPPED, operations: [dropCollection('notes')] },
       { dirName: '002_rename', from: DROPPED, to: RENAMED, operations: second },
     ];
+    const migrations = joined
+      ? [
+          {
+            dirName: '001_both',
+            from: START,
+            to: RENAMED,
+            operations: separate.flatMap(({ operations }) => operations),
+          },
+        ]
+      : separate;
     const recorded = (await adapter.readSignature(driver, APP_SPACE_ID))?.storageHash;
     const pending = migrations.slice(migrations.findIndex(({ from }) => from === recorded));
     return new MongoMigrationRunner(adapter.createRunnerDependencies(driver)).execute({
@@ -195,6 +210,64 @@ describe('two pending migrations, the first dropping a collection and the second
       });
     });
 
+    describe('and whose old application has written to the old name since', () => {
+      const VALIDATOR = { $jsonSchema: { bsonType: 'object', required: ['text'] } };
+      const newMemo = () => db().collection('memos').insertOne({ text: 'late memo' });
+
+      beforeEach(async () => {
+        await db().command({ collMod: 'notes', validator: VALIDATOR });
+        await db().command({ collMod: 'memos', validator: VALIDATOR });
+      });
+
+      it.each([
+        { case: 'the second only renames', operations: second },
+        {
+          case: 'the second also changes the validator',
+          operations: [...second, setValidation('notes', { bsonType: 'object' })],
+        },
+      ])('stop before the drop, and finish once corrected, when $case', async ({ operations }) => {
+        await stopAs801Did(operations);
+        await newMemo();
+        const before = await database();
+
+        const { message, why } = (await run(operations)).assertNotOk();
+
+        expect(message).toMatch(/^Nothing was dropped: /);
+        expect(why).toContain('MongoDB has probably made memos for a write');
+        expect(await database()).toEqual(before);
+
+        await db().collection('notes').insertOne({ text: 'late memo' });
+        await db().collection('memos').rename('set_aside');
+        await moveSignature(START, DROPPED);
+
+        expect({ outcome: await migrate(operations), ...(await database()) }).toEqual({
+          outcome: 'ok',
+          notes: ['late memo', 'memo 1', 'memo 2'],
+          memos: [],
+          orderIndexes: ['_id_', 'code_unique'],
+        });
+      });
+
+      it('let a healthy first run go through', async () => {
+        await removeDuplicate();
+
+        expect(await migrate(second)).toBe('ok');
+      });
+
+      it('go on without a loss when the collection to drop is renamed instead', async () => {
+        await stopAs801Did(second);
+        await newMemo();
+
+        await db().collection('notes').rename('set_aside');
+
+        expect({ outcome: await migrate(second), ...(await database()) }).toMatchObject({
+          outcome: 'ok',
+          notes: ['late memo'],
+        });
+        expect(await db().collection('set_aside').countDocuments()).toBe(2);
+      });
+    });
+
     it('stop before the drop when a third collection has taken the freed name', async () => {
       const chain = [RENAME, renameCollection('drafts', 'memos'), UNIQUE_CODE];
       await db().collection('drafts').insertOne({ text: 'draft' });
@@ -219,5 +292,27 @@ describe('two pending migrations, the first dropping a collection and the second
       );
       expect(why).toContain('Look for memos in a backup');
     });
+  });
+
+  it('stop before the drop when one migration does both, and finish once it is renamed back', async () => {
+    const second = [RENAME, UNIQUE_CODE];
+    const validator = { $jsonSchema: { bsonType: 'object' } };
+    await db().command({ collMod: 'memos', validator });
+    (await run(second, true)).assertNotOk();
+    await removeDuplicate();
+    await db().collection('memos').insertOne({ text: 'late memo' });
+    const before = await database();
+
+    const { message, why } = (await run(second, true)).assertNotOk();
+
+    expect(message).toMatch(/^Nothing was dropped: migration "001_both"/);
+    expect(why).toContain('rename memos to an unused name');
+    expect(await database()).toEqual(before);
+
+    await db().collection('memos').rename('set_aside');
+    await db().collection('notes').rename('memos');
+
+    expect((await run(second, true)).ok).toBe(true);
+    expect(await database()).toMatchObject({ notes: ['memo 1', 'memo 2'], memos: [] });
   });
 });

@@ -7,6 +7,7 @@ import {
   DropCollectionCommand,
   isMongoDmlOperation,
   ListCollectionsCommand,
+  ListIndexesCommand,
   type MongoInspectionCommandVisitor,
   RenameCollectionCommand,
 } from '@internal/mongo-query-ast/control';
@@ -15,6 +16,8 @@ import type { MongoMigrationRunnerFailure } from './mongo-apply-records';
 import { copyTargetOf } from './mongo-copy-target';
 import { migrationNameOf, type PlannedMigration } from './mongo-planned-migrations';
 import { UPGRADE_SECTION } from './mongo-recorded-migrations';
+
+type Inspection = MongoInspectionCommandVisitor<Promise<Record<string, unknown>[]>>;
 
 /** One command of the pending operations, in the order they run. `operation` is the index of its operation. */
 interface Step {
@@ -79,10 +82,11 @@ class PendingCollections {
     this.#exists = exists;
   }
 
-  /** The last drop that would delete documents an earlier run renamed into place: its renames ran last, so the name holds what they brought. */
-  endangeredDrop(): EndangeredDrop | undefined {
+  /** The last drop that would delete documents an earlier run renamed into place, of those `counts` accepts: its renames ran last, so the name holds what they brought. */
+  endangeredDrop(counts: (drop: EndangeredDrop) => boolean): EndangeredDrop | undefined {
     return renamesOf(this.#steps)
       .flatMap((rename) => this.#dropBefore(rename) ?? [])
+      .filter(counts)
       .at(-1);
   }
 
@@ -171,20 +175,60 @@ function renamesToDroppedName(operations: readonly AnyMongoMigrationOperation[])
   );
 }
 
+type Listed = Readonly<Record<string, unknown>>;
+
+function optionsOf(collection: Listed): object {
+  const options = collection['options'];
+  return typeof options === 'object' && options !== null ? options : {};
+}
+
+/** Those of `sources` that look as MongoDB makes a collection for a write to a name that is free: no option, no validator and no index but the one on `_id`. */
+async function collectionsMadeByWrite(
+  sources: readonly string[],
+  listed: readonly Listed[],
+  inspection: Inspection,
+): Promise<ReadonlySet<string>> {
+  const found = new Set<string>();
+  for (const name of new Set(sources)) {
+    const collection = listed.find((entry) => entry['name'] === name);
+    if (collection === undefined || Object.keys(optionsOf(collection)).length > 0) continue;
+    if (collection['type'] !== undefined && collection['type'] !== 'collection') continue;
+    const indexes = await inspection.listIndexes(new ListIndexesCommand(name));
+    if (indexes.every((index) => index['name'] === '_id_')) found.add(name);
+  }
+  return found;
+}
+
 /**
  * The failure that stops `db migrate` before it drops a collection that a pending rename has probably filled already, in an earlier run that then stopped. The next run starts at the drop again in two cases: `db migrate` of 8.0.1 did not record the finished migrations of a run that stopped, and with any release one migration written by hand can both drop and rename.
  *
- * `operations` are those still to run. A rename whose source is missing, and whose target the run removes first, is bound to fail, so this stops no run that could finish. It cannot see the state when the renamed collection exists again, when a pending operation makes it before the rename, for which an index on it is enough, or when a later migration makes the dropped name anew: a first run can look the same. See ADR 190, "One signature write for each migration".
+ * `operations` are those still to run. A rename whose source is missing, and whose target the run removes first, is bound to fail. A source that looks as if MongoDB had made it for a write counts as missing too when the collection to drop has a validator: every collection a Prisma 8 contract manages gets one, so the source had one before the rename. This can stop a healthy run, which goes on once the collection to drop has another name. See ADR 190, "One signature write for each migration", also for the states it does not see.
  */
 export async function dropOfRenamedCollection(
   operations: readonly AnyMongoMigrationOperation[],
   migrations: readonly PlannedMigration[],
-  inspection: MongoInspectionCommandVisitor<Promise<Record<string, unknown>[]>>,
+  inspection: Inspection,
 ): Promise<MongoMigrationRunnerFailure | undefined> {
   if (!renamesToDroppedName(operations)) return undefined;
-  const listed = await inspection.listCollections(new ListCollectionsCommand());
-  const exists = (collection: string) => listed.some(({ name }) => name === collection);
-  const found = new PendingCollections(operations, exists).endangeredDrop();
+  const listed: readonly Listed[] = await inspection.listCollections(new ListCollectionsCommand());
+  const listing = (name: string) => listed.find((entry) => entry['name'] === name);
+  const exists = (name: string) => listing(name) !== undefined;
+  const madeByWrite = await collectionsMadeByWrite(
+    renamesOf(stepsOf(operations)).map(({ from }) => from),
+    listed,
+    inspection,
+  );
+  const found =
+    new PendingCollections(operations, exists).endangeredDrop(
+      ({ renames, failing }) => exists(renames[0].to) || failing === renames[0],
+    ) ??
+    new PendingCollections(
+      operations,
+      (name) => exists(name) && !madeByWrite.has(name),
+    ).endangeredDrop(({ renames }) => {
+      const dropped = listing(renames[0].to);
+      return dropped !== undefined && Object.hasOwn(optionsOf(dropped), 'validator');
+    });
   if (found === undefined) return undefined;
 
   const { failing, renames } = found;
@@ -194,18 +238,24 @@ export async function dropOfRenamedCollection(
   const dropping = migrationAt(found.operation);
   const renaming = migrationAt(failing.operation);
   if (dropping === undefined || renaming === undefined) return undefined;
-  if (!exists(name) && failing !== renames[0]) return undefined;
 
-  const missing = `Migration ${JSON.stringify(renaming)} is still to rename collection ${failing.from} to ${failing.to}, but the database has no ${failing.from}, and nothing before that can make one.`;
-  const { summary, why } = exists(name)
+  const stillToRename = `Migration ${JSON.stringify(renaming)} is still to rename collection ${failing.from} to ${failing.to}`;
+  const sameMigration = dropping === renaming;
+  const mayHold = `Nothing was dropped: migration ${JSON.stringify(dropping)} would drop collection ${name}, which may hold the documents of collection ${from}`;
+  const { summary, why } = exists(failing.from)
     ? {
-        summary: `Nothing was dropped: migration ${JSON.stringify(dropping)} would drop collection ${name}, which may hold the documents of collection ${from}`,
-        why: `${missing} ${dropping === renaming ? sameMigrationText(name, from, renames) : earlierMigrationText(name, from)} Only if you have looked at ${name} and it does not hold the documents that were in ${from}: restore ${failing.from}, or create it empty if it held nothing, and run the command again, which then drops ${name}.`,
+        summary: mayHold,
+        why: `${stillToRename}. But ${failing.from} has no validator and no index, while ${name} has a validator. So MongoDB has probably made ${failing.from} for a write, after an earlier db migrate had renamed the real one and then stopped. Look at what ${name} holds. If it holds the documents that were in ${from}, ${sameMigration ? sameMigrationText(renames, failing.from) : `${followText(name)} It also says what to do with the documents that ${failing.from} holds now.`} If it does not, rename ${name} to an unused name and run the command again, which then drops nothing.`,
       }
-    : {
-        summary: `Nothing was dropped: collections ${from} and ${name} are both missing, and their documents may be gone`,
-        why: `${missing} An earlier db migrate may have renamed it, and a later one may have dropped it under the name ${name}, as can happen after a stop of Prisma 8.0.1. Look for ${from} in a backup made before the first db migrate that stopped. Do not run db sign or db update. If a db migrate has stopped on this database, follow ${UPGRADE_SECTION}, which says what to restore. Otherwise restore ${from} and run the command again. Only if you know that ${from} held nothing, create it empty instead.`,
-      };
+    : exists(name)
+      ? {
+          summary: mayHold,
+          why: `${stillToRename}, but the database has no ${failing.from}, and nothing before that can make one. An earlier db migrate may have done so already and then stopped. Look at what ${name} holds. If it holds the documents that were in ${from}, ${sameMigration ? sameMigrationText(renames) : followText(name)} Only if you have looked at ${name} and it does not hold the documents that were in ${from}: restore ${failing.from}, or create it empty if it held nothing, and run the command again, which then drops ${name}.`,
+        }
+      : {
+          summary: `Nothing was dropped: collections ${from} and ${name} are both missing, and their documents may be gone`,
+          why: `${stillToRename}, but the database has no ${from}, and nothing before that can make one. An earlier db migrate may have renamed it, and a later one may have dropped it under the name ${name}, as can happen after a stop of Prisma 8.0.1. Look for ${from} in a backup made before the first db migrate that stopped. Do not run db sign or db update. If a db migrate has stopped on this database, follow ${UPGRADE_SECTION}, which says what to restore. Otherwise restore ${from} and run the command again. Only if you know that ${from} held nothing, create it empty instead.`,
+        };
   return migrationRunnerFailure('MIGRATION.PRECHECK_FAILED', summary, {
     why,
     meta: {
@@ -218,11 +268,13 @@ export async function dropOfRenamedCollection(
   });
 }
 
-function earlierMigrationText(name: string, from: string): string {
-  return `An earlier db migrate may have done so already and then stopped, without recording the migrations it had finished, as Prisma 8.0.1 did. Then ${name} holds the documents that were in ${from}. Do not drop ${name}, and do not run db sign or db update. Follow ${UPGRADE_SECTION}: it says how to see where the documents are, and how to correct the contract signature.`;
+/** What to do when the migrations before the rename had finished, but are not recorded. */
+function followText(name: string): string {
+  return `do not drop ${name}, and do not run db sign or db update. The migrations that had finished are not recorded, as after a stop of Prisma 8.0.1. Follow ${UPGRADE_SECTION}: it says how to see where the documents are, and how to correct the contract signature.`;
 }
 
-function sameMigrationText(name: string, from: string, renames: readonly Rename[]): string {
+/** How to undo the renames of the one migration that also drops, so that it can run again. `madeByWrite` is the collection that took a freed name since, and is in the way. */
+function sameMigrationText(renames: readonly Rename[], madeByWrite?: string): string {
   const back = [...renames]
     .reverse()
     .map(
@@ -230,5 +282,9 @@ function sameMigrationText(name: string, from: string, renames: readonly Rename[
         `db.getCollection(${JSON.stringify(rename.to)}).renameCollection(${JSON.stringify(rename.from)})`,
     )
     .join(', then ');
-  return `An earlier db migrate may have stopped in this migration after the rename. Its drop has no check, so it would run again. If db migrate of Prisma 8.0.1 stopped on this database, first follow ${UPGRADE_SECTION}. Otherwise look at ${name}. If it holds the documents that were in ${from}, rename it back in mongosh with ${back}, then run the command again.`;
+  const aside =
+    madeByWrite === undefined
+      ? ''
+      : `rename ${madeByWrite} to an unused name, and copy the documents of it that you need back at the end. Then `;
+  return `${aside}rename it back in mongosh with ${back}, then run the command again: the migration's drop has no check, so it runs again. But if db migrate of Prisma 8.0.1 stopped on this database, first follow ${UPGRADE_SECTION}.`;
 }

@@ -65,7 +65,7 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
     const result = await execute(harness, [copy, renameCollection('events', 'occasions')]);
 
     expect(failureFields(result.assertNotOk()).why).toContain(
-      'If occasions holds nothing you need, drop it, then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again.',
+      'Look at occasions. After an earlier run that stopped, it may hold the documents that were in events: then copy what you need of events into occasions, and rename events to an unused name. Otherwise rename occasions to an unused name. Then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again.',
     );
   });
 
@@ -114,7 +114,7 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
     ]);
 
     expect(failureFields(result.assertNotOk()).why).toContain(
-      'If occasions holds nothing you need, drop it, then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again.',
+      'Look at occasions. After an earlier run that stopped, it may hold the documents that were in events: then copy what you need of events into occasions, and rename events to an unused name. Otherwise rename occasions to an unused name. Then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again.',
     );
   });
 
