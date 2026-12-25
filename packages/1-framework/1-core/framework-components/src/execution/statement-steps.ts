@@ -31,11 +31,9 @@ export class SourceSteps<Raw, Row> implements StatementSteps<Row> {
 
   next(): RowResult<Row> | Promise<RowResult<Row>> {
     const { waits, iterator } = this.#source;
-    if (waits) {
-      return Promise.resolve(iterator.next()).then(this.#step, this.#sourceFailed);
-    }
     let result: IteratorResult<Raw>;
     try {
+      if (waits) return Promise.resolve(iterator.next()).then(this.#step, this.#sourceFailed);
       result = iterator.next();
     } catch (error) {
       return this.#sourceFailed(error);
@@ -61,7 +59,7 @@ export class SourceSteps<Raw, Row> implements StatementSteps<Row> {
 
   readonly #row = (raw: Raw): RowResult<Row> | Promise<RowResult<Row>> => {
     const row = this.#read(raw);
-    return row instanceof Promise ? row.then(rowResult) : rowResult(row);
+    return isThenable(row) ? Promise.resolve(row).then(rowResult) : rowResult(row);
   };
 
   readonly #sourceFailed = (error: unknown): never => {

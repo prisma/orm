@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AsyncIterableResult, mapRows } from '../src/execution/async-iterable-result';
 import { RowSource } from '../src/execution/row-source';
 import type {
@@ -66,7 +68,7 @@ function statement({ ids = [1, 2, 3], closeError, driverError, supplied }: Optio
         parent: undefined,
       };
     },
-    open: (run) => run.openRows(exec, driver, (row) => row),
+    open: (run) => run.openRows(exec, driver, (row) => ({ id: Number(row['id']) })),
     ended: (outcome) => trace.push(`rows ${outcome}`),
     closed: () => trace.push('done'),
   });
@@ -168,6 +170,157 @@ describe('StatementRows', () => {
     const results = await Promise.all(ids.map(() => rows.next()));
 
     expect(results.map((result) => result.value?.id)).toEqual(ids);
+  });
+});
+
+describe('the answer of a driver', () => {
+  type Values = readonly [id: number];
+  type Answer = AsyncIterable<Values> | Iterable<Values>;
+  const values: readonly Values[] = [[1], [2]];
+  async function* fetched(): AsyncGenerator<Values, void, unknown> {
+    yield* values;
+  }
+
+  const answers: ReadonlyArray<readonly [string, () => Answer | Promise<Answer>]> = [
+    ['rows it fetches as they are read', fetched],
+    ['every row at once', () => values],
+    ['a promise of rows it fetches', async () => fetched()],
+    ['a promise of every row', async () => values],
+    ['the result of another query', () => new AsyncIterableResult(fetched())],
+  ];
+
+  async function read(runDriver: () => Answer | Promise<Answer>, onRow?: (row: object) => void) {
+    const made: Values[] = [];
+    let rowCount: number | undefined;
+    const middleware: RuntimeMiddleware<MockExec> = {
+      name: 'observer',
+      ...(onRow ? { onRow: async (row: object) => onRow(row) } : {}),
+      async activityEnded(_activity, result) {
+        if (result.kind === 'statement' && result.returns === 'rows') rowCount = result.rowCount;
+      },
+    };
+    const rows = new StatementRows<MockExec, ParamRefMutator, ActivityContext, unknown>({
+      begin: () => ({
+        middleware: [middleware],
+        plan: exec,
+        context: contextFields(),
+        parent: undefined,
+      }),
+      open: (run) =>
+        run.openRows<Values, unknown>(
+          exec,
+          runDriver,
+          (row) => row,
+          (row) => {
+            made.push(row);
+            return { id: row[0] };
+          },
+        ),
+    });
+    return { rows: await new AsyncIterableResult(rows), made, rowCount };
+  }
+
+  it.each(answers)('may be %s', async (_name, runDriver) => {
+    expect(await read(runDriver)).toEqual({ rows: values, made: [], rowCount: 2 });
+  });
+
+  it.each(answers)('becomes records when a middleware has onRow: %s', async (_name, runDriver) => {
+    const seen: object[] = [];
+    const answer = await read(runDriver, (row) => {
+      seen.push({ ...row });
+      Object.assign(row, { changed: true });
+    });
+
+    expect({ ...answer, seen }).toEqual({
+      rows: [
+        { id: 1, changed: true },
+        { id: 2, changed: true },
+      ],
+      made: values,
+      rowCount: 2,
+      seen: [{ id: 1 }, { id: 2 }],
+    });
+  });
+
+  it('fails the statement when its promise rejects', async () => {
+    const failure = new Error('driver failed');
+    await expect(read(() => Promise.reject(failure))).rejects.toBe(failure);
+  });
+
+  it('is not closed when its next() throws instead of rejecting', async () => {
+    const failure = new Error('driver failed');
+    const close = vi.fn(async () => done);
+    const runDriver = () => ({
+      [Symbol.asyncIterator]: () => ({
+        next: () => {
+          throw failure;
+        },
+        return: close,
+      }),
+    });
+
+    await expect(read(runDriver)).rejects.toBe(failure);
+    expect(close).not.toHaveBeenCalled();
+  });
+});
+
+describe('a result that was read and is kept', () => {
+  setFlagsFromString('--expose-gc');
+  const collectGarbage: () => void = runInNewContext('gc');
+
+  it.each([
+    ['awaited', (rows: AsyncIterableResult<Row>) => rows.toArray()],
+    ['looped over', (rows: AsyncIterableResult<Row>) => collect(rows)],
+  ])('does not keep the statement in memory: %s', async (_name, read) => {
+    const begin = () => {
+      const context = contextFields();
+      const held = new WeakRef(context);
+      const rows = new StatementRows<MockExec, ParamRefMutator, ActivityContext, Row>({
+        begin: () => ({ middleware: [], plan: exec, context, parent: undefined }),
+        open: (run) =>
+          run.openRows(
+            exec,
+            () => [{ id: 1 }],
+            (row) => ({ id: Number(row['id']) }),
+          ),
+        closed: () => context.now(),
+      });
+      return { result: new AsyncIterableResult(rows), held };
+    };
+    const { result, held } = begin();
+    await read(result);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    collectGarbage();
+
+    expect(held.deref()).toBeUndefined();
+    expect(result).toBeInstanceOf(AsyncIterableResult);
+  });
+});
+
+describe('when a library has replaced the global Promise', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ['awaited', <T>(rows: AsyncIterableResult<T>) => rows.toArray()],
+    ['looped over', <T>(rows: AsyncIterableResult<T>) => collect(rows)],
+  ])('rows whose reading waits are rows, not promises: %s', async (_name, read) => {
+    vi.stubGlobal('Promise', class extends Promise<unknown> {});
+    const rows = new StatementRows<MockExec, ParamRefMutator, ActivityContext, unknown>({
+      begin: () => ({ middleware: [], plan: exec, context: contextFields(), parent: undefined }),
+      open: (run) =>
+        run.openRows(
+          exec,
+          () => [{ id: 1 }, { id: 2 }],
+          async (row) => row,
+        ),
+    });
+
+    expect(await read(mapRows(new AsyncIterableResult(rows), (row) => ({ row })))).toEqual([
+      { row: { id: 1 } },
+      { row: { id: 2 } },
+    ]);
   });
 });
 

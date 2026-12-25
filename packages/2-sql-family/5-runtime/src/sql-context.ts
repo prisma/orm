@@ -45,6 +45,7 @@ import type { RawCodecInferer } from '@internal/sql-relational-core/expression';
 import { buildSqlAggregateDescriptorRegistry } from '@internal/sql-relational-core/family-wiring';
 import type { CodecDescriptorRegistry } from '@internal/sql-relational-core/query-lane-context';
 import { blindCast } from '@internal/utils/casts';
+import { isThenable } from '@internal/utils/promise';
 import { createAstCodecResolver } from './codecs/ast-codec-resolver';
 
 /**
@@ -222,7 +223,7 @@ function validateTypeParams(
     | { readonly model: string; readonly field: string },
 ): Record<string, unknown> {
   const result = descriptor.paramsSchema['~standard'].validate(typeParams);
-  if (result instanceof Promise) {
+  if (isThenable(result)) {
     throw runtimeError(
       'RUNTIME.TYPE_PARAMS_INVALID',
       `paramsSchema for codec '${descriptor.codecId}' returned a Promise; runtime validation requires a synchronous Standard Schema validator.`,
@@ -373,10 +374,10 @@ function assertColumnCodecIntegrity(
           // schema with an empty params object and only fail when the schema
           // rejects it (i.e. at least one field is required).
           const probe = paramsSchema['~standard'].validate({});
-          if (probe instanceof Promise) {
+          if (isThenable(probe)) {
             // Swallow the probe Promise's rejection so Node doesn't warn about an
             // unhandled rejection once we throw synchronously below.
-            probe.catch(() => {});
+            Promise.resolve(probe).catch(() => {});
             throw runtimeError(
               'RUNTIME.TYPE_PARAMS_INVALID',
               `Column '${tableName}.${columnName}' uses parameterized codec '${ref.codecId}' whose paramsSchema returned a Promise; paramsSchema must be a synchronous Standard Schema validator. Return a value/issues result directly instead of a Promise.`,

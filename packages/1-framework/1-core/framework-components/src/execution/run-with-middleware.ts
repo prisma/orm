@@ -15,6 +15,8 @@ import { BodySteps } from './statement-steps';
 
 /**
  * Runs one `query()` statement as an activity. The activity starts on the first `next()`: `activityStarted`, then `body`'s rows, then `activityEnded` and, unless a transaction holds it, `activityFinalized`. Each fires exactly once, whether the body succeeds, throws (`failed`) or the caller stops reading (`stopped`). When the parent no longer accepts work, the first `next()` rejects and no hook runs.
+ *
+ * @deprecated Use {@link StatementRows}, which an awaited result can read in one call.
  */
 export function streamStatement<
   TExec extends ExecutionPlan,

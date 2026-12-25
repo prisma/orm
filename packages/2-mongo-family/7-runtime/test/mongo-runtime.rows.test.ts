@@ -5,7 +5,7 @@ import { mongoCodec, newMongoCodecRegistry } from '@internal/mongo-codec';
 import type { MongoAdapter, MongoDriver, MongoLoweredDraft } from '@internal/mongo-lowering';
 import type { MongoQueryPlan } from '@internal/mongo-query-ast/execution';
 import { AggregateWireCommand } from '@internal/mongo-wire';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MongoMiddleware } from '../src/mongo-middleware';
 import { createMongoRuntime } from '../src/mongo-runtime';
 import { testContract } from './mongo-middleware-fixtures';
@@ -124,6 +124,10 @@ const ways = [
 
 const done = { done: true, value: undefined };
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 describe.each(ways)('the rows of %s', (_name, way) => {
   it.each(['awaited', 'looped over'])(
     'pass onRow, the row count and decoding in order, %s',
@@ -150,6 +154,18 @@ describe.each(ways)('the rows of %s', (_name, way) => {
       });
     },
   );
+
+  it('are rows, not promises, when a library has replaced the global Promise', async () => {
+    vi.stubGlobal('Promise', class extends Promise<unknown> {});
+    const looped: unknown[] = [];
+    for await (const row of (await way(setup())).rows) looped.push(row);
+
+    const expected = [{ name: 'A' }, { name: 'B' }];
+    expect({ awaited: await (await way(setup())).rows, looped }).toEqual({
+      awaited: expected,
+      looped: expected,
+    });
+  });
 
   it('report the decoding error, not the one that closing raises', async () => {
     const test = setup({ names: ['bad'], closeError: new Error('close failed') });

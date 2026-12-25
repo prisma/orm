@@ -1,3 +1,4 @@
+import { isThenable } from '@internal/utils/promise';
 import { type RuntimeErrorEnvelope, runtimeError } from './runtime-error';
 
 /** The key of the method that makes a generator a {@link RowSource}. */
@@ -82,9 +83,9 @@ export class ReadQueue<Row> {
     } catch (error) {
       return Promise.reject(error);
     }
-    if (!(result instanceof Promise)) return Promise.resolve(result);
+    if (!isThenable(result)) return Promise.resolve(result);
     this.#busy = true;
-    return result.then(this.#pass, this.#fail);
+    return Promise.resolve(result).then(this.#pass, this.#fail);
   }
 
   readonly #pass = (result: RowResult<Row>): RowResult<Row> => {
@@ -113,8 +114,8 @@ export class ReadQueue<Row> {
         reject(error);
         continue;
       }
-      if (result instanceof Promise) {
-        result.then(this.#pass, this.#fail).then(resolve, reject);
+      if (isThenable(result)) {
+        Promise.resolve(result).then(this.#pass, this.#fail).then(resolve, reject);
         return;
       }
       resolve(result);

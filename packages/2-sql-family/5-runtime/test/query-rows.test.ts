@@ -1,5 +1,5 @@
 import { type AsyncIterableResult, StatementRows } from '@internal/framework-components/runtime';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { withTransaction } from '../src/sql-runtime';
 import { deferred, outcomeWithin } from './closed-runtime-stub';
 import { type Query, queryRowsSetup, type Row, ways } from './query-rows-fixtures';
@@ -31,6 +31,10 @@ const done = { done: true, value: undefined };
 const consumed = { code: 'RUNTIME.ITERATOR_CONSUMED' };
 const transactionClosed = { code: 'RUNTIME.TRANSACTION_CLOSED' };
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 describe.each(ways)('rows of %s', (_name, way) => {
   describe.each(readers)('%s', (_reader, read) => {
     it.each([
@@ -56,6 +60,19 @@ describe.each(ways)('rows of %s', (_name, way) => {
       });
       expect(setup.runtime.telemetry()?.outcome).toBe('success');
     });
+
+    it.each([
+      ['never waits', false],
+      ['waits', true],
+    ])(
+      'are rows when a library has replaced the global Promise and a codec %s',
+      async (_c, waits) => {
+        vi.stubGlobal('Promise', class extends Promise<unknown> {});
+        const setup = queryRowsSetup({ ids: [1, 2], waits });
+
+        expect(await way(setup, async (query) => read(query()))).toEqual([{ id: 1 }, { id: 2 }]);
+      },
+    );
 
     it('end with the rows seen so far when decoding row 2 fails', async () => {
       const setup = queryRowsSetup({ undecodable: 2 });
@@ -454,6 +471,26 @@ describe('rows of withTransaction once it has ended', () => {
     expect(await iterator.next()).toEqual(done);
 
     expect(setup.trace.slice(4)).toEqual(['closed', 'ended stopped 1 driver']);
+  });
+
+  it.each([
+    ['return()', (rows: ReturnType<typeof iteratorOf>) => rows.return()],
+    ['throw()', (rows: ReturnType<typeof iteratorOf>) => rows.throw(new Error('caller failed'))],
+  ])('are done after %s, also when a read was under way', async (_case, stop) => {
+    for (const underWay of [false, true]) {
+      const setup = queryRowsSetup();
+      const iterator = await withTransaction(setup.runtime, async (tx) => {
+        const begun = iteratorOf(tx.query(setup.plan));
+        await begun.next();
+        const reading = underWay ? begun.next() : undefined;
+        const stopping = Promise.allSettled([stop(begun)]);
+        await reading;
+        await stopping;
+        return begun;
+      });
+
+      expect(await iterator.next()).toEqual(done);
+    }
   });
 
   it.each([

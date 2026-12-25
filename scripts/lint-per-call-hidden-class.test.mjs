@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 /** The lines of `source` the plugin reports when it is the content of `path`. */
-function reportedLines(source, path = RUNTIME_FILE) {
+function reportedLines(source, path = RUNTIME_FILE, plugin = 'no-per-call-hidden-class') {
   const file = join(directory, path);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, source);
@@ -40,8 +40,7 @@ function reportedLines(source, path = RUNTIME_FILE) {
   assert.notEqual(stdout, '', stderr);
   return JSON.parse(stdout)
     .diagnostics.filter(
-      ({ category, message }) =>
-        category === 'plugin' && message.startsWith('no-per-call-hidden-class: '),
+      ({ category, message }) => category === 'plugin' && message.startsWith(`${plugin}: `),
     )
     .map(({ location }) => location.start.line);
 }
@@ -164,5 +163,16 @@ export const two = async function* () {
       assert.deepEqual(reportedLines(GETTER, path), [2], path);
       rmSync(join(directory, path));
     }
+  });
+});
+
+describe('no-instanceof-promise', () => {
+  it('reports the check in the source of a package, and not in its tests', () => {
+    const source =
+      'export const waits = (x: unknown) => x instanceof Promise;\nexport const dated = (x: unknown) => x instanceof Date;\n';
+    const lines = (path) => reportedLines(source, path, 'no-instanceof-promise');
+    assert.deepEqual(lines(RUNTIME_FILE), [1]);
+    rmSync(join(directory, RUNTIME_FILE));
+    assert.deepEqual(lines('packages/2-sql-family/5-runtime/test/file.ts'), []);
   });
 });

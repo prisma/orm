@@ -66,6 +66,7 @@ export class RowsOnFirstRead<Row> implements RowSource<Row> {
 export class TransactionRows<Row> extends RowsOnFirstRead<Row> {
   readonly #isClosed: () => boolean;
   #reading = false;
+  #stopped = false;
 
   constructor(isClosed: () => boolean, open: () => AsyncIterableResult<Row>) {
     super(() => {
@@ -79,11 +80,20 @@ export class TransactionRows<Row> extends RowsOnFirstRead<Row> {
   }
 
   override next(): Promise<IteratorResult<Row, void>> {
-    if (this.#reading && this.#isClosed()) {
-      this.#reading = false;
+    if (this.#reading && !this.#stopped && this.#isClosed()) {
       return this.throw(transactionClosedError());
     }
     return super.next().then(this.#read, this.#failed);
+  }
+
+  override return(): Promise<IteratorResult<Row, void>> {
+    this.#stopped = true;
+    return super.return();
+  }
+
+  override throw(error: unknown): Promise<IteratorResult<Row, void>> {
+    this.#stopped = true;
+    return super.throw(error);
   }
 
   readonly #read = (result: IteratorResult<Row, void>): IteratorResult<Row, void> => {

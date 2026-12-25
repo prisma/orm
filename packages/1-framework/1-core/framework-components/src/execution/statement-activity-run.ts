@@ -9,7 +9,6 @@ import {
 } from './activity-lifecycle';
 import type { ExecutionPlan, QueryPlan } from './query-plan';
 import { checkAborted, raceAgainstAbort } from './race-against-abort';
-import { sameRow } from './row-source';
 import type {
   ActivityContext,
   ActivityContextFields,
@@ -122,32 +121,42 @@ export class StatementActivityRunImpl<
     }
   }
 
-  /** Runs `intercept.onQuery`, then `runDriver()` when no handler supplied rows, and reads each row with `read` after `onRow` saw it and it was counted. */
+  /** See `StatementRowsRun.openRows`. */
   async openRows<Raw, Row>(
     exec: TExec,
-    runDriver: () => AsyncIterable<Raw>,
-    read: (raw: Raw) => Row | Promise<Row>,
+    runDriver: () =>
+      | AsyncIterable<Raw>
+      | Iterable<Raw>
+      | Promise<AsyncIterable<Raw> | Iterable<Raw>>,
+    read: (row: Raw | Record<string, unknown>) => Row | Promise<Row>,
+    toRecord: (raw: Raw) => Record<string, unknown> = opaqueRecord,
   ): Promise<StatementSteps<Row>> {
     this.#runStartedAt = Date.now();
-    const intercepted = await this.#interceptQuery<Raw>(exec);
-    const observers =
-      intercepted === undefined ? this.#middleware.filter((mw) => mw.onRow !== undefined) : [];
-    const observe = async (raw: Raw): Promise<void> => {
-      const row = blindCast<Record<string, unknown>, 'driver rows are opaque records'>(raw);
-      for (const mw of observers) await mw.onRow?.(row, exec, this.ctx);
-    };
-    const count = (raw: Raw): Row | Promise<Row> => {
+    const count = (row: Raw | Record<string, unknown>): Row | Promise<Row> => {
       this.#rowCount++;
-      return read(raw);
+      return read(row);
     };
-    return new SourceSteps(
-      intercepted ?? runDriver(),
-      observers.length === 0 ? count : (raw) => observe(raw).then(() => count(raw)),
-    );
+    const supplied = await this.#interceptQuery<Record<string, unknown>>(exec);
+    if (supplied !== undefined) return new SourceSteps(supplied, count);
+
+    const answer = runDriver();
+    // Not awaited when it is iterable already: a query's own result is both, and awaiting it would read every row.
+    const rows = isIterable(answer) ? answer : await answer;
+    const observers = this.#middleware.filter((mw) => mw.onRow !== undefined);
+    if (observers.length === 0) return new SourceSteps(rows, count);
+    return new SourceSteps(rows, async (raw) => {
+      const record = toRecord(raw);
+      for (const mw of observers) await mw.onRow?.(record, exec, this.ctx);
+      return count(record);
+    });
   }
 
   async *runQuery<Row>(exec: TExec, runDriver: () => AsyncIterable<Row>): AsyncGenerator<Row> {
-    const steps = await this.openRows(exec, runDriver, sameRow);
+    const steps = await this.openRows(exec, runDriver, (row) =>
+      blindCast<Row, 'the caller types rows through the plan; supplied rows are the same records'>(
+        row,
+      ),
+    );
     try {
       for (let row = await steps.next(); row.done !== true; row = await steps.next()) {
         yield row.value;
@@ -211,4 +220,16 @@ export class StatementActivityRunImpl<
       ? { ...base, returns: 'stats', stats: this.#stats }
       : { ...base, returns: 'stats' };
   }
+}
+
+function opaqueRecord(raw: unknown): Record<string, unknown> {
+  return blindCast<Record<string, unknown>, 'without toRecord, driver rows are opaque records'>(
+    raw,
+  );
+}
+
+function isIterable<Raw>(
+  rows: AsyncIterable<Raw> | Iterable<Raw> | Promise<AsyncIterable<Raw> | Iterable<Raw>>,
+): rows is AsyncIterable<Raw> | Iterable<Raw> {
+  return Symbol.asyncIterator in rows || Symbol.iterator in rows;
 }

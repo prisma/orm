@@ -1,3 +1,5 @@
+import { InvariantError } from '@internal/utils/invariant-error';
+import { isThenable } from '@internal/utils/promise';
 import type { ExecutionPlan } from './query-plan';
 import {
   iteratorConsumedError,
@@ -20,11 +22,19 @@ export interface StatementRowsRun<
   TMutator extends ParamRefMutator,
   TContext extends ActivityContext,
 > extends StatementActivityRun<TExec, TMutator, TContext> {
-  /** Runs `intercept.onQuery`, then `runDriver()` when no handler supplied rows. Each step passes a driver row to `onRow`, counts the row and reads it with `read`. A row that middleware supplied is not passed to `onRow`. */
+  /**
+   * Runs `intercept.onQuery`, then `runDriver()` when no handler supplied rows. The driver may answer with rows it fetches as they are read, or with every row at once.
+   *
+   * Each step passes a driver row to `onRow`, counts the row and reads it with `read`. A row that middleware supplied is not passed to `onRow`. Driver rows that are not records need `toRecord`: when a middleware has `onRow`, it makes the record that `onRow` gets, and `read` then gets that record too, so it sees what `onRow` changed. Without such a middleware, `toRecord` is not called.
+   */
   openRows<Raw, Row>(
     exec: TExec,
-    runDriver: () => AsyncIterable<Raw>,
-    read: (raw: Raw) => Row | Promise<Row>,
+    runDriver: () =>
+      | AsyncIterable<Raw>
+      | Iterable<Raw>
+      | Promise<AsyncIterable<Raw> | Iterable<Raw>>,
+    read: (row: Raw | Record<string, unknown>) => Row | Promise<Row>,
+    toRecord?: (raw: Raw) => Record<string, unknown>,
   ): Promise<StatementSteps<Row>>;
 }
 
@@ -57,7 +67,7 @@ export class StatementRows<
   Row,
 > implements RowSource<Row>
 {
-  readonly #body: StatementRowsBody<TExec, TMutator, TContext, Row>;
+  #body: StatementRowsBody<TExec, TMutator, TContext, Row> | undefined;
   readonly #queue = new ReadQueue<Row>();
   #state: 'idle' | 'running' | 'finished' = 'idle';
   #readWhole = false;
@@ -79,7 +89,7 @@ export class StatementRows<
     try {
       while (true) {
         const step = steps.next();
-        const result = step instanceof Promise ? await step : step;
+        const result = isThenable(step) ? await step : step;
         if (result.done === true) break;
         failedAs = 'stopped';
         read.push(map(result.value));
@@ -131,7 +141,7 @@ export class StatementRows<
     } catch (error) {
       return this.#endAfter(error, 'failed');
     }
-    return step instanceof Promise ? step.then(this.#pass, this.#fail) : this.#pass(step);
+    return isThenable(step) ? Promise.resolve(step).then(this.#pass, this.#fail) : this.#pass(step);
   };
 
   readonly #pass = (result: RowResult<Row>): RowResult<Row> | Promise<RowResult<Row>> =>
@@ -140,20 +150,23 @@ export class StatementRows<
   readonly #fail = (error: unknown): Promise<never> => this.#endAfter(error, 'failed');
 
   async #open(): Promise<StatementSteps<Row>> {
+    const body = this.#body;
+    if (body === undefined) throw new InvariantError('The rows of a statement are opened once');
     this.#state = 'running';
     let run: StatementActivityRunImpl<TExec, TMutator, TContext>;
     try {
-      run = new StatementActivityRunImpl(this.#body.begin(), 'rows');
+      run = new StatementActivityRunImpl(body.begin(), 'rows');
       run.attach();
     } catch (error) {
       this.#state = 'finished';
-      this.#body.closed?.();
+      this.#body = undefined;
+      body.closed?.();
       throw error;
     }
     this.#run = run;
     try {
       await run.start();
-      this.#steps = await this.#body.open(run);
+      this.#steps = await body.open(run);
       return this.#steps;
     } catch (error) {
       return this.#endAfter(error, 'failed');
@@ -161,8 +174,9 @@ export class StatementRows<
   }
 
   async #stop(thrown?: { readonly error: unknown }): Promise<void> {
-    if (this.#state === 'running') await this.#end('stopped', thrown);
-    else this.#state = 'finished';
+    if (this.#state === 'running') return this.#end('stopped', thrown);
+    this.#state = 'finished';
+    this.#body = undefined;
   }
 
   /** Ends the activity because of `error` and rejects with it, also when closing the rows fails. */
@@ -175,21 +189,28 @@ export class StatementRows<
     outcome: StatementEnded['outcome'],
     thrown?: { readonly error: unknown },
   ): Promise<void> {
+    const steps = this.#steps;
+    const run = this.#run;
+    const body = this.#body;
+    // A caller may keep the result, which must not keep the statement in memory.
+    this.#steps = undefined;
+    this.#run = undefined;
+    this.#body = undefined;
     this.#state = 'finished';
     let closing: { readonly error: unknown } | undefined;
     if (outcome !== 'succeeded') {
       try {
-        await this.#steps?.close(thrown);
+        await steps?.close(thrown);
       } catch (error) {
         closing = { error };
       }
     }
     const final = closing === undefined ? outcome : 'failed';
     try {
-      this.#body.ended?.(final);
-      await this.#run?.end(final);
+      body?.ended?.(final);
+      await run?.end(final);
     } finally {
-      this.#body.closed?.();
+      body?.closed?.();
     }
     if (closing !== undefined) throw closing.error;
   }

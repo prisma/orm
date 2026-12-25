@@ -8,6 +8,7 @@ import type { ExecutionContext } from '@internal/sql-relational-core/execution-c
 import type { RawCodecInferer } from '@internal/sql-relational-core/expression';
 import { booleanCodecIdOf } from '@internal/sql-relational-core/functions';
 import { blindCast } from '@internal/utils/casts';
+import { isThenable } from '@internal/utils/promise';
 import type { Db, TableProxyContract } from '../types/db';
 import type { BuilderContext } from './builder-base';
 import { resolveTableInNamespace } from './resolve-table';
@@ -22,7 +23,7 @@ function descriptorMaterializesWithoutTypeParams(descriptor: CodecDescriptor<unk
   const schema = descriptor.paramsSchema;
   if (schema === undefined) return true;
   const result = schema['~standard'].validate({});
-  return !(result instanceof Promise) && result.issues === undefined;
+  return !isThenable(result) && result.issues === undefined;
 }
 
 export function sql<C extends Contract<SqlStorage> & TableProxyContract>(

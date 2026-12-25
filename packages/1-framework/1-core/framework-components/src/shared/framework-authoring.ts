@@ -7,6 +7,7 @@ import { invariant } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
+import { isThenable } from '@internal/utils/promise';
 import { notOk, ok, type Result } from '@internal/utils/result';
 import type { FutureCase } from '@internal/utils/types';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
@@ -1440,7 +1441,7 @@ function authoringTypeParamsIssue(
 ): AuthoringTypeParamsIssue | undefined {
   if (template.typeParams === undefined || paramsSchema === undefined) return undefined;
   const result = paramsSchema['~standard'].validate(typeParams ?? {});
-  if (result instanceof Promise) {
+  if (isThenable(result)) {
     throw new InvariantError(
       `The parameter schema of codec "${template.codecId}" is asynchronous; authoring requires a synchronous schema.`,
     );

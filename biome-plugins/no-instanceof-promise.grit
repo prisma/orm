@@ -1,0 +1,13 @@
+// Report `x instanceof Promise`. Zone.js, which Angular loads, and bluebird
+// replace the global `Promise`, and an async function still returns the
+// engine's own, so the check is false for it and the promise is taken for the
+// value. A query then returned `{}` for each row, without an error.
+//
+// `$filename` is biome's built-in current-file path, matched in full.
+language js
+
+JsInstanceofExpression(right=$right) as $check where {
+  $right <: r"Promise",
+  $filename <: r".*/packages/[1-3]-.*/src/.*",
+  register_diagnostic(span=$check, message="no-instanceof-promise: false for the promise of an async function when zone.js or bluebird has replaced the global Promise. Use isThenable from @internal/utils/promise", severity="error")
+}
