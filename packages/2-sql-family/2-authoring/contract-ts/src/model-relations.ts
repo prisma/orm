@@ -10,6 +10,7 @@ import { indexColumnName } from '@internal/sql-schema-ir/naming';
 import { invariant } from '@internal/utils/assertions';
 import type { RelationNode, ViewModelNode } from './contract-definition';
 import { contractError } from './contract-errors';
+import { junctionKeyOf } from './junction-key';
 import {
   assertKnownTargetModel,
   assertTargetTableMatches,
@@ -221,15 +222,13 @@ function targetColumnsForJunction(
 ): readonly string[] {
   if (isViewModelNode(targetModel))
     assertOneColumnIdentifiesARow(targetModel, modelName, fieldName);
-  const primaryKeyColumns = isViewModelNode(targetModel) ? undefined : targetModel.id?.columns;
-  if (primaryKeyColumns && primaryKeyColumns.length > 0) {
-    return primaryKeyColumns;
-  }
-  const uniques = isViewModelNode(targetModel) ? targetModel.uniqueKeys : targetModel.uniques;
-  const firstUnique = uniques?.find((u) => u.columns.length > 0);
-  if (firstUnique) {
-    return firstUnique.columns;
-  }
+  const isView = isViewModelNode(targetModel);
+  const uniques = (isView ? targetModel.uniqueKeys : targetModel.uniques) ?? [];
+  const key = junctionKeyOf(
+    isView ? undefined : targetModel.id?.columns,
+    uniques.map(({ columns }) => columns),
+  );
+  if (key !== undefined) return key;
   throw contractError(
     'CONTRACT.IDENTITY_INVALID',
     `M:N target model "${targetModel.modelName}" (relation field "${fieldName}") has no primary id or unique key to derive junction targetColumns.`,

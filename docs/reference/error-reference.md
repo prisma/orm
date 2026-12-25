@@ -1284,7 +1284,7 @@ A `view` block, as Prisma 7 writes one, gets the form to write instead in a SQL 
 
 ### PSL_NOT_ALLOWED_ON_VIEW
 
-A model with `@@view` states something that Prisma would create, enforce or write, which it does for no [database view](./database-views.md). Reported at the attribute, or at the argument when only that is refused, in SQL schemas. Each message ends with what to do. The cases:
+A model with `@@view` states something that Prisma would create, enforce or write, which it does for no [database view](./database-views.md). Reported at the attribute, at the argument when only that is refused, at the field for its type, and at the parameter of a block, in SQL schemas. Each message ends with what to do. The cases:
 
 - `Model "<Model>" is read from the view "<view>", so it can't have <attribute>.`, for `@@id` (write `@@unique`), `@@index` (a materialized view gets its index from the SQL in a migration), `@@check`, `@@discriminator`, `@@base` and every attribute of a target or an extension, such as `@@rls` and `@@fullTextIndex`.
 - `… so it can't have the control policy "<policy>".`, for `managed` and `tolerated`. A view is `external` or `observed`.
@@ -1302,11 +1302,11 @@ A model with `@@view` has the name of a table or another view of its namespace: 
 
 ### PSL_VIEW_UNSUPPORTED_TARGET
 
-A schema for SQLite, MySQL or MariaDB has a model with `@@view`, which these databases don't support yet: `The SQLite target does not support views yet: the contract declares view "<view>".` Reported at `@@view`. See [Database views](./database-views.md).
+A schema for SQLite, MySQL or MariaDB has a model with `@@view`, which these databases don't support yet: `The SQLite target does not support views yet: the contract declares view "<view>".` (or `The MySQL and MariaDB targets do not support views yet: …`) Reported at `@@view`. See [Database views](./database-views.md).
 
 ### PSL_AMBIGUOUS_BACKRELATION
 
-A relation field without `fields:` and `references:` matches more than one relation, or two such fields match the same one. Reported at the field, in SQL schemas. Give the relations names, with `@relation("<name>")` on both sides. For a many-to-many relation, that is the list field and the relation from the junction model to the model that has the list. The case that concerns a [database view](./database-views.md): `Relation fields "<Model>.<a>" and "<Model>.<b>" are both the other side of "<Other>.<field>", so they would hold the same rows. If "<b>" is a many-to-many relation, give it and the relation from its junction model to "<Model>" the same name, with @relation("..."). Otherwise remove one of the two.` Between two tables such a pair of fields is accepted, and both hold the same rows.
+A relation field without `fields:` and `references:` matches more than one relation, or, in a SQL schema, two such fields match the same one. Reported at the field, in SQL and Mongo schemas. Give the relations names, with `@relation("<name>")` on both sides. For a many-to-many relation, that is the list field and the relation from the junction model to the model that has the list. The case that concerns a [database view](./database-views.md): `Relation fields "<Model>.<a>" and "<Model>.<b>" are both the other side of "<Other>.<field>", so they would hold the same rows. If "<b>" is a many-to-many relation, give it and the relation from its junction model to "<Model>" the same name, with @relation("..."). Otherwise remove one of the two.` Between two tables such a pair of fields is accepted, and both hold the same rows.
 
 ### PSL_JUNCTION_IS_VIEW
 

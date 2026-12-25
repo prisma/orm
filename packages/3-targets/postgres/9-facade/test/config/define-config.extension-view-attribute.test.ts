@@ -62,6 +62,7 @@ afterAll(() => rm(directory, { recursive: true, force: true }));
 async function load(
   attribute: string,
   composed: (config: PrismaConfig<'sql', 'postgres'>) => PrismaConfig<'sql', 'postgres'>,
+  extensions: readonly SqlControlExtensionDescriptor<'postgres'>[] = [acme],
 ) {
   const path = join(directory, 'contract.prisma');
   await writeFile(
@@ -71,7 +72,7 @@ async function load(
   const config = composed(
     defineConfig({
       contract: { path, requiredCapabilities: [...postgres18, ...postgresDriver] },
-      extensions: [acme],
+      extensions,
     }),
   );
   return config.contract?.source.load(
@@ -104,5 +105,16 @@ describe.each<
         ],
       },
     });
+  });
+
+  it('is refused beside that of another extension, as before', async () => {
+    const other = {
+      ...acme,
+      id: 'other',
+      authoring: { modelAttributes: { otherView: acme.authoring?.modelAttributes?.['acmeView'] } },
+    } as SqlControlExtensionDescriptor<'postgres'>;
+    await expect(load('@@view([title])', composed, [acme, other])).rejects.toThrow(
+      'Duplicate modelAttribute "view" registered at both',
+    );
   });
 });

@@ -219,6 +219,9 @@ export function viewAttributeRefusals(
   return diagnostics;
 }
 
+const writtenTypeName = ({ typeNamespaceId, typeName }: FieldSymbol): string =>
+  typeNamespaceId === undefined ? typeName : `${typeNamespaceId}.${typeName}`;
+
 /** Refuses what only the resolved fields and keys show: a value that a field's type brings, two fields on one column, and one key written twice. */
 export function resolvedViewRefusals(input: {
   readonly model: ModelSymbol;
@@ -242,7 +245,7 @@ export function resolvedViewRefusals(input: {
     if (brings !== undefined) {
       diagnostics.push({
         code: PSL_NOT_ALLOWED_ON_VIEW,
-        message: `${fieldSubject(model, field, viewName)} it can't have the type "${field.typeName}", which ${brings}. A view is never written. Give the field a type without one.`,
+        message: `${fieldSubject(model, field, viewName)} it can't have the type "${writtenTypeName(field)}", which ${brings}. A view is never written. Give the field a type without one.`,
         ...atField,
       });
     }
