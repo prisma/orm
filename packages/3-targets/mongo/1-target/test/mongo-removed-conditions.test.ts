@@ -1,4 +1,5 @@
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
+import { BSONRegExp, DBRef, ObjectId } from 'bson';
 import { describe, expect, it } from 'vitest';
 import {
   collMod,
@@ -7,6 +8,10 @@ import {
   renameCollection,
   setValidation,
 } from '../src/core/migrations/migration-factories';
+import {
+  deserializeMongoOps,
+  serializeMongoOps,
+} from '../src/core/migrations/mongo-ops-serializer';
 import {
   conditionsRemovedByRun,
   conditionsRemovedNow,
@@ -39,19 +44,68 @@ const setsRule = collMod('users', { validator: { $jsonSchema, ...rule } });
 
 describe('removeConditions', () => {
   it.each([
-    ['a string', '$expr', 'is not a list of condition names'],
-    ['true', true, 'is not a list of condition names'],
-    ['a list with another value', ['$expr', 1], 'is not a list of condition names'],
-    ['$jsonSchema', ['$jsonSchema'], 'names $jsonSchema'],
+    ['a string', '$expr', 'such as { $expr: { $ne:'],
+    ['true', true, 'such as { $expr: { $ne:'],
+    ['a list of names', ['$expr'], 'such as { $expr: { $ne:'],
+    ['a BSON value', new ObjectId(), 'such as { $expr: { $ne:'],
+    ['a condition without a value', { $expr: undefined }, 'removeConditions.$expr'],
+    ['$jsonSchema', { $jsonSchema }, 'names $jsonSchema'],
   ])('refuses %s', (_name, removeConditions, problem) => {
-    const options = { removeConditions: removeConditions as string[] };
+    const options = { removeConditions: removeConditions as Record<string, unknown> };
     expect(() => collMod('users', { validator: { $jsonSchema } }, options)).toThrow(problem);
     expect(() => setValidation('users', $jsonSchema, options)).toThrow(problem);
   });
 
   it('takes a name that no validator has to have', () => {
-    const operation = collMod('users', { validator: {} }, { removeConditions: ['nosuch'] });
-    expect(operation.meta).toEqual({ removeConditions: ['nosuch'] });
+    const operation = collMod('users', { validator: {} }, { removeConditions: { nosuch: 1 } });
+    expect(operation.meta).toEqual({ removeConditions: { nosuch: 1 } });
+    expect(operation.valueFormat).toBeUndefined();
+  });
+
+  it.each([
+    ['a list of names', ['$expr']],
+    ['$jsonSchema', { $jsonSchema }],
+  ])('is refused in ops.json when it is %s', (_name, removeConditions) => {
+    const [stored] = JSON.parse(serializeMongoOps([change]));
+    expect(() => deserializeMongoOps([{ ...stored, meta: { removeConditions } }])).toThrow(
+      'such as { $expr: { $ne:',
+    );
+  });
+
+  it.each([
+    [
+      'collMod',
+      (removeConditions: Record<string, unknown>) =>
+        collMod('users', { validator: { $jsonSchema } }, { removeConditions }),
+    ],
+    [
+      'setValidation',
+      (removeConditions: Record<string, unknown>) =>
+        setValidation('users', $jsonSchema, { removeConditions }),
+    ],
+  ])('brings BSON values of %s through ops.json', async (_factory, operation) => {
+    const values = {
+      owner: new ObjectId('64b000000000000000000001'),
+      at: { $gt: new Date('2020-01-01T00:00:00Z') },
+      name: new BSONRegExp('a  b', 'ix'),
+    };
+    const text = serializeMongoOps([operation(values)]);
+    expect(JSON.parse(text)).toMatchObject([
+      {
+        valueFormat: 'extendedJson',
+        meta: { removeConditions: { owner: { $oid: '64b000000000000000000001' } } },
+      },
+    ]);
+    const stored = deserializeMongoOps(JSON.parse(text));
+    expect(await found(stored, [collection('users', { $jsonSchema, ...values })])).toEqual([]);
+    const others = {
+      owner: new ObjectId('64b000000000000000000002'),
+      at: { $gt: new Date('2021-01-01T00:00:00Z') },
+      name: new BSONRegExp('a  b', 'i'),
+    };
+    expect(await found(stored, [collection('users', { $jsonSchema, ...others })])).toEqual([
+      ['users', 'owner', 'at', 'name'],
+    ]);
   });
 });
 
@@ -109,15 +163,18 @@ describe('conditionsRemovedByRun', () => {
   it('stops at a condition that removeConditions does not name', async () => {
     expect(
       await found(
-        [collMod('users', { validator: { $jsonSchema } }, { removeConditions: ['$expr'] })],
+        [collMod('users', { validator: { $jsonSchema } }, { removeConditions: rule })],
         [collection('users', { $jsonSchema, ...rule, a: 1 })],
       ),
     ).toEqual([['users', 'a']]);
   });
 
   describe('with two pending changes of one validator', () => {
-    const named = (id: string, validator: Record<string, unknown>, removeConditions?: string[]) =>
-      collMod('users', { validator }, { id, ...(removeConditions ? { removeConditions } : {}) });
+    const named = (
+      id: string,
+      validator: Record<string, unknown>,
+      removeConditions?: Record<string, unknown>,
+    ) => collMod('users', { validator }, { id, ...(removeConditions ? { removeConditions } : {}) });
     const both = { $jsonSchema, ...rule, $nor: [{ a: 2 }] };
     const other = { bsonType: 'object', title: 'next' };
 
@@ -150,15 +207,21 @@ describe('conditionsRemovedByRun', () => {
       ],
       [
         'names none when the second accepts the removal',
-        [m1Keeps, named('m2', { $jsonSchema: other }, ['$expr'])],
+        [m1Keeps, named('m2', { $jsonSchema: other }, rule)],
         held,
         [],
       ],
       [
         'names none when the first accepts the removal',
-        [named('m1', { $jsonSchema }, ['$expr']), m2],
+        [named('m1', { $jsonSchema }, rule), m2],
         held,
         [],
+      ],
+      [
+        'names both when the first accepts another value',
+        [named('m1', { $jsonSchema }, { $expr: { $ne: ['$a', 2] } }), m2],
+        held,
+        ['m1', 'm2'],
       ],
       ['names none when the database does not hold the rule', [m1Keeps, m2], { $jsonSchema }, []],
     ])('%s', async (_name, operations, live, expected) => {
@@ -179,7 +242,7 @@ describe('conditionsRemovedByRun', () => {
     });
 
     it('follows each condition by itself', async () => {
-      const keepsNor = named('m1', { $jsonSchema, $nor: both.$nor }, ['$expr']);
+      const keepsNor = named('m1', { $jsonSchema, $nor: both.$nor }, rule);
       expect(await stopsAt([keepsNor, m2], both)).toEqual([['m2', '$nor']]);
     });
 
@@ -219,12 +282,12 @@ describe('conditionsRemovedByRun', () => {
     expect(lines.filter((line) => line.startsWith('db.runCommand('))).toHaveLength(2);
     expect(lines.filter((line) => line.startsWith('- Operation'))).toEqual([
       '- Operation collection.users.collMod of migration m1 would remove the condition $expr.',
-      '- Operation collection.users.collMod of migration m2 would remove the condition $expr. It sets $expr to another value. To keep both, write in place of its $expr: "$and": [{"$expr": <its own>}, {"$expr":{"$ne":["$a",1]}}], and name $expr in its removeConditions. After that, nothing stops at a later operation listed here that you leave unchanged, so change each of them.',
+      '- Operation collection.users.collMod of migration m2 would remove the condition $expr. It sets $expr to another value. To keep both, write in place of its $expr: $and: [{ $expr: <its own> }, { $expr: { $ne: ["$a", 1] } }], and in its last argument: removeConditions: { $expr: { $ne: ["$a", 1] } }. After that, nothing stops at a later operation listed here that you leave unchanged, so change each of them.',
     ]);
     expect(lines[0]).toContain('in place of the $expr an operation below sets');
     expect(why).toContain('That does not help this run');
     expect(lines).toContain(
-      'To keep it, write into the validator of each of these operations, beside its own $jsonSchema, except a condition that it sets to another value: "$expr":{"$ne":["$a",1]}',
+      'To keep it, write into the validator of each of these operations, beside its own $jsonSchema, except a condition that it sets to another value: $expr: { $ne: ["$a", 1] }',
     );
   });
 
@@ -289,7 +352,7 @@ describe('conditionsRemovedByRun', () => {
           operation: collMod(
             'users',
             { validator: { $jsonSchema } },
-            { removeConditions: ['owner'] },
+            { removeConditions: { owner } },
           ),
           migration: 'm',
           space: 'app',
@@ -303,6 +366,61 @@ describe('conditionsRemovedByRun', () => {
     const lines = why?.split('\n') ?? [];
     const note = lines.findIndex((line) => line.includes('correct the line before you use it'));
     expect(lines[note - 1]).toContain('"$jsonSchema"');
+  });
+
+  it('says that removeConditions names another value, and prints the option with the value the database holds', async () => {
+    const operation = collMod(
+      'users',
+      { validator: { $jsonSchema } },
+      { removeConditions: { $expr: { $ne: ['$a', 2] }, b: 1 } },
+    );
+    const live = { $jsonSchema, $expr: { $ne: ['$a', new ObjectId('64b000000000000000000001')] } };
+    const [first] = await conditionsRemovedByRun(
+      [{ operation, migration: 'm', space: 'app' }],
+      [collection('users', live)],
+      async () => false,
+    );
+    if (first === undefined) throw new Error('Expected conditions');
+    const { why } = removedConditionsFailure([first], { rerun: 'Again.', started: false });
+    expect(why).toContain(
+      'would remove the condition $expr. Its removeConditions names $expr with another value than this database holds: { $expr: { $ne: ["$a", 2] } }.',
+    );
+    expect(why).toContain(
+      'write in the last argument of that operation: removeConditions: { $expr: { $ne: ["$a", new ObjectId("64b000000000000000000001")] }, b: 1 }',
+    );
+  });
+
+  it('quotes a condition on a field inside another one where it gives both', async () => {
+    const operation = collMod('users', { validator: { 'address.zip': { $type: 'string' } } });
+    const [first] = await conditionsRemovedByRun(
+      [{ operation, migration: 'm', space: 'app' }],
+      [collection('users', { 'address.zip': { $ne: '' } })],
+      async () => false,
+    );
+    if (first === undefined) throw new Error('Expected conditions');
+    const { why } = removedConditionsFailure([first], { rerun: 'Again.', started: false });
+    expect(why).toContain(
+      '$and: [{ "address.zip": <its own> }, { "address.zip": { $ne: "" } }], and in its last argument: removeConditions: { "address.zip": { $ne: "" } }',
+    );
+  });
+
+  it('accepts a reference with $db as the message prints it', async () => {
+    const id = new ObjectId('64b000000000000000000001');
+    const live = [collection('users', { $jsonSchema, owner: new DBRef('files', id, 'fs') })];
+    const [first] = await conditionsRemovedByRun(
+      [{ operation: change, migration: 'm', space: 'app' }],
+      live,
+      async () => false,
+    );
+    if (first === undefined) throw new Error('Expected conditions');
+    const { why } = removedConditionsFailure([first], { rerun: 'Again.', started: false });
+    expect(why).toContain(
+      'removeConditions: { owner: { $ref: "files", $id: new ObjectId("64b000000000000000000001"), $db: "fs" } }\nLeave $ref and $db',
+    );
+    const removeConditions = { owner: { $ref: 'files', $id: id, $db: 'fs' } };
+    const accepts = collMod('users', { validator: { $jsonSchema } }, { removeConditions });
+    const stored = deserializeMongoOps(JSON.parse(serializeMongoOps([accepts])));
+    expect(await found(stored, live)).toEqual([]);
   });
 
   it('leaves out what to write when every operation sets a condition of the name itself', async () => {
@@ -334,7 +452,7 @@ describe('conditionsRemovedByRun', () => {
     [
       'a condition removeConditions names',
       0,
-      [collMod('users', { validator: { $jsonSchema } }, { removeConditions: ['$expr'] })],
+      [collMod('users', { validator: { $jsonSchema } }, { removeConditions: rule })],
     ],
     [
       'an option change that sets no validator',

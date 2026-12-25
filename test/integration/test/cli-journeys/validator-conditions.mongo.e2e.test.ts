@@ -180,11 +180,17 @@ describe('Journeys (MongoDB): conditions in a validator that the contract does n
     expect(run.exitCode, outputOf(run)).toBe(0);
   }
 
-  const acceptRemoval = (source: string) =>
-    source.replace(
-      /checkDocuments: true/g,
-      'checkDocuments: true, removeConditions: ["$nor", "$expr"]',
-    );
+  /** Writes the option the error of `db migrate` prints into every validator change. */
+  const acceptRemoval = (stopped: CommandResult) => (source: string) => {
+    const option = / (removeConditions: \{.*\})$/m.exec(outputOf(stopped))?.[1];
+    if (option === undefined) throw new Error(`No option in:\n${outputOf(stopped)}`);
+    return source
+      .replaceAll('checkDocuments: true', () => `checkDocuments: true, ${option}`)
+      .replace(
+        /from '\S+\/migration';\n/,
+        (line) => `${line}import { BSONRegExp, ObjectId } from 'mongodb';\n`,
+      );
+  };
 
   /** A project at its first migration, with a second one planned that changes both validators. */
   async function migratedProject(dbName: string) {
@@ -309,18 +315,38 @@ describe('Journeys (MongoDB): conditions in a validator that the contract does n
     expect(await validator('users')).toEqual({ ...deployed, ...CONDITIONS });
   });
 
-  it('removes the conditions when the migration accepts it', async () => {
+  it('removes the conditions with the option the error prints, and stops where a database holds another value', async () => {
     const { ctx, db, validator, dir } = await migratedProject('validator_migrate_accept');
     await db.command({
       collMod: 'users',
       validator: { ...(await validator('users')), ...CONDITIONS },
     });
-    await rewrite(ctx, dir, acceptRemoval);
+    const production = new URL(replSet.getUri());
+    production.pathname = '/validator_migrate_accept_production';
+    const atProduction = ['--db', production.toString()];
+    const productionDb = client.db('validator_migrate_accept_production');
+    const { from } = JSON.parse(readFileSync(join(dir, 'migration.json'), 'utf-8'));
+    const first = await runMigrate(ctx, [...atProduction, '--to', from]);
+    expect(first.exitCode, outputOf(first)).toBe(0);
+    const inProduction = {
+      ...(await validator('users')),
+      $expr: { $ne: ['$name', new BSON.ObjectId('64b000000000000000000008')] },
+    };
+    await productionDb.command({ collMod: 'users', validator: inProduction });
 
+    await rewrite(ctx, dir, acceptRemoval(await runMigrate(ctx)));
     const migrated = await runMigrate(ctx);
+    const stopped = await runMigrate(ctx, atProduction);
 
     expect(migrated.exitCode, outputOf(migrated)).toBe(0);
     expect(Object.keys(await validator('users'))).toEqual(['$jsonSchema']);
+    expect(stopped.exitCode).not.toBe(0);
+    expect(outputOf(stopped)).toContain('with another value than this database holds');
+    expect(commandsIn(outputOf(stopped))[0]).toContain('ObjectId("64b000000000000000000008")');
+    const [info] = await productionDb
+      .listCollections({ name: 'users' }, { bsonRegExp: true })
+      .toArray();
+    expect(Reflect.get(info ?? {}, 'options').validator).toEqual(inProduction);
   });
 
   it('keeps a condition that the pending migration sets too', async () => {
@@ -329,7 +355,7 @@ describe('Journeys (MongoDB): conditions in a validator that the contract does n
     await db.command({ collMod: 'users', validator: { ...(await validator('users')), $expr } });
     const stopped = await runMigrate(ctx);
     const line = /beside its own \$jsonSchema: (.*)$/m.exec(outputOf(stopped))?.[1];
-    expect(line).toBe('"$expr":{"$ne":["$name","root"]}');
+    expect(line).toBe('$expr: { $ne: ["$name", "root"] }');
 
     await rewrite(ctx, dir, (source) =>
       source.replace(

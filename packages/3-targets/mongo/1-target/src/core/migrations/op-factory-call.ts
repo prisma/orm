@@ -40,7 +40,7 @@ import {
   type MongoSchemaValidator,
   validatorDocumentOf,
 } from '@internal/mongo-schema-ir';
-import type { Document } from '@internal/mongo-value';
+import { type Document, documentEntries } from '@internal/mongo-value';
 import { typescriptScalarText } from '@internal/mongo-value/extended-json';
 import {
   type ImportRequirement,
@@ -83,8 +83,8 @@ export interface CollModMeta {
   readonly operationClass?: MigrationOperationClass;
   /** Whether the operation first checks that every document fits the new validator, and stops if one does not. */
   readonly checkDocuments?: boolean;
-  /** The conditions the operation may remove that somebody added to the validator beside its `$jsonSchema`, such as `['$expr']`. `db migrate` stops at any other condition that the operation does not set. */
-  readonly removeConditions?: readonly string[];
+  /** The conditions the operation may remove that somebody added to the validator beside its `$jsonSchema`, with the values the database holds, such as `{ $expr: { $ne: ['$name', 'root'] } }`. `db migrate` stops at any other condition that the operation does not set, also at one of the same name with another value. */
+  readonly removeConditions?: Readonly<Record<string, unknown>>;
 }
 
 export const MIGRATION_MODULE = '<migrations.module>';
@@ -554,21 +554,23 @@ export function callInSentence(call: RemoveStoredValueCall | ReplaceStoredValueC
   return `${call.factoryName}(${sourceOnOneLine(call.options)})`;
 }
 
-function sourceOnOneLine(value: unknown): string {
+/** A value as TypeScript that builds it, on one line. */
+export function sourceOnOneLine(value: unknown): string {
   const scalar = typescriptScalarText(value);
   if (scalar !== undefined) return scalar;
   if (Array.isArray(value)) {
     return `[${value.map(sourceOnOneLine).join(', ')}]`;
   }
   if (typeof value === 'object' && value !== null) {
-    const entries = Object.entries(value).filter(([, entry]) => entry !== undefined);
+    const entries = documentEntries(value).filter(([, entry]) => entry !== undefined);
     if (entries.length === 0) return '{}';
     return `{ ${entries.map(([key, entry]) => `${propertyName(key)}: ${sourceOnOneLine(entry)}`).join(', ')} }`;
   }
   return jsonToTsSource(value);
 }
 
-function propertyName(key: string): string {
+/** A key as an object literal in TypeScript has it. */
+export function propertyName(key: string): string {
   if (key === '__proto__') return `[${tsStringLiteral(key)}]`;
   return /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(key) ? key : tsStringLiteral(key);
 }

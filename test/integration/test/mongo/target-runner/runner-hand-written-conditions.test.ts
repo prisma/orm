@@ -6,7 +6,7 @@ import {
   type MongoMigrationPlanOperation,
 } from '@internal/mongo-query-ast/control';
 import { collMod, createIndex, setValidation } from '@internal/target-mongo/migration';
-import { ObjectId } from 'mongodb';
+import { BSONRegExp, ObjectId } from 'mongodb';
 import { describe, expect, it, vi } from 'vitest';
 import {
   usersContract,
@@ -96,7 +96,9 @@ describe('a validator change of a migration, over a condition somebody added by 
       'db.runCommand({"collMod":"users","validator":{...db.getCollectionInfos({"name":"users"})[0].options.validator,"$expr":{"$ne":["$_id",ObjectId("64b000000000000000000001")]}}})',
       `db.runCommand({"collMod":"users","validator":{"$jsonSchema":${schema}},${level}})`,
     ]);
-    expect(failure.why).toContain('removeConditions: ["$expr"]');
+    expect(failure.why).toContain(
+      'removeConditions: { $expr: { $ne: ["$_id", new ObjectId("64b000000000000000000001")] } }',
+    );
     expect(await validatorOf()).toEqual(live);
   });
 
@@ -143,13 +145,10 @@ describe('a validator change of a migration, over a condition somebody added by 
         collMod(
           'users',
           { validator: { $jsonSchema: usersSchema(name) } },
-          { removeConditions: ['$expr'] },
+          { removeConditions: rule },
         ),
     ],
-    [
-      'setValidation',
-      () => setValidation('users', usersSchema(name), { removeConditions: ['$expr'] }),
-    ],
+    ['setValidation', () => setValidation('users', usersSchema(name), { removeConditions: rule })],
   ])('removes the condition when %s accepts it', async (_factory, operation) => {
     await createUsers({ $jsonSchema: usersSchema(name), ...rule });
 
@@ -222,6 +221,63 @@ describe('a validator change of a migration, over a condition somebody added by 
     expect(await validatorOf()).toEqual({ $jsonSchema: usersSchema(both) });
   });
 
+  it('lets a run name a condition with the value an earlier operation of it sets, on a new database', async () => {
+    await createUsers({ $jsonSchema: usersSchema({}) });
+    const accepts = collMod(
+      'users',
+      { validator: { $jsonSchema: usersSchema(both) }, validationLevel: 'strict' },
+      { id: 'accepts', removeConditions: rule },
+    );
+
+    const result = await migrate([
+      { ...migration, operations: [setsRule, accepts], contract: usersContract(both) },
+    ]);
+
+    expect(result.ok, JSON.stringify(result)).toBe(true);
+    expect(await validatorOf()).toEqual({ $jsonSchema: usersSchema(both) });
+  });
+
+  it.each([
+    ['an ObjectId', rule, { $expr: { $ne: ['$_id', new ObjectId('64b000000000000000000002')] } }],
+    [
+      'a regular expression with an option',
+      { name: new BSONRegExp('^a  b', 'ix') },
+      { name: new BSONRegExp('^a  b', 'i') },
+    ],
+    [
+      'a pattern with $regex and $options',
+      { name: { $regex: '^a', $options: 'x' } },
+      { name: new BSONRegExp('^a', 'x') },
+    ],
+  ])('accepts only the value it names, with %s', async (_name, named, other) => {
+    const accepts = collMod(
+      'users',
+      {
+        validator: { $jsonSchema: usersSchema(name) },
+        validationLevel: 'strict',
+        validationAction: 'error',
+      },
+      { removeConditions: named },
+    );
+    const change = { ...migration, operations: [accepts], contract: usersContract(name) };
+    await createUsers({ $jsonSchema: usersSchema(name), ...other });
+    const before = await validatorOf();
+
+    const stopped = await migrate([change]);
+
+    if (stopped.ok) throw new Error('Expected the run to stop');
+    expect(stopped.failure.why).toContain('with another value than this database holds');
+    expect(await validatorOf()).toEqual(before);
+
+    await db().command({
+      collMod: 'users',
+      validator: { $jsonSchema: usersSchema(name), ...named },
+    });
+    const accepted = await migrate([change]);
+    expect(accepted.ok, JSON.stringify(accepted)).toBe(true);
+    expect(await validatorOf()).toEqual({ $jsonSchema: usersSchema(name) });
+  });
+
   it('stops at a later operation when an earlier one, already done, sets the condition the database holds', async () => {
     const live = { $jsonSchema: usersSchema(name), ...rule };
     await createUsers(live);
@@ -276,7 +332,7 @@ describe('a validator change of a migration, over a condition somebody added by 
       const operation = collMod(
         'users',
         { validator: joined, validationLevel: 'strict', validationAction: 'error' },
-        { removeConditions: ['$expr'], checkDocuments: true },
+        { removeConditions: rule, checkDocuments: true },
       );
 
       const result = await migrate([

@@ -56,6 +56,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { mongoTargetError } from '../mongo-target-errors';
 import { convertKeepsEveryValue, isConvertTarget } from './bson-convert';
 import type { CollModMeta } from './op-factory-call';
+import { CONDITIONS_TEXT, isConditions } from './remove-conditions';
 import {
   documentsWithObject,
   type Expression,
@@ -1619,19 +1620,19 @@ export function renameCollection(from: string, to: string): MongoMigrationPlanOp
   };
 }
 
-/** The names are checked although their type says what they are, because a `migration.ts` runs without a type check. */
+/** The conditions are checked although their type says what they are, because a `migration.ts` runs without a type check. */
 function removeConditionsMeta(
   factory: string,
   collection: string,
-  names: readonly string[] | undefined,
+  documents: DocumentEncoder,
+  conditions: Readonly<Record<string, unknown>> | undefined,
 ) {
-  if (names === undefined) return {};
-  const problem =
-    !Array.isArray(names) || !names.every((name) => typeof name === 'string')
-      ? "is not a list of condition names, such as ['$expr']"
-      : names.includes('$jsonSchema')
-        ? 'names $jsonSchema, which the operation always replaces; it takes only the conditions beside it'
-        : undefined;
+  if (conditions === undefined) return {};
+  const problem = !isConditions(conditions)
+    ? `is not ${CONDITIONS_TEXT}`
+    : Object.hasOwn(conditions, '$jsonSchema')
+      ? 'names $jsonSchema, which the operation always replaces; it takes only the conditions beside it'
+      : undefined;
   if (problem !== undefined) {
     throw mongoTargetError(
       'MIGRATION.INVALID_OPERATION_ENTRY',
@@ -1639,7 +1640,9 @@ function removeConditionsMeta(
       { meta: { context: factory, collection } },
     );
   }
-  return names.length === 0 ? {} : { meta: { removeConditions: [...names] } };
+  return Object.keys(conditions).length === 0
+    ? {}
+    : { meta: { removeConditions: documents.encode('removeConditions', conditions) } };
 }
 
 export function setValidation(
@@ -1650,8 +1653,8 @@ export function setValidation(
     validationAction?: 'error' | 'warn';
     /** Whether to check first that every document fits the new validator, and stop if one does not. */
     checkDocuments?: boolean;
-    /** The conditions the operation may remove that somebody added to the validator beside its `$jsonSchema`, such as `['$expr']`. `db migrate` stops at any other. */
-    removeConditions?: readonly string[];
+    /** The conditions the operation may remove that somebody added to the validator beside its `$jsonSchema`, with the values the database holds, such as `{ $expr: { $ne: ['$name', 'root'] } }`. `db migrate` stops at any other, also at one of the same name with another value. */
+    removeConditions?: Readonly<Record<string, unknown>>;
   },
 ): MongoMigrationPlanOperation {
   const documents = documentsOf('setValidation', collectionName);
@@ -1669,7 +1672,7 @@ export function setValidation(
     id: `collection.${collectionName}.setValidation`,
     label: `Set validation on ${collectionName}`,
     operationClass: 'widening',
-    ...removeConditionsMeta('setValidation', collectionName, options?.removeConditions),
+    ...removeConditionsMeta('setValidation', collectionName, documents, options?.removeConditions),
     precheck: checks.precheck,
     execute: [
       {
@@ -1741,7 +1744,7 @@ export function collMod(
     id: meta?.id ?? `collection.${collectionName}.collMod`,
     label: meta?.label ?? `Modify collection ${collectionName}`,
     operationClass: meta?.operationClass ?? 'widening',
-    ...removeConditionsMeta('collMod', collectionName, meta?.removeConditions),
+    ...removeConditionsMeta('collMod', collectionName, documents, meta?.removeConditions),
     precheck:
       stored.validator != null
         ? [

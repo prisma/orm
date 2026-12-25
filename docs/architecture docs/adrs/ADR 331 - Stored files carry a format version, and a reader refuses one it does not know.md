@@ -225,7 +225,7 @@ The first is a value an earlier release cannot read, so it refuses the file. `8.
 In migration "20270301T1000_close_orders" of space "app": Operation 0 ("data_transform.close-old-orders") is not in a format this release of Prisma reads: Invalid DML operation: valueFormat must be removed.
 ```
 
-The option `removeConditions` of a `collMod` or `setValidation` is another field `8.0.1` does not know, `meta.removeConditions`, so it refuses that file too. Only a migration whose author sets the option has it ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#a-validator-change-is-about-the-whole-validator)).
+The option `removeConditions` of a `collMod` or `setValidation` is another field `8.0.1` does not know, `meta.removeConditions`, so it refuses that file too. It holds each condition with its value, so the operation has `valueFormat` too when JSON cannot hold one of the values. Only a migration whose author sets the option has it ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#a-validator-change-is-about-the-whole-validator)).
 
 The second is a change that an earlier release reads with the same meaning. The later release no longer stores the `resultShape` of a query plan, which no migration reads. That field was optional, so `8.0.1` reads and applies a file without it as before. The check after a `collMod` changed in this way too: it compares the whole validator, where `8.0.1` wrote a check of the `$jsonSchema` alone. `8.0.1` reads both checks as MongoDB means them, and so does a later release. What differs is not in the file: a later release stops before a migration removes a condition somebody added to a validator by hand, also in a file `8.0.1` wrote, and `8.0.1` removes it without a word.
 

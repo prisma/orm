@@ -736,7 +736,7 @@ You are here when `db migrate` stopped with `MIGRATION.PRECHECK_FAILED` and `met
 
 **When `db migrate` stopped,** normally nothing has changed; the message says so. For each collection it prints two lines for `mongosh`: one *adds* the rule to whatever validator the collection has at that time, so keep it, and one *removes* the rule from this database. Below them it names every pending operation that would remove the rule.
 
-- **The rule has to stay.** Write it into the validator of *every* operation the message names, in its `migration.ts`, beside the operation's own `$jsonSchema`. The next run stops at one you leave out, with one exception: once you have named the condition in `removeConditions` of an earlier operation, nothing stops at a later one, and it removes the rule without a message. So go through the whole list. The message prints the rule. Don't copy the `$jsonSchema` from the message: it is the old one.
+- **The rule has to stay.** Write it into the validator of *every* operation the message names, in its `migration.ts`, beside the operation's own `$jsonSchema`. The next run stops at one you leave out, with one exception: once an earlier operation has the rule in its `removeConditions`, nothing stops at a later one, and it removes the rule without a message. So go through the whole list. The message prints the rule. Don't copy the `$jsonSchema` from the message: it is the old one.
 
   ```ts
   import { ObjectId } from '@prisma/orm-mongo/bson';
@@ -755,12 +755,18 @@ You are here when `db migrate` stopped with `MIGRATION.PRECHECK_FAILED` and `met
   );
   ```
 
-  Keep the operation's other options. When the message says that an operation sets `$expr` to another value, put both into a `$and` beside its `$jsonSchema`, in place of its `$expr`: `$and: [{ $expr: /* its own */ }, { $expr: /* the rule */ }]`. This works for a condition of any name; two `$and` become one with the entries of both. Then name `$expr` in the operation's `removeConditions`, because the condition of that name goes. `ObjectId("…")` in the message is `new ObjectId('…')` here, and `ISODate("…")` is `new Date('…')`. A stored regular expression is printed as `BSONRegExp("a b", "x")`: write `new BSONRegExp('a b', 'x')`, because `{ $regex: 'a b', $options: 'x' }` counts as another value and the run stops again. `setValidation(name, schema, options)` takes only a `$jsonSchema`: replace it with a `collMod` that has the schema as `validator.$jsonSchema`, the level and action beside `validator`, and `checkDocuments` in the last argument. With `checkDocuments: true` the run checks the documents against the rule too, and stops when one doesn't fit.
+  Keep the operation's other options. When the message says that an operation sets `$expr` to another value, put both into a `$and` beside its `$jsonSchema`, in place of its `$expr`: `$and: [{ $expr: /* its own */ }, { $expr: /* the rule */ }]`. This works for a condition of any name; two `$and` become one with the entries of both. Then give the rule the database holds, not the operation's own, in the operation's `removeConditions`, because the condition of that name goes. The message prints both texts, filled in. Import the BSON classes they use, such as `ObjectId`, from `@prisma/orm-mongo/bson`, and copy the values as they are printed: `new BSONRegExp('a b', 'x')` and `{ $regex: 'a b', $options: 'x' }` match the same documents but count as different values, and so do two objects whose keys are in another order. The run then stops again. `setValidation(name, schema, options)` takes only a `$jsonSchema`: replace it with a `collMod` that has the schema as `validator.$jsonSchema`, the level and action beside `validator`, and `checkDocuments` in the last argument. With `checkDocuments: true` the run checks the documents against the rule too, and stops when one doesn't fit.
 
   The rule is enforced with the `validationLevel` and `validationAction` the operation sets, normally `strict` and `error`. The same holds for a rule you add back by hand after the run. If the collection was set to `warn` or `moderate` before, the rule now refuses documents it only warned about, so tell the user.
 
   The rule stays without a gap, and a new database gets it from `db migrate`, though not from `db init` or `db update`. Tell the user the cost: `db verify` goes on warning and `--strict` fails, and each later migration that changes this validator, also one already on disk, has to set the rule again. `migration plan` leaves it out. Then a database that has passed the earlier migration stops, but a new one, which runs both, loses the rule without a message.
-- **The rule may go, from every database.** Name it in the last argument of the first operation that would remove it: `removeConditions: ['$expr']`. A rule the list doesn't name still stops the run, so look at each database first. Prisma 8.0.1 refuses a migration with this option.
+- **The rule may go, from every database.** Give it with its value in the last argument of the first operation that would remove it. The message prints the option, filled in; copy it as it is:
+
+  ```ts
+  { checkDocuments: true, removeConditions: { $expr: { $ne: ['$owner', new ObjectId('64b000000000000000000001')] } } }
+  ```
+
+  A rule the option doesn't give still stops the run, and so does one of the same name with another value: the message then says that the option names another value. That is another rule, so ask the user about it too. The option takes one value for each name. When databases hold different rules under one name and all may go, give one here and run the line that removes the rule in the other databases. Prisma 8.0.1 refuses a migration with this option.
 - **The rule may go, from this database only.** Run the line that removes it, then run `db migrate` again.
 - **The migration is an extension's.** Nobody in this project can change it. Run the line that removes the rule, then `db migrate`, and when the rule has to stay, the line that adds it. Writes are not checked against the rule in between.
 
@@ -770,7 +776,7 @@ After a change to a `migration.ts`, run it with `node`, commit it, and deploy it
 
 - **The rule has to stay:** drop `--strict` in the pipeline, if the user agrees. `db verify` then still warns about the rule, but it no longer fails on any other extra object either. Or take the collection out of Prisma's hands, as below.
 - **The rule may go,** and the database's change policy permits `db update`: run `prisma db update --dry-run` first, show the user what it removes, then run it without `--dry-run`.
-- **The rule may go,** and the database changes only through migrations: when a migration that sets this validator is pending, name the rule in its `removeConditions`. Otherwise save the lines `prisma db schema` prints, and have whoever owns the database remove it there:
+- **The rule may go,** and the database changes only through migrations: when a migration that sets this validator is pending, give the rule with its value in its `removeConditions`, as above. Otherwise save the lines `prisma db schema` prints, and have whoever owns the database remove it there:
 
   ```js
   const { $expr, ...validator } = db.getCollectionInfos({ name: 'users' })[0].options.validator;
