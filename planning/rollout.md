@@ -74,6 +74,7 @@ First version 2026-12-24, from the PostgreSQL checklist (`planning/rollout-8.0.m
 | 59 | Everybody whose MongoDB database 8.0.1 migrated is told to run `prisma db verify` once after the upgrade. 8.0.1 can have signed a database for a unique index whose build failed afterwards, and `db migrate` doesn't find that when nothing is pending | 1.11: the upgrade instructions of prisma/orm#31648 | The published guide |
 | 60 | `db init` leaves alone the collections and indexes that no contract declares, as on PostgreSQL. Today it refuses, and its next action is `db update`, which offers to drop them | ceres-98 (TML-4582), after prisma/orm#31683 | A test on a real server |
 | 61 | After an extension is removed, `db update` no longer says that its collections stay while it drops them. The sentence changes and the drop stays, for every database | ceres-98 (TML-4587), after prisma/orm#31683. A text in `packages/1-framework`, no concept | A test of the output |
+| 62 | A migration that copies a collection with `$out`, drops the original and renames the copy can be run again after a stop without losing documents. Today the second run empties the copy and reports success (run on a real server, 8.0.1-ea.0 too) | 1.2 (TML-4591). First a design: items 54, 56 and this one have one cause, that the runner doesn't know which operations of a migration have finished | A test for each |
 
 ## 2. The release
 
