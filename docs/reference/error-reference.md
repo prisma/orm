@@ -2591,13 +2591,12 @@ If the extension has not been applied to the database yet, `db update` or `db mi
 
 Then give `events` the options of the extension's `createCollection`, with `collMod`, and run the command again: it continues, and the documents stay. Indexes of your model stay, too; drop those the extension doesn't declare, or `db verify --strict` fails.
 
-`collMod` cannot change `capped`, `timeseries`, `collation` or `clusteredIndex`. When one of those differs, take the documents out and put them back:
+`collMod` cannot change `capped`, `timeseries`, `collation` or `clusteredIndex`. When one of those differs, the documents have to be taken out and put back. First read the operations that follow the create of `events` in the extension's migrations. If one changes documents, such as a `dataTransform` or a field rename, don't go on, and ask the extension's author: it would run on the empty collection, and not again after the import. Otherwise:
 
 1. Stop every write to `events` until the last step is done.
 2. Export the documents: `mongoexport --uri <url> --collection events --jsonFormat canonical --out events.json`. Check that the number it reports is that of `db.getCollection("events").countDocuments()`. Don't rename `events` in place of this: no contract declares the new name, so `db update` can drop it.
 3. Drop `events`, and run the command that stopped again, with the same options. The extension creates the collection.
-4. Copy `events.json` to `import.json`, and change only the copy. The operations that follow the create of `events` in the extension's migrations ran on the empty collection and don't run again, so make their changes to documents in the copy. Values keep the form of the export, such as `{"$date": …}` and `{"$numberLong": …}`.
-5. Import the copy: `mongoimport --uri <url> --collection events --file import.json`. A document that does not fit the extension's validator is not imported, and a full capped collection deletes its oldest documents without a word. So keep `events.json` and the backup until you have checked the number of documents in `events` and what they contain.
+4. Import the documents: `mongoimport --uri <url> --collection events --file events.json`. A document that does not fit the extension's validator is not imported, and a full capped collection deletes its oldest documents without a word. So keep `events.json` and the backup until you have checked the number of documents in `events` and what they contain.
 
 ### MIGRATION.PLAN_ANSWER_INVALID
 
