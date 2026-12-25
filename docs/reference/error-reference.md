@@ -2579,10 +2579,11 @@ After this, the application's migrations still create `events` and rename it, so
 
 So check that no database is left out before step 4. For a database that has not run the move:
 
-- **A new database:** create it with `prisma db init`, which plans from the contracts and not from the migrations. Later migrations then apply with `db migrate`. A job that builds its database with `db migrate` alone has to change to this, or do steps 1 to 4 each time, from an empty database.
+- **A new database:** if `db migrate` already stopped on it, start again from an empty one. Then create it with `prisma db init`, which plans from the contracts and not from the migrations. Later migrations then apply with `db migrate`. A job that builds its database with `db migrate` alone has to change to this, or do steps 1 to 4 each time.
+- **A new database that needs the data changes of your migrations:** do steps 1 to 4 on it, from empty, with `prisma db migrate`. `db init` runs none of the migrations' `dataTransform` operations, and does not say so. If you deploy with `db migrate --to <ref>` and that ref requires invariants, the next such run after `db init` stops with [`MIGRATION.NO_INVARIANT_PATH`](#migrationno_invariant_path). Use `--to <ref>` in steps 3 and 4 as well, so that the invariants are recorded.
 - **A database that was left out:** do steps 1 to 4 for it, with `prisma db migrate`. Nothing has to be planned again.
 
-**If the documents belong to the extension,** leave out the rename statement, or remove the model in one change and add it back in a second, as the message says. `events` stays as it is, and `app_events` starts without documents. If the extension has not been applied to the database yet, `db update` or `db migrate` can stop with the same `MIGRATION.PRECHECK_FAILED`, because `events` still has your model's options. Here, do give it the options of the extension's `createCollection`, with `collMod`, and run the command again: it continues, and the documents stay. Dropping `events`, the other way that message offers, deletes them. Indexes of your model stay on `events`; drop those the extension doesn't declare, or `db verify --strict` fails. Create a new database with `db init` here, too.
+**If the documents belong to the extension,** leave out the rename statement, or remove the model in one change and add it back in a second, as the message says. `events` stays as it is, and `app_events` starts without documents. If the extension has not been applied to the database yet, `db update` or `db migrate` can stop with the same `MIGRATION.PRECHECK_FAILED`, because `events` still has your model's options. Here, do give it the options of the extension's `createCollection`, with `collMod`, and run the command again: it continues, and the documents stay. Dropping `events`, the other way that message offers, deletes them. Indexes of your model stay on `events`; drop those the extension doesn't declare, or `db verify --strict` fails. Create a new database as described above here, too.
 
 ### MIGRATION.PLAN_ANSWER_INVALID
 
@@ -2636,6 +2637,8 @@ The `why` names the operation and the check. When the check states the object it
 
 - an operation with no migration directory: the summary says "the options this run creates it with", and the advice names the options the contract gives the collection;
 - an extension's migration: the advice names the options that the migration's `createCollection` operation sets in the extension's package.
+
+**Don't follow that advice when an extension of the project declares the collection and the stopped migration is one of the application's.** The application once stored a model in a collection of that name, and a later migration renames the collection. With the options changed, the run would go on to that rename and take the extension's collection away. This happens on a new database, because extensions are applied first. Follow [Moving a model off a collection an extension declares](#moving-a-model-off-a-collection-an-extension-declares) instead, which says how to build that database.
 
 A create in a migration emitted before creates had an after-check has none, so no run skips it. The summary says the collection already exists and the migration's create has no after-check that lets a run skip it, and the `why` says the runner cannot tell whether an earlier run of the migration made the collection. It gives these ways on:
 
