@@ -27,8 +27,8 @@ import {
 import { runnerFailureError } from './runner-failure-error';
 import { schemaCheckIssues } from './schema-check-issues';
 
-function dbInitAdditiveOnlyFix(dbUpdate: string): string {
-  return `\`db init\` applies only additive changes. Run \`${dbUpdate}\`, which also applies widening and destructive ones once you answer what each operation that would lose data means, with \`--delete\` or \`--rename\`.`;
+function dbInitAdditiveOnlyFix(dbUpdate: string, dryRun: string): string {
+  return `\`db init\` applies only additive changes. \`${dbUpdate}\` also applies widening and destructive ones, and drops the other objects it finds that no contract declares, such as indexes. It asks before it loses data, which you answer with \`--delete\` or \`--rename\`, unless the database permits the loss, but it does not ask before it drops an index. So run \`${dryRun}\` first, which lists every change, and declare in your contract what you want to keep.`;
 }
 
 const DB_INIT_NEEDS_MIGRATION =
@@ -43,14 +43,14 @@ interface DbInitPlanContext {
 }
 
 /**
- * What to do instead of `db init` when its additive-only policy refused operations of the given classes: `db update` when its policy allows all of them, otherwise a planned migration.
+ * What to do instead of `db init` when its additive-only policy refused operations of the given classes: `db update` when its policy allows all of them, after a dry run, since it does more than what `db init` refused; otherwise a planned migration.
  */
 function adviceForRefusedClasses(
   refused: ReadonlySet<MigrationOperationClass>,
   context: DbInitPlanContext,
 ): {
   readonly fix: string;
-  readonly nextAction: NextAction;
+  readonly nextActions: readonly NextAction[];
 } {
   const allowedByDbUpdate: ReadonlySet<MigrationOperationClass> = new Set(
     DB_UPDATE_POLICY.allowedOperationClasses,
@@ -60,26 +60,30 @@ function adviceForRefusedClasses(
     if (plan.kind === 'none') {
       return {
         fix: `${DB_INIT_NEEDS_MIGRATION} No migration can be planned for them. ${plan.reason}.`,
-        nextAction: planAction('Plan a migration', plan),
+        nextActions: [planAction('Plan a migration', plan)],
       };
     }
     return {
       fix: `${DB_INIT_NEEDS_MIGRATION} Plan a migration with ${quotedPlan(plan)}, which can include them, and apply it with \`${cliCommand(context.invocation, 'db migrate')}\`.`,
-      nextAction: planAction(
-        'Plan a migration, since db update does not apply data operations',
-        plan,
-      ),
+      nextActions: [
+        planAction('Plan a migration, since db update does not apply data operations', plan),
+      ],
     };
   }
   const dbUpdate = cliCommand(context.invocation, 'db update');
+  const dryRun = cliCommand(context.invocation, 'db update', ['--dry-run']);
   return {
-    fix: dbInitAdditiveOnlyFix(dbUpdate),
-    nextAction: runCommandAction(
-      refused.has('destructive')
-        ? 'Apply the change with db update, which asks what each operation that would lose data means'
-        : 'Apply the change with db update',
-      dbUpdate,
-    ),
+    fix: dbInitAdditiveOnlyFix(dbUpdate, dryRun),
+    nextActions: [
+      runCommandAction(
+        'See everything db update would change: it also drops other objects no contract declares, an index even without a question',
+        dryRun,
+      ),
+      runCommandAction(
+        'Declare in your contract what you want to keep, then apply the rest',
+        dbUpdate,
+      ),
+    ],
   };
 }
 
@@ -101,11 +105,11 @@ export function dbInitPlanningFailedError(
   if (refused.size === 0) {
     return planningFailed;
   }
-  const { fix, nextAction } = adviceForRefusedClasses(refused, context);
+  const { fix, nextActions } = adviceForRefusedClasses(refused, context);
   return new ActionableCliError(planningFailed.code, planningFailed.message, {
     why: planningFailed.why,
     fix,
-    nextActions: [nextAction],
+    nextActions,
     ...ifDefined('meta', planningFailed.meta),
     ...ifDefined('docsUrl', planningFailed.docsUrl),
   });

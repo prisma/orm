@@ -26,7 +26,13 @@ describe('dbInitPlanningFailedError', () => {
       nextActions: [
         {
           kind: 'run-command',
-          label: 'Apply the change with db update',
+          label:
+            'See everything db update would change: it also drops other objects no contract declares, an index even without a question',
+          command: '{bin} db update --dry-run',
+        },
+        {
+          kind: 'run-command',
+          label: 'Declare in your contract what you want to keep, then apply the rest',
           command: '{bin} db update',
         },
       ],
@@ -38,13 +44,21 @@ describe('dbInitPlanningFailedError', () => {
       ...CONTEXT,
       invocation: { cwd: '/work', configPath: undefined, dbGiven: true },
     });
-    expect({ fix: error.fix, command: error.nextActions?.[0] }).toEqual({
-      fix: '`db init` applies only additive changes. Run `{bin} db update --db <url>`, which also applies widening and destructive ones once you answer what each operation that would lose data means, with `--delete` or `--rename`.',
-      command: {
-        kind: 'run-command',
-        label: 'Apply the change with db update',
-        command: '{bin} db update --db <url>',
-      },
+    expect({ fix: error.fix, nextActions: error.nextActions }).toEqual({
+      fix: '`db init` applies only additive changes. `{bin} db update --db <url>` also applies widening and destructive ones, and drops the other objects it finds that no contract declares, such as indexes. It asks before it loses data, which you answer with `--delete` or `--rename`, unless the database permits the loss, but it does not ask before it drops an index. So run `{bin} db update --dry-run --db <url>` first, which lists every change, and declare in your contract what you want to keep.',
+      nextActions: [
+        {
+          kind: 'run-command',
+          label:
+            'See everything db update would change: it also drops other objects no contract declares, an index even without a question',
+          command: '{bin} db update --dry-run --db <url>',
+        },
+        {
+          kind: 'run-command',
+          label: 'Declare in your contract what you want to keep, then apply the rest',
+          command: '{bin} db update --db <url>',
+        },
+      ],
     });
   });
 

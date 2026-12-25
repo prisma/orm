@@ -2557,7 +2557,7 @@ None of these enum messages offers a hand-written migration: on Postgres an enum
 
 **Operations `db init` refuses.** `db init` applies only additive operations. When a conflict is an operation its policy refused (`MIGRATION.POLICY_VIOLATION`, which carries `refusedOperationClass`), such as adding a validator to a Mongo collection that already holds documents, the error's next action depends on the refused classes:
 
-- when `db update` allows all of them (`widening` and `destructive`), the next action is `db update`, which applies them, asking what each operation that would lose data means;
+- when `db update` allows all of them (`widening` and `destructive`), the next actions are `db update --dry-run` and then `db update`. That applies them, asking what each operation that would lose data means. It also drops the other objects it finds that no contract declares, such as indexes, without a question, so the advice says to look at the dry run first and to declare what you want to keep;
 - when one is `data`, which `db update` does not apply, the next action is `migration plan`, to plan a migration that `db migrate` then applies.
 
 ### MIGRATION.PLAN_ANSWER_INVALID
