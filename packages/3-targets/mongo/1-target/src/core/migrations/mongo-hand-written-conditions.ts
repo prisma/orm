@@ -11,6 +11,7 @@ import {
 import {
   isInspectionCheckSource,
   ListCollectionsCommand,
+  type MongoMigrationCheck,
   type MongoMigrationPlanOperation,
 } from '@internal/mongo-query-ast/control';
 import { ifDefined } from '@internal/utils/defined';
@@ -56,18 +57,17 @@ async function isDone(
 ): Promise<boolean> {
   if (operation.postcheck.length === 0) return false;
   const evaluator = new ListingFilterEvaluator();
+  const holds = async ({ source, filter, expect }: MongoMigrationCheck): Promise<boolean> => {
+    if (!isInspectionCheckSource(source)) return false;
+    const reported =
+      source instanceof ListCollectionsCommand
+        ? collections
+        : await source.accept(inspectionExecutor);
+    return reported.some((info) => evaluator.evaluate(filter, info)) === (expect === 'exists');
+  };
   try {
-    for (const { source, filter, expect } of operation.postcheck) {
-      if (!isInspectionCheckSource(source)) return false;
-      const reported =
-        source instanceof ListCollectionsCommand
-          ? collections
-          : await source.accept(inspectionExecutor);
-      if (reported.some((info) => evaluator.evaluate(filter, info)) !== (expect === 'exists')) {
-        return false;
-      }
-    }
-    return true;
+    const results = await Promise.all(operation.postcheck.map(holds));
+    return results.every((result) => result);
   } catch (error) {
     if (isStructuredError(error)) return false;
     throw error;
