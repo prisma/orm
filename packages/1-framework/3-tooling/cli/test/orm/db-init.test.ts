@@ -533,7 +533,7 @@ describe('db init', () => {
           {
             kind: 'run-command',
             label:
-              'See everything db update would change: it also drops other objects no contract declares, an index even without a question',
+              'See everything db update would change: it also drops other objects no contract declares, and it drops an index without asking',
             command: 'prisma-test db update --dry-run',
           },
           {
@@ -569,7 +569,7 @@ describe('db init', () => {
         nextActions: [
           {
             label:
-              'See everything db update would change: it also drops other objects no contract declares, an index even without a question',
+              'See everything db update would change: it also drops other objects no contract declares, and it drops an index without asking',
             command: 'prisma-test db update --dry-run',
           },
           {

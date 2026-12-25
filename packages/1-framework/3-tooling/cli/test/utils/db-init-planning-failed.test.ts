@@ -27,7 +27,7 @@ describe('dbInitPlanningFailedError', () => {
         {
           kind: 'run-command',
           label:
-            'See everything db update would change: it also drops other objects no contract declares, an index even without a question',
+            'See everything db update would change: it also drops other objects no contract declares, and it drops an index without asking',
           command: '{bin} db update --dry-run',
         },
         {
@@ -50,7 +50,7 @@ describe('dbInitPlanningFailedError', () => {
         {
           kind: 'run-command',
           label:
-            'See everything db update would change: it also drops other objects no contract declares, an index even without a question',
+            'See everything db update would change: it also drops other objects no contract declares, and it drops an index without asking',
           command: '{bin} db update --dry-run --db <url>',
         },
         {
