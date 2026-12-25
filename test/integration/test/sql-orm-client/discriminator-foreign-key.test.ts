@@ -263,6 +263,10 @@ describe('integration/discriminator-foreign-key', () => {
     ['connect([])', (events) => events.connect([])],
     ['connect([]) on another variant', (events) => events.variant('deploy').connect([])],
     [
+      'create([]) on another variant in the base table',
+      (events) => events.variant('deploy').create([]),
+    ],
+    [
       'create([]) on another variant with its own table',
       (events) => events.variant('audit').create([]),
     ],

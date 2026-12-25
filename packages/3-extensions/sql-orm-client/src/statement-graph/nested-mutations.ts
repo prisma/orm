@@ -1131,6 +1131,9 @@ function addChildOwned(
   };
   if (mutation.kind === 'create') {
     const resolved = nestedConflictOf(b, name, relation, mutation);
+    if (!writesRows) {
+      return;
+    }
     if (
       addVariantInOwnTable(
         b,
