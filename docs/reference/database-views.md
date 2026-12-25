@@ -159,15 +159,20 @@ If the database has the view already and you don't use migrations there, run `pr
 
 ## Read the view
 
-A view has every method that reads, in the ORM client and in the SQL query builder:
+A view has every method that reads, in the ORM client and in the SQL query builder. With `contract.ts` you can pass the contract itself to the client:
 
 ```ts
+import postgres from '@prisma/orm-postgres/runtime';
+import { contract } from './contract.ts';
+
+const db = postgres({ contract, url: process.env['DATABASE_URL']! });
+
 const customers = await db.orm.public.Customer.include('totals').all();
 const big = await db.orm.public.CustomerTotals.where((t) => t.orders.gt(10n)).include('customer').all();
 const rows = await db.query(db.sql.public.customer_totals.select('customer_id', 'orders').build());
 ```
 
-Methods that write don't compile on a view. If you bypass the types, they throw before any SQL is sent. Write to the tables the view reads.
+Methods that write, such as `create`, `updateAll` and `deleteAll`, or `insert` in the SQL query builder, don't compile on a view. If you bypass the types, they throw before any SQL is sent. Write to the tables the view reads.
 
 Prisma doesn't refresh a materialized view. Do it with raw SQL when you need to: `` await db.execute(db.raw.sql`REFRESH MATERIALIZED VIEW "public"."customer_totals"`.affectedCount().build()) ``.
 
@@ -232,11 +237,11 @@ To ship the change alone, write a migration that starts and ends at the current 
 3. Run the file with `node`.
 4. Run `prisma migration ref invariant add production skip-free-orders`, and then `prisma db migrate --to production`.
 
-Migrate every database with `--to production` before the next migration, your own too. One that a plain `db migrate` takes past this migration keeps the old SQL, and a later `db migrate --to production` refuses it with `MIGRATION.NO_INVARIANT_PATH`.
+From then on, move the ref after each later migration with `prisma migration ref set production <migration>`, and migrate every database with `--to production`: your own, and those that tests and CI build from nothing. One that a plain `db migrate` takes past this migration keeps the old SQL without a word, and a later `db migrate --to production` refuses it with `MIGRATION.NO_INVARIANT_PATH`.
 
 ### A table under the view changes
 
-PostgreSQL refuses to drop a column that a view reads, or to change its type. `db migrate` then fails, changes nothing, and names the views. In that migration, drop the view in a [step of your own](#write-a-step-of-your-own) before the change, and create it again in one after it. Renaming a column or a table needs neither: the view follows.
+PostgreSQL refuses to drop a column that a view reads, or to change its type. `db migrate` then fails, changes nothing, and names the views. In that migration, drop the view in a [step of your own](#write-a-step-of-your-own) before the change, and create it again in one after it. Renaming a column or a table needs neither: the view follows. Plan it with `--rename`, as in `prisma migration plan --rename Order.price:Order.amount`.
 
 ### Write a step of your own
 

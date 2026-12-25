@@ -77,7 +77,7 @@ For a materialized view use `CREATE MATERIALIZED VIEW IF NOT EXISTS`, and put it
 **Only its SQL changes:** the contract doesn't change, so nothing is planned. Start from the SQL the database has now (`select pg_get_viewdef('customer_totals'::regclass, true)`): a rename since then has changed it, and the last migration has not. Then:
 
 - **With another contract change to ship:** put a `rawSql` step (below) into that migration. Every `db migrate` runs it, so prefer this when there is a choice.
-- **Alone:** write a migration that starts and ends at the same contract. A plain `db migrate` skips it and reports "Already up to date". It runs only with `--to <ref>`, when the ref requires the migration's id. So every database, a developer's too, has to be migrated with `--to <ref>` before the next migration: one that a plain `db migrate` takes past it later fails on that ref with `MIGRATION.NO_INVARIANT_PATH`.
+- **Alone:** write a migration that starts and ends at the same contract. A plain `db migrate` skips it and reports "Already up to date". It runs only with `--to <ref>`, when the ref requires the migration's id. So from then on migrate every database with `--to <ref>`, a developer's and those that CI builds from nothing too: one that a plain `db migrate` takes past it keeps the old SQL without a word, and later fails on that ref with `MIGRATION.NO_INVARIANT_PATH`.
 
 For the second way:
 
