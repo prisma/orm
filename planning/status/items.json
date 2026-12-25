@@ -33,6 +33,7 @@
     {"n": 31630, "what": "Our published types don't depend on the driver version"}
   ],
   "other": [
+    {"what": "**Decide who fixes a loss of data on MySQL (TML-4479).** 8.0.1-ea.0 can delete rows the way it does on MongoDB: a second `db migrate` after a stop drops a table or column again. Run on MySQL 8.4. It is outside the MongoDB work, and nobody works on MySQL. I suggest that I start a session for it that builds on #31646. Answer in the chat \"ringo-64\".", "urgency": "Soon: it is in the released version"},
     {"what": "**Allow a one-line test change.** The rule that protects the framework folder made the permission check refuse it. In the chat \"Take over slice 1\" (workspace `mongo-relation-index`), send: *You may add `index` to the expected list in `completion-provider.attributes.test.ts`, commit it and push it to #31625.*", "urgency": "Before #31625 can be finished"},
     {"what": "**A CodeRabbit seat for `wmadden-electric`.** Without one, all our pull requests share a small review allowance, and it runs out most days.", "urgency": "Not urgent"}
   ]
