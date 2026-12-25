@@ -1,4 +1,5 @@
 import type { CollectionIdentity, FinishedOperation } from '@internal/family-mongo/control-adapter';
+import { type CopyTarget, copiesInto, copyTargetOfCommand } from './mongo-copy-target';
 
 function fieldOf(value: unknown, field: string): unknown {
   return typeof value === 'object' && value !== null ? Reflect.get(value, field) : undefined;
@@ -31,34 +32,32 @@ export function finishedOperationOf(operation: unknown): FinishedOperation {
   };
 }
 
-/** The collection an aggregate's `$out` or `$merge` writes into, in the database it reads. */
-function copyTargetOf(command: unknown): { readonly into: string; readonly replaces: boolean }[] {
-  const pipeline = fieldOf(command, 'pipeline');
-  if (!Array.isArray(pipeline)) return [];
-  const stages: readonly unknown[] = pipeline;
-  return stages.flatMap((stage) => {
-    const out = fieldOf(stage, '$out');
-    const merge = fieldOf(stage, '$merge');
-    const mergeInto = fieldOf(merge, 'into') ?? merge;
-    const into =
-      out === undefined
-        ? typeof mergeInto === 'string'
-          ? mergeInto
-          : textOf(mergeInto, 'coll')
-        : typeof out === 'string'
-          ? out
-          : textOf(out, 'coll');
-    return into === undefined ? [] : [{ into, replaces: out !== undefined }];
-  });
+/** The name of the run's own database, or `undefined` when it isn't known. Only a copy that names a database needs it. */
+type OwnDatabase = string | undefined;
+
+/** What `command` copies into in the run's own database. */
+function copyTargetIn(database: OwnDatabase, command: unknown): readonly CopyTarget[] {
+  const target = copyTargetOfCommand(command);
+  return target !== undefined && copiesInto(target, target.collection, database) ? [target] : [];
+}
+
+/** Whether a copy of `operations` names the database it writes into. */
+export function copiesNameDatabase(operations: readonly FinishedOperation[]): boolean {
+  return operations.some(({ commands }) =>
+    commands.some((command) => copyTargetOfCommand(command)?.database !== undefined),
+  );
 }
 
 /** The names of collections `operation` works on. */
-export function collectionsNamedBy({ commands }: FinishedOperation): readonly string[] {
+export function collectionsNamedBy(
+  { commands }: FinishedOperation,
+  database: OwnDatabase,
+): readonly string[] {
   return [
     ...new Set(
       commands.flatMap((command) => [
         ...[textOf(command, 'collection'), textOf(command, 'to')].flatMap((name) => name ?? []),
-        ...copyTargetOf(command).map(({ into }) => into),
+        ...copyTargetIn(database, command).map(({ collection }) => collection),
       ]),
     ),
   ];
@@ -71,14 +70,19 @@ const NAME_COMMANDS: ReadonlySet<string | undefined> = new Set([
 ]);
 
 /** The names that mean another collection, or none, once `operation` has finished. */
-function namesReplacedBy({ commands }: FinishedOperation): readonly string[] {
+function namesReplacedBy(
+  { commands }: FinishedOperation,
+  database: OwnDatabase,
+): readonly string[] {
   return commands.flatMap((command) => {
     const named = [textOf(command, 'collection'), textOf(command, 'to')].flatMap(
       (name) => name ?? [],
     );
     return [
       ...(NAME_COMMANDS.has(textOf(command, 'kind')) ? named : []),
-      ...copyTargetOf(command).flatMap(({ into, replaces }) => (replaces ? [into] : [])),
+      ...copyTargetIn(database, command).flatMap(({ stage, collection }) =>
+        stage === '$out' ? [collection] : [],
+      ),
     ];
   });
 }
@@ -88,14 +92,17 @@ function namesReplacedBy({ commands }: FinishedOperation): readonly string[] {
  */
 export function operationsKnownByRecord(
   finished: readonly FinishedOperation[],
+  database: OwnDatabase,
 ): readonly FinishedOperation[] {
   return finished.filter((operation, index) => {
     if (operation.unchecked) return true;
     if (operation.commands.some((command) => NAME_COMMANDS.has(textOf(command, 'kind')))) {
       return true;
     }
-    const replacedLater = new Set(finished.slice(index + 1).flatMap(namesReplacedBy));
-    return collectionsNamedBy(operation).some((name) => replacedLater.has(name));
+    const replacedLater = new Set(
+      finished.slice(index + 1).flatMap((later) => namesReplacedBy(later, database)),
+    );
+    return collectionsNamedBy(operation, database).some((name) => replacedLater.has(name));
   });
 }
 
@@ -103,9 +110,10 @@ export function operationsKnownByRecord(
 export function operationMissingFrom(
   finished: readonly FinishedOperation[],
   migration: readonly FinishedOperation[],
+  database: OwnDatabase,
 ): FinishedOperation | undefined {
   let from = 0;
-  for (const operation of operationsKnownByRecord(finished)) {
+  for (const operation of operationsKnownByRecord(finished, database)) {
     const commands = comparable(operation.commands);
     const found = migration.findIndex(
       (candidate, index) => index >= from && comparable(candidate.commands) === commands,
@@ -129,8 +137,9 @@ export function lengthCoveredBy(
 export function collectionsLeftBy(
   finished: readonly FinishedOperation[],
   live: readonly CollectionIdentity[],
+  database: OwnDatabase,
 ): readonly CollectionIdentity[] {
-  const named = new Set(finished.flatMap(collectionsNamedBy));
+  const named = new Set(finished.flatMap((each) => collectionsNamedBy(each, database)));
   return live.filter(({ name }) => named.has(name));
 }
 
@@ -139,8 +148,11 @@ export function collectionsReplacedSince(
   recorded: readonly CollectionIdentity[],
   live: readonly CollectionIdentity[],
   interrupted: FinishedOperation | undefined,
+  database: OwnDatabase,
 ): readonly CollectionIdentity[] {
-  const inDoubt = new Set(interrupted === undefined ? [] : collectionsNamedBy(interrupted));
+  const inDoubt = new Set(
+    interrupted === undefined ? [] : collectionsNamedBy(interrupted, database),
+  );
   return recorded.filter(
     ({ name, uuid }) =>
       !inDoubt.has(name) && !live.some((each) => each.name === name && each.uuid === uuid),

@@ -2161,7 +2161,7 @@ export class MongoMigrationRunner {
   ): Promise<SpaceApplyResult> {
     const { options, space, progress } = run;
     const { prismaCollectionOps } = this.deps;
-    const takenOver = await openRecord(this.deps, run, migration);
+    const takenOver = await openRecord(this.recordDependencies(), run, migration);
     if (takenOver !== undefined) return notOk(takenOver);
     const ran = await this.runOperations(run, migration);
     if (!ran.ok) return ran;
@@ -2268,7 +2268,12 @@ export class MongoMigrationRunner {
         const failure = await recordFoundDone(this.deps.prismaCollectionOps, run);
         if (failure !== undefined) return notOk(failure);
       }
-      const failure = await noteFinishedOperation(this.deps, run, migration, operationIndex);
+      const failure = await noteFinishedOperation(
+        this.recordDependencies(),
+        run,
+        migration,
+        operationIndex,
+      );
       if (failure !== undefined) return notOk(failure);
     }
     return ok({ operationsPlanned: operations.length, operationsExecuted });
@@ -3040,6 +3045,14 @@ export class MongoMigrationRunner {
     } catch {
       return undefined;
     }
+  }
+
+  private recordDependencies() {
+    return {
+      prismaCollectionOps: this.deps.prismaCollectionOps,
+      inspectionExecutor: this.deps.inspectionExecutor,
+      databaseOf: (collection: string) => this.databaseOf(collection),
+    };
   }
 
   /** The name of the database that `collection` is in, or `undefined` when it cannot be read. A database's name has no dot. */

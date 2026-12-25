@@ -17,6 +17,7 @@ import {
 import {
   collectionsLeftBy,
   collectionsReplacedSince,
+  copiesNameDatabase,
   finishedOperationOf,
   lengthCoveredBy,
   operationMissingFrom,
@@ -26,6 +27,20 @@ import { migrationNameOf, type PlannedMigration } from './mongo-planned-migratio
 interface RecordDependencies {
   readonly prismaCollectionOps: PrismaCollectionOperations;
   readonly inspectionExecutor: MongoInspectionCommandVisitor<Promise<Record<string, unknown>[]>>;
+  /** The name of the database that `collection` is in, or `undefined` when it could not be read. */
+  readonly databaseOf: (collection: string) => Promise<string | undefined>;
+}
+
+/** The name of the database the run works on, read only when a copy of `operations` names a database to compare it with. */
+async function ownDatabase(
+  { databaseOf }: RecordDependencies,
+  operations: readonly FinishedOperation[],
+  live: readonly CollectionIdentity[],
+): Promise<string | undefined> {
+  const [collection] = live;
+  return collection !== undefined && copiesNameDatabase(operations)
+    ? databaseOf(collection.name)
+    : undefined;
 }
 
 /** The collections of the database as MongoDB identifies them. A view and a time series have no uuid. */
@@ -77,15 +92,13 @@ export async function openRecord(
   }
   const operations = finishedOperationsOf(run, migration);
   const covered = lengthCoveredBy(stored.operations, operations);
+  const live = await liveCollections(dependencies);
+  const database = await ownDatabase(dependencies, [...stored.operations, ...operations], live);
   const fits =
     stored.migration.from === edge.from &&
     stored.migration.to === edge.to &&
-    operationMissingFrom(stored.operations, operations) === undefined &&
-    collectionsReplacedSince(
-      stored.collections,
-      await liveCollections(dependencies),
-      operations[covered],
-    ).length === 0;
+    operationMissingFrom(stored.operations, operations, database) === undefined &&
+    collectionsReplacedSince(stored.collections, live, operations[covered], database).length === 0;
   run.record = { ...run.record, state: fits ? 'kept' : 'left', covered };
   return undefined;
 }
@@ -109,6 +122,8 @@ export async function noteFinishedOperation(
   );
   if (record.state === 'kept' && finished.length < record.covered) return undefined;
 
+  const live = await liveCollections(dependencies);
+  const database = await ownDatabase(dependencies, finished, live);
   const profileHash = options.destinationContract.profileHash ?? '';
   progress.notingOperation = true;
   const written = await dependencies.prismaCollectionOps.writeProgress(
@@ -118,7 +133,7 @@ export async function noteFinishedOperation(
       run: record.id,
       migration: { name, from: edge.from, to: edge.to },
       operations: finished,
-      collections: collectionsLeftBy(finished, await liveCollections(dependencies)),
+      collections: collectionsLeftBy(finished, live, database),
     },
     profileHash,
   );
