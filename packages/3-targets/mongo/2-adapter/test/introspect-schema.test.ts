@@ -6,7 +6,7 @@ import {
   MongoSchemaIR,
   MongoSchemaValidator,
 } from '@internal/mongo-schema-ir';
-import { type Db, MongoClient } from 'mongodb';
+import { Binary, BSONRegExp, type Db, Decimal128, Long, MongoClient, ObjectId } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { introspectSchema, isDefaultIdIndex } from '../src/core/introspect-schema';
@@ -143,6 +143,46 @@ describe('introspectSchema', () => {
       { owner: { $eq: owner } },
     ]);
     expect(orders?.validator?.jsonSchema).toStrictEqual({ properties });
+  });
+
+  it('gives a BSON value in a partial filter as Extended JSON, and an object that looks like it apart from it', async () => {
+    const orders = db.collection('orders');
+    const oid = '64b000000000000000000001';
+    await orders.createIndex(
+      { a: 1 },
+      {
+        name: 'values',
+        partialFilterExpression: {
+          at: { $gte: new Date('2020-01-01T00:00:00Z') },
+          by: { $gte: new ObjectId(oid) },
+          big: { $gt: Long.fromString('9007199254740993') },
+          price: { $gt: new Decimal128('1.50') },
+          hash: { $gt: new Binary(new Uint8Array([1, 2]), 0) },
+          low: { $gte: Number.NEGATIVE_INFINITY },
+          name: { $eq: new BSONRegExp('^a.b', 'is') },
+        },
+      },
+    );
+    await orders.createIndex(
+      { a: 1 },
+      { name: 'literal', partialFilterExpression: { by: { $gte: { $oid: oid } } } },
+    );
+
+    const indexes = (await introspectSchema(db)).collection('orders')?.indexes ?? [];
+    expect(
+      Object.fromEntries(indexes.map((index) => [index.name, index.partialFilterExpression])),
+    ).toEqual({
+      values: {
+        at: { $gte: { $date: '2020-01-01T00:00:00Z' } },
+        by: { $gte: { $oid: oid } },
+        big: { $gt: { $numberLong: '9007199254740993' } },
+        price: { $gt: { $numberDecimal: '1.50' } },
+        hash: { $gt: { $binary: { base64: 'AQI=', subType: '00' } } },
+        low: { $gte: { $numberDouble: '-Infinity' } },
+        name: { $eq: { $regularExpression: { pattern: '^a.b', options: 'is' } } },
+      },
+      literal: { by: { $gte: { $literal: { $oid: oid } } } },
+    });
   });
 
   it('introspects validators', async () => {

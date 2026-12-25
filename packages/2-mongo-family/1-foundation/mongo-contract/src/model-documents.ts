@@ -60,6 +60,7 @@ function ownStores(model: ContractModel<MongoModelStorage>, storedName: string):
  * model's documents are reached. A selected variant, one discriminator value, reaches a model only
  * when its documents can hold that value: a variant of another root model with
  * the same discriminator field and value, or a model that declares the discriminator field itself.
+ * `unmappedOf` gives the stored names a model's documents hold that none of its fields maps, which count as stored.
  */
 export function otherModelsReached(
   domain: ApplicationDomain,
@@ -67,6 +68,7 @@ export function otherModelsReached(
   collection: string,
   variant: SelectedVariant | undefined,
   storedName: string | undefined,
+  unmappedOf: (model: MongoModelReference) => ReadonlySet<string> = () => new Set(),
 ): readonly string[] {
   const models = mongoModelsOf(domain, reference.namespaceId);
   const baseOf = (name: string) => {
@@ -74,7 +76,12 @@ export function otherModelsReached(
     return base === undefined ? undefined : modelOf(models, base.model);
   };
   const storesOrInherits = (name: string, stored: string) =>
-    modelAndBasesOf(models, name).some((each) => ownStores(each, stored));
+    modelAndBasesOf(models, name).some((each) => ownStores(each, stored)) ||
+    [name, modelOf(models, name)?.base?.model].some(
+      (model) =>
+        model !== undefined &&
+        unmappedOf({ namespaceId: reference.namespaceId, model }).has(stored),
+    );
   const canHold = (name: string) => {
     if (variant === undefined) return true;
     const base = baseOf(name);

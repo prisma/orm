@@ -180,6 +180,107 @@
         "entries": {
           "collection": {
             "users": {
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "aliases": {
+                      "many": {
+                        "elementNullable": false
+                      },
+                      "nullable": true,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    },
+                    "badge": {
+                      "nullable": false,
+                      "type": {
+                        "entityKind": "valueObject",
+                        "entityName": "Badge",
+                        "kind": "valueObject",
+                        "namespaceId": "unbound",
+                        "plane": "storage"
+                      }
+                    },
+                    "badges": {
+                      "many": {
+                        "elementNullable": false
+                      },
+                      "nullable": false,
+                      "type": {
+                        "entityKind": "valueObject",
+                        "entityName": "Badge",
+                        "kind": "valueObject",
+                        "namespaceId": "unbound",
+                        "plane": "storage"
+                      }
+                    },
+                    "levels": {
+                      "many": {
+                        "elementNullable": false
+                      },
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/int32@1",
+                        "kind": "scalar"
+                      },
+                      "valueSet": {
+                        "entityKind": "valueSet",
+                        "entityName": "Level",
+                        "namespaceId": "unbound",
+                        "plane": "storage"
+                      }
+                    },
+                    "role": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      },
+                      "valueSet": {
+                        "entityKind": "valueSet",
+                        "entityName": "Role",
+                        "namespaceId": "unbound",
+                        "plane": "storage"
+                      }
+                    },
+                    "roles": {
+                      "many": {
+                        "elementNullable": false
+                      },
+                      "nullable": true,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      },
+                      "valueSet": {
+                        "entityKind": "valueSet",
+                        "entityName": "Role",
+                        "namespaceId": "unbound",
+                        "plane": "storage"
+                      }
+                    },
+                    "tags": {
+                      "many": {
+                        "elementNullable": false
+                      },
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/string@1",
+                        "kind": "scalar"
+                      }
+                    }
+                  }
+                }
+              ],
               "kind": "mongo-collection",
               "validator": {
                 "jsonSchema": {
@@ -300,7 +401,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "a54c569fb3b5325a94fed5b07b8c8064e13b9111e625ba86a5a48af14f69f881"
+    "storageHash": "2aff9728ee804110b817f7bab424600a9b803c5d3532e034bdd50d76b68f2cfa"
   },
   "requiredCapabilities": [],
   "extensions": {},

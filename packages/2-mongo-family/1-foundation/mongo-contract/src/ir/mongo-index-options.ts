@@ -1,5 +1,5 @@
 import { freezeNode, IRNodeBase } from '@internal/framework-components/ir';
-import type { MongoJsonObject, MongoWildcardProjection } from '../contract-types';
+import type { MongoIndexFilter, MongoWildcardProjection } from '../contract-types';
 import { MongoCollationOptions, type MongoCollationOptionsInput } from './mongo-collation-options';
 
 /**
@@ -11,7 +11,8 @@ import { MongoCollationOptions, type MongoCollationOptionsInput } from './mongo-
 export interface MongoIndexOptionsInput {
   readonly unique?: boolean;
   readonly name?: string;
-  readonly partialFilterExpression?: MongoJsonObject;
+  /** Limits the index to the documents that match. A date, an ObjectId or another BSON value is written as itself, such as `new Date(…)`, or as MongoDB Extended JSON, such as `{ $date: '…' }`. */
+  readonly partialFilterExpression?: MongoIndexFilter;
   readonly sparse?: boolean;
   readonly expireAfterSeconds?: number;
   readonly weights?: Readonly<Record<string, number>>;
@@ -42,7 +43,7 @@ export class MongoIndexOptions extends IRNodeBase {
   readonly kind = 'mongo-index-options' as const;
   declare readonly unique?: boolean;
   declare readonly name?: string;
-  declare readonly partialFilterExpression?: MongoJsonObject;
+  declare readonly partialFilterExpression?: MongoIndexFilter;
   declare readonly sparse?: boolean;
   declare readonly expireAfterSeconds?: number;
   declare readonly weights?: Readonly<Record<string, number>>;

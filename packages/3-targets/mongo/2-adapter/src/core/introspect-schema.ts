@@ -5,6 +5,7 @@ import {
   MongoSchemaIndex,
   MongoSchemaIR,
   MongoSchemaValidator,
+  schemaIndexFilter,
 } from '@internal/mongo-schema-ir';
 import { bsonClassTag, documentEntries, type MongoCollation } from '@internal/mongo-value';
 import { isReservedCollectionName } from '@internal/target-mongo/prisma-collections';
@@ -31,7 +32,7 @@ export function isDefaultIdIndex(doc: Document): boolean {
   return entries.length === 1 && entries[0]?.[0] === '_id' && entries[0]?.[1] === 1;
 }
 
-/** A value of an index or a validator, with each `DBRef` in it as the document MongoDB holds: the driver reads any `{ $ref, $id }` as a `DBRef`. */
+/** A value of a validator, with each `DBRef` in it as the document MongoDB holds: the driver reads any `{ $ref, $id }` as a `DBRef`. */
 function withoutDbRefs(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(withoutDbRefs);
   if (typeof value !== 'object' || value === null) return value;
@@ -45,16 +46,17 @@ function withoutDbRefs(value: unknown): unknown {
 
 function parseIndex(doc: Document): MongoSchemaIndex {
   const keySpec = doc['key'] as Record<string, unknown>;
+  const filter = blindCast<
+    Record<string, unknown> | undefined,
+    'listIndexes reports a document, or none'
+  >(doc['partialFilterExpression']);
   return new MongoSchemaIndex({
     name: String(doc['name']),
     keys: parseIndexKeys(keySpec),
     unique: doc['unique'] as boolean | undefined,
     sparse: doc['sparse'] as boolean | undefined,
     expireAfterSeconds: doc['expireAfterSeconds'] as number | undefined,
-    partialFilterExpression: blindCast<
-      Record<string, unknown> | undefined,
-      'listIndexes reports a document, or none'
-    >(withoutDbRefs(doc['partialFilterExpression'])),
+    partialFilterExpression: filter && schemaIndexFilter(filter),
     wildcardProjection: doc['wildcardProjection'] as Record<string, 0 | 1> | undefined,
     collation: doc['collation']
       ? blindCast<MongoCollation, 'collation from mongodb listIndexes result has locale'>(
@@ -130,7 +132,7 @@ export async function introspectSchema(db: Db): Promise<MongoSchemaIR> {
     if (name.startsWith('system.')) continue;
     if (type === 'view') continue;
 
-    const indexDocs = await db.collection(name).listIndexes().toArray();
+    const indexDocs = await db.collection(name).listIndexes({ bsonRegExp: true }).toArray();
     const indexes = indexDocs.filter((doc) => !isDefaultIdIndex(doc)).map(parseIndex);
 
     const infoOptions = 'options' in info ? (info['options'] as Record<string, unknown>) : {};

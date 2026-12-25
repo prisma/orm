@@ -1,4 +1,5 @@
 import { coreHash, type JsonValue } from '@internal/contract/types';
+import { contractToMongoSchemaIR } from '@internal/family-mongo/control';
 import type { MigrationOperationPolicy } from '@internal/framework-components/control';
 import { planOriginOf } from '@internal/framework-components/control';
 import {
@@ -29,8 +30,10 @@ import {
   MongoSchemaIndex,
   MongoSchemaIR,
   MongoSchemaValidator,
+  schemaIndexFilter,
 } from '@internal/mongo-schema-ir';
 import { workspaceMigrationModule } from '@repo/test-utils';
+import { ObjectId } from 'bson';
 import { describe, expect, it } from 'vitest';
 import { MongoMigrationPlanner } from '../src/core/migrations/mongo-planner';
 import { CollModCall, CreateIndexCall } from '../src/core/migrations/op-factory-call';
@@ -46,6 +49,7 @@ const ADDITIVE_ONLY_POLICY: MigrationOperationPolicy = {
 };
 
 type MongoCollectionData = {
+  readonly documentShapes?: MongoCollection['documentShapes'] & {};
   readonly indexes?: readonly (MongoIndex | MongoIndexInput)[];
   readonly validator?: MongoValidator | MongoValidatorInput;
   readonly options?: MongoCollectionOptions | MongoCollectionOptionsInput;
@@ -269,6 +273,83 @@ describe('MongoMigrationPlanner', () => {
       ]);
       const plan = planSuccess(planner, contract, origin);
       expect(plan.operations).toHaveLength(2);
+    });
+
+    describe('a filter with a BSON value', () => {
+      const written = { by: { $gte: { $oid: '64b000000000000000000001' } } };
+      const contractWith = (
+        filter: Record<string, unknown>,
+        shapes: Pick<MongoCollectionData, 'documentShapes'>,
+      ) =>
+        makeContract({
+          items: {
+            ...shapes,
+            indexes: [
+              {
+                name: 'by_1',
+                keys: [{ field: 'by', direction: 1 }],
+                partialFilterExpression: filter,
+              },
+            ],
+          },
+        });
+      const contract = contractWith(written, { documentShapes: [] });
+      const writtenBy801 = contractWith(written, {});
+      const liveWith = (by: unknown) =>
+        irWithCollection('items', [
+          new MongoSchemaIndex({
+            name: 'by_1',
+            keys: [{ field: 'by', direction: 1 }],
+            partialFilterExpression: schemaIndexFilter({ by: { $gte: by } }),
+          }),
+        ]);
+
+      it('plans nothing when the database holds the value', () => {
+        const live = liveWith(new ObjectId('64b000000000000000000001'));
+        expect(planSuccess(planner, contract, live).operations).toEqual([]);
+      });
+
+      it('replaces an index that compares with the object 8.0.1 sent for it', () => {
+        const live = liveWith({ $oid: '64b000000000000000000001' });
+        expect(planSuccess(planner, contract, live).operations.map(({ id }) => id)).toEqual([
+          'index.items.drop(by_1)',
+          'index.items.create(by_1)',
+        ]);
+      });
+
+      it('replaces the index when the plan starts from a contract that 8.0.1 wrote', () => {
+        const from = contractToMongoSchemaIR(writtenBy801);
+        expect(planSuccess(planner, contract, from).operations.map(({ id }) => id)).toEqual([
+          'index.items.drop(by_1)',
+          'index.items.create(by_1)',
+        ]);
+      });
+
+      it('creates no index from a contract that 8.0.1 wrote, and says to emit it again', () => {
+        const result = planner.planCalls({
+          contract: writtenBy801,
+          schema: emptyIR(),
+          policy: ALL_CLASSES_POLICY,
+          fromContract: null,
+          frameworkComponents: [],
+        });
+        expect(result).toMatchObject({
+          kind: 'failure',
+          conflicts: [
+            {
+              kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+              why: expect.stringContaining('Run `prisma contract emit`'),
+            },
+          ],
+        });
+      });
+
+      it('creates any other index from a contract that 8.0.1 wrote', () => {
+        const plain = contractWith({ by: { $gte: 5 } }, {});
+        expect(planSuccess(planner, plain, emptyIR()).operations.map(({ id }) => id)).toEqual([
+          'index.items.create(by_1)',
+        ]);
+      });
     });
 
     it('handles multiple indexes on same collection', () => {

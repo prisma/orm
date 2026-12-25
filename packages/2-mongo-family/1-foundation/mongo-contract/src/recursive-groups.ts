@@ -4,7 +4,7 @@ import {
   type StorageBase,
   valueObjectsWithCoordinates,
 } from '@internal/contract/types';
-import type { ValidatorModel } from './derive-json-schema';
+import type { DocumentModel } from './collection-document-shapes';
 import { isEmbedRelation } from './relation-fields';
 
 export function modelKey(name: string): string {
@@ -27,7 +27,7 @@ function referencesOf(fields: Record<string, ContractField>): string[] {
  */
 export function recursiveGroupsOf(
   storage: Pick<StorageBase, 'namespaces'>,
-  models: Record<string, Pick<ValidatorModel, 'fields' | 'relations'>>,
+  models: Record<string, Pick<DocumentModel, 'fields' | 'relations'>>,
 ): ReadonlyMap<string, number> {
   const edges = new Map<string, readonly string[]>();
   for (const { coordinate, valueObject } of valueObjectsWithCoordinates(storage)) {

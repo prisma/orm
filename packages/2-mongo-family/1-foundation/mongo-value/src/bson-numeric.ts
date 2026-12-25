@@ -61,7 +61,24 @@ function numericOf(value: unknown): Numeric | undefined {
  */
 export function numericKey(value: unknown): string | undefined {
   if (typeof value === 'number' && Number.isFinite(value)) return JSON.stringify(value);
-  const numeric = numericOf(value);
+  return keyOfNumeric(numericOf(value));
+}
+
+/** The whole number that decimal text spells, also as `72e3` or `5.0`, or `undefined` for any other and for one of more than 20 digits, which 64 bits do not hold. */
+export function wholeNumberOfText(text: string): bigint | undefined {
+  const numeric = numericOfDecimalText(text);
+  if (numeric === undefined || typeof numeric === 'string') return undefined;
+  const { digits, exponent } = numeric;
+  const length = digits.toString().replace('-', '').length + exponent;
+  return exponent >= 0 && length <= 20 ? digits * 10n ** BigInt(exponent) : undefined;
+}
+
+/** The `numericKey` of the number that decimal text spells. */
+export function numericKeyOfText(text: string): string | undefined {
+  return keyOfNumeric(numericOfDecimalText(text));
+}
+
+function keyOfNumeric(numeric: Numeric | undefined): string | undefined {
   if (numeric === undefined || typeof numeric === 'string') return numeric;
   const { digits, exponent } = numeric;
   const nearest = Number(`${digits}e${exponent}`);

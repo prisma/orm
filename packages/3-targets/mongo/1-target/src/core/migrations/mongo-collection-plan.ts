@@ -16,6 +16,7 @@ import type {
 } from '@internal/mongo-schema-ir';
 import { deepEqual, MongoSchemaCollection, MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { ifDefined } from '@internal/utils/defined';
+import { holdsExtendedJsonObject } from './migration-factories';
 import { collectionHasOptions, writesCollectionCreate } from './mongo-collection-creates';
 import { type CollectionControl, collectionControlOf } from './mongo-control-policy';
 import type { MongoPlannerConflict } from './mongo-planner-conflict';
@@ -28,6 +29,7 @@ import {
   DropIndexCall,
   schemaCollectionToCreateCollectionOptions,
   schemaIndexToCreateIndexOptions,
+  withFilterValues,
 } from './op-factory-call';
 
 function validatorsEqual(
@@ -289,9 +291,16 @@ function planCollectionDiff(
     if (originLookup.get(lookupKey)?.name !== idx.name) {
       const asWritten =
         writtenDestColl?.indexes.find((written) => written.name === idx.name) ?? idx;
-      creates.push(
-        new CreateIndexCall(collName, asWritten.keys, schemaIndexToCreateIndexOptions(asWritten)),
-      );
+      const options = schemaIndexToCreateIndexOptions(asWritten);
+      if (holdsExtendedJsonObject(withFilterValues(options).partialFilterExpression)) {
+        conflicts.push({
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+          summary: `Cannot create index ${idx.name} on ${collName} from a contract that release 8.0.1 wrote`,
+          why: 'Its filter names a value in Extended JSON, such as { "$oid": "…" }, which 8.0.1 sent to MongoDB as an ordinary object, so the index would hold the wrong documents. Run `prisma contract emit` to write the contract again, and then this command.',
+        });
+        continue;
+      }
+      creates.push(new CreateIndexCall(collName, asWritten.keys, options));
     }
   }
   return { collCreates, drops, creates, validatorOps, mutableOptionOps, collDrops, conflicts };

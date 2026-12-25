@@ -161,7 +161,7 @@ const CELLS: ReadonlyArray<{
     target: 'mongo',
     authoring: 'psl',
     hashes: {
-      storageHash: 'b2932fc60989492888c761acf3f7732e0af4d58617fcc9f2e5cc93dc9b2d78ce',
+      storageHash: 'efd358cd75463f85d1cb6e41453a0022071efc21baced9f1ec89c4c29daf240d',
       profileHash: MONGO_PROFILE_HASH,
     },
   },
@@ -169,7 +169,7 @@ const CELLS: ReadonlyArray<{
     target: 'mongo',
     authoring: 'typescript',
     hashes: {
-      storageHash: 'c9e8a010e9db4777e76dd0e73eeb2abd9c80e2405566d2954ebf59a4417d806b',
+      storageHash: '4f44d5c0c352f8617f3d6d52950ecb3b7f696c488104a7eb92b358214b99d37f',
       profileHash: MONGO_PROFILE_HASH,
     },
   },

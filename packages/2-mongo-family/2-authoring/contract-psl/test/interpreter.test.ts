@@ -1601,6 +1601,28 @@ model Item {
               entries: {
                 collection: {
                   users: new MongoCollection({
+                    documentShapes: [
+                      {
+                        fields: {
+                          _id: {
+                            nullable: false,
+                            type: { kind: 'scalar', codecId: 'mongo/objectId@1' },
+                          },
+                          name: {
+                            nullable: false,
+                            type: { kind: 'scalar', codecId: 'mongo/string@1' },
+                          },
+                          email: {
+                            nullable: false,
+                            type: { kind: 'scalar', codecId: 'mongo/string@1' },
+                          },
+                          bio: {
+                            nullable: true,
+                            type: { kind: 'scalar', codecId: 'mongo/string@1' },
+                          },
+                        },
+                      },
+                    ],
                     validator: new MongoValidator({
                       jsonSchema: {
                         bsonType: 'object',
@@ -1618,6 +1640,32 @@ model Item {
                     }),
                   }),
                   posts: new MongoCollection({
+                    documentShapes: [
+                      {
+                        fields: {
+                          _id: {
+                            nullable: false,
+                            type: { kind: 'scalar', codecId: 'mongo/objectId@1' },
+                          },
+                          title: {
+                            nullable: false,
+                            type: { kind: 'scalar', codecId: 'mongo/string@1' },
+                          },
+                          content: {
+                            nullable: false,
+                            type: { kind: 'scalar', codecId: 'mongo/string@1' },
+                          },
+                          authorId: {
+                            nullable: false,
+                            type: { kind: 'scalar', codecId: 'mongo/objectId@1' },
+                          },
+                          createdAt: {
+                            nullable: false,
+                            type: { kind: 'scalar', codecId: 'mongo/date@1' },
+                          },
+                        },
+                      },
+                    ],
                     validator: new MongoValidator({
                       jsonSchema: {
                         bsonType: 'object',
@@ -2009,6 +2057,61 @@ model Item {
       `);
       const indexes = getIndexes(ir, 'Events');
       expect(indexes![0]!['wildcardProjection']).toEqual({ metadata: 1, 'nested.path': 1 });
+    });
+
+    it.each([
+      [
+        '{\\"total\\": {\\"$gt\\": 9007199254740993}}',
+        '9007199254740993, which would be rounded to 9007199254740992',
+        'write {\\"$numberLong\\":\\"9007199254740993\\"} instead',
+      ],
+      [
+        '{\\"total\\": {\\"$gt\\": 72057594037927940}}',
+        '72057594037927940, which would be rounded to 72057594037927936',
+        'write {\\"$numberLong\\":\\"72057594037927940\\"} instead',
+      ],
+      [
+        '{\\"total\\": {\\"$gt\\": 1e400}}',
+        '1e400, which would be rounded to Infinity',
+        'write {\\"$numberDecimal\\":\\"1E+400\\"} instead',
+      ],
+    ])('refuses a number in a filter that would be rounded: %s', (filter, found, fix) => {
+      const result = interpret(`
+        model Events {
+          id    ObjectId @id @map("_id")
+          total Double
+          @@index([total], filter: "${filter}")
+        }
+      `);
+      const messages = result.ok ? [] : result.failure.diagnostics.map(({ message }) => message);
+      expect(messages).toEqual([expect.stringContaining(found)]);
+      expect(messages[0]).toContain(fix);
+    });
+
+    it('shows an example of the form when a filter names no value', () => {
+      const result = interpret(`
+        model Events {
+          id ObjectId @id @map("_id")
+          by ObjectId
+          @@index([by], filter: "{\\"by\\": {\\"$oid\\": \\"ann\\"}}")
+        }
+      `);
+      expect(result.ok ? [] : result.failure.diagnostics.map(({ message }) => message)).toEqual([
+        'The filter of an index on model "Events" holds at by {"$oid":"ann"}, which is not Extended JSON in the form Prisma writes. In the filter, write {\\"$oid\\":\\"64b000000000000000000001\\"} instead, with your own value.',
+      ]);
+    });
+
+    it('takes a number in a filter that a JavaScript number keeps', () => {
+      const ir = interpretOk(`
+        model Events {
+          id    ObjectId @id @map("_id")
+          total Double
+          @@index([total], filter: "{\\"total\\": {\\"$gt\\": 0.10}}")
+        }
+      `);
+      expect(getIndexes(ir, 'Events')![0]!['partialFilterExpression']).toEqual({
+        total: { $gt: 0.1 },
+      });
     });
 
     it.each(['include', 'exclude'])('refuses an %s path named __proto__', (option) => {

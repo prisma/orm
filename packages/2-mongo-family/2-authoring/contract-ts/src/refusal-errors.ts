@@ -12,6 +12,8 @@ import type {
   RestatedFieldDifference,
 } from './build-refusals';
 import { contractError } from './contract-errors';
+import { modelOwnershipError } from './model-ownership-errors';
+import { storedMemberError } from './stored-member-errors';
 
 const LIST_THE_CODEC_PACK =
   'List the pack that provides the codec in `extensions` in defineContract.';
@@ -45,11 +47,12 @@ function validatorRefusalError(refusal: MongoContractRefusal): StructuredError {
     case 'embeddedModelHasVariants':
       return contractError(
         'CONTRACT.RELATION_INVALID',
-        `Relation "${refusal.modelName}.${refusal.relationName}" ${refusal.reason}`,
+        `Relation "${refusal.modelName}.${refusal.relationName}" ${refusal.reason} Use a value object instead.`,
         {
           meta: {
             modelName: refusal.modelName,
             relationName: refusal.relationName,
+            embeddedModel: refusal.embeddedModel,
             reason: 'embedded-model-has-variants',
           },
         },
@@ -311,6 +314,12 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
           },
         },
       );
+    case 'storedNameSharedWithUnmapped':
+      throw new InvariantError('defineContract gives no model unmapped fields.');
+    case 'storedNameSharedWithEmbed':
+    case 'embeddedListAsDocumentId':
+    case 'valueObjectAsDocumentId':
+      return storedMemberError(refusal);
     case 'documentIdOnVariant':
       return contractError(
         'CONTRACT.COLLECTION_INVALID',
@@ -366,6 +375,16 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
         },
       );
     }
+    case 'ownedModelHasCollection':
+    case 'ownerOnVariant':
+    case 'rootWithoutCollection':
+    case 'referenceToModelWithoutCollection':
+    case 'embeddedModelNotOwned':
+    case 'embeddedModelHasCollection':
+    case 'embeddedModelContainsItself':
+    case 'embeddedModelIsVariant':
+    case 'embedRelationOnVariant':
+      return modelOwnershipError(refusal);
     case 'collectionSettingWithoutCollection': {
       const modelName = refusal.key.model;
       const what = refusal.setting === 'controlPolicy' ? 'it' : 'them';
@@ -401,6 +420,21 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
           },
         },
       );
+    case 'variantCollectionWithoutBaseCollection': {
+      const { key, collection, baseModel } = refusal;
+      return contractError(
+        'CONTRACT.COLLECTION_INVALID',
+        `Variant model "${key.model}" is stored in collection "${collection}", but its base "${baseModel}" has no collection. A variant is stored in its base's collection: give "${baseModel}" the collection "${collection}" and leave it out of "${key.model}".`,
+        {
+          meta: {
+            modelName: key.model,
+            collection,
+            baseModel,
+            reason: 'variant-collection-without-base-collection',
+          },
+        },
+      );
+    }
     case 'indexFieldUnknown':
       return contractError(
         'CONTRACT.FIELD_UNKNOWN',
@@ -425,6 +459,26 @@ export function refusalError(refusal: BuildRefusal): StructuredError {
           },
         },
       );
+    case 'indexFilter': {
+      const { path, found, fix, spelling } = refusal.refusal;
+      const at = path === '' ? 'holds' : `holds, at ${path},`;
+      return contractError(
+        'CONTRACT.INDEX_INVALID',
+        `The filter of model "${refusal.key.model}" index ${refusal.signature} ${at} ${found}.`,
+        {
+          fix:
+            spelling === undefined
+              ? `In the filter, ${fix}.`
+              : `Write ${spelling.typescript}, or ${spelling.json}${spelling.isExample ? ', with your own value' : ''}.${/^(?:new Date\(|-?[\dIN])/.test(spelling.typescript) ? '' : ' Import the class from "@prisma/orm-mongo/bson".'}`,
+          meta: {
+            modelName: refusal.key.model,
+            indexSignature: refusal.signature,
+            path,
+            reason: 'filter',
+          },
+        },
+      );
+    }
     case 'indexScopeConflict':
       return contractError(
         'CONTRACT.INDEX_INVALID',

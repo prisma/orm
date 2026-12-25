@@ -414,6 +414,21 @@ describe('deriveCollectionValidators for a collection that stores several root m
     });
   });
 
+  it('writes a branch for each of two root models stored alike', () => {
+    const user = model(
+      { _id: objectId(), email: scalarField('mongo/string@1') },
+      { storage: { collection: 'users' } },
+    );
+    const validators = derive({
+      roots: { users: crossRef('User') },
+      models: { User: user, Person: user },
+    });
+
+    expect(jsonSchemas(validators)).toEqual({
+      users: { bsonType: 'object', anyOf: [userSchema, userSchema] },
+    });
+  });
+
   it('gives a root model with variants its own oneOf inside its branch', () => {
     const validators = derive({
       roots: { users: crossRef('User') },
@@ -531,6 +546,42 @@ describe('deriveCollectionValidators and the document id', () => {
         ],
       },
     });
+  });
+
+  it('requires an _id again in the branch of a variant that restates the one its base leaves out', () => {
+    const validators = derive({
+      roots: { tasks: crossRef('Task') },
+      models: {
+        Task: model(
+          { type: scalarField('mongo/string@1') },
+          { discriminator: { field: 'type' }, variants: { bug: crossRef('Bug') } },
+        ),
+        Bug: model({ _id: objectId() }, { base: crossRef('Task') }),
+      },
+    });
+
+    expect(jsonSchemas(validators)['tasks']?.['oneOf']).toEqual([
+      {
+        properties: { _id: { bsonType: 'objectId' }, type: { enum: ['bug'] } },
+        required: ['_id', 'type'],
+        additionalProperties: false,
+      },
+    ]);
+  });
+
+  it('leaves out an empty required of a model with variants, which MongoDB refuses', () => {
+    const validators = derive({
+      roots: { tasks: crossRef('Task') },
+      models: {
+        Task: model(
+          { _id: scalarField('mongo/objectId@1', true), type: scalarField('mongo/string@1', true) },
+          { discriminator: { field: 'type' }, variants: { bug: crossRef('Bug') } },
+        ),
+        Bug: model({}, { base: crossRef('Task') }),
+      },
+    });
+
+    expect(jsonSchemas(validators)['tasks']).not.toHaveProperty('required');
   });
 
   describe('under a control policy', () => {

@@ -11,7 +11,12 @@ import { describe, expect, it } from 'vitest';
 import { buildMongoContractFromDefinition } from '../src/build-contract';
 import type { RestatedFieldDifference } from '../src/build-refusals';
 import { defineContract, field, index, model } from '../src/contract-builder';
-import type { ContractDefinition, FieldNode, ModelNode } from '../src/contract-definition';
+import type {
+  ContractDefinition,
+  FieldNode,
+  ModelNode,
+  UnmappedFieldNode,
+} from '../src/contract-definition';
 import { enumType, member } from '../src/enum-type';
 import { nameIndexes } from '../src/name-indexes';
 import {
@@ -424,6 +429,19 @@ describe('buildMongoContractFromDefinition refusals', () => {
       [{ kind: 'indexShape', key: { kind: 'index', model: 'User', position: 0 } }],
     ],
     [
+      'a filter that spells a BSON value in another way',
+      {
+        models: [
+          user([scalar('a')], {
+            indexes: [
+              { fields: { a: 1 }, options: { partialFilterExpression: { a: { $oid: 'ann' } } } },
+            ],
+          }),
+        ],
+      },
+      [{ kind: 'indexFilter', key: { kind: 'index', model: 'User', position: 0 } }],
+    ],
+    [
       'a variant index whose filter contradicts its discriminator value',
       {
         models: [
@@ -832,6 +850,145 @@ describe('buildMongoContractFromDefinition refusals with their whole data', () =
           reason: 'bad is not allowed',
           cause: expect.any(Error),
         },
+      },
+    ]);
+  });
+});
+
+describe('stored fields that no model maps', () => {
+  const legacy = { storedName: 'legacy', type: int32Type, nullable: true, many: false } as const;
+
+  function itemShape(overrides: Partial<ContractDefinition>) {
+    const contract = contractOf(overrides);
+    return contract.storage.namespaces[UNBOUND_NAMESPACE_ID]?.entries.collection?.['tasks']
+      ?.documentShapes?.[0];
+  }
+
+  it('are in the documents of their root model or variant, which list their names', () => {
+    const models = [
+      { ...task, unmappedFields: [legacy] },
+      { ...bug, unmappedFields: [{ ...legacy, storedName: 'older' }] },
+    ];
+    const stored = { nullable: true, type: { kind: 'scalar', codecId: 'mongo/int32@1' } };
+
+    expect(itemShape({ models })).toMatchObject({
+      fields: { legacy: stored },
+      variants: { bug: { fields: { older: stored } } },
+    });
+    expect(contractOf({ models }).domain.namespaces[UNBOUND_NAMESPACE_ID]?.models).toMatchObject({
+      Task: { storage: { unmappedFields: ['legacy'] } },
+      Bug: { storage: { unmappedFields: ['older'] } },
+    });
+  });
+
+  const plain = { type: stringType, nullable: false, many: false } as const;
+  const documentId = { ...plain, storedName: '_id', type: objectIdType };
+  const taskWithoutId = { ...task, fields: task.fields.filter((each) => each !== id) };
+
+  it('are left out when the model maps the name, or its base holds the same field', () => {
+    const models = [
+      {
+        ...task,
+        unmappedFields: [
+          { ...legacy, storedName: 't' },
+          { ...plain, storedName: '_id', many: { elementNullable: false } },
+        ],
+      },
+      {
+        ...bug,
+        unmappedFields: [{ ...plain, storedName: 't' }, documentId],
+      },
+    ];
+    expect(itemShape({ models })).toEqual(itemShape({}));
+    expect(contractOf({ models }).domain).toEqual(contractOf({}).domain);
+  });
+
+  it('are left out when a variant repeats the _id MongoDB adds', () => {
+    expect(
+      contractOf({ models: [taskWithoutId, { ...bug, unmappedFields: [documentId] }] }),
+    ).toEqual(contractOf({ models: [taskWithoutId, bug] }));
+  });
+
+  it('are listed by the base alone when a variant has them too', () => {
+    const models = [
+      { ...task, unmappedFields: [legacy] },
+      { ...bug, unmappedFields: [legacy] },
+    ];
+    const contract = contractOf({ models });
+    expect(contract).toEqual(contractOf({ models: [{ ...task, unmappedFields: [legacy] }, bug] }));
+  });
+
+  it.each<[string, Partial<ModelNode>, UnmappedFieldNode, readonly RestatedFieldDifference[]]>([
+    ['maps', {}, { ...legacy, storedName: 't' }, ['type', 'nullable']],
+    [
+      'keeps unmapped',
+      { unmappedFields: [legacy] },
+      { ...legacy, type: stringType, many: { elementNullable: false } },
+      ['type', 'many'],
+    ],
+    ['maps as _id', {}, { ...plain, storedName: '_id' }, ['type']],
+    [
+      'leaves to MongoDB as _id',
+      { fields: taskWithoutId.fields },
+      { ...plain, storedName: '_id' },
+      ['type'],
+    ],
+  ])(
+    'are refused when a variant has another field under a name its base %s',
+    (_case, base, field, differences) => {
+      const built = build({
+        models: [
+          { ...task, ...base },
+          { ...bug, unmappedFields: [field] },
+        ],
+      });
+      expect(built.ok ? [] : built.failure.refusals).toEqual([
+        {
+          kind: 'restatedBaseFieldDiffers',
+          key: modelField('Bug', field.storedName),
+          baseModel: 'Task',
+          differences,
+        },
+      ]);
+    },
+  );
+
+  it('cannot be a list stored as _id', () => {
+    const ids = { ...documentId, many: { elementNullable: false } };
+    expect(() => build({ models: [{ ...taskWithoutId, unmappedFields: [ids] }, bug] })).toThrow(
+      'Model "Task" has an unmapped "_id" that is a list, which MongoDB does not allow',
+    );
+  });
+
+  it('cannot be given to a model without a collection and a base', () => {
+    const { collection: _, indexes: __, ...loose } = withoutDiscriminator(task);
+    expect(() => build({ models: [{ ...loose, unmappedFields: [legacy] }] })).toThrow(
+      'Model "Task" has no collection and no base, so a source cannot give it unmapped fields',
+    );
+  });
+
+  it('are refused when a variant maps a name that its base keeps unmapped', () => {
+    const [field] = bug.fields;
+    const storedName = field?.storedName ?? field?.fieldName ?? '';
+    expect(
+      refusalsOf({ models: [{ ...task, unmappedFields: [{ ...legacy, storedName }] }, bug] }),
+    ).toEqual([
+      {
+        kind: 'storedNameSharedWithUnmapped',
+        key: modelField('Bug', field?.fieldName ?? ''),
+      },
+    ]);
+  });
+
+  it('are refused under a stored name that is no key', () => {
+    expect(
+      refusalsOf({
+        models: [{ ...task, unmappedFields: [{ ...legacy, storedName: '__proto__' }] }, bug],
+      }),
+    ).toEqual([
+      {
+        kind: 'storedNameUnsupported',
+        key: { kind: 'field', owner: { kind: 'model', name: 'Task' }, field: '__proto__' },
       },
     ]);
   });

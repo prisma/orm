@@ -144,16 +144,16 @@ Each family names its defaults here. In `storage`, a namespace holds its entries
 
 | SQL family | MongoDB family |
 | --- | --- |
-| `many: false` on a column or a value object's field | `many: false` on a value object's field |
-| An empty `typeParams` on a column, a value object field's type or one member of its union, or an entry of `storage.types` | An empty `typeParams` on a value object field's type or one member of its union |
+| `many: false` on a column or a value object's field | `many: false` on a value object's field, or on a field in a collection's `documentShapes`, at any depth |
+| An empty `typeParams` on a column, a value object field's type or one member of its union, or an entry of `storage.types` | An empty `typeParams` on a value object field's type or one member of its union, or on the type of a field in `documentShapes`, at any depth |
 | A table's empty `checks`; an index's empty `columns` or empty `options` | A collection's empty `indexes`; an index's `unique` or `sparse` of `false` |
 | A foreign key's `onDelete` or `onUpdate` of `noAction` | A collation's `caseLevel` or `numericOrdering` of `false` |
 | An empty map of entries of any kind other than `table` | An empty map of entries of any kind other than `collection` |
 | A foreign key's obsolete `index` flag, `true` or `false`, which releases of Prisma 8's predecessor project wrote and the family reads as absent | An empty `required` or `properties` keyword anywhere in a collection validator's `jsonSchema`, including its sub-schemas; a field of that name inside `properties` is kept |
 
-`nullable` is always written. A MongoDB collation's `backwards` and `normalization` are always kept, because the server's default for them depends on the locale.
+`nullable` is always written. A MongoDB collection's empty `documentShapes` is kept: a contract without the key was written before collections listed their documents ([ADR 360](ADR%20360%20-%20A%20MongoDB%20contract%20lists%20the%20documents%20each%20collection%20holds.md)). A MongoDB collation's `backwards` and `normalization` are always kept, because the server's default for them depends on the locale.
 
-Each family also sorts the lists whose order means nothing: a SQL table's `checks`, `foreignKeys`, `indexes` and `uniques`, and a MongoDB collection's `indexes`. They are sorted after the defaults are left out, by `name` (an entry with none counts as the empty string), then by content printed as compact JSON with sorted keys. So `[{ "name": "b_idx" }, { "columns": ["x"] }, { "name": "a_idx" }]` is hashed as the unnamed index, then `a_idx`, then `b_idx`. Lists whose order has meaning keep it: a composite key's columns, a MongoDB index's keys, a value set's members.
+Each family also sorts the lists whose order means nothing: a SQL table's `checks`, `foreignKeys`, `indexes` and `uniques`, and a MongoDB collection's `indexes`. They are sorted after the defaults are left out, by `name` (an entry with none counts as the empty string), then by content printed as compact JSON with sorted keys. So `[{ "name": "b_idx" }, { "columns": ["x"] }, { "name": "a_idx" }]` is hashed as the unnamed index, then `a_idx`, then `b_idx`. A MongoDB collection's `documentShapes` is a set: entries equal to another are written once, and the rest are sorted by the same compact JSON. Lists whose order has meaning keep it: a composite key's columns, a MongoDB index's keys, a value set's members.
 
 A family built outside this repository names its defaults in its own documentation, sorts its unordered lists and keeps that order for the major version, and holds its output fixed with the test in ADR 332. A target or extension that defines an entry kind does not name defaults: it gives each field one form, so that the field is required, or its constructor always writes the default, or always leaves the field out when it holds the default.
 

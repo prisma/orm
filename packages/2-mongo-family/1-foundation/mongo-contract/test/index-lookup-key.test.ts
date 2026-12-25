@@ -59,6 +59,14 @@ describe('indexLookupKey', () => {
     }).toEqual({ notUnique: true, notSparse: true, sparse: false, collation: false });
   });
 
+  it('takes two filters that differ only in the type of a number for one', () => {
+    const filtered = (value: unknown) => lookupKey({ partialFilterExpression: { a: value } });
+    expect(new Set([5, { $numberLong: '5' }, { $numberDouble: '5.0' }].map(filtered)).size).toBe(1);
+    expect(filtered({ $date: '2020-01-01T00:00:00Z' })).not.toBe(
+      filtered({ $date: '2021-01-01T00:00:00Z' }),
+    );
+  });
+
   it.each([
     ['a comma and a colon', [{ field: 'a:1,b', direction: 1 as const }]],
     ['a pipe', [{ field: 'a:1|expireAfterSeconds', direction: 1 as const }]],

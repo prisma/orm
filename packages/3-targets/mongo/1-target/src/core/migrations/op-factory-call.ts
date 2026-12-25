@@ -39,6 +39,7 @@ import type {
   MongoSchemaIndex,
   MongoSchemaValidator,
 } from '@internal/mongo-schema-ir';
+import { indexFilterValues } from '@internal/mongo-schema-ir';
 import type { Document } from '@internal/mongo-value';
 import { typescriptScalarText } from '@internal/mongo-value/extended-json';
 import {
@@ -49,6 +50,8 @@ import {
   tsStringLiteral,
 } from '@internal/ts-render';
 import { ifDefined } from '@internal/utils/defined';
+import { Binary, Code, EJSON, UUID } from 'bson';
+import { bsonImports, bsonTsSource } from './bson-ts-source';
 import {
   type CastFieldOptions,
   castField,
@@ -105,8 +108,19 @@ function formatKeys(keys: ReadonlyArray<MongoIndexKey>): string {
   return keys.map((k) => `${k.field}:${k.direction}`).join(', ');
 }
 
-/** The index a call creates or drops: its name and options as `createIndex` takes them. */
+/** The index a call creates or drops: its name and options as `createIndex` takes them, apart from its filter, which is as the schema IR holds it. */
 export type IndexCallOptions = CreateIndexOptions & { readonly name: string };
+
+/** The options as the factories take them: with the values of the filter, which the schema IR holds as Extended JSON. */
+export function withFilterValues(options: IndexCallOptions): IndexCallOptions {
+  const { partialFilterExpression: filter } = options;
+  return filter === undefined
+    ? options
+    : {
+        ...options,
+        partialFilterExpression: indexFilterValues(filter, { Binary, Code, EJSON, UUID }),
+      };
+}
 
 export class CreateIndexCall extends OpFactoryCallNode {
   readonly factoryName = 'createIndex' as const;
@@ -126,11 +140,15 @@ export class CreateIndexCall extends OpFactoryCallNode {
   }
 
   toOp(): MongoMigrationPlanOperation {
-    return createIndex(this.collection, this.keys, this.options);
+    return createIndex(this.collection, this.keys, withFilterValues(this.options));
   }
 
   renderTypeScript(): string {
-    return `createIndex(${jsonToTsSource(this.collection)}, ${jsonToTsSource(this.keys)}, ${jsonToTsSource(this.options)})`;
+    return `createIndex(${jsonToTsSource(this.collection)}, ${jsonToTsSource(this.keys)}, ${bsonTsSource(withFilterValues(this.options))})`;
+  }
+
+  override importRequirements(): readonly ImportRequirement[] {
+    return [...super.importRequirements(), ...bsonImports(withFilterValues(this.options))];
   }
 }
 
@@ -152,11 +170,15 @@ export class DropIndexCall extends OpFactoryCallNode {
   }
 
   toOp(): MongoMigrationPlanOperation {
-    return dropIndex(this.collection, this.keys, this.options);
+    return dropIndex(this.collection, this.keys, withFilterValues(this.options));
   }
 
   renderTypeScript(): string {
-    return `dropIndex(${jsonToTsSource(this.collection)}, ${jsonToTsSource(this.keys)}, ${jsonToTsSource(this.options)})`;
+    return `dropIndex(${jsonToTsSource(this.collection)}, ${jsonToTsSource(this.keys)}, ${bsonTsSource(withFilterValues(this.options))})`;
+  }
+
+  override importRequirements(): readonly ImportRequirement[] {
+    return [...super.importRequirements(), ...bsonImports(withFilterValues(this.options))];
   }
 }
 

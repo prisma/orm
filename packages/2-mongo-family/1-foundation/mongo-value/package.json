@@ -42,6 +42,7 @@
   "exports": {
     ".": "./dist/index.mjs",
     "./extended-json": "./dist/extended-json.mjs",
+    "./stored-values": "./dist/stored-values.mjs",
     "./package.json": "./package.json"
   },
   "engines": {

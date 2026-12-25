@@ -6,7 +6,11 @@ import type {
 } from '@internal/framework-components/authoring';
 import type { DataTypeParamsProblem } from '@internal/framework-components/codec';
 import type { GeneratorPhase } from '@internal/framework-components/components';
-import type { FieldOwner, MongoContractRefusal } from '@internal/mongo-contract';
+import type {
+  FieldOwner,
+  IndexFilterRefusal,
+  MongoContractRefusal,
+} from '@internal/mongo-contract';
 import type { FutureCase, NonExhaustive } from '@internal/utils/types';
 
 /** The part of a definition a refusal is about, by names and positions the definition carries. */
@@ -103,8 +107,33 @@ export type BuildRefusal = NonExhaustive<
       readonly baseModel: string;
       readonly differences: readonly RestatedFieldDifference[];
     }
+  /** A member stored under a name that another member of the same documents has, at least one of them an embed relation. */
+  | {
+      readonly kind: 'storedNameSharedWithEmbed';
+      readonly key: FieldKey | RelationKey;
+      readonly storedName: string;
+      readonly other: FieldKey | RelationKey;
+    }
+  /** A member of a variant stored under the name of a field in `unmappedFields` of its base. */
+  | {
+      readonly kind: 'storedNameSharedWithUnmapped';
+      readonly key: FieldKey | RelationKey;
+      readonly storedName: string;
+      readonly baseModel: string;
+    }
   /** A variant's own field stored as `_id`, which its base does not declare. */
   | { readonly kind: 'documentIdOnVariant'; readonly key: FieldKey; readonly baseModel: string }
+  | {
+      readonly kind: 'embeddedListAsDocumentId';
+      readonly key: RelationKey;
+      readonly embeddedModel: string;
+    }
+  | {
+      readonly kind: 'valueObjectAsDocumentId';
+      readonly key: FieldKey;
+      readonly valueObject: string;
+      readonly problem: NonExhaustive<'optional' | 'list'>;
+    }
   | { readonly kind: 'valueObjectFieldStoredName'; readonly key: FieldKey }
   | {
       readonly kind: 'relationLocalFieldUnknown';
@@ -116,6 +145,66 @@ export type BuildRefusal = NonExhaustive<
       readonly key: RelationKey;
       readonly ownsForeignKey: boolean;
       readonly contradiction: 'declared-optional' | 'declared-required';
+    }
+  | {
+      readonly kind: 'ownedModelHasCollection';
+      readonly key: ModelKey;
+      readonly owner: string;
+      readonly collection: string;
+    }
+  | {
+      readonly kind: 'ownerOnVariant';
+      readonly key: ModelKey;
+      readonly owner: string;
+      readonly baseModel: string;
+    }
+  /** A root that names a model no collection holds. For a variant, `owner` is its base's. */
+  | {
+      readonly kind: 'rootWithoutCollection';
+      readonly key: ModelKey;
+      readonly root: string;
+      readonly baseModel: string | undefined;
+      readonly owner: string | undefined;
+    }
+  /** A relation with join fields to a model no collection holds. For a variant, `owner` is its base's. */
+  | {
+      readonly kind: 'referenceToModelWithoutCollection';
+      readonly key: RelationKey;
+      readonly targetModel: string;
+      readonly baseModel: string | undefined;
+      readonly owner: string | undefined;
+    }
+  /** An embed relation to a model whose owner is another model, or that names none. */
+  | {
+      readonly kind: 'embeddedModelNotOwned';
+      readonly key: RelationKey;
+      readonly embeddedModel: string;
+      readonly owner: string | undefined;
+    }
+  | {
+      readonly kind: 'embeddedModelHasCollection';
+      readonly key: RelationKey;
+      readonly embeddedModel: string;
+      readonly collection: string;
+    }
+  /** An embed relation to the model that declares it, or to one whose documents already hold that model, when no collection holds the target. */
+  | {
+      readonly kind: 'embeddedModelContainsItself';
+      readonly key: RelationKey;
+      readonly embeddedModel: string;
+    }
+  | {
+      readonly kind: 'embeddedModelIsVariant';
+      readonly key: RelationKey;
+      readonly embeddedModel: string;
+      readonly baseModel: string;
+    }
+  /** An embed relation of a variant: the ORM reads and writes only the embedded models of the base. */
+  | {
+      readonly kind: 'embedRelationOnVariant';
+      readonly key: RelationKey;
+      readonly embeddedModel: string;
+      readonly baseModel: string;
     }
   | {
       readonly kind: 'collectionSettingWithoutCollection';
@@ -136,6 +225,12 @@ export type BuildRefusal = NonExhaustive<
       readonly baseCollection: string;
     }
   | {
+      readonly kind: 'variantCollectionWithoutBaseCollection';
+      readonly key: CollectionSettingsKey;
+      readonly collection: string;
+      readonly baseModel: string;
+    }
+  | {
       readonly kind: 'indexFieldUnknown';
       readonly key: IndexKey;
       readonly fieldName: string;
@@ -145,6 +240,13 @@ export type BuildRefusal = NonExhaustive<
       readonly kind: 'indexShape';
       readonly key: IndexKey;
       readonly rule: IndexShapeRule;
+      readonly signature: string;
+    }
+  | {
+      readonly kind: 'indexFilter';
+      readonly key: IndexKey;
+      readonly refusal: IndexFilterRefusal;
+      /** The index without its filter. */
       readonly signature: string;
     }
   | {

@@ -6,6 +6,15 @@ export {
   collectionControlPoliciesOf,
   collectionControlPolicyOf,
 } from '../collection-control-policies';
+export type {
+  MongoDocumentField,
+  MongoDocumentFields,
+  MongoDocumentShape,
+  MongoDocumentType,
+  MongoDocumentVariant,
+  UnmappedDocumentFields,
+} from '../collection-document-shapes';
+export { collectionDocumentShapesOf } from '../collection-document-shapes';
 export { collectionRootModelsOf } from '../collection-root-models';
 export type {
   FieldOwner,
@@ -33,6 +42,7 @@ export type {
   MongoIndexAuthoringInput,
   MongoIndexFields,
   MongoIndexFieldValue,
+  MongoIndexFilter,
   MongoIndexKey,
   MongoIndexKeyDirection,
   MongoJsonObject,
@@ -59,7 +69,10 @@ export {
   defaultMongoStorageNamespaceId,
 } from '../default-namespace';
 export type { CollectionValidatorsInput } from '../derive-collection-validators';
-export { deriveCollectionValidators } from '../derive-collection-validators';
+export {
+  deriveCollectionValidators,
+  deriveContractValidators,
+} from '../derive-collection-validators';
 export type { FieldValueSets } from '../derive-json-schema';
 export {
   documentIdRefusalReason,
@@ -68,6 +81,7 @@ export {
 } from '../document-id-refusal';
 export type { FieldBsonTypeRefusal } from '../field-bson-type-refusal';
 export { fieldBsonTypeRefusalOf } from '../field-bson-type-refusal';
+export type { IndexFilterRefusal } from '../index-filter';
 export type { MongoIndexLookupInput, MongoIndexOptionKey } from '../index-lookup-key';
 export { indexLookupKey, MONGO_INDEX_OPTION_KEYS } from '../index-lookup-key';
 export { buildMongoNamespace } from '../ir/build-mongo-namespace';

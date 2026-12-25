@@ -43,6 +43,19 @@
         "entries": {
           "collection": {
             "notes": {
+              "documentShapes": [
+                {
+                  "fields": {
+                    "_id": {
+                      "nullable": false,
+                      "type": {
+                        "codecId": "mongo/objectId@1",
+                        "kind": "scalar"
+                      }
+                    }
+                  }
+                }
+              ],
               "kind": "mongo-collection",
               "validator": {
                 "jsonSchema": {
@@ -68,7 +81,7 @@
         "kind": "mongo-database"
       }
     },
-    "storageHash": "d87f0b6fe5e85ab8704b42656d1636da587d836cb8745b6b5f6dd1c78bada10c"
+    "storageHash": "5016bc37d515f870bf8d21d0a505d7fcd7a448fb54d02a95def93e9721e6220f"
   },
   "requiredCapabilities": [],
   "extensions": {},
