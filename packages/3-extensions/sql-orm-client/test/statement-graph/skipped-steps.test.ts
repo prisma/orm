@@ -11,6 +11,9 @@ import { defineContract, field, model } from '../contract-builder';
 import polymorphicJson from '../fixtures/polymorphism/generated/contract.json' with {
   type: 'json',
 };
+import sharedTableJson from '../fixtures/polymorphism-shared-table/generated/contract.json' with {
+  type: 'json',
+};
 import defaultsJson from '../fixtures/polymorphism-update-defaults/generated/contract.json' with {
   type: 'json',
 };
@@ -22,7 +25,6 @@ import {
   statedCapabilities,
   withCapabilities,
 } from '../helpers';
-import { sharedTableVariantsContract } from './shared-table-variants-contract';
 
 type Step = 'readBack' | 'lookupOfUpdateAll' | 'lookupOfUpdateFirst';
 
@@ -170,7 +172,7 @@ const subjects: readonly Subject[] = [
   ),
   {
     model: 'Member',
-    contract: sharedTableVariantsContract(),
+    contract: deserializeTestContract(sharedTableJson),
     variant: 'staff',
     variants: ['staff', 'guest'],
     row: { id: 1, name: 'Ada', teamId: 3 },
