@@ -3,6 +3,7 @@ import { MongoControlDriver } from '@internal/driver-mongo/control';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
 import { MongoCollection, type MongoContract } from '@internal/mongo-contract';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
+import { AggregateCommand, MongoMergeStage } from '@internal/mongo-query-ast/execution';
 import { MongoMigrationRunner, serializeMongoOps } from '@internal/target-mongo/control';
 import {
   createIndex,
@@ -224,6 +225,28 @@ describe('two pending migrations, the first dropping a collection and the second
       });
     });
 
+    it.each([
+      ['raw', rawAggregate('memos', [{ $merge: { into: { db: 'archive', coll: 'memos' } } }])],
+      [
+        'typed',
+        {
+          ...rawAggregate('memos', []),
+          command: new AggregateCommand('memos', [
+            new MongoMergeStage({ into: { db: 'archive', coll: 'memos' } }),
+          ]),
+        },
+      ],
+    ])(
+      'stop before the drop when a %s copy keeps the name in another database',
+      async (_name, copy) => {
+        const withCopy = [dataTransform('archive', { run: () => copy }), RENAME, UNIQUE_CODE];
+        await stopAs801Did(withCopy);
+
+        expect(await migrate(withCopy)).toBe('MIGRATION.PRECHECK_FAILED');
+        expect((await database()).notes).toEqual(['memo 1', 'memo 2']);
+      },
+    );
+
     describe('and whose old application has written to the old name since', () => {
       const VALIDATOR = { $jsonSchema: { bsonType: 'object', required: ['text'] } };
       const newMemo = () => db().collection('memos').insertOne({ text: 'late memo' });
@@ -307,6 +330,19 @@ describe('two pending migrations, the first dropping a collection and the second
       );
       expect(why).toContain('Look for memos in a backup');
     });
+  });
+
+  it('finish when a copy that names their own database makes the collection to rename', async () => {
+    await db().collection('memos').drop();
+    await db().collection('orders').deleteMany({});
+    await db().collection('drafts').insertOne({ text: 'draft' });
+    const into = { db: dbName, coll: 'memos' };
+    const copy = dataTransform('copy', {
+      run: () => rawAggregate('drafts', [{ $merge: { into } }]),
+    });
+
+    expect(await migrate([copy, RENAME, UNIQUE_CODE])).toBe('ok');
+    expect((await database()).notes).toEqual(['draft']);
   });
 
   it('stop before the drop when one migration does both, and finish once it is renamed back', async () => {
