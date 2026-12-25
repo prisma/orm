@@ -422,7 +422,7 @@ withTempDir(({ createTempDir }) => {
         await project.emit(asTable);
 
         const refused = failureText(await project.run('db', 'update'));
-        expect(refused).toContain('Table "public"."totals" cannot have that name yet');
+        expect(refused).toContain('A table cannot have the name of view "public"."totals" yet');
         await execute(connectionString, 'DROP VIEW totals');
         await project.succeed('db', 'update');
         await project.succeed('db', 'verify');
@@ -471,7 +471,7 @@ withTempDir(({ createTempDir }) => {
 
         for (const dryRun of [['--dry-run'], []]) {
           expect(failureText(await project.run('db', 'update', ...dryRun))).toContain(
-            'Table "public"."totals" cannot have that name yet',
+            'A table cannot have the name of view "public"."totals" yet',
           );
         }
         await execute(connectionString, 'DROP VIEW totals');
@@ -510,6 +510,41 @@ withTempDir(({ createTempDir }) => {
         '--rename',
         'public.Orders:billing.Orders',
       );
+      await project.editMigration(
+        migrationTs,
+        fillView('orders', sqlOfComment(readFileSync(migrationTs, 'utf-8'), 'view', ''), 'billing'),
+      );
+      await project.succeed('db', 'migrate');
+      await project.succeed('db', 'verify');
+    }),
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'a view in the way of a table on its way to another name is dropped, and is not said to stay',
+    onProject(async ({ project }) => {
+      await project.emit({
+        tables,
+        views: { orders: { customer: 'int4' } },
+        viewSchema: 'billing',
+        modelNames: { views: { orders: 'Sums' } },
+      });
+      const init = await project.plan('init');
+      const create = 'CREATE VIEW billing.orders AS SELECT customer FROM public.orders';
+      await project.editMigration(init.migrationTs, fillView('orders', create, 'billing'));
+      await project.succeed('db', 'migrate');
+      await project.emit({
+        tables: { purchases: { customer: 'int4' } },
+        tableSchema: 'billing',
+        modelNames: { tables: { purchases: 'Orders' } },
+      });
+
+      const { migrationTs, planned } = await project.plan(
+        'move_orders',
+        '--rename',
+        'public.Orders:billing.Orders',
+      );
+      expect(textOf(planned)).not.toContain('leaves it in the database');
       await project.editMigration(
         migrationTs,
         fillView('orders', sqlOfComment(readFileSync(migrationTs, 'utf-8'), 'view', ''), 'billing'),

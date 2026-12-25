@@ -75,14 +75,14 @@ export interface ViewPlanningInput {
  */
 export function planViews(input: ViewPlanningInput): PlannedViews {
   const differences = viewDifferences(input.viewIssues);
-  const removed = removedViews(input, differences);
+  const inTheWay = viewsInTheWay(input, differences);
+  const removed = removedViews(input, differences, inTheWay);
   const removedWarnings = [
     ...removed
       .filter(({ control }) => control === 'external')
       .map((view) => removedViewWarning(input, view)),
     ...keptSchemaWarnings(input, removed),
   ];
-  const inTheWay = viewsInTheWay(input, differences);
   if (input.schema.derivedFrom === 'contract') {
     return {
       drops: inTheWay.map(dropStep),
@@ -296,13 +296,18 @@ interface RemovedView extends DeclaredView {
   readonly ddlSchemaName: string;
 }
 
-/** The views of the start tree that left the contract. A database also holds views that only an extension declares, which are not this plan's to mention, and a model that is now declared as a table over its view keeps it. */
+/** The views of the start tree that left the contract. A database also holds views that only an extension declares, which are not this plan's to mention, a model that is now declared as a table over its view keeps it, and one whose name the plan gives to a table is dropped by the user. */
 function removedViews(
   input: ViewPlanningInput,
   differences: readonly ViewDifference[],
+  inTheWay: readonly ViewInTheWay[],
 ): readonly RemovedView[] {
+  const dropped = new Set(inTheWay.map(({ view }) => view.sqlName));
   return leftViews(input, differences)
-    .filter(({ view, ddlSchemaName }) => !declaresTableAt(input.contract, ddlSchemaName, view.name))
+    .filter(
+      ({ view, ddlSchemaName }) =>
+        !dropped.has(view.sqlName) && !declaresTableAt(input.contract, ddlSchemaName, view.name),
+    )
     .map(({ view, ddlSchemaName }) => ({
       ...view,
       ddlSchemaName,
@@ -383,15 +388,12 @@ function keptSchemaWarnings(
     }));
 }
 
-function viewInTheWayOfTable({ view, ddlSchemaName }: ViewInTheWay): SqlPlannerConflict {
-  const sqlName = sqlNameOf(
-    view.schemaName === UNBOUND_NAMESPACE_ID ? view.schemaName : ddlSchemaName,
-    view.name,
-  );
+/** The refusal names the view as the database has it, because nothing is renamed yet. */
+function viewInTheWayOfTable({ view }: ViewInTheWay): SqlPlannerConflict {
   return {
     kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
-    summary: `Table ${sqlName} cannot have that name yet: the database has a view under it, which the contract declared before.`,
-    why: `Prisma never drops a view. Drop it with ${dropViewsText([{ sqlName }])}; then run this command again.`,
+    summary: `A table cannot have the name of view ${view.sqlName} yet: the contract declared that view before, and the database has it.`,
+    why: `Prisma never drops a view. Drop it with ${dropViewsText([view])}; then run this command again.`,
     location: { namespaceId: view.namespaceId, entityKind: 'table', entityName: view.name },
   };
 }
