@@ -1,13 +1,19 @@
-import { MongoControlAdapterImpl } from '@internal/adapter-mongo/control';
+import mongoAdapterDescriptor, { MongoControlAdapterImpl } from '@internal/adapter-mongo/control';
 import { MongoControlDriver } from '@internal/driver-mongo/control';
-import type {
-  MigrationOperationPolicy,
-  MigrationPlan,
+import { createMongoFamilyInstance, mongoFamilyDescriptor } from '@internal/family-mongo/control';
+import {
+  createControlStack,
+  type MigrationOperationPolicy,
+  type MigrationPlan,
 } from '@internal/framework-components/control';
 import { buildFabricatedMigrationEdge } from '@internal/migration-tools/aggregate-planning';
 import { MongoCollection, type MongoContract } from '@internal/mongo-contract';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
-import { MongoMigrationRunner, serializeMongoOps } from '@internal/target-mongo/control';
+import {
+  MongoMigrationRunner,
+  mongoTargetDescriptor,
+  serializeMongoOps,
+} from '@internal/target-mongo/control';
 import { collMod } from '@internal/target-mongo/migration';
 import { timeouts } from '@repo/test-utils';
 import { type Db, MongoClient } from 'mongodb';
@@ -192,5 +198,57 @@ export function useUsersDatabase(dbName: string) {
     });
   }
 
-  return { db: live, run };
+  /** Runs the migrations of several contract spaces as `db migrate` does, on a database whose signature is where they start. An empty `dirName` stands for operations planned from the contract, as `db update` passes the application's. */
+  async function migrate(
+    spaces: readonly {
+      readonly operations: readonly AnyMongoMigrationOperation[];
+      readonly contract: MongoContract;
+      readonly dirName: string;
+      readonly space?: string;
+    }[],
+  ) {
+    const family = createMongoFamilyInstance(
+      createControlStack({
+        family: mongoFamilyDescriptor,
+        target: mongoTargetDescriptor,
+        adapter: mongoAdapterDescriptor,
+      }),
+    );
+    for (const { space = 'app' } of spaces) {
+      await live().collection<{ _id: string }>('prisma_signatures').deleteOne({ _id: space });
+      await controlAdapter.initSignature(new MongoControlDriver(live(), connected()), space, {
+        storageHash: 'origin',
+        profileHash: 'p1',
+      });
+    }
+    return mongoTargetDescriptor.migrations.createRunner(family).execute({
+      driver: new MongoControlDriver(live(), connected()),
+      perSpaceOptions: spaces.map(({ operations, contract, dirName, space = 'app' }) => ({
+        space,
+        driver: new MongoControlDriver(live(), connected()),
+        plan: {
+          targetId: 'mongo',
+          spaceId: space,
+          operations: JSON.parse(serializeMongoOps(operations)),
+          destination: { storageHash: 'dest' },
+        },
+        migrationEdges: [
+          {
+            ...buildFabricatedMigrationEdge({
+              currentSignatureStorageHash: 'origin',
+              destinationStorageHash: 'dest',
+              operationCount: operations.length,
+            }),
+            dirName,
+          },
+        ],
+        destinationContract: contract,
+        policy,
+        frameworkComponents: [],
+        strictVerification: false,
+      })),
+    });
+  }
+
+  return { db: live, run, migrate };
 }

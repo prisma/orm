@@ -56,6 +56,7 @@ import { ifDefined } from '@internal/utils/defined';
 import { mongoTargetError } from '../mongo-target-errors';
 import { convertKeepsEveryValue, isConvertTarget } from './bson-convert';
 import type { CollModMeta } from './op-factory-call';
+import { CONDITIONS_TEXT, isConditions } from './remove-conditions';
 import {
   documentsWithObject,
   type Expression,
@@ -1619,6 +1620,31 @@ export function renameCollection(from: string, to: string): MongoMigrationPlanOp
   };
 }
 
+/** The conditions are checked although their type says what they are, because a `migration.ts` runs without a type check. */
+function removeConditionsMeta(
+  factory: string,
+  collection: string,
+  documents: DocumentEncoder,
+  conditions: Readonly<Record<string, unknown>> | undefined,
+) {
+  if (conditions === undefined) return {};
+  const problem = !isConditions(conditions)
+    ? `is not ${CONDITIONS_TEXT}`
+    : Object.hasOwn(conditions, '$jsonSchema')
+      ? 'names $jsonSchema, which the operation always replaces; it takes only the conditions beside it'
+      : undefined;
+  if (problem !== undefined) {
+    throw mongoTargetError(
+      'MIGRATION.INVALID_OPERATION_ENTRY',
+      `removeConditions of ${factory} for collection ${collection} ${problem}.`,
+      { meta: { context: factory, collection } },
+    );
+  }
+  return Object.keys(conditions).length === 0
+    ? {}
+    : { meta: { removeConditions: documents.encode('removeConditions', conditions) } };
+}
+
 export function setValidation(
   collectionName: string,
   schema: Record<string, unknown>,
@@ -1627,6 +1653,8 @@ export function setValidation(
     validationAction?: 'error' | 'warn';
     /** Whether to check first that every document fits the new validator, and stop if one does not. */
     checkDocuments?: boolean;
+    /** The conditions the operation may remove that somebody added to the validator beside its `$jsonSchema`, with the values the database holds, such as `{ $expr: { $ne: ['$name', 'root'] } }`. `db migrate` stops at any other, also at one of the same name with another value. */
+    removeConditions?: Readonly<Record<string, unknown>>;
   },
 ): MongoMigrationPlanOperation {
   const documents = documentsOf('setValidation', collectionName);
@@ -1644,6 +1672,7 @@ export function setValidation(
     id: `collection.${collectionName}.setValidation`,
     label: `Set validation on ${collectionName}`,
     operationClass: 'widening',
+    ...removeConditionsMeta('setValidation', collectionName, documents, options?.removeConditions),
     precheck: checks.precheck,
     execute: [
       {
@@ -1656,18 +1685,13 @@ export function setValidation(
 }
 
 /**
- * Matches the collection's validator body. MongoDB returns the validator through `listCollections`
- * with its keys in the order given, so the order-sensitive comparison holds once the collMod ran; a
- * validator written by hand with another key order only makes the collMod run again.
+ * Matches the collection's whole validator, so one with a condition the operation does not set is not
+ * taken as applied. MongoDB returns the validator through `listCollections` with its keys in the order
+ * given, so the order-sensitive comparison holds once the collMod ran; a validator written by hand
+ * with another key order only makes the collMod run again.
  */
-function validatorBodyFilter(validator: Readonly<Record<string, unknown>>): MongoFilterExpr {
-  const { $jsonSchema, ...rest } = validator;
-  return $jsonSchema !== undefined && Object.keys(rest).length === 0
-    ? MongoFieldFilter.eq(
-        'options.validator.$jsonSchema',
-        blindCast<MongoValue, 'a $jsonSchema validator is a plain BSON document'>($jsonSchema),
-      )
-    : MongoFieldFilter.eq('options.validator', documentValue(validator));
+function validatorFilter(validator: Readonly<Record<string, unknown>>): MongoFilterExpr {
+  return MongoFieldFilter.eq('options.validator', documentValue(validator));
 }
 
 /**
@@ -1708,11 +1732,19 @@ export function collMod(
       { meta: { context: 'collMod', collection: collectionName } },
     );
   }
+  if (meta?.removeConditions !== undefined && stored.validator === undefined) {
+    throw mongoTargetError(
+      'MIGRATION.INVALID_OPERATION_ENTRY',
+      `collMod of collection ${collectionName} accepts removing conditions from the validator, but sets no validator.`,
+      { meta: { context: 'collMod', collection: collectionName } },
+    );
+  }
 
   return documents.finish({
     id: meta?.id ?? `collection.${collectionName}.collMod`,
     label: meta?.label ?? `Modify collection ${collectionName}`,
     operationClass: meta?.operationClass ?? 'widening',
+    ...removeConditionsMeta('collMod', collectionName, documents, meta?.removeConditions),
     precheck:
       stored.validator != null
         ? [
@@ -1747,7 +1779,7 @@ export function collMod(
               ...(stored.validationAction
                 ? [MongoFieldFilter.eq('options.validationAction', stored.validationAction)]
                 : []),
-              validatorBodyFilter(stored.validator ?? {}),
+              validatorFilter(stored.validator ?? {}),
             ]),
             expect: 'exists' as const,
           },

@@ -1624,6 +1624,7 @@
 ./query-ast/control: interface MongoMigrationStep, readonly required property command: AnyMongoDdlCommand
 ./query-ast/control: interface MongoMigrationStep, readonly required property description: string
 ./query-ast/control: interface MongoOperationMeta
+./query-ast/control: interface MongoOperationMeta, readonly optional property removeConditions?: Readonly<Record<string, unknown>>
 ./query-ast/control: interface MongoOperationMeta, readonly optional property rewrite?: MongoFieldRewriteMeta
 ./query-ast/control: type AnyMongoDdlCommand = CollModCommand | CreateCollectionCommand | CreateIndexCommand | DropCollectionCommand | DropIndexCommand | RenameCollectionCommand
 ./query-ast/control: type AnyMongoInspectionCommand = ListCollectionsCommand | ListIndexesCommand
@@ -2955,6 +2956,7 @@
 ./query-ast: interface MongoMigrationStep, readonly required property command: AnyMongoDdlCommand
 ./query-ast: interface MongoMigrationStep, readonly required property description: string
 ./query-ast: interface MongoOperationMeta
+./query-ast: interface MongoOperationMeta, readonly optional property removeConditions?: Readonly<Record<string, unknown>>
 ./query-ast: interface MongoOperationMeta, readonly optional property rewrite?: MongoFieldRewriteMeta
 ./query-ast: interface MongoPreparable, readonly required property plan: MongoQueryPlan<Row>
 ./query-ast: interface MongoPreparable, required method consume(rows: AsyncIterableResult<Row>): Result
@@ -3369,6 +3371,7 @@
 ./schema-ir: class MongoSchemaIndex, required method accept<R>(visitor: MongoSchemaVisitor<R>): R
 ./schema-ir: class MongoSchemaValidator extends MongoSchemaIRNode
 ./schema-ir: class MongoSchemaValidator, constructor(options: MongoSchemaValidatorOptions)
+./schema-ir: class MongoSchemaValidator, readonly optional property otherConditions?: Readonly<Record<string, unknown>>
 ./schema-ir: class MongoSchemaValidator, readonly required property id = "validator"
 ./schema-ir: class MongoSchemaValidator, readonly required property jsonSchema: Record<string, unknown>
 ./schema-ir: class MongoSchemaValidator, readonly required property nodeKind: "validator"
@@ -3376,6 +3379,7 @@
 ./schema-ir: class MongoSchemaValidator, readonly required property validationLevel: 'moderate' | 'strict'
 ./schema-ir: class MongoSchemaValidator, required method accept<R>(visitor: MongoSchemaVisitor<R>): R
 ./schema-ir: function deepEqual(a: unknown, b: unknown): boolean
+./schema-ir: function validatorDocumentOf(validator: Pick<MongoSchemaValidator, 'jsonSchema' | 'otherConditions'>): Record<string, unknown>
 ./schema-ir: interface MongoSchemaCollectionCtorOptions
 ./schema-ir: interface MongoSchemaCollectionCtorOptions, readonly optional property indexes?: ReadonlyArray<MongoSchemaIndex>
 ./schema-ir: interface MongoSchemaCollectionCtorOptions, readonly optional property options?: MongoSchemaCollectionOptions
@@ -3400,6 +3404,7 @@
 ./schema-ir: interface MongoSchemaIndexOptions, readonly required property keys: ReadonlyArray<MongoIndexKey>
 ./schema-ir: interface MongoSchemaIndexOptions, readonly required property name: string
 ./schema-ir: interface MongoSchemaValidatorOptions
+./schema-ir: interface MongoSchemaValidatorOptions, readonly optional property otherConditions?: Readonly<Record<string, unknown>> | undefined
 ./schema-ir: interface MongoSchemaValidatorOptions, readonly required property jsonSchema: Record<string, unknown>
 ./schema-ir: interface MongoSchemaValidatorOptions, readonly required property validationAction: 'error' | 'warn'
 ./schema-ir: interface MongoSchemaValidatorOptions, readonly required property validationLevel: 'moderate' | 'strict'

@@ -94,7 +94,7 @@ import {
   PRISMA_COLLECTIONS_LOCATIONS,
   RELEASE_CANDIDATE_COLLECTION_NAME,
 } from '../prisma-collections';
-import { FilterEvaluator } from './filter-evaluator';
+import { FilterEvaluator, ListingFilterEvaluator } from './filter-evaluator';
 import {
   type RemoveStoredValueOptions,
   unrewritableFieldNameReason,
@@ -142,6 +142,11 @@ import {
   plannedMigrationsOf,
 } from './mongo-planned-migrations';
 import { adviceBeforeRepair, recordedMigrationsText } from './mongo-recorded-migrations';
+import {
+  conditionsRemovedNow,
+  removedConditionsFailure,
+  setsValidator,
+} from './mongo-removed-conditions';
 import { type RewriteCollection, rewriteRefusals } from './mongo-rewrite-refusals';
 import { storedKeyFieldAt } from './mongo-stored-key-fills';
 import { callInSentence, RemoveStoredValueCall, ReplaceStoredValueCall } from './op-factory-call';
@@ -444,7 +449,7 @@ function hasCheck(operation: AnyMongoMigrationOperation): boolean {
 }
 
 /** Whether a run skips an operation whose check shows it already ran. */
-function runSkips(checks: MigrationRunnerExecutionChecks | undefined): boolean {
+export function runSkips(checks: MigrationRunnerExecutionChecks | undefined): boolean {
   return checks?.postchecks !== false && checks?.idempotencyChecks !== false;
 }
 
@@ -2332,12 +2337,26 @@ export class MongoMigrationRunner {
     const checks = options.executionChecks;
     const skips = runSkips(checks);
     const filterEvaluator = new FilterEvaluator();
-    if (
-      skips &&
-      (await this.allChecksSatisfied(operation.postcheck, inspectionExecutor, filterEvaluator))
-    ) {
-      return { executed: false };
+    const removedConditions = () => this.removedConditionsRefusal(run, migration, operationIndex);
+    if (skips) {
+      let allSatisfied: boolean;
+      try {
+        allSatisfied = await this.allChecksSatisfied(
+          operation.postcheck,
+          inspectionExecutor,
+          filterEvaluator,
+        );
+      } catch (error) {
+        // The condition itself can be what the check cannot compare.
+        const failure = await removedConditions();
+        if (failure !== undefined) return { executed: false, failure };
+        throw error;
+      }
+      if (allSatisfied) return { executed: false };
     }
+
+    const removed = await removedConditions();
+    if (removed !== undefined) return { executed: false, failure: removed };
 
     const position = {
       operationIndex,
@@ -2428,6 +2447,51 @@ export class MongoMigrationRunner {
       }
     }
     return { executed: true };
+  }
+
+  /** The failure of a validator change that would remove a condition somebody added by hand. It compares with the operations of the whole plan, also those of migrations this run has recorded. */
+  private async removedConditionsRefusal(
+    { options, space, progress }: SpaceRun,
+    migration: PlannedMigration,
+    operationIndex: number,
+  ): Promise<MongoMigrationRunnerResult | undefined> {
+    const { operations, skipped } = progress;
+    const operation = operations[operationIndex];
+    const dirName = migrationNameOf(migration);
+    if (
+      options.executionChecks?.prechecks === false ||
+      operation === undefined ||
+      dirName === undefined ||
+      !setsValidator(operation)
+    ) {
+      return undefined;
+    }
+    const [first, ...others] = conditionsRemovedNow(
+      { operation, migration: dirName, space },
+      await this.deps.inspectionExecutor.listCollections(new ListCollectionsCommand()),
+      {
+        earlier: operations.slice(0, operationIndex),
+        later: operations.slice(operationIndex + 1),
+      },
+    );
+    if (first === undefined) return undefined;
+    const before = ranBefore({
+      operationIndex,
+      migrationStart: migration.start,
+      plan: operations,
+      skips: runSkips(options.executionChecks),
+    });
+    const name = JSON.stringify(dirName);
+    return notOk(
+      removedConditionsFailure([first, ...others], {
+        lead:
+          skipped === before.operations.length
+            ? `This run has changed nothing of migration ${name}.`
+            : `The operations of migration ${name} before this one have run and stay applied.`,
+        rerun: rerunText('Then run the command again', before),
+        started: true,
+      }),
+    );
   }
 
   /**
@@ -3100,10 +3164,11 @@ export class MongoMigrationRunner {
     inspectionExecutor: MongoInspectionCommandVisitor<Promise<Record<string, unknown>[]>>,
     filterEvaluator: FilterEvaluator,
   ): Promise<MongoMigrationCheck | undefined> {
+    const listings = new ListingFilterEvaluator();
     for (const check of checks) {
       const matchFound = isInspectionCheckSource(check.source)
-        ? (await check.source.accept(inspectionExecutor)).some((doc) =>
-            filterEvaluator.evaluate(check.filter, doc),
+        ? (await check.source.accept(inspectionExecutor)).some((info) =>
+            listings.evaluate(check.filter, info),
           )
         : await this.documentsMatch(check, check.source, filterEvaluator);
       const passed = check.expect === 'exists' ? matchFound : !matchFound;

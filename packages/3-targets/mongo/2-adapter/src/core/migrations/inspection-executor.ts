@@ -4,9 +4,7 @@ import type {
   MongoInspectionCommandVisitor,
 } from '@internal/mongo-query-ast/control';
 import { type Db, type Document, MongoServerError } from 'mongodb';
-
-/** The driver's own regular expressions keep only the options `i`, `m` and `s`, so a check would not find one with `x`. */
-const REPORTED_WHOLE = { bsonRegExp: true } as const;
+import { REPORTED_WHOLE } from '../reported-whole';
 
 /**
  * Executes the read-only catalog inspections (`listCollections` / `listIndexes`)

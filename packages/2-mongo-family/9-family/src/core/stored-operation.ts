@@ -99,6 +99,7 @@ function mapDocuments<T>(operation: T, document: Mapped): T {
       postcheck: checks,
       meta: (meta, path) =>
         mapMembers(meta, path, {
+          removeConditions: document,
           rewrite: (rewrite, at) => mapMembers(rewrite, at, { filter: document, value: document }),
         }),
     }),

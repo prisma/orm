@@ -3,13 +3,14 @@ import {
   MongoExistsExpr,
   MongoExprFilter,
   MongoFieldFilter,
+  type MongoFilterExpr,
   MongoOrExpr,
 } from '@internal/mongo-query-ast/control';
 import { MongoAggLiteral } from '@internal/mongo-query-ast/execution';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { BSON, DBRef, Decimal128, Double, Long, MaxKey, MinKey, ObjectId, Timestamp } from 'bson';
 import { describe, expect, it } from 'vitest';
-import { FilterEvaluator } from '../src/core/migrations/filter-evaluator';
+import { FilterEvaluator, ListingFilterEvaluator } from '../src/core/migrations/filter-evaluator';
 
 function evaluate(
   filter: Parameters<FilterEvaluator['evaluate']>[0],
@@ -434,6 +435,58 @@ describe('FilterEvaluator', () => {
       ] as const) {
         expect(() => evaluate(filter, doc)).toThrow(refused);
       }
+    });
+
+    it.each<readonly [name: string, compared: Record<string, unknown>]>([
+      ['another field beside it', { owner: { $ref: 'files', $id: id, $db: 'fs' }, b: 2 }],
+      ['another id', { owner: { $ref: 'fs.files', $id: new ObjectId() } }],
+      ['another collection', { owner: { $ref: 'fs.chunks', $id: id } }],
+      ['no reference', {}],
+    ])('tells whole values apart that differ however it is stored: %s', (_name, compared) => {
+      const doc = { a: { owner: new DBRef('files', id, 'fs') } };
+      expect(evaluate(comparing('a', '$eq', compared), doc)).toBe(false);
+      expect(evaluate(comparing('a', '$ne', compared), doc)).toBe(true);
+      expect(evaluate(comparing('a', '$in', [compared]), doc)).toBe(false);
+    });
+
+    it('refuses a whole value that is equal in one of the two forms', () => {
+      const doc = { a: { owner: new DBRef('files', id, 'fs') } };
+      for (const owner of [
+        { $ref: 'files', $id: id, $db: 'fs' },
+        { $ref: 'fs.files', $id: id },
+      ]) {
+        expect(() => evaluate(comparing('a', '$eq', { owner }), doc)).toThrow(refused);
+      }
+    });
+
+    it.each([
+      ['with $db', { $ref: 'files', $id: id, $db: 'fs' }],
+      ['with a dot', { $ref: 'fs.files', $id: id }],
+    ])('takes both forms as equal in a listing, given %s', (_name, owner) => {
+      const info = { options: { validator: { a: 1, owner: new DBRef('files', id, 'fs') } } };
+      const matches = (filter: MongoFilterExpr) =>
+        new ListingFilterEvaluator().evaluate(filter, info);
+      const at = 'options.validator';
+      expect(matches(comparing(at, '$eq', { a: 1, owner }))).toBe(true);
+      expect(matches(comparing(at, '$ne', { a: 1, owner }))).toBe(false);
+      expect(matches(comparing(at, '$eq', { a: 2, owner }))).toBe(false);
+      expect(matches(comparing(at, '$eq', { a: 1, owner: { ...owner, $id: 'b' } }))).toBe(false);
+      expect(matches(comparing(`${at}.a`, '$eq', 1))).toBe(true);
+      expect(matches(comparing(at, '$in', [{ a: 1, owner }]))).toBe(true);
+      for (const path of ['$ref', '$db']) {
+        expect(() => matches(comparing(`${at}.owner.${path}`, '$eq', 'fs'))).toThrow(refused);
+        expect(() => matches(comparing(`${at}.owner.${path}`, '$in', ['files']))).toThrow(refused);
+      }
+    });
+
+    it.each([
+      ['with $id: null', { $id: null }],
+      ['with another key that begins with $', { $id: id, $note: 'a' }],
+    ])('tells the two forms apart where the driver makes no reference: %s', (_name, rest) => {
+      const info = { options: { validator: { owner: { $ref: 'fs.files', ...rest } } } };
+      const split = { owner: { $ref: 'files', $db: 'fs', ...rest } };
+      const filter = comparing('options.validator', '$eq', split);
+      expect(new ListingFilterEvaluator().evaluate(filter, info)).toBe(false);
     });
 
     it('compares what is not in doubt', () => {

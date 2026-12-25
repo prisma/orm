@@ -6,7 +6,7 @@ import {
   MongoSchemaIR,
   MongoSchemaValidator,
 } from '@internal/mongo-schema-ir';
-import { type Db, MongoClient } from 'mongodb';
+import { BSONRegExp, type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { introspectSchema, isDefaultIdIndex } from '../src/core/introspect-schema';
@@ -143,6 +143,22 @@ describe('introspectSchema', () => {
       { owner: { $eq: owner } },
     ]);
     expect(orders?.validator?.jsonSchema).toStrictEqual({ properties });
+  });
+
+  it('keeps the conditions beside a $jsonSchema, with the options of a regular expression', async () => {
+    const otherConditions = { $nor: [{ name: new BSONRegExp('a  b', 'ix') }] };
+    await db.createCollection('orders', {
+      validator: { $jsonSchema: { bsonType: 'object' }, ...otherConditions },
+    });
+    await db.createCollection('emptied', { validator: {} });
+
+    const ir = await introspectSchema(db);
+
+    expect(ir.collection('orders')?.validator).toMatchObject({
+      jsonSchema: { bsonType: 'object' },
+      otherConditions,
+    });
+    expect(ir.collection('emptied')?.validator).toBeUndefined();
   });
 
   it('introspects validators', async () => {
@@ -329,7 +345,7 @@ describe('introspectSchema', () => {
       expect(isDefaultIdIndex({ key: { _id: 1 } })).toBe(true);
     });
 
-    it('treats a non-jsonSchema validator as no validator', async () => {
+    it('keeps the conditions of a validator without a $jsonSchema', async () => {
       const fakeDb = makeDb([
         {
           info: {
@@ -340,7 +356,14 @@ describe('introspectSchema', () => {
         },
       ]);
       const ir = await introspectSchema(fakeDb);
-      expect(ir.collection('audit')!.validator).toBeUndefined();
+      expect(ir.collection('audit')!.validator).toEqual(
+        new MongoSchemaValidator({
+          jsonSchema: {},
+          otherConditions: { $expr: { $gt: ['$amount', 0] } },
+          validationLevel: 'strict',
+          validationAction: 'error',
+        }),
+      );
     });
 
     it('falls back to validation defaults when level/action are absent', async () => {

@@ -41,7 +41,7 @@ Once the contract changes, you choose how the change reaches the database. This 
   - `migration.ts` — TypeScript authoring source, **framework-rendered** by `migration plan` (or `migration new`). You edit specific holes in it (see *Fill a placeholder* below) and re-emit `ops.json` / `migration.json` by running it.
 - **Contract snapshots.** `migration.ts` imports its bookend contracts from the shared, content-addressed store at `migrations/snapshots/<hex>/contract.json` + `contract.d.ts` (`<hex>` is the contract's 64-hex storage hash) — not from files inside the migration package.
 - **Self-emit.** Running `node <package dir>/migration.ts` regenerates `ops.json` and `migration.json` from the (possibly edited) TS source. This is the only supported way to update an existing migration package after edits. `<package dir>` is the directory `migration plan` or `migration new` printed; it sits under the config's `migrations.dir` (by default `migrations/app/<dir>`), so the path depends on that setting. The command works from any directory. Without `--config`, the file uses the config whose migrations directory holds it: the nearest `prisma.config.ts` above it, else the one in the working directory; if neither does, it fails with `CLI.MIGRATION_CONFIG_NOT_FOUND`. If you gave the CLI `--config`, pass the same `--config <path>` to the file.
-- **`migration.ts` shape.** Framework-rendered. A class `M extends Migration<Start, End>` (from `@prisma/orm-postgres/migration` on Postgres, `@prisma/orm-mongo/target/migration` on Mongo — see the framing block below) that assigns the two snapshot imports to `startContractJson` / `endContractJson` (`Start` is `never` and there is no `startContractJson` on a baseline) and has an `operations` getter returning an array of operation values. **On Postgres the operation factories are methods on the base class** (`this.addColumn({...})`, `this.setNotNull({...})`, `this.dataTransform(...)`) taking one options object; free helpers like `col(...)` build the column descriptors they take. **On Mongo they are free factories** (`createIndex(...)`, `dataTransform(...)`) imported beside `Migration`. The file ends with `MigrationCLI.run(import.meta.url, M)` so executing it self-emits.
+- **`migration.ts` shape.** Framework-rendered. A class `M extends Migration<Start, End>` (from `@prisma/orm-postgres/migration` on Postgres, `@prisma/orm-mongo/migration` on Mongo — see the framing block below) that assigns the two snapshot imports to `startContractJson` / `endContractJson` (`Start` is `never` and there is no `startContractJson` on a baseline) and has an `operations` getter returning an array of operation values. **On Postgres the operation factories are methods on the base class** (`this.addColumn({...})`, `this.setNotNull({...})`, `this.dataTransform(...)`) taking one options object; free helpers like `col(...)` build the column descriptors they take. **On Mongo they are free factories** (`createIndex(...)`, `dataTransform(...)`) imported beside `Migration`. The file ends with `MigrationCLI.run(import.meta.url, M)` so executing it self-emits.
 - **`placeholder(slot)`.** A sentinel the planner emits into the rendered `migration.ts` (from the same `.../migration` import as `Migration`) wherever a data transform is needed. Calling `placeholder(...)` at emit time throws `MIGRATION.UNFILLED_PLACEHOLDER` with `meta.slot` naming the hole. The user replaces the `() => placeholder(...)` arrow with a real query-plan closure (Postgres) or fills `dataTransform({ check, run })` sources (Mongo — see *Fill a placeholder*), then self-emits.
 - **`this.dataTransform(this.endContract, name, { check, run })`.** The Postgres data-transform factory. `check` is a rowset query whose presence-of-any-row signals "work remains"; `run` is one or more mutation queries that perform the backfill. Both are lazy closures returning query plans built with the SQL query builder over the end contract. `this.endContract` is the deserialized contract view the `Migration` base class builds from `endContractJson` (and the planner renders `this.endContract` as the first argument). The runner wraps `check` as `EXISTS(...)` for precheck and `NOT EXISTS(...)` for postcheck, so the same closure asserts both "there is work" and "the work is done".
 - **`placeholderPaths`.** A field on the JSON result of `migration plan`, present when a package was written with unfilled placeholders: it lists those package directories. `db migrate` will throw `MIGRATION.UNFILLED_PLACEHOLDER` until you edit each `migration.ts` and self-emit.
@@ -63,7 +63,7 @@ Files under `migrations/<space-id>/<timestamp>/migration.ts` (for your own app, 
 
 **Postgres** rendered imports point at `@prisma/orm-postgres/migration` (or `@prisma/orm-sqlite/migration` for SQLite projects): one line carrying `Migration`, `MigrationCLI`, `col`, `placeholder`, `rawSql`, `sql` when the file writes a `sql` value, and any other free helper the operations need.
 
-**Mongo** rendered imports point at one module too, `@prisma/orm-mongo/target/migration`, which carries `Migration`, `MigrationCLI`, `placeholder`, the operation factories (`createIndex`, `dataTransform`, …), and `rawAggregate` and `rawUpdateMany` for the queries of a data transform. BSON classes such as `ObjectId` come from `@prisma/orm-mongo/bson`.
+**Mongo** rendered imports point at one module too, `@prisma/orm-mongo/migration`, which carries `Migration`, `MigrationCLI`, `placeholder`, the operation factories (`createIndex`, `dataTransform`, …), and `rawAggregate` and `rawUpdateMany` for the queries of a data transform. BSON classes such as `ObjectId` come from `@prisma/orm-mongo/bson`. An older file may import from `@prisma/orm-mongo/target/migration`, which exports the same names; leave that line as it is.
 
 Treat the rendered import lines as framework-managed on both targets:
 
@@ -390,7 +390,7 @@ import {
   MigrationCLI,
   rawAggregate,
   rawUpdateMany,
-} from '@prisma/orm-mongo/target/migration';
+} from '@prisma/orm-mongo/migration';
 
 const openOldOrders = {
   customerId: new ObjectId('64b000000000000000000001'),
@@ -495,6 +495,7 @@ Postgres and SQLite first; MongoDB below. `migration plan` cannot see rows, so t
   - a field under a unique index.
 
   No temporary value and no warning: a variant's discriminator, since no temporary value names a variant.
+- **A rule somebody added to a MongoDB validator by hand,** such as an `$expr` beside Prisma's `$jsonSchema`: `db update` removes it, and `db migrate` stops at it. See *Workflow — A rule somebody added to a MongoDB validator*.
 - **Adopting a Prisma 6 MongoDB database.** A Prisma 6 database has no validator, and the first Prisma 8 plan adds one, which checks the documents first. If documents do not fit, the apply stops and names what the change touches, one `_id`, and the `mongosh` query that finds the rest. The error says why the document it shows does not fit, such as a field the new validator does not name. Fix those documents and run the command again; a plain update works, since the collection has no validator yet. Or, under `db migrate`, apply the validator over them: set `checkDocuments: false` on that `collMod` in `migration.ts`, run the file with `node`, and run `db migrate` again; they then fail their next update until they fit.
 - **Following failure advice under `db migrate`:** the migration is already written, so the error says to copy any code you wrote in its `migration.ts`, delete its directory, and run the printed `migration plan --from <hash> --name <name> …` command, which keeps the migration's name, together with the other statements you planned it with. When a way out changes the contract source first, such as making a field optional again, it says to run `contract emit` before planning again, because `migration plan` reads the emitted contract. Paths in the advice are relative to the directory the command ran from, and the commands it prints repeat the `--config` it was given, so each runs as printed from there. A printed command that connects to a database carries `--db <url>` when the run was given `--db`, or when `db.connection` in `prisma.config.ts` has no value (for example, its environment variable is not set): replace `<url>` with the database's URL.
 
@@ -508,7 +509,7 @@ pnpm prisma migration new --name <snake_slug>
 
 When the emitted contract has not changed, the new migration starts and ends at the same contract, and `migration new` needs `--from <contract>`. Such a migration must have a data step: without one, `db migrate` refuses it with `MIGRATION.CONTRACT_SPACE_VIOLATION`, and every later run, until you delete it or, if no database has applied it, add a data step and run its `migration.ts` with `node` again. With one, `db migrate` runs it only when the ref it goes to requires an invariant the migration provides; otherwise it reports the database as up to date. On PostgreSQL and MongoDB, give its data transform a new `invariantId`, one the database does not record yet (an id it already records counts as provided, so the migration is skipped), add that id to the `invariants` of a new ref, one that declares no policies, that names the contract (`migration ref set <ref> <contract>` writes the ref, then `migration ref invariant add <ref> <id>` adds the id), and apply it with `db migrate --to <ref>`. On SQLite (whose `dataTransform` takes no `invariantId`) and MySQL (which has no `dataTransform`), a `dataTransform` cannot carry a data change at a contract the database is already at: run that SQL against the database yourself.
 
-On Postgres the operations are **methods on the `Migration` base class**, each taking one options object (`this.addColumn({ schema, table, column })`); only helpers such as `col(...)` and `rawSql(...)` are imported, on the rendered `@prisma/orm-postgres/migration` line. On Mongo the operations are **free factories** imported from `@prisma/orm-mongo/target/migration`. The authoritative list for either target is the base class / module's declaration file in your `node_modules`.
+On Postgres the operations are **methods on the `Migration` base class**, each taking one options object (`this.addColumn({ schema, table, column })`); only helpers such as `col(...)` and `rawSql(...)` are imported, on the rendered `@prisma/orm-postgres/migration` line. On Mongo the operations are **free factories** imported from `@prisma/orm-mongo/migration`. The authoritative list for either target is the base class / module's declaration file in your `node_modules`.
 
 **Postgres** operations (representative set, all `this.<name>({...})`):
 
@@ -522,7 +523,7 @@ On Postgres the operations are **methods on the `Migration` base class**, each t
 - Free helpers on the import line: `col`, `primaryKey`, `unique`, `foreignKey`, `checkExpression`, `lit`, `fn` (column and constraint descriptors), and `rawSql({ id, label, operationClass, target, precheck, execute, postcheck, ... })` for DDL that no operation factory expresses. Never use `rawSql` for inserts, updates or deletes; see *Data changes go in a data transform*. The runner runs an operation's postchecks first and skips the operation when they all hold, so a `rawSql` postcheck must hold only when the operation's full effect is in place. If you cannot check that, leave `postcheck` empty: the operation then always runs.
 - Data transforms: `this.dataTransform(this.endContract, name, { check, run })`, using the migration's hydrated `this.endContract` view.
 
-**Mongo** factories (from `@prisma/orm-mongo/target/migration`):
+**Mongo** factories (from `@prisma/orm-mongo/migration`):
 
 - Collections: `createCollection`, `dropCollection`, `renameCollection(from, to)` (keeps the documents, indexes and validator), `validatedCollection`, `setValidation`.
 - Indexes: `createIndex`, `dropIndex`.
@@ -709,6 +710,8 @@ Do not `db sign` the database to a contract you inferred: that rewrites its sign
 
 ## Workflow — Recover from drift
 
+On MongoDB, a finding `users/validator:$expr` or an extra `users/validator` is a rule somebody added by hand. The ways below delete it or can't hold it, so follow *Workflow — A rule somebody added to a MongoDB validator* instead.
+
 The concept: drift means `db verify` reports the live DB schema doesn't match what the contract signature says it should be. Two valid moves, picked by which side is correct:
 
 - **The contract is right; the DB is wrong** → run a migration. Either `db update`, on a database whose migration history does not need to be kept (a local, development, staging or preview database), or `migration plan` + `db migrate`, which every database accepts and a database that changes only through migrations, such as production requires.
@@ -722,6 +725,85 @@ pnpm prisma db verify --db $DATABASE_URL --json
 ```
 
 Use `db verify` to confirm which side is wrong, then re-run it after either branch until it returns `ok` with no diagnostics.
+
+## Workflow — A rule somebody added to a MongoDB validator
+
+The concept: Prisma gives a MongoDB collection a validator with one condition, a `$jsonSchema` made from the contract. Somebody can add conditions of their own by hand, such as an `$expr`. A contract can't hold them, and the database may hold the only copy. MongoDB replaces a validator as a whole, so a change of it removes them.
+
+You are here when `db migrate` stopped with `MIGRATION.PRECHECK_FAILED` and `meta.removedConditions`, when `db verify` reports `users/validator:$expr` (or `users/validator`, a validator for which the contract has none), or when `db update` printed `MIGRATION.VALIDATOR_CONDITION_REMOVED`.
+
+**First ask the user what the rule is for and whether it may go.** Don't run `db update` because `db verify` advises it: it removes the rule. To find such rules in a database, run `prisma db verify --schema-only --db <url>`. Without `--schema-only`, a database with pending migrations stops at its contract signature, and the schema isn't looked at. That output also lists what the pending migrations will change. To see a rule in full, and to save it, run `prisma db schema --db <url>`, which changes nothing. Under the collection's `validator` it prints a line for each rule, `condition {…}`; the part in braces is what `mongosh` takes. Copy it from this output and not from `--json`, which writes an ObjectId or a date as a plain string. Don't save a validator with `EJSON.stringify` to read it back with `EJSON.parse`: that drops what stands beside a string `$regex`.
+
+**When `db migrate` stopped,** normally nothing has changed; the message says so first. When a rule was added during the run, the message says at its end which migrations are recorded and where the next run starts. For each collection it prints two lines for `mongosh`: one *adds* the rule to whatever validator the collection has at that time, so keep it, and one *removes* the rule from this database. Below them it names every pending operation that would remove the rule.
+
+- **The rule has to stay.** Write it into the validator of *every* operation the message names, in its `migration.ts`, beside the operation's own `$jsonSchema`. The next run stops at one you leave out. The message prints the rule. Don't copy the `$jsonSchema` from the message: it is the old one.
+
+  ```ts
+  import { ObjectId } from '@prisma/orm-mongo/bson';
+
+  collMod(
+    'users',
+    {
+      validator: {
+        $jsonSchema: { /* as it is in this file */ },
+        $expr: { $ne: ['$owner', new ObjectId('64b000000000000000000001')] },
+      },
+      validationLevel: 'strict',
+      validationAction: 'error',
+    },
+    { id: 'validator.users.update', operationClass: 'widening', checkDocuments: true },
+  );
+  ```
+
+  Keep the operation's other options. When the message says that an operation sets `$expr` to another value, put both into a `$and` beside its `$jsonSchema`, in place of its `$expr`: `$and: [{ $expr: /* its own */ }, { $expr: /* the rule */ }]`. This works for a condition of any name; two `$and` become one with the entries of both. The message prints the finished `$and`; when it does, replace every condition it says it stands in place of. Import the BSON classes it uses, such as `ObjectId`, from `@prisma/orm-mongo/bson`, and copy the values as they are printed: `new BSONRegExp('a b', 'x')` and `{ $regex: 'a b', $options: 'x' }` match the same documents but count as different values, and so do two objects whose keys are in another order. The run then stops again. `setValidation(name, schema, options)` takes only a `$jsonSchema`: replace it with a `collMod` that has the schema as `validator.$jsonSchema`, the level and action beside `validator`, and `checkDocuments` in the last argument. With `checkDocuments: true` the run checks the documents against the rule too, and stops when one doesn't fit.
+
+  The rule is enforced with the `validationLevel` and `validationAction` the operation sets, normally `strict` and `error`. The same holds for a rule you add back by hand after the run. If the collection was set to `warn` or `moderate` before, the rule now refuses documents it only warned about, so tell the user.
+
+  The rule stays without a gap, and a new database gets it from `db migrate`, though not from `db init` or `db update`. Tell the user the cost: `db verify` goes on warning and `--strict` fails, and each later migration that changes this validator, also one already on disk, has to set the rule again. `migration plan` leaves it out. Then a database that has passed the earlier migration stops, but a new one, which runs both, loses the rule without a message.
+- **The rule may go, from every database.** Give it with its value in the last argument of the first operation that would remove it. The message prints the option, filled in; copy it as it is:
+
+  ```ts
+  { checkDocuments: true, removeConditions: { $expr: { $ne: ['$owner', new ObjectId('64b000000000000000000001')] } } }
+  ```
+
+  A rule the option doesn't give still stops the run, and so does one of the same name with another value: the message then says that the option names another value. That is another rule, so ask the user about it too. A database that holds the rule with the accepted value loses it without a line in the output of `db migrate`: to see what goes, read the migration's `removeConditions`, not the deploy's output. The option takes one value for each name. When databases hold different rules under one name and all may go, give one here and run the line that removes the rule in the other databases. If `migration.ts` refuses a value, only the line that removes the rule is left. Prisma 8.0.1 refuses a migration with this option.
+- **The rule may go, from this database only.** Run the line that removes it, then run `db migrate` again.
+- **The migration is an extension's.** Nobody in this project can change it. Run the line that removes the rule, then `db migrate`, and when the rule has to stay, the line that adds it. Writes are not checked against the rule in between.
+
+After a change to a `migration.ts`, run it with `node`, commit it, and deploy it. Staging or another database may already have applied the migration, and you may still change it: the contract it ends at and the `$jsonSchema` stay the same, and the rule is in no contract (`references/deployed-migrations.md` § *Key Concepts*, "A repair"). That database doesn't run the migration again, so it doesn't get a rule you wrote into it. Add it there with the line that adds it.
+
+**When `db verify --strict` is red** and no migration is stopped:
+
+- **The rule has to stay:** drop `--strict` in the pipeline, if the user agrees. `db verify` then still warns about the rule, but it no longer fails on any other extra object either. Or take the collection out of Prisma's hands, as below.
+- **The rule may go,** and the database's change policy permits `db update`: run `prisma db update --dry-run` first, show the user what it removes, then run it without `--dry-run`.
+- **The rule may go,** and the database changes only through migrations: when a migration that sets this validator is pending, give the rule with its value in its `removeConditions`, as above. Otherwise save the lines `prisma db schema` prints, and have whoever owns the database remove it there:
+
+  ```js
+  const { $expr, ...validator } = db.getCollectionInfos({ name: 'users' })[0].options.validator;
+  db.runCommand({ collMod: 'users', validator });
+  ```
+
+  If another rule that stays has a regular expression with the option `x`, `mongosh` drops the option here. Then add `...` and that rule as `prisma db schema` prints it, after `...validator`: `validator: { ...validator, ...{…} }`.
+
+**When `db update` removes it.** (At an extension's migration it stops like `db migrate`, with the same message.) The warning comes when the command ends, so run `db update --dry-run` first and show the user what it prints. One line sets the whole old validator again, with its old `$jsonSchema`, so MongoDB then refuses documents with fields the new one added. To put back only the rule, use the line that adds only what stood beside the `$jsonSchema`.
+
+**To keep the rule for good,** take the collection out of Prisma's hands: `controlPolicy: 'external'` (`references/contract.md` § *Workflow — `@@control`*). Only a contract written in TypeScript can set it on MongoDB, so a project with a Prisma schema would have to write its whole contract in TypeScript first; don't start that in the middle of a deploy. Emit the contract, plan a migration, which has no operations for the collection, and deploy it. A migration that is already pending still sets the validator, so get that one through first, as above. The costs: Prisma then sets neither the validator nor the indexes of that collection and doesn't create it. `db verify` ignores what it has beyond the contract, and still fails when the collection or an index the contract declares is missing. A new database gets the rule only if a migration sets it or you add it by hand. `tolerated` doesn't help, because `db verify --strict` then fails on the whole validator.
+
+At the switch, tell the user about two more costs:
+
+- **The old `$jsonSchema` stays, and it is closed.** When somebody later adds a field to the model, MongoDB refuses to write it with `Document failed validation`, and neither `migration plan` nor `db verify --strict` says anything. So once the migration that made the collection `external` is deployed, take the old `$jsonSchema` out by hand in each database and keep only the rule. If a condition holds a regular expression with the option `x`, don't use `rule` below: `mongosh` drops the option as it reads the validator. Write the conditions there as `prisma db schema` prints them. In `mongosh`:
+
+  ```js
+  const { $jsonSchema, ...rule } = db.getCollectionInfos({ name: 'users' })[0].options.validator;
+  db.runCommand({ collMod: 'users', validator: rule });
+  ```
+
+  MongoDB then no longer checks the fields of the documents. To keep that check, leave the `$jsonSchema` in and change it by hand for each new field. Or set `additionalProperties: true` in it, or, for a model with variants, in each entry of its `oneOf`: MongoDB then accepts new fields unchecked and still checks the others. A new database has the old `$jsonSchema` too, when earlier migrations create the collection, so one that CI builds each time needs this on every run.
+- **Every new index is made by hand, in every database.** `db migrate` stops at its end when an index the contract declares is missing. On a new database, a plain `db migrate` therefore stops at the last migration. When that is also the only one, nothing is recorded, and a second run finds collections it wants to create. So migrate a new database in three steps:
+
+  1. `prisma db migrate --to <the migration that made the collection external> --db <url>`
+  2. Create the index in `mongosh`, for example `db.users.createIndex({ tag: 1 })`, with the name and options the contract gives it.
+  3. `prisma db migrate --db <url>`
 
 ## Workflow — Recover from a partially-applied migration
 
@@ -833,7 +915,7 @@ In a terminal the command asks each question in turn; type `delete`, `allow`, or
 11. **Calling Postgres operations as free functions.** `addColumn('public', 'user', {...})` does not exist as an import; the operations are `this.addColumn({ schema, table, column })` and friends on the `Migration` base class, with `col(...)` building the column. Only `col`, `rawSql`, `placeholder`, `Migration`, and `MigrationCLI` are imported.
 8. **Renaming a model or field without a statement.** The planner cannot tell a rename from a drop and a create, so without a statement it plans a destructive drop+add. State the rename on the command line: `migration plan --name <slug> --rename User:Person --rename Person.email:Person.emailAddress`, or the same `--rename` flags on `db update`. A field is named through its model as the new contract names it. The planner then renames the table or column and the constraints and indexes named after it; on MongoDB it renames the collection, and the field in every document that holds it (only in that variant's documents for a variant's field). On MongoDB a field is named by its name in the contract, as on SQL: `id @map("_id")` is `User.id`. A statement that keeps the stored name, such as `--rename User.name:User.title` where both are stored as `display_name`, plans nothing; one that changes it renames the field in the documents. A model or field whose name stays and whose `@@map` or `@map` changes needs no statement, on MongoDB as on SQL (see pitfall 16).
 9. **Planning with no `db` ref and no `--from` in a project that already has migrations.** The origin falls through to the empty database, which would make the plan a full-create migration; `migration plan` refuses with `MIGRATION.PLAN_ORIGIN_UNKNOWN` rather than writing it. Pick the exit that matches your intent — the error lists them, and `references/migration-model.md` § *The trap* explains which to choose.
-10. **Hand-authoring `migration.ts` from a blank file, or rewriting the rendered import line.** Migration files are framework-rendered — let `prisma migration plan` (or `migration new`) render the package, then fill the holes the framework leaves for you (or add operations to the empty `operations` getter in a `migration new` scaffold). Leave the rendered migration import path alone (`@prisma/orm-postgres/migration`, `@prisma/orm-sqlite/migration`, or `@prisma/orm-mongo/target/migration`) and add extra migration helper symbols to that line rather than rewriting it; additional imports needed for data-transform queries (`@prisma/orm-postgres/runtime` and `@prisma/orm-postgres/static` on Postgres, `@prisma/orm-mongo/query-ast/execution` on Mongo) go alongside it.
+10. **Hand-authoring `migration.ts` from a blank file, or rewriting the rendered import line.** Migration files are framework-rendered — let `prisma migration plan` (or `migration new`) render the package, then fill the holes the framework leaves for you (or add operations to the empty `operations` getter in a `migration new` scaffold). Leave the rendered migration import path alone (`@prisma/orm-postgres/migration`, `@prisma/orm-sqlite/migration`, or `@prisma/orm-mongo/migration`) and add extra migration helper symbols to that line rather than rewriting it; additional imports needed for data-transform queries (`@prisma/orm-postgres/runtime` and `@prisma/orm-postgres/static` on Postgres, `@prisma/orm-mongo/query-ast/execution` on Mongo) go alongside it.
 12. **Replaying migrations onto a database that is already ahead.** `db migrate` on a database with no contract signature runs every migration, skipping operations already applied. When the database is already past a migration (it has `x int8` where the migration adds `x int4`), the run stops at that migration's precheck with `MIGRATION.PRECHECK_FAILED`. Adopt such a database with `prisma db sign` (after `contract infer` if needed), not by replaying history.
 13. **Running Prisma 7 `migrate` commands against Prisma 8.** Each one answers `CLI.V7_COMMAND` with its Prisma 8 command: `migrate dev` is `contract emit`, `migration status` (which prints the `migration plan` that takes the database to the new contract), running that `migration plan`, then `db migrate`; when migrations on disk already lead to the new contract, `migration status` prints no plan, so skip that step and run `db migrate`; `migrate deploy` is `db migrate`; `migrate reset` has no equivalent, because Prisma 8 has no reset: `db update` brings the database to the contract instead, asking before it loses data, but it keeps existing rows and runs no seed steps or data transforms (a database that changes only through migrations is moved with `db migrate`); `migrate status` is `migration status`; `migrate diff` is `db update --dry-run`, or `migration plan` to write a migration package; `migrate resolve` is `db sign <migration>`, which moves the database's contract signature to that migration after checking its schema, but leaves `migration status` without an applied mark. While Prisma 7 still owns the migrations, install Prisma 7's CLI with `npm install --save-dev @prisma/prisma7@7` and run every one of them except `migrate diff`, whose replacement only reads, as `prisma7 migrate <command>` instead; `migrate resolve` runs as `prisma7 migrate resolve --applied <migration>`.
 14. **Changing rows outside a data transform.** A `rawSql` step that inserts, updates or deletes rows, or a Postgres transform whose query comes from `db.raw.sql` or contains `fns.raw`. Write it in a `dataTransform` (with a `check` on Postgres and Mongo); on Postgres, build its queries with the SQL query builder. *Data changes go in a data transform* explains why. If the builder cannot express it, stop (see *When the SQL query builder cannot express the transform*).
@@ -860,7 +942,7 @@ For the full graph topology: `pnpm prisma migration graph` (also supports `--leg
 
 ## `@@control` and DDL scope
 
-Objects whose `@@control` policy excludes them from Prisma 8's managed surface are omitted from planned DDL. The four policies are: `managed` (Prisma plans and applies DDL), `tolerated` (Prisma creates it when it is missing, and never alters or drops it), `external` (no DDL; `db verify` fails when it is missing or differs), `observed` (no DDL; `db verify` warns when it is missing or differs, and never fails). On an `observed` table, `db verify` reports what the contract does not declare, such as an extra column or row-level security policy, only with `--strict`, as a warning. Declare `@@control(managed|tolerated|external|observed)` in your schema; see `references/contract.md` and [`packages/2-sql-family/2-authoring/contract-psl/README.md`](https://github.com/prisma/orm/blob/main/packages/2-sql-family/2-authoring/contract-psl/README.md) for authoring syntax.
+Objects whose `@@control` policy excludes them from Prisma 8's managed surface are omitted from planned DDL. The four policies are: `managed` (Prisma plans and applies DDL), `tolerated` (Prisma creates it when it is missing, and never alters or drops it), `external` (no DDL; `db verify` fails when it is missing or lacks something the contract declares, or has it in another form; on MongoDB the contract then declares no validator, so any validator passes, also none), `observed` (no DDL; `db verify` warns when it is missing or differs, and never fails). On an `observed` table, `db verify` reports what the contract does not declare, such as an extra column or row-level security policy, only with `--strict`, as a warning. Declare `@@control(managed|tolerated|external|observed)` in your schema, or, on MongoDB, `controlPolicy` in a TypeScript contract; see `references/contract.md` and [`packages/2-sql-family/2-authoring/contract-psl/README.md`](https://github.com/prisma/orm/blob/main/packages/2-sql-family/2-authoring/contract-psl/README.md) for authoring syntax.
 
 ## Telemetry
 

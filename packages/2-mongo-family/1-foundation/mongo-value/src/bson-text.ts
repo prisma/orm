@@ -4,6 +4,12 @@ import { extendedJsonKeyOf } from './extended-json-form';
 
 const SUBTYPE_UUID = 4;
 
+/** `mongosh` takes these two characters for the end of a line, also in a string, and `JSON.stringify` leaves them as they are. */
+const LINE_END_ESCAPES: Readonly<Record<string, string>> = {
+  '\u2028': '\\u2028',
+  '\u2029': '\\u2029',
+};
+
 type Language = 'mongosh' | 'typescript';
 
 /** How a printer prints: the language, and whether documents are in the form `toExtendedJson` writes. */
@@ -166,6 +172,11 @@ function storedScalarText(json: object, key: string, printing: Printing): string
   }
 }
 
+/** `"__proto__": …` in an object literal sets the prototype and no field, unless the name is computed. */
+function memberName(name: string): string {
+  return name === '__proto__' ? '["__proto__"]' : JSON.stringify(name);
+}
+
 function bsonText(value: unknown, printing: Printing): string {
   const scalar = scalarText(value, printing.language);
   if (scalar !== undefined) return scalar;
@@ -175,7 +186,7 @@ function bsonText(value: unknown, printing: Printing): string {
     const stored = key === undefined ? undefined : storedScalarText(value, key, printing);
     if (stored !== undefined) return stored;
     const entries = documentEntries(value).filter(([, entry]) => entry !== undefined);
-    return `{${entries.map(([name, entry]) => `${JSON.stringify(name)}:${bsonText(entry, printing)}`).join(',')}}`;
+    return `{${entries.map(([name, entry]) => `${memberName(name)}:${bsonText(entry, printing)}`).join(',')}}`;
   }
   return JSON.stringify(value) ?? String(value);
 }
@@ -184,7 +195,8 @@ function bsonText(value: unknown, printing: Printing): string {
  * A value as `mongosh` takes it: `ObjectId("…")`, `ISODate("…")`, `UUID("…")`, and what JSON holds as `JSON.stringify` writes it. With `stored`, the documents in it are in the form `toExtendedJson` writes, so `{ $oid: "…" }` is printed as `ObjectId("…")`.
  */
 export function mongoshText(value: unknown, options?: { readonly stored?: boolean }): string {
-  return bsonText(value, { language: 'mongosh', stored: options?.stored === true });
+  const text = bsonText(value, { language: 'mongosh', stored: options?.stored === true });
+  return text.replace(/[\u2028\u2029]/g, (end) => LINE_END_ESCAPES[end] ?? end);
 }
 
 /** A value JSON cannot hold, as the TypeScript that builds it, such as `new ObjectId("…")`, or `undefined` for a value JSON holds and for a document or an array. */

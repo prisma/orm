@@ -467,6 +467,7 @@ describe('mongoshText', () => {
     ],
     [new Binary(new Uint8Array([1, 2])), 'BinData(0, "AQI=")'],
     [new Long(5), 'Long("5")'],
+    [{ 'a\u2028': '\\\u2029' }, '{"a\\u2028":"\\\\\\u2029"}'],
     [5n, 'Long("5")'],
     [new Int32(5), 'Int32(5)'],
     [new Double(5), 'Double(5)'],
@@ -494,6 +495,14 @@ describe('mongoshText', () => {
 
   it('prints a document with a key of Extended JSON as it is, unless told that it is stored', () => {
     expect(mongoshText({ a: { $oid: id } })).toBe(`{"a":{"$oid":"${id}"}}`);
+  });
+
+  it('prints a field named __proto__ so that it stays a field', () => {
+    const value = JSON.parse('{"a":[{"__proto__":{"$exists":true}}]}');
+    const text = mongoshText(value);
+    expect(text).toBe('{"a":[{["__proto__"]:{"$exists":true}}]}');
+    expect(new Function(`return ${text}`)()).toEqual(value);
+    expect(Object.keys(new Function(`return ${text}`)().a[0])).toEqual(['__proto__']);
   });
 
   it('prints a DBRef as the document the driver read it from', () => {

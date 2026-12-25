@@ -99,8 +99,10 @@ describe('createIndex postcheck options', () => {
 });
 
 describe('collMod postcheck', () => {
-  it('compares the whole validator in the postcheck when it is not only a $jsonSchema', () => {
-    const validator = { status: { $in: ['active', 'archived'] } };
+  it.each([
+    [{ status: { $in: ['active', 'archived'] } }],
+    [{ $jsonSchema: { bsonType: 'object' } }],
+  ])('compares the whole validator %j', (validator) => {
     const op = collMod('users', { validator, validationLevel: 'strict' });
 
     expect(op.postcheck[0]!.filter).toEqual(

@@ -681,6 +681,18 @@ model AuditLog {
 }
 ```
 
+On MongoDB a Prisma schema has no `@@control`. Set the policy on the model in a contract written in TypeScript:
+
+```ts
+const User = model('User', {
+  collection: 'users',
+  controlPolicy: 'external',
+  fields: { /* … */ },
+});
+```
+
+A MongoDB collection that isn't `managed` gets no validator from Prisma. One that was `managed` before keeps the old one, which refuses fields you add later: see `references/migrations.md` § *Workflow — A rule somebody added to a MongoDB validator*, "To keep the rule for good".
+
 A contract-level default can be set via `defaultControlPolicy` on `prismaContract(path, { defaultControlPolicy })`. See `references/migrations.md` for how control policies affect DDL planning.
 
 ## Workflow — `@prisma/orm-extension-supabase`

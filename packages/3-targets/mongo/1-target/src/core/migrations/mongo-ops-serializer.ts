@@ -56,6 +56,7 @@ import { isStructuredError, type StructuredError } from '@internal/utils/structu
 import { type } from 'arktype';
 import * as bson from 'bson';
 import { mongoTargetError } from '../mongo-target-errors';
+import { CONDITIONS_TEXT, isConditions } from './remove-conditions';
 
 const IndexKeyDirection = type('1 | -1 | "text" | "2dsphere" | "2d" | "hashed"');
 const IndexKeyJson = type({ '+': 'reject', field: 'string', direction: IndexKeyDirection });
@@ -363,8 +364,15 @@ const StepJson = type({
   command: 'Record<string, unknown>',
 });
 
+const RemovableConditionsJson = type('Record<string, unknown>').narrow(
+  (conditions, context) =>
+    (isConditions(conditions) && !Object.hasOwn(conditions, '$jsonSchema')) ||
+    context.mustBe(`${CONDITIONS_TEXT}, and without $jsonSchema`),
+);
+
 const OperationMetaJson = type({
   '+': 'reject',
+  'removeConditions?': RemovableConditionsJson,
   'rewrite?': type({
     '+': 'reject',
     kind: '"cast"',

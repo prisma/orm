@@ -10,6 +10,7 @@ import { bsonClassTag, documentEntries, type MongoCollation } from '@internal/mo
 import { isReservedCollectionName } from '@internal/target-mongo/prisma-collections';
 import { blindCast } from '@internal/utils/casts';
 import type { Db, Document } from 'mongodb';
+import { REPORTED_WHOLE } from './reported-whole';
 
 function parseIndexKeys(keySpec: Record<string, unknown>): MongoIndexKey[] {
   const keys: MongoIndexKey[] = [];
@@ -68,17 +69,15 @@ function parseIndex(doc: Document): MongoSchemaIndex {
 }
 
 function parseValidator(options: Document): MongoSchemaValidator | undefined {
-  const validator = options['validator'] as Record<string, unknown> | undefined;
-  if (!validator) return undefined;
-
-  const jsonSchema = blindCast<
-    Record<string, unknown> | undefined,
-    'MongoDB accepts only a document as a $jsonSchema'
-  >(withoutDbRefs(validator['$jsonSchema']));
-  if (!jsonSchema) return undefined;
+  const { $jsonSchema: jsonSchema, ...otherConditions } = blindCast<
+    { readonly $jsonSchema?: Record<string, unknown> } & Record<string, unknown>,
+    'MongoDB accepts only a document as a validator, and as a $jsonSchema'
+  >(withoutDbRefs(options['validator'] ?? {}));
+  if (jsonSchema === undefined && Object.keys(otherConditions).length === 0) return undefined;
 
   return new MongoSchemaValidator({
-    jsonSchema,
+    jsonSchema: jsonSchema ?? {},
+    otherConditions,
     validationLevel: (options['validationLevel'] as 'strict' | 'moderate') ?? 'strict',
     validationAction: (options['validationAction'] as 'error' | 'warn') ?? 'error',
   });
@@ -118,7 +117,7 @@ function parseCollectionOptions(info: Document): MongoSchemaCollectionOptions | 
 }
 
 export async function introspectSchema(db: Db): Promise<MongoSchemaIR> {
-  const collectionInfos = await db.listCollections().toArray();
+  const collectionInfos = await db.listCollections({}, REPORTED_WHOLE).toArray();
 
   const collections: MongoSchemaCollection[] = [];
 

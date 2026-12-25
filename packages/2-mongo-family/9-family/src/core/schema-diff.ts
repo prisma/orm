@@ -1,5 +1,9 @@
 import type { ControlPolicy } from '@internal/contract/types';
-import type { SchemaDiffIssue, VerifierOutcome } from '@internal/framework-components/control';
+import type {
+  NodeMismatchExplanation,
+  SchemaDiffIssue,
+  VerifierOutcome,
+} from '@internal/framework-components/control';
 import { canonicalize, indexLookupKey } from '@internal/mongo-contract';
 import {
   deepEqual,
@@ -17,7 +21,8 @@ import { verifierDisposition } from './schema-verify/verifier-disposition';
  *
  * Each issue's `path` carries the coordinate — `[collectionName]` for a
  * whole-collection finding, `[collectionName, 'index:…' | 'validator' |
- * 'options']` for an auxiliary — and `expected`/`actual` carry the real
+ * 'validator:…' | 'options']` for an auxiliary, where `validator:…` names one
+ * condition a validator has beside its `$jsonSchema` — and `expected`/`actual` carry the real
  * Mongo schema-IR node the finding concerns.
  */
 export interface MongoSchemaDiff {
@@ -120,6 +125,24 @@ export function diffMongoSchemas(
   return { failures, warnings };
 }
 
+/** What `db verify` says of a condition or a validator that only the database has. The command's own advice is `db update`, which deletes it on a managed collection, or a change of the contract, which cannot hold it. */
+function addedByHand(what: string, controlPolicy: ControlPolicy): NodeMismatchExplanation {
+  if (controlPolicy === 'managed') {
+    return {
+      cause: 'differs',
+      text: `Somebody added ${what} by hand, and the database may hold the only copy. A contract cannot hold it, and db update removes it, so ask first what it is for. The error reference says how to keep it, under MIGRATION.PRECHECK_FAILED`,
+    };
+  }
+  const accept =
+    controlPolicy === 'tolerated'
+      ? ". With controlPolicy: 'external', db verify --strict accepts it"
+      : '';
+  return {
+    cause: 'differs',
+    text: `Prisma leaves ${what} alone, because the control policy of the collection is ${controlPolicy}${accept}`,
+  };
+}
+
 function diffIndexes(
   collName: string,
   live: MongoSchemaCollection,
@@ -199,6 +222,7 @@ function diffValidator(
       {
         path: [collName, 'validator'],
         actual: live.validator,
+        explanation: addedByHand('this validator', collectionControlPolicy),
       },
       strict ? 'fail' : 'warn',
       failures,
@@ -225,6 +249,20 @@ function diffValidator(
         actual: liveVal,
       },
       'fail',
+      failures,
+      warnings,
+    );
+  }
+
+  for (const condition of Object.keys(liveVal.otherConditions ?? {})) {
+    emitMongoIssueUnderControlPolicy(
+      collectionControlPolicy,
+      {
+        path: [collName, `validator:${condition}`],
+        actual: liveVal,
+        explanation: addedByHand(`the condition ${condition}`, collectionControlPolicy),
+      },
+      strict ? 'fail' : 'warn',
       failures,
       warnings,
     );
