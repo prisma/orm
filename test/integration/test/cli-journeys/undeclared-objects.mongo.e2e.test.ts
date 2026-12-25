@@ -153,6 +153,49 @@ describe('Journey: db init on a MongoDB database with undeclared objects', {
     expect(await db.collection('users').indexes()).toMatchObject([{}, { unique: true }]);
   });
 
+  it('refuses to replace a text index made by hand, as the database reports it, by a declared one', async () => {
+    const { ctx, db } = await setup();
+    expectSuccess(await runDbInit(ctx, ['--no-interactive']), 'first db init');
+    await db.collection('users').createIndex({ email: 'text' }, { name: 'by_hand' });
+    writeFileSync(
+      join(ctx.testDir, 'contract.prisma'),
+      USER.replace('@@index([email])', '@@index([email])\n  @@textIndex([name])'),
+      'utf-8',
+    );
+    expectSuccess(await runContractEmit(ctx), 'contract emit with a text index');
+
+    const init = await runDbInit(ctx, ['--no-interactive', '--json']);
+
+    expect(engineError(init)).toMatchObject({
+      code: 'MIGRATION.PLANNING_FAILED',
+      meta: {
+        conflicts: [
+          { kind: 'MIGRATION.POLICY_VIOLATION', summary: expect.stringContaining('by_hand') },
+        ],
+      },
+    });
+  });
+
+  it('refuses a capped collection the contract does not declare as capped', async () => {
+    const { ctx, db } = await setup();
+    await db.createCollection('users', { capped: true, size: 4096 });
+
+    const init = await runDbInit(ctx, ['--no-interactive', '--json']);
+
+    expect(engineError(init)).toMatchObject({
+      code: 'MIGRATION.PLANNING_FAILED',
+      meta: {
+        conflicts: [
+          {
+            kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+            summary:
+              'Collection "users" has the option "capped", which the contract does not declare',
+          },
+        ],
+      },
+    });
+  });
+
   it('db update still asks before it drops the undeclared collection', async () => {
     const { ctx, reports } = await setup();
     const before = await reports();

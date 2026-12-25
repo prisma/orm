@@ -1,6 +1,7 @@
 import type { MongoIndexKey } from '@internal/mongo-contract';
 import {
   MongoSchemaCollection,
+  MongoSchemaCollectionOptions,
   MongoSchemaIndex,
   type MongoSchemaIndexOptions,
 } from '@internal/mongo-schema-ir';
@@ -97,6 +98,22 @@ describe('MongoMigrationPlanner under a policy that only adds, as db init plans'
         kind: 'MIGRATION.POLICY_VIOLATION',
         summary: expect.stringMatching(/^widening operation disallowed: Drop index /),
         why: "Policy does not allow 'widening' operations",
+      },
+    ]);
+  });
+
+  it('refuses an undeclared option MongoDB cannot remove, and says how to declare or remove it', () => {
+    const live = new MongoSchemaCollection({
+      name: 'users',
+      options: new MongoSchemaCollectionOptions({ capped: { size: 4096 } }),
+    });
+    const to = contract('plain', { User: { collection: 'users', fields: FIELDS } }, { users: {} });
+
+    expect(refusal(plan({ from: null, to, schema: [live], policy: ADDITIVE }))).toEqual([
+      {
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+        summary: 'Collection "users" has the option "capped", which the contract does not declare',
+        why: 'MongoDB cannot remove "capped" from a collection that exists. To keep the option, declare it in the `collectionOptions` of a model stored in "users", which only a TypeScript contract has; then run `prisma contract emit` and this command again. To remove it, stop every write to "users", copy its documents into a new collection without the option, and check the copy. Then drop "users", give the new collection its name, and run this command again.',
       },
     ]);
   });

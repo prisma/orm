@@ -1772,9 +1772,15 @@ describe('MongoMigrationPlanner', () => {
         frameworkComponents: [],
         snapshotsImportPath: '../../snapshots',
       });
-      expect(result.kind).toBe('failure');
-      if (result.kind !== 'failure') throw new Error('Expected failure');
-      expect(result.conflicts.some((c) => c.summary.includes('immutable'))).toBe(true);
+      expect(result).toMatchObject({
+        kind: 'failure',
+        conflicts: [
+          {
+            summary:
+              'Collection "events" has the option "capped", which the contract does not declare',
+          },
+        ],
+      });
     });
 
     it('reports conflict when clusteredIndex changes', () => {

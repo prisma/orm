@@ -479,7 +479,6 @@ function applyBlocks(
       'not removed after apply',
       configuredExtensionIds,
       invocation,
-      dropsUndeclared,
     ),
     ...(advanced === null || advanced === undefined
       ? []
@@ -499,8 +498,8 @@ function applyBlocks(
 /**
  * What a `db init` / `db update` result looks like in human mode. Printed commands repeat
  * `invocation`, and a printed `migration plan` is `migrationPlan`, which `db init`
- * does not give. `command` tells whether the plan could drop what no contract declares, which only
- * `db update` does.
+ * does not give. Only `db update` drops what no contract declares. Not every drop is `destructive`:
+ * dropping an enum type loses no data and is `widening`. No drop is `additive`.
  */
 export function migrationResultBlocks(
   result: MigrationCommandResult,
@@ -509,7 +508,9 @@ export function migrationResultBlocks(
   configuredExtensionIds: ReadonlySet<string>,
   command: 'db init' | 'db update',
 ): readonly Block[] {
-  const dropsUndeclared = command === 'db update' && result.plan.operations.length > 0;
+  const dropsUndeclared =
+    command === 'db update' &&
+    result.plan.operations.some(({ operationClass }) => operationClass !== 'additive');
   return result.mode === 'plan'
     ? planBlocks(result, invocation, migrationPlan, configuredExtensionIds, dropsUndeclared)
     : applyBlocks(result, invocation, migrationPlan, configuredExtensionIds, dropsUndeclared);

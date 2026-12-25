@@ -21,7 +21,7 @@ import { join } from 'pathe';
 import { afterEach, describe, expect, it } from 'vitest';
 import { executeMigrate } from '../../src/control-api/operations/migrate';
 import type { MigrateSuccess } from '../../src/control-api/types';
-import { leftoverSignatureBlocks } from '../../src/orm/db/migration-blocks';
+import { leftoverSignatureBlocks, migrationResultBlocks } from '../../src/orm/db/migration-blocks';
 import { dbMigrateApplyOutputOf } from '../../src/orm/output/db';
 import type { CliInvocation } from '../../src/utils/printed-command';
 import { databaseConfig } from '../helpers/database-config';
@@ -308,6 +308,46 @@ describe('executeMigrate and a signature of a space the project no longer has', 
       ]);
     });
   });
+
+  it.each([
+    { command: 'db update', operationClass: 'destructive', says: 'An apply drops any object' },
+    { command: 'db update', operationClass: 'widening', says: 'An apply drops any object' },
+    {
+      command: 'db update',
+      operationClass: 'additive',
+      says: 'The database objects it created stay',
+    },
+    {
+      command: 'db init',
+      operationClass: 'additive',
+      says: 'The database objects it created stay',
+    },
+  ] as const)(
+    '$command with a $operationClass operation says "$says"',
+    ({ command, operationClass, says }) => {
+      const blocks = migrationResultBlocks(
+        {
+          mode: 'plan',
+          plan: {
+            destination: { storageHash: APP_HEAD },
+            operations: [{ id: 'one', label: 'One operation', operationClass }],
+          },
+          signaturesToRemove: [LEFTOVER],
+          advancedRef: null,
+          plannedAdvanceRef: null,
+          summary: '',
+        },
+        INVOCATION,
+        undefined,
+        new Set(),
+        command,
+      );
+
+      expect(blocks).toContainEqual(
+        expect.objectContaining({ kind: 'summary', text: expect.stringContaining(says) }),
+      );
+    },
+  );
 
   it('repeats --db in the command it prints when the run was given one', () => {
     const [block] = leftoverSignatureBlocks(
