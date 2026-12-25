@@ -73,6 +73,7 @@ function planMayCreate(plan: MongoQueryPlan, collection: string): boolean {
 class PendingCollections {
   readonly #steps: readonly Step[];
   readonly #exists: (collection: string) => boolean;
+  readonly #mayExist = new Map<string, boolean>();
 
   constructor(
     operations: readonly AnyMongoMigrationOperation[],
@@ -125,7 +126,12 @@ class PendingCollections {
   }
 
   #mayExistBefore(collection: string, step: number): boolean {
-    return this.#exists(collection) || this.#mayBeMadeBetween(collection, -1, step);
+    const key = `${step} ${collection}`;
+    const known = this.#mayExist.get(key);
+    if (known !== undefined) return known;
+    const mayExist = this.#exists(collection) || this.#mayBeMadeBetween(collection, -1, step);
+    this.#mayExist.set(key, mayExist);
+    return mayExist;
   }
 
   #mayBeMadeBetween(collection: string, after: number, before: number): boolean {
@@ -258,7 +264,7 @@ export async function dropOfRenamedCollection(
     made !== undefined
       ? {
           summary: mayHold,
-          why: `${stillToRename}${made === failing.from ? '' : `, which the pending migrations first make from ${made}`}. But ${made} has no validator and no index, while ${name} has a validator. So MongoDB has probably made ${made} for a write, after an earlier db migrate had renamed the real one and then stopped. Look at what ${name} holds. If it holds the documents that were in ${from}, ${sameMigration ? sameMigrationText(renames, made) : `${followText(name)} It also says what to do with the documents that ${made} holds now.`} If it does not, rename ${name} to an unused name and run the command again, which then drops nothing.`,
+          why: `${stillToRename}${made === failing.from ? '' : `, which the pending migrations first make from ${made}`}. But ${made} has no validator and no index, while ${name} has a validator. So MongoDB has probably made ${made} for a write, after an earlier db migrate had renamed the real one and then stopped. Look at what ${name} holds. If it holds the documents that were in ${from}, ${sameMigration ? sameMigrationText(renames, made) : `${followText(name)} It also says what to do with the documents that ${made} holds now.`} If it does not, rename ${name} to an unused name and run the command again, which then drops nothing. But if a pending migration reads or changes ${name} before the drop, leave ${name} and give ${made} an index instead: the run then does all of it, and drops ${name}.`,
         }
       : exists(name)
         ? {
@@ -299,5 +305,5 @@ function sameMigrationText(renames: readonly Rename[], madeByWrite?: string): st
     madeByWrite === undefined
       ? ''
       : `rename ${madeByWrite} to an unused name, and copy the documents of it that you need back at the end. Then `;
-  return `${aside}rename it back in mongosh with ${back}, then run the command again: the migration's drop has no check, so it runs again. But if db migrate of Prisma 8.0.1 stopped on this database, first follow ${UPGRADE_SECTION}.`;
+  return `${aside}rename it back in mongosh with ${back}, then run the command again: the migration's drop has no check, so it runs again. A data transform without a check runs again too. If it has already changed the documents and must not change them twice, give it a check first. But if db migrate of Prisma 8.0.1 stopped on this database, first follow ${UPGRADE_SECTION}.`;
 }

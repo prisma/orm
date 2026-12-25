@@ -209,7 +209,7 @@ describe('dropOfRenamedCollection', () => {
 
       expect(stop?.message).toContain('which may hold the documents of collection b');
       expect(stop?.why).toMatch(
-        /MongoDB has probably made b for a write.* Look at what a holds\..* If it does not, rename a to an unused name and run the command again, which then drops nothing\.$/,
+        /MongoDB has probably made b for a write.* Look at what a holds\..* If it does not, rename a to an unused name and run the command again, which then drops nothing\. But if a pending migration reads or changes a before the drop, leave a and give b an index instead/,
       );
     });
 
@@ -243,6 +243,26 @@ describe('dropOfRenamedCollection', () => {
       /rename collection b to a, which the pending migrations first make from x\. But x has no validator .* rename a to an unused name and run the command again/,
     );
     expect(stop?.why).not.toContain('the database has no b');
+  });
+
+  it('answers at once for many renames back and forth', async () => {
+    const backAndForth = Array.from({ length: 40 }, () => [
+      renameCollection('a', 'b'),
+      renameCollection('b', 'a'),
+    ]).flat();
+
+    const stop = await stopOf(
+      [[dropCollection('z'), ...backAndForth, renameCollection('a', 'z')]],
+      ['z'],
+    );
+
+    expect(stop?.meta).toMatchObject({ droppedCollection: 'z', renamedCollection: 'a' });
+  });
+
+  it('warns of a data transform that runs again when one migration drops and renames', async () => {
+    expect((await stopOf([[DROP, RENAME]], ['a']))?.why).toContain(
+      'A data transform without a check runs again too.',
+    );
   });
 
   it('leaves out a later match that would drop nothing', async () => {
