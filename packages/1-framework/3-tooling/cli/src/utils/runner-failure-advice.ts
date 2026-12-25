@@ -467,9 +467,11 @@ export function dbInitRowsWithoutValueAdvice(
 ): RunnerAdvice {
   const field = reports[0]?.field;
   const subject = field === undefined ? 'it' : `field "${field}"`;
+  const args = invocation.rerunArgs ?? [];
+  const dryRun = quoted(cliCommand(invocation, 'db update', [...args, '--dry-run']));
   return [
     editFileAction(
-      `Make ${subject} optional in the contract source; then run ${quoted(cliCommand(invocation, 'contract emit'))} and ${quoted(cliCommand(invocation, 'db init', invocation.rerunArgs ?? []))}; then make it required again in the contract source; then ${emitStep(invocation)}; then run ${quoted(cliCommand(invocation, 'db update', invocation.rerunArgs ?? []))}, which says how to give the rows a value`,
+      `Make ${subject} optional in the contract source; then run ${quoted(cliCommand(invocation, 'contract emit'))} and ${quoted(cliCommand(invocation, 'db init', args))}; then make it required again in the contract source; then ${emitStep(invocation)}; then look at ${dryRun}, because the update also drops what no contract declares; then run ${quoted(cliCommand(invocation, 'db update', args))}, which says how to give the rows a value`,
     ),
   ];
 }

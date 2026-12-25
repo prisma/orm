@@ -533,7 +533,13 @@ describe('db init', () => {
           {
             kind: 'run-command',
             label:
-              'Apply the change with db update, which asks what each operation that would lose data means',
+              'See everything db update would change: it also drops other objects no contract declares, and it drops an index without asking',
+            command: 'prisma-test db update --dry-run',
+          },
+          {
+            kind: 'run-command',
+            label:
+              'Declare in your contract what you want to keep, run `prisma-test contract emit`, then apply the rest',
             command: 'prisma-test db update',
           },
         ],
@@ -554,7 +560,7 @@ describe('db init', () => {
     mocks.dbInit.mockResolvedValue(notOk(dbInitPlanningFailedError(conflicts, PLAN_CONTEXT)));
   }
 
-  it('points a widening refusal at db update without mentioning confirmation', async () => {
+  it('points a widening refusal at the dry run of db update, and then at db update', async () => {
     refusePlanning(refusedClass('widening'));
 
     const run = await harness(ormConfig()).run(['db', 'init', '--json'], { cwd: projectDir });
@@ -562,7 +568,16 @@ describe('db init', () => {
     expect(run.envelope).toMatchObject({
       error: {
         nextActions: [
-          { label: 'Apply the change with db update', command: 'prisma-test db update' },
+          {
+            label:
+              'See everything db update would change: it also drops other objects no contract declares, and it drops an index without asking',
+            command: 'prisma-test db update --dry-run',
+          },
+          {
+            label:
+              'Declare in your contract what you want to keep, run `prisma-test contract emit`, then apply the rest',
+            command: 'prisma-test db update',
+          },
         ],
       },
     });
