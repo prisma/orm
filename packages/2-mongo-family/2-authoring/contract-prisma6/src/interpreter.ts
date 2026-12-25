@@ -167,6 +167,23 @@ function requireString(
   return value;
 }
 
+function readCollectionName(
+  attribute: ResolvedAttribute,
+  modelLabel: string,
+  sourceId: string,
+  diagnostics: Diagnostics,
+): string | undefined {
+  const name = requireString(attribute, modelLabel, sourceId, diagnostics);
+  if (name !== '') return name;
+  diagnostics.push({
+    code: 'PSL_INVALID_ATTRIBUTE_ARGUMENT',
+    message: `${modelLabel}: @@map("") names no collection. Write the name of the collection that holds the model's documents.`,
+    sourceId,
+    span: attribute.span,
+  });
+  return undefined;
+}
+
 function attributeText(attribute: ResolvedAttribute): string {
   const args = attribute.args.map((arg) =>
     arg.kind === 'named' ? `${arg.name}: ${arg.value}` : arg.value,
@@ -1042,7 +1059,7 @@ function readModel(
   for (const attribute of symbol.attributes) {
     switch (attribute.name) {
       case 'map':
-        collection = requireString(attribute, modelLabel, sourceId, diagnostics) ?? collection;
+        collection = readCollectionName(attribute, modelLabel, sourceId, diagnostics) ?? collection;
         break;
       case 'index':
       case 'unique':
@@ -1106,7 +1123,9 @@ function readModelField(
       );
     }
     if (!isRelationField && !field.malformedType) {
-      build.unmappedFields.set(field.name, unmappedFieldNodeOf(field, symbol.name, sourceId, ctx));
+      const unmapped = unmappedFieldNodeOf(field, symbol.name, sourceId, ctx);
+      const noDocumentCanHoldIt = unmapped.storedName === '_id' && unmapped.many !== false;
+      if (!noDocumentCanHoldIt) build.unmappedFields.set(field.name, unmapped);
     }
     return;
   }
