@@ -78,7 +78,8 @@ function prefixWhy(name: string, mappedBefore: boolean | undefined, spaceId: str
 
 interface LeftBehindCollection {
   readonly from: string;
-  readonly to: string;
+  /** Every collection the destination stores a model of `from` in. */
+  readonly to: readonly string[];
 }
 
 interface UnreadCollectionsInput {
@@ -100,7 +101,7 @@ function unknownCollections(schema: MongoSchemaIR): readonly string[] {
  */
 function collectionsLeftBehind({
   from,
-  to,
+  to: destination,
   schema,
   statements,
 }: UnreadCollectionsInput): readonly LeftBehindCollection[] {
@@ -119,22 +120,39 @@ function collectionsLeftBehind({
   return unknown.flatMap((collection) => {
     const targets = models
       .filter((model) => collectionIn(from, model) === collection)
-      .flatMap((model) => collectionIn(to, renamed.get(model) ?? model) ?? []);
-    const [first] = targets;
-    return first !== undefined &&
-      targets.every((target) => schema.collection(target) === undefined) &&
-      plansChangesTo(collectionControlOf(to, from, first).policy, false)
-      ? [{ from: collection, to: first }]
+      .flatMap((model) => collectionIn(destination, renamed.get(model) ?? model) ?? []);
+    const to = [...new Set(targets)];
+    const wouldBeCreated = to.some((target) =>
+      plansChangesTo(collectionControlOf(destination, from, target).policy, false),
+    );
+    return wouldBeCreated && to.every((target) => schema.collection(target) === undefined)
+      ? [{ from: collection, to }]
       : [];
   });
 }
 
 export function leftBehindRefusals(input: UnreadCollectionsInput): readonly MongoPlannerConflict[] {
-  return collectionsLeftBehind(input).map(({ from, to }) => ({
-    kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
-    summary: `Cannot rename collection "${from}" to "${to}": the old name is reserved for Prisma's own collections`,
-    why: `Collection names that begin with "${PRISMA_COLLECTION_PREFIX}" are Prisma's, so this command does not read collection "${from}" and cannot rename it. It would create "${to}" empty and leave the documents behind. Stop the application's writes to "${from}", rename it yourself with db.getCollection("${from}").renameCollection("${to}"), and run this command again.`,
-  }));
+  const leftBehind = collectionsLeftBehind(input);
+  return leftBehind.map(({ from, to }) => {
+    const names = to.map((name) => `"${name}"`).join(', ');
+    const [only, ...others] = to;
+    const isRename =
+      only !== undefined &&
+      others.length === 0 &&
+      leftBehind.filter((each) => each.to.includes(only)).length === 1;
+    const unread = `Collection names that begin with "${PRISMA_COLLECTION_PREFIX}" are Prisma's, so this command does not read collection "${from}"`;
+    return isRename
+      ? {
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+          summary: `Cannot rename collection "${from}" to "${only}": the old name is reserved for Prisma's own collections`,
+          why: `${unread} and cannot rename it. It would create "${only}" empty and leave the documents behind. Stop the application's writes to "${from}", rename it yourself with db.getCollection(${JSON.stringify(from)}).renameCollection(${JSON.stringify(only)}), and run this command again.`,
+        }
+      : {
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+          summary: `Cannot move the documents of collection "${from}" to ${names}: the old name is reserved for Prisma's own collections`,
+          why: `${unread} and cannot move its documents. It would leave them behind. Do not rename the collection: ${others.length > 0 ? 'the contract now stores its models in different collections' : `the contract now stores models of other collections in ${names} too`}, so a rename would not put every document where its model reads it. Stop the application's writes to "${from}", copy each model's documents into its new collection yourself, and run this command again. The upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say how.`,
+        };
+  });
 }
 
 /**
