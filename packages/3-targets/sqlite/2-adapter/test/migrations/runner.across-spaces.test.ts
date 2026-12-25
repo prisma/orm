@@ -5,7 +5,7 @@ import {
   UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
 import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
-import { SqlStorage } from '@internal/sql-contract/types';
+import { SqlStorage, StorageView } from '@internal/sql-contract/types';
 import type { SqlitePlanTargetDetails } from '@internal/target-sqlite/planner-target-details';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { applicationDomainOf, timeouts } from '@repo/test-utils';
@@ -282,5 +282,86 @@ describe('SqliteMigrationRunner.execute', {
       throw new Error(formatRunnerFailure(result.failure));
     }
     expect(result.value.perSpaceResults).toEqual([]);
+  });
+
+  it('rolls back an extension that breaks an observed view of the application', {
+    timeout: timeouts.databaseOperation,
+  }, async () => {
+    testDb = await createTestDatabase();
+    const { driver } = testDb;
+    driver.db.exec(
+      'CREATE TABLE helper (id integer); CREATE VIEW helped AS SELECT id FROM helper; INSERT INTO helper VALUES (1);',
+    );
+    const contract: Contract<SqlStorage> = {
+      ...appContract,
+      storage: new SqlStorage({
+        storageHash: coreHash('app-with-view'),
+        namespaces: {
+          [UNBOUND_NAMESPACE_ID]: sqliteCreateNamespace({
+            id: UNBOUND_NAMESPACE_ID,
+            entries: {
+              table: {},
+              view: {
+                helped: new StorageView({
+                  columns: {
+                    id: {
+                      dataType: 'sqlite/integer',
+                      codecId: 'sqlite/integer@1',
+                      nullable: false,
+                    },
+                  },
+                  control: 'observed',
+                }),
+              },
+            },
+          }),
+        },
+      }),
+    };
+    const planOf = (space: string, to: Contract<SqlStorage>, sql: readonly string[]) =>
+      createMigrationPlan<SqlitePlanTargetDetails>({
+        targetId: 'sqlite',
+        spaceId: space,
+        origin: null,
+        destination: toPlanContractInfo(to),
+        operations: sql.map((statement) => ({
+          id: statement,
+          label: statement,
+          operationClass: 'additive',
+          target: { id: 'sqlite' },
+          precheck: [],
+          execute: [{ description: statement, sql: statement }],
+          postcheck: [],
+        })),
+        providedInvariants: [],
+      });
+    const spaceOptions = (space: string, to: Contract<SqlStorage>, sql: readonly string[]) => {
+      const plan = planOf(space, to, sql);
+      return {
+        space,
+        plan,
+        migrationEdges: synthEdges(plan),
+        driver,
+        destinationContract: to,
+        policy: INIT_ADDITIVE_POLICY,
+        strictVerification: false,
+        frameworkComponents,
+      };
+    };
+
+    const result = await sqliteTargetDescriptor.createRunner(familyInstance).execute({
+      driver,
+      perSpaceOptions: [
+        spaceOptions('ext', extensionContract, ['DROP TABLE helper']),
+        spaceOptions('app', contract, []),
+      ],
+    });
+
+    expect(result.ok ? undefined : result.failure).toMatchObject({
+      code: 'MIGRATION.EXECUTION_FAILED',
+      summary: 'The run leaves a view that can\'t be read. "helped": no such table: main.helper.',
+      meta: { failingSpace: 'app' },
+    });
+    expect(driver.db.prepare('SELECT id FROM helped').all()).toEqual([{ id: 1 }]);
   });
 });

@@ -345,7 +345,7 @@ mismatch: database/customer_totals. SQLite reports no type for "orders", so Pris
 
 Despite its first word this is no mismatch: the check passed, and the line says what it couldn't compare. `prisma db sign` doesn't print it, so it signs such a database without saying so.
 
-With a cast SQLite reports a type, and both commands compare it. A cast also converts every value that isn't of that type, so use it where the expression already gives such values:
+With a cast SQLite reports a type, and both commands compare it, except for `BLOB`, as said below. A cast also converts every value that isn't of that type, so use it where the expression already gives such values:
 
 | The field | In the view's SQL |
 | --- | --- |

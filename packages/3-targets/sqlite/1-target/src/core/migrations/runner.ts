@@ -88,6 +88,7 @@ import { SQLITE_RESERVED_TABLES } from './reserved-tables';
 import { sqliteMarkedRemoval, sqliteStoredValueCallClasses } from './stored-value-calls';
 import {
   concernsViews,
+  type DatabaseViews,
   listed,
   unreadableOf,
   type ViewsFailure,
@@ -109,7 +110,7 @@ interface PlanPosition {
   /** Whether the database was signed with another contract than the run goes to. */
   readonly signedWithOther: boolean;
   /** The database's views before the first operation, each with the reason why it can't be read, if it can't. Only for a run that has to do with views. */
-  readonly viewsBefore: ReadonlyMap<string, string | undefined> | undefined;
+  readonly viewsBefore: DatabaseViews | undefined;
 }
 
 function migrationInWords(plan: PlanPosition): string | undefined {
@@ -147,10 +148,12 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
    * Apply the plan against an already-open connection without managing
    * the transaction lifecycle. The caller ({@link SqliteMigrationRunner.execute})
    * owns BEGIN/COMMIT/ROLLBACK and any connection-level setup (FK pragma
-   * toggle, FK integrity check).
+   * toggle, FK integrity check). A run of several spaces passes the views the database had before
+   * the first of them, so that a view one space breaks is noticed by the space that declares it.
    */
   async executeOnConnection(
     options: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>,
+    viewsBeforeRun?: DatabaseViews,
   ): Promise<SqlMigrationRunnerResult> {
     const driver = options.driver;
     if (options.space !== undefined && options.space !== options.plan.spaceId) {
@@ -193,6 +196,23 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     const isSelfEdge = options.plan.origin?.storageHash === options.plan.destination.storageHash;
     const skipOperations = signatureAtDestination && options.plan.origin != null && !isSelfEdge;
 
+    const signedWithOther =
+      existingSignature !== null &&
+      existingSignature.storageHash !== options.plan.destination.storageHash;
+    const viewsBefore =
+      viewsBeforeRun ??
+      (concernsViews(options.destinationContract, planOps)
+        ? await viewsWithReasons(driver)
+        : undefined);
+    const positionOf = (operationIndex: number): PlanPosition => ({
+      contract: options.destinationContract,
+      operationIndex,
+      operations: planOps,
+      edges: options.migrationEdges,
+      signedWithOther,
+      viewsBefore,
+    });
+
     let operationsExecuted: number;
     let executedOperations: readonly SqlMigrationPlanOperation<SqlitePlanTargetDetails>[];
 
@@ -200,17 +220,13 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
       operationsExecuted = 0;
       executedOperations = [];
     } else {
-      const applyResult = await this.applyPlan(
-        driver,
-        options,
-        planOps,
-        existingSignature !== null &&
-          existingSignature.storageHash !== options.plan.destination.storageHash,
-      );
+      const applyResult = await this.applyPlan(driver, options, planOps, positionOf);
       if (!applyResult.ok) return applyResult;
       operationsExecuted = applyResult.value.operationsExecuted;
       executedOperations = applyResult.value.executedOperations;
     }
+    const brokenViews = await this.brokenViewsFailure(driver, positionOf(planOps.length - 1));
+    if (brokenViews !== undefined) return brokenViews;
 
     if (space === APP_SPACE_ID) {
       const schemaNode = await this.family.introspect({
@@ -362,9 +378,17 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
       value: SqlMigrationRunnerSuccessValue;
     }> = [];
     let lastProcessedSpace: string | undefined;
+    const viewsBeforeRun = perSpaceOptions.some(({ destinationContract }) =>
+      concernsViews(destinationContract, []),
+    )
+      ? await viewsWithReasons(driver)
+      : undefined;
     for (const spaceOptions of perSpaceOptions) {
       const space = spaceOptions.space ?? spaceOptions.plan.spaceId;
-      const result = await this.executeOnConnection({ ...spaceOptions, driver, space });
+      const result = await this.executeOnConnection(
+        { ...spaceOptions, driver, space },
+        viewsBeforeRun,
+      );
       if (!result.ok) {
         return notOk(withFailingSpace(result.failure, space));
       }
@@ -422,7 +446,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     driver: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>['driver'],
     options: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>,
     ops: readonly SqlMigrationPlanOperation<SqlitePlanTargetDetails>[],
-    signedWithOther: boolean,
+    positionOf: (operationIndex: number) => PlanPosition,
   ): Promise<
     Result<
       {
@@ -436,18 +460,6 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     const runPrechecks = checks?.prechecks !== false;
     const runPostchecks = checks?.postchecks !== false;
     const runIdempotency = checks?.idempotencyChecks !== false;
-
-    const viewsBefore = concernsViews(options.destinationContract, ops)
-      ? await viewsWithReasons(driver)
-      : undefined;
-    const positionOf = (operationIndex: number): PlanPosition => ({
-      contract: options.destinationContract,
-      operationIndex,
-      operations: ops,
-      edges: options.migrationEdges,
-      signedWithOther,
-      viewsBefore,
-    });
 
     let operationsExecuted = 0;
     const executedOperations: Array<SqlMigrationPlanOperation<SqlitePlanTargetDetails>> = [];
@@ -508,8 +520,6 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
         options.callbacks?.onOperationComplete?.(operation);
       }
     }
-    const brokenViews = await this.brokenViewsFailure(driver, positionOf(ops.length - 1));
-    if (brokenViews !== undefined) return brokenViews;
     return ok({ operationsExecuted, executedOperations });
   }
 

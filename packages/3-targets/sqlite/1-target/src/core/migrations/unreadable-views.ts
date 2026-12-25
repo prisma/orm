@@ -18,10 +18,11 @@ export interface UnreadableView {
   readonly reason: string;
 }
 
-/** The views of a database by name, each with the reason why it can't be read, or `undefined` for one that can. SQLite checks a view only when something reads it, so each is asked for its columns. */
-export async function viewsWithReasons(
-  driver: Driver,
-): Promise<ReadonlyMap<string, string | undefined>> {
+/** The views of a database by name, each with the reason why it can't be read, or `undefined` for one that can. */
+export type DatabaseViews = ReadonlyMap<string, string | undefined>;
+
+/** SQLite checks a view only when something reads it, so each is asked for its columns. */
+export async function viewsWithReasons(driver: Driver): Promise<DatabaseViews> {
   const { rows } = await driver.query<{ name: string }>(
     "SELECT name FROM sqlite_master WHERE type = 'view' ORDER BY name",
   );
@@ -38,9 +39,7 @@ export async function viewsWithReasons(
   return views;
 }
 
-export function unreadableOf(
-  views: ReadonlyMap<string, string | undefined>,
-): readonly UnreadableView[] {
+export function unreadableOf(views: DatabaseViews): readonly UnreadableView[] {
   return [...views].flatMap(([name, reason]) => (reason === undefined ? [] : [{ name, reason }]));
 }
 
@@ -81,7 +80,7 @@ export function viewsFailure(input: {
   readonly names: readonly string[];
   readonly contract: Contract<SqlStorage>;
   /** The views the database had before the run. */
-  readonly viewsBefore: ReadonlyMap<string, string | undefined>;
+  readonly viewsBefore: DatabaseViews;
   readonly migration: string | undefined;
   readonly offerMigration: boolean;
   readonly step: string;

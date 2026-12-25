@@ -67,14 +67,20 @@ function castTo(column: SqlViewColumnIR): string | undefined {
 }
 
 /**
- * The live tree with the types of view columns that SQLite really reports, and a notice for each view with a column that has none, where the author can settle that. The SQL of an `observed` view is somebody else's. SQLite reports `BLOB` for a column declared as one, and also for a view's column that has no type, such as one that a `UNION` of two types gives. So `BLOB` counts as a type only against a declared one.
+ * The live tree with the types of view columns that SQLite really reports, and a notice for each view with a column that has none, where the author can settle that. The SQL of an `observed` view is somebody else's. SQLite reports `BLOB` for a column declared as one, and also for a view's column that has no type, such as one that a `UNION` of two types gives. So `BLOB` counts as a type only against a declared one. A tree made from a contract has every type it declares, and stays as it is.
  */
 export function sqliteViewTypes(
   expected: SqlSchemaIR,
   actual: SqlSchemaIR,
   isObserved: (view: string) => boolean = () => false,
 ): { readonly actual: SqlSchemaIR; readonly notices: readonly SchemaDiffIssue[] } {
-  if (expected.views === undefined || actual.views === undefined) return { actual, notices: [] };
+  if (
+    expected.views === undefined ||
+    actual.views === undefined ||
+    actual.derivedFrom === 'contract'
+  ) {
+    return { actual, notices: [] };
+  }
   const declaredViews = expected.views;
   const views = Object.fromEntries(
     Object.entries(actual.views).map(([name, view]) => {
@@ -88,7 +94,6 @@ export function sqliteViewTypes(
       views,
       ...ifDefined('annotations', actual.annotations),
       databaseVersionText: actual.databaseVersionText,
-      ...ifDefined('derivedFrom', actual.derivedFrom),
     }),
     notices: Object.entries(declaredViews).flatMap(([name, declared]) => {
       const live = Object.hasOwn(views, name) ? views[name] : undefined;
