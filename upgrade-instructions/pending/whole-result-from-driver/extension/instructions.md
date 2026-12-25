@@ -13,7 +13,7 @@ changes:
 
 This concerns a package that wraps or changes a SQL driver, connection or transaction. A driver of your own that has no `queryAll()` keeps working as it is, and so does code that calls `query()`.
 
-- **An object that replaces `query()` on one of ours**, for example to log or change a statement (`driver.query = ...`, a subclass, or a `Proxy` that handles `query`). The runtime now calls `queryAll()` on the PostgreSQL driver, so your `query()` is no longer reached. Do the same work in `queryAll()`. If you want every statement to go through `query()` as before, make it decline:
+- **An object that replaces `query()` on one of ours**, for example to log or change a statement (`driver.query = ...`, a subclass, or a `Proxy` that handles `query`). When the PostgreSQL driver reads without a cursor, which is how our clients set it up unless they get a `cursor` option, the runtime now sends queries through `queryAll()`. Your `query()` then no longer sees them; it still sees the check that the database matches the contract. Do the same work in `queryAll()`. If you want every statement to go through `query()` as before, make it decline:
 
 ```ts
 queryAll: () => undefined,
@@ -25,4 +25,4 @@ queryAll: () => undefined,
 queryAll: (request) => connection.queryAll?.(request),
 ```
 
-`queryAll(request)` returns a promise of `{ columns, rows }`: the column names, and each row as the list of its values in that order. It returns `undefined`, and has sent nothing, when the driver reads through a cursor; the runtime then calls `query()`.
+`queryAll(request)` returns a promise of `{ columns, rows }`: the column names, and each row as the list of its values in that order. A column name can repeat; the last value under it is the one that counts. It returns `undefined`, and has sent nothing, when the driver reads through a cursor; the runtime then calls `query()`.
