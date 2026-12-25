@@ -241,7 +241,10 @@ describe('a run of a migration that an earlier one left unfinished', {
       await insert('a', { n: 0 });
       await stop([increment('a'), UNIQUE_N]);
 
-      expect(await run([UNIQUE_N])).toMatchObject(refusal('operationGone'));
+      const gone = await run([UNIQUE_N]);
+
+      expect(gone).toMatchObject(refusal('operationGone'));
+      expect(gone?.why).toContain('restore ops.json and migration.json');
 
       expect(await documents('duplicates')).toEqual([{ n: 1 }, { n: 0 }]);
       expect(await recorded()).toEqual([increment('a').id]);

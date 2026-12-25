@@ -64,7 +64,7 @@ function reasonOf(resume: ResumeRefusal, name: string, space: string) {
     case 'operationGone':
       return {
         summary: `operation ${named(resume.operation)} has finished, but migration ${JSON.stringify(name)} no longer has it in its place`,
-        why: `An earlier run finished it and then stopped, so the database has already changed. ${changeText(space, 'Put the operation back, with the same commands and in the same order among the finished ones,')} You can change the operations that have not run, and those whose check shows what is left to do.`,
+        why: `An earlier run finished it and then stopped, so the database has already changed. ${changeText(space, 'Put the operation back, with the same commands and in the same order among the finished ones,')}${space === APP_SPACE_ID ? ' If you have not changed the operation, running migration.ts again with another release may have written it in another form: restore ops.json and migration.json of this migration from version control.' : ''} You can change the operations that have not run, and those whose check shows what is left to do.`,
         meta: { operationId: resume.operation.id },
       };
     case 'operationInserted':

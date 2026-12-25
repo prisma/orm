@@ -1980,15 +1980,15 @@ function joinedSentences(texts: readonly (string | undefined)[]): string | undef
   return present.length === 0 ? undefined : present.join(' ');
 }
 
-/**
- * Calls `onOperationComplete`. An error it throws is the outcome only when the operation finished:
- * when the operation failed, its own failure, which the user acts on, stays the outcome.
- */
 /** Whether an operation only drops indexes. When an earlier run finished it and its precheck fails now, there is no index left to drop. */
 function dropsIndexesOnly({ execute }: MongoMigrationPlanOperation): boolean {
   return execute.length > 0 && execute.every(({ command }) => command instanceof DropIndexCommand);
 }
 
+/**
+ * Calls `onOperationComplete`. An error it throws is the outcome only when the operation finished:
+ * when the operation failed, its own failure, which the user acts on, stays the outcome.
+ */
 function reportCompleted(
   options: MongoMigrationRunnerExecuteOptions,
   operation: AnyMongoMigrationOperation,

@@ -224,6 +224,7 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
     });
     expect(error?.summary).toContain(latestMigrationDirName(ctx));
     expect(refused.stdout).toContain('$unset: { unfinishedMigration:');
+    expect(refused.stdout).toContain('once the record is removed');
     expect(await signatures.find().toArray()).toEqual(before);
 
     await counters.updateOne({}, { $set: { done: true } });

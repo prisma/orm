@@ -22,7 +22,7 @@ export function errorUnfinishedMigration(
     `Nothing was signed: ${found === undefined ? 'a migration' : `migration ${JSON.stringify(found.migration.name)}`} is unfinished in contract space "${space}"`,
     {
       why: `An earlier db migrate stopped in it. ${progress} db sign compares only the schema, so it would record the contract although operations that change documents have not run.`,
-      fix: `Run \`{bin} db migrate\`, which finishes the migration${found === undefined ? ', with the release that started it or a later one' : ''}. Only if it cannot be finished, because the database already has what it would make: first make by hand every change to documents that it still has to make. Then remove the record in mongosh with ${removeRecordStatement(space)}, and run \`{bin} db sign\` again.`,
+      fix: `Run \`{bin} db migrate\`, which finishes the migration${found === undefined ? ', with the release that started it or a later one' : ''}. Only if it cannot be finished, because the database already has what it would make: first make by hand every change to documents that it still has to make. Then remove the record in mongosh with ${removeRecordStatement(space)}, and run \`{bin} db sign\` again. Do not run \`{bin} db migrate\` once the record is removed: it would start the migration from its first operation.`,
       meta: {
         spaceId: space,
         ...(found === undefined
