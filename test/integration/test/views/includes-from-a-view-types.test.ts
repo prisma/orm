@@ -200,6 +200,26 @@ describe.each(loadings)('a relation of a view, loaded in %s', (loading) => {
   });
 });
 
+it('fails loudly with middleware that adds a condition to every select, whatever it reads from', () => {
+  const everywhere: SqlMiddleware = {
+    name: 'everywhere',
+    familyId: 'sql',
+    async beforeCompile(draft) {
+      const always = BinaryExpr.eq(LiteralExpr.of(1), LiteralExpr.of(1));
+      const ast = draft.ast.rewrite({
+        select: (select) =>
+          select.withWhere(
+            select.where === undefined ? always : AndExpr.of([select.where, always]),
+          ),
+      });
+      return { ...draft, ast };
+    },
+  };
+  return using(connect('one query per relation', [everywhere]), async (entry) => {
+    await expect(entry.select('n').include('byBig').all()).rejects.toThrow('syntax error');
+  });
+});
+
 it('refuses to match a Date from a column with microseconds, with one query per relation', () =>
   using(connect('one query per relation'), async (entry) => {
     await expect(entry.select('n').include('byPrecise').all()).rejects.toMatchObject({
