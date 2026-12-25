@@ -233,6 +233,18 @@ describe('dropOfRenamedCollection', () => {
     });
   });
 
+  it('names the collection made for a write that a pending rename leads to the missing one', async () => {
+    const stop = await stopOn([[renameCollection('x', 'b')], [DROP], [RENAME]], {
+      a: MANAGED,
+      x: BARE,
+    });
+
+    expect(stop?.why).toMatch(
+      /rename collection b to a, which the pending migrations first make from x\. But x has no validator .* rename a to an unused name and run the command again/,
+    );
+    expect(stop?.why).not.toContain('the database has no b');
+  });
+
   it('leaves out a later match that would drop nothing', async () => {
     const other = [dropCollection('x'), renameCollection('y', 'x'), renameCollection('z', 'y')];
 
