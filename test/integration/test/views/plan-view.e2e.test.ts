@@ -568,6 +568,68 @@ withTempDir(({ createTempDir }) => {
     timeouts.spinUpPpgDev,
   );
 
+  it(
+    'a view that was observed with another column type is created anew, as the comment says',
+    onProject(async ({ project, connectionString }) => {
+      await project.emit({
+        tables,
+        views: { totals: { customer: 'int4', count: 'int4' } },
+        observed: ['totals'],
+      });
+      await project.plan('init');
+      await project.succeed('db', 'migrate');
+      await execute(connectionString, CREATE_VIEW.replace('count(*)', 'count(*)::int4'));
+      await project.emit(withView);
+
+      const { migrationTs } = await project.plan('own_totals');
+      const source = readFileSync(migrationTs, 'utf-8');
+      const drop = 'DROP VIEW IF EXISTS "public"."totals";';
+      expect(source).toContain(`begin the string with ${drop}`);
+      await project.editMigration(
+        migrationTs,
+        fillView('totals', `${drop} ${sqlOfComment(source, 'view', SELECT)}`),
+      );
+      await project.succeed('db', 'migrate');
+      await project.succeed('db', 'verify');
+      await withDevDatabase(async ({ connectionString: empty }) => {
+        await project.succeed('db', 'migrate', '--db', empty);
+        await project.succeed('db', 'verify', '--db', empty);
+      });
+    }),
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'a view that blocks the repair of a table that drifted leads to no migration, because none can be planned',
+    onProject(async ({ project, connectionString }) => {
+      await project.emit(withoutView);
+      await project.succeed('db', 'update');
+      await execute(connectionString, CREATE_VIEW);
+      await project.emit(withView);
+      await project.succeed('db', 'update');
+      await execute(
+        connectionString,
+        'ALTER TABLE orders ADD COLUMN extra int4',
+        'DROP VIEW totals',
+        CREATE_VIEW.replace('GROUP', 'WHERE extra IS NULL GROUP'),
+      );
+
+      const answer = ['--delete', 'public.orders.extra'];
+      const failed = failureText(await project.run('db', 'update', ...answer));
+      expect(failed).toContain('cannot run while view totals depends on');
+      expect(failed).not.toContain('prisma migration plan');
+
+      await project.emit(withoutView);
+      await execute(connectionString, 'DROP VIEW totals');
+      await project.succeed('db', 'update', ...answer);
+      await execute(connectionString, CREATE_VIEW);
+      await project.emit(withView);
+      await project.succeed('db', 'update');
+      await project.succeed('db', 'verify');
+    }),
+    timeouts.spinUpPpgDev,
+  );
+
   describe('a view that another view reads', () => {
     const A_TOP = 'CREATE VIEW a_top AS SELECT customer, region FROM orders';
     const A_TOP_NARROW = 'CREATE VIEW a_top AS SELECT customer FROM orders';

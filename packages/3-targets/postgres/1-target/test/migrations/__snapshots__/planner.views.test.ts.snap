@@ -54,12 +54,13 @@ export default class M extends Migration<never, End> {
   override get operations() {
     return [
       // View "public"."totals" is new to the contract. Prisma doesn't create views, so replace placeholder(...) with a string that holds your SQL.
-      // This also works on a database that has the view already:
+      // This also works on a database that has the view already, with these columns:
       //   CREATE OR REPLACE VIEW "public"."totals" AS
       //   SELECT ...;
       // or, for a materialized view:
       //   CREATE MATERIALIZED VIEW IF NOT EXISTS "public"."totals" AS
       //   SELECT ...;
+      // If a database has the view with other columns or types, begin the string with DROP VIEW IF EXISTS "public"."totals"; or, for a materialized view, DROP MATERIALIZED VIEW IF EXISTS "public"."totals"; so that it is created anew.
       // Delete this step only if something else creates the view before this migration runs, in a new and empty database too.
       // Steps can be moved: a view has to come after the views it reads.
       // Then run this file with \`node\`.

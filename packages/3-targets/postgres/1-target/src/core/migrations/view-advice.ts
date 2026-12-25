@@ -53,7 +53,8 @@ export function declaredViewsBlockAdvice(input: {
   readonly others: readonly string[];
   /** The directory of the migration that failed, when one did. */
   readonly migration: string | undefined;
-  readonly databaseContractKnown: boolean;
+  /** Whether `migration plan` would write a migration for the change: not when the database is signed with the contract the run goes to, and has only drifted from it. */
+  readonly offerMigration: boolean;
 }): string {
   const { views } = input;
   const them = views.length === 1 ? 'it' : 'them';
@@ -65,7 +66,7 @@ export function declaredViewsBlockAdvice(input: {
   const advice =
     input.migration === undefined
       ? tablesAndViewsAdvice(
-          input.databaseContractKnown
+          input.offerMigration
             ? `run \`prisma migration plan\`; in its migration.ts, add a \`rawSql\` step before the change, which drops ${them} with ${dropViewsText(views)}, and one after the change that creates ${them} again; run the file with \`node\`, and apply the migration with \`prisma db migrate\`.`
             : undefined,
           withoutViewsFirst(views, false),
@@ -97,12 +98,13 @@ export function viewStepComment(sqlName: string, reason: ViewStepReason): string
     ...create('CREATE OR REPLACE VIEW'),
     'or, for a materialized view:',
     ...create('CREATE MATERIALIZED VIEW IF NOT EXISTS'),
+    `If a database has the view with other columns or types, begin the string with DROP VIEW IF EXISTS ${sqlName}; or, for a materialized view, DROP MATERIALIZED VIEW IF EXISTS ${sqlName}; so that it is created anew.`,
   ];
   switch (reason.kind) {
     case 'new':
       return [
         `View ${sqlName} is new to the contract. Prisma doesn't create views, so replace placeholder(...) with a string that holds your SQL.`,
-        'This also works on a database that has the view already:',
+        'This also works on a database that has the view already, with these columns:',
         ...keepOrCreate,
         DELETE_WHEN_CREATED_ELSEWHERE,
         ORDER,

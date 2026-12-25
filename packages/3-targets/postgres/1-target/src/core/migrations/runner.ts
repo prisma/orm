@@ -147,8 +147,8 @@ interface PlanPosition {
   readonly operationIndex: number;
   readonly operations: readonly SqlMigrationPlanOperation<PostgresPlanTargetDetails>[];
   readonly edges: readonly { readonly operationCount: number; readonly dirName: string }[];
-  /** Whether the database had a contract signature for the space before the run. */
-  readonly signed: boolean;
+  /** Whether the database was signed with another contract than the run goes to. */
+  readonly signedWithOther: boolean;
   /** The contracts this run brings the database to, the last one first, that declare a view. */
   readonly contractsWithViews: readonly Contract<SqlStorage>[];
   /** The views the session finds without a schema as the operation starts; read only when one of those contracts declares one. */
@@ -312,7 +312,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
         driver,
         options,
         planOps,
-        existingSignature !== null,
+        existingSignature !== null && !signatureAtDestination,
       );
       if (!applyResult.ok) return applyResult;
       applyValue = applyResult.value;
@@ -465,7 +465,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     driver: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>['driver'],
     options: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>,
     ops: readonly SqlMigrationPlanOperation<PostgresPlanTargetDetails>[],
-    signed: boolean,
+    signedWithOther: boolean,
   ): Promise<Result<ApplyPlanSuccessValue, SqlMigrationRunnerFailure>> {
     const checks = options.executionChecks;
     const runPrechecks = checks?.prechecks !== false; // Default true
@@ -495,7 +495,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
           operationIndex: ops.indexOf(operation),
           operations: ops,
           edges: options.migrationEdges,
-          signed,
+          signedWithOther,
           contractsWithViews: contracts,
           visibleViews:
             contracts.length > 0 ? (await driver.query<VisibleView>(VISIBLE_VIEWS_SQL)).rows : [],
@@ -856,7 +856,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
                   views,
                   others: others.map(({ kind, name }) => `${kind} ${name}`),
                   migration: directoryOf(plan),
-                  databaseContractKnown: plan.signed,
+                  offerMigration: plan.signedWithOther,
                 }),
                 meta: {
                   dependentViews: views.map(({ sqlName }) => sqlName),
