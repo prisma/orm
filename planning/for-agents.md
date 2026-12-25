@@ -115,6 +115,7 @@ Read its evidence critically; the verdict is yours. Write each verdict beside wh
 | prisma/orm#31650 dates and ids in index filters | Send, after corrections of text: the page claimed that every filter giving a wrong index is refused, and an id written as text is not | |
 | prisma/orm#31657 transforms with the typed builder | Send, after corrections of text: a change that reaches ordinary client queries was presented as one for migrations | |
 | prisma/orm#31660 rules added by hand to a validator | Send back once: the option that accepts a removal goes by name, so a different rule of the same name in production is deleted in silence | |
+| prisma/orm#31660, second time | Send at 378f3b9668: the option takes the value, and a fresh agent finished three tasks on a real server without losing a rule | |
 | prisma/orm#31646 a stopped `db migrate` goes on where it stopped | Send back once, for its texts: 8.0.1 can delete documents here, and neither the page nor the upgrade instructions said so | |
 | prisma/orm#31646, second time | Send at 3a635c5f2a: the loss comes first on the page and in the upgrade instructions, which a fresh agent followed on five databases without losing a document. Only wording changed after that, and I read the last version | |
 | prisma/orm#31648 `db migrate` waits for an unfinished index build | Send back once, for its texts: databases that 8.0.1 already signed for an index they lost are told that they have nothing to do | |
