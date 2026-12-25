@@ -45,7 +45,7 @@ Two slices run at once, because each needs builds and tests on a shared machine:
 
 ## 4. Write plans without wasted steps
 
-- **Outcome:** planning a write leaves out the read-back and the lookup when they would be folded away, for every kind of write.
+- **Outcome:** planning a write leaves out the read-back and the lookup when they would be folded away, for creates and updates. `deleteFirst()` and `deleteAll()` still build a lookup that a rule folds away; slice 6 takes that along if the shop benchmark or a profile shows that it costs something.
 - **Criteria:** spec criteria 3, 5 and 16. A generated test shows that the shorter plan gives the same statements, parameters, results and errors as the full one, and that nothing is left out on a database without `RETURNING`.
 - **Validation:** tests of `sql-orm-client`.
 - **Notes:** a create does not get below 90% of Prisma 7 with this slice alone; the checkpoint decides whether more is needed after slices 5 and 6. Updates the design record on nested mutations. It merges before 5c, because both change how the ORM runs a graph.
@@ -94,6 +94,14 @@ Each starts with a spike of at most one day. An idea becomes a pull request when
 ## 11. Measure what reusing built queries would still save
 
 - **Outcome:** a number and a recommendation for Will. Building a cache is not part of this plan.
+
+## Found along the way
+
+Older problems that reviewers found while they compared old and new code. None is caused by this project.
+
+- `select()` without a field makes a delete block the process, and can leave a write stored after a `ROLLBACK`. Being fixed in a pull request of its own.
+- A runtime connection still works after `release()`, although the pool may have given it to someone else, and `release()` with a transaction open returns the connection to the pool inside that transaction. `destroy()` after `release()` breaks the pooled connection for its next user.
+- With cursors on, a transaction waits forever when it awaits another query inside a `for await` loop, or ends while a result is half read. The docs name this only for a serverless connection.
 
 ## Close-out
 
