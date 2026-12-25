@@ -80,6 +80,7 @@ import {
 import type {
   DocumentAst,
   FieldAttributeAst,
+  ModelAttributeAst,
   PslSources,
   SyntaxNode,
 } from '@internal/psl-parser/syntax';
@@ -119,6 +120,7 @@ import {
   type ValueObjectFieldNode,
   type ValueObjectMemberNode,
   type ValueObjectNode,
+  type ViewModelNode,
 } from '@internal/sql-contract-ts/contract-builder';
 import {
   assertNoManagedEntityKinds,
@@ -190,6 +192,22 @@ import {
   variantRefusals,
   withoutRestatedFields,
 } from './variant-refusals';
+import {
+  describeContributedView,
+  isAllowedOnViewModel,
+  type RelationView,
+  resolvedViewRefusals,
+  targetViewRefusal,
+  type ViewNames,
+  viewAsBaseRefusal,
+  viewAttributeRefusals,
+  viewBlockDiagnostic,
+  viewBlockTargetRefusals,
+  viewModelNodeOf,
+  viewNameRefusals,
+  viewPolicyRefusal,
+  viewRelationRefusals,
+} from './view-models';
 
 export interface InterpretPslDocumentToSqlContractInput {
   readonly documents: readonly DocumentAst[];
@@ -345,6 +363,7 @@ function isResolvedModelReference(value: unknown): value is ResolvedEntityRefere
 function validateBlockModelAttributeRequirements(input: {
   readonly parsedBlocks: ReadonlyMap<BlockSymbol, ParsedPslExtensionBlock>;
   readonly pslBlockDescriptors: AuthoringPslBlockDescriptorNamespace;
+  readonly isView: (model: ModelSymbol) => boolean;
   readonly sources: PslSources;
   readonly diagnostics: PslDiagnosticCollector;
 }): void {
@@ -355,6 +374,7 @@ function validateBlockModelAttributeRequirements(input: {
     const target = envelope.values[requirement.parameter];
     if (!isResolvedModelReference(target)) continue;
     const model = target.declaration;
+    if (input.isView(model)) continue;
     if (model.attributes.some((attribute) => attribute.name === requirement.attribute)) {
       continue;
     }
@@ -558,6 +578,9 @@ interface BuildModelNodeInput {
   readonly modelAttributesByName: ReadonlyMap<string, AuthoringModelAttributeDescriptor>;
   readonly contributedModelAttributeSpecs: Readonly<Record<string, ModelAttributeSpecFactory>>;
   readonly parsedBlocks: ReadonlyMap<BlockSymbol, ParsedPslExtensionBlock>;
+  readonly viewNames: ViewNames;
+  /** Added to a refusal of an extension's own `@@view`. */
+  readonly contributedViewHint: string;
 }
 
 /** Where a relation names its foreign key's index, so a refusal of that name is reported at the relation. */
@@ -578,7 +601,7 @@ interface ConstraintSite {
 }
 
 interface BuildModelNodeResult {
-  readonly modelNode: ModelNode;
+  readonly modelNode: ModelNode | ViewModelNode;
   readonly constraintSites: ReadonlyMap<object, ConstraintSite>;
   readonly relationIndexLocations: readonly RelationIndexLocation[];
   readonly fkRelationMetadata: FkRelationMetadata<ModelSymbol>[];
@@ -609,16 +632,16 @@ function relationNullabilityMismatch(
   relationField: FieldSymbol,
   localColumns: readonly string[],
   resolvedFields: readonly ResolvedField[],
+  hasForeignKey: boolean,
 ): boolean {
-  return (
-    resolveToOneRelationNullable({
-      declaredNullable: relationField.optional,
-      localFieldNullability: resolvedFields
-        .filter((resolvedField) => localColumns.includes(resolvedField.columnName))
-        .map((resolvedField) => resolvedField.nullable),
-      ownsReference: true,
-    }).contradiction !== undefined
-  );
+  const { contradiction } = resolveToOneRelationNullable({
+    declaredNullable: relationField.optional,
+    localFieldNullability: resolvedFields
+      .filter((resolvedField) => localColumns.includes(resolvedField.columnName))
+      .map((resolvedField) => resolvedField.nullable),
+    ownsReference: true,
+  });
+  return contradiction === 'declared-optional' ? hasForeignKey : contradiction !== undefined;
 }
 
 function relationNullabilityMismatchDiagnostic(
@@ -652,6 +675,23 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
     dataTypes: input.dataTypes,
   });
   const modelNamespaceId = input.namespaceId;
+  const viewName = input.viewNames.get(model);
+  const viewOfRelation = (target: ModelSymbol): RelationView | undefined => {
+    if (viewName !== undefined) return { modelName: model.name, viewName };
+    const targetView = input.viewNames.get(target);
+    return targetView === undefined ? undefined : { modelName: target.name, viewName: targetView };
+  };
+
+  if (viewName !== undefined) {
+    diagnostics.push(
+      ...viewAttributeRefusals(
+        model,
+        viewName,
+        new Set(input.modelAttributesByName.keys()),
+        input.sources,
+      ),
+    );
+  }
 
   const resolvedFields = collectResolvedFields({
     model,
@@ -676,6 +716,7 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
     ...ifDefined('namespaceExtensionEntities', input.namespaceExtensionEntities),
     codecLookup: input.codecLookup,
     warnDeprecated: input.warnDeprecated,
+    readFromView: viewName !== undefined,
   });
 
   const inlineIdFields = resolvedFields.filter((field) => field.isId);
@@ -696,6 +737,7 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
   const hasInlinePrimaryKey = primaryKey !== undefined;
   let blockPrimaryKeyDeclared = false;
   let controlPolicyDeclared = false;
+  let viewDeclared = false;
   let controlPolicy: ControlPolicy | undefined;
   const declaredContributedModelAttributes = new Set<string>();
   const modelAttributeEntities: Record<string, Record<string, unknown>> = {};
@@ -735,6 +777,17 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
         diagnostics,
       });
       if (!parsedRelation) {
+        continue;
+      }
+      const foreignKeyArguments = viewRelationRefusals({
+        model,
+        field,
+        relation: relationAttribute,
+        view: viewOfRelation(backrelationTarget),
+        sources: input.sources,
+      });
+      if (foreignKeyArguments.length > 0) {
+        diagnostics.push(...foreignKeyArguments);
         continue;
       }
       if (parsedRelation.fields || parsedRelation.references) {
@@ -787,6 +840,7 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
     constraintSites.set(node, site);
     return node;
   };
+  const attributeOfKey = new Map<object, ResolvedAttribute<ModelAttributeAst>>();
   const uniqueConstraints: UniqueConstraintNode[] = resolvedFields
     .filter((field) => field.isUnique)
     .map((resolved) => {
@@ -815,7 +869,24 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
     ) {
       continue;
     }
+    if (viewName !== undefined && !isAllowedOnViewModel(modelAttribute.name)) {
+      continue;
+    }
     if (modelAttribute.name === 'map') {
+      continue;
+    }
+    if (modelAttribute.name === 'view' && viewName !== undefined) {
+      if (viewDeclared) {
+        diagnostics.push(
+          duplicateModelAttributeDiagnostic({
+            name: 'view',
+            modelName: model.name,
+            source,
+            span: modelAttribute.span,
+          }),
+        );
+      }
+      viewDeclared = true;
       continue;
     }
     if (modelAttribute.name === 'discriminator' || modelAttribute.name === 'base') {
@@ -846,6 +917,11 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
       });
       if (parsed !== undefined) {
         controlPolicy = parsed.policy;
+        const refusal =
+          viewName === undefined
+            ? undefined
+            : viewPolicyRefusal(model, viewName, parsed.policy, modelAttribute, input.sources);
+        if (refusal !== undefined) diagnostics.push(refusal);
       }
       continue;
     }
@@ -948,19 +1024,18 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
         continue;
       }
       const [writtenFields, ...rest] = writtenArguments(modelAttribute.args);
+      const uniqueConstraint = { columns: columnNames, ...ifDefined('name', parsed.map) };
+      attributeOfKey.set(uniqueConstraint, modelAttribute);
       uniqueConstraints.push(
-        sited(
-          { columns: columnNames, ...ifDefined('name', parsed.map) },
-          {
-            label: '@@unique',
-            location: source.at(modelAttribute.span),
-            indexArguments: [
-              ...(writtenFields === undefined ? [] : [writtenFields]),
-              'unique: true',
-              ...rest,
-            ],
-          },
-        ),
+        sited(uniqueConstraint, {
+          label: '@@unique',
+          location: source.at(modelAttribute.span),
+          indexArguments: [
+            ...(writtenFields === undefined ? [] : [writtenFields]),
+            'unique: true',
+            ...rest,
+          ],
+        }),
       );
       continue;
     }
@@ -1103,6 +1178,7 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
         sources: input.sources,
         binder: input.binder,
         diagnostics,
+        failureHint: modelAttribute.name === 'view' ? input.contributedViewHint : undefined,
       });
       if (parsed === undefined) {
         continue;
@@ -1265,7 +1341,37 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
         continue;
       }
 
-      if (relationNullabilityMismatch(relationAttribute.field, localColumns, resolvedFields)) {
+      const targetStorage =
+        extContractForSpace.domain.namespaces[fieldTypeNamespaceId ?? UNBOUND_NAMESPACE_ID]?.models[
+          fieldTypeName
+        ]?.storage;
+      const targetView = targetStorage?.['view'];
+      const view: RelationView | undefined =
+        viewName !== undefined
+          ? { modelName: model.name, viewName }
+          : typeof targetView === 'string'
+            ? { modelName: fieldTypeName, viewName: targetView }
+            : undefined;
+      const foreignKeyArguments = viewRelationRefusals({
+        model,
+        field: relationAttribute.field,
+        relation: relationAttribute.relation,
+        view,
+        sources: input.sources,
+      });
+      if (foreignKeyArguments.length > 0) {
+        diagnostics.push(...foreignKeyArguments);
+        continue;
+      }
+
+      if (
+        relationNullabilityMismatch(
+          relationAttribute.field,
+          localColumns,
+          resolvedFields,
+          view === undefined,
+        )
+      ) {
         diagnostics.push(
           relationNullabilityMismatchDiagnostic(model.name, relationAttribute, source),
         );
@@ -1297,14 +1403,11 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
       // no-namespace form is used (e.g. `supabase:User` → AC3).
       const crossTargetNamespaceId = fieldTypeNamespaceId ?? UNBOUND_NAMESPACE_ID;
 
-      // Target table name: resolved from the extension contract. The get() check above
+      // Target table or view name: resolved from the extension contract. The get() check above
       // guarantees extContractForSpace is defined here; if the model or namespace is not
       // found in it, emit PSL_UNKNOWN_CROSS_SPACE_TARGET (user typo).
       const extContract = extContractForSpace;
-      const resolvedTable =
-        extContract.domain.namespaces[crossTargetNamespaceId]?.models[fieldTypeName]?.storage[
-          'table'
-        ];
+      const resolvedTable = targetView ?? targetStorage?.['table'];
       if (typeof resolvedTable !== 'string') {
         const availableModels =
           Object.keys(extContract.domain.namespaces[crossTargetNamespaceId]?.models ?? {}).join(
@@ -1324,33 +1427,35 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
       }
       const crossTargetTableName = resolvedTable;
 
-      foreignKeyNodes.push(
-        sited(
-          {
-            columns: localColumns,
-            references: {
-              model: fieldTypeName,
-              table: crossTargetTableName,
-              columns: referencedColumns,
-              namespaceId: crossTargetNamespaceId,
-              spaceId: fieldTypeContractSpaceId,
+      if (view === undefined) {
+        foreignKeyNodes.push(
+          sited(
+            {
+              columns: localColumns,
+              references: {
+                model: fieldTypeName,
+                table: crossTargetTableName,
+                columns: referencedColumns,
+                namespaceId: crossTargetNamespaceId,
+                spaceId: fieldTypeContractSpaceId,
+              },
+              ...ifDefined('name', parsedRelation.map),
+              ...ifDefined('onDelete', onDelete),
+              ...ifDefined('onUpdate', onUpdate),
+              ...ifDefined('index', parsedRelation.index),
             },
-            ...ifDefined('name', parsedRelation.map),
-            ...ifDefined('onDelete', onDelete),
-            ...ifDefined('onUpdate', onUpdate),
-            ...ifDefined('index', parsedRelation.index),
-          },
-          { label: '@relation', location: source.at(relationAttribute.relation.span) },
-        ),
-      );
-      if (typeof parsedRelation.index === 'string') {
-        relationIndexLocations.push({
-          namespaceId: modelNamespaceId,
-          tableName,
-          columns: localColumns,
-          index: parsedRelation.index,
-          location: source.at(relationAttribute.relation.span),
-        });
+            { label: '@relation', location: source.at(relationAttribute.relation.span) },
+          ),
+        );
+        if (typeof parsedRelation.index === 'string') {
+          relationIndexLocations.push({
+            namespaceId: modelNamespaceId,
+            tableName,
+            columns: localColumns,
+            index: parsedRelation.index,
+            location: source.at(relationAttribute.relation.span),
+          });
+        }
       }
 
       // Build the cross-space RelationNode directly (no local back-relation candidate).
@@ -1438,7 +1543,31 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
     if (!localColumns) {
       continue;
     }
-    if (relationNullabilityMismatch(relationAttribute.field, localColumns, resolvedFields)) {
+    const view = viewOfRelation(targetModel);
+    const foreignKeyArguments = viewRelationRefusals({
+      model,
+      field: relationAttribute.field,
+      relation: relationAttribute.relation,
+      view,
+      sources: input.sources,
+    });
+    if (foreignKeyArguments.length > 0) {
+      diagnostics.push(...foreignKeyArguments);
+      resultInvalidFkPairings.push({
+        declaringModel: model,
+        targetModel,
+        ...ifDefined('relationName', parsedRelation.name),
+      });
+      continue;
+    }
+    if (
+      relationNullabilityMismatch(
+        relationAttribute.field,
+        localColumns,
+        resolvedFields,
+        view === undefined,
+      )
+    ) {
       diagnostics.push(
         relationNullabilityMismatchDiagnostic(model.name, relationAttribute, source),
       );
@@ -1478,32 +1607,34 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
       : undefined;
 
     const targetTableName = storageName(targetModel, input.physicalNames);
-    foreignKeyNodes.push(
-      sited(
-        {
-          columns: localColumns,
-          references: {
-            model: targetModel.name,
-            table: targetTableName,
-            columns: referencedColumns,
-            namespaceId: targetNamespaceId,
+    if (view === undefined) {
+      foreignKeyNodes.push(
+        sited(
+          {
+            columns: localColumns,
+            references: {
+              model: targetModel.name,
+              table: targetTableName,
+              columns: referencedColumns,
+              namespaceId: targetNamespaceId,
+            },
+            ...ifDefined('name', parsedRelation.map),
+            ...ifDefined('onDelete', onDelete),
+            ...ifDefined('onUpdate', onUpdate),
+            ...ifDefined('index', parsedRelation.index),
           },
-          ...ifDefined('name', parsedRelation.map),
-          ...ifDefined('onDelete', onDelete),
-          ...ifDefined('onUpdate', onUpdate),
-          ...ifDefined('index', parsedRelation.index),
-        },
-        { label: '@relation', location: source.at(relationAttribute.relation.span) },
-      ),
-    );
-    if (typeof parsedRelation.index === 'string') {
-      relationIndexLocations.push({
-        namespaceId: modelNamespaceId,
-        tableName,
-        columns: localColumns,
-        index: parsedRelation.index,
-        location: source.at(relationAttribute.relation.span),
-      });
+          { label: '@relation', location: source.at(relationAttribute.relation.span) },
+        ),
+      );
+      if (typeof parsedRelation.index === 'string') {
+        relationIndexLocations.push({
+          namespaceId: modelNamespaceId,
+          tableName,
+          columns: localColumns,
+          index: parsedRelation.index,
+          location: source.at(relationAttribute.relation.span),
+        });
+      }
     }
 
     resultFkRelationMetadata.push({
@@ -1521,39 +1652,63 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
     });
   }
 
-  return {
-    modelNode: {
-      modelName: model.name,
-      tableName,
-      fields: resolvedFields.map((resolvedField): FieldNode | ValueObjectFieldNode => {
-        const common = {
-          fieldName: resolvedField.field.name,
-          columnName: resolvedField.columnName,
-          descriptor: resolvedField.descriptor,
-          nullable: resolvedField.nullable,
-          ...ifDefined('many', resolvedField.many),
-          ...ifDefined(
-            'elementNullable',
-            resolvedField.many ? resolvedField.elementNullable === true : undefined,
-          ),
-          ...ifDefined('default', resolvedField.defaultValue),
-          ...ifDefined('executionDefaults', resolvedField.executionDefaults),
-        };
-        if (resolvedField.valueObjectTypeName !== undefined) {
-          return { ...common, valueObjectName: resolvedField.valueObjectTypeName };
-        }
-        return {
-          ...common,
-          ...ifDefined('enumTypeHandle', resolvedField.enumTypeHandle),
-        };
+  const fields = resolvedFields.map((resolvedField): FieldNode | ValueObjectFieldNode => {
+    const common = {
+      fieldName: resolvedField.field.name,
+      columnName: resolvedField.columnName,
+      descriptor: resolvedField.descriptor,
+      nullable: resolvedField.nullable,
+      ...ifDefined('many', resolvedField.many),
+      ...ifDefined(
+        'elementNullable',
+        resolvedField.many ? resolvedField.elementNullable === true : undefined,
+      ),
+      ...ifDefined('default', resolvedField.defaultValue),
+      ...ifDefined('executionDefaults', resolvedField.executionDefaults),
+    };
+    if (resolvedField.valueObjectTypeName !== undefined) {
+      return { ...common, valueObjectName: resolvedField.valueObjectTypeName };
+    }
+    return {
+      ...common,
+      ...ifDefined('enumTypeHandle', resolvedField.enumTypeHandle),
+    };
+  });
+  if (viewName !== undefined) {
+    diagnostics.push(
+      ...resolvedViewRefusals({
+        model,
+        viewName,
+        fields: resolvedFields,
+        uniqueKeys: uniqueConstraints,
+        attributeOfKey: (key) => attributeOfKey.get(key),
+        sources: input.sources,
       }),
-      ...ifDefined('id', primaryKey),
-      ...(uniqueConstraints.length > 0 ? { uniques: uniqueConstraints } : {}),
-      ...(indexNodes.length > 0 ? { indexes: indexNodes } : {}),
-      ...(checkNodes.length > 0 ? { checks: checkNodes } : {}),
-      ...(foreignKeyNodes.length > 0 ? { foreignKeys: foreignKeyNodes } : {}),
-      ...ifDefined('control', controlPolicy),
-    },
+    );
+  }
+
+  return {
+    modelNode:
+      viewName === undefined
+        ? {
+            modelName: model.name,
+            tableName,
+            fields,
+            ...ifDefined('id', primaryKey),
+            ...(uniqueConstraints.length > 0 ? { uniques: uniqueConstraints } : {}),
+            ...(indexNodes.length > 0 ? { indexes: indexNodes } : {}),
+            ...(checkNodes.length > 0 ? { checks: checkNodes } : {}),
+            ...(foreignKeyNodes.length > 0 ? { foreignKeys: foreignKeyNodes } : {}),
+            ...ifDefined('control', controlPolicy),
+          }
+        : viewModelNodeOf({
+            model,
+            viewName,
+            namespaceId: modelNamespaceId,
+            fields,
+            uniqueKeys: uniqueConstraints,
+            control: controlPolicy,
+          }),
     fkRelationMetadata: resultFkRelationMetadata,
     constraintSites,
     relationIndexLocations,
@@ -1727,6 +1882,7 @@ function collectPolymorphismDeclarations(
   discriminatorFieldOf: DiscriminatorFieldOf,
   codecLookup: CodecLookupWithDescriptors,
   dataTypes: DataTypeSupport,
+  viewNames: ViewNames,
   diagnostics: PslDiagnosticCollector,
 ): {
   discriminatorDeclarations: Map<string, DiscriminatorDeclaration>;
@@ -1738,6 +1894,7 @@ function collectPolymorphismDeclarations(
   const reported: ReportedPolymorphism = { discriminators: new Set() };
 
   for (const { model, namespaceId, key } of identities.values()) {
+    if (viewNames.has(model)) continue;
     const source = diagnosticSource(sources, model.node.syntax);
     const discriminatorNode = getAttribute(model.attributes, 'discriminator')?.node;
     if (discriminatorNode !== undefined) {
@@ -1765,8 +1922,9 @@ function collectPolymorphismDeclarations(
       }
     }
 
-    const baseNode = getAttribute(model.attributes, 'base')?.node;
-    if (baseNode !== undefined) {
+    const baseAttribute = getAttribute(model.attributes, 'base');
+    if (baseAttribute !== undefined) {
+      const baseNode = baseAttribute.node;
       const parsed = interpretModelAttribute({
         node: baseNode,
         symbols,
@@ -1776,7 +1934,17 @@ function collectPolymorphismDeclarations(
         binder,
         diagnostics,
       });
-      if (parsed !== undefined) {
+      const baseView = parsed && viewNames.get(parsed.base.declaration);
+      if (parsed !== undefined && baseView !== undefined) {
+        diagnostics.push(
+          viewAsBaseRefusal(
+            model,
+            { modelName: parsed.base.declaration.name, viewName: baseView },
+            baseAttribute,
+            sources,
+          ),
+        );
+      } else if (parsed !== undefined) {
         const base = identities.get(parsed.base.declaration);
         invariant(
           base !== undefined,
@@ -2465,6 +2633,7 @@ export function interpretPslDocumentToSqlContract(
   });
   const modelAttributesByName = buildModelAttributesByName(input.authoringContributions);
   const contributedModelSpecs = modelAttributeSpecsFrom(modelAttributesByName);
+  const contributedViewHint = describeContributedView(input.composedExtensionPackRefs ?? []);
   const composedPslBlockDescriptors = input.authoringContributions?.pslBlockDescriptors ?? {};
   const { binder, dataTypes } = input;
   const defaultFunctionRegistry: ControlMutationDefaultRegistry =
@@ -2496,9 +2665,12 @@ export function interpretPslDocumentToSqlContract(
     dataTypes,
   });
   diagnostics.push(...blockDiagnostics);
+  const declaresView = (model: ModelSymbol): boolean =>
+    !modelAttributesByName.has('view') && getAttribute(model.attributes, 'view') !== undefined;
   validateBlockModelAttributeRequirements({
     parsedBlocks,
     pslBlockDescriptors: composedPslBlockDescriptors,
+    isView: declaresView,
     sources: input.sources,
     diagnostics,
   });
@@ -2563,6 +2735,22 @@ export function interpretPslDocumentToSqlContract(
     }
   }
   const defaultNamespaceId = input.symbolTable.defaultNamespace.id;
+  const viewNames: ViewNames = new Map(
+    models.filter(declaresView).map((model) => [model, storageName(model, physicalNames)]),
+  );
+  diagnostics.push(
+    ...viewNameRefusals(
+      modelEntries,
+      viewNames,
+      (model) =>
+        getAttribute(model.attributes, 'base') !== undefined &&
+        getAttribute(model.attributes, 'map') === undefined
+          ? undefined
+          : storageName(model, physicalNames),
+      input.sources,
+    ),
+    ...viewBlockTargetRefusals(parsedBlocks, viewNames, input.sources),
+  );
 
   const composedExtensions = new Set(input.composedExtensions ?? []);
   const composedExtensionContracts: ReadonlyMap<string, Contract> =
@@ -2573,7 +2761,11 @@ export function interpretPslDocumentToSqlContract(
     input.authoringContributions?.pslBlockDescriptors,
   );
   const reportUnsupportedTopLevelBlock = (block: BlockSymbol): void => {
-    diagnostics.push(unsupportedBlockDiagnostic(block, input.sources));
+    diagnostics.push(
+      block.keyword === 'view' && !modelAttributesByName.has('view')
+        ? viewBlockDiagnostic(block, input.sources)
+        : unsupportedBlockDiagnostic(block, input.sources),
+    );
   };
 
   const topLevelEnums: BlockSymbol[] = [];
@@ -2796,6 +2988,7 @@ export function interpretPslDocumentToSqlContract(
   });
 
   const modelNodes = new Map<ModelSymbol, ModelNode>();
+  const viewNodes = new Map<ModelSymbol, ViewModelNode>();
   const fkRelationMetadata: FkRelationMetadata<ModelSymbol>[] = [];
   const relationIndexLocations: RelationIndexLocation[] = [];
   const constraintSites = new Map<object, ConstraintSite>();
@@ -2865,8 +3058,11 @@ export function interpretPslDocumentToSqlContract(
       modelAttributesByName,
       contributedModelAttributeSpecs: contributedModelSpecs,
       parsedBlocks,
+      viewNames,
+      contributedViewHint,
     });
-    modelNodes.set(model, { ...result.modelNode, namespaceId });
+    if ('viewName' in result.modelNode) viewNodes.set(model, result.modelNode);
+    else modelNodes.set(model, { ...result.modelNode, namespaceId });
     fkRelationMetadata.push(...result.fkRelationMetadata);
     relationIndexLocations.push(...result.relationIndexLocations);
     for (const [node, site] of result.constraintSites) constraintSites.set(node, site);
@@ -2910,6 +3106,12 @@ export function interpretPslDocumentToSqlContract(
     }
     modelUniqueColumnSets.set(model, uniqueColumnSets);
   }
+  for (const [model, { uniqueKeys }] of viewNodes) {
+    modelUniqueColumnSets.set(
+      model,
+      (uniqueKeys ?? []).map(({ columns }) => columns),
+    );
+  }
   applyBackrelationCandidates({
     backrelationCandidates,
     fkRelationsByPair,
@@ -2917,6 +3119,7 @@ export function interpretPslDocumentToSqlContract(
     fkRelationsByDeclaringModel,
     modelIdColumns,
     modelUniqueColumnSets,
+    viewModels: new Set(viewNames.keys()),
     modelRelations,
     diagnostics,
     sources: input.sources,
@@ -2978,6 +3181,7 @@ export function interpretPslDocumentToSqlContract(
     discriminatorFieldOf,
     input.codecLookup,
     dataTypes,
+    viewNames,
     diagnostics,
   );
 
@@ -3050,18 +3254,22 @@ export function interpretPslDocumentToSqlContract(
   );
   for (const diagnostic of refusedVariants.diagnostics) diagnostics.push(diagnostic);
 
+  const relationsOf = (symbol: ModelSymbol): { readonly relations?: readonly RelationNode[] } => {
+    const relations = modelRelations.get(symbol);
+    return relations === undefined
+      ? {}
+      : {
+          relations: [...relations].sort((left, right) =>
+            compareStrings(left.fieldName, right.fieldName),
+          ),
+        };
+  };
   const { modelNodes: mtiLinkedModelNodes, syntheticPkFieldsByVariant } =
     materializeMtiVariantStorageLinks(
       Array.from(modelNodes, ([symbol, model]) => ({
         ...model,
         fields: withoutRestatedFields(model, refusedVariants.restatedFields.get(symbol)),
-        ...(modelRelations.has(symbol)
-          ? {
-              relations: [...(modelRelations.get(symbol) ?? [])].sort((left, right) =>
-                compareStrings(left.fieldName, right.fieldName),
-              ),
-            }
-          : {}),
+        ...relationsOf(symbol),
       })),
       baseDeclarations,
       stiVariantKeys,
@@ -3237,11 +3445,27 @@ export function interpretPslDocumentToSqlContract(
         createNamespace: createNamespaceWithExtensions,
         ...ifDefined('valueObjects', valueObjects.length > 0 ? valueObjects : undefined),
         models: withPolymorphism(stiColumnModelNodes, polymorphism, defaultNamespaceId),
+        ...(viewNodes.size > 0
+          ? {
+              viewModels: Array.from(viewNodes, ([symbol, view]) => ({
+                ...view,
+                ...relationsOf(symbol),
+              })),
+            }
+          : {}),
       },
       input.codecLookup,
       input.dataTypes.lookup,
     );
   } catch (error) {
+    const viewRefusal = targetViewRefusal(error, viewNames, input.sources);
+    if (viewRefusal !== undefined) {
+      diagnostics.push(viewRefusal);
+      return notOk({
+        summary: 'PSL to SQL contract interpretation failed',
+        diagnostics: diagnostics.toExternal(),
+      });
+    }
     const refusal = relationIndexRefusal(
       error,
       relationIndexLocations.map((location) => ({

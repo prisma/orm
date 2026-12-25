@@ -39,7 +39,8 @@ describe('interpretPslDocumentToSqlContract given a view block', () => {
       if (result.ok) return;
       expect(result.failure.diagnostics).toContainEqual({
         code: 'PSL_UNSUPPORTED_TOP_LEVEL_BLOCK',
-        message: 'Unsupported top-level block "view"',
+        message:
+          'Unsupported top-level block "view". Write the view as a model: `model ActiveUsers { … @@map("name_of_the_view") @@view }`, with the same fields.',
         sourceId: 'schema.prisma',
         span: {
           start: { offset: 0, line: 1, column: 1 },

@@ -1,5 +1,10 @@
 import type { DataType } from '@internal/framework-components/codec';
-import type { ControlFamilyDescriptor, ControlStack } from '@internal/framework-components/control';
+import type { ExtensionPackRef } from '@internal/framework-components/components';
+import type {
+  ControlFamilyDescriptor,
+  ControlFamilyInstance,
+  ControlStack,
+} from '@internal/framework-components/control';
 import type { EmissionSpi } from '@internal/framework-components/emission';
 import { sqlCodecColumnLength } from '@internal/sql-contract/data-type';
 import { sqlExpressionRegistration } from '@internal/sql-contract/family-wiring';
@@ -7,6 +12,7 @@ import { sqlEmission } from '@internal/sql-contract-emitter';
 import {
   describeUnsupportedSqlAttribute,
   sqlAttributeSpecs,
+  sqlAttributeSpecsBeside,
 } from '@internal/sql-contract-psl/attribute-specs';
 import { describeUnresolvedSqlType } from '@internal/sql-contract-psl/diagnostics';
 import { sqlFamilyEntityTypes, sqlFamilyPslBlockDescriptors } from './authoring-entity-types';
@@ -52,4 +58,18 @@ export class SqlFamilyDescriptor
   ): SqlControlFamilyInstance {
     return createSqlFamilyInstance(stack);
   }
+}
+
+/** `family` for a config with these extensions. An extension's own `@@view` takes the place of the SQL family's, because it was there first. */
+export function sqlFamilyFor<Instance extends ControlFamilyInstance<'sql', unknown>>(
+  family: ControlFamilyDescriptor<'sql', Instance>,
+  extensions: readonly Pick<ExtensionPackRef<string, string>, 'id' | 'authoring'>[],
+): ControlFamilyDescriptor<'sql', Instance> {
+  const attributeSpecs = sqlAttributeSpecsBeside(extensions);
+  if (attributeSpecs === undefined) return family;
+  return {
+    ...family,
+    authoring: { ...family.authoring, attributeSpecs },
+    create: (stack) => family.create(stack),
+  };
 }

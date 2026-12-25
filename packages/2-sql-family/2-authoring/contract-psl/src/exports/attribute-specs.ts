@@ -8,3 +8,4 @@ export type {
   ParsedNullLiteral,
 } from '../sql-attribute-specs';
 export { defaultFunctionCall, sqlAttributeSpecs } from '../sql-attribute-specs';
+export { sqlAttributeSpecsBeside } from '../view-attribute-owner';

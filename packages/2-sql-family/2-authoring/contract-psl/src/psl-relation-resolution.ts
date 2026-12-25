@@ -1,3 +1,4 @@
+import type { ContributedPslDiagnosticCode } from '@internal/framework-components/psl-ast';
 import type {
   Binder,
   FieldAttributeSpecContext,
@@ -40,6 +41,8 @@ export const REFERENTIAL_ACTION_MAP: Record<string, ReferentialAction | undefine
   setNull: 'setNull',
   setDefault: 'setDefault',
 };
+
+export const PSL_JUNCTION_IS_VIEW: ContributedPslDiagnosticCode = 'PSL_JUNCTION_IS_VIEW';
 
 type ModelKey = string | { readonly name: string };
 
@@ -169,11 +172,13 @@ type JunctionFkPair<K> = {
   readonly parentFk: FkRelationMetadata<K>;
   readonly childFk: FkRelationMetadata<K>;
   /**
-   * The child FK's junction columns reordered to the target model's
-   * id-column order, so positional pairing against the target id stays
+   * The child FK's junction columns. For a table they are reordered to the target
+   * model's id-column order, so positional pairing against the target id stays
    * faithful to the authored references regardless of declaration order.
    */
-  readonly childColumnsInTargetIdOrder: readonly string[];
+  readonly childColumns: readonly string[];
+  /** The columns of a view the junction joins, which its relation names. A table's are its id columns. */
+  readonly targetColumns: readonly string[] | undefined;
 };
 
 function idColumnsAreExactlyFkPair(
@@ -236,7 +241,7 @@ function childColumnsInTargetIdOrder<K>(
  */
 type JunctionNearMiss = {
   readonly junctionModelName: string;
-  readonly reason: 'id-not-fk-covering' | 'target-fk-not-id';
+  readonly reason: 'id-not-fk-covering' | 'target-fk-not-id' | 'junction-is-view';
 };
 
 /**
@@ -249,6 +254,9 @@ type JunctionNearMiss = {
  * list field pins the parent-side FK relation, which is how self-referential
  * many-to-many sides are disambiguated.
  *
+ * A target read from a view has no id: the child side joins the columns its
+ * `references` names. A junction read from a view is a near-miss.
+ *
  * Alongside the recognised pairs, returns junction-shaped near-misses (models
  * that link both sides but were declined) so the caller can emit a
  * junction-specific diagnostic instead of the generic orphaned-list message.
@@ -257,9 +265,11 @@ function findJunctionFkPairs<K extends ModelKey>(input: {
   readonly candidate: ModelBackrelationCandidate<K>;
   readonly fkRelationsByDeclaringModel: ReadonlyMap<K, readonly FkRelationMetadata<K>[]>;
   readonly modelIdColumns: ReadonlyMap<K, readonly string[]>;
+  readonly viewModels: ReadonlySet<K>;
 }): { readonly pairs: JunctionFkPair<K>[]; readonly nearMisses: JunctionNearMiss[] } {
-  const targetIdColumns = input.modelIdColumns.get(input.candidate.targetModelName);
-  if (!targetIdColumns || targetIdColumns.length === 0) {
+  const targetIsView = input.viewModels.has(input.candidate.targetModelName);
+  const targetIdColumns = input.modelIdColumns.get(input.candidate.targetModelName) ?? [];
+  if (targetIdColumns.length === 0 && !targetIsView) {
     return { pairs: [], nearMisses: [] };
   }
   const pairs: JunctionFkPair<K>[] = [];
@@ -282,6 +292,13 @@ function findJunctionFkPairs<K extends ModelKey>(input: {
         }
         // The model links both sides, so it is junction-shaped for this
         // candidate: record why it is declined rather than silently skipping.
+        if (input.viewModels.has(junctionModelName)) {
+          nearMisses.push({
+            junctionModelName: modelName(junctionModelName),
+            reason: 'junction-is-view',
+          });
+          continue;
+        }
         if (
           !idColumns ||
           !idColumnsAreExactlyFkPair(idColumns, parentFk.localColumns, childFk.localColumns)
@@ -289,6 +306,15 @@ function findJunctionFkPairs<K extends ModelKey>(input: {
           nearMisses.push({
             junctionModelName: modelName(junctionModelName),
             reason: 'id-not-fk-covering',
+          });
+          continue;
+        }
+        if (targetIsView) {
+          pairs.push({
+            parentFk,
+            childFk,
+            childColumns: childFk.localColumns,
+            targetColumns: childFk.referencedColumns,
           });
           continue;
         }
@@ -300,7 +326,12 @@ function findJunctionFkPairs<K extends ModelKey>(input: {
           });
           continue;
         }
-        pairs.push({ parentFk, childFk, childColumnsInTargetIdOrder: orderedChildColumns });
+        pairs.push({
+          parentFk,
+          childFk,
+          childColumns: orderedChildColumns,
+          targetColumns: undefined,
+        });
       }
     }
   }
@@ -320,6 +351,15 @@ function junctionNearMissDiagnostic<K extends ModelKey>(
     junctionModel: nearMiss.junctionModelName,
     targetModel: targetModelName,
   };
+  if (nearMiss.reason === 'junction-is-view') {
+    const { junctionModelName } = nearMiss;
+    return {
+      code: PSL_JUNCTION_IS_VIEW,
+      message: `Relation field "${listField}" goes through model "${junctionModelName}", which is read from a view. The junction of a many-to-many relation is a table, because connecting two rows writes to it.`,
+      ...source.at(candidate.field.span),
+      data,
+    };
+  }
   if (nearMiss.reason === 'target-fk-not-id') {
     return {
       code: 'PSL_JUNCTION_TARGET_FK_NOT_ID',
@@ -356,7 +396,8 @@ function manyToManyRelationNode<K extends ModelKey>(
       table: pair.parentFk.declaringTableName,
       ...ifDefined('namespaceId', pair.parentFk.declaringNamespaceId),
       parentColumns: pair.parentFk.localColumns,
-      childColumns: pair.childColumnsInTargetIdOrder,
+      childColumns: pair.childColumns,
+      ...ifDefined('targetColumns', pair.targetColumns),
     },
   };
 }
@@ -399,6 +440,8 @@ export function applyBackrelationCandidates<K extends ModelKey = string>(input: 
   readonly fkRelationsByDeclaringModel: ReadonlyMap<K, readonly FkRelationMetadata<K>[]>;
   readonly modelIdColumns: ReadonlyMap<K, readonly string[]>;
   readonly modelUniqueColumnSets: ReadonlyMap<K, readonly (readonly string[])[]>;
+  /** The models read from a view. A many-to-many relation can lead to one, but not go through one. */
+  readonly viewModels?: ReadonlySet<K>;
   readonly modelRelations: Map<K, ModelRelationMetadata[]>;
   readonly diagnostics: PslDiagnosticCollector;
   readonly sources: PslSources;
@@ -437,6 +480,7 @@ export function applyBackrelationCandidates<K extends ModelKey = string>(input: 
           candidate,
           fkRelationsByDeclaringModel: input.fkRelationsByDeclaringModel,
           modelIdColumns: input.modelIdColumns,
+          viewModels: input.viewModels ?? new Set<K>(),
         });
         const junctionPair = junctionPairs[0];
         if (junctionPairs.length === 1 && junctionPair) {

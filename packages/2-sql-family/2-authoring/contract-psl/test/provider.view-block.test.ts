@@ -57,7 +57,8 @@ model User {
         },
         {
           code: 'PSL_UNSUPPORTED_TOP_LEVEL_BLOCK',
-          message: 'Unsupported top-level block "view"',
+          message:
+            'Unsupported top-level block "view". Write the view as a model: `model ActiveUsers { … @@map("name_of_the_view") @@view }`, with the same fields.',
           sourceId: schemaPath,
           span: {
             start: { offset: 16, line: 2, column: 1 },

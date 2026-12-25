@@ -136,6 +136,8 @@ export function interpretModelAttribute<Out>(input: {
   readonly sources: PslSources;
   readonly binder: Binder;
   readonly diagnostics: PslDiagnosticCollector;
+  /** Added to the message of each failure. */
+  readonly failureHint?: string | undefined;
 }): Out | undefined {
   const result = interpretAttribute(
     input.node,
@@ -148,7 +150,15 @@ export function interpretModelAttribute<Out>(input: {
     }),
   );
   if (!result.ok) {
-    input.diagnostics.push(...result.failure);
+    const { failureHint } = input;
+    input.diagnostics.push(
+      ...(failureHint === undefined
+        ? result.failure
+        : result.failure.map((diagnostic) => ({
+            ...diagnostic,
+            message: `${diagnostic.message}. ${failureHint}`,
+          }))),
+    );
     return undefined;
   }
   return result.value;
@@ -217,8 +227,11 @@ function validateMappedName(
 }
 
 const mapModelSpec = modelAttribute('map', {
-  documentation: 'Maps this model to a database table name.',
-  positional: [{ key: 'name', type: str(), documentation: 'The nonempty database table name.' }],
+  documentation:
+    'Maps this model to a database table name, or with `@@view` to the name of a view.',
+  positional: [
+    { key: 'name', type: str(), documentation: 'The nonempty database table or view name.' },
+  ],
   refine: validateMappedName,
 });
 const mapFieldSpec = fieldAttribute('map', {
@@ -805,6 +818,11 @@ const controlModelSpec = modelAttribute('control', {
   ],
 });
 
+const viewModelSpec = modelAttribute('view', {
+  documentation:
+    'Reads this model from a database view, plain or materialized. `@@map` names the view. Prisma checks that the view exists and has these columns, and never creates, changes or writes to it.',
+});
+
 const discriminatorModelSpec = modelAttribute('discriminator', {
   documentation: 'Selects the field that identifies inheritance variants of this model.',
   positional: [
@@ -974,6 +992,7 @@ export const sqlAttributeSpecs = {
     index: indexModelSpec,
     check: checkModelSpec,
     control: (_ctx: AttributeSpecContext) => controlModelSpec,
+    view: (_ctx: AttributeSpecContext) => viewModelSpec,
     discriminator: (_ctx: AttributeSpecContext) => discriminatorModelSpec,
     base: (_ctx: AttributeSpecContext) => baseModelSpec(),
   },

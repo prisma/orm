@@ -12,6 +12,7 @@ import {
   type ControlClientOptions,
   createControlClient,
 } from '@internal/cli/control-api';
+import { sqlFamilyFor } from '@internal/family-sql/control';
 import { ifDefined } from '@internal/utils/defined';
 import { controlComponents } from '../config/components';
 
@@ -34,6 +35,7 @@ export function createPostgresControlClient(
 ): ControlClient {
   const clientOptions: ControlClientOptions = {
     ...controlComponents,
+    family: sqlFamilyFor(controlComponents.family, options.extensions ?? []),
     ...ifDefined('connection', options.connection),
     ...ifDefined('extensions', options.extensions),
   };

@@ -31,6 +31,7 @@ import {
   type MissingRequiredCapabilities,
   requiredCapabilitiesOfSchema,
 } from './required-capabilities-of-schema';
+import { assertOneViewAttribute } from './view-attribute-owner';
 
 export interface PrismaContractOptions {
   readonly output?: string;
@@ -227,6 +228,11 @@ export function prismaContract(schemaPath: string, options: PrismaContractOption
         sources,
         defaultNamespaceId: context.defaultNamespaceId,
       });
+      assertOneViewAttribute(
+        context.authoringContributions,
+        options.composedExtensionPackRefs ?? [],
+        context.composedExtensions,
+      );
       const { binder, diagnostics: binderDiagnostics } = createBinder({
         capabilityMixins,
         symbolTable,
