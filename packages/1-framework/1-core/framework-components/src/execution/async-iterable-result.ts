@@ -1,15 +1,28 @@
+import {
+  iteratorConsumedError,
+  MappedRows,
+  type RowConsumer,
+  readAll,
+  sameRow,
+} from './row-source';
 import { runtimeError } from './runtime-error';
 
 async function* failWith<Row>(error: unknown): AsyncGenerator<Row, void, unknown> {
   yield* await Promise.reject<readonly Row[]>(error);
 }
 
+let takeRows: <Row>(result: AsyncIterableResult<Row>) => AsyncGenerator<Row, void, unknown>;
+
 export class AsyncIterableResult<Row> implements AsyncIterable<Row>, PromiseLike<Row[]> {
   private readonly generator: AsyncGenerator<Row, void, unknown>;
-  private consumed = false;
-  private consumedBy: 'bufferedArray' | 'iterator' | undefined;
+  private consumedBy: RowConsumer | undefined;
   private bufferedArrayPromise: Promise<Row[]> | undefined;
 
+  static {
+    takeRows = (result) => result.take('mappedResult');
+  }
+
+  /** A `RowSource` is asked for all its rows at once when the result is awaited; any other generator is read row by row. */
   constructor(generator: AsyncGenerator<Row, void, unknown>) {
     this.generator = generator;
   }
@@ -19,53 +32,30 @@ export class AsyncIterableResult<Row> implements AsyncIterable<Row>, PromiseLike
     return new AsyncIterableResult(failWith<Row>(error));
   }
 
-  [Symbol.asyncIterator](): AsyncIterator<Row> {
-    if (this.consumed) {
-      throw runtimeError(
-        'RUNTIME.ITERATOR_CONSUMED',
-        `AsyncIterableResult iterator has already been consumed via ${this.consumedBy === 'bufferedArray' ? 'toArray()/then()' : 'for-await loop'}. Each AsyncIterableResult can only be iterated once.`,
-        {
-          consumedBy: this.consumedBy,
-          suggestion:
-            this.consumedBy === 'bufferedArray'
-              ? 'If you need to iterate multiple times, store the results from toArray() in a variable and reuse that.'
-              : 'If you need to iterate multiple times, use toArray() to collect all results first.',
-        },
-      );
-    }
-    this.consumed = true;
-    this.consumedBy = 'iterator';
+  private take(consumer: RowConsumer): AsyncGenerator<Row, void, unknown> {
+    if (this.consumedBy !== undefined) throw iteratorConsumedError(this.consumedBy);
+    this.consumedBy = consumer;
     return this.generator;
   }
 
+  [Symbol.asyncIterator](): AsyncIterator<Row> {
+    return this.take('iterator');
+  }
+
   toArray(): Promise<Row[]> {
+    if (this.bufferedArrayPromise !== undefined) return this.bufferedArrayPromise;
     if (this.consumedBy === 'iterator') {
       return Promise.reject(
-        runtimeError(
-          'RUNTIME.ITERATOR_CONSUMED',
-          'AsyncIterableResult iterator has already been consumed via for-await loop. Each AsyncIterableResult can only be iterated once.',
-          {
-            consumedBy: this.consumedBy,
-            suggestion:
-              'The iterator was already consumed by a for-await loop. Use toArray() or await the result before iterating.',
-          },
+        iteratorConsumedError(
+          'iterator',
+          'The iterator was already consumed by a for-await loop. Use toArray() or await the result before iterating.',
         ),
       );
     }
-
-    if (this.bufferedArrayPromise) {
-      return this.bufferedArrayPromise;
+    if (this.consumedBy !== undefined) {
+      return Promise.reject(iteratorConsumedError(this.consumedBy));
     }
-
-    this.consumed = true;
-    this.consumedBy = 'bufferedArray';
-    this.bufferedArrayPromise = (async () => {
-      const out: Row[] = [];
-      for await (const item of this.generator) {
-        out.push(item);
-      }
-      return out;
-    })();
+    this.bufferedArrayPromise = readAll(this.take('bufferedArray'), sameRow);
     return this.bufferedArrayPromise;
   }
 
@@ -91,5 +81,19 @@ export class AsyncIterableResult<Row> implements AsyncIterable<Row>, PromiseLike
     onrejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | undefined | null,
   ): PromiseLike<TResult1 | TResult2> {
     return this.toArray().then(onfulfilled, onrejected);
+  }
+}
+
+/**
+ * A result with each row of `result` passed through `map`. It takes the rows, so `result` counts as read from now on. When `result` had already been read, reading the new one rejects with `RUNTIME.ITERATOR_CONSUMED`. A `map` that throws ends the reading at that row, as when a loop stops there.
+ */
+export function mapRows<Row, Out>(
+  result: AsyncIterableResult<Row>,
+  map: (row: Row) => Out,
+): AsyncIterableResult<Out> {
+  try {
+    return new AsyncIterableResult(new MappedRows(takeRows(result), map));
+  } catch (error) {
+    return AsyncIterableResult.rejected(error);
   }
 }

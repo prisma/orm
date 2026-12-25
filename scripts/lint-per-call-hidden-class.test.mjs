@@ -151,6 +151,10 @@ export const two = async function* () {
       'packages/3-targets/postgres/2-adapter/src/file.ts',
       'packages/3-targets/postgres/3-driver/src/file.ts',
       'packages/3-targets/mysql/1-mysql/9-facade/src/file.ts',
+      'packages/2-mongo-family/5-query-builders/orm/src/file.ts',
+      'packages/2-mongo-family/7-runtime/src/file.ts',
+      'packages/3-targets/mongo/3-driver/src/file.ts',
+      'packages/3-targets/mongo/9-facade/src/file.ts',
     ];
     for (const path of outside) {
       assert.deepEqual(reportedLines(GETTER, path), [], path);

@@ -1,0 +1,185 @@
+import { type RuntimeErrorEnvelope, runtimeError } from './runtime-error';
+
+/** The key of the method that makes a generator a {@link RowSource}. */
+export const RowSource: unique symbol = Symbol.for('@prisma/row-source');
+
+/** Rows a caller either loops over or takes all at once. The first read decides which; the other is then refused. */
+export interface RowSource<Row> extends AsyncGenerator<Row, void, unknown> {
+  /** Reads every row and passes each through `map` before reading the next. When `map` throws, no further row is read and the source is closed as when a loop stops. */
+  [RowSource]<Out>(map: (row: Row) => Out): Promise<Out[]>;
+}
+
+export type RowResult<Row> = IteratorResult<Row, void>;
+
+export const noMoreRows = { done: true, value: undefined } as const;
+
+function isRowSource<Row>(rows: AsyncGenerator<Row, void, unknown>): rows is RowSource<Row> {
+  return RowSource in rows;
+}
+
+export function sameRow<Row>(row: Row): Row {
+  return row;
+}
+
+export async function readAll<Row, Out>(
+  rows: AsyncGenerator<Row, void, unknown>,
+  map: (row: Row) => Out,
+): Promise<Out[]> {
+  if (isRowSource(rows)) return rows[RowSource](map);
+  const read: Out[] = [];
+  for await (const row of rows) read.push(map(row));
+  return read;
+}
+
+const consumers = {
+  bufferedArray: {
+    by: 'toArray()/then()',
+    suggestion:
+      'If you need to iterate multiple times, store the results from toArray() in a variable and reuse that.',
+  },
+  iterator: {
+    by: 'for-await loop',
+    suggestion:
+      'If you need to iterate multiple times, use toArray() to collect all results first.',
+  },
+  mappedResult: {
+    by: 'another result that was made from it',
+    suggestion: 'Read the result that was made from this one.',
+  },
+} as const;
+
+export type RowConsumer = keyof typeof consumers;
+
+export function iteratorConsumedError(
+  consumedBy: RowConsumer,
+  suggestion: string = consumers[consumedBy].suggestion,
+): RuntimeErrorEnvelope {
+  return runtimeError(
+    'RUNTIME.ITERATOR_CONSUMED',
+    `AsyncIterableResult iterator has already been consumed via ${consumers[consumedBy].by}. Each AsyncIterableResult can only be iterated once.`,
+    { consumedBy, suggestion },
+  );
+}
+
+interface WaitingRead<Row> {
+  readonly read: () => RowResult<Row> | Promise<RowResult<Row>>;
+  readonly resolve: (result: RowResult<Row>) => void;
+  readonly reject: (error: unknown) => void;
+}
+
+/** Runs one read at a time, in the order they were asked for, as an async generator does. */
+export class ReadQueue<Row> {
+  #busy = false;
+  readonly #waiting: WaitingRead<Row>[] = [];
+
+  run(read: () => RowResult<Row> | Promise<RowResult<Row>>): Promise<RowResult<Row>> {
+    if (this.#busy) {
+      return new Promise((resolve, reject) => this.#waiting.push({ read, resolve, reject }));
+    }
+    let result: RowResult<Row> | Promise<RowResult<Row>>;
+    try {
+      result = read();
+    } catch (error) {
+      return Promise.reject(error);
+    }
+    if (!(result instanceof Promise)) return Promise.resolve(result);
+    this.#busy = true;
+    return result.then(this.#pass, this.#fail);
+  }
+
+  readonly #pass = (result: RowResult<Row>): RowResult<Row> => {
+    this.#release();
+    return result;
+  };
+
+  readonly #fail = (error: unknown): never => {
+    this.#release();
+    throw error;
+  };
+
+  // The next read starts in a microtask of its own, so that the finished one settles first.
+  #release(): void {
+    if (this.#waiting.length === 0) this.#busy = false;
+    else queueMicrotask(this.#runWaiting);
+  }
+
+  readonly #runWaiting = (): void => {
+    for (let next = this.#waiting.shift(); next !== undefined; next = this.#waiting.shift()) {
+      const { read, resolve, reject } = next;
+      let result: RowResult<Row> | Promise<RowResult<Row>>;
+      try {
+        result = read();
+      } catch (error) {
+        reject(error);
+        continue;
+      }
+      if (result instanceof Promise) {
+        result.then(this.#pass, this.#fail).then(resolve, reject);
+        return;
+      }
+      resolve(result);
+    }
+    this.#busy = false;
+  };
+}
+
+/** `rows`, each passed through `map`. When `map` throws, or the caller throws in, `rows` is closed as when a loop stops. */
+export class MappedRows<In, Out> implements RowSource<Out> {
+  readonly #rows: AsyncGenerator<In, void, unknown>;
+  readonly #map: (row: In) => Out;
+  readonly #queue = new ReadQueue<Out>();
+  #finished = false;
+
+  constructor(rows: AsyncGenerator<In, void, unknown>, map: (row: In) => Out) {
+    this.#rows = rows;
+    this.#map = map;
+  }
+
+  [RowSource]<Mapped>(map: (row: Out) => Mapped): Promise<Mapped[]> {
+    const first = this.#map;
+    return readAll(this.#rows, (row) => map(first(row)));
+  }
+
+  next(): Promise<RowResult<Out>> {
+    return this.#queue.run(this.#read);
+  }
+
+  return(): Promise<RowResult<Out>> {
+    return this.#queue.run(async () => {
+      this.#finished = true;
+      await this.#rows.return();
+      return noMoreRows;
+    });
+  }
+
+  throw(error: unknown): Promise<RowResult<Out>> {
+    return this.#queue.run(() => this.#stopAfter(error));
+  }
+
+  [Symbol.asyncIterator](): this {
+    return this;
+  }
+
+  async [Symbol.asyncDispose](): Promise<void> {
+    await this.return();
+  }
+
+  readonly #read = (): RowResult<Out> | Promise<RowResult<Out>> =>
+    this.#finished ? noMoreRows : this.#rows.next().then(this.#mapped);
+
+  readonly #mapped = (result: RowResult<In>): RowResult<Out> | Promise<RowResult<Out>> => {
+    if (result.done === true) return result;
+    try {
+      return { done: false, value: this.#map(result.value) };
+    } catch (error) {
+      return this.#stopAfter(error);
+    }
+  };
+
+  /** Closes the rows and rejects with `error`, also when closing fails. */
+  async #stopAfter(error: unknown): Promise<never> {
+    this.#finished = true;
+    await this.#rows.return().catch(() => undefined);
+    throw error;
+  }
+}

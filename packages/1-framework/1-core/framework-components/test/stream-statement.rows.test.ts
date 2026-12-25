@@ -11,7 +11,7 @@ import {
   yieldRows,
 } from './statement-fixtures';
 
-const done = { done: true, value: undefined };
+const done = { done: true, value: undefined } as const;
 
 type Row = { readonly id: number };
 

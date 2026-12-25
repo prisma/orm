@@ -127,6 +127,27 @@ function buildMutatedDraft(
 
 // ─── Factory ────────────────────────────────────────────────────────────────
 
+function* entriesOf<TCodecMap extends Record<string, unknown>>(
+  draft: MongoLoweredDraft,
+  currentValue: (ref: MongoParamRef) => unknown,
+): IterableIterator<MongoParamRefEntryUnion<TCodecMap>> {
+  for (const ref of flattenMongoParamRefs(draft)) {
+    const handle = blindCast<
+      MongoParamRefHandle<string | undefined>,
+      'MongoParamRef instance is the runtime handle token'
+    >(ref);
+    const codecId: string | undefined = ref.codecId;
+    const entry: MongoParamRefEntry<string | undefined> = {
+      ref: handle,
+      value: currentValue(ref),
+      codecId,
+    };
+    yield blindCast<MongoParamRefEntryUnion<TCodecMap>, 'entry codecId widened to TCodecMap union'>(
+      entry,
+    );
+  }
+}
+
 /**
  * Build a {@link MongoRuntimeParamRefMutator} for the given lowered draft.
  *
@@ -148,22 +169,6 @@ export function createMongoParamRefMutator<
     return overrides;
   };
 
-  function* entries(): IterableIterator<MongoParamRefEntryUnion<TCodecMap>> {
-    for (const ref of flattenMongoParamRefs(originalDraft)) {
-      const handle = blindCast<
-        MongoParamRefHandle<string | undefined>,
-        'MongoParamRef instance is the runtime handle token'
-      >(ref);
-      const value = overrides?.has(ref) ? overrides.get(ref) : ref.value;
-      const codecId: string | undefined = ref.codecId;
-      const entry: MongoParamRefEntry<string | undefined> = { ref: handle, value, codecId };
-      yield blindCast<
-        MongoParamRefEntryUnion<TCodecMap>,
-        'entry codecId widened to TCodecMap union'
-      >(entry);
-    }
-  }
-
   function replaceValue(handle: AnyMongoHandle, newValue: unknown): void {
     ensureOverrides().set(
       blindCast<MongoParamRef, 'MongoParamRefHandle brand is the underlying ref instance'>(handle),
@@ -183,8 +188,11 @@ export function createMongoParamRefMutator<
     }
   }
 
+  const currentValue = (ref: MongoParamRef): unknown =>
+    overrides?.has(ref) ? overrides.get(ref) : ref.value;
+
   return {
-    entries,
+    entries: () => entriesOf(originalDraft, currentValue),
     replaceValue: blindCast<
       MongoParamRefMutator<TCodecMap>['replaceValue'],
       'replaceValue overloads are enforced at the interface; implementation accepts AnyMongoHandle'
