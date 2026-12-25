@@ -530,7 +530,8 @@ A model declares an empty unique constraint (a unique with no fields), raised du
   - a foreign key has no relation that travels it (meta: `namespaceId`, `table`, `columns`);
   - a relation targets a model in another contract space, which the printer does not write yet (meta: `model`, `field`, `spaceId`);
   - a many-to-many relation goes through a table whose model has no relation back to the relation's model (meta: `model`, `field`);
-  - a many-to-many relation doesn't join the fields that the relations of its junction model name. The Prisma 8 PSL source reads the join from those relations: the primary key of a table, or the columns of a view in the order the relation names them. The junction's primary key has to have exactly the fields of the two relations (meta: `model`, `field`);
+  - a many-to-many relation can't be read from the relations of its junction model, where the Prisma 8 PSL source looks for the fields it joins. `reason` in the meta says why (meta: `model`, `field`, `reason`): the junction has no relation to the target (`no-relation-to-target`) or several that could each be meant (`several-relations-to-target`), the target is a table without a primary key (`target-without-key`), the junction's primary key isn't exactly the fields of the two relations (`junction-key`), or the relation joins other fields than the junction's relations name, or the same in another order (`join`);
+  - the two sides of a relation join on different fields, or name the same fields in another order. The message names both sides and the `localFields` to write (meta: `model`, `field`);
   - a one-to-many or one-to-one relation has no foreign key of its own, and the model it targets has no relation back that has `fields:` and `references:` and joins the same fields of both models (meta: `model`, `field`);
   - two relations of a model to or from a view join the same fields, which the Prisma 8 PSL source refuses as `PSL_AMBIGUOUS_BACKRELATION` (meta: `model`, `field`);
   - a relation names no fields to join on (meta: `model`, `field`).
@@ -558,6 +559,8 @@ A model declares an empty unique constraint (a unique with no fields), raised du
   - a table, view or column is named `__proto__`, which the PSL source loses when it reads the name from `@@map` or `@map` (meta: `kind`, `name`);
   - a name PSL writes as an identifier is not one, or is `__proto__`: a namespace, model, field, value object, enum, enum member, native enum, policy, role or index option key. `NaN` and `Infinity` are number words, not identifiers (meta: `kind`, `name`);
   - a namespace holds a storage entity kind other than tables, views, value sets, native enums, row-level security settings, policies and roles (meta: `namespaceId`, `kind`, `names`).
+
+It is also raised for a contract with a database view in a project where an extension has a `@@view` attribute of its own, because `@@view` means the extension's there (meta: `view`, `extension`). Keep declaring the view in a TypeScript contract. See [Database views](./database-views.md#an-extension-with-a-view-attribute-of-its-own).
 
 ### CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED
 
@@ -1306,7 +1309,7 @@ A schema for SQLite, MySQL or MariaDB has a model with `@@view`, which these dat
 
 ### PSL_AMBIGUOUS_BACKRELATION
 
-A relation field without `fields:` and `references:` matches more than one relation, or, in a SQL schema, two such fields match the same one. Reported at the field, in SQL and Mongo schemas. Give the relations names, with `@relation("<name>")` on both sides. For a many-to-many relation, that is the list field and the relation from the junction model to the model that has the list. The case that concerns a [database view](./database-views.md): `Relation fields "<Model>.<a>" and "<Model>.<b>" are both the other side of "<Other>.<field>", so they would hold the same rows. If "<b>" is a many-to-many relation, give it and the relation from its junction model to "<Model>" the same name, with @relation("..."). Otherwise remove one of the two.` Between two tables such a pair of fields is accepted, and both hold the same rows.
+A relation field without `fields:` and `references:` matches more than one relation, or, in a SQL schema, two such fields match the same one. Reported at the field, in SQL and Mongo schemas. Give the relations names, with `@relation("<name>")` on both sides. For a many-to-many relation, that is the list field and the relation from the junction model to the model that has the list. The case that concerns a [database view](./database-views.md): `Relation fields "<Model>.<a>" and "<Model>.<b>" are both the other side of "<Other>.<field>", so they would hold the same rows. If one of them is a many-to-many relation, give that field and the relation from its junction model "<Junction>" to "<Model>" the same name, with @relation("..."). Otherwise remove one of the two.` Between two tables such a pair of fields is accepted, and both hold the same rows.
 
 ### PSL_JUNCTION_IS_VIEW
 

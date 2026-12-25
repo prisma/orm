@@ -2,7 +2,7 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import type { PrismaConfig } from '@internal/config/config-types';
-import type { SqlControlExtensionDescriptor } from '@internal/family-sql/control';
+import { type SqlControlExtensionDescriptor, sqlFamilyFor } from '@internal/family-sql/control';
 import { createControlStack } from '@internal/framework-components/control';
 import { fieldRef, list, modelAttribute } from '@internal/psl-parser';
 import { contractSourceContextFromControlStack } from '@internal/psl-parser/test';
@@ -116,5 +116,37 @@ describe.each<
     await expect(load('@@view([title])', composed, [acme, other])).rejects.toThrow(
       'Duplicate modelAttribute "view" registered at both',
     );
+  });
+});
+
+describe('an @@view registered only as an attribute spec', () => {
+  const specOnly: SqlControlExtensionDescriptor<'postgres'> = {
+    ...acme,
+    authoring: {
+      attributeSpecs: {
+        model: { view: () => modelAttribute('view', { documentation: 'An attribute of acme.' }) },
+        field: {},
+      },
+    },
+  };
+  const byHand = (config: PrismaConfig<'sql', 'postgres'>) => ({
+    ...config,
+    family: controlComponents.family,
+  });
+
+  it('is accepted and has no effect, as in 8.0.1', async () => {
+    const result = await load('@@view', (config) => config, [specOnly]);
+    expect(result).toMatchObject({ ok: true });
+    expect(JSON.stringify(result)).not.toContain('"view"');
+  });
+
+  it('needs sqlFamilyFor for the commands too in a config composed by hand', async () => {
+    await expect(load('@@view', byHand, [specOnly])).rejects.toThrow('model.view');
+    const result = await load(
+      '@@view',
+      (config) => ({ ...config, family: sqlFamilyFor(controlComponents.family, [specOnly]) }),
+      [specOnly],
+    );
+    expect(result).toMatchObject({ ok: true });
   });
 });

@@ -13,8 +13,8 @@ A model can be read from a database view, plain or materialized. The contract ho
 ## What works where
 
 - **PostgreSQL only.** SQLite, MySQL and MariaDB refuse a contract with a view.
-- **In a Prisma schema with `@@view`, in a TypeScript contract with `.sql({ view: '…' })`.** Both store the same contract. Use the language the project has. There is no `view` block, as in Prisma 7: write `model`, add `@@view`, and turn `@id` into `@unique`. An `@@index` in the old block means that the view is materialized, since PostgreSQL has no index on a plain view: move it into the migration's SQL.
-- **An extension may have a `@@view` of its own.** Then `@@view` means the extension's, and only a TypeScript contract can declare a database view. Don't move the project to one without asking; raw SQL can read the view meanwhile (`references/queries-postgres.md`).
+- **In a Prisma schema with `@@view`, in a TypeScript contract with `.sql({ view: '…' })`.** Both store the same contract. Use the language the project has. There is no `view` block, as in Prisma 7: write `model`, add `@@view`, remove `@default` and `@updatedAt`, and keep `@unique` and `@@map`. Prisma 7 couldn't state the indexes of a materialized view, so look them up in the database and put them into the migration's SQL.
+- **An extension may have a `@@view` of its own.** Then `@@view` means the extension's, and only a TypeScript contract can declare a database view. `contract print` refuses to write that one as a Prisma schema. Don't move the project to TypeScript without asking; raw SQL can read the view meanwhile (`references/queries-postgres.md`).
 - `contract infer` and `db schema` don't show views. Read the columns from the database, for example with `\d+ customer_totals`, or `select attname, format_type(atttypid, atttypmod) from pg_attribute where attrelid = 'customer_totals'::regclass and attnum > 0`.
 
 ## Workflow — Declare a view
@@ -147,7 +147,7 @@ rawSql({
 }),
 ```
 
-`widening` is right for creating, changing and dropping a view, whose rows can always be computed again. Leave `postcheck` empty, against the general rule for `rawSql` steps in `references/migrations.md`: a step whose postchecks already hold is skipped, and a check that the view exists would skip its replacement.
+Leave the class of a step that `migration plan` wrote as it is. In your own, `widening` is right for one that changes or drops a view, whose rows can always be computed again. One that only creates a view can be `additive`. Leave `postcheck` empty, against the general rule for `rawSql` steps in `references/migrations.md`: a step whose postchecks already hold is skipped, and a check that the view exists would skip its replacement.
 
 ## Workflow — Remove the view
 
@@ -159,7 +159,7 @@ Reading is as on a table, includes and filters through relations too. Methods th
 
 ## Common Pitfalls
 
-1. **Declaring the view as a table that Prisma doesn't manage,** with `@@control(external)` or `@@control(observed)` and no `@@view`. That was the way on 8.0. With `external`, `db verify` finds no such table and reports it as missing. To move, add `@@view`, or change `table` to `view` in `.sql()`, replace the primary key with a unique key, remove what describes a foreign key, and plan a migration: it drops nothing, and its step keeps the existing view.
+1. **Declaring the view as a table that Prisma doesn't manage,** with `@@control(external)` or `@@control(observed)` and no `@@view`. That was the way on 8.0. With `external`, `db verify` finds no such table and reports it as missing. To move, add `@@view`, or change `table` to `view` in `.sql()`, replace the primary key with a unique key, remove what describes a foreign key, and plan a migration. It drops nothing. Its step is for the view's SQL: where the view exists, `CREATE OR REPLACE VIEW` gives a plain one this SQL, and `IF NOT EXISTS` leaves a materialized one as it is.
 2. **Deploying the contract before every application is upgraded.** 8.0 can't read a contract with a view, and says that a newer release wrote it.
 3. **`CREATE OR REPLACE VIEW` for changed columns.** PostgreSQL can only add columns at the end that way. Drop and create.
 

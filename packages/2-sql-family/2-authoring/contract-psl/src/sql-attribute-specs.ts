@@ -943,6 +943,8 @@ const relationFieldSpec = fieldAttribute('relation', {
 });
 
 export type SqlRelationOutput = InferAttr<typeof relationFieldSpec>;
+/** The arguments of `@unique` and of `@@unique`. */
+export type SqlUniqueOutput = InferAttr<typeof uniqueFieldSpec> & InferAttr<typeof uniqueModelSpec>;
 
 export function modelSpecContext(input: {
   readonly symbols: SymbolTable;

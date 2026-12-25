@@ -1,10 +1,12 @@
 import type {
   AuthoringAttributeSpecContributions,
+  AuthoringContributions,
   AuthoringModelAttributeDescriptorNamespace,
 } from '@internal/framework-components/authoring';
 import { isAuthoringModelAttributeDescriptor } from '@internal/framework-components/authoring';
 import type { ExtensionPackRef } from '@internal/framework-components/components';
 import type { AssembledAuthoringContributions } from '@internal/framework-components/control';
+import { sqlAttributeSpecs } from './sql-attribute-specs';
 
 type AuthoringComponent = Pick<ExtensionPackRef<string, string>, 'id' | 'authoring'>;
 
@@ -16,11 +18,28 @@ function claimsViewAttribute(namespace: AuthoringModelAttributeDescriptorNamespa
   );
 }
 
+/** Whether attribute specs have a `@@view` that isn't the SQL family's. An extension can register one there too; it has no effect on a contract. */
+function hasOtherViewSpec(specs: AuthoringAttributeSpecContributions | undefined): boolean {
+  return (
+    specs !== undefined &&
+    Object.hasOwn(specs.model, 'view') &&
+    specs.model['view'] !== sqlAttributeSpecs.model.view
+  );
+}
+
+/** Whether `@@view` in a schema is the SQL family's, which declares a database view. */
+export function viewAttributeIsOurs(contributions: AuthoringContributions | undefined): boolean {
+  return (
+    !claimsViewAttribute(contributions?.modelAttributes ?? {}) &&
+    !hasOtherViewSpec(contributions?.attributeSpecs)
+  );
+}
+
 /** The component that has a `@@view` of its own, if one has. */
 export function componentWithViewAttribute(
   components: readonly AuthoringComponent[],
 ): AuthoringComponent | undefined {
-  return components.find(({ authoring }) => claimsViewAttribute(authoring?.modelAttributes ?? {}));
+  return components.find(({ authoring }) => !viewAttributeIsOurs(authoring));
 }
 
 /** `specs` without our `@@view`. */
@@ -43,7 +62,8 @@ export function sqlAttributeSpecsBeside(
 export function lettingExtensionViewWin(
   contributions: AssembledAuthoringContributions,
 ): AssembledAuthoringContributions {
-  return claimsViewAttribute(contributions.modelAttributes)
+  return claimsViewAttribute(contributions.modelAttributes) &&
+    !hasOtherViewSpec(contributions.attributeSpecs)
     ? { ...contributions, attributeSpecs: withoutOurs(contributions.attributeSpecs) }
     : contributions;
 }

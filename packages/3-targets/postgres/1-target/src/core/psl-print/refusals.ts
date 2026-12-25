@@ -722,19 +722,83 @@ export function refuseManyToManyWithoutJunctionRelation(
   );
 }
 
-/** A many-to-many relation that joins other columns, or the same in another order, than the PSL source reads from the relations of its junction. */
+/** Why the PSL source doesn't read a many-to-many relation from the relations of its junction. */
+export type JunctionProblem =
+  | 'no-relation-to-target'
+  | 'target-without-key'
+  | 'junction-key'
+  | 'several-relations-to-target'
+  | 'join';
+
+/** A many-to-many relation that the PSL source would not read, or read as another join, from the relations of its junction. */
 export function refuseManyToManyJoinedDifferently(input: {
+  readonly problem: JunctionProblem;
   readonly modelName: string;
   readonly fieldName: string;
   readonly junctionModel: string;
   readonly targetModel: string;
 }): never {
   const { modelName, fieldName, junctionModel, targetModel } = input;
+  const [problem, fix] = {
+    'no-relation-to-target': [
+      `its junction model "${junctionModel}" has no relation to "${targetModel}"`,
+      `Give "${junctionModel}" a relation to "${targetModel}"`,
+    ],
+    'target-without-key': [
+      `model "${targetModel}" has no primary key, which its junction model "${junctionModel}" has to refer to`,
+      `Give "${targetModel}" a primary key`,
+    ],
+    'junction-key': [
+      `the primary key of its junction model "${junctionModel}" is not exactly the fields of the two relations to "${modelName}" and "${targetModel}"`,
+      `Make those fields the primary key of "${junctionModel}"`,
+    ],
+    'several-relations-to-target': [
+      `its junction model "${junctionModel}" has several relations to "${targetModel}" that could each be the other side`,
+      `Remove all but one of the relations from "${junctionModel}" to "${targetModel}"`,
+    ],
+    join: [
+      `it does not join the fields that the relations of its junction model "${junctionModel}" name, or names them in another order`,
+      `Make the relation and those of "${junctionModel}" name the same fields in the same order`,
+    ],
+  }[input.problem];
   throw unsupported(
-    `many-to-many relation "${modelName}.${fieldName}" does not join the fields that the relations of its junction model "${junctionModel}" name, so it cannot be written in Prisma 8 PSL.`,
-    `The PSL source reads what a many-to-many list field joins from the relations of the junction model: the one to "${modelName}", and the one to "${targetModel}", which references the primary key of a table, or the columns of a view in the order it names them. The primary key of the junction has exactly the fields of the two relations.`,
-    `Give "${junctionModel}" a relation to each side over the same fields, in the same order, and a primary key of those fields, or keep authoring this contract in its current source.`,
-    { model: modelName, field: fieldName },
+    `many-to-many relation "${modelName}.${fieldName}" cannot be written in Prisma 8 PSL, because ${problem}.`,
+    'The PSL source reads what a many-to-many list field joins from the relations of the junction model: one to each side, the primary key of a table or the columns of a view in the order the relation names them, with a primary key of exactly these fields.',
+    `${fix}, or keep authoring this contract in its current source.`,
+    { model: modelName, field: fieldName, reason: input.problem },
+  );
+}
+
+interface JoinedFields {
+  readonly localFields: readonly string[];
+  readonly targetFields: readonly string[];
+}
+
+/** Two sides of one relation that join on different fields, or on the same in another order. A schema names the fields once. */
+export function refuseContradictingSides(input: {
+  readonly relation: string;
+  readonly on: JoinedFields;
+  readonly other: string;
+  readonly otherOn: JoinedFields;
+  readonly meta: { readonly model: string; readonly field: string };
+}): never {
+  const { relation, on, other, otherOn } = input;
+  const names = (fields: readonly string[]) => fields.map((name) => `"${name}"`).join(', ');
+  const written = (fields: readonly string[]) =>
+    fields.length === 1 ? `'${fields[0]}'` : `[${fields.map((name) => `'${name}'`).join(', ')}]`;
+  const localFields = on.targetFields.map(
+    (field) => otherOn.targetFields[otherOn.localFields.indexOf(field)] ?? field,
+  );
+  const sameJoin = localFields.every((field, position) => field === on.localFields[position]);
+  throw unsupported(
+    sameJoin
+      ? `relation "${relation}" names the fields it joins on in another order than its other side, "${other}", so the two cannot be written in Prisma 8 PSL.`
+      : `relation "${relation}" joins on ${names(on.localFields)}, but its other side, "${other}", joins on ${names(localFields)}, so the two cannot be written in Prisma 8 PSL.`,
+    'A Prisma 8 schema names the fields of a relation once, on the side that holds the reference, and the PSL source reads the other side from it.',
+    sameJoin
+      ? `Write by: ${written(otherOn.localFields)} and localFields: ${written(otherOn.targetFields)} in "${relation}".`
+      : `Write localFields: ${written(localFields)} in "${relation}", or correct the fields that "${other}" names in "to". Until then, queries through the two sides give different rows.`,
+    input.meta,
   );
 }
 

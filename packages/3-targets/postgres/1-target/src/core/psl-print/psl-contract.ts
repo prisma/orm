@@ -440,7 +440,7 @@ export function buildPostgresPslContract(
       ]),
     ),
     relationsByModel: byModel,
-    pinned: resolvePinnedRelations(relations, byModel),
+    pinned: resolvePinnedRelations(relations, byModel, byCoordinate),
     executionDefaults: executionDefaultsByColumn(contract),
     defaultDomainEnums,
     domainEnumValues: new Map(

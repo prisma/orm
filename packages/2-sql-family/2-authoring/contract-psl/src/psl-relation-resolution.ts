@@ -537,9 +537,21 @@ export function applyBackrelationCandidates<K extends ModelKey = string>(input: 
     ) {
       const owner = modelName(candidate.modelName);
       const field = candidate.field.name;
+      const junctions = [...input.fkRelationsByDeclaringModel].filter(([, relations]) =>
+        relations.some(
+          (parent) =>
+            parent.targetModelName === candidate.modelName &&
+            relations.some(
+              (child) => child !== parent && child.targetModelName === candidate.targetModelName,
+            ),
+        ),
+      );
+      const [only] = junctions;
+      const junction =
+        only !== undefined && junctions.length === 1 ? ` "${modelName(only[0])}"` : '';
       input.diagnostics.push({
         code: 'PSL_AMBIGUOUS_BACKRELATION',
-        message: `Relation fields "${owner}.${pairedBefore.field.name}" and "${owner}.${field}" are both the other side of "${modelName(matched.declaringModelName)}.${matched.declaringFieldName}", so they would hold the same rows. If "${field}" is a many-to-many relation, give it and the relation from its junction model to "${owner}" the same name, with @relation("..."). Otherwise remove one of the two.`,
+        message: `Relation fields "${owner}.${pairedBefore.field.name}" and "${owner}.${field}" are both the other side of "${modelName(matched.declaringModelName)}.${matched.declaringFieldName}", so they would hold the same rows. If one of them is a many-to-many relation, give that field and the relation from its junction model${junction} to "${owner}" the same name, with @relation("..."). Otherwise remove one of the two.`,
         ...source.at(candidate.field.span),
       });
       continue;
@@ -550,7 +562,7 @@ export function applyBackrelationCandidates<K extends ModelKey = string>(input: 
       if (!fkColumnsAreUnique(matched.localColumns, uniqueColumnSets)) {
         input.diagnostics.push({
           code: 'PSL_NON_UNIQUE_BACKRELATION',
-          message: `Backrelation field "${modelName(candidate.modelName)}.${candidate.field.name}" is singular, but the matching FK on "${modelName(matched.declaringModelName)}" (fields ${matched.localColumns.map((column) => `"${column}"`).join(', ')}) is not unique. A singular back-relation implies at most one related row; add @unique (or @@unique([...])) to the FK fields, or make "${candidate.field.name}" a list.`,
+          message: `Backrelation field "${modelName(candidate.modelName)}.${candidate.field.name}" is singular, but the ${viewModels.has(matched.declaringModelName) ? 'relation' : 'matching FK'} on "${modelName(matched.declaringModelName)}" (fields ${matched.localColumns.map((column) => `"${column}"`).join(', ')}) is not unique. A singular back-relation implies at most one related row; ${viewModels.has(matched.declaringModelName) ? 'if the SQL of the view guarantees that no two rows share the values of these fields, state it with @unique (or @@unique([...])), which nothing checks. Otherwise' : 'add @unique (or @@unique([...])) to the FK fields, or'} make "${candidate.field.name}" a list.`,
           ...source.at(candidate.field.span),
         });
         continue;

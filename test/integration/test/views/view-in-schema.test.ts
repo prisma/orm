@@ -206,9 +206,9 @@ describe('a view in a Prisma schema', () => {
       expect.objectContaining({
         code: 'CONTRACT.PRINT_UNSUPPORTED',
         message: expect.stringContaining(
-          'does not join the fields that the relations of its junction model "Reading" name',
+          'it does not join the fields that the relations of its junction model "Reading" name, or names them in another order',
         ),
-        meta: { model: 'Customer', field: 'reports' },
+        meta: { model: 'Customer', field: 'reports', reason: 'join' },
       }),
     );
   });

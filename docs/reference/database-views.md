@@ -246,7 +246,7 @@ orders: rel.hasMany(Order, { by: ['year', 'region'], localFields: ['year', 'regi
 
 `by` names fields of the other model, and `localFields` those of this one, in the same order. A single field needs no list.
 
-**The model is read from a view, and the other model refers to it by another field than its unique key.** Say `CustomerTotals` also had a `region`, and `Order` one too. Then `rel.hasMany(Order, { by: 'region' })` alone would compare the region with `customerId` and give wrong rows. Write `localFields: 'region'` beside it.
+**The model is read from a view, and the other model refers to it by another field than its unique key.** Say `CustomerTotals` also had a `regionId`, and `Order` one too. Then `rel.hasMany(Order, { by: 'regionId' })` alone would compare the region's id with `customerId` and give wrong rows. Write `localFields: 'regionId'` beside it.
 
 **The model is a table, and the view refers to it by another field than its primary key.** Say `Customer` had a unique `email`, and `CustomerTotals` had it instead of the id, as the unique field `customerEmail`, with `rel.belongsTo(Customer, { from: 'customerEmail', to: 'email', optional: true })`. The other side, in `Customer`, is then:
 
@@ -275,19 +275,6 @@ regions: rel.manyToMany(RegionTotals, {
   to: ['year', 'region'],
   targetFields: ['year', 'region'],
 })
-```
-
-### An extension with a `@@view` attribute of its own
-
-An extension may have had a `@@view` before Prisma added this one. In a project with such an extension, `@@view` keeps the extension's meaning, so a Prisma schema there can't declare a database view. A TypeScript contract can. (If the extension stores entries of a kind named `view` in the contract, Prisma refuses them.)
-
-There is one case where the editor needs your help. If your `prisma.config.ts` doesn't call `defineConfig` from `@prisma/orm-postgres/config`, but lists `family`, `target` and `adapter` itself, the commands work but the editor doesn't: it shows no errors, completions, hover texts or colours for the schema, and its log says `Duplicate attribute spec registration for "view"`. Then let the extension's attribute win there too:
-
-```ts
-import sql, { sqlFamilyFor } from '@prisma/orm-family-sql/family/control';
-
-// where the config has `family: sql` and `extensions: [acme]`
-family: sqlFamilyFor(sql, [acme]),
 ```
 
 ## Create the view
@@ -481,7 +468,7 @@ In Prisma 8.0 the way to read a view was a model declared as a table, with the p
 
 1. Add `@@view`, or in TypeScript change `table` to `view`. State a unique key in place of the primary key, and remove what describes a foreign key.
 2. Run `prisma contract emit` and `prisma migration plan`. The plan drops nothing.
-3. If the view isn't `observed`, the migration has a step for it. Complete the statement in its comment with the view's SQL. A database that has the view keeps it, and an empty one gets it.
+3. If the view isn't `observed`, the migration has a step for it. Complete the statement in its comment with the view's SQL. An empty database gets the view. In one that has it, `CREATE OR REPLACE VIEW` gives a plain view this SQL, and `IF NOT EXISTS` leaves a materialized one as it is.
 4. Run the file with `node`, and then `prisma db migrate`.
 
 ## Move a view from a Prisma 7 schema
@@ -490,18 +477,33 @@ A Prisma 8 schema has no `view` block. Change yours like this:
 
 1. Write `model` instead of `view`, and add `@@view`. Keep the names of the fields, `@map` and `@@map`.
 2. Give each field its Prisma 8 type. There is no `@db.…`: write the type itself. A bare `DateTime` was a `timestamp(3)` in Prisma 7 and is a `timestamptz(3)` in Prisma 8. For the first, write `DateTime(storage: timestamp)`. `prisma db verify` tells you when a type is wrong.
-3. Change `@id` to `@unique`, and `@@id` to `@@unique`.
-4. Remove `@@index`. PostgreSQL has indexes only on a materialized view, so yours is one. Write its indexes in the SQL of the [migration that creates it](#create-the-view).
+3. Keep `@unique` and `@@unique`, without a name for the key. Remove `@default` and `@updatedAt`, and in `@relation` everything but the name, `fields` and `references`. `prisma contract emit` names whatever else [a view can't state](#what-a-view-can-state).
+4. For a materialized view, look up its indexes in the database. A Prisma 7 schema couldn't state them, so write them in the SQL of the [migration that creates the view](#create-the-view).
 
 ## Move a contract from TypeScript to a Prisma schema
 
-`prisma contract print` writes a contract as a Prisma schema, views included. It refuses a contract with something that a schema can't say. So it refuses a many-to-many relation to or from a view in these cases:
+`prisma contract print` writes a contract as a Prisma schema, views included. It refuses a contract with something that a schema can't say, and the error says what to change. A schema names the fields of a relation once, so it refuses a many-to-many relation to or from a view in these cases:
 
-- The junction has no relation to one of the two sides.
-- The relation names the fields of the view in another order than the junction's own relation does.
+- The junction has no relation to one of the two sides, or several to the other model.
+- The relation joins other fields than the junction's own relations do, or names them in another order.
 - The primary key of the junction isn't exactly the fields of its two relations.
 
-It also refuses a `rel.hasMany` or `rel.hasOne` when the other model has no `rel.belongsTo` back over the same fields, and two of them over the same fields of a view.
+It also refuses a `rel.hasMany` or `rel.hasOne` when the other model has no `rel.belongsTo` back that names the same fields in the same order, and two of them over the same fields of a view.
+
+## An extension with a `@@view` attribute of its own
+
+An extension may have had a `@@view` before Prisma added this one. In a project with such an extension, `@@view` keeps the extension's meaning, so a Prisma schema there can't declare a database view. A TypeScript contract can, and `prisma contract print` refuses to write that contract as a Prisma schema. (If the extension stores entries of a kind named `view` in the contract, Prisma refuses them.)
+
+If your `prisma.config.ts` calls `defineConfig` from one of Prisma's database packages, such as `@prisma/orm-postgres/config`, you have nothing to do. A config that lists `family`, `target` and `adapter` itself has one gap, and so has the `defineConfig` of another database package that doesn't take care of this. The commands work there, but the editor shows no errors, completions, hover texts or colours for the schema, and its log says `Duplicate attribute spec registration for "view"`. In your own config, let the extension's attribute win there too:
+
+```ts
+import sql, { sqlFamilyFor } from '@prisma/orm-family-sql/family/control';
+
+// where the config has `family: sql` and `extensions: [acme]`
+family: sqlFamilyFor(sql, [acme]),
+```
+
+If the extension registers its attribute only in `authoring.attributeSpecs`, the commands need this as well: without it they fail with `Duplicate authoring attributeSpecs entry "model.view"`.
 
 ## See also
 

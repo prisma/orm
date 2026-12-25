@@ -23,6 +23,12 @@ const acme = {
   create: () => ({ familyId: 'sql' as const, targetId: 'postgres' as const }),
 };
 
+/** The second way to register an attribute, which has no effect on a contract. */
+const specOnly = {
+  ...acme,
+  authoring: { attributeSpecs: { model: { view: () => undefined }, field: {} } },
+};
+
 const hasOurs = (family: unknown) =>
   Object.hasOwn(
     Reflect.get(Reflect.get(Reflect.get(Object(family), 'authoring'), 'attributeSpecs'), 'model'),
@@ -30,12 +36,13 @@ const hasOurs = (family: unknown) =>
   );
 
 describe('defineConfig', () => {
-  const familyWith = (extensions: (typeof acme)[]) =>
+  const familyWith = (extensions: (typeof acme | typeof specOnly)[]) =>
     defineConfig({ contract: './contract.prisma', extensions }).family;
 
   it("has our @@view, and gives way to an extension's", () => {
     expect(familyWith([])).toBe(controlComponents.family);
     expect(hasOurs(familyWith([]))).toBe(true);
     expect(hasOurs(familyWith([acme]))).toBe(false);
+    expect(hasOurs(familyWith([specOnly]))).toBe(false);
   });
 });

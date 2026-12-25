@@ -17,7 +17,7 @@ import { assertDefined } from '@internal/utils/assertions';
 import { isStructuredError, type StructuredError } from '@internal/utils/structured-error';
 import { getAttribute } from './psl-attribute-parsing';
 import type { ResolvedField } from './psl-field-resolution';
-import type { SqlRelationOutput, sqlAttributeSpecs } from './sql-attribute-specs';
+import type { SqlRelationOutput, SqlUniqueOutput, sqlAttributeSpecs } from './sql-attribute-specs';
 import { componentWithViewAttribute } from './view-attribute-owner';
 
 export const PSL_NOT_ALLOWED_ON_VIEW: ContributedPslDiagnosticCode = 'PSL_NOT_ALLOWED_ON_VIEW';
@@ -63,6 +63,11 @@ const fieldAttributes: Readonly<Record<keyof typeof sqlAttributeSpecs.field, All
   onUpdate: { refused: neverWritten },
 };
 
+const uniqueArguments: Readonly<Record<keyof SqlUniqueOutput, Allowed>> = {
+  fields: 'allowed',
+  map: { refused: 'A view has no constraint that could have a name. Remove it.' },
+};
+
 /** Whether each argument of `@relation` can be written when the relation has no foreign key. */
 const relationArguments: Readonly<Record<keyof SqlRelationOutput, boolean>> = {
   name: true,
@@ -105,20 +110,25 @@ const modelSubject = (model: ModelSymbol, viewName: string) =>
 const fieldSubject = (model: ModelSymbol, field: FieldSymbol, viewName: string) =>
   `Field "${model.name}.${field.name}" belongs to a model read from the view "${viewName}", so`;
 
-function uniqueNameRefusals(
+function uniqueArgumentRefusals(
   attribute: ResolvedAttribute<ModelAttributeAst | FieldAttributeAst>,
   label: string,
   subject: string,
   sources: PslSources,
 ): readonly PslDiagnostic[] {
   if (attribute.name !== 'unique') return [];
-  return attribute.args
-    .filter((arg) => arg.kind === 'named' && arg.name === 'map')
-    .map((arg) => ({
-      code: PSL_NOT_ALLOWED_ON_VIEW,
-      message: `${subject} its ${label} can't have \`map\`. A view has no constraint that could have a name. Remove it.`,
-      ...attributeLocation(attribute, sources, arg.span),
-    }));
+  return attribute.args.flatMap((arg) => {
+    const rule = arg.name === undefined ? undefined : ruleOf(uniqueArguments, arg.name);
+    return rule === undefined || rule === 'allowed'
+      ? []
+      : [
+          {
+            code: PSL_NOT_ALLOWED_ON_VIEW,
+            message: `${subject} its ${label} can't have \`${arg.name}\`. ${rule.refused}`,
+            ...attributeLocation(attribute, sources, arg.span),
+          },
+        ];
+  });
 }
 
 /** Refuses a policy under which Prisma would create or change the view. */
@@ -199,7 +209,7 @@ export function viewAttributeRefusals(
         ...attributeLocation(attribute, sources),
       });
     }
-    diagnostics.push(...uniqueNameRefusals(attribute, label, subject, sources));
+    diagnostics.push(...uniqueArgumentRefusals(attribute, label, subject, sources));
   }
   for (const field of Object.values(model.fields)) {
     const fieldRefusal = fieldSubject(model, field, viewName);
@@ -213,7 +223,7 @@ export function viewAttributeRefusals(
           ...attributeLocation(attribute, sources),
         });
       }
-      diagnostics.push(...uniqueNameRefusals(attribute, label, fieldRefusal, sources));
+      diagnostics.push(...uniqueArgumentRefusals(attribute, label, fieldRefusal, sources));
     }
   }
   return diagnostics;

@@ -382,8 +382,20 @@ model Favourite {
       {
         code: 'PSL_AMBIGUOUS_BACKRELATION',
         message:
-          'Relation fields "Author.totals" and "Author.favourites" are both the other side of "Totals.author", so they would hold the same rows. If "favourites" is a many-to-many relation, give it and the relation from its junction model to "Author" the same name, with @relation("..."). Otherwise remove one of the two.',
+          'Relation fields "Author.totals" and "Author.favourites" are both the other side of "Totals.author", so they would hold the same rows. If one of them is a many-to-many relation, give that field and the relation from its junction model "Favourite" to "Author" the same name, with @relation("..."). Otherwise remove one of the two.',
         at: 'favourites Totals[]',
+      },
+    ]);
+    const listFirst = named('', '').replace(
+      '  totals     Totals[]\n  favourites Totals[] \n',
+      '  favourites Totals[]\n  totals     Totals[]\n',
+    );
+    expect(refusalsOf(listFirst)).toMatchObject([
+      {
+        message: expect.stringContaining(
+          'If one of them is a many-to-many relation, give that field',
+        ),
+        at: 'totals     Totals[]',
       },
     ]);
     const { models } =
@@ -619,6 +631,17 @@ model Totals {
     },
   );
 
+  it('says of a single field to a view that nothing checks the key it needs', () => {
+    expect(refusalsOf(CUSTOMER + TOTALS.replace('@unique ', ''))).toEqual([
+      {
+        code: 'PSL_NON_UNIQUE_BACKRELATION',
+        message:
+          'Backrelation field "Customer.totals" is singular, but the relation on "Totals" (fields "customer_id") is not unique. A singular back-relation implies at most one related row; if the SQL of the view guarantees that no two rows share the values of these fields, state it with @unique (or @@unique([...])), which nothing checks. Otherwise make "totals" a list.',
+        at: 'totals Totals?',
+      },
+    ]);
+  });
+
   it('refuses a required relation over an optional field, as between tables', () => {
     expect(
       refusalsOf(
@@ -733,5 +756,24 @@ describe("an extension's own @@view", () => {
       '"@@view" is an attribute of an extension here, so this schema can\'t declare a database view. Declare it in a TypeScript contract.',
     );
     expect(refusal?.at).toBe('@@view');
+  });
+
+  it('has no effect when it is only registered as a spec, as in 8.0.1', () => {
+    const { modelAttributes: _attributes, ...specOnly } = extension;
+    const result = interpret('model Post {\n  id Int @id\n  @@view\n}\n', {
+      ...specOnly,
+      attributeSpecs: {
+        ...sqlAttributeSpecs,
+        model: {
+          ...withoutOurs,
+          view: () => modelAttribute('view', { documentation: 'An attribute of acme.' }),
+        },
+      },
+    });
+    expect(result.ok ? [] : result.failure.diagnostics).toEqual([]);
+    if (!result.ok) return;
+    const { entries } = JSON.parse(JSON.stringify(result.value)).storage.namespaces.public;
+    expect(Object.keys(entries.table)).toEqual(['Post']);
+    expect(entries.view).toBeUndefined();
   });
 });

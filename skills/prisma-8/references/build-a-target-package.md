@@ -37,6 +37,7 @@ export function defineConfig(options: AcmeConfigOptions) {
 }
 ```
 
+- **For a SQL database, pass the family through `sqlFamilyFor`** from `@prisma/orm-family-sql/family/control`: `family: sqlFamilyFor(family, options.extensions ?? [])`. An extension may have a `@@view` attribute of its own, which wins over Prisma's; without this call the editor fails on every Prisma schema of a project with such an extension.
 - **`contract.typesModule`** is your `/contract-types` module. It only re-exports: the framework's contract types, the family's, and your target's codec and operation types.
 
   ```ts

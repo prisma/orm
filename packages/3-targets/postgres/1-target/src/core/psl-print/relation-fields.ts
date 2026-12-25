@@ -21,7 +21,9 @@ import {
   type VariantInfo,
 } from './contract-model-index';
 import {
+  type JunctionProblem,
   refuseBackRelationWithoutOwningRelation,
+  refuseContradictingSides,
   refuseManyToManyJoinedDifferently,
   refuseManyToManyWithoutJunctionRelation,
   refuseRelationToOtherContractSpace,
@@ -170,55 +172,125 @@ export function junctionParentRelation(
   return undefined;
 }
 
+/** The columns the PSL source reads for a many-to-many list field from two relations of a junction, or why it doesn't read the two as a junction. */
+type JunctionReading =
+  | { readonly childColumns: readonly string[]; readonly targetColumns: readonly string[] }
+  | 'junction-key'
+  | 'join';
+
 /**
- * Whether the PSL source, reading a many-to-many list field through the relations of its junction, gives it the join it has: `parent` leads to the field's own model, and another relation of the junction to its target. A table's columns are read in the order of its primary key, which the junction has to reference in full. A view has none, so its columns are read as the junction's relation names them. The junction's primary key has exactly the columns of both relations, which they share only when a view is on either side.
+ * A table's columns are read in the order of its primary key, which the junction has to reference in full. A view has none, so its columns are read as the junction's relation names them. The junction's primary key has exactly the columns of both relations, which they share only when a view is on either side.
  */
-export function junctionReadsBack(
+function readJunction(
+  parent: ModelRelation,
+  child: ModelRelation,
+  owner: IndexedModel,
+  target: IndexedModel,
+): JunctionReading {
+  const local = columnsOf(child, child.relation.on.localFields);
+  const referenced = columnsIn(target, child.relation.on.targetFields);
+  const joined = [...columnsOf(parent, parent.relation.on.localFields), ...local];
+  const columns = new Set(joined);
+  const key = isStoredInTable(parent.owner) ? (parent.owner.table.primaryKey?.columns ?? []) : [];
+  const mayShareColumns = !isStoredInTable(target) || !isStoredInTable(owner);
+  if (
+    key.length !== columns.size ||
+    !key.every((column) => columns.has(column)) ||
+    (!mayShareColumns && columns.size !== joined.length)
+  ) {
+    return 'junction-key';
+  }
+  if (!isStoredInTable(target)) return { childColumns: local, targetColumns: referenced };
+  const targetColumns = target.table.primaryKey?.columns ?? [];
+  if (
+    targetColumns.length !== referenced.length ||
+    !targetColumns.every((column) => referenced.includes(column))
+  ) {
+    return 'join';
+  }
+  return {
+    childColumns: targetColumns.flatMap((column) => local[referenced.indexOf(column)] ?? []),
+    targetColumns,
+  };
+}
+
+function relationsOfJunctionTo(
+  parent: ModelRelation,
+  targetCoordinate: string,
+  relationsByModel: ReadonlyMap<string, readonly ModelRelation[]>,
+): readonly ModelRelation[] {
+  const junction = modelCoordinate(parent.owner.namespaceId, parent.owner.name);
+  return (relationsByModel.get(junction) ?? []).filter(
+    (child) =>
+      child !== parent && isOwningRelation(child) && child.targetCoordinate === targetCoordinate,
+  );
+}
+
+/** Why the PSL source, reading a many-to-many list field through `parent`, the junction's relation to the field's own model, doesn't give it the join it has; `undefined` when it does. */
+export function junctionProblem(
   entry: ModelRelation,
   parent: ModelRelation,
   target: IndexedModel,
   relationsByModel: ReadonlyMap<string, readonly ModelRelation[]>,
-): boolean {
+): JunctionProblem | undefined {
   const { through, on } = entry.relation;
-  if (
-    through === undefined ||
-    !sameColumns(
+  const children = relationsOfJunctionTo(parent, entry.targetCoordinate, relationsByModel);
+  if (children.length === 0) return 'no-relation-to-target';
+  if (isStoredInTable(target) && target.table.primaryKey === undefined) return 'target-without-key';
+  const readings = children.map((child) => readJunction(parent, child, entry.owner, target));
+  const [reading, ...others] = readings.filter((candidate) => typeof candidate !== 'string');
+  if (reading === undefined) return readings.includes('join') ? 'join' : 'junction-key';
+  if (others.length > 0) return 'several-relations-to-target';
+  return through !== undefined &&
+    sameColumns(
       columnsIn(entry.owner, parent.relation.on.targetFields),
       columnsOf(entry, on.localFields),
-    )
-  ) {
-    return false;
-  }
-  const junction = modelCoordinate(parent.owner.namespaceId, parent.owner.name);
-  const junctionKey = isStoredInTable(parent.owner)
-    ? (parent.owner.table.primaryKey?.columns ?? [])
-    : [];
-  return (relationsByModel.get(junction) ?? []).some((child) => {
-    if (
-      child === parent ||
-      !isOwningRelation(child) ||
-      child.targetCoordinate !== entry.targetCoordinate
-    ) {
-      return false;
-    }
-    const local = columnsOf(child, child.relation.on.localFields);
-    const referenced = columnsIn(target, child.relation.on.targetFields);
-    const read = isStoredInTable(target) ? (target.table.primaryKey?.columns ?? []) : referenced;
-    const joined = [...through.parentColumns, ...local];
-    const columns = new Set(joined);
-    const mayShareColumns = !isStoredInTable(target) || !isStoredInTable(entry.owner);
-    return (
-      junctionKey.length === columns.size &&
-      junctionKey.every((column) => columns.has(column)) &&
-      (mayShareColumns || columns.size === joined.length) &&
-      read.length === referenced.length &&
-      sameColumns(read, through.targetColumns) &&
-      sameColumns(
-        read.flatMap((column) => local[referenced.indexOf(column)] ?? []),
-        through.childColumns,
-      )
+    ) &&
+    sameColumns(reading.targetColumns, through.targetColumns) &&
+    sameColumns(reading.childColumns, through.childColumns)
+    ? undefined
+    : 'join';
+}
+
+/** Whether the PSL source would pair a many-to-many list field without a name with another relation: it takes a relation of the target to the field's own model first, and otherwise needs exactly one junction. */
+function needsNameAsManyToMany(
+  entry: ModelRelation,
+  relationsByModel: ReadonlyMap<string, readonly ModelRelation[]>,
+  modelsByCoordinate: ReadonlyMap<string, IndexedModel>,
+): boolean {
+  const target = modelsByCoordinate.get(entry.targetCoordinate);
+  if (target === undefined) return false;
+  const ownerCoordinate = modelCoordinate(entry.owner.namespaceId, entry.owner.name);
+  const leadsToOwner = (relation: ModelRelation) =>
+    isOwningRelation(relation) && relation.targetCoordinate === ownerCoordinate;
+  if ((relationsByModel.get(entry.targetCoordinate) ?? []).some(leadsToOwner)) return true;
+  const junctions = [...relationsByModel.values()]
+    .flat()
+    .filter(leadsToOwner)
+    .flatMap((parent) =>
+      relationsOfJunctionTo(parent, entry.targetCoordinate, relationsByModel).filter(
+        (child) => typeof readJunction(parent, child, entry.owner, target) !== 'string',
+      ),
     );
-  });
+  return junctions.length > 1;
+}
+
+/** The relation of the target that joins the same fields of its own as a back-relation, but others of the back-relation's model, or the same in another order. */
+function contradictingPartner(
+  entry: ModelRelation,
+  relationsByModel: ReadonlyMap<string, readonly ModelRelation[]>,
+): ModelRelation | undefined {
+  const ownerCoordinate = modelCoordinate(entry.owner.namespaceId, entry.owner.name);
+  const by = new Set(entry.relation.on.targetFields);
+  return relationsByModel
+    .get(entry.targetCoordinate)
+    ?.find(
+      (candidate) =>
+        isOwningRelation(candidate) &&
+        candidate.targetCoordinate === ownerCoordinate &&
+        candidate.relation.on.localFields.length === by.size &&
+        candidate.relation.on.localFields.every((field) => by.has(field)),
+    );
 }
 
 /**
@@ -360,11 +432,13 @@ export function relationsByModel(
  * The relation names to pin. A pair needs one when either of its models
  * carries more than one relation to the other; a many-to-many list field
  * additionally pins the junction-side relation it travels through, so that
- * relation is named too.
+ * relation is named too. Such a list field also needs a name when the PSL
+ * source could take it for the other side of another relation.
  */
 export function resolvePinnedRelations(
   relations: readonly ModelRelation[],
   relationsByModel: ReadonlyMap<string, readonly ModelRelation[]>,
+  modelsByCoordinate: ReadonlyMap<string, IndexedModel>,
 ): ReadonlySet<string> {
   const pairCounts = new Map<string, number>();
   for (const entry of relations) {
@@ -383,7 +457,11 @@ export function resolvePinnedRelations(
 
   const pinned = new Set<string>();
   for (const entry of relations) {
-    if (!ambiguous(entry)) continue;
+    const needsName =
+      ambiguous(entry) ||
+      (entry.relation.cardinality === 'N:M' &&
+        needsNameAsManyToMany(entry, relationsByModel, modelsByCoordinate));
+    if (!needsName) continue;
     const owning = isOwningRelation(entry)
       ? entry
       : entry.relation.cardinality === 'N:M'
@@ -447,11 +525,13 @@ export function buildRelationFields(input: {
     if (modelRelation.relation.cardinality === 'N:M' && junctionRelation === undefined) {
       refuseManyToManyWithoutJunctionRelation(modelRelation.owner.name, modelRelation.fieldName);
     }
-    if (
-      junctionRelation !== undefined &&
-      !junctionReadsBack(modelRelation, junctionRelation, target, input.relationsByModel)
-    ) {
+    const problem =
+      junctionRelation === undefined
+        ? undefined
+        : junctionProblem(modelRelation, junctionRelation, target, input.relationsByModel);
+    if (junctionRelation !== undefined && problem !== undefined) {
       refuseManyToManyJoinedDifferently({
+        problem,
         modelName: modelRelation.owner.name,
         fieldName: modelRelation.fieldName,
         junctionModel: junctionRelation.owner.name,
@@ -464,6 +544,16 @@ export function buildRelationFields(input: {
         ? junctionRelation
         : owningPartner(modelRelation, input.relationsByModel);
     if (owning === undefined) {
+      const other = contradictingPartner(modelRelation, input.relationsByModel);
+      if (other !== undefined) {
+        refuseContradictingSides({
+          relation: `${modelRelation.owner.name}.${modelRelation.fieldName}`,
+          on: modelRelation.relation.on,
+          other: `${other.owner.name}.${other.fieldName}`,
+          otherOn: other.relation.on,
+          meta: { model: modelRelation.owner.name, field: modelRelation.fieldName },
+        });
+      }
       refuseBackRelationWithoutOwningRelation({
         modelName: modelRelation.owner.name,
         fieldName: modelRelation.fieldName,

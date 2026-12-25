@@ -9,7 +9,7 @@ import { timeouts, withClient, withDevDatabase } from '@repo/test-utils';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
 import { withTempDir } from '../utils/cli-test-helpers';
-import { execute, textOf, viewProject } from '../views/view-project';
+import { execute, failureText, textOf, viewProject } from '../views/view-project';
 import { acme } from './extension-with-view-attribute';
 
 const ACME = join(import.meta.dirname, 'extension-with-view-attribute');
@@ -169,6 +169,9 @@ withTempDir(({ createTempDir }) => {
           await project.emitSource(typescriptSource);
           await project.succeed('db', 'sign');
           await project.succeed('db', 'verify');
+          expect(failureText(await project.run('contract', 'print'))).toContain(
+            'the view "totals" cannot be written in a Prisma schema of this project, because "@@view" is an attribute of the extension "acme" here.',
+          );
         }),
       timeouts.spinUpPpgDev,
     );

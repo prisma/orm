@@ -192,6 +192,7 @@ import {
   variantRefusals,
   withoutRestatedFields,
 } from './variant-refusals';
+import { viewAttributeIsOurs } from './view-attribute-owner';
 import {
   describeContributedView,
   isAllowedOnViewModel,
@@ -873,6 +874,13 @@ function buildModelNodeFromPsl(input: BuildModelNodeInput): BuildModelNodeResult
       continue;
     }
     if (modelAttribute.name === 'map') {
+      continue;
+    }
+    if (
+      modelAttribute.name === 'view' &&
+      viewName === undefined &&
+      !input.modelAttributesByName.has('view')
+    ) {
       continue;
     }
     if (modelAttribute.name === 'view' && viewName !== undefined) {
@@ -2665,8 +2673,9 @@ export function interpretPslDocumentToSqlContract(
     dataTypes,
   });
   diagnostics.push(...blockDiagnostics);
+  const viewIsOurs = viewAttributeIsOurs(input.authoringContributions);
   const declaresView = (model: ModelSymbol): boolean =>
-    !modelAttributesByName.has('view') && getAttribute(model.attributes, 'view') !== undefined;
+    viewIsOurs && getAttribute(model.attributes, 'view') !== undefined;
   validateBlockModelAttributeRequirements({
     parsedBlocks,
     pslBlockDescriptors: composedPslBlockDescriptors,
@@ -2762,7 +2771,7 @@ export function interpretPslDocumentToSqlContract(
   );
   const reportUnsupportedTopLevelBlock = (block: BlockSymbol): void => {
     diagnostics.push(
-      block.keyword === 'view' && !modelAttributesByName.has('view')
+      block.keyword === 'view' && viewIsOurs
         ? viewBlockDiagnostic(block, input.sources)
         : unsupportedBlockDiagnostic(block, input.sources),
     );
