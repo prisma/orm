@@ -376,6 +376,45 @@ describe('a run of a migration that an earlier one left unfinished', {
       ]);
     });
 
+    it('stops before a $merge that would write the old values over what a later operation changed', async () => {
+      await db()
+        .collection('orders')
+        .updateMany({}, { $set: { n: 0 } });
+      const merge = dataTransform('merge orders', {
+        run: () => rawAggregate('orders', [{ $merge: 'orders_all' }]),
+      });
+      const operations = [merge, increment('orders_all'), UNIQUE_N, drop];
+      await stop(operations);
+
+      const stopped = await run(operations);
+
+      expect(stopped).toMatchObject({
+        meta: {
+          reason: 'copyBehind',
+          operationId: merge.id,
+          laterOperationId: increment('orders_all').id,
+          databaseUnchanged: true,
+        },
+      });
+      expect(await documents('orders_all')).toEqual([
+        { code: 'a', n: 1 },
+        { code: 'b', n: 1 },
+      ]);
+    });
+
+    it('makes a $merge on _id again with the documents written since, before it drops the source', async () => {
+      const merge = dataTransform('merge orders', {
+        run: () => rawAggregate('orders', [{ $merge: 'orders_all' }]),
+      });
+      const operations = [merge, UNIQUE_N, drop];
+      await stop(operations);
+      await insert('orders', { code: 'late' });
+
+      expect(await run(operations)).toBeUndefined();
+
+      expect((await documents('orders_all')).map(({ code }) => code)).toEqual(['a', 'b', 'late']);
+    });
+
     it('makes a $out with a check, and the unchecked operations on its target, again when documents are missing', async () => {
       const copy = dataTransform('copy orders', {
         check: { source: () => missingIn('orders', 'orders_new') },

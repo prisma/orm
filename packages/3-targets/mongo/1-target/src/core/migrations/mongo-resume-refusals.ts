@@ -7,6 +7,7 @@ import {
   type MigrationRunnerFailure,
   migrationRunnerFailure,
 } from '@internal/framework-components/control';
+import { ifDefined } from '@internal/utils/defined';
 import type { MongoMigrationRunnerErrorCode } from '../mongo-target-errors';
 import { EXTENSION_MIGRATION_TEXT, joinedList, quotedList } from './mongo-plan-text';
 import type { AfterRepeatedCopy, CopyBehind, Resume } from './mongo-resume';
@@ -44,10 +45,13 @@ function changeText(space: string, change: string): string {
 }
 
 /** How to go on after the copy: compare first, then make visible to the run that nothing is left. A copy that reads its own target would double the documents, so no check helps it. */
-function copyWayOnText({ copy, source, target, removal }: CopyBehind, space: string): string {
+function copyWayOnText(
+  { copy, source, target, removal, leftOut }: CopyBehind,
+  space: string,
+): string {
   const into =
     target.database === undefined ? target.collection : `${target.database}.${target.collection}`;
-  const compare = `Stop the writes to ${source}. Compare it with ${into}, and copy into ${into} what ${source} got since: new documents, and changes to old ones.`;
+  const compare = `Stop the writes to ${source}. Compare it with ${into}, and copy into ${into} what changed in ${source} since: new documents, changes and deletions.${leftOut === undefined ? '' : ` Operation ${named(leftOut)} has already changed what was copied, and does not run again: make its change to each document you copy.`}`;
   const [command] = copy.commands;
   if (command?.collection === target.collection || space !== APP_SPACE_ID) {
     return `${compare} Then delete from ${source} what ${removal.id} would delete there, in mongosh, and run the command again: it goes on when nothing is left there to delete.`;
@@ -79,11 +83,15 @@ function reasonOf(resume: ResumeRefusal, name: string, space: string) {
       };
     }
     case 'copyBehind': {
-      const { copy, source, target, removal } = resume;
+      const { copy, source, target, removal, leftOut } = resume;
       return {
         summary: `collection ${target.collection} may lack documents that were written to ${source} after it was copied`,
         why: `Operation ${named(copy)} finished in an earlier run, which then stopped. It has no check, so this command can't tell whether ${source} has got documents since, and ${named(removal)} would delete them. ${copyWayOnText(resume, space)}`,
-        meta: { operationId: copy.id, collections: [source, target.collection] },
+        meta: {
+          operationId: copy.id,
+          ...ifDefined('laterOperationId', leftOut?.id),
+          collections: [source, target.collection],
+        },
       };
     }
   }

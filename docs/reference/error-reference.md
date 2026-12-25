@@ -2686,36 +2686,38 @@ MongoDB commits each command as it runs, so a command that stops after some of t
 - **`operationGone`: a finished operation is no longer in the migration,** or not in the same order. Put it back into `migration.ts` with the same commands, and run that file with `node`. You can change the operations that have not run.
 - **`operationInserted`: a new operation comes before a finished one** that dropped or renamed its collection, or gave its name to another. Move it behind that one, and use the name the collection has there.
 - **`collectionsReplaced`: a collection is missing, or is another one** than the finished operations left, because somebody renamed, dropped or restored it. After a rename, undo it. If you restored the whole database to what it was before the migration first ran, remove the record with the statement the message prints, so that the migration runs from its start.
-- **`copyBehind`: a copied collection may have got documents since,** and a pending operation would delete them. The copy has no check, so the command can't tell. Stop the writes to the collection that was copied, compare the two, and copy what is newer: new documents, changes, and deletions. Then make visible to the command that nothing is left:
-  - Give the copy a check, leave its commands as they are, and run `migration.ts` with `node`. The next run goes on when the check finds nothing. This check finds the documents of `orders` that are missing in `orders_all`, or older there, when each has an `updatedAt`:
-
-    ```ts
-    dataTransform('copy orders', {
-      check: {
-        source: () =>
-          rawAggregate('orders', [
-            { $lookup: { from: 'orders_all', localField: '_id', foreignField: '_id', as: 'copied' } },
-            {
-              $match: {
-                $expr: {
-                  $or: [
-                    { $eq: ['$copied', []] },
-                    { $gt: ['$updatedAt', { $first: '$copied.updatedAt' }] },
-                  ],
-                },
-              },
-            },
-          ]),
-      },
-      run: () => rawAggregate('orders', [{ $merge: 'orders_all' }]),
-    }),
-    ```
-
-    It is the same for a copy with `$out`. For a `$merge` with `on: 'code'`, use `code` as `localField` and `foreignField`. When the check finds documents, a `$merge` copies them, and a `$out` makes its target anew. So copy them by hand first when the target got documents of its own.
+- **`copyBehind`: a copied collection may have got documents since,** and a pending operation would delete them. The copy has no check, so the command can't tell. Stop the writes to the collection that was copied, compare the two, and bring over what changed: new documents, changes and deletions. When the message names a later operation that has changed the copied documents, make its change to each document you copy too. Then make visible to the command that nothing is left:
+  - Give the copy a check, leave its commands as they are, and run `migration.ts` with `node`. The next run goes on when the check finds nothing. The example below shows one.
   - When the copy adds to a collection that it also reads, as a planned move into a time-series collection does, a second run would double the documents. There the message says to finish the delete by hand instead. The next run goes on when nothing is left to delete. The same holds for an extension's migration, whose `migration.ts` isn't in the project.
 - **`operationLeftOut`: a finished copy has documents left to copy,** as its check says, but a later finished transform without a check has already changed what was copied. It wouldn't run for the new documents. Copy them by hand, make its change to them, and run the command again. This one can come after the run has applied something.
 
-Payload: `reason`, `spaceId`, `operationId` of the operation in question, `laterOperationId` for `operationLeftOut`, and `collections`.
+This check of a copy finds the documents of `orders` that are missing in `orders_all`, or older there, when each has an `updatedAt`:
+
+```ts
+dataTransform('copy orders', {
+  check: {
+    source: () =>
+      rawAggregate('orders', [
+        { $lookup: { from: 'orders_all', localField: '_id', foreignField: '_id', as: 'copied' } },
+        {
+          $match: {
+            $expr: {
+              $or: [
+                { $eq: ['$copied', []] },
+                { $gt: ['$updatedAt', { $first: '$copied.updatedAt' }] },
+              ],
+            },
+          },
+        },
+      ]),
+  },
+  run: () => rawAggregate('orders', [{ $merge: 'orders_all' }]),
+}),
+```
+
+It is the same for a copy with `$out`. For a `$merge` with `on: 'code'`, use `code` as `localField` and `foreignField`. When the check finds documents, a `$merge` copies them, and a `$out` makes its target anew. So copy them by hand first when the target got documents of its own.
+
+Payload: `reason`, `spaceId`, `operationId` of the operation in question, `laterOperationId` for an operation that changed the copied documents, and `collections`.
 
 **A MongoDB migration that a later release began.** `db migrate` stops before its first operation when the database holds a record of an unfinished migration in a form that this release doesn't know. Finish the migration with `db migrate` of the release that started it, or of a later one. Payload: `reason: 'unfinishedMigrationForm'` and `spaceId`.
 

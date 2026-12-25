@@ -294,6 +294,17 @@ describe('resumeOf', () => {
       );
     });
 
+    it('names the unchecked operation that changed the target of a $merge since, instead of writing the old values over it', () => {
+      const move = copy('a', { $merge: 'b' });
+      const done = [move, index('b'), increment('b')];
+
+      expect(resume(done, [...done, dropCollection('a')], now)).toMatchObject({
+        kind: 'copyBehind',
+        copy: { id: move.id },
+        leftOut: { id: increment('b').id },
+      });
+    });
+
     it('goes on after the copy, and does not go back to it, when nothing is left that the removal would remove', () => {
       const removed = new Set(['1 a']);
 

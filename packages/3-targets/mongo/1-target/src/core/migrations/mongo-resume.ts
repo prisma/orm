@@ -3,6 +3,7 @@ import type {
   FinishedOperation,
   UnfinishedMigration,
 } from '@internal/family-mongo/control-adapter';
+import { ifDefined } from '@internal/utils/defined';
 import {
   type CopyTarget,
   copiesInto,
@@ -54,6 +55,8 @@ export interface CopyBehind {
   readonly source: string;
   readonly target: CopyTarget;
   readonly removal: FinishedOperation;
+  /** A finished operation that has changed what the copy made, and does not run again for documents copied later. */
+  readonly leftOut?: FinishedOperation;
 }
 
 /** The migration as the record sees it, with the whole commands beside it. */
@@ -251,7 +254,12 @@ export function resumeOf(
     const late = copyWithLateDocuments(migration, positions, live, removed);
     if (late === undefined) return { kind: 'resume', ...positions };
     const again = copyAgain(migration, positions, late.position);
-    if (again === undefined) return late.behind;
+    if (again === undefined) {
+      return {
+        ...late.behind,
+        ...ifDefined('leftOut', leftOutBy(migration, positions, late.position)),
+      };
+    }
     positions = again;
   }
 }
