@@ -1,5 +1,9 @@
 import type { ControlPolicy } from '@internal/contract/types';
-import type { SchemaDiffIssue, VerifierOutcome } from '@internal/framework-components/control';
+import type {
+  DiffSubjectGranularity,
+  SchemaDiffIssue,
+  VerifierOutcome,
+} from '@internal/framework-components/control';
 import { canonicalize, indexLookupKey } from '@internal/mongo-contract';
 import {
   deepEqual,
@@ -64,6 +68,19 @@ function emitMongoIssueUnderControlPolicy(
     failures.push(issue);
   }
   return outcome;
+}
+
+function isCollectionIssue(issue: SchemaDiffIssue): boolean {
+  return issue.path.length === 1;
+}
+
+export function classifyDiffSubjectGranularity(issue: SchemaDiffIssue): DiffSubjectGranularity {
+  return isCollectionIssue(issue) ? 'entity' : 'auxiliary';
+}
+
+/** The kind a contract's storage lists the issue's subject under, which `db verify` compares with the collections the contract spaces declare. */
+export function classifyDiffEntityKind(issue: SchemaDiffIssue): string | undefined {
+  return isCollectionIssue(issue) ? 'collection' : undefined;
 }
 
 export function diffMongoSchemas(

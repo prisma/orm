@@ -16,6 +16,7 @@ import type {
   MigrationPlanOperation,
   OperationPreview,
   OperationPreviewCapable,
+  SchemaSubjectClassifierCapable,
   SchemaViewCapable,
   SignSpacesResult,
   SpaceDatabasePoliciesConflict,
@@ -52,13 +53,15 @@ import type { MongoControlExtensionDescriptor } from './control-types';
 import { MongoContractSerializer } from './ir/mongo-contract-serializer';
 import { mongoOperationsToPreview } from './operation-preview';
 import { mongoStorageNameOf } from './operation-storage-name';
+import { classifyDiffEntityKind, classifyDiffSubjectGranularity } from './schema-diff';
 import { mongoSchemaToView } from './schema-to-view';
 import { verifyMongoSchema } from './schema-verify/verify-mongo-schema';
 
 export interface MongoControlFamilyInstance
   extends ControlFamilyInstance<'mongo', MongoSchemaIR>,
     SchemaViewCapable<MongoSchemaIR>,
-    OperationPreviewCapable {
+    OperationPreviewCapable,
+    SchemaSubjectClassifierCapable {
   /**
    * The family seam-of-record for on-disk contract reads. Structurally
    * validates the JSON envelope, then casts to the framework `Contract`
@@ -460,6 +463,10 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
         frameworkComponents: options.frameworkComponents,
       });
     },
+
+    classifySubjectGranularity: classifyDiffSubjectGranularity,
+
+    classifyEntityKind: classifyDiffEntityKind,
 
     async signSpaces(options): Promise<SignSpacesResult> {
       const mongoDriver = asMongoDriver(options.driver);
