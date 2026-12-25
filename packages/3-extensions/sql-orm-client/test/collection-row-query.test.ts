@@ -174,6 +174,28 @@ describe('collection row query', () => {
     ]);
   });
 
+  it.each([
+    ['rejects', () => Promise.reject(new Error('no value'))],
+    ['never settles', () => new Promise(() => {})],
+  ])(
+    'does not await a promise beside the columns of an included row when it %s',
+    async (_how, make) => {
+      const { collection } = createCollectionFor('User');
+      const query = describeCollectionRows({
+        context: collection.ctx.context,
+        state: collection.select('name').include('posts', (posts) => posts.select('title')).state,
+        modelName: collection.modelName,
+        namespaceId: 'public',
+      });
+      const extra = make();
+      extra.then(undefined, () => undefined);
+
+      expect(await query.consume(source([{ name: 'A', posts: [{ title: 'P', extra }] }]))).toEqual([
+        { name: 'A', posts: [{ title: 'P' }] },
+      ]);
+    },
+  );
+
   it('creates 6 Promise resources for each included row with a nested include, and no more as rows grow', async () => {
     const { collection } = createCollectionFor('User');
     const selected = collection

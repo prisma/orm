@@ -47,6 +47,7 @@ import type { CodecDescriptorRegistry } from '@internal/sql-relational-core/quer
 import { blindCast } from '@internal/utils/casts';
 import { isThenable } from '@internal/utils/promise';
 import { createAstCodecResolver } from './codecs/ast-codec-resolver';
+import { handleRejections } from './codecs/handle-rejections';
 
 /**
  * Runtime parameterized codec descriptor.
@@ -377,7 +378,7 @@ function assertColumnCodecIntegrity(
           if (isThenable(probe)) {
             // Swallow the probe Promise's rejection so Node doesn't warn about an
             // unhandled rejection once we throw synchronously below.
-            Promise.resolve(probe).catch(() => {});
+            handleRejections([probe]);
             throw runtimeError(
               'RUNTIME.TYPE_PARAMS_INVALID',
               `Column '${tableName}.${columnName}' uses parameterized codec '${ref.codecId}' whose paramsSchema returned a Promise; paramsSchema must be a synchronous Standard Schema validator. Return a value/issues result directly instead of a Promise.`,

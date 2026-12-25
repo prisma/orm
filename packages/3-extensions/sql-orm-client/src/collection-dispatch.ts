@@ -800,7 +800,7 @@ async function decodeIncludedStorageRow(
 
     const binding = bindingFor(key);
     const read = binding ? decodeIncludedColumnValue(binding, value) : value;
-    decoded[key] = isThenable(read) ? await read : read;
+    decoded[key] = binding && isThenable(read) ? await read : read;
   }
   return decoded;
 }

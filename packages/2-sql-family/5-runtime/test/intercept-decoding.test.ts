@@ -18,7 +18,7 @@ import {
 } from '@internal/sql-relational-core/ast';
 import type { SqlExecutionPlan } from '@internal/sql-relational-core/plan';
 import { applicationDomainOf } from '@repo/test-utils';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestSqlNamespace } from '../../1-core/contract/test/test-support';
 import type { SqlMiddleware } from '../src/middleware/sql-middleware';
 import type {
@@ -390,11 +390,57 @@ describe('a promise in a row that a middleware supplies', () => {
   it('is left to the caller inside an array whose column is no list', async () => {
     const promise = refused();
     promise.then(undefined, () => undefined);
-    const handled = vi.spyOn(promise, 'catch');
+    const handled = vi.spyOn(promise, 'then');
 
     expect(await read({ profile: '{"id":1}', plain: [promise] }, plain)).toEqual([
       { profile: { id: 1 }, plain: [promise] },
     ]);
     expect(handled).not.toHaveBeenCalled();
+  });
+
+  describe('when a library has replaced the global Promise', () => {
+    beforeEach(() => {
+      vi.stubGlobal('Promise', class extends Promise<unknown> {});
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+    const later = async (value: unknown) => value;
+
+    it('returns rows, not promises, when a codec waits', async () => {
+      expect(later(1)).not.toBeInstanceOf(Promise);
+
+      const row = { profile: later('{"id":1}'), plain: later('x'), list: [later(1), 2] };
+
+      expect(await read(row, plain, list)).toEqual([
+        { profile: { id: 1 }, plain: 'x', list: [1, 2] },
+      ]);
+    });
+
+    it('leaves no rejection unhandled in a list beside a value its codec refuses', async () => {
+      const unhandled = vi.fn();
+      process.on('unhandledRejection', unhandled);
+      try {
+        const reject = async () => {
+          throw new Error('no value');
+        };
+        const rows = read({ profile: 'not json', list: [reject()] }, list);
+        await expect(rows).rejects.toThrow('Failed to decode column users.profile');
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        expect(unhandled).not.toHaveBeenCalled();
+      } finally {
+        process.off('unhandledRejection', unhandled);
+      }
+    });
+  });
+
+  it('is not started by the runtime when it is a lazy thenable that nothing awaits', async () => {
+    const start = vi.fn();
+    const lazy = Object.fromEntries([['then', start]]);
+
+    await expect(read({ plain: lazy, list: [lazy] }, plain, list)).rejects.toThrow(
+      'Row missing projection alias "profile"',
+    );
+    expect(start).not.toHaveBeenCalled();
   });
 });
