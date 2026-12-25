@@ -73,6 +73,16 @@ function isValidatorChange(command: unknown): command is ValidatorChange {
   return command instanceof CollModCommand && command.validator !== undefined;
 }
 
+/** Whether a command sets a validator, or only its level or action. */
+function setsValidation(command: unknown): command is CollModCommand {
+  return (
+    command instanceof CollModCommand &&
+    [command.validator, command.validationLevel, command.validationAction].some(
+      (option) => option !== undefined,
+    )
+  );
+}
+
 export function setsValidator(operation: AnyMongoMigrationOperation): boolean {
   return commandsOf(operation).some(isValidatorChange);
 }
@@ -97,7 +107,7 @@ class HeldConditions {
     string,
     { readonly live: LiveValidator; readonly conditions: Map<string, unknown> }
   >();
-  /** The collections whose validator an operation still to run sets, so that what the database reports now says nothing about a later change of it. */
+  /** The collections whose validator, or its level or action, an operation still to run sets, so that what the database reports now says nothing about a later change of it. */
   private readonly changed = new Map<string, true>();
 
   constructor(collections: readonly CollectionInfo[]) {
@@ -113,7 +123,7 @@ class HeldConditions {
   /** The collections as `listCollections` would report them after the renames and drops so far, or `undefined` when an earlier operation changes a validator that `operation` sets. */
   listingFor(operation: AnyMongoMigrationOperation): readonly CollectionInfo[] | undefined {
     const changedBefore = commandsOf(operation).some(
-      (command) => isValidatorChange(command) && this.changed.has(command.collection),
+      (command) => setsValidation(command) && this.changed.has(command.collection),
     );
     return changedBefore
       ? undefined
@@ -129,8 +139,8 @@ class HeldConditions {
       if (isValidatorChange(command)) {
         const found = this.removedBy(entry, command);
         if (found !== undefined) removed.push(found);
-        this.changed.set(command.collection, true);
       }
+      if (setsValidation(command)) this.changed.set(command.collection, true);
       if (command instanceof DropCollectionCommand) {
         for (const map of [this.collections, this.held, this.changed]) {
           map.delete(command.collection);
@@ -233,13 +243,21 @@ function counted(names: readonly string[]) {
     : { conditions: `the conditions ${names.join(', ')}`, them: 'them' };
 }
 
+/** How to keep a rule in an operation that sets a condition of the same name to another value. */
+function joinText({ live, replaced }: RemovedConditions): string {
+  const names = replaced.join(', ');
+  const parts = replaced.flatMap((name) =>
+    name === '$and'
+      ? ['<the entries of both>']
+      : [`{${JSON.stringify(name)}: <its own>}`, mongoshText({ [name]: live.validator[name] })],
+  );
+  return ` It sets ${names} to another value. To keep both, write in place of its ${names}: "$and": [${parts.join(', ')}], and name ${names} in its removeConditions. After that, nothing stops at a later operation listed here that you leave unchanged, so change each of them.`;
+}
+
 function operationText(removed: RemovedConditions): string {
   const { operation, migration, space, conditions, replaced } = removed;
   const owner = isOfExtension(removed) ? ` of extension ${JSON.stringify(space)}` : '';
-  const joined =
-    replaced.length === 0 || isOfExtension(removed)
-      ? ''
-      : ` It sets ${replaced.join(', ')} to another value. To keep both, join them there with $and, and name ${replaced.join(', ')} in removeConditions too.`;
+  const joined = replaced.length === 0 || isOfExtension(removed) ? '' : joinText(removed);
   return `- Operation ${operation.id} of migration ${migration}${owner} would remove ${counted(conditions).conditions}.${joined}`;
 }
 

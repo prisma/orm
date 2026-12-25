@@ -262,6 +262,32 @@ describe('a validator change of a migration, over a condition somebody added by 
     expect(await validatorOf()).toEqual(live);
   });
 
+  it.each([
+    ['holds the condition', { $jsonSchema: usersSchema(name), ...rule }],
+    ['does not hold it', { $jsonSchema: usersSchema(name) }],
+  ])(
+    'keeps both conditions when the operation joins them, on a database that %s',
+    async (_name, live) => {
+      await createUsers(live);
+      const joined = {
+        $jsonSchema: usersSchema(both),
+        $and: [{ $expr: { $ne: ['$name', 'root'] } }, rule],
+      };
+      const operation = collMod(
+        'users',
+        { validator: joined, validationLevel: 'strict', validationAction: 'error' },
+        { removeConditions: ['$expr'], checkDocuments: true },
+      );
+
+      const result = await migrate([
+        { ...migration, operations: [operation], contract: usersContract(both) },
+      ]);
+
+      expect(result.ok, JSON.stringify(result)).toBe(true);
+      expect(await validatorOf()).toEqual(joined);
+    },
+  );
+
   it('looks at every collection an operation sets a validator of', async () => {
     await createUsers({ $jsonSchema: usersSchema(name), ...rule });
     await db().createCollection('posts', { validator: rule });

@@ -153,6 +153,11 @@ describe('conditionsRemovedByRun', () => {
       expect(await stopsAt([m1Keeps, m2], held, [m2])).toEqual([['m2', '$expr']]);
     });
 
+    it('does not take a later change for done after a pending change of only the level', async () => {
+      const level = collMod('users', { validationLevel: 'moderate' }, { id: 'level' });
+      expect(await stopsAt([m1Keeps, level, m2], held, [m1Keeps, m2])).toEqual([['m2', '$expr']]);
+    });
+
     it('follows each condition by itself', async () => {
       const keepsNor = named('m1', { $jsonSchema, $nor: both.$nor }, ['$expr']);
       expect(await stopsAt([keepsNor, m2], both)).toEqual([['m2', '$nor']]);
@@ -194,7 +199,7 @@ describe('conditionsRemovedByRun', () => {
     expect(lines.filter((line) => line.startsWith('db.runCommand('))).toHaveLength(2);
     expect(lines.filter((line) => line.startsWith('- Operation'))).toEqual([
       '- Operation collection.users.collMod of migration m1 would remove the condition $expr.',
-      '- Operation collection.users.collMod of migration m2 would remove the condition $expr. It sets $expr to another value. To keep both, join them there with $and, and name $expr in removeConditions too.',
+      '- Operation collection.users.collMod of migration m2 would remove the condition $expr. It sets $expr to another value. To keep both, write in place of its $expr: "$and": [{"$expr": <its own>}, {"$expr":{"$ne":["$a",1]}}], and name $expr in its removeConditions. After that, nothing stops at a later operation listed here that you leave unchanged, so change each of them.',
     ]);
     expect(lines[0]).toContain('in place of the $expr an operation below sets');
     expect(why).toContain('That does not help this run');
