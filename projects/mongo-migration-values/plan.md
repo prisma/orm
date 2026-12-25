@@ -79,6 +79,8 @@ Slice 4 needs nothing else from the others. At most one implementer runs at a ti
 - First a trial of the signature at the empty contract on a database without one: `db verify`, `migration status`, `db sign` and `8.0.1`.
 - Two pull requests. The first adds the field, its writes and the two comparisons, and changes nothing a run does. The second adds the rule, the messages and the trial with an agent that has only the messages.
 - ADR 190 holds the reasons for the narrow rule and for the copy, so that nobody simplifies them away. ADR 037 (journal and resume rules) and ADR 038 change with the rule.
+- Tests on a real server, through the commands: the four tickets; a fill with a document written after the stop; a copy with late writes to its source and an index on it that fails; an old index built again by hand after the new one couldn't be built; a finished index dropped by hand after a later operation failed; a `db update` that fails after a stop; a stop in the schema check after a transform without a check; a stopped migration planned again; `8.0.1` on a database that has the field.
+- The refusals about indexes move out of `mongo-runner.ts` into a file of their own, after prisma/orm#31648 has merged.
 - The advice to rename a collection back stays for databases without a record, such as those that `8.0.1` stopped.
 
 ## Close-out
