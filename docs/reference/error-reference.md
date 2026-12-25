@@ -2592,7 +2592,8 @@ If the extension has not been applied to the database yet, `db update` or `db mi
 1. Stop every write to `events` until the last step is done.
 2. Export the documents: `mongoexport --uri <url> --collection events --jsonFormat canonical --out events.json`. Check that the number of documents it reports is that of `db.getCollection("events").countDocuments()`.
 3. Drop `events`, and run the command that stopped again, with the same options. The extension creates the collection.
-4. Import them: `mongoimport --uri <url> --collection events --file events.json`. Keep the file until it reports that none failed: a document that does not fit the extension's validator is not imported.
+4. Read the operations that follow the create of `events` in the extension's migrations. They ran on the empty collection and don't run again, so make the changes they make to documents in `events.json` yourself.
+5. Import the documents: `mongoimport --uri <url> --collection events --file events.json`. Keep the export until you have checked, with `countDocuments()`, that `events` holds all of them. A document that does not fit the extension's validator is not imported, and a capped collection that is full deletes its oldest documents, which `mongoimport` does not report.
 
 Create a new database as described above here, too.
 
