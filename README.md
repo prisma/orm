@@ -1,6 +1,6 @@
 # MongoDB GA: what needs you
 
-**17 pull requests to approve, and 2 other things.** Updated 2026-12-25 14:05 UTC.
+**17 pull requests to approve, and 2 other things.** Updated 2026-12-25 14:30 UTC.
 
 ## Pull requests to approve
 
@@ -40,7 +40,7 @@ Best from the top: those hold up the most other work. You can approve one before
 | [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Passed my check. Waits for [#31624](https://github.com/prisma/orm/pull/31624) to merge |
 | [#31660](https://github.com/prisma/orm/pull/31660) | Rules added by hand to a validator are reported, and `db migrate` stops before it removes one | Passed my check. CodeRabbit's last small findings are being fixed |
 | [#31686](https://github.com/prisma/orm/pull/31686) | `db migrate` stops before it drops a collection that 8.0.1 already renamed into place | Being reviewed. Merges after [#31646](https://github.com/prisma/orm/pull/31646) |
-| [#31648](https://github.com/prisma/orm/pull/31648) | `db migrate` waits for an unfinished index build | Being finished now. Merges after [#31646](https://github.com/prisma/orm/pull/31646) |
+| [#31648](https://github.com/prisma/orm/pull/31648) | `db migrate` waits for an unfinished index build | The code passed my check. The upgrade instructions still have to reach databases that already lost an index. Merges after [#31646](https://github.com/prisma/orm/pull/31646) |
 | [#31625](https://github.com/prisma/orm/pull/31625) | Each relation gets an index | Waits for [#31619](https://github.com/prisma/orm/pull/31619), [#31637](https://github.com/prisma/orm/pull/31637) and your permission above |
 | [#31643](https://github.com/prisma/orm/pull/31643) | `db.transaction()` with the ORM | Passed my check. Waits for [#31621](https://github.com/prisma/orm/pull/31621), [#31627](https://github.com/prisma/orm/pull/31627) and [#31633](https://github.com/prisma/orm/pull/31633) |
 | [#31629](https://github.com/prisma/orm/pull/31629) | The Prisma 6 reader accepts ids of any type | In work. Waits for [#31632](https://github.com/prisma/orm/pull/31632) |
