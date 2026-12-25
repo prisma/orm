@@ -317,54 +317,68 @@ describe('intercepted rows go through codec decoding', () => {
     // Both paths produce identical decoded output.
     expect(interceptedDecoded).toEqual(driverDecoded);
   });
+});
 
-  it('awaits a value that is a promise, with and without a codec', async () => {
-    const interceptor: SqlMiddleware = {
-      name: 'mock-cache',
-      familyId: 'sql',
-      intercept: {
-        async onQuery() {
-          return {
-            rows: [{ profile: Promise.resolve('{"id":1}'), plain: Promise.resolve('x') }],
-          };
-        },
+describe('a promise in a row that a middleware supplies', () => {
+  const refused = () => Promise.reject(new Error('no value'));
+  const never = () => new Promise(() => {});
+  const plain = ProjectionItem.of('plain', ColumnRef.of('users', 'plain'));
+  const list = ProjectionItem.of('list', ColumnRef.of('users', 'list'), {
+    codecId: 'pg/int4@1',
+    many: true,
+  });
+
+  /** Reads `profile` and the `added` columns from `row`. */
+  function read(row: Record<string, unknown>, ...added: ProjectionItem[]) {
+    const { runtime } = createTestSetup([
+      {
+        name: 'mock-cache',
+        familyId: 'sql',
+        intercept: { onQuery: async () => ({ rows: [row] }) },
       },
-    };
-    const { runtime } = createTestSetup([interceptor]);
+    ]);
     const plan = createJsonProjectionPlan('profile');
-    const { ast } = plan;
-    if (ast.kind !== 'select') throw new Error('the plan selects');
-    const projection = [
-      ...ast.projection,
-      ProjectionItem.of('plain', ColumnRef.of('users', 'plain')),
-    ];
+    if (plan.ast.kind !== 'select') throw new Error('the plan selects');
+    const ast = plan.ast.withProjection([...plan.ast.projection, ...added]);
+    return runtime.query({ ...plan, ast }).toArray();
+  }
 
-    const out = await runtime.query({ ...plan, ast: ast.withProjection(projection) }).toArray();
+  it('is awaited, with and without a codec', async () => {
+    const row = { profile: Promise.resolve('{"id":1}'), plain: Promise.resolve('x') };
 
-    expect(out).toEqual([{ profile: { id: 1 }, plain: 'x' }]);
+    expect(await read(row, plain)).toEqual([{ profile: { id: 1 }, plain: 'x' }]);
   });
 
   it.each([
-    ['alone', () => Promise.reject(new Error('no value')), 'no value'],
-    ['inside a list', () => [Promise.reject(new Error('no value'))], 'Failed to decode column'],
+    ['rejects', refused],
+    ['never settles', never],
+  ])('does not affect a query that does not read its column when it %s', async (_how, make) => {
+    const extra = make();
+    extra.then(undefined, () => undefined);
+
+    expect(await read({ profile: '{"id":1}', extra })).toEqual([{ profile: { id: 1 } }]);
+  });
+
+  it.each([
+    ['rejects', refused],
+    ['never settles', never],
+  ])('does not hide that a column is missing when it %s', async (_how, make) => {
+    await expect(read({ profile: make() }, plain)).rejects.toThrow(
+      'Row missing projection alias "plain"',
+    );
+  });
+
+  it.each([
+    ['alone', () => ({ plain: refused() }), 'no value'],
+    ['inside a list', () => ({ list: [refused()] }), 'Failed to decode column users.profile'],
   ])(
-    'leaves no rejection unhandled for a rejecting promise %s beside a value its codec refuses',
-    async (_where, extra, message) => {
+    'leaves no rejection unhandled %s beside a value its codec refuses',
+    async (_where, cells, message) => {
       const unhandled = vi.fn();
       process.on('unhandledRejection', unhandled);
-      const interceptor: SqlMiddleware = {
-        name: 'mock-cache',
-        familyId: 'sql',
-        intercept: {
-          async onQuery() {
-            return { rows: [{ profile: 'not json', extra: extra() }] };
-          },
-        },
-      };
       try {
-        const { runtime } = createTestSetup([interceptor]);
-        const rows = runtime.query(createJsonProjectionPlan('profile')).toArray();
-        await expect(rows).rejects.toThrow(message);
+        const row = { profile: 'not json', plain: null, list: null, ...cells() };
+        await expect(read(row, plain, list)).rejects.toThrow(message);
         await new Promise((resolve) => setTimeout(resolve, 5));
         expect(unhandled).not.toHaveBeenCalled();
       } finally {
@@ -372,4 +386,15 @@ describe('intercepted rows go through codec decoding', () => {
       }
     },
   );
+
+  it('is left to the caller inside an array whose column is no list', async () => {
+    const promise = refused();
+    promise.then(undefined, () => undefined);
+    const handled = vi.spyOn(promise, 'catch');
+
+    expect(await read({ profile: '{"id":1}', plain: [promise] }, plain)).toEqual([
+      { profile: { id: 1 }, plain: [promise] },
+    ]);
+    expect(handled).not.toHaveBeenCalled();
+  });
 });

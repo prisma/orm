@@ -974,7 +974,8 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     transaction: OpenTransaction | undefined,
     onDriverAnswered: () => void,
   ): AsyncGenerator<Row, void, unknown> {
-    const decodeRow = recordDecoder(createDecodeContext(), codecCtx, this.getListDecoder());
+    const decodeCtx = createDecodeContext();
+    const decodeRow = recordDecoder(decodeCtx, codecCtx, this.getListDecoder());
     transaction?.assertOpen();
     await this.setupDriverExecution(exec);
 
@@ -1004,7 +1005,9 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
             : await iterator.next().finally(onDriverAnswered);
           answered = true;
           if (next.done) break;
-          const row = fromDriver ? next.value : await awaitRowValues(next.value, codecCtx);
+          const row = fromDriver
+            ? next.value
+            : await awaitRowValues(next.value, decodeCtx, codecCtx);
           const decoded = decodeRow(row);
           const decodedRow = decoded instanceof Promise ? await decoded : decoded;
           yield blindCast<Row, 'decoded SQL rows match the query plan result type'>(decodedRow);

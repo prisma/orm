@@ -154,6 +154,26 @@ describe('collection row query', () => {
     expect(decode).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['of the selected shape', {}],
+    ['of another shape', { extra: true }],
+  ])('awaits a thenable that is no Promise in an included row %s', async (_shape, extra) => {
+    const { collection } = createCollectionFor('User');
+    const query = describeCollectionRows({
+      context: collection.ctx.context,
+      state: collection.select('name').include('posts', (posts) => posts.select('title')).state,
+      modelName: collection.modelName,
+      namespaceId: 'public',
+    });
+    const title = Object.fromEntries([
+      ['then', (resolve: (value: string) => void) => resolve('P')],
+    ]);
+
+    expect(await query.consume(source([{ name: 'A', posts: [{ title, ...extra }] }]))).toEqual([
+      { name: 'A', posts: [{ title: 'P' }] },
+    ]);
+  });
+
   it('creates 6 Promise resources for each included row with a nested include, and no more as rows grow', async () => {
     const { collection } = createCollectionFor('User');
     const selected = collection

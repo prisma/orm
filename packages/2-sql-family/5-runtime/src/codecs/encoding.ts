@@ -208,7 +208,7 @@ export async function encodeParamsWithMetadata(
   try {
     direct = encodeWithoutWaiting(values, metadata, ctx, contractCodecs);
   } catch (error) {
-    handleRejections(values);
+    handleRejections(values.flat());
     throw error;
   }
 
