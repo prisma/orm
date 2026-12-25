@@ -83,6 +83,11 @@
         "$TURBO_ROOT$/examples/prisma-8-postgis-demo/src/prisma/contract.json"
       ]
     },
+    "@internal/postgres#test": {
+      "dependsOn": ["build", "^build"],
+      "inputs": ["src/**", "test/**", "dist/**"],
+      "env": ["TEST_TIMEOUT_MULTIPLIER", "VITEST_COVERAGE_SHARD"]
+    },
     "@prisma/orm-target-postgres#test": {
       "dependsOn": ["build", "^build", "@prisma/orm-postgres#build"],
       "inputs": ["test/**", "dist/**", "vitest.config.ts"]

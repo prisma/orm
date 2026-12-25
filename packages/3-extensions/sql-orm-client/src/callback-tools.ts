@@ -15,7 +15,7 @@ import {
   type RawSqlInterpolation,
   type ScopeField,
 } from '@internal/sql-relational-core/expression';
-import { ExpressionImpl } from '@internal/sql-relational-core/family-wiring';
+import { ExpressionImpl, sharedGetter } from '@internal/sql-relational-core/family-wiring';
 import {
   type BooleanCodecId,
   booleanCodecIdOf,
@@ -182,6 +182,16 @@ function createOrmFunctions<TContract extends Contract<SqlStorage>>(
   );
 }
 
+interface LazyIndexes {
+  readonly read: () => Readonly<Record<string, IndexReference>>;
+  value: Readonly<Record<string, IndexReference>> | undefined;
+}
+
+const withIndexes = sharedGetter('indexes', (indexes: LazyIndexes) => {
+  indexes.value ??= indexes.read();
+  return indexes.value;
+});
+
 /**
  * The second argument of a `where` or `orderBy` callback. `indexes` is read lazily, once.
  */
@@ -195,15 +205,12 @@ export function createCallbackTools<
   indexes: () => Readonly<Record<string, IndexReference>>,
   place: ComparisonPlace = {},
 ): ModelCallbackTools<TContract, ModelName, NsId, VariantValue> {
-  let resolved: Readonly<Record<string, IndexReference>> | undefined;
-  return Object.freeze({
-    fns: createOrmFunctions(context, place),
-    get indexes() {
-      resolved ??= indexes();
-      return blindCast<
-        ModelCallbackTools<TContract, ModelName, NsId, VariantValue>['indexes'],
-        "the storage table states each index's name, columns, type and options at runtime; the declared type is the contract's own statement about the same indexes"
-      >(resolved);
-    },
-  });
+  return Object.freeze(
+    blindCast<
+      ModelCallbackTools<TContract, ModelName, NsId, VariantValue>,
+      "the storage table states each index's name, columns, type and options at runtime; the declared type is the contract's own statement about the same indexes"
+    >(
+      withIndexes({ fns: createOrmFunctions(context, place) }, { read: indexes, value: undefined }),
+    ),
+  );
 }

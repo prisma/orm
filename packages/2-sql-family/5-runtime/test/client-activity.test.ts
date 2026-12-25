@@ -2,8 +2,10 @@ import { RawQueryAst } from '@internal/sql-relational-core/ast';
 import type { AffectedCount } from '@internal/sql-relational-core/expression';
 import type { SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import { planFromAst } from '@internal/sql-relational-core/plan';
+import type { RuntimeScope } from '@internal/sql-relational-core/types';
 import { describe, expect, it, vi } from 'vitest';
 import { activitySource, findActivitySource, startActivityOn } from '../src/activity-handle';
+import type { SqlMiddleware } from '../src/middleware/sql-middleware';
 import { withTransaction } from '../src/sql-runtime';
 import { testCall } from './client-activity-kinds';
 import {
@@ -320,6 +322,28 @@ describe('startActivity', () => {
         'ended:test-call:succeeded',
         'ended:test-call:succeeded',
       ],
+    });
+  });
+
+  it('keeps the intercepted result in a copy that spreads the handle, on the runtime and in a transaction', async () => {
+    const intercepting: SqlMiddleware = {
+      name: 'intercepting',
+      familyId: 'sql',
+      intercept: { onActivity: async () => ({ result: [{ id: 1 }] }) },
+    };
+    const { runtime } = createSetup({ middleware: [intercepting] });
+    const copiedResult = async (queryable: RuntimeScope) => {
+      const call = await startActivityOn(queryable, testCall);
+      await call.end({ outcome: 'succeeded' });
+      return { ...call }.intercepted;
+    };
+
+    expect({
+      onRuntime: await copiedResult(runtime),
+      inTransaction: await withTransaction(runtime, copiedResult),
+    }).toEqual({
+      onRuntime: { result: [{ id: 1 }] },
+      inTransaction: { result: [{ id: 1 }] },
     });
   });
 

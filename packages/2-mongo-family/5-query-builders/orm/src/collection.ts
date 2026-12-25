@@ -13,6 +13,7 @@ import {
   AsyncIterableResult,
   type MutationDefaults,
   type MutationDefaultsOp,
+  mapRows,
   type RuntimeStatementStats,
   runtimeError,
 } from '@internal/framework-components/runtime';
@@ -715,39 +716,41 @@ export class MongoCollectionImpl<
     data: ReadonlyArray<ResolvedCreateInput<TContract, ModelName, TVariantValue>>,
   ): AsyncIterableResult<SelectedRow<TContract, ModelName, TIncludes, TSelected>> {
     this.#rejectIncludes('createAll');
-    const self = this;
-    async function* gen(): AsyncGenerator<SelectedRow<TContract, ModelName, TIncludes, TSelected>> {
-      const defaultValueCache = new Map<string, unknown>();
-      const normalizedRows = data.map((d) =>
-        self.#withCreateDefaults(
-          self.#injectDiscriminator(
-            self.#stripUndefined(
-              blindCast<
-                Record<string, unknown>,
-                'resolved Mongo create-all input is a model-field value record'
-              >(d),
-            ),
+    return new AsyncIterableResult(this.#createdRows(data));
+  }
+
+  async *#createdRows(
+    data: ReadonlyArray<ResolvedCreateInput<TContract, ModelName, TVariantValue>>,
+  ): AsyncGenerator<SelectedRow<TContract, ModelName, TIncludes, TSelected>> {
+    const defaultValueCache = new Map<string, unknown>();
+    const normalizedRows = data.map((d) =>
+      this.#withCreateDefaults(
+        this.#injectDiscriminator(
+          this.#stripUndefined(
+            blindCast<
+              Record<string, unknown>,
+              'resolved Mongo create-all input is a model-field value record'
+            >(d),
           ),
-          defaultValueCache,
         ),
-      );
-      const command = new InsertManyCommand(
-        self.#collectionName,
-        normalizedRows.map((d) => self.#requireDocumentId('createAll', self.#toDocument(d))),
-      );
-      const results = await self.#drainPlan(command, self.#insertManyResultShape());
-      const { documents } = blindCast<
-        InsertManyResult,
-        'InsertManyCommand yields one InsertManyResult'
-      >(results[0]);
-      for (const document of documents) {
-        yield blindCast<
-          SelectedRow<TContract, ModelName, TIncludes, TSelected>,
-          'the insert result carries the written documents, decoded through the model result shape like a read'
-        >(self.#rowOf(document));
-      }
+        defaultValueCache,
+      ),
+    );
+    const command = new InsertManyCommand(
+      this.#collectionName,
+      normalizedRows.map((d) => this.#requireDocumentId('createAll', this.#toDocument(d))),
+    );
+    const results = await this.#drainPlan(command, this.#insertManyResultShape());
+    const { documents } = blindCast<
+      InsertManyResult,
+      'InsertManyCommand yields one InsertManyResult'
+    >(results[0]);
+    for (const document of documents) {
+      yield blindCast<
+        SelectedRow<TContract, ModelName, TIncludes, TSelected>,
+        'the insert result carries the written documents, decoded through the model result shape like a read'
+      >(this.#rowOf(document));
     }
-    return new AsyncIterableResult(gen());
   }
 
   async createAndCount(
@@ -811,23 +814,27 @@ export class MongoCollectionImpl<
     this.#requireFilters('updateAll');
     this.#rejectFilterPlaceholders('updateAll');
     this.#rejectWindowing('updateAll');
-    const self = this;
-    async function* gen(): AsyncGenerator<SelectedRow<TContract, ModelName, TIncludes, TSelected>> {
-      const ids = await self.#readMatchingIds();
-      if (ids.length === 0) return;
+    return new AsyncIterableResult(this.#updatedRows(dataOrCallback));
+  }
 
-      const filter = self.#mergeFilters();
-      const updateDoc = self.#withUpdateDefaults(self.#resolveUpdateDoc(dataOrCallback), new Map());
-      const command = new UpdateManyCommand(self.#collectionName, filter, updateDoc);
-      await self.#drainPlan(command);
+  async *#updatedRows(
+    dataOrCallback:
+      | UpdateInput<TContract, ModelName, TVariantValue>
+      | ((u: UpdateFieldAccessor<TContract, ModelName, TVariantValue>) => FieldOperation[]),
+  ): AsyncGenerator<SelectedRow<TContract, ModelName, TIncludes, TSelected>> {
+    const ids = await this.#readMatchingIds();
+    if (ids.length === 0) return;
 
-      const idFilter = MongoFieldFilter.in(
-        '_id',
-        ids.map((id) => ormParam(id, '_id')),
-      );
-      yield* self.#clone({ filters: [idFilter] }).#query();
-    }
-    return new AsyncIterableResult(gen());
+    const filter = this.#mergeFilters();
+    const updateDoc = this.#withUpdateDefaults(this.#resolveUpdateDoc(dataOrCallback), new Map());
+    const command = new UpdateManyCommand(this.#collectionName, filter, updateDoc);
+    await this.#drainPlan(command);
+
+    const idFilter = MongoFieldFilter.in(
+      '_id',
+      ids.map((id) => ormParam(id, '_id')),
+    );
+    yield* this.#clone({ filters: [idFilter] }).#query();
   }
 
   async updateAndCount(
@@ -867,18 +874,18 @@ export class MongoCollectionImpl<
     this.#requireFilters('deleteAll');
     this.#rejectFilterPlaceholders('deleteAll');
     this.#rejectWindowing('deleteAll');
-    const self = this;
-    async function* gen(): AsyncGenerator<SelectedRow<TContract, ModelName, TIncludes, TSelected>> {
-      const docs: SelectedRow<TContract, ModelName, TIncludes, TSelected>[] = [];
-      for await (const row of self.#query()) {
-        docs.push(row);
-      }
-      const filter = self.#mergeFilters();
-      const command = new DeleteManyCommand(self.#collectionName, filter);
-      await self.#drainPlan(command);
-      yield* docs;
+    return new AsyncIterableResult(this.#deletedRows());
+  }
+
+  async *#deletedRows(): AsyncGenerator<SelectedRow<TContract, ModelName, TIncludes, TSelected>> {
+    const docs: SelectedRow<TContract, ModelName, TIncludes, TSelected>[] = [];
+    for await (const row of this.#query()) {
+      docs.push(row);
     }
-    return new AsyncIterableResult(gen());
+    const filter = this.#mergeFilters();
+    const command = new DeleteManyCommand(this.#collectionName, filter);
+    await this.#drainPlan(command);
+    yield* docs;
   }
 
   async deleteAndCount(): Promise<number> {
@@ -1060,19 +1067,13 @@ export class MongoCollectionImpl<
     const rowOf = this.#rowMapper();
     return {
       plan,
-      consume: (documents) => {
-        async function* rows(): AsyncGenerator<
-          SelectedRow<TContract, ModelName, TIncludes, TSelected>
-        > {
-          for await (const document of documents) {
-            yield blindCast<
-              SelectedRow<TContract, ModelName, TIncludes, TSelected>,
-              'a document of the model read as its fields is a row of the model'
-            >(rowOf(document));
-          }
-        }
-        return new AsyncIterableResult(rows());
-      },
+      consume: (documents) =>
+        mapRows(documents, (document) =>
+          blindCast<
+            SelectedRow<TContract, ModelName, TIncludes, TSelected>,
+            'a document of the model read as its fields is a row of the model'
+          >(rowOf(document)),
+        ),
     };
   }
 

@@ -4,6 +4,7 @@ import { isThenable } from '@internal/utils/promise';
 function isRunningPromise(value: unknown): value is Promise<unknown> {
   return (
     isThenable(value) &&
+    // biome-ignore lint/plugin/no-instanceof-promise: the second check covers the engine's own promise, and isThenable alone would accept a lazy thenable
     (value instanceof Promise || Object.prototype.toString.call(value) === '[object Promise]')
   );
 }

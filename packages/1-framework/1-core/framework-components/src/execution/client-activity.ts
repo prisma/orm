@@ -106,22 +106,18 @@ class ClientActivityRunImpl<K extends ClientActivityKind, TContext extends Activ
 {
   readonly activity: ClientActivity<K>;
   readonly ctx: TContext;
+  private interceptedResult: { readonly result: ClientActivityResult<K> } | undefined;
   readonly #record: ActivityRecord<TContext>;
   readonly #children: ActivityChildren;
   readonly #slot: ActivityChildSlot | undefined;
-  #intercepted: { readonly result: ClientActivityResult<K> } | undefined;
   #ended = false;
   #everythingBeneathCommitted = true;
 
   constructor(activity: StartActivity<K>, options: ClientActivityOptions<TContext>) {
     const computeContentHash = activity.contentHash;
     let contentHash: Promise<string> | undefined;
-    let id: string | undefined;
     this.activity = {
-      get id() {
-        id ??= crypto.randomUUID();
-        return id;
-      },
+      id: crypto.randomUUID(),
       kind: activity.kind,
       contentHash: () => {
         contentHash ??= computeContentHash();
@@ -149,7 +145,7 @@ class ClientActivityRunImpl<K extends ClientActivityKind, TContext extends Activ
   }
 
   get intercepted(): { readonly result: ClientActivityResult<K> } | undefined {
-    return this.#intercepted;
+    return this.interceptedResult;
   }
 
   start(): Promise<void> {
@@ -157,7 +153,7 @@ class ClientActivityRunImpl<K extends ClientActivityKind, TContext extends Activ
   }
 
   intercept(result: unknown): void {
-    this.#intercepted = {
+    this.interceptedResult = {
       result: blindCast<
         ClientActivityResult<K>,
         'the framework types intercepted results unknown; the client checks what it receives'
@@ -201,7 +197,7 @@ class ClientActivityRunImpl<K extends ClientActivityKind, TContext extends Activ
         );
       });
     }
-    const intercepted = this.#intercepted;
+    const intercepted = this.interceptedResult;
     if (end.result === undefined && intercepted !== undefined) {
       return this.finish({
         outcome: end.outcome,

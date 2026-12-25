@@ -1,4 +1,5 @@
 import { blindCast } from '@internal/utils/casts';
+import { isThenable } from '@internal/utils/promise';
 import type { Codec } from './codec';
 import type { AnyCodecDescriptor } from './codec-descriptor';
 import type { CodecInstanceContext, CodecLookupWithDescriptors, CodecRef } from './codec-types';
@@ -68,7 +69,7 @@ export function validateCodecTypeParams(descriptor: AnyCodecDescriptor, ref: Cod
     'Standard Schema validate returns unknown; the spec guarantees this union shape'
   >(schema['~standard'].validate(ref.typeParams ?? {}));
 
-  if (result instanceof Promise) {
+  if (isThenable(result)) {
     throw runtimeError(
       'RUNTIME.TYPE_PARAMS_INVALID',
       `paramsSchema for codec '${ref.codecId}' returned a Promise; runtime validation requires a synchronous Standard Schema validator.`,

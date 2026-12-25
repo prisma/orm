@@ -1,0 +1,49 @@
+// Report what gives an object made during a call a hidden class of its own, in
+// most packages a SQL or MongoDB call passes through:
+//
+// - getters and setters in object literals;
+// - getters and setters written inline in a descriptor passed to
+//   `Object.defineProperty`, `Object.defineProperties`, `Object.create` or
+//   `Reflect.defineProperty` inside a function;
+// - generator functions written inside a function or as a class field's value,
+//   which get one once they are called.
+//
+// "What a call may leave behind" in docs/architecture docs/subsystems/4. Runtime
+// & Middleware Framework.md explains why this matters, what to write instead,
+// and which other causes only the memory test catches.
+//
+// Not reported: a descriptor stored in a variable first, a getter function
+// created during the call and passed by name, and a class declared inside a
+// function.
+//
+// An object made once per client or contract may have a getter. Name it with
+// `// biome-ignore lint/plugin/no-per-call-hidden-class: <when it is made>`.
+//
+// `$filename` is biome's built-in current-file path, matched in full.
+language js
+
+or {
+  JsGetterObjectMember() as $member where {
+    $message = "no-per-call-hidden-class: If this object is made during a call, its getter keeps the whole call in memory until a full garbage collection. Use a plain property, a getter on a class, or, for an object that is spread, one getter function shared by every object: sharedGetter from @internal/sql-relational-core/family-wiring in SQL family packages, and elsewhere a module-level function that reads the state under a symbol, as shared-getter.ts there does. If the object is made once, name that above the line: // biome-ignore lint/plugin/no-per-call-hidden-class: <when it is made>"
+  },
+  JsSetterObjectMember() as $member where {
+    $message = "no-per-call-hidden-class: If this object is made during a call, its setter keeps the whole call in memory until a full garbage collection. Use a plain property, a setter on a class, or, for an object that is spread, one setter function shared by every object. If the object is made once, name that above the line: // biome-ignore lint/plugin/no-per-call-hidden-class: <when it is made>"
+  },
+  or {
+    JsMethodObjectMember(name=$name),
+    JsPropertyObjectMember(name=$name, value=or { JsArrowFunctionExpression(), JsFunctionExpression() })
+  } as $member where {
+    $name <: r"get|set",
+    $member <: within JsCallExpression(callee=r"Object\.(?:definePropert(?:y|ies)|create)|Reflect\.defineProperty"),
+    $member <: within or { JsFunctionBody(), JsArrowFunctionExpression() },
+    $message = "no-per-call-hidden-class: If this object is made during a call, its getter or setter keeps the whole call in memory until a full garbage collection. Use a plain property, a getter or setter on a class, or, for an object that is spread, one getter function shared by every object: sharedGetter from @internal/sql-relational-core/family-wiring in SQL family packages, and elsewhere a module-level function that reads the state under a symbol, as shared-getter.ts there does. If the object is made once, name that above the line: // biome-ignore lint/plugin/no-per-call-hidden-class: <when it is made>"
+  },
+  or { JsFunctionExpression(), JsFunctionDeclaration(), JsMethodObjectMember() } as $member where {
+    $member <: r"(?s)(?:async\s*)?(?:function\s*)?\*.*",
+    $member <: within or { JsFunctionBody(), JsArrowFunctionExpression(), JsPropertyClassMember() },
+    $message = "no-per-call-hidden-class: If this generator function is created during a call, it keeps the whole call in memory until a full garbage collection. Use a generator method on a class, or a module-level generator function. If it is made once, name that above the line: // biome-ignore lint/plugin/no-per-call-hidden-class: <when it is made>"
+  }
+} where {
+  $filename <: r".*/packages/(?:1-framework/1-core/framework-components|2-sql-family/4-lanes/[^/]+|2-sql-family/5-runtime|2-mongo-family/(?:5-query-builders/[^/]+|6-transport/[^/]+|7-runtime)|3-extensions/(?:sql-orm-client|supabase|middleware-cache)|3-targets/(?:postgres|sqlite|mongo|mysql/[^/]+)/(?:2-adapter|3-driver|9-facade))/src/.*",
+  register_diagnostic(span=$member, message=$message, severity="error")
+}

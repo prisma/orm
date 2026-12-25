@@ -41,7 +41,9 @@
   "plugins": [
     "./biome-plugins/no-bare-cast.grit",
     "./biome-plugins/no-bare-throw.grit",
-    "./biome-plugins/no-family-vocabulary.grit"
+    "./biome-plugins/no-family-vocabulary.grit",
+    "./biome-plugins/no-instanceof-promise.grit",
+    "./biome-plugins/no-per-call-hidden-class.grit"
   ],
   "assist": { "actions": { "source": { "organizeImports": "on" } } },
   "linter": {

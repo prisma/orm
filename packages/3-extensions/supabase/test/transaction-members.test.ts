@@ -549,3 +549,28 @@ describe('a transaction on a supabase role-bound client', () => {
     ]);
   });
 });
+
+describe('tx.invalidated', () => {
+  it('changes when the transaction or the savepoint it belongs to ends', async () => {
+    const db = await supabase({
+      contract,
+      url: 'postgres://localhost/db',
+      verifyContractSignature: false,
+      jwtSecret: 'fixture-jwt-signing-input-not-a-real-credential',
+    });
+    const seen: boolean[] = [];
+
+    const outer = await db.asAnon().transaction(async (tx) => {
+      const savepoint = await tx.transaction(async (nested) => {
+        seen.push(nested.invalidated);
+        return nested;
+      });
+      seen.push(savepoint.invalidated, tx.invalidated);
+      return tx;
+    });
+    seen.push(outer.invalidated);
+    await db.close();
+
+    expect(seen).toEqual([false, true, false, true]);
+  });
+});
