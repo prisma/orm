@@ -2704,21 +2704,21 @@ function hasMany<ToModel extends string, const ByField extends string | readonly
 function hasMany<
   Token extends AnyNamedModelToken,
   const ByField extends RelationFieldSelection<RelationModelFieldNames<Token>>,
-  const LocalField extends string | readonly string[],
+  const LocalField extends string | readonly string[] = never,
 >(
   toModel: Token | LazyNamedModelToken<Token>,
   options: ReverseRelationOptions<ByField, LocalField>,
 ): RelationBuilder<
-  HasManyRelation<RelationModelName<Token>, ByField> & JoinsLocalFields<LocalField>
+  HasManyRelation<RelationModelName<Token>, ByField> & JoinsLocalFields<NoInfer<LocalField>>
 >;
 function hasMany<
   ToModel extends string,
   const ByField extends string | readonly string[],
-  const LocalField extends string | readonly string[],
+  const LocalField extends string | readonly string[] = never,
 >(
   toModel: ToModel,
   options: ReverseRelationOptions<ByField, LocalField>,
-): RelationBuilder<HasManyRelation<ToModel, ByField> & JoinsLocalFields<LocalField>>;
+): RelationBuilder<HasManyRelation<ToModel, ByField> & JoinsLocalFields<NoInfer<LocalField>>>;
 function hasMany(
   toModel: string | AnyNamedModelToken | LazyNamedModelToken,
   options: ReverseRelationOptions,
@@ -2745,21 +2745,21 @@ function hasOne<ToModel extends string, const ByField extends string | readonly 
 function hasOne<
   Token extends AnyNamedModelToken,
   const ByField extends RelationFieldSelection<RelationModelFieldNames<Token>>,
-  const LocalField extends string | readonly string[],
+  const LocalField extends string | readonly string[] = never,
 >(
   toModel: Token | LazyNamedModelToken<Token>,
   options: ReverseRelationOptions<ByField, LocalField>,
 ): RelationBuilder<
-  HasOneRelation<RelationModelName<Token>, ByField> & JoinsLocalFields<LocalField>
+  HasOneRelation<RelationModelName<Token>, ByField> & JoinsLocalFields<NoInfer<LocalField>>
 >;
 function hasOne<
   ToModel extends string,
   const ByField extends string | readonly string[],
-  const LocalField extends string | readonly string[],
+  const LocalField extends string | readonly string[] = never,
 >(
   toModel: ToModel,
   options: ReverseRelationOptions<ByField, LocalField>,
-): RelationBuilder<HasOneRelation<ToModel, ByField> & JoinsLocalFields<LocalField>>;
+): RelationBuilder<HasOneRelation<ToModel, ByField> & JoinsLocalFields<NoInfer<LocalField>>>;
 function hasOne(
   toModel: string | AnyNamedModelToken | LazyNamedModelToken,
   options: ReverseRelationOptions,
@@ -2837,8 +2837,8 @@ function manyToMany<
   ThroughToken extends AnyNamedModelToken,
   const FromField extends RelationFieldSelection<RelationModelFieldNames<ThroughToken>>,
   const ToField extends RelationFieldSelection<RelationModelFieldNames<ThroughToken>>,
-  const LocalField extends string | readonly string[],
-  const TargetField extends RelationFieldSelection<RelationModelFieldNames<ToToken>>,
+  const LocalField extends string | readonly string[] = never,
+  const TargetField extends RelationFieldSelection<RelationModelFieldNames<ToToken>> = never,
 >(
   toModel: ToToken | LazyNamedModelToken<ToToken>,
   options: ManyToManyOptions<
@@ -2855,23 +2855,23 @@ function manyToMany<
     FromField,
     ToField
   > &
-    JoinsLocalFields<LocalField> &
-    JoinsTargetFields<TargetField>
+    JoinsLocalFields<NoInfer<LocalField>> &
+    JoinsTargetFields<NoInfer<TargetField>>
 >;
 function manyToMany<
   ToModel extends string,
   ThroughModel extends string,
   const FromField extends string | readonly string[],
   const ToField extends string | readonly string[],
-  const LocalField extends string | readonly string[],
-  const TargetField extends string | readonly string[],
+  const LocalField extends string | readonly string[] = never,
+  const TargetField extends string | readonly string[] = never,
 >(
   toModel: ToModel,
   options: ManyToManyOptions<ThroughModel, FromField, ToField, LocalField, TargetField>,
 ): RelationBuilder<
   ManyToManyRelation<ToModel, ThroughModel, FromField, ToField> &
-    JoinsLocalFields<LocalField> &
-    JoinsTargetFields<TargetField>
+    JoinsLocalFields<NoInfer<LocalField>> &
+    JoinsTargetFields<NoInfer<TargetField>>
 >;
 function manyToMany(
   toModel: string | AnyNamedModelToken | LazyNamedModelToken,

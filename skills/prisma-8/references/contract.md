@@ -295,7 +295,7 @@ export const contract = defineContract(
 );
 ```
 
-`rel.hasMany`, `rel.hasOne` and `rel.manyToMany` join on the primary key of the model that has them. To join on other fields, name them in the order of `by` (or `from`): `rel.hasMany(Post, { by: 'authorEmail', localFields: 'email' })`. `targetFields` in `rel.manyToMany` does the same for the other model, in the order of `to`.
+`rel.hasMany`, `rel.hasOne` and `rel.manyToMany` join on the primary key of the model that has them (for a model read from a view, see `references/views.md`). To join on other fields, name them in the order of `by` (or `from`): `rel.hasMany(Post, { by: 'authorEmail', localFields: 'email' })`. `targetFields` in `rel.manyToMany` does the same for the other model, in the order of `to`.
 
 Then `pnpm prisma contract emit`. Every database package's `contract-builder` entry exports `field` and `gen`. The Postgres, SQLite and MongoDB entries also export `type`. These are the helpers the callback receives, without the ones an extension adds (such as pgvector's `type.pgvector.Vector`); for those, use the callback's helpers. On MySQL and MariaDB, `type` is only available inside the callback overload.
 

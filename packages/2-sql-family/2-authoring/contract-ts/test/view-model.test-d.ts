@@ -135,6 +135,33 @@ test('a many-to-many relation names the columns of the target it states', () => 
   rel.manyToMany(Plain, { through: Link, from: 'a', to: 'b', targetFields: 'nope' });
 });
 
+test('an option that is left out leaves the primary key, and a value known only as a string is no key', () => {
+  const Tag = model('Tag', { fields: { id: field.column(int).id(), label: field.column(int) } });
+  const Link = model('Link', { fields: { a: field.column(int), b: field.column(int) } });
+  const link = { through: Link, from: 'a', to: 'b' } as const;
+  const options = { by: 'customerId', localFields: 'code' };
+  const built = defineContract({
+    ...base,
+    models: {
+      Tag,
+      Link,
+      Order,
+      Customer: Customer.relations({
+        onlyLocal: rel.manyToMany(Tag, { ...link, localFields: 'code' }),
+        onlyTarget: rel.manyToMany(Tag, { ...link, targetFields: 'label' }),
+        widened: rel.hasMany('Order', options),
+      }),
+    },
+  });
+  type Relations =
+    (typeof built)['domain']['namespaces']['public']['models']['Customer']['relations'];
+  expectTypeOf<Relations['onlyLocal']['through']['targetColumns']>().toEqualTypeOf<
+    readonly ['id']
+  >();
+  expectTypeOf<Relations['onlyTarget']['on']['localFields']>().toEqualTypeOf<readonly ['id']>();
+  expectTypeOf<Relations['widened']['on']['localFields']>().toEqualTypeOf<readonly [string]>();
+});
+
 const accept = (models: Record<string, ModelLike>) => models;
 const view = { view: 'customer_totals' } as const;
 const plain = model('Totals', { fields });

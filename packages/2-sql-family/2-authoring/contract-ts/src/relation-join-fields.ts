@@ -28,7 +28,8 @@ interface JoinSide {
   /** The fields on the other side of the join, in order, and the option that states them. */
   readonly joinedWith: readonly string[];
   readonly joinedWithOption: 'by' | 'from' | 'to';
-  readonly counterparts: readonly Counterpart[];
+  /** The `belongsTo` relations, and the many-to-many relations back. Within a group one that agrees is enough, because the others are other relations over the same fields. */
+  readonly counterparts: readonly (readonly Counterpart[])[];
 }
 
 const listed = (fields: readonly string[]) => fields.map((field) => `"${field}"`).join(', ');
@@ -88,7 +89,7 @@ function onlyKeyOf(side: JoinSide): readonly string[] {
   const { owner, relationName, model, option, joinedWith, counterparts } = side;
   const [key, ...others] = uniqueKeysOf(model);
   if (key?.length === 1 && others.length === 0) return key;
-  const [counterpart] = counterparts;
+  const [counterpart] = counterparts.flat();
   const fix =
     counterpart === undefined
       ? `Name them in \`${option}\`.`
@@ -106,13 +107,13 @@ function onlyKeyOf(side: JoinSide): readonly string[] {
   );
 }
 
-/** Refuses fields that no counterpart joins on, when there is one: the two would give different rows for the same relation. */
+/** Refuses fields that a group of counterparts doesn't join on: the two sides would give different rows for the same relation. */
 function assertAgreesWithCounterparts(side: JoinSide, fields: readonly string[]): void {
   const { owner, relationName, model, option, joinedWith, counterparts } = side;
   const agrees = (counterpart: Counterpart) =>
     joinedWith.every((field, position) => counterpart.joined.get(field) === fields[position]);
-  const [counterpart] = counterparts;
-  if (counterpart === undefined || counterparts.some(agrees)) return;
+  const [counterpart] = counterparts.find((group) => group.length > 0 && !group.some(agrees)) ?? [];
+  if (counterpart === undefined) return;
   const relation = `${owner.modelName}.${relationName}`;
   const theirs = fieldsOf(counterpart, joinedWith);
   throw contractError(
@@ -148,7 +149,7 @@ function resolveSide(
   primaryKeyOf: (model: RuntimeModelSpec) => readonly string[],
 ): readonly string[] | undefined {
   const fields = joinFieldsOf(side);
-  if (involvesView && side.counterparts.length > 0) {
+  if (involvesView && side.counterparts.flat().length > 0) {
     const joined = fields ?? primaryKeyOf(side.model);
     if (joined.length === side.joinedWith.length) assertAgreesWithCounterparts(side, joined);
   }
@@ -248,7 +249,7 @@ export function reverseRelationLocalFields(
       stated: relation.localFields,
       joinedWith: by,
       joinedWithOption: 'by',
-      counterparts: belongsToCounterparts(target, owner, by, 'the other side of the relation'),
+      counterparts: [belongsToCounterparts(target, owner, by, 'the other side of the relation')],
     },
     owner.sourceKind === 'view' || target.sourceKind === 'view',
     primaryKeyOf,
@@ -279,8 +280,8 @@ export function manyToManyJoinFields(
         joinedWith,
         joinedWithOption: local ? 'from' : 'to',
         counterparts: [
-          ...belongsToCounterparts(through, model, joinedWith, 'the relation of the junction'),
-          ...reverseCounterparts(relation, owner, target, option),
+          belongsToCounterparts(through, model, joinedWith, 'the relation of the junction'),
+          reverseCounterparts(relation, owner, target, option),
         ],
       },
       involvesView,

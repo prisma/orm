@@ -296,6 +296,46 @@ describe('a many-to-many relation', () => {
     );
   });
 
+  it('is refused when the view relates back on other fields, also if the junction agrees', () => {
+    const Tag = (relations = {}) =>
+      model('Tag', {
+        fields: { code: field.column(text).unique(), other: field.column(text) },
+        relations,
+      }).sql({ view: 'tag' });
+    const Tagged = model('Tagged', {
+      fields: { userId: field.column(int), tagCode: field.column(text) },
+      relations: { tag: rel.belongsTo('Tag', { from: 'tagCode', to: 'code' }) },
+    }).attributes(({ fields, constraints }) => ({
+      id: constraints.id([fields.userId, fields.tagCode]),
+    }));
+    expect(() =>
+      build({
+        User: user({
+          tags: rel.manyToMany('Tag', {
+            through: 'Tagged',
+            from: 'userId',
+            to: 'tagCode',
+            targetFields: 'code',
+          }),
+        }),
+        Tag: Tag({
+          users: rel.manyToMany('User', {
+            through: 'Tagged',
+            from: 'tagCode',
+            to: 'userId',
+            localFields: 'other',
+          }),
+        }),
+        Tagged,
+      }),
+    ).toThrow(
+      refused(
+        'CONTRACT.RELATION_INVALID',
+        '"Tag.users", the other side of the relation, joins on "other"',
+      ),
+    );
+  });
+
   it('names a field the target does not have', () => {
     expect(() =>
       build({
