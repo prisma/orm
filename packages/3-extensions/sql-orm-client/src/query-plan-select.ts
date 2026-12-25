@@ -39,6 +39,7 @@ import {
   POLYMORPHIC_DISCRIMINATOR_ALIAS,
   type PolymorphismInfo,
   type PolymorphismVariantInfo,
+  resolveEnforcedIdentityColumns,
   resolvePolymorphismInfo,
   resolvePrimaryKeyColumns,
   resolveRowIdentityColumns,
@@ -63,6 +64,7 @@ import {
   wrapWithRowNumberDedup,
 } from './query-plan-source';
 import { augmentSelectionForJoinColumns } from './selection-shaping';
+import { KeyList } from './statement-graph/key-list';
 import type { AliasedTable, TableScope } from './table-scope';
 import type {
   CollectionState,
@@ -545,9 +547,9 @@ function buildManyToManyJunctionArtifacts(
 }
 
 /**
- * How an include's child rows are tied to their parent: by a reference to the outer parent row, which the one-query include aggregates into JSON, or by a join to the parent table that returns the parent's identity, which a query per relation filters on.
+ * How an include's child rows are tied to their parent. The one-query include aggregates them into JSON, with a reference to the outer parent row. A query per relation joins the parent table and returns the parent's identity, which it filters on; for a parent without one that the database enforces, it joins a list of the keys the parent rows hold in the relation's columns, and returns the key's number.
  */
-type IncludeTie = 'outerReference' | 'parentJoin';
+type IncludeTie = 'outerReference' | 'parentJoin' | KeyList;
 
 const PARENT_KEY_ALIAS_PREFIX = '__prisma_parent_key_';
 
@@ -573,11 +575,10 @@ function buildIncludeChildRowsSelect(
     assertDistinctOnCompatibleOrder(childState.orderBy, childState.distinctOn.length);
   }
   const child = childState.tables.root;
-  const parentLocalRefs = resolveParentLocalRefs(
-    parent,
-    include,
-    localColumnsForRowInclude(include),
-  );
+  const parentLocalRefs =
+    tie instanceof KeyList
+      ? tie.columnRefs
+      : resolveParentLocalRefs(parent, include, localColumnsForRowInclude(include));
   const tied = tieToParent(contract, tie, parent, include, child);
   const rowsAlias = scope.alias(`${include.relationName}__rows`);
   const { childOrderBy, hiddenOrderProjection, aggregateOrderBy } = buildIncludeOrderArtifacts(
@@ -770,14 +771,34 @@ function tieToParent(
       }),
     };
   }
-  const parentRoot = parent.tables.root;
-  const local = localTable(parent.tables, include);
-  const parentKey = parentKeyOf(contract, parentRoot);
   const childIdentity = resolveRowIdentityColumns(
     contract,
     child.storage.namespaceId,
     child.storage.tableName,
   );
+  const ordered =
+    (parentKey: readonly ProjectionItem[]): IncludeTieArtifacts['ordered'] =>
+    (order) => [
+      ...parentKey.map((key) => OrderByItem.asc(key.expr)),
+      ...(order ?? []),
+      ...childIdentity.map((column) => OrderByItem.asc(child.column(column))),
+    ];
+  if (tie instanceof KeyList) {
+    const parentKey = [ProjectionItem.of(`${PARENT_KEY_ALIAS_PREFIX}0`, tie.number)];
+    return {
+      parentKey,
+      nestsIncludes: false,
+      pagesInStatement: false,
+      ordered: ordered(parentKey),
+      relate: (relationExpr, childWhere) => ({
+        whereExpr: childWhere,
+        parentJoins: [tie.joinedOn(relationExpr)],
+      }),
+    };
+  }
+  const parentRoot = parent.tables.root;
+  const local = localTable(parent.tables, include);
+  const parentKey = parentKeyOf(contract, parentRoot);
   const rootJoins =
     local === parentRoot
       ? []
@@ -799,11 +820,7 @@ function tieToParent(
     parentKey,
     nestsIncludes: false,
     pagesInStatement: false,
-    ordered: (order) => [
-      ...parentKey.map((key) => OrderByItem.asc(key.expr)),
-      ...(order ?? []),
-      ...childIdentity.map((column) => OrderByItem.asc(child.column(column))),
-    ],
+    ordered: ordered(parentKey),
     relate: (relationExpr, childWhere) => ({
       whereExpr: childWhere,
       parentJoins: [JoinAst.inner(local.tableSource(contract), relationExpr), ...rootJoins],
@@ -816,7 +833,7 @@ function parentKeyOf(
   parentRoot: AliasedTable,
 ): readonly ProjectionItem[] {
   const { namespaceId, tableName } = parentRoot.storage;
-  return resolveRowIdentityColumns(contract, namespaceId, tableName).map((column, index) =>
+  return resolveEnforcedIdentityColumns(contract, namespaceId, tableName).map((column, index) =>
     ProjectionItem.of(
       `${PARENT_KEY_ALIAS_PREFIX}${index}`,
       parentRoot.column(column),
@@ -1198,6 +1215,7 @@ function relatedScalarSelect(
   parent: IncludeParent,
   include: IncludeExpr,
   scalar: IncludeScalar<unknown>,
+  tie: IncludeTie,
 ): SelectAst {
   const {
     codec: resultCodec,
@@ -1221,7 +1239,7 @@ function relatedScalarSelect(
       scalar: undefined,
       combine: undefined,
     },
-    'parentJoin',
+    tie,
   );
   const { parentKey } = rows;
   if (!pagesOrRemovesDuplicates(state)) {
@@ -1843,6 +1861,10 @@ export function compileSelectWithIncludes(
 export interface RelatedRowsSelect {
   readonly ast: SelectAst;
   readonly parentKey: readonly string[];
+  /** The parent's columns the statement returns as `parentKey`, empty with a `keyList`. */
+  readonly identity: readonly string[];
+  /** Holds the parents' keys, whose number is `parentKey`, when the database enforces no identity of the parent rows. */
+  readonly keyList: KeyList | undefined;
 }
 
 export const RELATED_AGGREGATE_ALIAS = '__prisma_aggregate';
@@ -1860,16 +1882,33 @@ export function relatedRowsSelect(
   }
   const scope = include.nested.tables.scope.copy();
   const parent: IncludeParent = { tables: parentTables };
+  const { namespaceId, tableName } = parentTables.root.storage;
+  const identity = resolveEnforcedIdentityColumns(contract, namespaceId, tableName);
+  const keyList =
+    identity.length > 0
+      ? undefined
+      : new KeyList(
+          contract,
+          scope.alias('__prisma_keys'),
+          localTable(parentTables, include),
+          localColumnsForRowInclude(include),
+        );
+  const tie = keyList ?? 'parentJoin';
   const ast =
     include.scalar === undefined
       ? pagePerParent(
           scope,
-          buildIncludeChildRowsSelect(contract, aggregates, scope, parent, include, 'parentJoin'),
+          buildIncludeChildRowsSelect(contract, aggregates, scope, parent, include, tie),
           include.nested,
         )
-      : relatedScalarSelect(contract, aggregates, scope, parent, include, include.scalar);
+      : relatedScalarSelect(contract, aggregates, scope, parent, include, include.scalar, tie);
   return {
     ast,
-    parentKey: parentKeyOf(contract, parentTables.root).map((key) => key.alias),
+    parentKey:
+      keyList === undefined
+        ? parentKeyOf(contract, parentTables.root).map((key) => key.alias)
+        : [`${PARENT_KEY_ALIAS_PREFIX}0`],
+    identity,
+    keyList,
   };
 }

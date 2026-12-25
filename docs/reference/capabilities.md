@@ -258,8 +258,8 @@ A MongoDB contract lists no capabilities, because MongoDB's components declare n
 | Not all three | With one query per relation: it reads the parent rows, then the related rows of all those parents in one statement per include, and joins them in memory |
 
 - The PostgreSQL, MySQL and SQLite version lists have all three keys. MariaDB's has only `db.jsonAgg` of the three, so MariaDB always loads includes with one query per relation.
-- With one query per relation, a very large set of parents is split: each statement carries at most 10 000 bound parameters and about 1 MiB of key values.
-- Every parent table in the include tree needs a primary key or a unique key with no nullable column; without one the read fails with `ORM.ROW_IDENTITY_MISSING`.
+- With one query per relation, the related rows of a table are matched by its primary key, or by a unique key with no nullable column. A view, and a table with neither, is matched by the values its rows hold in the relation's columns. A write that returns its rows with includes still needs a key, and fails with `ORM.ROW_IDENTITY_MISSING` without one.
+- With one query per relation, a very large set of parents is split: each statement carries at most 10 000 bound parameters and about 1 MiB of key values, and for a parent without a key at most 400 different values of the relation's columns.
 - There is no user switch between the two ([ADR 164](../architecture%20docs/adrs/ADR%20164%20-%20Repository%20Layer.md)).
 
 ## Extensions

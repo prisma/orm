@@ -96,11 +96,16 @@ describe('a table whose only unique key has a nullable column', () => {
     expect(runtime.executions).toEqual([]);
   });
 
-  it('refuses a read with includes when includes load with one query per relation', async () => {
+  it('reads includes that load with one query per relation, matched by the relation', async () => {
     const { collection, runtime } = logs('perRelation');
+    runtime.setNextResults([
+      [{ message: 'hello', code: null, user_id: 1 }],
+      [{ __prisma_parent_key_0: 0, id: 1 }],
+    ]);
 
-    await expect(collection.include('author').all()).rejects.toThrow(includeRefusal);
-    expect(runtime.executions).toEqual([]);
+    expect(await collection.include('author').all()).toEqual([
+      { message: 'hello', code: null, userId: 1, author: { id: 1 } },
+    ]);
   });
 
   describe('on a database without RETURNING', () => {

@@ -5,6 +5,7 @@ export interface ChunkLimits {
   readonly parameters: number;
   /** Estimated bytes of key values per statement, as {@link estimatedKeyBytes} counts them. */
   readonly bytes: number;
+  readonly keys?: number;
 }
 
 const encoder = new TextEncoder();
@@ -23,7 +24,9 @@ export function chunkKeys(
     const keyBytes = estimatedKeyBytes(key);
     if (
       chunk.length > 0 &&
-      (parameters + keyParameters > limits.parameters || bytes + keyBytes > limits.bytes)
+      (chunk.length === limits.keys ||
+        parameters + keyParameters > limits.parameters ||
+        bytes + keyBytes > limits.bytes)
     ) {
       chunks.push(chunk);
       chunk = [];

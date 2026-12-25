@@ -10,7 +10,7 @@
 
 This ADR is about the `in` lists a user writes. Prisma 8 never splits one into several queries; the database receives the list as written. To load related rows, use `.include(...)`, which the database joins where it can run the one-query include ([ADR 296](ADR%20296%20-%20Prisma%208%20has%20no%20relationLoadStrategy.md)).
 
-Where the database cannot run the one-query include, the ORM client loads includes with one query per relation, filtered by the identity of the parent rows ([ADR 164](ADR%20164%20-%20Repository%20Layer.md)). Those key lists are the ORM client's own, not the user's, and it splits them into statements of at most 10 000 bound parameters and an estimated 1 MiB of key values, so a statement stays within the databases' bind-parameter limits and far below MySQL's and MariaDB's default packet size.
+Where the database cannot run the one-query include, the ORM client loads includes with one query per relation, limited to the parent rows it read ([ADR 164](ADR%20164%20-%20Repository%20Layer.md#10-matching-related-rows-to-their-parents)). Those key lists are the ORM client's own, not the user's, and it splits them into statements of at most 10 000 bound parameters and an estimated 1 MiB of key values, so a statement stays within the databases' bind-parameter limits and far below MySQL's and MariaDB's default packet size. For a view, or a table without a key, a statement also holds at most 400 keys.
 
 ## Context
 

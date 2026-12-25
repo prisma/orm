@@ -1,6 +1,7 @@
 import type { SelectAst } from '@internal/sql-relational-core/ast';
 import { describe, expect, it } from 'vitest';
-import { FindRelated, RELATED_KEY_LIMITS } from '../../src/statement-graph/find-related';
+import { FindRelated } from '../../src/statement-graph/find-related';
+import { IdentityMatch, RELATED_KEY_LIMITS } from '../../src/statement-graph/parent-match';
 import { printExpression } from './print-expression';
 import { columnMappings, columnsOf, findUsers, nameIsAda, recordingRun } from './statements';
 
@@ -29,7 +30,7 @@ function selects(queried: readonly unknown[]): SelectAst[] {
 describe('FindRelated', () => {
   it('reads the rows of all parents in one statement, beside its own filter', async () => {
     const run = recordingRun([{ id: 7 }]);
-    const find = new FindRelated(findUsers([nameIsAda]).ast, ids, RELATED_KEY_LIMITS);
+    const find = new FindRelated(findUsers([nameIsAda]).ast, new IdentityMatch(ids));
 
     expect(
       await find.execute(
@@ -42,7 +43,7 @@ describe('FindRelated', () => {
 
   it('sends each parent key once', async () => {
     const run = recordingRun();
-    const find = new FindRelated(findUsers().ast, ids, RELATED_KEY_LIMITS);
+    const find = new FindRelated(findUsers().ast, new IdentityMatch(ids));
 
     await find.execute(
       { keys: [{ user_id: 1 }, { user_id: 2 }, { user_id: 1 }], state: null, requires: null },
@@ -54,7 +55,7 @@ describe('FindRelated', () => {
 
   it('matches a composite key with an OR of ANDs', async () => {
     const run = recordingRun();
-    const find = new FindRelated(findUsers().ast, idsAndEmails, RELATED_KEY_LIMITS);
+    const find = new FindRelated(findUsers().ast, new IdentityMatch(idsAndEmails));
 
     await find.execute(
       {
@@ -77,7 +78,7 @@ describe('FindRelated', () => {
     const keys = Array.from({ length: 10_001 }, (_, index) => ({ user_id: index }));
     const run = recordingRun();
 
-    await new FindRelated(findUsers().ast, ids, RELATED_KEY_LIMITS).execute(
+    await new FindRelated(findUsers().ast, new IdentityMatch(ids)).execute(
       { keys, state: null, requires: null },
       run,
     );
@@ -89,7 +90,7 @@ describe('FindRelated', () => {
     const keys = ['a', 'b', 'c'].map((letter) => ({ user_id: letter.repeat(300_000) }));
     const run = recordingRun();
 
-    await new FindRelated(findUsers().ast, ids, RELATED_KEY_LIMITS).execute(
+    await new FindRelated(findUsers().ast, new IdentityMatch(ids)).execute(
       { keys, state: null, requires: null },
       run,
     );
@@ -101,7 +102,7 @@ describe('FindRelated', () => {
     const run = recordingRun([{ id: 1 }]);
 
     expect(
-      await new FindRelated(findUsers().ast, ids, RELATED_KEY_LIMITS).execute(
+      await new FindRelated(findUsers().ast, new IdentityMatch(ids)).execute(
         { keys: [], state: null, requires: null },
         run,
       ),
@@ -110,13 +111,13 @@ describe('FindRelated', () => {
   });
 
   it('reports its statement without the identities of its parents', () => {
-    const find = new FindRelated(findUsers([nameIsAda]).ast, ids, RELATED_KEY_LIMITS);
+    const find = new FindRelated(findUsers([nameIsAda]).ast, new IdentityMatch(ids));
 
     expect(find.statements.map((ast) => whereOf(ast as SelectAst))).toEqual(["name = 'Ada'"]);
   });
 
   it('gives a node that also returns the columns it is asked for', () => {
-    const find = new FindRelated(findUsers().ast, ids, RELATED_KEY_LIMITS).withReturning(
+    const find = new FindRelated(findUsers().ast, new IdentityMatch(ids)).withReturning(
       columnsOf('users', ['email']),
     );
 
@@ -130,10 +131,10 @@ describe('FindRelated', () => {
     const keys = [1, 1, 2, 1, 2, 3].map((user_id) => ({ user_id }));
     const run = recordingRun();
 
-    await new FindRelated(findUsers().ast, ids, { ...RELATED_KEY_LIMITS, parameters: 2 }).execute(
-      { keys, state: null, requires: null },
-      run,
-    );
+    await new FindRelated(
+      findUsers().ast,
+      new IdentityMatch(ids, { ...RELATED_KEY_LIMITS, parameters: 2 }),
+    ).execute({ keys, state: null, requires: null }, run);
 
     expect(selects(run.queried).map(whereOf)).toEqual(['id in (1, 2)', 'id = 3']);
   });
@@ -142,10 +143,13 @@ describe('FindRelated', () => {
     const keys = [1, 2, 3].map((user_id) => ({ user_id, title: `t${user_id}` }));
     const run = recordingRun();
 
-    await new FindRelated(findUsers().ast, idsAndEmails, {
-      ...RELATED_KEY_LIMITS,
-      parameters: 5,
-    }).execute({ keys, state: null, requires: null }, run);
+    await new FindRelated(
+      findUsers().ast,
+      new IdentityMatch(idsAndEmails, {
+        ...RELATED_KEY_LIMITS,
+        parameters: 5,
+      }),
+    ).execute({ keys, state: null, requires: null }, run);
 
     expect(selects(run.queried).map(whereOf)).toEqual([
       "((id = 1 and email = 't1') or (id = 2 and email = 't2'))",

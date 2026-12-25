@@ -323,6 +323,9 @@ export function deleteAllGraph(collection: DescribeCollectionRowsOptions, return
     b.graph.setResult(addDeleteAll(b, collection, { filters: [], links: [] }, whereOf(collection)));
     return b.graph;
   }
+  if (loadsIncludesPerRelation(collection.context.contract, state.includes)) {
+    requireIdentityColumnsForIncludes(collection);
+  }
   const where = whereOf(collection);
   const find = findRows(b, selectRowsAst(collection, state).withWhere(where), noInputs);
   const read = withIncludeNodes(b, collection, find);
@@ -1299,7 +1302,7 @@ export function requireOnlyCollidingKey(
 export function requireIdentityColumnsForIncludes(collection: DescribeCollectionRowsOptions): void {
   const [include] = collection.state.includes;
   if (include !== undefined && identityColumnsOf(collection).length === 0) {
-    throw identityMissing(collection.context.contract, modelOf(collection), include.relationName);
+    throw identityMissing(modelOf(collection), include.relationName);
   }
 }
 

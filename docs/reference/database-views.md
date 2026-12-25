@@ -66,13 +66,13 @@ Then run `prisma contract emit`. `prisma contract infer` and `prisma db schema` 
 **Prisma takes your word for what is optional and what is unique.** PostgreSQL doesn't record either for a view, so Prisma can't check them, and a mistake shows up in your results:
 
 - A field that you declare as required, but that can be null, gives you `null` where the types promise a value. `spent` is optional because `sum()` gives null when every price is null. When you aren't sure, call `.optional()`.
-- A unique key that isn't unique gives you one of several rows, and can attach the rows of an include to the wrong parent. State a key only when the view's SQL guarantees it. `customerId` is unique because the view groups by exactly that column.
+- A unique key that isn't unique gives you one of several rows, from `whereUnique()` and from a `rel.hasOne` to the view. State a key only when the view's SQL guarantees it. `customerId` is unique because the view groups by exactly that column. A view needs no unique key to be read, or to include its relations.
 
 ### What a view can state
 
 | | In TypeScript |
 | --- | --- |
-| A row's identity | `.unique()` on a field, or `uniques` in `.attributes()` for several fields together |
+| That rows are unique | `.unique()` on a field, or `uniques` in `.attributes()` for several fields together. `whereUnique()` and a `rel.hasOne` to the view need it, and [relations](#relations) of the view join on it by default |
 | A field | Every type a table's field can have, with `.optional()`, `.many()` and `.column()` |
 | Relations | `rel.belongsTo`, `rel.hasMany`, `rel.hasOne` and `rel.manyToMany` |
 | How a difference is treated | `control` in `.sql()`, as below |
@@ -153,6 +153,10 @@ regions: rel.manyToMany(RegionTotals, {
   targetFields: ['year', 'region'],
 })
 ```
+
+#### Includes from a view, with a query for each relation
+
+Prisma loads an include in one query where [the capabilities your contract lists](capabilities.md) allow it, and otherwise with a query for each relation. The second way sends the values that the view's rows hold in the relation's fields back to the database. So it matches no related row where the value JavaScript holds isn't the one in the database. That happens with a timestamp with microseconds that is read as a JavaScript `Date`, which holds only milliseconds: `2026-01-02 03:04:05.678901` comes back as `03:04:05.678`. When the field's type states more than 3 digits, as `type.TimestampJsDate(6)` does, the include fails with `ORM.ROW_IDENTITY_MISSING`. When it states no precision, Prisma can't tell, and the related rows are missing without an error. Read the field as a `Temporal` value, or relate the models by another field.
 
 ## Create the view
 
@@ -393,7 +397,7 @@ rawSql({
 
 ### Includes from a view
 
-A contract that lists the capabilities of `sqlite3_38` or `sqlite3_39` loads an include in one query, and a view then needs no unique key. Without those capabilities Prisma loads each relation with a query of its own. An include *from* a view then fails unless the view states a unique key whose fields are all required, and the error says so.
+A contract that lists the capabilities of `sqlite3_38` or `sqlite3_39` loads an include in one query. Without those capabilities Prisma loads each relation with a query of its own, and gives the same rows, [except for some timestamps](#includes-from-a-view-with-a-query-for-each-relation).
 
 ## Move from a table that Prisma doesn't manage
 

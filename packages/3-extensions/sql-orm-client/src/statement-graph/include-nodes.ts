@@ -1,61 +1,61 @@
-import type { Contract } from '@internal/contract/types';
-import { modelSourceNamed } from '@internal/sql-contract/family-wiring';
-import type { SqlStorage } from '@internal/sql-contract/types';
 import { InvariantError } from '@internal/utils/invariant-error';
-import { resolveRowIdentityColumns } from '../collection-contract';
 import { type HiddenColumns, readsNoRows, relatedReadsOf } from '../collection-dispatch';
-import { projectTableColumn } from '../mutation-statements';
+import { projectTableColumns } from '../mutation-statements';
 import { ormError } from '../orm-errors';
 import { relatedRowsSelect } from '../query-plan-select';
 import type { CollectionState, IncludeExpr } from '../types';
 import type { ColumnMapping, NodeId } from './edge';
-import { FindRelated, RELATED_KEY_LIMITS } from './find-related';
+import { FindRelated } from './find-related';
 import type { Graph } from './graph';
 import type { Builder, Model } from './model-statements';
 import { type Nest, NestJoin } from './nest-join';
+import { IdentityMatch, ListMatch } from './parent-match';
 import { Rows } from './rows';
 import { WholeRows } from './whole-rows';
 
 type ParentModel = Pick<Model, 'modelName' | 'tables'>;
 
-/** Reads the rows of each include one query per relation, matched to the parent rows by the parent table's identity, which every level must have. */
+/** Reads the rows of each include one query per relation, matched to the parent rows by the identity the database enforces, or without one by the values of the relation's columns. */
 export function addIncludeNodes(
   b: Builder,
   parent: NodeId,
-  parentModel: ParentModel,
+  { modelName, tables }: ParentModel,
   includes: readonly IncludeExpr[],
 ): NodeId {
   const reads = includes.flatMap(relatedReadsOf).filter((read) => !readsNoRows(read));
-  const [first] = reads;
-  if (first === undefined) {
+  if (reads.length === 0) {
     return parent;
   }
   const { graph, context } = b;
   const { contract } = context;
-  const parentTables = parentModel.tables;
-  const { namespaceId, tableName } = parentTables.root.storage;
-  const identity = resolveRowIdentityColumns(contract, namespaceId, tableName);
-  if (identity.length === 0) {
-    throw identityMissing(contract, parentModel, first.include.relationName);
-  }
-  const { root } = parentTables;
-  const keyColumns = identity.map((column): ColumnMapping => {
-    const item = projectTableColumn(contract, root, column);
-    return [item, item];
-  });
   const children = reads.map(({ name, include }) => {
-    const { ast, parentKey } = relatedRowsSelect(
+    const { ast, parentKey, keyList, identity } = relatedRowsSelect(
       contract,
       context.aggregateDescriptors,
-      parentTables,
+      tables,
       include,
     );
-    const found = new FindRelated(ast, keyColumns, RELATED_KEY_LIMITS);
+    const match =
+      keyList === undefined
+        ? new IdentityMatch(
+            projectTableColumns(contract, tables.root, identity).map(
+              (item): ColumnMapping => [item, item],
+            ),
+          )
+        : new ListMatch(keyList, (column, precision) =>
+            inexactKey({ modelName, include: include.relationName, column, precision }),
+          );
+    const found = new FindRelated(ast, match);
     const read = graph.add(found, {
-      keys: new Rows(parent, keyColumns),
+      keys: new Rows(parent, match.keyColumns),
       state: graph.stateEdgesFor(found),
     });
-    const nest: Nest = { name, identity, parentKey };
+    const nest: Nest = {
+      name,
+      by: keyList === undefined ? 'identity' : 'number',
+      columns: match.keyColumns.map(([source]) => source.alias),
+      parentKey,
+    };
     const rows =
       include.scalar === undefined
         ? addIncludeNodes(
@@ -73,29 +73,30 @@ export function addIncludeNodes(
   });
 }
 
-export function identityMissing(
-  contract: Contract<SqlStorage>,
-  { modelName, tables }: ParentModel,
-  include: string,
-) {
-  const { namespaceId, tableName } = tables.root.storage;
-  const entityKind =
-    modelSourceNamed(contract.storage, namespaceId, tableName)?.entityKind ?? 'table';
-  const missing =
-    entityKind === 'table'
-      ? `table "${tableName}" has no primary key, and no unique constraint whose columns are all NOT NULL`
-      : `view "${tableName}" states no unique key whose fields are all required`;
+function inexactKey(meta: {
+  readonly modelName: string;
+  readonly include: string;
+  readonly column: string;
+  readonly precision: number;
+}) {
+  const { modelName: model, include, column, precision } = meta;
   return ormError(
     'ORM.ROW_IDENTITY_MISSING',
-    `Cannot load include "${include}" of model "${modelName}": ${missing}, to match the included rows to their parent rows by.`,
+    `Cannot load include "${include}" of model "${model}": the relation joins on column "${column}", which has ${precision} fractional digits of a second and is read as a JavaScript Date, which holds 3. The included rows could not be matched to their parent rows.`,
     {
-      ...(entityKind === 'view'
-        ? {
-            fix: "State a unique key on the view's model whose fields are all required, or query the related model separately.",
-          }
-        : {}),
-      meta: { model: modelName, [entityKind]: tableName, include },
+      fix: 'Declare the field with a type that is read as a Temporal value or as text, or query the related model separately.',
+      meta: { model, include, column, precision },
     },
+  );
+}
+
+/** A write needs the identity of its rows to return them with includes. */
+export function identityMissing({ modelName, tables }: ParentModel, include: string) {
+  const { tableName } = tables.root.storage;
+  return ormError(
+    'ORM.ROW_IDENTITY_MISSING',
+    `Cannot load include "${include}" of model "${modelName}": table "${tableName}" has no primary key, and no unique constraint whose columns are all NOT NULL, to match the included rows to their parent rows by.`,
+    { meta: { model: modelName, table: tableName, include } },
   );
 }
 

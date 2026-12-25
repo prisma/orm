@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import type { NodeId, StorageRow } from '../../src/statement-graph/edge';
-import { NestJoin } from '../../src/statement-graph/nest-join';
+import { type Nest, NestJoin } from '../../src/statement-graph/nest-join';
 import { WholeRows } from '../../src/statement-graph/whole-rows';
 import { recordingRun } from './statements';
 
-const posts = { name: 'posts', identity: ['id'], parentKey: ['__prisma_parent_key_0'] };
-const profile = { name: 'profile', identity: ['id'], parentKey: ['__prisma_parent_key_0'] };
+const posts: Nest = {
+  name: 'posts',
+  by: 'identity',
+  columns: ['id'],
+  parentKey: ['__prisma_parent_key_0'],
+};
+const profile: Nest = {
+  name: 'profile',
+  by: 'identity',
+  columns: ['id'],
+  parentKey: ['__prisma_parent_key_0'],
+};
 
 async function joined(
   nest: NestJoin,
@@ -55,9 +65,10 @@ describe('NestJoin', () => {
   });
 
   it('matches a composite identity on every part', async () => {
-    const composite = {
+    const composite: Nest = {
       name: 'members',
-      identity: ['tenant', 'id'],
+      by: 'identity',
+      columns: ['tenant', 'id'],
       parentKey: ['__prisma_parent_key_0', '__prisma_parent_key_1'],
     };
     const parents = [
@@ -78,6 +89,30 @@ describe('NestJoin', () => {
 
     expect(await joined(new NestJoin([posts]), parents, [children])).toEqual([
       { id: 10n, posts: children },
+    ]);
+  });
+
+  it('attaches the rows of a numbered key to every parent that holds the key, and none to a parent with a null in it', async () => {
+    const customer: Nest = {
+      name: 'customer',
+      by: 'number',
+      columns: ['customer_id'],
+      parentKey: ['__prisma_parent_key_0'],
+    };
+    const ada = { __prisma_parent_key_0: 0, name: 'Ada' };
+    const bob = { __prisma_parent_key_0: 1, name: 'Bob' };
+
+    expect(
+      await joined(
+        new NestJoin([customer]),
+        [7, null, 9, 7].map((customer_id) => ({ customer_id })),
+        [[ada, bob]],
+      ),
+    ).toEqual([
+      { customer_id: 7, customer: [ada] },
+      { customer_id: null, customer: [] },
+      { customer_id: 9, customer: [bob] },
+      { customer_id: 7, customer: [ada] },
     ]);
   });
 
