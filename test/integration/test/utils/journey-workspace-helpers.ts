@@ -127,6 +127,39 @@ export function writeMongoPslConfig(testDir: string, connectionString: string): 
   return configPath;
 }
 
+/** Writes `control.ts` beside a Mongo project's emitted contract and its one migration: the descriptor of an extension that ships them as its contract space. */
+export function writeMongoExtensionDescriptor(
+  testDir: string,
+  extension: { readonly id: string; readonly migration: string; readonly headHash: string },
+): void {
+  const { id, migration, headHash } = extension;
+  const migrationDir = `./migrations/app/${migration}`;
+  writeFileSync(
+    join(testDir, 'control.ts'),
+    `import { contractSpaceFromJson } from '@internal/migration-tools/spaces';
+import contractJson from './output/contract.json' with { type: 'json' };
+import metadata from '${migrationDir}/migration.json' with { type: 'json' };
+import ops from '${migrationDir}/ops.json' with { type: 'json' };
+
+export default {
+  kind: 'extension',
+  id: '${id}',
+  familyId: 'mongo',
+  targetId: 'mongo',
+  version: '0.0.1',
+  contractSpace: contractSpaceFromJson({
+    spaceId: '${id}',
+    contractJson,
+    migrations: [{ dirName: '${migration}', metadata, ops }],
+    headRef: { formatVersion: 1, hash: '${headHash}', invariants: [] },
+  }),
+  create: () => ({ familyId: 'mongo', targetId: 'mongo' }),
+};
+`,
+    'utf-8',
+  );
+}
+
 /** The rows of `table`'s `columns`, selected through a Postgres client built from the emitted contract. */
 export async function selectRows(options: {
   readonly contractJson: unknown;

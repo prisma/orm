@@ -205,6 +205,7 @@ function planMongoCalls(
   options: Parameters<MongoMigrationPlanner['planCalls']>[0] & {
     /** What the statements and removed fields plan; its `schema` is diffed in place of `schema`. */
     readonly statementCalls?: StatementCalls;
+    readonly ownership?: SchemaOwnership;
   },
 ): MongoPlanCallsResult {
   const contract = mongoContractOf(options.contract);
@@ -288,7 +289,6 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
     readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'mongo', 'mongo'>>;
     /** The contract the planner reads as the starting state, or `null` when it has none. */
     readonly fromContract: Contract | null;
-    readonly ownership?: SchemaOwnership;
   }): PlanCallsResult {
     return planMongoCalls(options);
   }

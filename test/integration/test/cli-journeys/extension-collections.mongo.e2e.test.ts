@@ -23,7 +23,10 @@ import {
   runDbVerify,
   runMigrationPlan,
 } from '../utils/journey-test-helpers';
-import { writeMongoPslConfig } from '../utils/journey-workspace-helpers';
+import {
+  writeMongoExtensionDescriptor,
+  writeMongoPslConfig,
+} from '../utils/journey-workspace-helpers';
 
 const USER = `model User {
   id    ObjectId @id @map("_id")
@@ -73,30 +76,7 @@ async function writeAuditExtension(testDir: string, connectionString: string): P
   const { to } = JSON.parse(
     readFileSync(join(testDir, 'migrations/app', dirName, 'migration.json'), 'utf-8'),
   );
-  writeFileSync(
-    join(testDir, 'control.ts'),
-    `import { contractSpaceFromJson } from '@internal/migration-tools/spaces';
-import contractJson from './output/contract.json' with { type: 'json' };
-import metadata from './migrations/app/${dirName}/migration.json' with { type: 'json' };
-import ops from './migrations/app/${dirName}/ops.json' with { type: 'json' };
-
-export default {
-  kind: 'extension',
-  id: 'audit',
-  familyId: 'mongo',
-  targetId: 'mongo',
-  version: '0.0.1',
-  contractSpace: contractSpaceFromJson({
-    spaceId: 'audit',
-    contractJson,
-    migrations: [{ dirName: '${dirName}', metadata, ops }],
-    headRef: { hash: '${to}', invariants: [] },
-  }),
-  create: () => ({ familyId: 'mongo', targetId: 'mongo' }),
-};
-`,
-    'utf-8',
-  );
+  writeMongoExtensionDescriptor(testDir, { id: 'audit', migration: dirName, headHash: to });
 }
 
 function declareAuditExtension(ctx: JourneyContext): void {
