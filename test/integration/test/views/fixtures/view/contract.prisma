@@ -1,0 +1,41 @@
+// use prisma-8
+
+enum Region {
+  North = "north"
+  South = "south"
+}
+
+type Address {
+  city String
+}
+
+native_enum OrderState {
+  open = "open"
+  paid = "paid"
+  @@map("order_state")
+}
+
+model Customer {
+  id     Int     @id
+  region Region
+  totals Totals?
+
+  @@map("customer")
+}
+
+/// `Totals` is read from a view that sums the orders of each customer.
+model Totals {
+  customerId Int                                           @unique @map("customer_id")
+  orders     BigInt
+  spent      Decimal(as: string)?
+  average    Decimal(as: string, precision: 10, scale: 2)?
+  region     Region
+  lastState  pg.enum(OrderState)?                          @map("last_state")
+  address    Address?
+  products   String?[]
+  customer   Customer?                                     @relation(fields: [customerId], references: [id])
+
+  @@unique([region, customerId])
+  @@map("customer_totals")
+  @@view
+}

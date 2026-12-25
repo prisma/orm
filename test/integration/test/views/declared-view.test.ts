@@ -1,5 +1,5 @@
 /**
- * A view declared in TypeScript with `.sql({ view })`: its stored form is that of `fixtures/view`, whose contract is built from a definition, and a client reads it from the contract object, without `contract emit`.
+ * A view declared in TypeScript with `.sql({ view })`: its stored form is that of `fixtures/view`, which a Prisma schema declares, and a client reads it from the contract object, without `contract emit`.
  */
 import pgvector from '@internal/extension-pgvector/pack';
 import {
@@ -17,11 +17,11 @@ import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import declared from './fixtures/declared/generated/contract.json' with { type: 'json' };
 import { contract } from './fixtures/declared-relations/contract';
-import fromDefinition from './fixtures/view/generated/contract.json' with { type: 'json' };
+import fromSchema from './fixtures/view/generated/contract.json' with { type: 'json' };
 
 describe('the stored form', () => {
-  it('is that of the same view in a definition, apart from its value object', () => {
-    const expected = structuredClone(fromDefinition);
+  it('is that of the same view in a Prisma schema, apart from its value object', () => {
+    const expected = structuredClone(fromSchema);
     const { entries } = expected.storage.namespaces.public;
     const { Totals } = expected.domain.namespaces.public.models;
     Reflect.deleteProperty(entries, 'valueObject');

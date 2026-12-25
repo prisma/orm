@@ -35,8 +35,10 @@ import type { PostgresExtension } from '../postgres-extension';
 import type { PostgresNativeEnum } from '../postgres-native-enum';
 import type { PostgresRlsPolicy } from '../postgres-rls-policy';
 import {
+  type IndexedModel,
   isVariantLinkForeignKey,
   type ModelWithTable,
+  sourcesOf,
   type VariantInfo,
   variantLinkColumns,
 } from './contract-model-index';
@@ -368,7 +370,7 @@ export function refuseMemberCodecNeedingTypeParameters(codecId: string, coordina
 
 /** Refuses a column a model stores under a field name the model does not declare. */
 export function refuseStorageOfUndeclaredField(input: {
-  readonly entry: ModelWithTable;
+  readonly entry: IndexedModel;
   readonly fieldName: string;
   readonly coordinate: string;
 }): never {
@@ -391,49 +393,51 @@ export function refuseColumnControl(column: StorageColumn, coordinate: string): 
   );
 }
 
-/** Refuses a storage table no model is stored in, and a column no field or variant link stores. */
+/** Refuses a storage table or view no model maps, and a column no field or variant link stores. */
 export function refuseUnmodelledTablesAndColumns(
   contract: Contract<SqlStorage>,
-  models: readonly ModelWithTable[],
-  variants: ReadonlyMap<ModelWithTable, VariantInfo | undefined>,
+  models: readonly IndexedModel[],
+  variants: ReadonlyMap<IndexedModel, VariantInfo | undefined>,
 ): void {
-  const tableKey = (namespaceId: string, tableName: string) =>
-    JSON.stringify([namespaceId, tableName]);
+  const sourceKey = (namespaceId: string, name: string) => JSON.stringify([namespaceId, name]);
   const coveredColumns = new Map<string, Set<string>>();
   for (const entry of models) {
-    const key = tableKey(entry.namespaceId, entry.tableName);
+    const key = sourceKey(entry.namespaceId, entry.sourceName);
     const columns = coveredColumns.get(key) ?? new Set<string>();
     for (const column of entry.ownColumns) columns.add(column);
     for (const column of variantLinkColumns(entry, variants.get(entry))) columns.add(column);
     coveredColumns.set(key, columns);
   }
-  for (const [namespaceId, namespace] of Object.entries(contract.storage.namespaces)) {
-    for (const [tableName, table] of Object.entries(namespace.entries.table ?? {})) {
-      const covered = coveredColumns.get(tableKey(namespaceId, tableName));
-      if (covered === undefined) {
-        throw unsupported(
-          `table "${namespaceId}"."${tableName}" has no model stored in it, so it cannot be written in Prisma 8 PSL.`,
-          'PSL declares a table through the model stored in it.',
-          'Declare a model for the table, or keep authoring this contract in its current source.',
-          { namespaceId, table: tableName },
-        );
-      }
-      for (const column of Object.keys(table.columns)) {
-        if (covered.has(column)) continue;
-        throw unsupported(
-          `column "${namespaceId}"."${tableName}"."${column}" is not stored by any field, so it cannot be written in Prisma 8 PSL.`,
-          'PSL declares a column through the field stored in it; the only columns the PSL source adds are the primary key columns that link a multi-table variant to its base.',
-          'Add a field for the column, or keep authoring this contract in its current source.',
-          { namespaceId, table: tableName, column },
-        );
-      }
+  const sources = Object.keys(contract.storage.namespaces).flatMap((namespaceId) =>
+    sourcesOf(contract, namespaceId),
+  );
+  for (const { sourceKind, namespaceId, sourceName, columns } of sources) {
+    const covered = coveredColumns.get(sourceKey(namespaceId, sourceName));
+    if (covered === undefined) {
+      throw unsupported(
+        sourceKind === 'view'
+          ? `view "${namespaceId}"."${sourceName}" has no model read from it, so it cannot be written in Prisma 8 PSL.`
+          : `table "${namespaceId}"."${sourceName}" has no model stored in it, so it cannot be written in Prisma 8 PSL.`,
+        `PSL declares a ${sourceKind} through the model ${sourceKind === 'view' ? 'read from' : 'stored in'} it.`,
+        `Declare a model for the ${sourceKind}, or keep authoring this contract in its current source.`,
+        { namespaceId, [sourceKind]: sourceName },
+      );
+    }
+    for (const column of Object.keys(columns)) {
+      if (covered.has(column)) continue;
+      throw unsupported(
+        `column "${namespaceId}"."${sourceName}"."${column}" is not stored by any field, so it cannot be written in Prisma 8 PSL.`,
+        'PSL declares a column through the field stored in it; the only columns the PSL source adds are the primary key columns that link a multi-table variant to its base.',
+        'Add a field for the column, or keep authoring this contract in its current source.',
+        { namespaceId, [sourceKind]: sourceName, column },
+      );
     }
   }
 }
 
 // Models
 
-export function refuseModelOwner(entry: ModelWithTable): void {
+export function refuseModelOwner(entry: IndexedModel): void {
   if (entry.model.owner === undefined) return;
   throw unsupported(
     `model "${entry.namespaceId}.${entry.name}" is owned by "${entry.model.owner}", which cannot be written in Prisma 8 PSL.`,
@@ -486,7 +490,7 @@ export function refuseUnderivedVariantLink(entry: ModelWithTable, variant: Varia
  * The PSL source groups relations by bare model name, so two models with the same name in
  * different namespaces would get each other's relations.
  */
-export function refuseDuplicateModelNames(models: readonly ModelWithTable[]): void {
+export function refuseDuplicateModelNames(models: readonly IndexedModel[]): void {
   const namespacesByName = new Map<string, string[]>();
   for (const entry of models) {
     const namespaces = namespacesByName.get(entry.name) ?? [];
@@ -550,10 +554,10 @@ export function refuseUnwritableObjectName(input: {
 }): never {
   const { kind, entry, name, prefix } = input;
   throw unsupported(
-    `${kind} "${name}" on "${entry.namespaceId}"."${entry.tableName}" has the prefix "${prefix}", but its name is not that prefix followed by the hash of its ${kind === 'check' ? 'expression' : 'content'}, so it cannot be written in Prisma 8 PSL.`,
+    `${kind} "${name}" on "${entry.namespaceId}"."${entry.sourceName}" has the prefix "${prefix}", but its name is not that prefix followed by the hash of its ${kind === 'check' ? 'expression' : 'content'}, so it cannot be written in Prisma 8 PSL.`,
     `\`name:\` makes the PSL source derive the name from the prefix and that hash, and \`map:\` writes an exact name with no prefix, so neither reads back as this ${kind}.`,
     KEEP_SOURCE,
-    { namespaceId: entry.namespaceId, table: entry.tableName, name, prefix },
+    { namespaceId: entry.namespaceId, table: entry.sourceName, name, prefix },
   );
 }
 
@@ -571,10 +575,10 @@ export function refuseUnderivedChecks(
     const check = checks.get(name);
     if (check?.prefix === expected.prefix && check.expression === expected.expression) continue;
     throw unsupported(
-      `table "${entry.namespaceId}"."${entry.tableName}" ${check === undefined ? 'lacks' : 'changes'} the check "${name}" the PSL source derives, so it cannot be written in Prisma 8 PSL.`,
+      `table "${entry.namespaceId}"."${entry.sourceName}" ${check === undefined ? 'lacks' : 'changes'} the check "${name}" the PSL source derives, so it cannot be written in Prisma 8 PSL.`,
       'The PSL source derives, on a managed table, a membership check for each column typed by an enum and for a discriminator column, an element-not-null check for each list column whose elements are not nullable, a value object check for each column that holds a value object, and a check for each column that variants sharing the table store a required field in.',
       KEEP_SOURCE,
-      { namespaceId: entry.namespaceId, table: entry.tableName, name },
+      { namespaceId: entry.namespaceId, table: entry.sourceName, name },
     );
   }
 }
@@ -584,10 +588,10 @@ export function refuseUnderivedChecks(
  * and requires a `type`.
  */
 export function refuseUnwritableIndexOptions(entry: ModelWithTable, index: Index): void {
-  const meta = { namespaceId: entry.namespaceId, table: entry.tableName, index: index.name };
+  const meta = { namespaceId: entry.namespaceId, table: entry.sourceName, index: index.name };
   if (index.options !== undefined && index.type === undefined) {
     throw unsupported(
-      `index "${index.name}" on "${entry.namespaceId}"."${entry.tableName}" has options but no type, which cannot be written in Prisma 8 PSL.`,
+      `index "${index.name}" on "${entry.namespaceId}"."${entry.sourceName}" has options but no type, which cannot be written in Prisma 8 PSL.`,
       'The PSL source reads `options:` on an index only together with `type:`.',
       'Give the index a type, or keep authoring this contract in its current source.',
       meta,
@@ -597,7 +601,7 @@ export function refuseUnwritableIndexOptions(entry: ModelWithTable, index: Index
     refuseUnwritableName('index option', key);
     if (typeof value === 'string') continue;
     throw unsupported(
-      `index "${index.name}" on "${entry.namespaceId}"."${entry.tableName}" has option "${key}" whose value is not a string, which cannot be written in Prisma 8 PSL.`,
+      `index "${index.name}" on "${entry.namespaceId}"."${entry.sourceName}" has option "${key}" whose value is not a string, which cannot be written in Prisma 8 PSL.`,
       'The PSL `options:` argument takes string values only, and reads every value back as a string.',
       'Write the option value as a string, or keep authoring this contract in its current source.',
       { ...meta, key },
@@ -650,7 +654,7 @@ export function refuseSqlTextThatDoesNotReadBack(
 export function refuseToOneRelationWithoutForeignKey(modelName: string, fieldName: string): never {
   throw unsupported(
     `relation "${modelName}.${fieldName}" has no foreign key in storage, which Prisma 8 PSL cannot express.`,
-    'A to-one relation is authored as `@relation(fields:…, references:…)`, which always lowers to a foreign key.',
+    'A to-one relation is authored as `@relation(fields:…, references:…)`, which between two tables always lowers to a foreign key.',
     'Declare a foreign key for the relation, or keep authoring this contract in its current source.',
     { model: modelName, field: fieldName },
   );
@@ -683,10 +687,10 @@ export function refuseUntravelledForeignKeys(
       continue;
     }
     throw unsupported(
-      `table "${entry.namespaceId}"."${entry.tableName}" has a foreign key on (${fk.source.columns.join(', ')}) that no relation of model "${entry.name}" travels, which cannot be written in Prisma 8 PSL.`,
+      `table "${entry.namespaceId}"."${entry.sourceName}" has a foreign key on (${fk.source.columns.join(', ')}) that no relation of model "${entry.name}" travels, which cannot be written in Prisma 8 PSL.`,
       'The PSL source derives every foreign key from a `@relation` field; a foreign key without one has no PSL form.',
       'Declare a relation over the foreign key, or keep authoring this contract in its current source.',
-      { namespaceId: entry.namespaceId, table: entry.tableName, columns: fk.source.columns },
+      { namespaceId: entry.namespaceId, table: entry.sourceName, columns: fk.source.columns },
     );
   }
 }
@@ -714,6 +718,22 @@ export function refuseManyToManyWithoutJunctionRelation(
     `many-to-many relation "${modelName}.${fieldName}" goes through a table whose model has no relation back to "${modelName}", so it cannot be written in Prisma 8 PSL.`,
     'PSL writes a many-to-many list field through the relations of the junction model, one to each side.',
     'Declare a model for the junction table with a relation to each side, or keep authoring this contract in its current source.',
+    { model: modelName, field: fieldName },
+  );
+}
+
+/** A many-to-many relation that joins other columns, or the same in another order, than the PSL source reads from the relations of its junction. */
+export function refuseManyToManyJoinedDifferently(input: {
+  readonly modelName: string;
+  readonly fieldName: string;
+  readonly junctionModel: string;
+  readonly targetModel: string;
+}): never {
+  const { modelName, fieldName, junctionModel, targetModel } = input;
+  throw unsupported(
+    `many-to-many relation "${modelName}.${fieldName}" does not join the fields that the relations of its junction model "${junctionModel}" name, so it cannot be written in Prisma 8 PSL.`,
+    `The PSL source reads what a many-to-many list field joins from the relations of the junction model: the one to "${modelName}", and the one to "${targetModel}", which references the primary key of a table, or the columns of a view in the order it names them.`,
+    `Give "${junctionModel}" a relation to each side over the same fields, in the same order, or keep authoring this contract in its current source.`,
     { model: modelName, field: fieldName },
   );
 }
@@ -824,7 +844,7 @@ export function refuseExtensionControl(namespaceId: string, extension: PostgresE
  */
 export function refuseUnwrittenNamespaces(input: {
   readonly contract: Contract<SqlStorage>;
-  readonly models: readonly ModelWithTable[];
+  readonly models: readonly IndexedModel[];
   readonly writtenStorageNamespaces: ReadonlySet<string>;
 }): void {
   const { contract } = input;
@@ -894,32 +914,32 @@ export function refuseContractMeta(contract: Contract<SqlStorage>): void {
 
 /**
  * Refuses roots that differ from the ones the PSL source derives: one per model that is not a
- * variant, keyed by its table name, or by `<namespace>.<table>` when two such models share a table
+ * variant, keyed by its table or view name, or by `<namespace>.<name>` when two such models share that
  * name.
  */
 export function refuseUnderivedRoots(
   contract: Contract<SqlStorage>,
-  models: readonly ModelWithTable[],
-  variants: ReadonlyMap<ModelWithTable, VariantInfo | undefined>,
+  models: readonly IndexedModel[],
+  variants: ReadonlyMap<IndexedModel, VariantInfo | undefined>,
 ): void {
   const tableEntries = models.filter((entry) => variants.get(entry)?.singleTable !== true);
-  const tableNameCounts = new Map<string, number>();
+  const sourceNameCounts = new Map<string, number>();
   for (const entry of tableEntries) {
-    tableNameCounts.set(entry.tableName, (tableNameCounts.get(entry.tableName) ?? 0) + 1);
+    sourceNameCounts.set(entry.sourceName, (sourceNameCounts.get(entry.sourceName) ?? 0) + 1);
   }
-  const derived = new Map<string, ModelWithTable>();
+  const derived = new Map<string, IndexedModel>();
   for (const entry of tableEntries) {
     if (variants.get(entry) !== undefined) continue;
     const key =
-      (tableNameCounts.get(entry.tableName) ?? 0) > 1
-        ? `${entry.namespaceId}.${entry.tableName}`
-        : entry.tableName;
+      (sourceNameCounts.get(entry.sourceName) ?? 0) > 1
+        ? `${entry.namespaceId}.${entry.sourceName}`
+        : entry.sourceName;
     derived.set(key, entry);
   }
   const refuse = (root: string) =>
     unsupported(
       `root "${root}" is not a root the PSL source derives, so the contract's roots cannot be written in Prisma 8 PSL.`,
-      'The PSL source derives one root per model that is not a variant, keyed by its table name.',
+      'The PSL source derives one root per model that is not a variant, keyed by the name of its table or view.',
       KEEP_SOURCE,
       { root },
     );
@@ -1045,10 +1065,10 @@ function refuseNameThePslSourceLoses(kind: string, name: string): void {
 }
 
 /**
- * Refuses a table or column named `__proto__`, which the printer would write inside `@@map` or
+ * Refuses a table, view or column named `__proto__`, which the printer would write inside `@@map` or
  * `@map` and the PSL source loses when it reads it.
  */
-export function refuseUnwritableMappedName(kind: 'table' | 'column', name: string): void {
+export function refuseUnwritableMappedName(kind: 'table' | 'view' | 'column', name: string): void {
   refuseNameThePslSourceLoses(kind, name);
 }
 
@@ -1070,6 +1090,7 @@ export function refuseUnwritableName(kind: string, name: string): void {
 /** The storage entry kinds the printer writes; any other kind is refused, whichever component defines it. */
 const PRINTED_ENTRY_KINDS: ReadonlySet<string> = new Set([
   'table',
+  'view',
   'valueSet',
   'valueObject',
   'native_enum',
@@ -1089,7 +1110,7 @@ export function refuseUnprintedEntryKinds(
     if (names.length === 0) continue;
     throw unsupported(
       `namespace "${namespaceId}" declares ${names.length} "${kind}" ${names.length === 1 ? 'entity' : 'entities'} (${names.join(', ')}), which the Postgres printer cannot write.`,
-      'The printer writes tables, value sets, value objects, native enums, row-level security settings, policies, roles and extensions, and no other entity kind.',
+      'The printer writes tables, views, value sets, value objects, native enums, row-level security settings, policies, roles and extensions, and no other entity kind.',
       KEEP_SOURCE,
       { namespaceId, kind, names },
     );

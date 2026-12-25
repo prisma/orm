@@ -14,12 +14,15 @@ import { ifDefined } from '@internal/utils/defined';
 import { buildAttribute, namedArg, SYNTHETIC_SPAN } from '../psl-build/psl-literals';
 import {
   crossReferenceCoordinate,
+  type IndexedModel,
+  isStoredInTable,
   type ModelWithTable,
   modelCoordinate,
   type VariantInfo,
 } from './contract-model-index';
 import {
   refuseBackRelationWithoutOwningRelation,
+  refuseManyToManyJoinedDifferently,
   refuseManyToManyWithoutJunctionRelation,
   refuseRelationToOtherContractSpace,
   refuseRelationWithoutJoin,
@@ -38,7 +41,7 @@ const PSL_REFERENTIAL_ACTIONS: Readonly<Record<ReferentialAction, string>> = {
 
 /** One relation of one model, resolved against the models it connects. */
 export interface ModelRelation {
-  readonly owner: ModelWithTable;
+  readonly owner: IndexedModel;
   readonly fieldName: string;
   readonly relation: ContractReferenceRelation;
   readonly targetCoordinate: string;
@@ -48,7 +51,7 @@ function isReferenceRelation(relation: ContractRelation): relation is ContractRe
   return 'on' in relation && relation.on !== undefined;
 }
 
-export function collectRelations(models: readonly ModelWithTable[]): readonly ModelRelation[] {
+export function collectRelations(models: readonly IndexedModel[]): readonly ModelRelation[] {
   const entries: ModelRelation[] = [];
   for (const owner of models) {
     for (const [fieldName, relation] of Object.entries(owner.model.relations)) {
@@ -78,7 +81,7 @@ export function relationName(entry: ModelRelation): string {
   return `${entry.owner.name}_${entry.fieldName}`;
 }
 
-function columnsIn(model: ModelWithTable, fieldNames: readonly string[]): readonly string[] {
+function columnsIn(model: IndexedModel, fieldNames: readonly string[]): readonly string[] {
   return fieldNames.map((fieldName) => model.storage.fields[fieldName]?.column ?? fieldName);
 }
 
@@ -91,16 +94,14 @@ function sameColumns(a: readonly string[], b: readonly string[]): boolean {
 }
 
 /** The foreign key that backs an owning relation. */
-export function foreignKeyFor(
-  entry: ModelRelation,
-  target: ModelWithTable,
-): ForeignKey | undefined {
+export function foreignKeyFor(entry: ModelRelation, target: IndexedModel): ForeignKey | undefined {
+  if (!isStoredInTable(entry.owner)) return undefined;
   const localColumns = columnsOf(entry, entry.relation.on.localFields);
   const targetColumns = columnsIn(target, entry.relation.on.targetFields);
   return entry.owner.table.foreignKeys.find(
     (fk) =>
       fk.target.spaceId === undefined &&
-      fk.target.tableName === target.tableName &&
+      fk.target.tableName === target.sourceName &&
       fk.target.namespaceId === target.namespaceId &&
       sameColumns(fk.source.columns, localColumns) &&
       sameColumns(fk.target.columns, targetColumns),
@@ -109,7 +110,7 @@ export function foreignKeyFor(
 
 /**
  * The owning relation on `target` that pairs with a back-relation `entry`: the
- * one pointing back at `entry`'s model over the same columns. The
+ * one pointing back at `entry`'s model over the same columns of both. The
  * back-relation's target fields name fields of the target model, so they are
  * resolved to columns through the candidate's own model, not through the
  * back-relation's.
@@ -128,6 +129,10 @@ export function owningPartner(
         sameColumns(
           columnsOf(candidate, candidate.relation.on.localFields),
           columnsIn(candidate.owner, entry.relation.on.targetFields),
+        ) &&
+        sameColumns(
+          columnsIn(entry.owner, candidate.relation.on.targetFields),
+          columnsOf(entry, entry.relation.on.localFields),
         ),
     );
 }
@@ -146,7 +151,8 @@ export function junctionParentRelation(
   for (const [, relations] of relationsByModel) {
     for (const candidate of relations) {
       if (
-        candidate.owner.tableName !== through.table ||
+        !isStoredInTable(candidate.owner) ||
+        candidate.owner.sourceName !== through.table ||
         candidate.owner.namespaceId !== through.namespaceId ||
         candidate.targetCoordinate !== ownerCoordinate ||
         !isOwningRelation(candidate)
@@ -164,15 +170,60 @@ export function junctionParentRelation(
 }
 
 /**
+ * Whether the PSL source, reading a many-to-many list field through the relations of its junction, gives it the join it has: `parent` leads to the field's own model, and another relation of the junction to its target. A table's columns are read in the order of its primary key, which the junction has to reference in full. A view has none, so its columns are read as the junction's relation names them.
+ */
+export function junctionReadsBack(
+  entry: ModelRelation,
+  parent: ModelRelation,
+  target: IndexedModel,
+  relationsByModel: ReadonlyMap<string, readonly ModelRelation[]>,
+): boolean {
+  const { through, on } = entry.relation;
+  if (
+    through === undefined ||
+    !sameColumns(
+      columnsIn(entry.owner, parent.relation.on.targetFields),
+      columnsOf(entry, on.localFields),
+    )
+  ) {
+    return false;
+  }
+  const junction = modelCoordinate(parent.owner.namespaceId, parent.owner.name);
+  return (relationsByModel.get(junction) ?? []).some((child) => {
+    if (
+      child === parent ||
+      !isOwningRelation(child) ||
+      child.targetCoordinate !== entry.targetCoordinate
+    ) {
+      return false;
+    }
+    const local = columnsOf(child, child.relation.on.localFields);
+    const referenced = columnsIn(target, child.relation.on.targetFields);
+    const read = isStoredInTable(target) ? (target.table.primaryKey?.columns ?? []) : referenced;
+    return (
+      read.length === referenced.length &&
+      sameColumns(read, through.targetColumns) &&
+      sameColumns(
+        read.flatMap((column) => local[referenced.indexOf(column)] ?? []),
+        through.childColumns,
+      )
+    );
+  });
+}
+
+/**
  * The `index` argument of an owning relation. Every index the contract carries is written as its own `@@index`, and `contract emit` derives a backing index for a relation and drops it again beside an identical index or a key on its columns. So the argument is `false` for a foreign key nothing backs, the written name of an index the derived one would not match, and absent otherwise.
  */
-function relationIndexArgument(entry: ModelRelation, foreignKey: ForeignKey): string | undefined {
-  const { owner } = entry;
+function relationIndexArgument(
+  entry: ModelRelation,
+  owner: ModelWithTable,
+  foreignKey: ForeignKey,
+): string | undefined {
   const backing = foreignKey.index;
   if (backing === undefined) return 'false';
   const { table } = owner;
   const columns = foreignKey.source.columns;
-  const derived = defaultForeignKeyIndex(owner.tableName, columns, {
+  const derived = defaultForeignKeyIndex(owner.sourceName, columns, {
     indexes: table.indexes.map(indexInputOf),
     uniques: table.uniques,
     primaryKey: table.primaryKey,
@@ -219,7 +270,7 @@ function backingObjectName(
 /** The PSL field one relation is written as. */
 function buildRelationField(input: {
   readonly entry: ModelRelation;
-  readonly target: ModelWithTable;
+  readonly target: IndexedModel;
   readonly name: string | undefined;
   /** The owner shares its base's table, so the PSL source lowers no foreign key for it. */
   readonly ownerIsSingleTableVariant: boolean;
@@ -234,16 +285,20 @@ function buildRelationField(input: {
     args.push(namedArg('name', `"${escapePslString(name)}"`));
   }
 
-  if (relation.cardinality === 'N:1' && input.ownerIsSingleTableVariant) {
-    args.push(namedArg('fields', `[${relation.on.localFields.join(', ')}]`));
-    args.push(namedArg('references', `[${relation.on.targetFields.join(', ')}]`));
-  } else if (relation.cardinality === 'N:1') {
+  const joinArguments = [
+    namedArg('fields', `[${relation.on.localFields.join(', ')}]`),
+    namedArg('references', `[${relation.on.targetFields.join(', ')}]`),
+  ];
+  const { owner } = entry;
+  const canHaveForeignKey = isStoredInTable(owner) && isStoredInTable(target);
+  if (relation.cardinality === 'N:1' && (input.ownerIsSingleTableVariant || !canHaveForeignKey)) {
+    args.push(...joinArguments);
+  } else if (relation.cardinality === 'N:1' && canHaveForeignKey) {
     const foreignKey = foreignKeyFor(entry, target);
     if (foreignKey === undefined) {
       refuseToOneRelationWithoutForeignKey(entry.owner.name, entry.fieldName);
     }
-    args.push(namedArg('fields', `[${relation.on.localFields.join(', ')}]`));
-    args.push(namedArg('references', `[${relation.on.targetFields.join(', ')}]`));
+    args.push(...joinArguments);
     if (foreignKey.onDelete !== undefined) {
       args.push(namedArg('onDelete', PSL_REFERENTIAL_ACTIONS[foreignKey.onDelete]));
     }
@@ -253,7 +308,7 @@ function buildRelationField(input: {
     if (foreignKey.name !== undefined) {
       args.push(namedArg('map', `"${escapePslString(foreignKey.name)}"`));
     }
-    const indexArgument = relationIndexArgument(entry, foreignKey);
+    const indexArgument = relationIndexArgument(entry, owner, foreignKey);
     if (indexArgument !== undefined) {
       args.push(namedArg('index', indexArgument));
     }
@@ -335,9 +390,10 @@ export function resolvePinnedRelations(
  * Relation fields in the order their foreign keys appear in storage, which a written contract holds by name and then by content. A relation that owns no foreign key keeps its place at the end. The order of the printed fields does not reach a hash: the family orders the `foreignKeys` the PSL source derives by name, whatever order they are derived in.
  */
 function orderedByForeignKey(
-  entry: ModelWithTable,
+  entry: IndexedModel,
   relations: readonly ModelRelation[],
 ): readonly ModelRelation[] {
+  if (!isStoredInTable(entry)) return relations;
   const positions = new Map<ModelRelation, number>();
   for (const relation of relations) {
     const target = relation.relation.on.localFields.map(
@@ -361,11 +417,11 @@ function orderedByForeignKey(
  * relation travels is added to `travelledForeignKeys`.
  */
 export function buildRelationFields(input: {
-  readonly entry: ModelWithTable;
+  readonly entry: IndexedModel;
   readonly variant: VariantInfo | undefined;
   readonly relations: readonly ModelRelation[];
   readonly relationsByModel: ReadonlyMap<string, readonly ModelRelation[]>;
-  readonly modelsByCoordinate: ReadonlyMap<string, ModelWithTable>;
+  readonly modelsByCoordinate: ReadonlyMap<string, IndexedModel>;
   readonly pinned: ReadonlySet<string>;
   readonly travelledForeignKeys: Set<ForeignKey>;
 }): readonly PslField[] {
@@ -379,6 +435,17 @@ export function buildRelationFields(input: {
         : undefined;
     if (modelRelation.relation.cardinality === 'N:M' && junctionRelation === undefined) {
       refuseManyToManyWithoutJunctionRelation(modelRelation.owner.name, modelRelation.fieldName);
+    }
+    if (
+      junctionRelation !== undefined &&
+      !junctionReadsBack(modelRelation, junctionRelation, target, input.relationsByModel)
+    ) {
+      refuseManyToManyJoinedDifferently({
+        modelName: modelRelation.owner.name,
+        fieldName: modelRelation.fieldName,
+        junctionModel: junctionRelation.owner.name,
+        targetModel: target.name,
+      });
     }
     const owning = isOwningRelation(modelRelation)
       ? modelRelation
@@ -415,8 +482,8 @@ export function buildRelationFields(input: {
  */
 function relationTarget(
   entry: ModelRelation,
-  modelsByCoordinate: ReadonlyMap<string, ModelWithTable>,
-): ModelWithTable {
+  modelsByCoordinate: ReadonlyMap<string, IndexedModel>,
+): IndexedModel {
   const { to } = entry.relation;
   refuseRelationToOtherContractSpace({
     modelName: entry.owner.name,

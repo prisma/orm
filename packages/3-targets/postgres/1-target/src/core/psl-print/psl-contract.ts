@@ -10,6 +10,7 @@ import { inferredTypeConstructors } from '@internal/family-sql/psl-build';
 import type {
   PslDocumentAst,
   PslExtensionBlock,
+  PslField,
   PslModel,
   PslNamespace,
 } from '@internal/framework-components/psl-ast';
@@ -23,18 +24,22 @@ import {
   requiredInVariantsByColumn,
   resolveColumnValueObject,
 } from '@internal/sql-contract/check-expressions';
-import type { ForeignKey, SqlModelStorage, SqlStorage } from '@internal/sql-contract/types';
+import type { ForeignKey, SqlStorage } from '@internal/sql-contract/types';
 import { invariant } from '@internal/utils/assertions';
-import { blindCast } from '@internal/utils/casts';
 import { DEFAULT_NAMESPACE_ID } from '../namespace-ids';
 import { PostgresNativeEnum } from '../postgres-native-enum';
 import { SYNTHETIC_SPAN } from '../psl-build/psl-literals';
 import {
   discriminatorValueSetOf,
+  type IndexedModel,
   indexContractModels,
+  isStoredInTable,
   type ModelWithTable,
+  type ModelWithView,
   modelCoordinate,
+  modelStorageOf,
   modelsByCoordinate,
+  sourceOf,
   type VariantInfo,
   variantInfo,
 } from './contract-model-index';
@@ -45,7 +50,7 @@ import {
   type NativeEnumEmission,
 } from './enum-blocks';
 import { buildExtensionBlocks } from './extension-blocks';
-import { buildModelAttributes, derivedChecks } from './model-attributes';
+import { buildModelAttributes, buildViewModelAttributes, derivedChecks } from './model-attributes';
 import {
   refuseContractMeta,
   refuseDuplicateModelNames,
@@ -81,9 +86,10 @@ interface ContractModels {
   readonly contract: Contract<SqlStorage>;
   readonly context: SqlPslBuildContext;
   readonly inferredConstructors: InferredTypeConstructors;
-  readonly models: readonly ModelWithTable[];
-  readonly byCoordinate: ReadonlyMap<string, ModelWithTable>;
-  readonly variants: ReadonlyMap<ModelWithTable, VariantInfo | undefined>;
+  readonly models: readonly IndexedModel[];
+  readonly byCoordinate: ReadonlyMap<string, IndexedModel>;
+  /** How each model stored in a table relates to a base; a model read from a view has none. */
+  readonly variants: ReadonlyMap<IndexedModel, VariantInfo | undefined>;
   readonly relationsByModel: ReadonlyMap<string, readonly ModelRelation[]>;
   readonly pinned: ReadonlySet<string>;
   readonly executionDefaults: ReadonlyMap<string, ExecutionMutationDefault>;
@@ -143,7 +149,7 @@ function derivedValueSetsOf(
   namespaceId: string,
   enums: NativeEnumEmission,
   defaultDomainEnums: Readonly<Record<string, ContractEnum>>,
-  namespaceModels: readonly ModelWithTable[],
+  namespaceModels: readonly IndexedModel[],
 ): ReadonlyMap<string, readonly unknown[]> {
   const derived = new Map<string, readonly unknown[]>(enums.derivedValueSets);
   for (const entry of namespaceModels) {
@@ -169,26 +175,15 @@ function requiredColumnsOf(entry: ModelWithTable): readonly string[] {
   });
 }
 
-/** One model of a namespace, with its fields and attributes. */
-function buildModel(
+/** The fields of one model: its scalar and value object fields, then its relations. */
+function buildFields(
   all: ContractModels,
-  entry: ModelWithTable,
+  entry: IndexedModel,
+  variant: VariantInfo | undefined,
   enums: NativeEnumEmission,
-  rlsTables: ReadonlySet<string>,
-): PslModel {
-  const { models, variants, relationsByModel, byCoordinate } = all;
-  refuseUnwritableName('model', entry.name);
-  refuseModelOwner(entry);
-  const variant = variants.get(entry);
-  if (variant !== undefined && !variant.singleTable) refuseUnderivedVariantLink(entry, variant);
-  const singleTableVariants = models.filter(
-    (other) =>
-      other !== entry &&
-      variants.get(other)?.singleTable === true &&
-      variants.get(other)?.base === entry,
-  );
-  const travelledForeignKeys = new Set<ForeignKey>();
-  const fields = [
+  travelledForeignKeys: Set<ForeignKey>,
+): readonly PslField[] {
+  return [
     ...buildScalarFields({
       entry,
       variant,
@@ -202,13 +197,53 @@ function buildModel(
     ...buildRelationFields({
       entry,
       variant,
-      relations: relationsByModel.get(modelCoordinate(entry.namespaceId, entry.name)) ?? [],
-      relationsByModel,
-      modelsByCoordinate: byCoordinate,
+      relations: all.relationsByModel.get(modelCoordinate(entry.namespaceId, entry.name)) ?? [],
+      relationsByModel: all.relationsByModel,
+      modelsByCoordinate: all.byCoordinate,
       pinned: all.pinned,
       travelledForeignKeys,
     }),
   ];
+}
+
+function buildViewModel(
+  all: ContractModels,
+  entry: ModelWithView,
+  enums: NativeEnumEmission,
+): PslModel {
+  refuseUnwritableName('model', entry.name);
+  refuseModelOwner(entry);
+  return {
+    kind: 'model',
+    name: entry.name,
+    fields: buildFields(all, entry, undefined, enums, new Set()),
+    attributes: buildViewModelAttributes(entry),
+    span: SYNTHETIC_SPAN,
+  };
+}
+
+/** One model of a namespace that is stored in a table, with its fields and attributes. */
+function buildTableModel(
+  all: ContractModels,
+  entry: ModelWithTable,
+  enums: NativeEnumEmission,
+  rlsTables: ReadonlySet<string>,
+): PslModel {
+  const { models, variants, relationsByModel, byCoordinate } = all;
+  refuseUnwritableName('model', entry.name);
+  refuseModelOwner(entry);
+  const variant = variants.get(entry);
+  if (variant !== undefined && !variant.singleTable) refuseUnderivedVariantLink(entry, variant);
+  const singleTableVariants = models
+    .filter(isStoredInTable)
+    .filter(
+      (other) =>
+        other !== entry &&
+        variants.get(other)?.singleTable === true &&
+        variants.get(other)?.base === entry,
+    );
+  const travelledForeignKeys = new Set<ForeignKey>();
+  const fields = buildFields(all, entry, variant, enums, travelledForeignKeys);
   if (variant?.singleTable !== true) {
     for (const other of singleTableVariants) {
       for (const relation of relationsByModel.get(modelCoordinate(entry.namespaceId, other.name)) ??
@@ -227,7 +262,7 @@ function buildModel(
       : entry.storage.fields[entry.model.discriminator.field]?.column;
   const checks = derivedChecks({
     table: entry.table,
-    tableName: entry.tableName,
+    tableName: entry.sourceName,
     managed:
       effectiveControlPolicy(entry.table.control, all.contract.defaultControlPolicy) === 'managed',
     memberValueSets:
@@ -265,7 +300,7 @@ function buildModel(
       variant,
       singleTableVariants,
       derivedChecksByName: checks,
-      rlsEnabled: rlsTables.has(entry.tableName),
+      rlsEnabled: rlsTables.has(entry.sourceName),
     }),
     span: SYNTHETIC_SPAN,
   };
@@ -293,7 +328,7 @@ function buildNamespace(
     valueSets,
     columns: models
       .filter((entry) => entry.namespaceId === namespaceId)
-      .flatMap((entry) => Object.values(entry.table.columns)),
+      .flatMap((entry) => Object.values(entry.columns)),
   });
   refuseUnderivedValueSets({
     namespaceId,
@@ -317,12 +352,17 @@ function buildNamespace(
   const rlsTables = rlsEnabledTables(namespaceId, namespace.entries['rls']);
   const namespaceModels = models
     .filter((entry) => entry.namespaceId === namespaceId)
-    .map((entry) => buildModel(all, entry, enums, rlsTables));
+    .map((entry) =>
+      isStoredInTable(entry)
+        ? buildTableModel(all, entry, enums, rlsTables)
+        : buildViewModel(all, entry, enums),
+    );
   const modelNameForTable = (tableName: string): string | undefined =>
     models.find(
       (entry) =>
         entry.namespaceId === namespaceId &&
-        entry.tableName === tableName &&
+        isStoredInTable(entry) &&
+        entry.sourceName === tableName &&
         variants.get(entry)?.singleTable !== true,
     )?.name;
   for (const tableName of rlsTables) {
@@ -351,11 +391,11 @@ function buildNamespace(
   });
 }
 
-function refuseUnwritableTableNames(contract: Contract<SqlStorage>): void {
+function refuseUnwritableSourceNames(contract: Contract<SqlStorage>): void {
   for (const domainNamespace of Object.values(contract.domain.namespaces)) {
     for (const model of Object.values(domainNamespace.models)) {
-      const storage = blindCast<SqlModelStorage, 'SQL contract model storage'>(model.storage);
-      refuseUnwritableMappedName('table', storage.table);
+      const { kind, name } = sourceOf(modelStorageOf(model));
+      refuseUnwritableMappedName(kind, name);
     }
   }
 }
@@ -375,10 +415,11 @@ export function buildPostgresPslContract(
   for (const [namespaceId, { entries }] of Object.entries(contract.storage.namespaces)) {
     refuseUnprintedEntryKinds(namespaceId, entries);
   }
-  refuseUnwritableTableNames(contract);
+  refuseUnwritableSourceNames(contract);
   const models = indexContractModels(contract);
   refuseDuplicateModelNames(models);
   const byCoordinate = modelsByCoordinate(models);
+  const storedInTables = models.filter(isStoredInTable);
   const relations = collectRelations(models);
   const byModel = relationsByModel(relations);
   const defaultDomainEnums = contract.domain.namespaces[DEFAULT_NAMESPACE_ID]?.enum ?? {};
@@ -392,7 +433,12 @@ export function buildPostgresPslContract(
     }),
     models,
     byCoordinate,
-    variants: new Map(models.map((entry) => [entry, variantInfo(entry, byCoordinate)])),
+    variants: new Map(
+      storedInTables.map((entry) => [
+        entry,
+        variantInfo(entry, modelsByCoordinate(storedInTables)),
+      ]),
+    ),
     relationsByModel: byModel,
     pinned: resolvePinnedRelations(relations, byModel),
     executionDefaults: executionDefaultsByColumn(contract),
