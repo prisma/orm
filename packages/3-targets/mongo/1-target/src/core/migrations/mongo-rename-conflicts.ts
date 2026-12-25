@@ -15,6 +15,7 @@ import {
   selectedVariantOf,
 } from '@internal/mongo-contract';
 import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
+import { SWAP_COLLECTION_PREFIX } from '../prisma-collections';
 import { modelCoordinates, rootModelOf, sameModel } from './mongo-model-coordinates';
 import {
   capitalized,
@@ -90,7 +91,7 @@ export function fieldChangeText(change: FieldChange): string {
 
 /** A name for `name` to move through that is not in `used`. */
 function unused(used: readonly string[], name: string): string {
-  let candidate = `prisma_swap_${name}`;
+  let candidate = `${SWAP_COLLECTION_PREFIX}${name}`;
   while (used.includes(candidate)) candidate = `${candidate}_`;
   return candidate;
 }

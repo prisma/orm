@@ -76,6 +76,8 @@ import type { OpFactoryCall } from './op-factory-call';
 import { DropCollectionCall, ReplaceStoredValueCall } from './op-factory-call';
 import { PlannerProducedMongoMigration } from './planner-produced-migration';
 import {
+  collectionsLeftBehind,
+  leftBehindWhy,
   reservedCollectionMappedBy,
   reservedCollectionSummary,
   reservedCollectionUses,
@@ -299,7 +301,25 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
           why: reservedCollectionWhy(
             collection,
             reservedCollectionMappedBy(spaceId, collection, options.fromContract),
+            spaceId,
           ),
+        })),
+      };
+    }
+    const leftBehind = collectionsLeftBehind({
+      spaceId,
+      from: options.fromContract,
+      to: mongoContractOf(options.contract),
+      schema: mongoSchemaOf(options.schema),
+      statements: options.statements,
+    });
+    if (leftBehind.length > 0) {
+      return {
+        kind: 'failure',
+        conflicts: leftBehind.map((collection) => ({
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+          summary: `Cannot rename collection "${collection.from}" to "${collection.to}": the old name is reserved for Prisma's own collections`,
+          why: leftBehindWhy(collection),
         })),
       };
     }

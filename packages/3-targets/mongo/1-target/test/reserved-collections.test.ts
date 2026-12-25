@@ -17,6 +17,7 @@ import { mongoTargetDescriptor } from '../src/core/migrations/control-target';
 import { createCollection } from '../src/core/migrations/migration-factories';
 import { serializeMongoOps } from '../src/core/migrations/mongo-ops-serializer';
 import { MongoMigrationPlanner } from '../src/core/migrations/mongo-planner';
+import { contract, renameModel, schemaCollection } from './mongo-statement-fixtures';
 
 function contractWith(collection: string): MongoContract {
   return {
@@ -93,6 +94,29 @@ describe("collections of Prisma's names in a contract", () => {
     expect(why).not.toContain('Prisma release the project used before');
   });
 
+  describe('a name that begins with prisma_ and holds no records yet', () => {
+    const whyOf = (result: ReturnType<typeof plan>) =>
+      result.kind === 'failure' ? result.conflicts.map(({ why }) => why) : undefined;
+    const reserved =
+      'Collection names that begin with "prisma_" are Prisma\'s, so that a later release can add a collection of its own without meeting one of a project. This command has changed none of the project\'s collections.';
+
+    it('is refused in the application, with how its documents move', () => {
+      expect(whyOf(plan('prisma_locks', 'app', contractWith('prisma_locks')))).toEqual([
+        `${reserved} So map the model to another collection name in the contract source, run \`prisma contract emit\`, and run the command again. If a database already holds documents in "prisma_locks", \`prisma migration plan\` and \`prisma db migrate\` rename the collection with them, and \`prisma db update\` says how to rename it by hand first.`,
+      ]);
+    });
+
+    it('is refused in an extension, whose author has to change it', () => {
+      expect(whyOf(plan('prisma_locks', 'audit'))).toEqual([
+        `${reserved} The contract is that of extension "audit": ask its author for a version that stores its documents in a collection of another name.`,
+      ]);
+    });
+
+    it.each(['prisma_swap_users', 'prismatic', 'Prisma_locks'])('%s is a project name', (name) => {
+      expect(plan(name, 'app').kind).toBe('success');
+    });
+  });
+
   it("the planner plans prisma_config in the Prisma contract space, whose contract declares Prisma's collections", () => {
     expect(plan('prisma_config', PRISMA_CONTRACT_SPACE_ID).kind).toBe('success');
   });
@@ -131,5 +155,70 @@ describe("collections of Prisma's names in a contract", () => {
       meta: { spaceId: 'audit', collection: 'prisma_config' },
     });
     expect(commands).toEqual([]);
+  });
+});
+
+describe('a project whose documents are in a collection whose name is now reserved', () => {
+  const FIELDS = ['_id', 'name'];
+  const lockIn = (collection: string, model = 'Lock') =>
+    contract(collection, { [model]: { collection, fields: FIELDS } }, { [collection]: {} });
+  const planMove = (options: {
+    readonly to?: MongoContract;
+    readonly live?: readonly string[];
+    readonly fromDatabase?: boolean;
+    readonly statements?: Parameters<MongoMigrationPlanner['plan']>[0]['statements'];
+  }) =>
+    new MongoMigrationPlanner().plan({
+      spaceId: 'app',
+      contract: options.to ?? lockIn('app_locks'),
+      schema: new MongoSchemaIR(
+        (options.live ?? []).map((name) => schemaCollection(name)),
+        { fromDatabase: options.fromDatabase ?? true },
+      ),
+      policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
+      fromContract: lockIn('prisma_locks'),
+      origin: null,
+      statements: options.statements ?? [],
+      frameworkComponents: [mongoTargetDescriptor],
+      snapshotsImportPath: '../../snapshots',
+    });
+  const refused = {
+    kind: 'failure',
+    conflicts: [
+      {
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+        summary:
+          'Cannot rename collection "prisma_locks" to "app_locks": the old name is reserved for Prisma\'s own collections',
+        why: 'Collection names that begin with "prisma_" are Prisma\'s, so this command does not read collection "prisma_locks" and cannot rename it. It would create "app_locks" empty and leave the documents behind. Stop the application\'s writes to "prisma_locks", rename it yourself with db.getCollection("prisma_locks").renameCollection("app_locks"), and run this command again.',
+      },
+    ],
+  };
+
+  it('a plan from the database refuses to leave the documents behind', () => {
+    expect(planMove({})).toEqual(refused);
+  });
+
+  it('it does so too when the model is renamed with the collection', () => {
+    expect(
+      planMove({
+        to: lockIn('app_locks', 'AppLock'),
+        statements: [renameModel('Lock', 'AppLock')],
+      }),
+    ).toEqual(refused);
+  });
+
+  it('a plan from the database goes on once the collection is renamed by hand', () => {
+    const result = planMove({ live: ['app_locks'] });
+
+    expect(result).toMatchObject({ kind: 'success', plan: { operations: [] } });
+  });
+
+  it('a plan from the contracts renames the collection', () => {
+    const result = planMove({ live: ['prisma_locks'], fromDatabase: false });
+
+    expect(result).toMatchObject({
+      kind: 'success',
+      plan: { operations: [{ label: 'Rename collection prisma_locks to app_locks' }] },
+    });
   });
 });

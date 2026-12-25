@@ -13,14 +13,29 @@ export const RELEASE_CANDIDATE_COLLECTION_NAME = '_prisma_migrations';
 /** The key of the one document of `prisma_config`. */
 export const PRISMA_CONFIG_DOCUMENT_ID = 1;
 
-const RESERVED_COLLECTION_NAMES: ReadonlySet<string> = new Set([
+const RECORD_COLLECTION_NAMES: ReadonlySet<string> = new Set([
   ...Object.values(PRISMA_COLLECTION_NAMES),
   RELEASE_CANDIDATE_COLLECTION_NAME,
 ]);
 
-/** Whether `collection` takes one of the names Prisma keeps, or the release candidates of Prisma 8 kept, its own records in. Introspection leaves such collections out, and a contract space other than `_prisma` may not declare them. */
+/** Whether this release keeps, or the release candidates of Prisma 8 kept, Prisma's own records in `collection`. */
+export function holdsPrismaRecords(collection: string): boolean {
+  return RECORD_COLLECTION_NAMES.has(collection);
+}
+
+/** What the names of Prisma's own collections begin with, those a later release adds included (ADR 338). */
+export const PRISMA_COLLECTION_PREFIX = 'prisma_';
+
+/** What a collection name begins with that the planner gives a project to move two collections through whose names trade places. The project declares it, so it is the project's own. */
+export const SWAP_COLLECTION_PREFIX = 'prisma_swap_';
+
+/** Whether the name of `collection` is Prisma's: one that begins with `prisma_`, or the one the release candidates of Prisma 8 used. Introspection leaves such collections out, so a release leaves alone a collection a later release added, and a contract space other than `_prisma` may not declare them. */
 export function isReservedCollectionName(collection: string): boolean {
-  return RESERVED_COLLECTION_NAMES.has(collection);
+  return (
+    holdsPrismaRecords(collection) ||
+    (collection.startsWith(PRISMA_COLLECTION_PREFIX) &&
+      !collection.startsWith(SWAP_COLLECTION_PREFIX))
+  );
 }
 
 /** Where messages say the MongoDB target keeps Prisma's own collections, and where the release candidates of Prisma 8 kept them. */
