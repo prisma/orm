@@ -79,7 +79,7 @@ function startOrmCall<Result>(
 /** Ends a call whose work failed. The runtime has ended the activity `failed` even when `end` rejects, so the caller gets the error that failed the call; the error from `end`, such as one an `activityEnded` hook threw, becomes its `cause` when it has none. */
 async function endFailed(handle: ActivityHandle<'orm-call'>, failure: unknown): Promise<void> {
   try {
-    await handle.end({ outcome: 'failed' });
+    await handle.end({ outcome: 'failed', error: failure });
   } catch (endError) {
     if (failure instanceof Error && failure.cause === undefined) {
       failure.cause = endError;

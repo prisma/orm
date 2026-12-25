@@ -29,6 +29,8 @@ export interface ClientActivityEnd<K extends ClientActivityKind> {
   readonly outcome: 'succeeded' | 'failed' | 'stopped';
   /** The value the client returns to its caller. When omitted after an interception, the intercepted result. */
   readonly result?: ClientActivityResult<K>;
+  /** The thrown value when `outcome` is `failed`; passed to `activityEnded` results. */
+  readonly error?: unknown;
 }
 
 /** An open client activity. Pass it as the `parent` of every statement, transaction and client activity started beneath it. */
@@ -80,7 +82,7 @@ export async function startClientActivity<
   try {
     await run.start();
   } catch (error) {
-    await run.finish({ outcome: 'failed', source: 'client' });
+    await run.finish({ outcome: 'failed', source: 'client', error });
     throw error;
   }
   for (const mw of options.middleware) {
@@ -90,7 +92,7 @@ export async function startClientActivity<
     try {
       intercepted = await intercept.onActivity(run.activity, run.ctx);
     } catch (error) {
-      await run.finish({ outcome: 'failed', source: 'middleware' });
+      await run.finish({ outcome: 'failed', source: 'middleware', error });
       throw error;
     }
     if (intercepted === undefined) continue;
@@ -193,12 +195,13 @@ class ClientActivityRunImpl<K extends ClientActivityKind, TContext extends Activ
     }
     const openChildren = this.#children.open;
     if (openChildren > 0) {
-      return this.finish({ outcome: 'failed', source: 'client' }).then(() => {
-        throw runtimeError(
-          'RUNTIME.ACTIVITY_CHILDREN_OPEN',
-          `The '${this.activity.kind}' activity ended while ${openChildren} ${openChildren === 1 ? 'activity' : 'activities'} beneath it had not ended`,
-          { kind: this.activity.kind, id: this.activity.id, openChildren },
-        );
+      const error = runtimeError(
+        'RUNTIME.ACTIVITY_CHILDREN_OPEN',
+        `The '${this.activity.kind}' activity ended while ${openChildren} ${openChildren === 1 ? 'activity' : 'activities'} beneath it had not ended`,
+        { kind: this.activity.kind, id: this.activity.id, openChildren },
+      );
+      return this.finish({ outcome: 'failed', source: 'client', error }).then(() => {
+        throw error;
       });
     }
     const intercepted = this.#intercepted;
@@ -207,22 +210,32 @@ class ClientActivityRunImpl<K extends ClientActivityKind, TContext extends Activ
         outcome: end.outcome,
         source: 'middleware',
         result: intercepted.result,
+        error: end.error,
       });
     }
-    return this.finish({ outcome: end.outcome, source: 'client', result: end.result });
+    return this.finish({
+      outcome: end.outcome,
+      source: 'client',
+      result: end.result,
+      error: end.error,
+    });
   }
 
   finish(ended: {
     readonly outcome: ClientActivityEnd<K>['outcome'];
     readonly source: 'client' | 'middleware';
     readonly result?: ClientActivityResult<K> | undefined;
+    readonly error?: unknown;
   }): Promise<void> {
     this.#ended = true;
     const { kind } = this.activity;
-    const result: ClientActivityEnded<K> =
-      ended.result === undefined
-        ? { kind, outcome: ended.outcome, source: ended.source }
-        : { kind, outcome: ended.outcome, source: ended.source, result: ended.result };
+    const result: ClientActivityEnded<K> = {
+      kind,
+      outcome: ended.outcome,
+      source: ended.source,
+      ...(ended.result === undefined ? {} : { result: ended.result }),
+      ...(ended.outcome === 'failed' && ended.error !== undefined ? { error: ended.error } : {}),
+    };
     const own: ActivityFinalizedResult = {
       outcome:
         ended.outcome === 'succeeded' && this.#everythingBeneathCommitted ? 'committed' : 'unknown',

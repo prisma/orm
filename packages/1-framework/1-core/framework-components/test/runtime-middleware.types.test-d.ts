@@ -157,6 +157,7 @@ test('activityEnded narrows its result by kind and by returns', () => {
   const middleware: CrossFamilyMiddleware = {
     name: 'narrowing',
     async activityEnded(activity, result) {
+      expectTypeOf(result.error).toEqualTypeOf<unknown>();
       if (activity.kind === 'statement') {
         expectTypeOf(activity.returns).toEqualTypeOf<'rows' | 'stats' | (string & {})>();
         assertType<PlanMeta>(activity.plan.meta);

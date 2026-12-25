@@ -15,17 +15,30 @@ import type {
   ActivityFinalizedResult,
   ActivityObserver,
   TransactionActivity,
+  TransactionEnded,
 } from './runtime-middleware';
 
 /** How a transaction's `commit()` or `rollback()` settled. */
 export type TransactionSettlement =
-  | { readonly by: 'commit'; readonly outcome: 'succeeded' | 'failed' }
-  | { readonly by: 'release'; readonly outcome: 'succeeded' | 'failed' }
+  | {
+      readonly by: 'commit';
+      readonly outcome: 'succeeded' | 'failed';
+      /** The thrown value when `outcome` is `failed`; passed to `activityEnded` results. */
+      readonly error?: unknown;
+    }
+  | {
+      readonly by: 'release';
+      readonly outcome: 'succeeded' | 'failed';
+      /** The thrown value when `outcome` is `failed`; passed to `activityEnded` results. */
+      readonly error?: unknown;
+    }
   | {
       readonly by: 'rollback';
       readonly outcome: 'succeeded' | 'failed';
       /** Whether `commit()` was called before this rollback. */
       readonly commitAttempted: boolean;
+      /** The thrown value when `outcome` is `failed`; passed to `activityEnded` results. */
+      readonly error?: unknown;
     };
 
 /** An open transaction activity. Pass it as the `parent` of every statement sent while the transaction is open. */
@@ -60,7 +73,7 @@ export async function startTransactionActivity<TContext extends ActivityContext>
   try {
     await run.start();
   } catch (error) {
-    await run.end({ by: 'rollback', outcome: 'failed', commitAttempted: false });
+    await run.end({ by: 'rollback', outcome: 'failed', commitAttempted: false, error });
     throw error;
   }
   return run;
@@ -126,7 +139,13 @@ class TransactionActivityRunImpl<TContext extends ActivityContext>
     if (this.#ended) return;
     this.#ended = true;
     this.#acceptingChildren = false;
-    const ended = { kind: 'transaction', outcome: settlement.outcome } as const;
+    const ended: TransactionEnded = {
+      kind: 'transaction',
+      outcome: settlement.outcome,
+      ...(settlement.outcome === 'failed' && settlement.error !== undefined
+        ? { error: settlement.error }
+        : {}),
+    };
     const own = this.#finalizedResult(settlement);
     if (this.#isSavepoint && settlement.by === 'rollback') {
       await endActivity(this.#record, ended, own, undefined, (result) =>

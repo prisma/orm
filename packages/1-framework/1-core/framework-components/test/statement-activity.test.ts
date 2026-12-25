@@ -324,14 +324,15 @@ describe('statement activity lifecycle', () => {
       ]);
     });
 
-    it('omits statistics when an execute fails', async () => {
+    it('omits statistics and reports the thrown error when an execute fails', async () => {
       const results: ActivityEndedResult[] = [];
+      const failure = new Error('driver failed');
 
       await expect(
         executeStatementWith([resultRecorder(results)], async () => {
-          throw new Error('driver failed');
+          throw failure;
         }),
-      ).rejects.toThrow('driver failed');
+      ).rejects.toBe(failure);
 
       expect(results).toEqual([
         {
@@ -340,6 +341,7 @@ describe('statement activity lifecycle', () => {
           returns: 'stats',
           latencyMs: expect.any(Number),
           source: 'driver',
+          error: failure,
         },
       ]);
     });
@@ -356,7 +358,9 @@ describe('statement activity lifecycle', () => {
         failure,
       );
 
-      expect(results).toMatchObject([{ outcome: 'failed', returns: 'rows', rowCount: 1 }]);
+      expect(results).toMatchObject([
+        { outcome: 'failed', returns: 'rows', rowCount: 1, error: failure },
+      ]);
     });
   });
 });
