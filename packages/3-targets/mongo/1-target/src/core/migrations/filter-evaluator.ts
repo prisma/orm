@@ -66,7 +66,13 @@ export function asDriverReads(value: unknown): unknown {
     documentEntries(value).map(([name, entry]) => [name, asDriverReads(entry)]),
   );
   const { $ref, $id, $db, ...rest } = document;
-  if (typeof $ref !== 'string' || $id === undefined) return document;
+  const isReadAsReference =
+    typeof $ref === 'string' &&
+    $id !== undefined &&
+    $id !== null &&
+    ($db === undefined || typeof $db === 'string') &&
+    !Object.keys(rest).some((name) => name.startsWith('$'));
+  if (!isReadAsReference) return document;
   const [db, collection, ...more] = $ref.split('.');
   return collection === undefined || more.length > 0
     ? { $ref, $id, $db, ...rest }

@@ -47,6 +47,8 @@ export interface RemovedConditions extends MigrationOperation {
   readonly collection: string;
   readonly live: LiveValidator;
   readonly conditions: readonly string[];
+  /** The value of each. For a `$and` of which an earlier operation accepted a part, that is what is left of it. */
+  readonly values: Validator;
   /** The validator the operation sets. */
   readonly validator: Validator;
 }
@@ -196,19 +198,26 @@ class HeldConditions {
     if (held === undefined) return undefined;
     const accepted = entry.operation.meta?.removeConditions ?? {};
     const keeps = (entry: Validator) => holdsAll(validator, entry);
-    const conditions: string[] = [];
+    const values = new Map<string, unknown>();
     for (const [name, value] of held.conditions) {
       if (holds(validator, name, value)) continue;
       if (!holds(accepted, name, value)) {
-        conditions.push(name);
+        values.set(name, value);
         continue;
       }
       const kept = name === '$and' ? conditionsOfAnd(value).filter(keeps) : [];
       if (kept.length === 0) held.conditions.delete(name);
       else held.conditions.set(name, kept);
     }
-    if (conditions.length === 0) return undefined;
-    return { ...entry, collection, live: held.live, conditions, validator };
+    if (values.size === 0) return undefined;
+    return {
+      ...entry,
+      collection,
+      live: held.live,
+      conditions: [...values.keys()],
+      values: Object.fromEntries(values),
+      validator,
+    };
   }
 }
 
@@ -331,17 +340,17 @@ function joinedOf(removed: RemovedConditions): readonly string[] {
 
 /** How to keep a rule in an operation that sets a condition of the same name to another value: the whole `$and`, with what the operation has already. */
 function joinText(removed: RemovedConditions): string {
-  const { live, validator } = removed;
+  const { values, validator } = removed;
   const names = replacedOf(removed);
   if (names.length === 0) return '';
   const others = names.filter((name) => name !== '$and');
   const missing = joinedOf(removed).includes('$and')
-    ? entriesOfAnd(live.validator['$and']).filter((entry) => !holdsAll(validator, entry))
+    ? entriesOfAnd(values['$and']).filter((entry) => !holdsAll(validator, entry))
     : [];
   const entries = [
     ...entriesOfAnd(validator['$and']),
     ...others.map((name) => valuesOf(validator, [name])),
-    ...others.map((name) => valuesOf(live.validator, [name])),
+    ...others.map((name) => valuesOf(values, [name])),
     ...missing,
   ];
   const places = Object.hasOwn(validator, '$and') ? ['$and', ...others] : others;
@@ -354,13 +363,19 @@ function keptBeside(removed: RemovedConditions): readonly string[] {
   return removed.conditions.filter((name) => !joined.includes(name));
 }
 
-function besideText({ live }: RemovedConditions, names: readonly string[]): string {
-  return `beside its own $jsonSchema: ${sourceOnOneLine(valuesOf(live.validator, names)).slice(2, -2)}`;
+function besideText({ values }: RemovedConditions, names: readonly string[]): string {
+  return `beside its own $jsonSchema: ${sourceOnOneLine(valuesOf(values, names)).slice(2, -2)}`;
 }
 
 /** Whether every operation needs the same text to keep all the conditions `names`, so that the message can give it once. */
-function keepsAlike(removed: readonly RemovedConditions[], names: readonly string[]): boolean {
-  return removed.every((entry) => keptBeside(entry).length === names.length);
+function keepsAlike(
+  removed: readonly [RemovedConditions, ...RemovedConditions[]],
+  names: readonly string[],
+): boolean {
+  const text = besideText(removed[0], names);
+  return removed.every(
+    (entry) => keptBeside(entry).length === names.length && besideText(entry, names) === text,
+  );
 }
 
 function operationText(removed: RemovedConditions, alike: boolean): string {
@@ -383,7 +398,11 @@ function collectionText(removed: readonly [RemovedConditions, ...RemovedConditio
   const [first] = removed;
   const { live } = first;
   const names = [...new Set(removed.flatMap(({ conditions }) => conditions))];
-  const lost = valuesOf(live.validator, names);
+  // The first operation that would remove a condition holds the most of it.
+  const lost = valuesOf(
+    Object.fromEntries([...removed].reverse().flatMap(({ values }) => Object.entries(values))),
+    names,
+  );
   const kept = Object.fromEntries(
     Object.entries(live.validator).filter(([name]) => !names.includes(name)),
   );

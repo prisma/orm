@@ -234,5 +234,22 @@ describe('a condition an operation joins with its own in $and', () => {
     ])('%s', async (_name, later, expected) => {
       expect(await stopsAt([keepsPart, later], live)).toEqual(expected);
     });
+
+    it('prints only the part that is still followed', async () => {
+      const [first] = await conditionsRemovedByRun(
+        [keepsPart, change('drops', {})].map(entryOf),
+        [users(live)],
+        async () => false,
+      );
+      if (first === undefined) throw new Error('Expected conditions');
+      const { why } = removedConditionsFailure([first], {
+        lead: 'First.',
+        rerun: 'Again.',
+        started: false,
+      });
+      expect(why).toContain('beside its own $jsonSchema: $and: [{ a: 1 }]\n');
+      expect(why).toContain('removeConditions: { $and: [{ a: 1 }] }\n');
+      expect(why).toContain('.options.validator,"$and":[{"a":1}]}})');
+    });
   });
 });

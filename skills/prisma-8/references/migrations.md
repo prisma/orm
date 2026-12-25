@@ -799,7 +799,7 @@ At the switch, tell the user about two more costs:
   ```
 
   MongoDB then no longer checks the fields of the documents. To keep that check, leave the `$jsonSchema` in and change it by hand for each new field. Or set `additionalProperties: true` in it, or, for a model with variants, in each entry of its `oneOf`: MongoDB then accepts new fields unchecked and still checks the others. A new database has the old `$jsonSchema` too, when earlier migrations create the collection, so one that CI builds each time needs this on every run.
-- **Every new index is made by hand, in every database.** `db migrate` stops at its end when an index the contract declares is missing. On a new database, a plain `db migrate` that stopped there can't go on, because the first migration then finds collections it wants to create. So migrate a new database in three steps:
+- **Every new index is made by hand, in every database.** `db migrate` stops at its end when an index the contract declares is missing. On a new database, a plain `db migrate` therefore stops at the last migration. When that is also the only one, nothing is recorded, and a second run finds collections it wants to create. So migrate a new database in three steps:
 
   1. `prisma db migrate --to <the migration that made the collection external> --db <url>`
   2. Create the index in `mongosh`, for example `db.users.createIndex({ tag: 1 })`, with the name and options the contract gives it.

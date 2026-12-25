@@ -479,6 +479,16 @@ describe('FilterEvaluator', () => {
       }
     });
 
+    it.each([
+      ['with $id: null', { $id: null }],
+      ['with another key that begins with $', { $id: id, $note: 'a' }],
+    ])('tells the two forms apart where the driver makes no reference: %s', (_name, rest) => {
+      const info = { options: { validator: { owner: { $ref: 'fs.files', ...rest } } } };
+      const split = { owner: { $ref: 'files', $db: 'fs', ...rest } };
+      const filter = comparing('options.validator', '$eq', split);
+      expect(new ListingFilterEvaluator().evaluate(filter, info)).toBe(false);
+    });
+
     it('compares what is not in doubt', () => {
       const doc = { owner: new DBRef('fs.files', id, undefined, { note: 'a' }) };
       expect(evaluate(comparing('owner.$id', '$eq', id), doc)).toBe(true);
