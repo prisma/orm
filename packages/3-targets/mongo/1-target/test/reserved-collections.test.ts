@@ -261,6 +261,89 @@ describe('a project whose documents are in a collection whose name is now reserv
     ).toEqual(refused);
   });
 
+  describe('when a rename would not put every document where its model reads it', () => {
+    const stored = (
+      name: string,
+      models: Readonly<Record<string, string>>,
+      external: readonly string[] = [],
+    ) =>
+      contract(
+        name,
+        Object.fromEntries(
+          Object.entries(models).map(([model, collection]) => [
+            model,
+            { collection, fields: FIELDS },
+          ]),
+        ),
+        Object.fromEntries(
+          Object.values(models).map((collection) => [
+            collection,
+            external.includes(collection) ? { control: 'external' as const } : {},
+          ]),
+        ),
+      );
+    const conflictsOf = (result: ReturnType<typeof planMove>) =>
+      result.kind === 'failure' ? result.conflicts : [];
+    const shared = stored('shared', { Lock: 'prisma_locks', Log: 'prisma_locks' });
+
+    it.each([
+      { case: 'both are created', external: [] },
+      { case: 'the first is managed outside Prisma', external: ['locks'] },
+      { case: 'the second is managed outside Prisma', external: ['logs'] },
+    ])('it says to copy a collection that is split, when $case', ({ external }) => {
+      const conflicts = conflictsOf(
+        planMove({ from: shared, to: stored('split', { Lock: 'locks', Log: 'logs' }, external) }),
+      );
+
+      expect(conflicts).toEqual([
+        {
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+          summary:
+            'Cannot move the documents of collection "prisma_locks" to "locks", "logs": the old name is reserved for Prisma\'s own collections',
+          why: expect.stringMatching(
+            /Do not rename the collection: the contract now stores its models in different collections, .* copy each model's documents into its new collection yourself/,
+          ),
+        },
+      ]);
+      expect(conflicts[0]?.why).not.toContain('renameCollection');
+    });
+
+    it('it says to copy two collections that become one', () => {
+      const conflicts = conflictsOf(
+        planMove({
+          from: stored('apart', { Lock: 'prisma_locks', Log: 'prisma_logs' }),
+          to: stored('merged', { Lock: 'items', Log: 'items' }),
+          unread: ['prisma_locks', 'prisma_logs'],
+        }),
+      );
+
+      expect(conflicts.map(({ summary }) => summary)).toEqual([
+        'Cannot move the documents of collection "prisma_locks" to "items": the old name is reserved for Prisma\'s own collections',
+        'Cannot move the documents of collection "prisma_logs" to "items": the old name is reserved for Prisma\'s own collections',
+      ]);
+      for (const { why } of conflicts) {
+        expect(why).toContain('stores models of other collections in "items" too');
+        expect(why).not.toContain('renameCollection');
+      }
+    });
+
+    it('it renames a collection whose models stay together', () => {
+      const [conflict] = conflictsOf(
+        planMove({ from: shared, to: stored('together', { Lock: 'items', Log: 'items' }) }),
+      );
+
+      expect(conflict?.why).toContain('.renameCollection("items")');
+    });
+  });
+
+  it('a plan from the database prints names with quotes as valid strings', () => {
+    const result = planMove({ to: lockIn('app_"locks') });
+
+    expect(result.kind === 'failure' ? result.conflicts[0]?.why : undefined).toContain(
+      'db.getCollection("prisma_locks").renameCollection("app_\\"locks")',
+    );
+  });
+
   it.each([
     { when: 'the signed contract is not known', options: { from: null } },
     { when: 'db init adds the collection', options: { from: null, additive: true } },

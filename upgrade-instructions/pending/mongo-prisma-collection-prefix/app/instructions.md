@@ -7,13 +7,14 @@ changes:
       glob: "**/*.{prisma,ts,mts,cts,json}"
       matches:
         - '@@map\(\s*(?:name:\s*)?"prisma_(?!swap_)'
+        - '\bmodel\s+prisma_(?!swap_)'
         - '\bcollection:\s*[''"]prisma_(?!swap_)'
         - '"collection"\s*:\s*(?:"prisma_(?!swap_)|\{[^{}]*"prisma_(?!swap_))'
 ---
 
 ## `mongo-prisma-collection-prefix`
 
-This applies only to a MongoDB project with a model stored in a collection whose name begins with `prisma_`, such as `@@map("prisma_locks")`. Names that begin with `prisma_swap_` are still allowed. To be sure, look at the emitted `contract.json`: `storage.namespaces.unbound.entries.collection` lists every collection, also one whose name comes from a constant.
+This applies only to a MongoDB project with a model stored in a collection whose name begins with `prisma_`, such as `@@map("prisma_locks")`. Names that begin with `prisma_swap_` are still allowed. The names of Prisma's own collections, `prisma_signatures`, `prisma_config`, `prisma_ledger` and `_prisma_migrations`, were refused before this change already. If a model is stored in one of those, do not follow the steps below and do not rename the collection by hand: do what the refusal says. To be sure, look at the emitted `contract.json`: `storage.namespaces.unbound.entries.collection` lists every collection, also one whose name comes from a constant.
 
 `prisma db verify` and `prisma db sign` say `missing: prisma_locks`, although the collection is there with its documents. The text after it gives the reason. Do not create the collection, and do not look for lost documents.
 
@@ -49,6 +50,6 @@ If `app_locks` exists already and documents are still in `prisma_locks`, copy th
 3. Copy the documents that are only in `prisma_locks`: `db.getCollection("prisma_locks").aggregate([{ $merge: { into: "app_locks", whenMatched: "keepExisting" } }])`. It leaves every document that is in `app_locks` as it is, and can be run again. If it stops because of a unique index or the validator, ask the user what to do with that document.
 4. Check that `app_locks` has every document, and that each one from step 2 has its old version. Only then drop `prisma_locks`.
 
-**If two models were stored in `prisma_locks` and now have different collections,** a rename moves the documents of both into one of them, also the rename that `db update` prints. Don't rename then. With the application's writes stopped, copy each model's documents into its own collection, with `{ $match: … }` for what tells them apart, such as a discriminator field, and `{ $merge: { into: "<its collection>", whenMatched: "keepExisting" } }`. Check both, and only then drop `prisma_locks`.
+**If two models were stored in `prisma_locks` and now have different collections,** a rename moves the documents of both into one of them. Don't rename then; `db update` refuses and says so when it can tell. With the application's writes stopped, copy each model's documents into its own collection, with `{ $match: … }` for what tells them apart, such as a discriminator field, and `{ $merge: { into: "<its collection>", whenMatched: "keepExisting" } }`. Check both, and only then drop `prisma_locks`. Do the same when the models of two such collections are now stored in one: copy the documents of each into it, because only one of the two could be renamed.
 
-Prisma now leaves alone every collection whose name begins with `prisma_`. If a database still has one that no model uses, `db update` no longer offers to drop it, and `db verify --strict` no longer reports it. Drop it yourself if it is yours and you do not need it. Do not drop `prisma_signatures`, `prisma_config` or `prisma_ledger`, or one that a later release of Prisma made.
+Prisma now leaves alone every collection whose name begins with `prisma_`, except `prisma_swap_`. If a database still has one that no model uses, `db update` no longer offers to drop it, and `db verify --strict` no longer reports it. Drop it yourself if it is yours and you do not need it. Do not drop `prisma_signatures`, `prisma_config` or `prisma_ledger`, or one that a later release of Prisma made.

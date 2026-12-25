@@ -7,13 +7,14 @@ changes:
       glob: "**/*.{prisma,ts,mts,cts,json}"
       matches:
         - '@@map\(\s*(?:name:\s*)?"prisma_(?!swap_)'
+        - '\bmodel\s+prisma_(?!swap_)'
         - '\bcollection:\s*[''"]prisma_(?!swap_)'
         - '"collection"\s*:\s*(?:"prisma_(?!swap_)|\{[^{}]*"prisma_(?!swap_))'
 ---
 
 ## `mongo-extension-prisma-collection-prefix`
 
-This applies only to an extension with a MongoDB contract of its own that stores a model in a collection whose name begins with `prisma_`. To be sure, look at the extension's emitted `contract.json`: `storage.namespaces.unbound.entries.collection` lists every collection.
+This applies only to an extension with a MongoDB contract of its own that stores a model in a collection whose name begins with `prisma_`. Names that begin with `prisma_swap_` are still allowed. The names of Prisma's own collections, `prisma_signatures`, `prisma_config`, `prisma_ledger` and `_prisma_migrations`, were refused before this change already. To be sure, look at the extension's emitted `contract.json`: `storage.namespaces.unbound.entries.collection` lists every collection.
 
 1. In the extension's contract source, map the model to another name, preferably one that begins with the extension's name, such as `@@map("audit_locks")`. Run `prisma contract emit`. Change the name also in code of the extension that does not go through the contract, such as calls of the `mongodb` driver and aggregation stages.
 2. Run `prisma migration plan --name rename-locks` in the extension's project. The plan has one operation that renames the collection, with its documents and indexes. Keep the extension's earlier migrations: a database that has run them needs the new one to follow.
