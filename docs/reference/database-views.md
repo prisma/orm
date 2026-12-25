@@ -353,8 +353,8 @@ With a cast SQLite reports a type, and both commands compare it, except for `BLO
 | `Float`, also for a total of a `Decimal` | `cast(sum(price) AS real)` |
 | `String` | `cast(max(name) AS text)` |
 | `Bytes` | `cast(<expression> AS blob)` |
-| `Decimal` | `cast(<expression> AS text)`, only for a stored `Decimal` that the view passes on unchanged, as in `coalesce(price, '0')`. A cast of a calculation to text would give a rounded number that looks exact |
-| `DateTime`, `Json` and the other date and time types | No cast. Prisma can read values, such as the milliseconds Prisma 7 stored, that a cast to text would make unreadable. So it doesn't check the type of a computed column, and doesn't warn. When the view passes on a table's column of another type, such as `DATETIME`, `db verify` fails. Write `+paid_at` in the view: that is an expression, so SQLite reports no type, and the values stay the same |
+| `Decimal` | `cast(<expression> AS text)`, only for a `Decimal` that is stored as text, as Prisma 8 stores it, and that the view passes on unchanged, as in `coalesce(price, '0')`. A cast of a calculation, or of a number in a `DECIMAL` column such as Prisma 7 creates, would give digits that look exact and aren't. Declare those as `Float` |
+| `DateTime`, `Json` and the other date and time types | No cast. Prisma can read values, such as the milliseconds Prisma 7 stored, that a cast to text would make unreadable. So it doesn't check the type of a computed column, and doesn't warn. When the view passes on a table's column of another type, such as `DATETIME`, `db verify` fails. Write `+paid_at` in the view: that is an expression, so SQLite reports no type, and the values stay the same. SQLite then uses no index of the table for a filter on that column |
 
 There is also no warning for a view marked `'observed'`, because somebody else writes its SQL, and none for a list or a `type.Raw` field.
 

@@ -113,6 +113,18 @@ interface PlanPosition {
   readonly viewsBefore: DatabaseViews | undefined;
 }
 
+/** What a run needs to notice the views it breaks: those the database had before the first space, and the spaces. Only for a run one of whose contracts declares a view. */
+interface ViewsRun {
+  readonly before: DatabaseViews;
+  readonly spaces: readonly {
+    readonly space: string;
+    readonly contract: Contract<SqlStorage>;
+    readonly edges: readonly { readonly dirName: string }[];
+    readonly hasOperations: boolean;
+    readonly signedWithOther: boolean;
+  }[];
+}
+
 function migrationInWords(plan: PlanPosition): string | undefined {
   const directory = directoryOf(plan);
   return directory === undefined ? undefined : `migration "${directory}"`;
@@ -149,7 +161,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
    * the transaction lifecycle. The caller ({@link SqliteMigrationRunner.execute})
    * owns BEGIN/COMMIT/ROLLBACK and any connection-level setup (FK pragma
    * toggle, FK integrity check). A run of several spaces passes the views the database had before
-   * the first of them, so that a view one space breaks is noticed by the space that declares it.
+   * the first of them, and looks for the views it broke after the last.
    */
   async executeOnConnection(
     options: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>,
@@ -225,8 +237,6 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
       operationsExecuted = applyResult.value.operationsExecuted;
       executedOperations = applyResult.value.executedOperations;
     }
-    const brokenViews = await this.brokenViewsFailure(driver, positionOf(planOps.length - 1));
-    if (brokenViews !== undefined) return brokenViews;
 
     if (space === APP_SPACE_ID) {
       const schemaNode = await this.family.introspect({
@@ -378,23 +388,29 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
       value: SqlMigrationRunnerSuccessValue;
     }> = [];
     let lastProcessedSpace: string | undefined;
-    const viewsBeforeRun = perSpaceOptions.some(({ destinationContract }) =>
-      concernsViews(destinationContract, []),
-    )
-      ? await viewsWithReasons(driver)
-      : undefined;
+    const viewsRun = await this.viewsRunOf(driver, perSpaceOptions);
     for (const spaceOptions of perSpaceOptions) {
       const space = spaceOptions.space ?? spaceOptions.plan.spaceId;
       const result = await this.executeOnConnection(
         { ...spaceOptions, driver, space },
-        viewsBeforeRun,
+        viewsRun?.before,
       );
       if (!result.ok) {
+        // The check of the application's schema finds a broken view too, and says less about it.
+        const broken =
+          viewsRun !== undefined && result.failure.code === 'MIGRATION.SCHEMA_VERIFY_FAILED'
+            ? await this.brokenViewsFailure(driver, viewsRun)
+            : undefined;
+        if (broken !== undefined) return notOk(broken);
         return notOk(withFailingSpace(result.failure, space));
       }
       perSpaceResults.push({ space, value: result.value });
       lastProcessedSpace = space;
     }
+
+    const broken =
+      viewsRun === undefined ? undefined : await this.brokenViewsFailure(driver, viewsRun);
+    if (broken !== undefined) return notOk(broken);
 
     if (fkWasEnabled) {
       const fkIntegrityCheck = await this.verifyForeignKeyIntegrity(driver);
@@ -523,42 +539,83 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     return ok({ operationsExecuted, executedOperations });
   }
 
-  /** The failure of a run after which a view that the contract declares can't be read, unless it couldn't be read before: SQLite makes many changes that a view can't follow without an error. */
+  private async viewsRunOf(
+    driver: SqlControlDriverInstance<string>,
+    perSpaceOptions: readonly SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>[],
+  ): Promise<ViewsRun | undefined> {
+    if (
+      !perSpaceOptions.some(({ destinationContract }) => concernsViews(destinationContract, []))
+    ) {
+      return undefined;
+    }
+    const spaces: ViewsRun['spaces'][number][] = [];
+    for (const { plan, destinationContract, migrationEdges } of perSpaceOptions) {
+      const signature = await this.family.readSignature({ driver, space: plan.spaceId });
+      spaces.push({
+        space: plan.spaceId,
+        contract: destinationContract,
+        edges: migrationEdges,
+        hasOperations: plan.operations.length > 0,
+        signedWithOther:
+          signature !== null && signature.storageHash !== plan.destination.storageHash,
+      });
+    }
+    return { before: await viewsWithReasons(driver), spaces };
+  }
+
+  /** The failure of a run after which a view that one of its contracts declares can't be read, unless it couldn't be read before: SQLite makes many changes that a view can't follow without an error. It is the failure of the first space that declares such a view, though another space may have broken it. */
   private async brokenViewsFailure(
-    driver: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>['driver'],
-    plan: PlanPosition,
-  ): Promise<Result<never, SqlMigrationRunnerFailure> | undefined> {
-    const { viewsBefore, contract, edges } = plan;
-    if (viewsBefore === undefined) return undefined;
-    const broken = unreadableOf(await viewsWithReasons(driver)).filter(
-      ({ name }) =>
-        viewsBefore.get(name) === undefined && declaredViewNamed(contract, name) !== undefined,
+    driver: SqlControlDriverInstance<string>,
+    { before, spaces }: ViewsRun,
+  ): Promise<ReturnType<typeof withFailingSpace> | undefined> {
+    const unreadable = unreadableOf(await viewsWithReasons(driver)).filter(
+      ({ name }) => before.get(name) === undefined,
     );
-    if (broken.length === 0) return undefined;
-    const ofMigrations = edges.some(({ dirName }) => dirName !== '');
-    const migration = edges.length > 1 ? 'the migration that breaks it' : migrationInWords(plan);
-    const reason = broken.map((view) => `${quoteIdentifier(view.name)}: ${view.reason}`).join('; ');
-    const { why, meta } = viewsFailure({
-      names: broken.map(({ name }) => name),
-      contract,
-      viewsBefore,
-      migration: ofMigrations ? migration : undefined,
-      offerMigration: plan.signedWithOther,
-      step: 'the change that breaks it',
-      texts: SQLITE_BROKEN_VIEW_TEXTS,
-      reason,
-    });
-    return runnerFailure(
-      'MIGRATION.EXECUTION_FAILED',
-      `The run leaves ${broken.length === 1 ? 'a view' : 'views'} that can't be read. ${reason}.`,
-      {
-        why:
-          ofMigrations && 'dependentViews' in meta
-            ? `${why} If the SQL of the view itself is wrong, correct that instead.`
-            : why,
-        meta,
-      },
-    );
+    for (const { space, contract, edges, signedWithOther } of spaces) {
+      const broken = unreadable.filter(
+        ({ name }) => declaredViewNamed(contract, name) !== undefined,
+      );
+      if (broken.length === 0) continue;
+      const directories = spaces.flatMap((each) =>
+        each.edges.flatMap(({ dirName }) => (dirName === '' ? [] : [dirName])),
+      );
+      const isAlone = spaces.every((each) => each.space === space || !each.hasOperations);
+      const [directory] = edges.map(({ dirName }) => dirName);
+      const migration =
+        isAlone && edges.length === 1 ? `migration "${directory}"` : 'the migration that breaks it';
+      const reason = broken
+        .map((view) => `${quoteIdentifier(view.name)}: ${view.reason}`)
+        .join('; ');
+      const { why, meta } = viewsFailure({
+        names: broken.map(({ name }) => name),
+        // The commands that change a database don't need the views of an extension, so those can be dropped by hand.
+        contract: space === APP_SPACE_ID ? contract : undefined,
+        viewsBefore: before,
+        migration: directories.length === 0 ? undefined : migration,
+        offerMigration: signedWithOther,
+        step: 'the change that breaks it',
+        texts: SQLITE_BROKEN_VIEW_TEXTS,
+        reason,
+      });
+      const failure = runnerFailure(
+        'MIGRATION.EXECUTION_FAILED',
+        `The run leaves ${broken.length === 1 ? 'a view' : 'views'} that can't be read. ${reason}.`,
+        {
+          why: [
+            why,
+            ...(directories.length > 0 && 'dependentViews' in meta
+              ? [
+                  ...(isAlone ? [] : ["The migration that breaks it may be an extension's."]),
+                  'If the SQL of the view itself is wrong, correct that instead.',
+                ]
+              : []),
+          ].join(' '),
+          meta,
+        },
+      );
+      return failure.ok ? undefined : withFailingSpace(failure.failure, space);
+    }
+    return undefined;
   }
 
   /** The failure of a statement that SQLite refuses because of a view, in a run that has to do with views. The statement is undone and the transaction goes on, so the views that can't be read at this point are all that are in the way of a table's rebuild. */

@@ -78,7 +78,8 @@ export interface ViewsFailure {
 /** What a failure says about the views in its way, or that it leaves unreadable. A view that the contract declares `external`, or that the run itself created, gets the way through the contract or a migration: the database lacks it after the rollback, or the command needs it. Any other gets the ordinary advice, to drop or change it by hand, because the command goes on without it. */
 export function viewsFailure(input: {
   readonly names: readonly string[];
-  readonly contract: Contract<SqlStorage>;
+  /** The contract the command needs the views of. */
+  readonly contract: Contract<SqlStorage> | undefined;
   /** The views the database had before the run. */
   readonly viewsBefore: DatabaseViews;
   readonly migration: string | undefined;
@@ -90,7 +91,7 @@ export function viewsFailure(input: {
   const views = input.names.filter(
     (name) =>
       !input.viewsBefore.has(name) ||
-      declaredViewNamed(input.contract, name)?.control === 'external',
+      declaredViewNamed(input.contract ?? null, name)?.control === 'external',
   );
   const others = input.names.filter((name) => !views.includes(name));
   if (views.length === 0) {

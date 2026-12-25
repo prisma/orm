@@ -43,6 +43,10 @@ const extensionContract: Contract<SqlStorage> = {
   meta: {},
 };
 
+function withEmptyStorage(base: Contract<SqlStorage>): Contract<SqlStorage> {
+  return { ...base, storage: extensionContract.storage };
+}
+
 function buildSuccessfulExtensionPlan() {
   return createMigrationPlan<SqlitePlanTargetDetails>({
     targetId: 'sqlite',
@@ -284,18 +288,14 @@ describe('SqliteMigrationRunner.execute', {
     expect(result.value.perSpaceResults).toEqual([]);
   });
 
-  it('rolls back an extension that breaks an observed view of the application', {
-    timeout: timeouts.databaseOperation,
-  }, async () => {
-    testDb = await createTestDatabase();
-    const { driver } = testDb;
-    driver.db.exec(
-      'CREATE TABLE helper (id integer); CREATE VIEW helped AS SELECT id FROM helper; INSERT INTO helper VALUES (1);',
-    );
-    const contract: Contract<SqlStorage> = {
-      ...appContract,
+  describe('a view that another space breaks', () => {
+    const withView = (
+      base: Contract<SqlStorage>,
+      control: 'external' | 'observed',
+    ): Contract<SqlStorage> => ({
+      ...base,
       storage: new SqlStorage({
-        storageHash: coreHash('app-with-view'),
+        storageHash: coreHash(`with-view-${control}`),
         namespaces: {
           [UNBOUND_NAMESPACE_ID]: sqliteCreateNamespace({
             id: UNBOUND_NAMESPACE_ID,
@@ -310,58 +310,116 @@ describe('SqliteMigrationRunner.execute', {
                       nullable: false,
                     },
                   },
-                  control: 'observed',
+                  control,
                 }),
               },
             },
           }),
         },
       }),
-    };
-    const planOf = (space: string, to: Contract<SqlStorage>, sql: readonly string[]) =>
-      createMigrationPlan<SqlitePlanTargetDetails>({
-        targetId: 'sqlite',
-        spaceId: space,
-        origin: null,
-        destination: toPlanContractInfo(to),
-        operations: sql.map((statement) => ({
-          id: statement,
-          label: statement,
-          operationClass: 'additive',
-          target: { id: 'sqlite' },
-          precheck: [],
-          execute: [{ description: statement, sql: statement }],
-          postcheck: [],
-        })),
-        providedInvariants: [],
-      });
-    const spaceOptions = (space: string, to: Contract<SqlStorage>, sql: readonly string[]) => {
-      const plan = planOf(space, to, sql);
-      return {
-        space,
-        plan,
-        migrationEdges: synthEdges(plan),
-        driver,
-        destinationContract: to,
-        policy: INIT_ADDITIVE_POLICY,
-        strictVerification: false,
-        frameworkComponents,
+    });
+    const withoutView = withEmptyStorage(appContract);
+
+    /** Runs the extension and then the application, one of which drops the table under the view. */
+    async function run(
+      ext: { readonly contract: Contract<SqlStorage>; readonly sql: readonly string[] },
+      app: { readonly contract: Contract<SqlStorage>; readonly sql: readonly string[] },
+    ) {
+      testDb = await createTestDatabase();
+      const { driver } = testDb;
+      driver.db.exec(
+        'CREATE TABLE helper (id integer); CREATE VIEW helped AS SELECT id FROM helper; INSERT INTO helper VALUES (1);',
+      );
+      const spaceOptions = (space: string, { contract, sql }: typeof ext) => {
+        const plan = createMigrationPlan<SqlitePlanTargetDetails>({
+          targetId: 'sqlite',
+          spaceId: space,
+          origin: null,
+          destination: toPlanContractInfo(contract),
+          operations: sql.map((statement) => ({
+            id: statement,
+            label: statement,
+            operationClass: 'additive',
+            target: { id: 'sqlite' },
+            precheck: [],
+            execute: [{ description: statement, sql: statement }],
+            postcheck: [],
+          })),
+          providedInvariants: [],
+        });
+        return {
+          space,
+          plan,
+          migrationEdges: synthEdges(plan).map((edge) => ({ ...edge, dirName: `${space}_1` })),
+          driver,
+          destinationContract: contract,
+          policy: INIT_ADDITIVE_POLICY,
+          strictVerification: false,
+          frameworkComponents,
+        };
       };
-    };
+      const result = await sqliteTargetDescriptor.createRunner(familyInstance).execute({
+        driver,
+        perSpaceOptions: [spaceOptions('ext', ext), spaceOptions('app', app)],
+      });
+      expect(driver.db.prepare('SELECT id FROM helped').all()).toEqual([{ id: 1 }]);
+      if (result.ok) throw new Error('expected the run to fail');
+      return result.failure;
+    }
 
-    const result = await sqliteTargetDescriptor.createRunner(familyInstance).execute({
-      driver,
-      perSpaceOptions: [
-        spaceOptions('ext', extensionContract, ['DROP TABLE helper']),
-        spaceOptions('app', contract, []),
-      ],
+    const message =
+      'The run leaves a view that can\'t be read. "helped": no such table: main.helper.';
+    const drop = ['DROP TABLE helper'];
+
+    it('fails for an observed view of the application that an extension breaks', async () => {
+      const failure = await run(
+        { contract: extensionContract, sql: drop },
+        { contract: withView(appContract, 'observed'), sql: [] },
+      );
+
+      expect(failure).toMatchObject({
+        message,
+        meta: {
+          failingSpace: 'app',
+          blockingObjects: [{ kind: 'view', name: '"helped"' }],
+        },
+      });
     });
 
-    expect(result.ok ? undefined : result.failure).toMatchObject({
-      code: 'MIGRATION.EXECUTION_FAILED',
-      message: 'The run leaves a view that can\'t be read. "helped": no such table: main.helper.',
-      meta: { failingSpace: 'app' },
+    it('fails for an external one, and names no migration of the application', async () => {
+      const failure = await run(
+        { contract: extensionContract, sql: drop },
+        { contract: withView(appContract, 'external'), sql: [] },
+      );
+
+      expect(failure).toMatchObject({ message, meta: { failingSpace: 'app' } });
+      expect(failure.why).toContain('has applied the migration that breaks it, change its');
+      expect(failure.why).toContain("The migration that breaks it may be an extension's.");
+      expect(failure.why).not.toContain('app_1');
     });
-    expect(driver.db.prepare('SELECT id FROM helped').all()).toEqual([{ id: 1 }]);
+
+    it('names the migration of the application when only that has operations', async () => {
+      const failure = await run(
+        { contract: extensionContract, sql: [] },
+        { contract: withView(appContract, 'external'), sql: drop },
+      );
+
+      expect(failure.why).toContain('has applied migration "app_1", change its');
+    });
+
+    it('fails for a view of an extension that the application breaks', async () => {
+      const failure = await run(
+        { contract: withView(extensionContract, 'external'), sql: [] },
+        { contract: withoutView, sql: drop },
+      );
+
+      expect(failure).toMatchObject({
+        message,
+        meta: {
+          failingSpace: 'ext',
+          blockingObjects: [{ kind: 'view', name: '"helped"' }],
+        },
+      });
+    });
   });
 });

@@ -45,7 +45,7 @@ const CASTS: ReadonlyMap<string, string> = new Map([
 ]);
 
 const DECIMAL_ADVICE =
-  'SQLite calculates with floating-point numbers, so a total or another calculation has to be a Float, with cast(<expression> as real). Only where the view passes on a stored Decimal unchanged, write cast(<expression> as text)';
+  'SQLite calculates with floating-point numbers, so a total or another calculation has to be a Float, with cast(<expression> as real). One that the table stores as a number, as in a DECIMAL column, is a Float too. Only where the view passes on unchanged a Decimal that is stored as text, write cast(<expression> as text)';
 
 function dataTypeOf({ codecRef }: SqlViewColumnIR): string | undefined {
   return codecRef === undefined || codecRef.many === true
