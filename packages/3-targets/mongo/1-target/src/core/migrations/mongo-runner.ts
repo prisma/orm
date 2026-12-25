@@ -1689,7 +1689,7 @@ function unfinishedIndexFailure(
         ? 'Then run the command again, which creates the index'
         : `${lacksRight} So have somebody else create the index again, then run the command again`;
     return stopped(
-      `${index} is no longer there`,
+      `${index} is no longer listed`,
       `Its build failed, or somebody dropped it. If the build failed because documents hold the same value, repair them first. ${rerunText(again, before)}`,
     );
   }
@@ -2616,7 +2616,7 @@ export class MongoMigrationRunner {
   }
 
   /**
-   * Repeats the `createIndex` steps, and no other, of an operation whose after-checks already hold, when one of those checks found an index in the list, because the list also has an index whose build has not ended. The same `createIndexes` waits for the build and reports its failure; for a finished index it changes nothing. See ADR 188, "An index that is still being built". MongoDB refuses the command when the user may not create indexes, or when it calls the listed index a different one though the check accepts it, such as a hidden one. The schema read from the database then says whether the index is finished.
+   * Repeats the `createIndex` steps, and no other, of an operation whose after-checks already hold, when one of those checks found an index in the list, because the list also has an index whose build has not ended. The same `createIndexes` waits for the build and reports its failure; for a finished index it changes nothing. The index on `_id` is left out: every collection has it from its creation, and introspection does not list it. See ADR 188, "An index that is still being built". MongoDB refuses the command when the user may not create indexes, or when it calls the listed index a different one though the check accepts it, such as a hidden one. The schema read from the database then says whether the index is finished.
    */
   private async waitForIndexBuilds(
     operation: MongoMigrationPlanOperation,
@@ -2625,6 +2625,7 @@ export class MongoMigrationRunner {
   ): Promise<MongoMigrationRunnerResult | undefined> {
     for (const { command } of operation.execute) {
       if (!(command instanceof CreateIndexCommand)) continue;
+      if (indexNameOf(command) === ID_INDEX_NAME) continue;
       if (!checksListedIndex(operation, command.collection)) continue;
       try {
         const failed = await repeatStep(command);

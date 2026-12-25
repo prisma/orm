@@ -143,7 +143,7 @@ Say a run of `db migrate` creates a unique index on a large collection and is ki
 So `createIndex` steps are an exception to the runner's generic loop:
 
 1. The runner evaluates an operation's postchecks. When they do not hold, the loop runs as usual.
-2. When they hold and one of them found an index with `listIndexes`, the runner sends the `createIndex` steps on the same collection again, and no other step. In the grounding example, the postcheck finds `email_1`, so its `CreateIndexCommand` is sent again.
+2. When they hold and one of them found an index with `listIndexes`, the runner sends the `createIndex` steps on the same collection again, and no other step. In the grounding example, the postcheck finds `email_1`, so its `CreateIndexCommand` is sent again. A step for the index named `_id_` is not sent again: every collection has that index from its creation.
 3. Then it skips the operation, as it skips every operation whose postchecks hold.
 
 A `createIndex` step is MongoDB's command `createIndexes`, and the server decides what it means:
