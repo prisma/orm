@@ -300,7 +300,7 @@ export function describeViewCommands(server: ViewServer): void {
 
           const failed = failureText(await project.run('db', 'migrate'));
           expect(failed).toMatch(INVALID_REFERENCES);
-          expect(failed).toContain('`prisma db verify` names it in a warning');
+          expect(failed).toContain('running the command again goes on');
           await project.succeed('db', 'migrate');
           expect(textOf(await project.succeed('db', 'verify'))).toContain('database/totals');
           expect(textOf(await project.succeed('db', 'verify', '--schema-only'))).toContain(
@@ -375,11 +375,81 @@ export function describeViewCommands(server: ViewServer): void {
           const failed = failureText(await project.run('db', 'migrate'));
           expect(failed).toContain("Unknown column 'region'");
           expect(failed).toContain(
-            'create that again, for which an empty column or table is enough',
+            'create again what it dropped, for which an empty column or table is enough',
           );
 
           await execute(project.url, 'ALTER TABLE orders ADD COLUMN region varchar(20)');
           await migratesAndVerifies(project);
+        }),
+      );
+
+      it(
+        'after a view became a table in the same run goes on once the table is dropped by hand',
+        onProject(async (project) => {
+          await project.emit(withView);
+          const first = await project.plan('init');
+          await project.editMigration(first.migrationTs, fillView('totals', CREATE_VIEW));
+          await project.emit({ tables: { ...tables, totals } });
+          const second = await project.plan('totals_table');
+          await project.editMigration(second.migrationTs, (source) =>
+            steps({ after: [STOP] })(fillView('totals', 'DROP VIEW IF EXISTS totals')(source)),
+          );
+          failureText(await project.run('db', 'migrate'));
+          await project.editMigration(second.migrationTs, goOn);
+
+          const failed = failureText(await project.run('db', 'migrate'));
+          expect(failed).toContain('drop or rename what has the name of this table or view now');
+          expect(failed).toContain('Dropping a table deletes its rows');
+          await execute(project.url, 'DROP TABLE totals');
+          await migratesAndVerifies(project);
+        }),
+      );
+
+      it(
+        'after a table became a view in the same run goes on once the view is dropped by hand',
+        onProject(async (project) => {
+          await project.emit({ tables: { ...tables, totals: { count: 'BigInt()' } } });
+          await project.plan('init');
+          await project.emit({
+            tables: { ...tables, totals: { count: 'BigInt()', region: REGION } },
+          });
+          await project.plan('add_region');
+          await project.emit(withView);
+          const third = await project.plan('totals_view', '--delete', 'Totals');
+          await project.editMigration(third.migrationTs, (source) =>
+            steps({ after: [STOP] })(fillView('totals', CREATE_VIEW)(source)),
+          );
+          failureText(await project.run('db', 'migrate'));
+          await project.editMigration(third.migrationTs, goOn);
+
+          expect(failureText(await project.run('db', 'migrate'))).toContain(
+            'drop or rename what has the name of this table or view now',
+          );
+          await execute(project.url, 'DROP VIEW totals');
+          await migratesAndVerifies(project);
+        }),
+      );
+
+      it(
+        'and broke an observed view names it, because the next run says nothing',
+        onProject(async (project) => {
+          const observed = { observed: ['totals'] };
+          await project.emit({ tables: wideTables, views: { totals }, ...observed });
+          await project.plan('init');
+          await project.succeed('db', 'migrate');
+          await execute(project.url, CREATE_VIEW_WITH_REGION);
+          await project.emit({ ...withView, ...observed });
+          const second = await project.plan('drop_region', '--delete', 'Orders.region');
+          await project.editMigration(second.migrationTs, steps({ after: [STOP] }));
+          const failed = failureText(await project.run('db', 'migrate'));
+          expect(failed).toContain('missing');
+          expect(failed).toContain('This run has also broken `totals`');
+          expect(failed).toContain('the next run goes on without a word about it');
+
+          await project.editMigration(second.migrationTs, goOn);
+          await project.succeed('db', 'migrate');
+          await execute(project.url, CREATE_VIEW);
+          await project.succeed('db', 'verify');
         }),
       );
 

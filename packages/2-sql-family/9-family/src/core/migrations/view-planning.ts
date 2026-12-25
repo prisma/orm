@@ -285,8 +285,10 @@ function differenceFact(
       ? `The database has no view "${viewName}".`
       : `The view has no column "${column.name}".`;
   }
-  const { occupiedBy, unreadable } = viewOf(actual) ?? {};
+  const { occupiedBy, unreadable, unchecked } = viewOf(actual) ?? {};
   if (occupiedBy !== undefined) return `The database has this under its name: ${occupiedBy}.`;
+  if (unchecked !== undefined)
+    return `The database has the view, but Prisma can't tell whether it works: ${unchecked}.`;
   if (unreadable !== undefined)
     return `The database has the view and can't read it: ${unreadable}.`;
   return explanation?.text ?? '';
@@ -295,6 +297,7 @@ function differenceFact(
 interface RefusedView {
   readonly view: DeclaredView;
   readonly place: ViewPlace;
+  readonly issues: readonly SchemaDiffIssue[];
 }
 
 function refusalAdvice(
@@ -302,6 +305,12 @@ function refusalAdvice(
     Pick<AnyInput, 'hasOtherChanges' | 'databaseHasTables' | 'expected' | 'originView' | 'texts'>,
   refused: readonly RefusedView[],
 ): string {
+  const { whenAViewIsUnchecked } = input.texts;
+  const isUnchecked = refused.some(({ issues }) =>
+    issues.some(({ actual }) => viewOf(actual)?.unchecked !== undefined),
+  );
+  // Until Prisma can look at the view, nobody knows whether anything about it has to change.
+  if (isUnchecked && whenAViewIsUnchecked !== undefined) return whenAViewIsUnchecked;
   if (!input.hasOtherChanges) return onlyViewsDifferAdvice(input.texts);
   if (input.fromContract === null && !input.databaseHasTables) {
     return emptyDatabaseAdvice(input.texts);

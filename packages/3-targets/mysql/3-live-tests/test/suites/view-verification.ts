@@ -13,7 +13,7 @@ import {
 
 const ITEM = `CREATE TABLE item (
   id int NOT NULL PRIMARY KEY, name varchar(191) NOT NULL, code char(4), note text, price decimal(10,2), wide decimal(65,30),
-  flag tinyint(1), at datetime(3), day date, doc json, state enum('open','done'), size double, small smallint, big bigint unsigned
+  flag tinyint(1), at datetime(3), day date, doc json, state enum('open','done'), tags set('a','b'), size double, small smallint, big bigint unsigned
 ) DEFAULT CHARSET = utf8mb4`;
 
 /** What a view selects, the field type that matches it, and one that doesn't. */
@@ -76,6 +76,32 @@ export function describeViewVerification(server: ViewServer): void {
           await declare(project, fits);
           await verified(project);
         })(),
+    );
+
+    it(
+      'matches an enum with the members that the message names, in their order',
+      onItems(async (project) => {
+        await createView(project, 'state');
+        await declare(project, 'enum:done,open');
+        expect(failureText(await verify(project))).toContain(
+          "an enum with the members 'open','done', in this order",
+        );
+        await declare(project, 'enum:open,done');
+        await verified(project);
+      }),
+    );
+
+    it(
+      'names no field type for a set, which none can state, and matches it cast to text',
+      onItems(async (project) => {
+        await createView(project, 'tags');
+        await declare(project, 'String({ length: 3 })');
+        const refused = failureText(await verify(project));
+        expect(refused).toContain('No field type states what the view returns');
+        expect(refused).not.toContain('Raw(');
+        await createView(project, 'cast(tags AS char(3))');
+        await verified(project);
+      }),
     );
 
     it(
@@ -220,9 +246,13 @@ export function describeViewVerification(server: ViewServer): void {
           const refused = failureText(
             await project.run('db', 'verify', '--schema-only', '--db', url.toString()),
           );
-          expect(refused).toContain("so Prisma can't tell whether the view works");
+          expect(refused).toContain("Prisma can't tell whether it works: SELECT command denied");
           expect(refused).toContain('the right to SELECT from the view');
           expect(refused).not.toContain('drop the view');
+
+          const updated = failureText(await project.run('db', 'update', '--db', url.toString()));
+          expect(updated).toContain('the right to SELECT from the view');
+          expect(updated).not.toContain('Create or change');
 
           await execute(project.url, `GRANT SELECT ON \`${database}\`.* TO ${user}`);
           await project.succeed('db', 'verify', '--schema-only', '--db', url.toString());

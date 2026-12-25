@@ -32,7 +32,7 @@ import {
   type LoweredStatement,
   type SqlExecuteRequest,
 } from '@internal/sql-relational-core/ast';
-import type { SqlSchemaIR } from '@internal/sql-schema-ir/types';
+import { SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { assembleMysqlCodecRegistry, type MysqlCodecRegistry } from '@internal/target-mysql/codecs';
 import { PRISMA_TABLE_NAMES, PRISMA_TABLES_LOCATIONS } from '@internal/target-mysql/contract-free';
 import type { MysqlCreateTable, MysqlDdlNode, MysqlDdlVisitor } from '@internal/target-mysql/ddl';
@@ -338,7 +338,7 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
       this.declaredDataTypes,
       this.viewColumnType,
     );
-    return buildMysqlSchemaIR(
+    const schema = await buildMysqlSchemaIR(
       {
         ...catalog,
         tables: catalog.tables.filter(
@@ -359,8 +359,14 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
         );
       },
       declaredIndexes(contract),
-      views,
     );
+    return Object.keys(views).length === 0
+      ? schema
+      : new SqlSchemaIR({
+          tables: schema.tables,
+          views,
+          databaseVersionText: schema.databaseVersionText,
+        });
   }
 }
 

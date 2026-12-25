@@ -3,9 +3,12 @@ import { resolveIntrospectedColumnType } from '@internal/family-sql/control-adap
 import type { DataType } from '@internal/framework-components/codec';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
 import { SqlQueryError } from '@internal/sql-errors';
-import { type SqlViewColumnIRInput, SqlViewIR } from '@internal/sql-schema-ir/types';
+import {
+  type SqlViewColumnIRInput,
+  SqlViewIR,
+  type SqlViewIRInput,
+} from '@internal/sql-schema-ir/types';
 import { mysqlBoolean, mysqlDecimal } from '@internal/target-mysql/data-types';
-import { viewReadFailureReason } from '@internal/target-mysql/errors';
 import { quoteIdentifier, quoteLiteral } from '@internal/target-mysql/sql-utils';
 import { defineOwn, type MysqlColumnRow } from './introspection';
 
@@ -67,7 +70,7 @@ export async function introspectDeclaredViews(
       defineOwn(views, name, new SqlViewIR({ name, columns: {}, occupiedBy }));
       continue;
     }
-    const unreadable = await reasonUnreadable(driver, name);
+    const refused = await probe(driver, name);
     const viewColumns: Record<string, SqlViewColumnIRInput> = {};
     for (const row of columns.filter(({ table_name }) => table_name === found.name)) {
       const column = row.column_name;
@@ -78,9 +81,7 @@ export async function introspectDeclaredViews(
     defineOwn(
       views,
       name,
-      unreadable === undefined
-        ? new SqlViewIR({ name, columns: viewColumns })
-        : new SqlViewIR({ name, columns: {}, unreadable }),
+      new SqlViewIR({ name, columns: refused === undefined ? viewColumns : {}, ...refused }),
     );
   }
   return views;
@@ -88,16 +89,31 @@ export async function introspectDeclaredViews(
 
 const PROBE = 'prisma_view_probe';
 
-async function reasonUnreadable(driver: Driver, view: string): Promise<string | undefined> {
+/** The server's error numbers that say nothing about the view it was asked to read: no right to the database, the table or a column, and no room for another prepared statement. */
+const SAYS_NOTHING_ABOUT_THE_VIEW: ReadonlySet<unknown> = new Set([1044, 1142, 1143, 1461]);
+
+/** Why the server doesn't read a view, or doesn't let Prisma find out; `undefined` for a view that works. */
+async function probe(
+  driver: Driver,
+  view: string,
+): Promise<Pick<SqlViewIRInput, 'unreadable' | 'unchecked'> | undefined> {
   const select = `SELECT * FROM ${quoteIdentifier(view)}`;
   try {
     await driver.query(`PREPARE ${PROBE} FROM ${quoteLiteral(select)}`);
   } catch (error) {
     if (!SqlQueryError.is(error)) throw error;
-    return viewReadFailureReason(error);
+    const reason = error.message.replace(/\.$/, '');
+    return SAYS_NOTHING_ABOUT_THE_VIEW.has(serverErrorNumber(error))
+      ? { unchecked: reason }
+      : { unreadable: reason };
   }
   await driver.query(`DEALLOCATE PREPARE ${PROBE}`);
   return undefined;
+}
+
+/** The server's error number, which the driver keeps on the cause of the error it reports. */
+function serverErrorNumber({ cause }: SqlQueryError): unknown {
+  return typeof cause === 'object' && cause !== null ? Reflect.get(cause, 'errno') : undefined;
 }
 
 const COMPUTED_BOOLEAN = /^(?:tinyint|int|bigint)$/i;

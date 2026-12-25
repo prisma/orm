@@ -96,6 +96,8 @@ export interface SqlViewIRInput {
   readonly occupiedBy?: string;
   /** Why the database can't read the view it has, in its own words, such as `no such table: main.order`. Introspected side only. */
   readonly unreadable?: string;
+  /** Why the database didn't let Prisma find out whether it can read the view, in its own words, such as that the user may not select from it. Introspected side only. */
+  readonly unchecked?: string;
 }
 
 /** A view a contract declares, plain or materialized. Introspection reads only the views the contract declares, so a tree holds no others. */
@@ -106,6 +108,8 @@ export class SqlViewIR extends SqlSchemaIRNode implements DiffableNode {
   readonly columns: Readonly<Record<string, SqlViewColumnIR>>;
   declare readonly occupiedBy?: string;
   declare readonly unreadable?: string;
+  /** Nothing is known to be wrong with such a view, but it counts as a difference, so that no database is signed whose views were not checked. */
+  declare readonly unchecked?: string;
 
   constructor(input: SqlViewIRInput) {
     super();
@@ -120,6 +124,7 @@ export class SqlViewIR extends SqlSchemaIRNode implements DiffableNode {
     );
     if (input.occupiedBy !== undefined) this.occupiedBy = input.occupiedBy;
     if (input.unreadable !== undefined) this.unreadable = input.unreadable;
+    if (input.unchecked !== undefined) this.unchecked = input.unchecked;
     freezeNode(this);
   }
 
@@ -132,7 +137,8 @@ export class SqlViewIR extends SqlSchemaIRNode implements DiffableNode {
     return (
       this.id === actual.id &&
       this.occupiedBy === actual.occupiedBy &&
-      this.unreadable === actual.unreadable
+      this.unreadable === actual.unreadable &&
+      this.unchecked === actual.unchecked
     );
   }
 
@@ -143,7 +149,13 @@ export class SqlViewIR extends SqlSchemaIRNode implements DiffableNode {
         cause: 'differs',
       };
     }
-    const { occupiedBy, unreadable } = viewNode(other);
+    const { occupiedBy, unreadable, unchecked } = viewNode(other);
+    if (unchecked !== undefined) {
+      return {
+        text: `The database has view "${this.name}", but Prisma can't tell whether it works: ${unchecked}.`,
+        cause: 'differs',
+      };
+    }
     if (unreadable !== undefined) {
       return {
         text: `The database has view "${this.name}" and can't read it: ${unreadable}. Put back what it reads, or drop the view and create it again with other SQL. \`db update\` doesn't change views.`,

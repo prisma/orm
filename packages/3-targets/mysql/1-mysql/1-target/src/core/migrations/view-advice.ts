@@ -6,6 +6,10 @@ import type { FutureCase } from '@internal/utils/types';
 const NOTHING_REFUSED =
   'MySQL and MariaDB drop a table or a column that a view reads without an error';
 
+/** What to do when the server didn't let Prisma find out whether a view works. Nothing is known to be wrong with the view, so nobody should change it. */
+export const UNCHECKED_VIEW_ADVICE =
+  'Prisma has the server prepare a SELECT from each declared view, without running it. Give the user that Prisma connects as the right to SELECT from the view and, if the server has reached max_prepared_stmt_count, raise that; then run the command again.';
+
 /** The names are quoted with backticks, so no text here puts the SQL itself in backticks. */
 export const MYSQL_VIEW_TEXTS: ViewTexts = {
   dropViews: (sqlNames) =>
@@ -14,6 +18,7 @@ export const MYSQL_VIEW_TEXTS: ViewTexts = {
   beforeTheView: "If something else has the view's name, drop or rename that first.",
   whatAViewUses: 'a table or a column',
   whenAViewReadsAChange: `${NOTHING_REFUSED}, and leave the view broken`,
+  whenAViewIsUnchecked: UNCHECKED_VIEW_ADVICE,
   whenARemovedViewIsBroken: `${NOTHING_REFUSED}. So a plan that drops one ends with a check that the view can still be read, and fails if it can't.`,
 };
 
@@ -85,31 +90,41 @@ export function viewStepComment(sqlName: string, reason: ViewStepReason): string
   }
 }
 
-/** What to do when the server didn't let Prisma find out whether a view works. Nothing is known to be wrong with the view, so nobody should change it. */
-export const UNKNOWN_VIEW_STATE_ADVICE =
-  'Prisma has the server prepare a SELECT from each declared view, without running it. Give the user that Prisma connects as the right to SELECT from the view and, if the server has reached max_prepared_stmt_count, raise that; then run the command again.';
-
-/** What to do about views that a run broke. Nothing the run did is undone, so the view gets SQL for the tables as they are now; `migration` is the one to change, in words, when the run applied migrations. */
-export function brokenViewsAdvice(input: {
+/** What to do about views that a run broke. Nothing the run did is undone, so a view gets SQL for the tables as they are now. */
+export interface BrokenViews {
   readonly sqlNames: readonly string[];
-  readonly migration: string | undefined;
+  /** Whether the contract marks all of them `observed`, so that somebody else has to repair them. */
   readonly observed: boolean;
-}): string {
-  const [it, each] = input.sqlNames.length === 1 ? ['the view', ''] : ['each view', ' for each'];
-  const replace = input.sqlNames
-    .map((sqlName) => `CREATE OR REPLACE VIEW ${sqlName} AS SELECT ...`)
-    .join(' and ');
-  const start = `${NOTHING_REFUSED}, and what this run changed stays changed. Give ${it} SQL that fits the tables as they are now.`;
-  const advice =
-    input.migration === undefined
-      ? `Run ${replace} yourself; then run this command again.`
-      : `In the migration.ts of ${input.migration}, add a \`rawSql\` step${each} after the change that breaks it, with ${replace}. Run the file with \`node\`, and run \`prisma db migrate\` again, which skips the changes that are there already. If it is the migration of an extension, or another database has applied it, leave the file alone and run the SQL yourself before you run the command again.`;
-  const observed = input.observed
-    ? ' The contract marks the view observed, so running the command again without this records the database as it is. Until the view can be read, `prisma db verify` names it in a warning, and `prisma db verify --schema-only` says why.'
-    : '';
-  return `${start} ${advice}${observed}`;
 }
 
-/** What to do when a step that creates a view can't run because a later migration of the same run has already removed what it reads. */
-export const STEP_RUNS_AGAIN_ADVICE =
-  'If an earlier `prisma db migrate` stopped in a later migration, what it had changed stayed, and this step runs a second time. If the later migration has already dropped what the view reads, create that again, for which an empty column or table is enough, and run `prisma db migrate` again: the later migration drops it once more. A database that was empty before can be dropped and created anew instead.';
+function replaceStatements({ sqlNames }: BrokenViews): string {
+  return sqlNames.map((sqlName) => `CREATE OR REPLACE VIEW ${sqlName} AS SELECT ...`).join(' and ');
+}
+
+/** `migration` is the one to change, in words, when the run applied migrations. */
+export function brokenViewsAdvice(views: BrokenViews, migration: string | undefined): string {
+  const cause = `${NOTHING_REFUSED}, and what this run changed stays changed.`;
+  const replace = replaceStatements(views);
+  if (views.observed) {
+    return `${cause} The contract marks the view observed, so running the command again goes on and records the database as it is. Tell the owner of the view, who has to give it SQL that fits the tables as they are now, with ${replace}. Until then \`prisma db verify\` names it in a warning, and \`prisma db verify --schema-only\` says why.`;
+  }
+  const [it, each] = views.sqlNames.length === 1 ? ['the view', ''] : ['each view', ' for each'];
+  const advice =
+    migration === undefined
+      ? `Run ${replace} yourself; then run this command again.`
+      : `In the migration.ts of ${migration}, add a \`rawSql\` step${each} after the change that breaks it, with ${replace}. Run the file with \`node\`, and run \`prisma db migrate\` again, which skips the changes that are there already. If it is the migration of an extension, or another database has applied it, leave the file alone and run the SQL yourself before you run the command again.`;
+  return `${cause} Give ${it} SQL that fits the tables as they are now. ${advice}`;
+}
+
+/** What to add to the error of a run that stopped for another reason and had broken views by then. */
+export function alsoBrokenViewsNote(views: BrokenViews, reasons: readonly string[]): string {
+  const them = views.sqlNames.length === 1 ? 'it' : 'them';
+  const next = views.observed
+    ? `The contract marks ${them} observed, so the next run goes on without a word about ${them}: tell the owner. \`prisma db verify\` warns until ${them === 'it' ? 'it' : 'they'} can be read.`
+    : `Unless a later step gives ${them} SQL that fits the tables as they are now, do that with ${replaceStatements(views)}.`;
+  return `This run has also broken ${views.sqlNames.join(', ')}, because what it changed before the failure stays: ${reasons.join('; ')}. ${next}`;
+}
+
+/** What to do when an operation fails that is in no last migration of a run: the run may repeat one that stopped, and MySQL records a run only at its end. */
+export const RUNS_AGAIN_ADVICE =
+  'If an earlier `prisma db migrate` stopped in a later migration, what it had changed stayed, and this migration runs again. The later migration may have changed what this step needs. Undo that by hand: create again what it dropped, for which an empty column or table is enough, and drop or rename what has the name of this table or view now. Dropping a table deletes its rows, so keep those you need. Then run `prisma db migrate` again: the later migration makes its change once more. A database that was empty before can be created anew instead.';

@@ -7,10 +7,11 @@ import { SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { describe, expect, it } from 'vitest';
 import type { MysqlPlanTargetDetails } from '../../src/core/migrations/planner-target-details';
 import { createMysqlMigrationRunner } from '../../src/core/migrations/runner';
-import { viewReadFailureReason } from '../../src/core/server-errors';
 
 const BREAK = 'DROP TABLE helper';
 const REPAIR = 'CREATE OR REPLACE VIEW helped AS SELECT 1 AS id';
+const DENIED = "SELECT command denied to user 'u'@'%' for table 'helped'";
+const FAIL = 'SELECT * FROM missing';
 const REASON = "View 'db.helped' references invalid table(s)";
 
 interface Space {
@@ -23,17 +24,20 @@ interface Space {
 /** Runs an extension and then the application, on a database where a view `helped` reads the table `helper`. */
 async function run(
   spaces: { readonly ext: Space; readonly app: Space },
-  brokenBefore = false,
-  reason = REASON,
+  state: 'readable' | 'broken' | 'unchecked' = 'readable',
+  afterBreak: 'broken' | 'unchecked' = 'broken',
 ) {
-  let broken = brokenBefore;
+  let now: typeof state = state;
+  const sent: string[] = [];
   const signed: string[] = [];
   const driver = {
     familyId: 'sql',
     targetId: 'mysql',
     async query(sql: string) {
-      if (sql === BREAK) broken = true;
-      if (sql === REPAIR) broken = false;
+      sent.push(sql);
+      if (sql === BREAK) now = afterBreak;
+      if (sql === REPAIR) now = 'readable';
+      if (sql === FAIL) throw new Error("Table 'missing' doesn't exist");
       if (sql.startsWith('SELECT GET_LOCK')) return { rows: [{ acquired: '1' }] };
       if (sql.startsWith('SELECT VERSION()')) return { rows: [{ version: '8.4.3' }] };
       return { rows: [{ result: '1' }] };
@@ -46,7 +50,12 @@ async function run(
       new SqlSchemaIR({
         tables: {},
         views: {
-          helped: { name: 'helped', columns: {}, ...(broken ? { unreadable: reason } : {}) },
+          helped: {
+            name: 'helped',
+            columns: {},
+            ...(now === 'broken' ? { unreadable: REASON } : {}),
+            ...(now === 'unchecked' ? { unchecked: DENIED } : {}),
+          },
         },
       }),
     verifySchema: () => ({ ok: true }),
@@ -103,14 +112,21 @@ async function run(
       };
     }),
   });
-  return { signed, result };
+  return { signed, sent, result };
 }
 
 async function failureOf(...input: Parameters<typeof run>) {
-  const { signed, result } = await run(...input);
+  const { signed, sent, result } = await run(...input);
   if (result.ok) throw new Error('expected the run to fail');
   const { message, why = '', meta } = result.failure;
-  return { signed, message, why, space: meta.failingSpace, unchanged: meta.databaseUnchanged };
+  return {
+    signed,
+    sent,
+    message,
+    why,
+    space: meta.failingSpace,
+    unchanged: meta.databaseUnchanged,
+  };
 }
 
 describe('a view that a run breaks', () => {
@@ -125,9 +141,10 @@ describe('a view that a run breaks', () => {
         space: 'app',
         unchanged: false,
       });
-      expect(failure.why).toContain('In the migration.ts of migration "app_1", add a');
-      expect(failure.why.includes('The contract marks the view observed')).toBe(
-        control === 'observed',
+      expect(failure.why).toContain(
+        control === 'external'
+          ? 'In the migration.ts of migration "app_1", add a'
+          : 'so running the command again goes on',
       );
     },
   );
@@ -176,29 +193,58 @@ describe('a view that a run breaks', () => {
   });
 
   it('is told from one that the server no longer lets Prisma look at', async () => {
-    const unknown = viewReadFailureReason(
-      Object.assign(new Error("Can't create more than max_prepared_stmt_count statements"), {
-        errno: 1461,
-      }),
-    );
     const failure = await failureOf(
       { ext: { sql: [] }, app: { control: 'observed', sql: [BREAK] } },
-      false,
-      unknown,
+      'readable',
+      'unchecked',
     );
 
     expect(failure).toMatchObject({
       signed: ['ext'],
-      message: `Prisma can't check whether this run broke \`helped\`. ${unknown}.`,
+      message: `Prisma can't tell whether \`helped\` works, so the database is not signed. ${DENIED}.`,
     });
-    expect(failure.why).toContain('if the server has reached max_prepared_stmt_count, raise that');
     expect(failure.why).not.toContain('CREATE OR REPLACE VIEW');
+  });
+
+  it.each([
+    ['observed', 'the next run goes on without a word about it: tell the owner'],
+    ['external', 'do that with CREATE OR REPLACE VIEW `helped` AS SELECT ...'],
+  ] as const)(
+    'is named, where it is %s, by a run that stops for another reason',
+    async (control, advice) => {
+      const failure = await failureOf({
+        ext: { sql: [] },
+        app: { control, sql: [BREAK, FAIL] },
+      });
+
+      expect(failure.message).toContain(FAIL);
+      expect(failure.why).toContain("Table 'missing' doesn't exist. This run has also broken");
+      expect(failure.why).toContain(advice);
+    },
+  );
+
+  it('is named too when an extension broke it before the application failed', async () => {
+    const failure = await failureOf({
+      ext: { sql: [BREAK] },
+      app: { control: 'observed', sql: [FAIL] },
+    });
+
+    expect(failure.why).toContain('This run has also broken `helped`');
+  });
+
+  it('is not named by a run that broke none', async () => {
+    const failure = await failureOf(
+      { ext: { sql: [] }, app: { control: 'observed', sql: [FAIL] } },
+      'broken',
+    );
+
+    expect(failure.why).not.toContain('helped');
   });
 
   it('is not blamed on a run that found it broken', async () => {
     const { signed } = await run(
       { ext: { sql: [] }, app: { control: 'observed', sql: ['SELECT 1'] } },
-      true,
+      'broken',
     );
 
     expect(signed).toEqual(['ext', 'app']);
@@ -209,4 +255,27 @@ it('asks nothing about views for contracts that declare none', async () => {
   const { signed } = await run({ ext: { sql: [] }, app: { sql: [BREAK] } });
 
   expect(signed).toEqual(['ext', 'app']);
+});
+
+describe('a view that the server does not let Prisma look at', () => {
+  it('stops the run before its first operation where it is external', async () => {
+    const failure = await failureOf(
+      { ext: { sql: ['SELECT 1'] }, app: { control: 'external', sql: [BREAK] } },
+      'unchecked',
+    );
+
+    expect(failure).toMatchObject({ signed: [], unchanged: true });
+    expect(failure.sent).not.toContain('SELECT 1');
+    expect(failure.message).toContain('so the run has not started');
+    expect(failure.why).toContain('the right to SELECT from the view');
+  });
+
+  it('does not stop it where it is observed', async () => {
+    const { signed } = await run(
+      { ext: { sql: [] }, app: { control: 'observed', sql: ['SELECT 1'] } },
+      'unchecked',
+    );
+
+    expect(signed).toEqual(['ext', 'app']);
+  });
 });

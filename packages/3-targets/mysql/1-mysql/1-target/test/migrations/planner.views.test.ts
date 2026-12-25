@@ -209,6 +209,26 @@ describe('migration plan', () => {
   });
 });
 
+describe('a server that ignores letter case', () => {
+  it('needs a view dropped whose name a table takes, which the warning says', () => {
+    const { warnings } = succeeded(plan(withView, contractOf({ customer, Totals: tableOf() })));
+
+    expect(warnings).toMatchObject([
+      {
+        summary: expect.stringContaining(
+          'it has the name of table `Totals`, so drop it there before this plan runs.',
+        ),
+      },
+    ]);
+  });
+
+  it('gets the check that leaves views out for a table whose name a view takes', () => {
+    const from = contractOf({ customer, Totals: tableOf() });
+
+    expect(migrationTs(plan(from, withView))).toContain("TABLE_TYPE <> 'VIEW'");
+  });
+});
+
 describe('db init and db update', () => {
   it('plan nothing where the view matches', async () => {
     const result = plan(null, withView, databaseOf(withView));
@@ -224,6 +244,23 @@ describe('db init and db update', () => {
     ["can't be read", databaseOf(withView, { totals: readableNoMore })],
   ])('are refused where a view %s', (_what, schema) => {
     expect(conflictsOf(plan(null, withView, schema))).toMatchSnapshot();
+  });
+
+  it.each([
+    ['nothing else changes', withView],
+    ['tables change too', contractOf({ customer, orders }, { totals })],
+  ])('ask for the right to read a view, and for no change to it, where %s', (_what, to) => {
+    const unchecked = new SqlViewIR({ name: 'totals', columns: {}, unchecked: 'SELECT denied' });
+    const [conflict] = conflictsOf(
+      plan(withTable, to, databaseOf(withView, { totals: unchecked })),
+    );
+
+    expect(conflict).toMatchObject({
+      summary:
+        "View `totals` doesn't match the contract. The database has the view, but Prisma can't tell whether it works: SELECT denied.",
+      why: expect.stringContaining('the right to SELECT from the view'),
+    });
+    expect(conflict?.why).not.toContain('Create or change');
   });
 
   it('are refused with both ways where tables change too', () => {

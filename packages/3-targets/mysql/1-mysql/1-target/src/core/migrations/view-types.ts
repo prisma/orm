@@ -15,8 +15,7 @@ import {
 } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { mysqlDecimal } from '../data-types';
-import { isUnknownViewState } from '../server-errors';
-import { UNKNOWN_VIEW_STATE_ADVICE } from './view-advice';
+import { UNCHECKED_VIEW_ADVICE } from './view-advice';
 
 type FieldTypeContext = Parameters<typeof pslTypeOfReported>[1];
 
@@ -36,24 +35,18 @@ function viewColumnOf(node: SchemaDiffIssue['expected']): SqlViewColumnIR | unde
   return found !== undefined && SqlViewColumnIR.is(found) ? found : undefined;
 }
 
-function viewOf(node: SchemaDiffIssue['expected']): SqlViewIR | undefined {
+function isUnchecked(node: SchemaDiffIssue['actual']): boolean {
   const found = schemaNode(node);
-  return found !== undefined && SqlViewIR.is(found) ? found : undefined;
+  return found !== undefined && SqlViewIR.is(found) && found.unchecked !== undefined;
 }
 
-function withUnknownStateAdvice(issue: SchemaDiffIssue): SchemaDiffIssue {
-  const view = viewOf(issue.actual);
+function withUncheckedAdvice(issue: SchemaDiffIssue): SchemaDiffIssue {
   const { explanation } = issue;
-  return view?.unreadable === undefined ||
-    explanation === undefined ||
-    !isUnknownViewState(view.unreadable)
+  return explanation === undefined || !isUnchecked(issue.actual)
     ? issue
     : {
         ...issue,
-        explanation: {
-          ...explanation,
-          text: `${view.unreadable}: "${view.name}". ${UNKNOWN_VIEW_STATE_ADVICE}`,
-        },
+        explanation: { ...explanation, text: `${explanation.text} ${UNCHECKED_VIEW_ADVICE}` },
       };
 }
 
@@ -62,7 +55,7 @@ export function withMysqlViewAdvice(
   issues: readonly SchemaDiffIssue[],
   components: ReadonlyArray<TargetBoundComponentDescriptor<'sql', string>>,
 ): readonly SchemaDiffIssue[] {
-  return withTypeAdvice(issues.map(withUnknownStateAdvice), components);
+  return withTypeAdvice(issues.map(withUncheckedAdvice), components);
 }
 
 /**
@@ -84,7 +77,12 @@ function withTypeAdvice(
     ) {
       return issue;
     }
-    const text = `${explanation.text} Either give the field the type the view returns, ${fieldTypeOf(actual, actual.reportedType, context)}, which can change the values your code gets, or change the view's SQL to return the declared type. Take care with a cast there: it can round or cut a value without an error. \`db update\` doesn't change views.`;
+    const fieldType = fieldTypeOf(actual, actual.reportedType, context);
+    const ways =
+      fieldType === undefined
+        ? "No field type states what the view returns, so change the view's SQL to return the declared type."
+        : `Either give the field the type the view returns, ${fieldType}, which can change the values your code gets, or change the view's SQL to return the declared type.`;
+    const text = `${explanation.text} ${ways} Take care with a cast there: it can round or cut a value without an error. \`db update\` doesn't change views.`;
     return { ...issue, explanation: { ...explanation, text } };
   });
 }
@@ -105,14 +103,17 @@ function fieldTypeContext(
 }
 
 const ENUM = /^enum\((.*)\)$/is;
+const SET = /^set\(/i;
 
 function fieldTypeOf(
   { storedType }: SqlViewColumnIR,
   reported: ReportedSqlType,
   context: FieldTypeContext,
-): string {
+): string | undefined {
   const members = ENUM.exec(reported.text)?.[1];
   if (members !== undefined) return `an enum with the members ${members}, in this order`;
+  // A raw type is one type name, which a set with its members isn't.
+  if (SET.test(reported.text)) return undefined;
   const call = pslTypeOfReported(reported, context);
   if (call !== undefined) {
     const args = call.args.map(({ name, text }) =>

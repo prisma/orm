@@ -133,7 +133,7 @@ export function planMysqlViews(input: {
   return {
     ...planned,
     calls: calls.map((call) =>
-      call instanceof DropTableCall && declaredViewNamed(contract, call.tableName) !== undefined
+      call instanceof DropTableCall && takesNameOf(expected, call.tableName)
         ? new DropTableForViewCall(call.tableName, targetId)
         : call,
     ),
@@ -143,14 +143,26 @@ export function planMysqlViews(input: {
   };
 }
 
-/** A server that ignores letter case takes a view renamed only in case for the same view, and a plan, which doesn't know the server, for two. */
-function sameNameOnSomeServers(expected: SqlSchemaIR, name: string): string {
-  const same = Object.keys(expected.views ?? {}).find(
-    (other) => other !== name && other.toLowerCase() === name.toLowerCase(),
-  );
-  return same === undefined
+const sameButForCase = (left: string, right: string) => left.toLowerCase() === right.toLowerCase();
+
+/** Whether a view of the end tree has a table's name, on a server that ignores letter case too. */
+function takesNameOf({ views = {} }: SqlSchemaIR, table: string): boolean {
+  return Object.keys(views).some((view) => sameButForCase(view, table));
+}
+
+/** A server that ignores letter case takes two names that differ only in it for one, which a plan, that doesn't know the server, takes for two. */
+function sameNameOnSomeServers({ views = {}, tables }: SqlSchemaIR, name: string): string {
+  const same = (names: Readonly<Record<string, unknown>>) =>
+    Object.keys(names).find((other) => other !== name && sameButForCase(other, name));
+  const [view, table] = [same(views), same(tables)];
+  const where =
+    '. Where the server ignores letter case in names (lower_case_table_names is not 0), ';
+  if (view !== undefined) {
+    return `${where}it is the same view as ${quoteIdentifier(view)}, so don't drop it there`;
+  }
+  return table === undefined
     ? ''
-    : `. Where the server ignores letter case in names (lower_case_table_names is not 0), it is the same view as ${quoteIdentifier(same)}, so don't drop it there`;
+    : `${where}it has the name of table ${quoteIdentifier(table)}, so drop it there before this plan runs`;
 }
 
 function viewStep(view: DeclaredView, reason: ViewStepReason, targetId: string): ViewSqlCall {

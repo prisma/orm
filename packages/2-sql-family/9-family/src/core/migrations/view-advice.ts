@@ -12,6 +12,8 @@ export interface ViewTexts {
   readonly whenAViewReadsAChange: string;
   /** Whether a view can be in the way of a change to something it doesn't read. Then a view is dropped before a change in any case. */
   readonly viewsBlockOtherChanges?: boolean;
+  /** How to let Prisma find out whether a view works, as whole sentences, where a database can refuse to tell. */
+  readonly whenAViewIsUnchecked?: string;
   /** What happens to a view that left the contract when the plan drops what it uses, as a sentence, where the database doesn't refuse that. */
   readonly whenARemovedViewIsBroken?: string;
 }

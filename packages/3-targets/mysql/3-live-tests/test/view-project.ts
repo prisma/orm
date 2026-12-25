@@ -42,7 +42,7 @@ export const mariadbViewServer: ViewServer = {
   capabilities: ['mariadb10_11', 'mariadbDriver'],
 };
 
-/** The columns of a table or view, each with its type call, such as `Int()` or `String({ length: 20 }).optional()`. */
+/** The columns of a table or view, each with its type call, such as `Int()` or `String({ length: 20 }).optional()`, or the members of an enum, as in `enum:open,done`. */
 type Columns = Readonly<Record<string, string>>;
 
 export interface ViewSpec {
@@ -62,6 +62,11 @@ function contractSource({ facade, capabilities }: ViewServer, spec: ViewSpec): s
   const fields = (columns: Columns) =>
     Object.entries(columns)
       .map(([column, type]) => {
+        if (type.startsWith('enum:')) {
+          const members = type.slice('enum:'.length).split(',');
+          const written = members.map((name) => `member('${name}', '${name}')`).join(', ');
+          return `${column}: field.namedType(enumType('E_${column}', { codecId: 'mysql/enum@1' }, ${written}))`;
+        }
         const [call = type, optional] = type.split('.optional');
         return `${column}: field.column(type.${call})${optional === undefined ? '' : '.optional()'}`;
       })
@@ -87,7 +92,7 @@ function contractSource({ facade, capabilities }: ViewServer, spec: ViewSpec): s
       ),
     ),
   ];
-  return `import { defineContract, sql, ${capabilities.join(', ')} } from '${facade}/contract-builder';
+  return `import { defineContract, enumType, member, sql, ${capabilities.join(', ')} } from '${facade}/contract-builder';
 
 export const contract = defineContract(
   { requiredCapabilities: [${capabilities.map((name) => `...${name}`).join(', ')}] },

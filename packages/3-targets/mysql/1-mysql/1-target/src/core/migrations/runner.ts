@@ -37,7 +37,7 @@ import type { SqlControlDriverInstance, SqlStorage } from '@internal/sql-contrac
 import { SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
-import { notOk, ok, okVoid, type Result } from '@internal/utils/result';
+import { type NotOk, notOk, ok, okVoid, type Result } from '@internal/utils/result';
 import { isStructuredError, type StructuredError } from '@internal/utils/structured-error';
 import { mysqlError } from '../errors';
 import {
@@ -45,7 +45,7 @@ import {
   PRISMA_TABLES_LOCATIONS,
   type PrismaTableName,
 } from '../prisma-tables';
-import { isNoSuchTableError, isUnknownViewState } from '../server-errors';
+import { isNoSuchTableError } from '../server-errors';
 import { withSignatureLock } from '../signature-lock';
 import { firstValueHolds, quoteIdentifier } from '../sql-utils';
 import {
@@ -77,9 +77,11 @@ import { readMysqlOperations } from './read-operations';
 import { MYSQL_RESERVED_TABLES } from './reserved-tables';
 import { variantRowsCondition } from './variant-rows';
 import {
+  alsoBrokenViewsNote,
+  type BrokenViews,
   brokenViewsAdvice,
-  STEP_RUNS_AGAIN_ADVICE,
-  UNKNOWN_VIEW_STATE_ADVICE,
+  RUNS_AGAIN_ADVICE,
+  UNCHECKED_VIEW_ADVICE,
 } from './view-advice';
 import { declaredViewNamed } from './view-planning';
 
@@ -93,13 +95,18 @@ interface AppliedOperations {
   readonly executedCount: number;
 }
 
-/** Declared views that the database has and can't read, by name, with the reason. */
-type UnreadableViews = ReadonlyMap<string, string>;
+/** Declared views by name, each with the server's reason. */
+type Views = ReadonlyMap<string, string>;
+
+interface ViewStates {
+  readonly unreadable: Views;
+  /** Those the server didn't let Prisma look at. */
+  readonly unchecked: Views;
+}
 
 /** What a run needs to notice the views it breaks. */
 interface ViewsRun {
-  /** The views the database couldn't read before the first operation, with the reason. */
-  readonly unreadableBefore: UnreadableViews;
+  readonly before: ViewStates;
   /** Whether `db migrate` runs, and not `db init` or `db update`, whose operations are in no migration of the application. */
   readonly appliesMigrations: boolean;
   /** The spaces of the run up to the one that is applied now. */
@@ -113,6 +120,33 @@ function declaresViews(contract: Contract<SqlStorage>): boolean {
 function migrationDirectories({ migrationEdges }: Options): readonly string[] {
   return migrationEdges.flatMap(({ dirName, operationCount }) =>
     dirName === '' || operationCount === 0 ? [] : [dirName],
+  );
+}
+
+function isObserved({ spaces }: ViewsRun, name: string): boolean {
+  return spaces.some(
+    ({ destinationContract }) =>
+      declaredViewNamed(destinationContract, name)?.control === 'observed',
+  );
+}
+
+function brokenViewsOf(views: ViewsRun, broken: Views): BrokenViews {
+  const names = [...broken.keys()];
+  return {
+    sqlNames: names.map(quoteIdentifier),
+    observed: names.every((name) => isObserved(views, name)),
+  };
+}
+
+function uncheckedFailure(
+  views: readonly (readonly [name: string, reason: string])[],
+  consequence: string,
+): Result<never, SqlMigrationRunnerFailure> {
+  const sqlNames = views.map(([name]) => quoteIdentifier(name));
+  return runnerFailure(
+    'MIGRATION.EXECUTION_FAILED',
+    `Prisma can't tell whether ${sqlNames.join(', ')} works, so ${consequence}. ${views.map(([, reason]) => reason).join('; ')}.`,
+    { why: UNCHECKED_VIEW_ADVICE, meta: { dependentViews: sqlNames } },
   );
 }
 
@@ -148,6 +182,13 @@ function withSpaceFacts<T extends StructuredError>(
   databaseUnchanged: boolean,
 ): T {
   return Object.assign(error, { meta: { ...(error.meta ?? {}), failingSpace, databaseUnchanged } });
+}
+
+/** The error with a further sentence after its own reason. */
+function withAddedWhy<T extends StructuredError>(error: T, added: string | undefined): T {
+  if (added === undefined) return error;
+  const why = error.why?.replace(/\.$/, '');
+  return Object.assign(error, { why: why === undefined ? added : `${why}. ${added}` });
 }
 
 /** Whether the database lacks `table`. The server is asked to open it, since `information_schema` also hides a table the role holds no grant on: only its answer that no such table exists means the table is missing, and any other failure is thrown. */
@@ -227,10 +268,10 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
 
   async executeOnConnection(options: Options): Promise<SqlMigrationRunnerResult> {
     ensureNoSpaceDeclaresReservedName([options], MYSQL_RESERVED_TABLES);
-    return this.#applySpace(
-      options,
-      { changedDatabase: false },
-      await this.#viewsBefore(options.driver, [options]),
+    const views = await this.#viewsBefore(options.driver, [options]);
+    return (
+      this.#uncheckedViewsFailure(views) ??
+      this.#applySpace(options, { changedDatabase: false }, views)
     );
   }
 
@@ -240,24 +281,26 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
   ): Promise<MigrationRunnerResult> {
     const perSpaceResults: { space: string; value: SqlMigrationRunnerSuccessValue }[] = [];
     let changedBefore = false;
-    const views = await this.#viewsBefore(driver, perSpaceOptions);
+    let run: ViewsRun | undefined;
     for (const [index, spaceOptions] of perSpaceOptions.entries()) {
       const space = spaceOptions.space ?? spaceOptions.plan.spaceId;
       const progress: SpaceProgress = { changedDatabase: false };
       let result: Result<SqlMigrationRunnerSuccessValue, MigrationRunnerFailure>;
+      let views: ViewsRun | undefined;
       try {
-        result = await this.#applySpace(
-          { ...spaceOptions, driver, space },
-          progress,
-          views === undefined
-            ? undefined
-            : { ...views, spaces: perSpaceOptions.slice(0, index + 1) },
-        );
+        if (index === 0) run = await this.#viewsBefore(driver, perSpaceOptions);
+        views = run && { ...run, spaces: perSpaceOptions.slice(0, index + 1) };
+        result =
+          (index === 0 ? this.#uncheckedViewsFailure(run) : undefined) ??
+          (await this.#applySpace({ ...spaceOptions, driver, space }, progress, views));
       } catch (error) {
         if (isInvariantError(error)) throw error;
         const databaseUnchanged = !changedBefore && !progress.changedDatabase;
-        if (isStructuredError(error)) throw withSpaceFacts(error, space, databaseUnchanged);
-        result = notOk(failureFromThrown(error));
+        const alsoBroken = await this.#alsoBrokenViews(driver, views);
+        if (isStructuredError(error)) {
+          throw withSpaceFacts(withAddedWhy(error, alsoBroken), space, databaseUnchanged);
+        }
+        result = notOk(withAddedWhy(failureFromThrown(error), alsoBroken));
       }
       if (!result.ok) {
         return notOk(
@@ -319,7 +362,10 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     const applied: AppliedOperations = skipOperations
       ? { result: okVoid(), executed: [], executedCount: 0 }
       : await this.#applyOperations(driver, options, operations, progress);
-    if (!applied.result.ok) return applied.result;
+    if (!applied.result.ok) {
+      const alsoBroken = await this.#alsoBrokenViews(driver, views);
+      return notOk(withAddedWhy(applied.result.failure, alsoBroken));
+    }
 
     if (views !== undefined) {
       const broken = await this.#brokenViewsFailure(driver, views);
@@ -363,7 +409,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       return undefined;
     }
     return {
-      unreadableBefore: await this.#unreadableViews(driver, spaces),
+      before: await this.#viewStates(driver, spaces),
       appliesMigrations: spaces.every(({ migrationEdges }) =>
         migrationEdges.every(({ dirName }) => dirName !== ''),
       ),
@@ -371,59 +417,84 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     };
   }
 
-  async #unreadableViews(driver: Driver, spaces: readonly Options[]): Promise<UnreadableViews> {
+  async #viewStates(driver: Driver, spaces: readonly Options[]): Promise<ViewStates> {
     const unreadable = new Map<string, string>();
+    const unchecked = new Map<string, string>();
     for (const { destinationContract: contract } of spaces) {
       if (!declaresViews(contract)) continue;
       const schema = await this.family.introspect({ driver, contract });
       if (!(schema instanceof SqlSchemaIR)) continue;
       for (const view of Object.values(schema.views ?? {})) {
         if (view.unreadable !== undefined) unreadable.set(view.name, view.unreadable);
+        if (view.unchecked !== undefined) unchecked.set(view.name, view.unchecked);
       }
     }
-    return unreadable;
+    return { unreadable, unchecked };
   }
 
-  /** The failure of a run after which a declared view can't be read, unless it couldn't be read before: MySQL drops a table or a column under a view without an error. It looks before each signature, because the signature of a space is final once it is written, and at the views of the spaces before it too, which a later space can break. */
+  /** The refusal to begin a run whose check at the end can't succeed, because the server doesn't let Prisma look at an `external` view: what the run changed would stay. */
+  #uncheckedViewsFailure(
+    views: ViewsRun | undefined,
+  ): Result<never, SqlMigrationRunnerFailure> | undefined {
+    if (views === undefined) return undefined;
+    const external = [...views.before.unchecked].filter(([name]) => !isObserved(views, name));
+    return external.length === 0
+      ? undefined
+      : uncheckedFailure(external, 'the run has not started, because it could not be recorded');
+  }
+
+  /** The views that the run has broken so far: MySQL drops a table or a column under a view without an error. */
+  async #brokenViews(
+    driver: Driver,
+    views: ViewsRun,
+  ): Promise<{ readonly broken: Views; readonly unchecked: Views }> {
+    const { unreadable, unchecked } = await this.#viewStates(driver, views.spaces);
+    const { before } = views;
+    const isNew = ([name]: readonly [string, string]) =>
+      !before.unreadable.has(name) && !before.unchecked.has(name);
+    return {
+      broken: new Map([...unreadable].filter(isNew)),
+      unchecked: new Map([...unchecked].filter(isNew)),
+    };
+  }
+
+  /** What to add to the error of a run that stops for another reason. The next run finds the views broken and doesn't blame itself, so this is the only time that anybody hears of an `observed` one. Looking is an extra: when it fails, the first error stands alone. */
+  async #alsoBrokenViews(driver: Driver, views: ViewsRun | undefined): Promise<string | undefined> {
+    if (views === undefined) return undefined;
+    try {
+      const { broken } = await this.#brokenViews(driver, views);
+      return broken.size === 0
+        ? undefined
+        : alsoBrokenViewsNote(brokenViewsOf(views, broken), [...broken.values()]);
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** The failure of a run after which a declared view can't be read, unless it couldn't be read before. It looks before each signature, because the signature of a space is final once it is written, and at the views of the spaces before it too, which a later space can break. */
   async #brokenViewsFailure(
     driver: Driver,
-    { unreadableBefore, appliesMigrations, spaces }: ViewsRun,
+    views: ViewsRun,
   ): Promise<Result<never, SqlMigrationRunnerFailure> | undefined> {
-    const unreadable = [...(await this.#unreadableViews(driver, spaces))].filter(
-      ([name]) => !unreadableBefore.has(name),
-    );
-    if (unreadable.length === 0) return undefined;
-    const broken = unreadable.filter(([, reason]) => !isUnknownViewState(reason));
-    if (broken.length === 0) {
-      const views = unreadable.map(([name]) => quoteIdentifier(name));
-      return runnerFailure(
-        'MIGRATION.EXECUTION_FAILED',
-        `Prisma can't check whether this run broke ${views.join(', ')}. ${unreadable.map(([, reason]) => reason).join('; ')}.`,
-        { why: UNKNOWN_VIEW_STATE_ADVICE, meta: { dependentViews: views } },
-      );
+    const { broken, unchecked } = await this.#brokenViews(driver, views);
+    if (broken.size === 0) {
+      return unchecked.size === 0
+        ? undefined
+        : uncheckedFailure([...unchecked], 'the database is not signed');
     }
-    const names = broken.map(([name]) => name);
-    const sqlNames = names.map(quoteIdentifier);
-    const directories = spaces.flatMap(migrationDirectories);
+    const named = brokenViewsOf(views, broken);
+    const directories = views.spaces.flatMap(migrationDirectories);
+    const migration = !views.appliesMigrations
+      ? undefined
+      : directories.length === 1
+        ? `migration "${directories[0]}"`
+        : 'the migration that breaks it';
     return runnerFailure(
       'MIGRATION.EXECUTION_FAILED',
-      `The run leaves ${names.length === 1 ? 'a view' : 'views'} that can't be read. ${broken.map(([, reason]) => reason).join('; ')}.`,
+      `The run leaves ${broken.size === 1 ? 'a view' : 'views'} that can't be read. ${[...broken.values()].join('; ')}.`,
       {
-        why: brokenViewsAdvice({
-          sqlNames,
-          migration: !appliesMigrations
-            ? undefined
-            : directories.length === 1
-              ? `migration "${directories[0]}"`
-              : 'the migration that breaks it',
-          observed: names.every((name) =>
-            spaces.some(
-              ({ destinationContract }) =>
-                declaredViewNamed(destinationContract, name)?.control === 'observed',
-            ),
-          ),
-        }),
-        meta: { dependentViews: sqlNames },
+        why: brokenViewsAdvice(named, migration),
+        meta: { dependentViews: named.sqlNames },
       },
     );
   }
@@ -481,21 +552,17 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
           executed.push(skipRecord(operation));
           continue;
         }
+        const mayRunAgain =
+          hasLaterMigration(options, index) &&
+          (operation.id.startsWith('view.') || declaresViews(options.destinationContract));
+        const stopHere = ({ failure }: NotOk<SqlMigrationRunnerFailure>) =>
+          stop(notOk(withAddedWhy(failure, mayRunAgain ? RUNS_AGAIN_ADVICE : undefined)));
         if (runPrechecks) {
           const precheck = await this.#runChecks(driver, operation, 'precheck');
-          if (!precheck.ok) return stop(precheck);
+          if (!precheck.ok) return stopHere(precheck);
         }
-        const execution = await this.#runSteps(
-          driver,
-          operation,
-          progress,
-          operation.postcheck.length === 0 &&
-            hasLaterMigration(options, index) &&
-            (operation.id.startsWith('view.') || declaresViews(options.destinationContract))
-            ? STEP_RUNS_AGAIN_ADVICE
-            : undefined,
-        );
-        if (!execution.ok) return stop(execution);
+        const execution = await this.#runSteps(driver, operation, progress);
+        if (!execution.ok) return stopHere(execution);
         executedCount += 1;
         if (runPostchecks) {
           const postcheck = await this.#runChecks(driver, operation, 'postcheck');
@@ -645,12 +712,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
   }
 
   /** Runs an operation's steps, and records in `progress` each one that reached the database, which a DDL statement changes for good. */
-  async #runSteps(
-    driver: Driver,
-    operation: Op,
-    progress: SpaceProgress,
-    advice: string | undefined,
-  ): Promise<Checked> {
+  async #runSteps(driver: Driver, operation: Op, progress: SpaceProgress): Promise<Checked> {
     for (const step of operation.execute) {
       try {
         await driver.query(step.sql, step.params ?? []);
@@ -661,7 +723,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
           'MIGRATION.EXECUTION_FAILED',
           `Operation ${operation.id} failed during execution: ${step.description}`,
           {
-            why: advice === undefined ? message : `${message.replace(/\.$/, '')}. ${advice}`,
+            why: message,
             meta: { operationId: operation.id, stepDescription: step.description, sql: step.sql },
           },
         );
