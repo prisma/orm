@@ -302,7 +302,7 @@ describe('Journeys (MongoDB): conditions in a validator that the contract does n
     expect(verified.exitCode, outputOf(verified)).toBe(0);
 
     const deployed = await validator('users');
-    expect(deployed).not.toEqual({ $jsonSchema: users['$jsonSchema'] });
+    expect(deployed).not.toEqual({ $jsonSchema: Reflect.get(users, '$jsonSchema') });
     const addsBack = commands.find((line) => line.includes('getCollectionInfos({"name":"users"})'));
     await paste(db, addsBack ?? '');
     expect(await validator('users')).toEqual({ ...deployed, ...CONDITIONS });
