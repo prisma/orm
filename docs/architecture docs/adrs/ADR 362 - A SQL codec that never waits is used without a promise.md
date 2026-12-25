@@ -45,7 +45,8 @@ Below, a codec is **used directly** when the SQL family calls its `fromWireSync`
 
 3. **The choice is made for each column and each parameter.** One awaited column does not change how the others in its row are read. Lists are always awaited. A target's list decoder, which another package can supply, takes a list column apart and awaits each element, and a list parameter is written in the same way.
 4. **Values used directly come before anything that waits**, in a statement's rows and in its parameters. The rows of an `.include()` are an exception. The ORM client reads those itself, in column order, and awaits each value that needs it before it reads the next, so no promise is left behind there either.
-5. **A parameter whose value is itself a promise is awaited**, whatever its codec. TypeScript refuses such a value for a typed column, but plain JavaScript, a value typed `any` and a raw column do not.
+5. **A parameter whose value is itself a promise takes the asynchronous path.** Its codec's `toWire` receives the promise, and the runtime awaits what `toWire` returns. So the value behind the promise is sent when the codec returns what it is given, and when the parameter has no codec. A codec that calculates with its value gets the promise, and can write something wrong: `pg/jsonb@1` writes the text `{}`. TypeScript refuses a promise for a typed column, but plain JavaScript, a value typed `any` and a raw column do not.
+6. **A promise in a row that a middleware supplies is awaited** before the row is decoded. Rows from a driver never hold one, so they are not checked.
 
 ## Why
 
@@ -55,7 +56,7 @@ Reading a row of six columns through asynchronous methods makes at least six pro
 
 **Why values used directly come first.** Suppose a row has an encrypted column, whose codec waits, followed by an integer column, whose codec doesn't. If the runtime started the decryption and the integer codec then threw, the row would fail at once, and nobody would be left to handle the decryption's promise. If that one failed too, Node would by default end the process because of an unhandled rejection. In the chosen order, the integer codec throws before any promise exists.
 
-**Why a promise given as a value is awaited.** Many codecs return the value they are given. A caller who forgets an `await` would then hand the driver the promise itself, and `pg` stores that in a text column as `{}` without an error. Awaited, it stores the value the caller meant. The promise is awaited only after the direct values are written. If one of those fails first, the statement reports that failure, and the runtime marks the caller's own promises as handled, so that one that rejects later does not end the process.
+**Why a promise given as a value takes the asynchronous path.** Many codecs return the value they are given, so awaiting `toWire` also resolves a promise that a caller forgot to await. The synchronous method would hand the promise itself to the driver, and `pg` would store it in a text column as `{}` without an error. This keeps a mistake that awaiting every codec forgives from becoming wrong data. The promise is awaited only after the direct values are written. If one of those fails first, the statement reports that failure, and the runtime marks the caller's own promises as handled, so that one that rejects later does not end the process.
 
 ## Consequences
 

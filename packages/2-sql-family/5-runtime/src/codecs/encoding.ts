@@ -136,7 +136,7 @@ async function encodeWaiting(
 }
 
 /**
- * Encodes the parameters of one statement. Every value that needs no waiting is written first, without a promise; the parameters whose codec waits, and list parameters, are started after it and run concurrently. In the other order, a direct codec that throws would leave a promise behind that nobody handles. A value that is itself a promise waits too, whatever its codec, so that a promise never reaches the driver. A codec's failure is wrapped in `RUNTIME.ENCODE_FAILED` with `{ label, codec, paramIndex }`.
+ * Encodes the parameters of one statement. Every value that needs no waiting is written first, without a promise; the parameters whose codec waits, and list parameters, are started after it and run concurrently. In the other order, a direct codec that throws would leave a promise behind that nobody handles. A value that is itself a promise is started with them: its codec's `toWire` gets the promise, and awaiting the result resolves it when the codec returns what it is given. A codec's failure is wrapped in `RUNTIME.ENCODE_FAILED` with `{ label, codec, paramIndex }`.
  *
  * Codecs receive `ctx` as it is, without a `column`: encode-time column context is the middleware's domain. When `ctx.signal` is provided:
  *

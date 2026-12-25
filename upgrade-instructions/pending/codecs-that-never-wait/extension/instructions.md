@@ -7,6 +7,7 @@ changes:
       matches:
         - "\\bextends\\s+CodecImpl\\b"
         - "\\bextends\\s+Sql(?:Char|Float|Int|Raw|Text|Varchar)Codec\\b"
+        - "\\bextends\\s+Pg(?:IntervalString|TimestampDate|TimestamptzDate)Codec\\b"
 ---
 
 ## `sql-codec-that-never-waits` (optional)

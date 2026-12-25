@@ -72,7 +72,7 @@ export interface ExecutionContext<TContract extends Contract<SqlStorage> = Contr
   extends MutationDefaults {
   readonly contract: TContract;
   /**
-   * Contract-bound codec registry built once at context-construction time by walking the contract's columns and resolving each through its descriptor's factory. Runtime dispatch (`encodeParam` / `decodeRow`) resolves codecs via `forCodecRef(ref)` — the single dispatch shape for AST-bound codec resolution.
+   * Contract-bound codec registry built once at context-construction time by walking the contract's columns and resolving each through its descriptor's factory. Runtime dispatch, for parameters and for rows, resolves codecs via `forCodecRef(ref)` — the single dispatch shape for AST-bound codec resolution.
    */
   readonly contractCodecs: ContractCodecRegistry;
   /**

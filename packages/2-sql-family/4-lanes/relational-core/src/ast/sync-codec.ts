@@ -2,7 +2,9 @@ import { CodecImpl } from '@internal/framework-components/codec';
 import type { Codec, CodecTrait, SqlCodecCallContext } from './codec-types';
 
 /**
- * Base class for a SQL codec that never waits. Write `fromWireSync` and `toWireSync`; `fromWire` and `toWire` are derived from them. The runtime then converts a value without a promise. A codec that has to wait, for example for a key, extends `CodecImpl`.
+ * Base class for a SQL codec that never waits. Write `fromWireSync` and `toWireSync`; `fromWire` and `toWire` are derived from them. The runtime then converts a value without a promise, except each element of a list. A codec that has to wait, for example for a key, extends `CodecImpl`.
+ *
+ * Neither method may return a promise: nothing awaits it, so it would end up in the row or be sent to the driver.
  *
  * `TWire` is what the codec writes. `TRead` is what it reads, when that is more than what it writes.
  *

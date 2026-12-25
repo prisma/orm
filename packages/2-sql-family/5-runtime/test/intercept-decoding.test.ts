@@ -317,4 +317,53 @@ describe('intercepted rows go through codec decoding', () => {
     // Both paths produce identical decoded output.
     expect(interceptedDecoded).toEqual(driverDecoded);
   });
+
+  it('awaits a value that is a promise, with and without a codec', async () => {
+    const interceptor: SqlMiddleware = {
+      name: 'mock-cache',
+      familyId: 'sql',
+      intercept: {
+        async onQuery() {
+          return {
+            rows: [{ profile: Promise.resolve('{"id":1}'), plain: Promise.resolve('x') }],
+          };
+        },
+      },
+    };
+    const { runtime } = createTestSetup([interceptor]);
+    const plan = createJsonProjectionPlan('profile');
+    const { ast } = plan;
+    if (ast.kind !== 'select') throw new Error('the plan selects');
+    const projection = [
+      ...ast.projection,
+      ProjectionItem.of('plain', ColumnRef.of('users', 'plain')),
+    ];
+
+    const out = await runtime.query({ ...plan, ast: ast.withProjection(projection) }).toArray();
+
+    expect(out).toEqual([{ profile: { id: 1 }, plain: 'x' }]);
+  });
+
+  it('rejects once when a promised value rejects beside a value its codec refuses', async () => {
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    const interceptor: SqlMiddleware = {
+      name: 'mock-cache',
+      familyId: 'sql',
+      intercept: {
+        async onQuery() {
+          return { rows: [{ profile: 'not json', extra: Promise.reject(new Error('no value')) }] };
+        },
+      },
+    };
+    try {
+      const { runtime } = createTestSetup([interceptor]);
+      const rows = runtime.query(createJsonProjectionPlan('profile')).toArray();
+      await expect(rows).rejects.toThrow('no value');
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off('unhandledRejection', unhandled);
+    }
+  });
 });

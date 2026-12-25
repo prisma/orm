@@ -16,6 +16,7 @@ import type {
 import { readsDirectly } from '@internal/sql-relational-core/family-wiring';
 import { blindCast } from '@internal/utils/casts';
 import { isInvariantError } from '@internal/utils/invariant-error';
+import { isThenable } from '@internal/utils/promise';
 import { isStructuredError } from '@internal/utils/structured-error';
 import type { NonExhaustive } from '@internal/utils/types';
 
@@ -451,6 +452,16 @@ async function decodeWaitingCells(
     decoded[alias] = settled[index];
   });
   return decodeIncludes(cells, decoded, includes);
+}
+
+/** Awaits the values of a row that a middleware supplied, which may be promises. A driver's never are. */
+export async function awaitRowValues(
+  row: Readonly<Record<string, unknown>>,
+  { signal }: SqlCodecCallContext,
+): Promise<Readonly<Record<string, unknown>>> {
+  if (!Object.values(row).some(isThenable)) return row;
+  const values = Object.entries(row).map(async ([name, value]) => [name, await value] as const);
+  return Object.fromEntries(await raceAgainstAbort(Promise.all(values), signal, 'decode'));
 }
 
 /** Decodes rows that arrive as records, keyed by column name. */

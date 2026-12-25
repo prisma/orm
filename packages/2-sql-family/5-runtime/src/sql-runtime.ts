@@ -70,6 +70,7 @@ import {
   startActivityOn,
 } from './activity-handle';
 import {
+  awaitRowValues,
   buildDecodeContext,
   type DecodeContext,
   type ListDecoder,
@@ -979,10 +980,12 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
 
     const startedAt = Date.now();
     let telemetryOutcome: TelemetryOutcome | null = null;
+    let fromDriver = false;
 
     try {
       const stream = run.runQuery(exec, () => {
         transaction?.assertOpen();
+        fromDriver = true;
         return driverCall();
       });
 
@@ -1001,7 +1004,8 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
             : await iterator.next().finally(onDriverAnswered);
           answered = true;
           if (next.done) break;
-          const decoded = decodeRow(next.value);
+          const row = fromDriver ? next.value : await awaitRowValues(next.value, codecCtx);
+          const decoded = decodeRow(row);
           const decodedRow = decoded instanceof Promise ? await decoded : decoded;
           yield blindCast<Row, 'decoded SQL rows match the query plan result type'>(decodedRow);
         }

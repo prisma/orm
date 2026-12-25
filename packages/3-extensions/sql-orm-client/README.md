@@ -964,7 +964,7 @@ Every table a collection chain puts in a statement gets its alias from that scop
 
 Included JSON payloads are read with each column's `codec.fromWire`, or `fromWireSync` when the codec never waits, the method that reads an ordinary row, including nested relations and scalar/combine branches; each column's JSON projection writes the value a row of it carries ([ADR 254](../../../docs/architecture%20docs/adrs/ADR%20254%20-%20Data%20types%20and%20casts.md#reading-and-writing-a-stored-value)). An aggregate over no rows answers with its descriptor's `emptyResultWire`, read with the same `fromWire`. Prepared descriptions precompute nested codec bindings and row mappers. Fixed non-polymorphic child selections are read directly into model-field names, without an intermediate storage object. Polymorphic or unexpected row shapes retain generic reading and mapping. Envelope snapshots remain intact.
 
-The runtime awaits every codec method that returns a promise, so rows yielded to user code carry **plain field values** — no `Promise`-typed fields ever reach `.first()` / `.all()` / streaming consumers, regardless of whether a column's codec is sync or async. This is true for both one-shot and streaming usage:
+The runtime awaits a codec's `fromWire`, and a promise in a row that a middleware supplies, so rows yielded to user code carry **plain field values** — no `Promise`-typed fields ever reach `.first()` / `.all()` / streaming consumers, regardless of whether a column's codec is sync or async. The exception is a codec whose `fromWireSync` returns a promise, which it must not do: nothing awaits it. This is true for both one-shot and streaming usage:
 
 ```ts
 // Even if `secretCodec.fromWire` is async, `posts[0].secret` is a plain string here.
