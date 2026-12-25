@@ -292,19 +292,19 @@ describe('executeMigrate and a signature of a space the project no longer has', 
 
     it('says in a dry run that an apply drops the listed objects, and how to keep one', () => {
       expect(textOf('would remove', [])).toEqual([
-        'Would remove the signature of extension "pgvector", which is no longer in `extensions`: the record Prisma keeps of the contract its part of the database is at. An apply drops those of the database objects it created that are listed as drops above, because no contract declares them. To keep one, declare it in your own contract first. The others stay in the database; drop them yourself if you no longer need them.',
+        'Would remove the signature of extension "pgvector", which is no longer in `extensions`: the record Prisma keeps of the contract its part of the database is at. An apply drops any object it created that is listed as a drop above, because no contract declares it. To keep the object, declare it in your own contract first. Everything else it created stays in the database; drop it yourself if you no longer need it.',
       ]);
     });
 
     it('says after an apply that the listed objects are gone', () => {
       expect(textOf('removed', [])).toEqual([
-        'Removed the signature of extension "pgvector", which is no longer in `extensions`: the record Prisma keeps of the contract its part of the database is at. Of the database objects it created, those listed as drops above are gone, because no contract declares them. The others stay in the database; drop them yourself if you no longer need them.',
+        'Removed the signature of extension "pgvector", which is no longer in `extensions`: the record Prisma keeps of the contract its part of the database is at. Any object it created that is listed as a drop above is gone, because no contract declares it. Everything else it created stays in the database; drop it yourself if you no longer need it.',
       ]);
     });
 
     it('does not suggest dropping the others for an extension still in `extensions`', () => {
       expect(textOf('removed', ['pgvector'])).toEqual([
-        'Removed the signature of extension "pgvector", whose package no longer keeps its own migrations: the record Prisma keeps of the contract its part of the database is at. Of the database objects it created, those listed as drops above are gone, because no contract declares them. The others stay in the database. A database extension such a package needs is declared by your contract now.',
+        'Removed the signature of extension "pgvector", whose package no longer keeps its own migrations: the record Prisma keeps of the contract its part of the database is at. Any object it created that is listed as a drop above is gone, because no contract declares it. Everything else it created stays. A database extension such a package needs is declared by your contract now.',
       ]);
     });
   });

@@ -118,19 +118,27 @@ export function leftoverSignatureBlocks(
       const one = items.length === 1;
       const names = items.map(({ space }) => `"${space}"`).join(', ');
       const what = `${verb} the ${one ? 'signature of extension' : 'signatures of extensions'} ${names}, ${leftoverExtensionClause(kind, one)}: the record Prisma keeps of the contract ${one ? 'its' : 'their'} part of the database is at.`;
-      const it = one ? 'it' : 'they';
-      const created = dropsUndeclared
-        ? tense === 'removed'
-          ? `Of the database objects ${it} created, those listed as drops above are gone, because no contract declares them. The others stay in the database`
-          : `An apply drops those of the database objects ${it} created that are listed as drops above, because no contract declares them. To keep one, declare it in your own contract first. The others stay in the database`
-        : `The database objects ${it} created stay${kind === 'removed' ? ' in the database' : ''}`;
+      const by = one ? 'it' : 'they';
+      const goes =
+        tense === 'removed'
+          ? `Any object ${by} created that is listed as a drop above is gone, because no contract declares it.`
+          : `An apply drops any object ${by} created that is listed as a drop above, because no contract declares it. To keep the object, declare it in your own contract first.`;
+      const text = dropsUndeclared
+        ? {
+            removed: `${goes} Everything else ${by} created stays in the database; drop it yourself if you no longer need it.`,
+            'still-configured': `${goes} Everything else ${by} created stays.`,
+          }
+        : {
+            removed: `The database objects ${by} created stay in the database; drop them yourself if you no longer need them.`,
+            'still-configured': `The database objects ${by} created stay.`,
+          };
       return {
         kind: 'summary',
         status: 'info',
         text:
           kind === 'removed'
-            ? `${what} ${created}; drop them yourself if you no longer need them.`
-            : `${what} ${created}. A database extension such a package needs is declared by your contract now.`,
+            ? `${what} ${text.removed}`
+            : `${what} ${text['still-configured']} A database extension such a package needs is declared by your contract now.`,
       };
     },
   );

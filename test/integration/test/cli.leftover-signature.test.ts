@@ -244,12 +244,12 @@ withTempDir(({ createTempDir }) => {
 
             const dryRun = await run('db', 'update', '--dry-run');
             expect(dryRun).toContain('Drop table "test_box"');
-            expect(dryRun).toContain('To keep one, declare it in your own contract first.');
+            expect(dryRun).toContain('To keep the object, declare it in your own contract first.');
             expect(dryRun).not.toContain('The database objects it created stay');
             expect(await leftOfExtension()).toEqual(['test_box', 'test_box_view']);
 
             const update = await run('db', 'update', ...consent);
-            expect(update).toContain('those listed as drops above are gone');
+            expect(update).toContain('that is listed as a drop above is gone');
             expect(update).not.toContain('The database objects it created stay');
             expect(await leftOfExtension()).toEqual(['test_box_view']);
           });

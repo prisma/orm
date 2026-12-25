@@ -210,12 +210,12 @@ describe('Journey: MongoDB collections an extension declares', {
     const dryRun = await runDbUpdate(ctx, ['--no-interactive', '--dry-run']);
     expectSuccess(dryRun, 'db update --dry-run');
     expect(dryRun.stderr).toContain('Drop collection audit_events');
-    expect(dryRun.stderr).toContain('To keep one, declare it in your own contract first.');
+    expect(dryRun.stderr).toContain('To keep the object, declare it in your own contract first.');
     expect(await state()).toEqual(before);
 
     const update = await runDbUpdate(ctx, ['--no-interactive', '--delete', 'audit_events']);
     expectSuccess(update, 'db update --delete audit_events');
-    expect(update.stderr).toContain('those listed as drops above are gone');
+    expect(update.stderr).toContain('that is listed as a drop above is gone');
     expect(update.stderr).not.toContain('The database objects it created stay');
     expect(await db.listCollections({ name: 'audit_events' }).toArray()).toEqual([]);
   });
