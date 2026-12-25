@@ -271,6 +271,22 @@ export function describeViewCommands(server: ViewServer): void {
           })(),
       );
 
+      it.each(changes)(
+        '%s fails a migration, and SQL that the user runs settles it on this database',
+        (_what, left, gone, sql) =>
+          onProject(async (project) => {
+            await migrated(project, both, CREATE_VIEW_WITH_REGION);
+            await project.emit({ ...both, tables: left });
+            await project.plan('change', '--delete', gone);
+            expect(failureText(await project.run('db', 'migrate'))).toContain(
+              'leave the file alone and run the SQL yourself before you run the command again',
+            );
+
+            await execute(project.url, sql);
+            await migratesAndVerifies(project);
+          })(),
+      );
+
       it(
         'fails once under an observed view and says what the next run does, after which db verify warns',
         onProject(async (project) => {
