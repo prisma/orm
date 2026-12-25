@@ -134,6 +134,41 @@ describe('Journey: db init on a MongoDB database with undeclared objects', {
     ]);
   });
 
+  it.each([
+    { what: 'unique', options: { unique: true } },
+    { what: 'sparse', options: { sparse: true } },
+    { what: 'partial', options: { partialFilterExpression: { email: { $gt: '' } } } },
+    { what: 'with a collation', options: { collation: { locale: 'en' } } },
+  ])(
+    'creates a declared index beside one made by hand on the same keys that is $what',
+    async ({ options }) => {
+      const { ctx, db } = await setup();
+      expectSuccess(await runDbInit(ctx, ['--no-interactive']), 'first db init');
+      await db.collection('users').dropIndex('email_1');
+      await db.collection('users').createIndex({ email: 1 }, { name: 'by_hand', ...options });
+
+      expectSuccess(await runDbInit(ctx, ['--no-interactive']), 'second db init');
+      expect(await indexNames(db.collection('users').indexes())).toEqual([
+        '_id_',
+        'by_hand',
+        'email_1',
+      ]);
+      expectSuccess(await runDbVerify(ctx, ['--json']), 'db verify');
+    },
+  );
+
+  it('leaves change stream images switched on by hand', async () => {
+    const { ctx, db } = await setup();
+    expectSuccess(await runDbInit(ctx, ['--no-interactive']), 'first db init');
+    await db.command({ collMod: 'users', changeStreamPreAndPostImages: { enabled: true } });
+
+    expectSuccess(await runDbInit(ctx, ['--no-interactive']), 'second db init');
+    expect(await db.listCollections({ name: 'users' }).toArray()).toMatchObject([
+      { options: { changeStreamPreAndPostImages: { enabled: true } } },
+    ]);
+    expectSuccess(await runDbVerify(ctx, ['--json']), 'db verify');
+  });
+
   it('still refuses to replace an index the contract declares with other options', async () => {
     const { ctx, db } = await setup();
     expectSuccess(await runDbInit(ctx, ['--no-interactive']), 'first db init');
@@ -154,7 +189,7 @@ describe('Journey: db init on a MongoDB database with undeclared objects', {
   });
 
   it.each([{ dryRun: ['--dry-run'] }, { dryRun: [] }])(
-    'names an index made by hand that has the keys of a missing declared one, with $dryRun',
+    'names an index made by hand that MongoDB cannot tell from a missing declared one, with $dryRun',
     async ({ dryRun }) => {
       const { ctx, db } = await setup();
       expectSuccess(await runDbInit(ctx, ['--no-interactive']), 'first db init');

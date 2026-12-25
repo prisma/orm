@@ -79,17 +79,48 @@ describe('MongoMigrationPlanner under a policy that only adds, as db init plans'
     ).toEqual([]);
   });
 
-  it('creates a missing declared index beside an undeclared one', () => {
-    const live = liveUsers({ name: 'by_hand', keys: [by('email')] });
+  it.each([
+    { what: 'other keys', extra: { keys: [by('email')], unique: true } },
+    { what: 'no unique', extra: { keys: [by('name')] } },
+    { what: 'sparse', extra: { keys: [by('name')], unique: true, sparse: true } },
+    {
+      what: 'a partial filter',
+      extra: { keys: [by('name')], unique: true, partialFilterExpression: { name: { $gt: '' } } },
+    },
+    {
+      what: 'a collation',
+      extra: { keys: [by('name')], unique: true, collation: { locale: 'en' } },
+    },
+  ])('creates a missing unique index beside an undeclared one with $what', ({ extra }) => {
+    const live = liveUsers({ name: 'by_hand', ...extra });
 
     expect(
       planned(plan({ from: null, to: users(['name']), schema: [live], policy: ADDITIVE })).labels,
     ).toEqual(['Create index name_1 on users (name:1)']);
   });
 
+  it('leaves change stream images nobody declares', () => {
+    const live = new MongoSchemaCollection({
+      name: 'users',
+      options: new MongoSchemaCollectionOptions({
+        changeStreamPreAndPostImages: { enabled: true },
+      }),
+    });
+    const to = contract('plain', { User: { collection: 'users', fields: FIELDS } }, { users: {} });
+
+    expect(planned(plan({ from: null, to, schema: [live], policy: ADDITIVE })).labels).toEqual([]);
+  });
+
   it.each([
     { what: 'name', live: { name: 'name_1', keys: [by('email')] } },
-    { what: 'keys', live: { name: 'by_hand', keys: [otherWayRoundBy('name')] } },
+    {
+      what: 'keys and options',
+      live: { name: 'by_hand', keys: [otherWayRoundBy('name')], unique: true },
+    },
+    {
+      what: 'keys and options, but for expireAfterSeconds,',
+      live: { name: 'by_hand', keys: [by('name')], unique: true, expireAfterSeconds: 60 },
+    },
   ])('refuses to replace an index that has the $what of a declared one', ({ live }) => {
     expect(
       refusal(
