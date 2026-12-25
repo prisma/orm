@@ -1,6 +1,6 @@
 # MongoDB GA: what needs you
 
-**24 pull requests to approve, and 3 other things.** Updated 2026-12-25 22:59 UTC.
+**24 pull requests to approve, and 3 other things.** Updated 2026-12-25 23:23 UTC.
 
 ## Pull requests to approve
 
@@ -48,6 +48,7 @@ Best from the top: those hold up the most other work. You can approve one before
 | [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Passed my check. Waits for [#31624](https://github.com/prisma/orm/pull/31624) to merge |
 | [#31696](https://github.com/prisma/orm/pull/31696) | `db migrate` records which steps of a migration have finished, so that a second run repeats none | In work, in two parts that merge together |
 | [#31698](https://github.com/prisma/orm/pull/31698) | Collection names that begin with `prisma_` are reserved for Prisma | Passed my check. Corrections of texts, then the review bot |
+| [#31703](https://github.com/prisma/orm/pull/31703) | `db sign` and `db verify` say that a collection with a reserved name is there, and how to rename it | Passed my check. Corrections of texts, then the review bot. Merges after [#31698](https://github.com/prisma/orm/pull/31698) |
 | [#31702](https://github.com/prisma/orm/pull/31702) | `db update` says when it switches off a collection's change stream images | Passed my check. One correction of a text, then the review bot. Merges after [#31695](https://github.com/prisma/orm/pull/31695) |
 | [#31625](https://github.com/prisma/orm/pull/31625) | Each relation gets an index | Waits for [#31619](https://github.com/prisma/orm/pull/31619), [#31637](https://github.com/prisma/orm/pull/31637) and your permission above |
 | [#31643](https://github.com/prisma/orm/pull/31643) | `db.transaction()` with the ORM | Passed my check. Waits for [#31621](https://github.com/prisma/orm/pull/31621), [#31627](https://github.com/prisma/orm/pull/31627) and [#31633](https://github.com/prisma/orm/pull/31633) |
