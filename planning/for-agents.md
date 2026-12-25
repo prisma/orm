@@ -80,17 +80,18 @@ Will asked on 2026-12-24 that you and the product manager both approve each proj
 
 ## Judging a pull request
 
-Each pull request stays a draft until it has passed. The review bot CodeRabbit skips drafts, so the session asks it for a review on the draft; on the first day it found defects in two pull requests just after they were marked ready, one of them already approved. The session first gets both passes of `drive-review` clean, manual QA done and checks green on the pushed commit, and tells you. Then a reviewer who didn't build it (Opus, medium effort) answers:
+Each pull request stays a draft until it has passed. The review bot CodeRabbit skips drafts, so the session asks it for a review on the draft; on the first day it found defects in two pull requests just after they were marked ready, one of them already approved. The session first gets both passes of `drive-review` clean, manual QA done and checks green on the pushed commit, and tells you. Then the product reviewer of `drive-review`, who didn't build it (Opus, medium effort), reviews it.
+
+Give that reviewer the fixed text "What to tell a reviewer" in the `drive-review` skill and nothing else: no questions, no doubts, nothing you call settled. Will on 2026-12-25: "You give them the brief, spec, design and the implementation and tell them to review." Until then our judging briefs held seven questions and often a point to look at above all, and a reviewer with questions answers them and stops looking. Fill in:
+
+- **Who you are:** `reviewers/product.md` of the skill.
+- **The work:** the worktree and range, the description and the diff in the coordinator's `wip/drive/mongodb-ga/judge/`.
+- **It answers to:** [the plan](plan.md) with [the bar](ga-bar.md), then the project's brief or spec, then the slice's spec.
+- **Sources:** `docs/design/00-purpose/`, the subsystem documents and decision records the spec names, [decisions.md](decisions.md), [rollout.md](rollout.md), `docs/oss/versioning.md` and `.agents/rules/`.
+
+A doubt of your own goes into the project's spec, or you look into it yourself. Then decide, with the review and with what Will looks at: whether the change has a place and is wanted now, whether it fits the direction and the architecture, whether it stayed on its problem, and whether it commits us to an interface or a format we can't keep.
 
 When a slice reworks existing reading or writing and should change nothing for users, also ask for the section "Run the old version against the new" of `drive-review`: a third reviewer runs both versions side by side. In another project this found a query that could hang, after three rounds of reading had passed it. To tell whether a value is a promise, use `isThenable` from `@internal/utils/promise`: `instanceof Promise` is wrong when an application replaces the global one, and MongoDB rows then came back empty without an error.
-
-1. What is the feature for, and does it still have a place?
-2. Is it in line with the project's direction, design and architecture?
-3. Did it solve the problem it was given, or drift, or change a layer the problem isn't about?
-4. Does it change a public interface or stored format in a way we can't keep, or that breaks an earlier promise?
-5. If it changes a skill, help or an error message: which goal of its reader does it serve, and would they find it when they need it?
-6. Is this the right place for it?
-7. Is it wanted now?
 
 Read its evidence critically; the verdict is yours. Write each verdict beside what Will then decides, with his reason, in the table below. Where they differ, the reviewer has something to learn.
 
