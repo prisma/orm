@@ -282,12 +282,12 @@ describe('conditionsRemovedByRun', () => {
     expect(lines.filter((line) => line.startsWith('db.runCommand('))).toHaveLength(2);
     expect(lines.filter((line) => line.startsWith('- Operation'))).toEqual([
       '- Operation collection.users.collMod of migration m1 would remove the condition $expr.',
-      '- Operation collection.users.collMod of migration m2 would remove the condition $expr. It sets $expr to another value. To keep both, write in place of its $expr: $and: [{ $expr: <its own> }, { $expr: { $ne: ["$a", 1] } }], and in its last argument: removeConditions: { $expr: { $ne: ["$a", 1] } }. After that, nothing stops at a later operation listed here that you leave unchanged, so change each of them.',
+      '- Operation collection.users.collMod of migration m2 would remove the condition $expr. It sets $expr to another value. To keep both, write into its validator in place of its $expr: $and: [{ $expr: <its own> }, { $expr: { $ne: ["$a", 1] } }].',
     ]);
     expect(lines[0]).toContain('in place of the $expr an operation below sets');
     expect(why).toContain('That does not help this run');
     expect(lines).toContain(
-      'To keep it, write into the validator of each of these operations, beside its own $jsonSchema, except a condition that it sets to another value: $expr: { $ne: ["$a", 1] }',
+      'In migration.ts, to keep it, write into the validator of each of these operations, beside its own $jsonSchema, except a condition that it sets to another value: $expr: { $ne: ["$a", 1] }',
     );
   });
 
@@ -390,6 +390,23 @@ describe('conditionsRemovedByRun', () => {
     );
   });
 
+  it("gives no advice about the option for an extension's migration", async () => {
+    const operation = collMod(
+      'users',
+      { validator: { $jsonSchema } },
+      { removeConditions: { $expr: { $ne: ['$a', 2] } } },
+    );
+    const [first] = await conditionsRemovedByRun(
+      [{ operation, migration: 'm', space: 'an-extension' }],
+      [collection('users', { $jsonSchema, ...rule })],
+      async () => false,
+    );
+    if (first === undefined) throw new Error('Expected conditions');
+    const { why } = removedConditionsFailure([first], { rerun: 'Again.', started: false });
+    expect(why).toContain('with another value than this database holds');
+    expect(why).not.toContain('leave the option as it is');
+  });
+
   it('quotes a condition on a field inside another one where it gives both', async () => {
     const operation = collMod('users', { validator: { 'address.zip': { $type: 'string' } } });
     const [first] = await conditionsRemovedByRun(
@@ -399,9 +416,7 @@ describe('conditionsRemovedByRun', () => {
     );
     if (first === undefined) throw new Error('Expected conditions');
     const { why } = removedConditionsFailure([first], { rerun: 'Again.', started: false });
-    expect(why).toContain(
-      '$and: [{ "address.zip": <its own> }, { "address.zip": { $ne: "" } }], and in its last argument: removeConditions: { "address.zip": { $ne: "" } }',
-    );
+    expect(why).toContain('$and: [{ "address.zip": <its own> }, { "address.zip": { $ne: "" } }]');
   });
 
   it('accepts a reference with $db as the message prints it', async () => {
@@ -437,7 +452,7 @@ describe('conditionsRemovedByRun', () => {
     );
     if (first === undefined) throw new Error('Expected conditions');
     const { why } = removedConditionsFailure([first], { rerun: 'Again.', started: false });
-    expect(why).toContain('To keep both, write in place of its $expr');
+    expect(why).toContain('To keep both, write into its validator in place of its $expr');
     expect(why).not.toContain('beside its own $jsonSchema');
   });
 

@@ -244,6 +244,8 @@ describe('a validator change of a migration, over a condition somebody added by 
       { name: new BSONRegExp('^a  b', 'ix') },
       { name: new BSONRegExp('^a  b', 'i') },
     ],
+    ['its keys in one order', { name: { $gt: 'a', $lt: 'c' } }, { name: { $lt: 'c', $gt: 'a' } }],
+    ['an empty document', { name: { $ne: {} } }, { name: { $ne: [] } }],
     [
       'a pattern with $regex and $options',
       { name: { $regex: '^a', $options: 'x' } },
@@ -332,7 +334,7 @@ describe('a validator change of a migration, over a condition somebody added by 
       const operation = collMod(
         'users',
         { validator: joined, validationLevel: 'strict', validationAction: 'error' },
-        { removeConditions: rule, checkDocuments: true },
+        { checkDocuments: true },
       );
 
       const result = await migrate([
@@ -343,6 +345,51 @@ describe('a validator change of a migration, over a condition somebody added by 
       expect(await validatorOf()).toEqual(joined);
     },
   );
+
+  const joined = {
+    $jsonSchema: usersSchema(name),
+    $and: [{ $expr: { $ne: ['$name', 'root'] } }, rule],
+  };
+  const joins = collMod(
+    'users',
+    { validator: joined, validationLevel: 'strict', validationAction: 'error' },
+    { id: 'joins' },
+  );
+
+  it('stops at a later operation that drops the join, on a database that holds the condition', async () => {
+    const live = { $jsonSchema: usersSchema(name), ...rule };
+    await createUsers(live);
+
+    const result = await migrate([
+      {
+        ...migration,
+        operations: [joins, usersValidatorChange(both)],
+        contract: usersContract(both),
+      },
+    ]);
+
+    if (result.ok) throw new Error('Expected the run to stop');
+    expect(result.failure.meta).toMatchObject({
+      databaseUnchanged: true,
+      removedConditions: [{ operationId: 'validator.users.update', conditions: ['$expr'] }],
+    });
+    expect(await validatorOf()).toEqual(live);
+  });
+
+  it('passes a history that joins two conditions and later drops them, on a new database', async () => {
+    await createUsers({ $jsonSchema: usersSchema({}) });
+
+    const result = await migrate([
+      {
+        ...migration,
+        operations: [joins, usersValidatorChange(both)],
+        contract: usersContract(both),
+      },
+    ]);
+
+    expect(result.ok, JSON.stringify(result)).toBe(true);
+    expect(await validatorOf()).toEqual({ $jsonSchema: usersSchema(both) });
+  });
 
   it('looks at every collection an operation sets a validator of', async () => {
     await createUsers({ $jsonSchema: usersSchema(name), ...rule });
