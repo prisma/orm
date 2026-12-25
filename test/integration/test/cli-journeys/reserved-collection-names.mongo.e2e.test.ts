@@ -15,11 +15,9 @@ import {
   engineError,
   type JourneyContext,
   parseJsonOutput,
-  planMigrationAndSelfEmit,
   runContractEmit,
   runDbUpdate,
   runDbVerify,
-  runMigrate,
 } from '../utils/journey-test-helpers';
 import { writeMongoPslConfig } from '../utils/journey-workspace-helpers';
 
