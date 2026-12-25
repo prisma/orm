@@ -33,6 +33,13 @@ export interface SqlExplainResult<Row = Record<string, unknown>> {
   readonly rows: ReadonlyArray<Row>;
 }
 
+/** Every row of a result, each as the list of its values in the order of `columns`. */
+export interface SqlQueryResult {
+  /** The column names as the database reports them. A name can repeat; the last value under it counts. */
+  readonly columns: readonly string[];
+  readonly rows: ReadonlyArray<readonly unknown[]>;
+}
+
 export type SqlDriverState = 'unbound' | 'connected' | 'closed';
 
 /**
@@ -103,6 +110,12 @@ export interface SqlTransaction extends SqlQueryable {
 
 export interface SqlQueryable {
   query<Row = Record<string, unknown>>(request: SqlExecuteRequest): AsyncIterable<Row>;
+  /**
+   * Sends the statement and answers with every row at once, which costs less than `query()`. The values are the ones `query()` would give, and so are the errors.
+   *
+   * It returns `undefined`, and has sent nothing, when it can't answer that way, for example because the driver fetches rows through a cursor as they are read. The caller then uses `query()`, as it does with a driver that lacks this method. An object that wraps a queryable passes the method on, because without it everything works but more slowly.
+   */
+  queryAll?(request: SqlExecuteRequest): Promise<SqlQueryResult> | undefined;
   execute(request: SqlExecuteRequest): Promise<SqlStatementStats>;
   explain?(request: SqlExecuteRequest): Promise<SqlExplainResult>;
 }

@@ -134,10 +134,10 @@ export function useMiddlewareCacheDatabase(): MiddlewareCacheDatabase {
     driver = resolvedDriver as SqlRuntimeDriverInstance<'postgres'>;
     await driver.connect({ kind: 'pgClient', client, ownedByDriver: false });
 
-    // Spy on the driver's query so we can count round-trips. The
+    // Spy on the driver's queryAll, which it answers when it has no cursor, to count round-trips. The
     // cache middleware short-circuits via `intercept.onQuery` upstream of
     // `runDriver`, so a hit shows up here as zero invocations.
-    driverQuerySpy = vi.spyOn(driver, 'query');
+    driverQuerySpy = vi.spyOn(driver, 'queryAll');
 
     closeFns.push(
       () => driver.close(),

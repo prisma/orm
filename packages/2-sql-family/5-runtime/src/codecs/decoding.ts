@@ -478,7 +478,7 @@ export function recordDecoder(
   const { aliases, aliasSource } = decodeCtx;
   const describe = (names: readonly string[]) =>
     describeColumns(names, (name) => name, decodeCtx, rowCtx);
-  const declared = aliases && describe(aliases);
+  let declared: readonly Column[] | undefined;
 
   return (row) => {
     checkAborted(rowCtx, 'decode');
@@ -487,9 +487,22 @@ export function recordDecoder(
         throw missingAliasError(aliasSource, alias, aliases ?? [], Object.keys(row));
       }
     }
+    if (aliases !== undefined) declared ??= describe(aliases);
     const columns = declared ?? describe(Object.keys(row));
     return decodeCells(row, columns, rowCtx.signal, listDecoder);
   };
+}
+
+/** The record that a driver would build from the values of `columns`. When a name repeats, its last value counts. */
+export function recordOf(
+  columns: readonly string[],
+  values: readonly unknown[],
+): Record<string, unknown> {
+  const record: Record<string, unknown> = {};
+  columns.forEach((column, index) => {
+    record[column] = values[index];
+  });
+  return record;
 }
 
 /** Decodes rows that arrive as the values of `columns`, in order. When a column name repeats, its last value counts, as in a record built from the row. */
@@ -499,19 +512,19 @@ export function valuesDecoder(
   rowCtx: SqlCodecCallContext,
   listDecoder: ListDecoder,
 ): RowDecoder<readonly unknown[]> {
-  const names = [...new Set(columns)];
-  const { aliases = names, aliasSource } = decodeCtx;
-  const missing = aliases.find((alias) => !columns.includes(alias));
-  const positions = describeColumns(
-    aliases,
-    (alias) => columns.lastIndexOf(alias),
-    decodeCtx,
-    rowCtx,
-  );
+  const names = () => [...new Set(columns)];
+  const { aliases = names(), aliasSource } = decodeCtx;
+  let missing: string | undefined;
+  const position = (alias: string): number => {
+    const index = columns.lastIndexOf(alias);
+    if (index === -1) missing ??= alias;
+    return index;
+  };
+  const positions = describeColumns(aliases, position, decodeCtx, rowCtx);
 
   return (values) => {
     checkAborted(rowCtx, 'decode');
-    if (missing !== undefined) throw missingAliasError(aliasSource, missing, aliases, names);
+    if (missing !== undefined) throw missingAliasError(aliasSource, missing, aliases, names());
     const cells = blindCast<Cells, 'a list is read at the positions of its values'>(values);
     return decodeCells(cells, positions, rowCtx.signal, listDecoder);
   };

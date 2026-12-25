@@ -7,9 +7,10 @@ import {
   RawQueryAst,
   type SqlDriver,
   type SqlExecuteRequest,
+  type SqlQueryable,
 } from '@internal/sql-relational-core/ast';
 import { planFromAst, type SqlQueryPlan } from '@internal/sql-relational-core/plan';
-import { vi } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { startActivityOn } from '../src/activity-handle';
 import type { SqlMiddleware } from '../src/middleware/sql-middleware';
 import { createSqlExecutionStack } from '../src/sql-context';
@@ -40,6 +41,10 @@ export interface QueryRowsOptions {
   readonly onRow?: (id: unknown) => Promise<void> | void;
   readonly onEnded?: () => Promise<void>;
   readonly onQuery?: NonNullable<SqlMiddleware['intercept']>['onQuery'];
+  /** What the driver's `queryAll()` does. Without it, the driver has none. */
+  readonly queryAll?: SqlQueryable['queryAll'];
+  /** Leaves `onRow` out of the middleware, so that no record has to be made. */
+  readonly withoutOnRow?: boolean;
 }
 
 export type Row = { id: unknown };
@@ -75,8 +80,10 @@ export function queryRowsSetup(options: QueryRowsOptions = {}) {
     };
     return { [Symbol.asyncIterator]: () => iterator };
   };
+  const queryAll = options.queryAll && vi.fn(options.queryAll);
   const queryable = {
     query: vi.fn().mockImplementation(answer),
+    ...(queryAll ? { queryAll } : {}),
     execute: vi.fn().mockResolvedValue({ affectedRows: 0 }),
   };
   const transaction = {
@@ -118,10 +125,14 @@ export function queryRowsSetup(options: QueryRowsOptions = {}) {
     name: 'trace',
     familyId: 'sql',
     ...(options.onQuery ? { intercept: { onQuery: options.onQuery } } : {}),
-    async onRow(row) {
-      trace.push(`onRow ${row['id']}`);
-      await options.onRow?.(row['id']);
-    },
+    ...(options.withoutOnRow
+      ? {}
+      : {
+          onRow: async (row) => {
+            trace.push(`onRow ${row['id']}`);
+            await options.onRow?.(row['id']);
+          },
+        }),
     async activityEnded(activity, result) {
       if (activity.kind !== 'statement') return;
       trace.push(
@@ -153,7 +164,8 @@ export function queryRowsSetup(options: QueryRowsOptions = {}) {
     }),
     contract,
   );
-  return { runtime, plan, trace };
+  const query: Mock = queryable.query;
+  return { runtime, plan, trace, query, queryAll: queryAll as Mock | undefined };
 }
 
 export type QueryRowsSetup = ReturnType<typeof queryRowsSetup>;
