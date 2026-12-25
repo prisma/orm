@@ -184,7 +184,8 @@ function buildThroughDescriptor(
     namespaceId: junctionNamespaceId,
     parentColumns: through.parentColumns,
     childColumns: through.childColumns,
-    targetColumns: targetColumnsForJunction(targetModel, modelName, fieldName),
+    targetColumns:
+      through.targetColumns ?? targetColumnsForJunction(targetModel, modelName, fieldName),
   };
 }
 

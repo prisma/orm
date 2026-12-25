@@ -28,6 +28,7 @@ import type {
   ForeignKeyIndex,
   QueryOperationTypesFunction,
   ReferentialAction,
+  ViewControlPolicy,
 } from '@internal/sql-contract/types';
 import type { UnionToIntersection } from '@internal/utils/types';
 import type {
@@ -38,6 +39,7 @@ import type {
   ScalarFieldBuilder,
 } from './contract-dsl';
 import type { EnumTypeHandle } from './enum-type';
+import type { SourceKindOfSql } from './view-types';
 
 export type PublicCodecTypes<CodecTypes extends Record<string, { readonly output: unknown }>> = {
   readonly [CodecId in keyof CodecTypes]: Pick<
@@ -425,6 +427,26 @@ type ModelTableName<Definition, ModelName extends ModelNames<Definition>> = [
     ? ExplicitTableName
     : ApplyNamingType<ModelName, DefinitionTableNaming<Definition>>;
 
+// The models read from a view. Everything about views below starts from this union, so a contract without views pays for it once.
+type ViewModelNames<Definition> = {
+  [ModelName in ModelNames<Definition>]: [
+    SourceKindOfSql<ModelSql<Definition, ModelName>>,
+  ] extends ['view']
+    ? ModelName
+    : never;
+}[ModelNames<Definition>];
+
+type ModelViewName<Definition, ModelName extends ModelNames<Definition>> =
+  ModelSql<Definition, ModelName> extends { readonly view: infer ViewName extends string }
+    ? ViewName
+    : never;
+
+/** The table a model is stored in, or the view it is read from. */
+type ModelSourceName<Definition, ModelName extends ModelNames<Definition>> =
+  ModelName extends ViewModelNames<Definition>
+    ? ModelViewName<Definition, ModelName>
+    : ModelTableName<Definition, ModelName>;
+
 type ModelColumnName<
   Definition,
   ModelName extends ModelNames<Definition>,
@@ -556,10 +578,40 @@ type RelationFieldTuple<Fields> = Fields extends readonly string[]
 
 type RelationFieldUnion<Fields> = Fields extends readonly (infer FieldName)[] ? FieldName : Fields;
 
-type ModelAnchorFieldNames<Definition, ModelName extends ModelNames<Definition>> =
-  ModelIdFieldNames<Definition, ModelName> extends infer IdFields extends readonly string[]
-    ? IdFields
-    : readonly ['id'];
+// The fields a relation states in `localFields` or `targetFields`, or `never`. A state typed only as a relation in general states none, as in 8.0.
+type StatedJoinFields<State, Option extends string> = Option extends keyof State
+  ? RelationFieldTuple<Present<State[Option]>> extends infer Fields extends readonly string[]
+    ? string extends Fields[number]
+      ? never
+      : Fields
+    : never
+  : never;
+
+type UniqueKeyFieldNames<Definition, ModelName extends ModelNames<Definition>> =
+  | {
+      [FieldName in ModelFieldNames<Definition, ModelName>]: [
+        FieldUniqueSpecOf<ModelFieldState<Definition, ModelName, FieldName>>,
+      ] extends [never]
+        ? never
+        : readonly [FieldName];
+    }[ModelFieldNames<Definition, ModelName>]
+  | (ModelAttributes<Definition, ModelName> extends {
+      readonly uniques?: infer Uniques extends readonly unknown[];
+    }
+      ? Uniques[number] extends { readonly fields: infer Fields extends readonly string[] }
+        ? Fields
+        : never
+      : never);
+
+type ModelAnchorFieldNames<Definition, ModelName extends ModelNames<Definition>, State> = [
+  StatedJoinFields<State, 'localFields'>,
+] extends [never]
+  ? ModelName extends ViewModelNames<Definition>
+    ? UniqueKeyFieldNames<Definition, ModelName>
+    : ModelIdFieldNames<Definition, ModelName> extends infer IdFields extends readonly string[]
+      ? IdFields
+      : readonly ['id']
+  : StatedJoinFields<State, 'localFields'>;
 
 type AnyFieldNullable<Definition, ModelName extends ModelNames<Definition>, Fields> = true extends (
   RelationFieldUnion<Fields> extends infer FieldName
@@ -586,11 +638,14 @@ type BuiltRelationTarget<Definition, Target extends ModelNames<Definition>> = {
   readonly model: Target;
 };
 
-// The target's primary key columns, or the columns of its unique key when it has no primary key, as the build picks them.
-type JunctionTargetColumns<Definition, Target extends ModelNames<Definition>> =
-  ModelIdFieldNames<Definition, Target> extends infer IdFields extends readonly string[]
+// The columns of the fields the relation states in `targetFields`; otherwise the target's primary key columns, or the columns of its unique key when it has no primary key, as the build picks them.
+type JunctionTargetColumns<Definition, Target extends ModelNames<Definition>, State> = [
+  StatedJoinFields<State, 'targetFields'>,
+] extends [never]
+  ? ModelIdFieldNames<Definition, Target> extends infer IdFields extends readonly string[]
     ? FieldNamesToColumnNames<Definition, Target, IdFields>
-    : BuiltUnique<Definition, Target>['columns'];
+    : BuiltUnique<Definition, Target>['columns']
+  : FieldNamesToColumnNames<Definition, Target, StatedJoinFields<State, 'targetFields'>>;
 
 type BuiltManyToManyRelation<
   Definition,
@@ -607,7 +662,7 @@ type BuiltManyToManyRelation<
         readonly to: BuiltRelationTarget<Definition, Target>;
         readonly cardinality: 'N:M';
         readonly on: {
-          readonly localFields: ModelAnchorFieldNames<Definition, ModelName>;
+          readonly localFields: ModelAnchorFieldNames<Definition, ModelName, State>;
           readonly targetFields: FieldNamesToColumnNames<
             Definition,
             Through,
@@ -627,7 +682,7 @@ type BuiltManyToManyRelation<
             Through,
             RelationFieldTuple<To>
           >;
-          readonly targetColumns: JunctionTargetColumns<Definition, Target>;
+          readonly targetColumns: JunctionTargetColumns<Definition, Target, State>;
         };
       }
     : ContractRelation
@@ -653,7 +708,7 @@ type BuiltSameSpaceRelationByKind<
         readonly to: BuiltRelationTarget<Definition, Target>;
         readonly cardinality: '1:N';
         readonly on: {
-          readonly localFields: ModelAnchorFieldNames<Definition, ModelName>;
+          readonly localFields: ModelAnchorFieldNames<Definition, ModelName, State>;
           readonly targetFields: RelationFieldTuple<By>;
         };
       }
@@ -663,7 +718,7 @@ type BuiltSameSpaceRelationByKind<
           readonly cardinality: '1:1';
           readonly nullable: true;
           readonly on: {
-            readonly localFields: ModelAnchorFieldNames<Definition, ModelName>;
+            readonly localFields: ModelAnchorFieldNames<Definition, ModelName, State>;
             readonly targetFields: RelationFieldTuple<By>;
           };
         }
@@ -731,17 +786,28 @@ type DomainFieldTypeParams<TypeParams> =
 
 type DomainFieldMany<Many> = Many extends false ? Record<never, never> : { readonly many: Many };
 
+type BuiltModelFieldColumns<Definition, ModelName extends ModelNames<Definition>> = {
+  readonly [FieldName in ModelFieldNames<Definition, ModelName>]: {
+    readonly column: ModelColumnName<Definition, ModelName, FieldName>;
+  };
+};
+
+type BuiltModelStorage<Definition, ModelName extends ModelNames<Definition>> =
+  ModelName extends ViewModelNames<Definition>
+    ? {
+        readonly view: ModelViewName<Definition, ModelName>;
+        readonly namespaceId: ModelNamespace<Definition, ModelName>;
+        readonly fields: BuiltModelFieldColumns<Definition, ModelName>;
+      }
+    : {
+        readonly table: ModelTableName<Definition, ModelName>;
+        readonly namespaceId: ModelNamespace<Definition, ModelName>;
+        readonly fields: BuiltModelFieldColumns<Definition, ModelName>;
+      };
+
 type BuiltModels<Definition> = {
   readonly [ModelName in ModelNames<Definition>]: {
-    readonly storage: {
-      readonly table: ModelTableName<Definition, ModelName>;
-      readonly namespaceId: ModelNamespace<Definition, ModelName>;
-      readonly fields: {
-        readonly [FieldName in ModelFieldNames<Definition, ModelName>]: {
-          readonly column: ModelColumnName<Definition, ModelName, FieldName>;
-        };
-      };
-    };
+    readonly storage: BuiltModelStorage<Definition, ModelName>;
     readonly fields: {
       readonly [FieldName in ModelFieldNames<Definition, ModelName>]: {
         readonly nullable: ModelStorageColumn<Definition, ModelName, FieldName>['nullable'];
@@ -766,12 +832,7 @@ type BuiltModels<Definition> = {
 type BuiltModelColumnMappings<
   Definition,
   ModelName extends ModelNames<Definition>,
-> = BuiltModels<Definition>[ModelName]['storage']['fields'];
-
-type BuiltModelTableName<
-  Definition,
-  ModelName extends ModelNames<Definition>,
-> = BuiltModels<Definition>[ModelName]['storage']['table'];
+> = BuiltModelFieldColumns<Definition, ModelName>;
 
 type BuiltStorageTableColumns<Definition, ModelName extends ModelNames<Definition>> = {
   readonly [FieldName in keyof BuiltModelColumnMappings<Definition, ModelName> &
@@ -1308,10 +1369,10 @@ type BuiltIndex<Definition, ModelName extends ModelNames<Definition>> =
   | BuiltBackingIndex<Definition, ModelName>;
 
 type BuiltStorageTables<Definition, Ns extends string> = {
-  readonly [ModelName in ModelsInNamespace<Definition, Ns> as BuiltModelTableName<
-    Definition,
-    ModelName
-  >]: {
+  readonly [ModelName in Exclude<
+    ModelsInNamespace<Definition, Ns>,
+    ViewModelNames<Definition>
+  > as ModelTableName<Definition, ModelName>]: {
     readonly columns: BuiltStorageTableColumns<Definition, ModelName>;
     readonly uniques: ReadonlyArray<BuiltUnique<Definition, ModelName>>;
     readonly indexes: ReadonlyArray<BuiltIndex<Definition, ModelName>>;
@@ -1345,6 +1406,40 @@ type BuiltStorageTables<Definition, Ns extends string> = {
       }
     : Record<never, never>);
 };
+
+// The build sorts the columns of a view's key, because their order means nothing, so a key on several columns is typed as a list of them.
+type BuiltViewKey<Unique> = Unique extends {
+  readonly columns: infer Columns extends readonly string[];
+}
+  ? { readonly columns: Columns extends readonly [string] ? Columns : readonly Columns[number][] }
+  : never;
+
+type BuiltViewKeys<Definition, ModelName extends ModelNames<Definition>> = [
+  BuiltUnique<Definition, ModelName>,
+] extends [never]
+  ? Record<never, never>
+  : { readonly uniqueKeys: ReadonlyArray<BuiltViewKey<BuiltUnique<Definition, ModelName>>> };
+
+type BuiltViewControl<SqlSpec> = SqlSpec extends { readonly control: infer Control }
+  ? undefined extends Control
+    ? Extract<Control, ViewControlPolicy> | 'external'
+    : Extract<Control, ViewControlPolicy>
+  : 'control' extends keyof SqlSpec
+    ? ViewControlPolicy
+    : 'external';
+
+type BuiltStorageViews<Definition, ViewModels extends ModelNames<Definition>> = {
+  readonly [ModelName in ViewModels as ModelViewName<Definition, ModelName>]: {
+    readonly columns: BuiltStorageTableColumns<Definition, ModelName>;
+    readonly control: BuiltViewControl<ModelSql<Definition, ModelName>>;
+  } & BuiltViewKeys<Definition, ModelName>;
+};
+
+type BuiltViewEntries<Definition, ViewModels extends ModelNames<Definition>> = [
+  ViewModels,
+] extends [never]
+  ? Record<never, never>
+  : { readonly view: BuiltStorageViews<Definition, ViewModels> };
 
 type DefinitionEnums<Definition> = Definition extends {
   readonly enums?: infer E;
@@ -1511,9 +1606,13 @@ type BuiltStorage<Definition> = {
       readonly kind: string;
       readonly entries: {
         readonly table: BuiltStorageTables<Definition, Ns>;
-      } & (HoldsDefinitionEnums<Definition, Ns> extends true
-        ? { readonly valueSet: EnumHandleValueSets<DefinitionEnums<Definition>> }
-        : Record<never, never>);
+      } & BuiltViewEntries<
+        Definition,
+        ModelsInNamespace<Definition, Ns> & ViewModelNames<Definition>
+      > &
+        (HoldsDefinitionEnums<Definition, Ns> extends true
+          ? { readonly valueSet: EnumHandleValueSets<DefinitionEnums<Definition>> }
+          : Record<never, never>);
     };
   };
 };
@@ -1611,7 +1710,7 @@ type FieldTypeOverrides<Definition> = {
 
 type ColumnTypeOverrides<Definition> = {
   readonly [Ns in StorageNamespaceIds<Definition>]: {
-    readonly [ModelName in ModelsInNamespace<Definition, Ns> as BuiltModelTableName<
+    readonly [ModelName in ModelsInNamespace<Definition, Ns> as ModelSourceName<
       Definition,
       ModelName
     >]: {

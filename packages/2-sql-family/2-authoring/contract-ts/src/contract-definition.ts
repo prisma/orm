@@ -230,6 +230,10 @@ export interface RelationNode {
     readonly namespaceId?: string;
     readonly parentColumns: readonly string[];
     readonly childColumns: readonly string[];
+    /**
+     * The columns of the related model that `childColumns` refer to, in the same order. Omitted for a table, they are its primary key, or its first unique constraint. A view needs them unless it has exactly one unique key, on one column.
+     */
+    readonly targetColumns?: readonly string[];
   };
 }
 

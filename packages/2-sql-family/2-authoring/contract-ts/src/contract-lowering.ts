@@ -48,6 +48,7 @@ import type {
   PrimaryKeyNode,
   RelationNode,
   UniqueConstraintNode,
+  ViewModelNode,
 } from './contract-definition';
 import {
   applyNaming,
@@ -82,7 +83,10 @@ import {
 } from './named-entries';
 import { inNamespace, perNamespace } from './namespace-id';
 import { refuseTypesKey } from './refuse-types-key';
+import { manyToManyJoinFields, reverseRelationLocalFields } from './relation-join-fields';
+import type { RuntimeModelSpec } from './runtime-model-spec';
 import { requiredOverNullableMessage } from './to-one-nullability-message';
+import { assertStatesOnlyWhatAViewMay, authoredViewName } from './view-refusals';
 
 type RuntimeModel = ContractModelBuilder<
   string | undefined,
@@ -91,18 +95,6 @@ type RuntimeModel = ContractModelBuilder<
   ModelAttributesSpec | undefined,
   SqlStageSpec | undefined
 >;
-
-type RuntimeModelSpec = {
-  readonly modelName: string;
-  readonly tableName: string;
-  readonly namespace: string | undefined;
-  readonly fieldBuilders: Record<string, ScalarFieldBuilder>;
-  readonly fieldToColumn: Record<string, string>;
-  readonly relations: Record<string, RelationBuilder<RelationState>>;
-  readonly attributesSpec: ModelAttributesSpec | undefined;
-  readonly sqlSpec: SqlStageSpec | undefined;
-  readonly idConstraint: IdConstraint | undefined;
-};
 
 type RuntimeCollection = {
   readonly databaseTypes: Record<string, AuthoredStorageTypeInstance>;
@@ -461,7 +453,7 @@ function lowerBelongsToRelation(
       spaceId: relation.spaceId,
       ...(relation.namespaceId !== undefined ? { namespaceId: relation.namespaceId } : {}),
       on: {
-        parentTable: currentSpec.tableName,
+        parentTable: currentSpec.sourceName,
         parentColumns,
         childTable: relation.tableName,
         childColumns: toFields,
@@ -481,17 +473,17 @@ function lowerBelongsToRelation(
   return {
     fieldName: relationName,
     toModel: targetModelName,
-    toTable: targetSpec.tableName,
+    toTable: targetSpec.sourceName,
     cardinality: 'N:1',
     nullable: belongsToNullable(relationName, relation.optional, currentSpec, fromFields),
     on: {
-      parentTable: currentSpec.tableName,
+      parentTable: currentSpec.sourceName,
       parentColumns: mapFieldNamesToColumnNames(
         currentSpec.modelName,
         fromFields,
         currentSpec.fieldToColumn,
       ),
-      childTable: targetSpec.tableName,
+      childTable: targetSpec.sourceName,
       childColumns: mapFieldNamesToColumnNames(
         targetSpec.modelName,
         toFields,
@@ -517,7 +509,14 @@ function lowerHasOwnershipRelation(
     );
   }
 
-  const parentFields = resolveRelationAnchorFields(currentSpec);
+  const parentFields =
+    reverseRelationLocalFields(
+      currentSpec,
+      relationName,
+      relation,
+      targetSpec,
+      resolveRelationAnchorFields,
+    ) ?? resolveRelationAnchorFields(currentSpec);
   const childFields = normalizeRelationFieldNames(relation.by);
   assertRelationFieldArity({
     modelName: currentSpec.modelName,
@@ -531,18 +530,18 @@ function lowerHasOwnershipRelation(
   return {
     fieldName: relationName,
     toModel: targetModelName,
-    toTable: targetSpec.tableName,
+    toTable: targetSpec.sourceName,
     ...(relation.kind === 'hasMany'
       ? { cardinality: '1:N' as const }
       : { cardinality: '1:1' as const, nullable: true }),
     on: {
-      parentTable: currentSpec.tableName,
+      parentTable: currentSpec.sourceName,
       parentColumns: mapFieldNamesToColumnNames(
         currentSpec.modelName,
         parentFields,
         currentSpec.fieldToColumn,
       ),
-      childTable: targetSpec.tableName,
+      childTable: targetSpec.sourceName,
       childColumns: mapFieldNamesToColumnNames(
         targetSpec.modelName,
         childFields,
@@ -578,8 +577,16 @@ function lowerManyToManyRelation(
     );
   }
 
-  const currentAnchorFields = resolveRelationAnchorFields(currentSpec);
-  const targetAnchorFields = resolveRelationAnchorFields(targetSpec);
+  const { localFields, targetFields } = manyToManyJoinFields(
+    currentSpec,
+    relationName,
+    relation,
+    targetSpec,
+    throughSpec,
+    resolveRelationAnchorFields,
+  );
+  const currentAnchorFields = localFields ?? resolveRelationAnchorFields(currentSpec);
+  const targetAnchorFields = targetFields ?? resolveRelationAnchorFields(targetSpec);
   const throughFromFields = normalizeRelationFieldNames(relation.from);
   const throughToFields = normalizeRelationFieldNames(relation.to);
   if (
@@ -602,10 +609,10 @@ function lowerManyToManyRelation(
   return {
     fieldName: relationName,
     toModel: targetModelName,
-    toTable: targetSpec.tableName,
+    toTable: targetSpec.sourceName,
     cardinality: 'N:M',
     through: {
-      table: throughSpec.tableName,
+      table: throughSpec.sourceName,
       ...ifDefined('namespaceId', throughSpec.namespace),
       parentColumns: mapFieldNamesToColumnNames(
         throughSpec.modelName,
@@ -617,15 +624,25 @@ function lowerManyToManyRelation(
         throughToFields,
         throughSpec.fieldToColumn,
       ),
+      ...ifDefined(
+        'targetColumns',
+        targetFields === undefined
+          ? undefined
+          : mapFieldNamesToColumnNames(
+              targetSpec.modelName,
+              targetFields,
+              targetSpec.fieldToColumn,
+            ),
+      ),
     },
     on: {
-      parentTable: currentSpec.tableName,
+      parentTable: currentSpec.sourceName,
       parentColumns: mapFieldNamesToColumnNames(
         currentSpec.modelName,
         currentAnchorFields,
         currentSpec.fieldToColumn,
       ),
-      childTable: throughSpec.tableName,
+      childTable: throughSpec.sourceName,
       childColumns: mapFieldNamesToColumnNames(
         throughSpec.modelName,
         throughFromFields,
@@ -717,7 +734,7 @@ function lowerLocalForeignKeyNode(
     columns: mapFieldNamesToColumnNames(spec.modelName, foreignKey.fields, spec.fieldToColumn),
     references: {
       model: targetSpec.modelName,
-      table: targetSpec.tableName,
+      table: targetSpec.sourceName,
       columns: mapFieldNamesToColumnNames(
         targetSpec.modelName,
         foreignKey.targetFields,
@@ -751,7 +768,7 @@ function lowerCrossSpaceForeignKeyNode(
   if (foreignKey.targetTableName === undefined) {
     throw contractError(
       'CONTRACT.FOREIGN_KEY_INVALID',
-      `Foreign key on "${spec.modelName}" references model "${foreignKey.targetModel}" in contract space "${foreignKey.targetSpaceId}" but the target table name is unknown: the handle's .sql() stage is a factory function, so its table cannot be read statically. Declare the target model's .sql() stage with a static object carrying \`table\`.`,
+      `Foreign key on "${spec.modelName}" references model "${foreignKey.targetModel}" in contract space "${foreignKey.targetSpaceId}" but the target table name is unknown: the handle's .sql() stage is a factory function, so its table cannot be read statically, or it names a view, which a foreign key cannot reference. Declare the target model's .sql() stage with a static object carrying \`table\`, or remove the foreign key.`,
       {
         meta: {
           sourceModel: spec.modelName,
@@ -1066,16 +1083,16 @@ function resolveGeneratorCalls(input: {
   return phases;
 }
 
-function resolveModelNode(
+/** The fields of a model with their columns, and the codec of each field for index expressions that are rendered later. */
+function resolveFieldNodes(
   spec: RuntimeModelSpec,
-  allSpecs: ReadonlyMap<string, RuntimeModelSpec>,
   generatorFunctions: GeneratorFunctionRegistry,
   columnLength: ColumnLength,
-  requiredCapabilities: readonly string[],
-  extensions?: Record<string, ExtensionPackRef<'sql', string>>,
-): ModelNode {
+): {
+  readonly fields: readonly FieldNode[];
+  readonly fieldCodecIds: Readonly<Record<string, string>>;
+} {
   const fields: FieldNode[] = [];
-  /** Filled by the field loop below, read by a deferred index expression. */
   const fieldCodecIds: Record<string, string> = {};
 
   for (const [fieldName, fieldBuilder] of Object.entries(spec.fieldBuilders)) {
@@ -1118,6 +1135,57 @@ function resolveModelNode(
     });
   }
 
+  return { fields, fieldCodecIds };
+}
+
+function resolveRelationNodes(
+  spec: RuntimeModelSpec,
+  allSpecs: ReadonlyMap<string, RuntimeModelSpec>,
+  extensions?: Record<string, ExtensionPackRef<'sql', string>>,
+): readonly RelationNode[] {
+  return Object.entries(spec.relations).map(([relationName, relationBuilder]) =>
+    resolveRelationNode(relationName, relationBuilder.build(), spec, allSpecs, extensions),
+  );
+}
+
+function resolveViewModelNode(
+  spec: RuntimeModelSpec,
+  allSpecs: ReadonlyMap<string, RuntimeModelSpec>,
+  generatorFunctions: GeneratorFunctionRegistry,
+  columnLength: ColumnLength,
+  extensions?: Record<string, ExtensionPackRef<'sql', string>>,
+): ViewModelNode {
+  const { fields } = resolveFieldNodes(spec, generatorFunctions, columnLength);
+  const uniqueKeys = resolveModelUniqueConstraints(spec).map((unique) => ({
+    columns: mapFieldNamesToColumnNames(spec.modelName, unique.fields, spec.fieldToColumn),
+  }));
+  const relations = resolveRelationNodes(spec, allSpecs, extensions);
+  return {
+    modelName: spec.modelName,
+    viewName: spec.sourceName,
+    ...ifDefined('namespaceId', spec.namespace),
+    fields,
+    ...(uniqueKeys.length > 0 ? { uniqueKeys } : {}),
+    ...(relations.length > 0 ? { relations } : {}),
+    ...ifDefined(
+      'control',
+      blindCast<
+        ViewModelNode['control'],
+        'the build refuses a policy a view may not have, which a caller past the types can give'
+      >(spec.sqlSpec?.control),
+    ),
+  };
+}
+
+function resolveModelNode(
+  spec: RuntimeModelSpec,
+  allSpecs: ReadonlyMap<string, RuntimeModelSpec>,
+  generatorFunctions: GeneratorFunctionRegistry,
+  columnLength: ColumnLength,
+  requiredCapabilities: readonly string[],
+  extensions?: Record<string, ExtensionPackRef<'sql', string>>,
+): ModelNode {
+  const { fields, fieldCodecIds } = resolveFieldNodes(spec, generatorFunctions, columnLength);
   const { idConstraint } = spec;
   const uniques = resolveModelUniqueConstraints(spec).map((unique) => ({
     columns: mapFieldNamesToColumnNames(spec.modelName, unique.fields, spec.fieldToColumn),
@@ -1168,13 +1236,11 @@ function resolveModelNode(
     }),
   );
   const foreignKeys = resolveForeignKeyNodes(spec, allSpecs, extensions);
-  const relations = Object.entries(spec.relations).map(([relationName, relationBuilder]) =>
-    resolveRelationNode(relationName, relationBuilder.build(), spec, allSpecs, extensions),
-  );
+  const relations = resolveRelationNodes(spec, allSpecs, extensions);
 
   return {
     modelName: spec.modelName,
-    tableName: spec.tableName,
+    tableName: spec.sourceName,
     ...(spec.namespace !== undefined ? { namespaceId: spec.namespace } : {}),
     fields,
     ...(idConstraint
@@ -1247,20 +1313,35 @@ function collectRuntimeModelSpecs(definition: LoweringInput): RuntimeCollection 
 
     const attributesSpec = modelDefinition.buildAttributesSpec();
     const sqlSpec = modelDefinition.buildSqlSpec();
-    const tableName = sqlSpec?.table ?? applyNaming(modelName, definition.naming?.tables);
+    const viewName = authoredViewName(modelName, sqlSpec);
+    if (viewName !== undefined) {
+      assertStatesOnlyWhatAViewMay(
+        {
+          modelName,
+          fieldBuilders: modelDefinition.stageOne.fields,
+          relations: modelDefinition.stageOne.relations,
+          attributesSpec,
+          sqlSpec,
+        },
+        viewName,
+      );
+    }
+    const sourceName =
+      viewName ?? sqlSpec?.table ?? applyNaming(modelName, definition.naming?.tables);
     // Table names are unique per namespace, not globally. Key the collision
     // check by a tuple so namespace/table boundaries remain unambiguous.
     const namespaceId = modelDefinition.stageOne.namespace ?? definition.target.defaultNamespaceId;
-    const tableKey = JSON.stringify([namespaceId, tableName]);
-    const existingModel = tableOwners.get(tableKey);
+    const tableKey = JSON.stringify([namespaceId, sourceName]);
+    const existingModel = viewName === undefined ? tableOwners.get(tableKey) : undefined;
     if (existingModel) {
       throw contractError(
         'CONTRACT.NAME_DUPLICATE',
-        `Models "${existingModel}" and "${modelName}" both map to table "${tableName}".`,
-        { meta: { kind: 'table', name: tableName, first: existingModel, second: modelName } },
+        `Models "${existingModel}" and "${modelName}" both map to table "${sourceName}".`,
+        { meta: { kind: 'table', name: sourceName, first: existingModel, second: modelName } },
       );
     }
-    tableOwners.set(tableKey, modelName);
+    // The build refuses a view with the name of a table or of another view, and says which of the two it is.
+    if (viewName === undefined) tableOwners.set(tableKey, modelName);
 
     const fieldToColumn: Record<string, string> = {};
     const columnOwners = new Map<string, string>();
@@ -1285,7 +1366,8 @@ function collectRuntimeModelSpecs(definition: LoweringInput): RuntimeCollection 
     const idConstraint = resolveModelIdConstraint({ modelName, fieldBuilders, attributesSpec });
     modelSpecs.set(modelName, {
       modelName,
-      tableName,
+      sourceName,
+      sourceKind: viewName === undefined ? 'table' : 'view',
       namespace: modelDefinition.stageOne.namespace,
       fieldBuilders,
       fieldToColumn,
@@ -1309,20 +1391,31 @@ function lowerModels(
   columnLength: ColumnLength,
   requiredCapabilities: readonly string[],
   extensions?: Record<string, ExtensionPackRef<'sql', string>>,
-): readonly ModelNode[] {
+): { readonly models: readonly ModelNode[]; readonly viewModels: readonly ViewModelNode[] } {
   assertRelationsReadable(collection);
   emitTypedCrossModelFallbackWarnings(collection);
 
-  return Array.from(collection.modelSpecs.values()).map((spec) =>
-    resolveModelNode(
-      spec,
-      collection.modelSpecs,
-      generatorFunctions,
-      columnLength,
-      requiredCapabilities,
-      extensions,
-    ),
-  );
+  const { modelSpecs } = collection;
+  const specs = [...modelSpecs.values()];
+  return {
+    models: specs
+      .filter(({ sourceKind }) => sourceKind === 'table')
+      .map((spec) =>
+        resolveModelNode(
+          spec,
+          modelSpecs,
+          generatorFunctions,
+          columnLength,
+          requiredCapabilities,
+          extensions,
+        ),
+      ),
+    viewModels: specs
+      .filter(({ sourceKind }) => sourceKind === 'view')
+      .map((spec) =>
+        resolveViewModelNode(spec, modelSpecs, generatorFunctions, columnLength, extensions),
+      ),
+  };
 }
 
 /**
@@ -1387,7 +1480,7 @@ function lowerPackEntityHandles(
     return {
       kind: 'resolved',
       namespaceId: spec.namespace ?? defaultNamespaceId,
-      tableName: spec.tableName,
+      tableName: spec.sourceName,
       modelName,
     };
   };
@@ -1398,6 +1491,25 @@ function lowerPackEntityHandles(
       return undefined;
     }
     return typeof stageOne.modelName === 'string' ? stageOne.modelName : undefined;
+  };
+  const assertStoredInTable = (entityKind: string, ref: ResolvedEntityHandleRef): void => {
+    const spec =
+      ref.kind === 'resolved' && ref.modelName !== undefined
+        ? modelSpecs.get(ref.modelName)
+        : undefined;
+    if (spec?.sourceKind !== 'view') return;
+    throw contractError(
+      'CONTRACT.ARGUMENT_INVALID',
+      `The "entities" of the contract declare a "${entityKind}" on model "${spec.modelName}", which is read from the view "${spec.sourceName}". Only a table can have one. Remove it, or declare it on the tables the view reads.`,
+      {
+        meta: {
+          modelName: spec.modelName,
+          view: spec.sourceName,
+          property: entityKind,
+          reason: 'not-allowed-on-view',
+        },
+      },
+    );
   };
   const resolveRef = (value: unknown): ResolvedEntityHandleRef => {
     const modelName = declaredModelName(value);
@@ -1434,7 +1546,9 @@ function lowerPackEntityHandles(
     }
     const refs: Record<string, ResolvedEntityHandleRef> = {};
     for (const [refName, refValue] of Object.entries(handle.refs ?? {})) {
-      refs[refName] = resolveRef(refValue);
+      const ref = resolveRef(refValue);
+      assertStoredInTable(handle.entityKind, ref);
+      refs[refName] = ref;
     }
     const forComponent = claimed.get(component) ?? [];
     forComponent.push({ handle, refs });
@@ -1495,7 +1609,7 @@ export function buildContractDefinition(definition: LoweringInput): ContractDefi
     paramsSchemaOf: (codecId) => definition.codecLookup.descriptorFor(codecId)?.paramsSchema,
     fieldLength: ({ codecId, typeParams }) => columnLength(codecId, typeParams),
   });
-  const models = lowerModels(
+  const { models, viewModels } = lowerModels(
     collection,
     generatorFunctions,
     columnLength,
@@ -1522,5 +1636,6 @@ export function buildContractDefinition(definition: LoweringInput): ContractDefi
       : {}),
     ...(attachedEntities && Object.keys(attachedEntities).length > 0 ? { attachedEntities } : {}),
     models,
+    ...(viewModels.length > 0 ? { viewModels } : {}),
   };
 }

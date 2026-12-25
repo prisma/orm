@@ -21,7 +21,6 @@ type RuntimeModel = ContractModelBuilder<
 
 type RuntimeModelSpec = {
   readonly modelName: string;
-  readonly tableName: string;
   readonly relations: Record<string, RelationBuilder<RelationState>>;
   readonly sqlSpec: SqlStageSpec | undefined;
 };
@@ -80,16 +79,31 @@ function formatRelationModelDisplay(
   }
 }
 
+function formatJoinFields(relation: {
+  readonly localFields?: string | readonly string[];
+  readonly targetFields?: string | readonly string[];
+}): string {
+  return (['localFields', 'targetFields'] as const)
+    .map((option) => {
+      const fields = relation[option];
+      return fields === undefined
+        ? ''
+        : `, ${option}: ${formatFieldSelection(normalizeRelationFieldNames(fields))}`;
+    })
+    .join('');
+}
+
 function formatRelationCall(relation: RelationState, targetModelDisplay: string): string {
   if (relation.kind === 'belongsTo') {
     const from = formatFieldSelection(normalizeRelationFieldNames(relation.from));
     const to = formatFieldSelection(normalizeRelationFieldNames(relation.to));
-    return `rel.belongsTo(${targetModelDisplay}, { from: ${from}, to: ${to} })`;
+    const optional = relation.optional === undefined ? '' : `, optional: ${relation.optional}`;
+    return `rel.belongsTo(${targetModelDisplay}, { from: ${from}, to: ${to}${optional} })`;
   }
 
   if (relation.kind === 'hasMany' || relation.kind === 'hasOne') {
     const by = formatFieldSelection(normalizeRelationFieldNames(relation.by));
-    return `rel.${relation.kind}(${targetModelDisplay}, { by: ${by} })`;
+    return `rel.${relation.kind}(${targetModelDisplay}, { by: ${by}${formatJoinFields(relation)} })`;
   }
 
   if (relation.kind !== 'manyToMany') {
@@ -100,7 +114,7 @@ function formatRelationCall(relation: RelationState, targetModelDisplay: string)
   const throughDisplay = formatRelationModelDisplay(relation.through);
   const from = formatFieldSelection(normalizeRelationFieldNames(relation.from));
   const to = formatFieldSelection(normalizeRelationFieldNames(relation.to));
-  return `rel.manyToMany(${targetModelDisplay}, { through: ${throughDisplay}, from: ${from}, to: ${to} })`;
+  return `rel.manyToMany(${targetModelDisplay}, { through: ${throughDisplay}, from: ${from}, to: ${to}${formatJoinFields(relation)} })`;
 }
 
 function formatManyToManyCallWithThrough(
@@ -110,7 +124,7 @@ function formatManyToManyCallWithThrough(
   const targetDisplay = formatRelationModelDisplay(relation.toModel);
   const from = formatFieldSelection(normalizeRelationFieldNames(relation.from));
   const to = formatFieldSelection(normalizeRelationFieldNames(relation.to));
-  return `rel.manyToMany(${targetDisplay}, { through: ${throughDisplay}, from: ${from}, to: ${to} })`;
+  return `rel.manyToMany(${targetDisplay}, { through: ${throughDisplay}, from: ${from}, to: ${to}${formatJoinFields(relation)} })`;
 }
 
 const WARNING_BATCH_THRESHOLD = 5;
