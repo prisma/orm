@@ -81,6 +81,7 @@ First version 2026-12-24, from the PostgreSQL checklist (`planning/rollout-8.0.m
 | 66 | `db update` names the change and warns when it switches off a collection's change stream images that the contract doesn't declare. It doesn't ask, because the recorded design classes the change as `widening` (page "Migration System", ADR 195): it removes no document. Today the plan says only "Update mutable options" | 1.2, prisma/orm#31702 (TML-4596) | A test on a real server, with `--dry-run` |
 | 67 | `db sign` and `db verify` say why a contract with a collection `prisma_…` fails, and the Prisma 6 guide says to rename it. Today they say that the collection is missing, though it is there. A team from Prisma 6 meets this first | 1.2 (TML-4599); 2.1 for the guide | A test of both commands, and the published guide |
 | 68 | A Prisma schema can declare a collection's options, such as `changeStreamPreAndPostImages`. Without it, `db update` switches change stream images off and such a project can't keep them. The warning of prisma/orm#31702 and its entry in the error reference then no longer say "only a TypeScript contract" | 2.2 | `db update` leaves the images on for a Prisma schema that declares them |
+| 69 | `db update` and `db init` refuse while a migration is unfinished. Otherwise they can drop the only good copy of the documents and report success. A stopped `db update` doesn't block the next one | 1.2, prisma/orm#31696 and prisma/orm#31699, which merge together | A test on a real server of both cases |
 
 ## 2. The release
 
