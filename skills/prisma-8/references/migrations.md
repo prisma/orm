@@ -753,7 +753,7 @@ Otherwise, the error names the migrations this run recorded, or the contract the
 
 1. Fix what the error names. If that is in the data, fix it there and run `db migrate` again: operations whose check shows they ran are skipped.
 2. If the migration itself is wrong, edit its `migration.ts`, run it with `node`, and run `db migrate` again. Keep the contract it ends at, because another database, such as staging, may already have applied it.
-3. Only if that can't work, delete its directory and plan another one with the `migration plan --from …` the error gives. Give `--from`: the default is the `db` ref, which moves only when a command succeeds, so it still names the contract from before the run.
+3. Only if that can't work, plan another one with the `migration plan --from …` the error gives, then delete the directory of the one that stopped. In that order, nothing is lost when the plan is refused. Give `--from`: the default is the `db` ref, which moves only when a command succeeds, so it still names the contract from before the run.
 
 Before you run `db migrate` again, look for a `dropCollection` in the migration that stopped. It has no check, so it runs again, and if the same migration has since used the name again, it deletes the documents that are there now. If the migration drops `a` and has already renamed `b` to `a`, rename the collection back first, with `db.a.renameCollection('b')` in `mongosh`; the run then renames it again. If `b` exists again, or the migration has created `a` anew, stop and ask the user.
 

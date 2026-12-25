@@ -29,7 +29,7 @@ export function nextRunText(
   const start = `The database is recorded at contract ${from}, so the next run starts at migration "${dirName}" again.`;
   return options.extension
     ? start
-    : `${start} If "${dirName}" itself has to change, edit its migration.ts, run it with node, and keep the contract it ends at. Only if that cannot work, delete its directory and plan another with migration plan --from ${from}. Do not change a recorded migration.`;
+    : `${start} If "${dirName}" itself has to change, edit its migration.ts, run it with node, and keep the contract it ends at. Only if that cannot work, plan another with migration plan --from ${from}, then delete the directory of "${dirName}". Do not change a recorded migration.`;
 }
 
 /** A closed validator of a `users` collection whose documents require every one of `properties`. */

@@ -60,7 +60,7 @@ function migrationsText(names: readonly string[]): string {
  * How to repair the migration that stopped, planned from `from`, the last recorded migration or the recorded contract: only the application's own migrations are the user's to change. Without `--from`, a plan starts at the `db` ref, which a run that stopped did not move.
  */
 function repairText(stopped: string, from: string): string {
-  return `If ${JSON.stringify(stopped)} itself has to change, edit its migration.ts, run it with node, and keep the contract it ends at. Only if that cannot work, delete its directory and plan another with migration plan --from ${from}. Do not change a recorded migration.`;
+  return `If ${JSON.stringify(stopped)} itself has to change, edit its migration.ts, run it with node, and keep the contract it ends at. Only if that cannot work, plan another with migration plan --from ${from}, then delete the directory of ${JSON.stringify(stopped)}. Do not change a recorded migration.`;
 }
 
 /** Where the upgrade instructions say how to correct a database on which 8.0.1 stopped. */
