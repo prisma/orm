@@ -55,6 +55,13 @@ describe('createSqlParamRefMutator entries()', () => {
     expect(entry!.codecId).toBeUndefined();
   });
 
+  it('yields codecId undefined for a value that is encoded already, so middleware does not encode it again', () => {
+    const ref = ParamRef.of('wire', { codec: { codecId: 'sql/varchar@1' }, encoded: true });
+    const mutator = createSqlParamRefMutator(planWith([ref], ['wire']));
+
+    expect([...mutator.entries()]).toEqual([{ ref, value: 'wire', codecId: undefined }]);
+  });
+
   it('returns originalParams by reference identity when no mutation happens', () => {
     const ref = ParamRef.of(1, { name: 'p1', codec: { codecId: 'sql/int@1' } });
     const plan = planWith([ref], [1]);

@@ -99,7 +99,7 @@ describe('a table whose only unique key has a nullable column', () => {
   it('reads includes that load with one query per relation, matched by the relation', async () => {
     const { collection, runtime } = logs('perRelation');
     runtime.setNextResults([
-      [{ message: 'hello', code: null, user_id: 1 }],
+      [{ message: 'hello', code: null, user_id: 1, __prisma_raw_2: '1' }],
       [{ __prisma_parent_key_0: 0, id: 1 }],
     ]);
 
@@ -140,6 +140,15 @@ describe('a table whose only unique key has a nullable column', () => {
 
     expect(() => collection.include('author').deleteAll()).toThrow(includeRefusal);
     expect(runtime.executions).toEqual([]);
+  });
+
+  it('runs a deleteAll() whose include reads no rows', async () => {
+    const { collection, runtime } = logs('perRelation');
+    runtime.setNextResults([[{ message: 'hello', code: null, user_id: 1 }], []]);
+
+    expect(await collection.include('author', (author) => author.limit(0)).deleteAll()).toEqual([
+      { message: 'hello', code: null, userId: 1, author: null },
+    ]);
   });
 
   it('runs a deleteAll() with includes under the one-query include, deleting by the condition alone', async () => {

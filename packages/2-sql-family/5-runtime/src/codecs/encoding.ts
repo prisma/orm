@@ -18,6 +18,8 @@ import { isStructuredError } from '@internal/utils/structured-error';
 export interface ParamMetadata {
   readonly codec: CodecRef | undefined;
   readonly name: string | undefined;
+  /** The value is in the driver's form already ({@link ParamRef.encoded}). */
+  readonly encoded?: boolean;
 }
 
 const NO_METADATA: ParamMetadata = Object.freeze({
@@ -29,7 +31,11 @@ const NO_METADATA: ParamMetadata = Object.freeze({
 // SQL adapters' lowered params follow.
 export function deriveParamMetadata(ast: AnyQueryAst): readonly ParamMetadata[] {
   return collectOrderedParamRefs(ast).map((ref): ParamMetadata => {
-    return { codec: ref.codec, name: ref.name };
+    return {
+      codec: ref.codec,
+      name: ref.name,
+      ...(ref.kind === 'param-ref' && ref.encoded ? { encoded: true } : {}),
+    };
   });
 }
 
@@ -45,6 +51,25 @@ function resolveParamCodec(
 
 function paramLabel(metadata: ParamMetadata, paramIndex: number): string {
   return metadata.name ?? `param[${paramIndex}]`;
+}
+
+/** Refuses a value no driver returns, such as a `Date` that middleware put in place of an encoded value, which the driver might write in a form of its own. */
+function requireDriverForm(value: unknown, metadata: ParamMetadata, paramIndex: number): unknown {
+  if (
+    typeof value === 'string' ||
+    typeof value === 'number' ||
+    typeof value === 'bigint' ||
+    typeof value === 'boolean' ||
+    value instanceof Uint8Array
+  ) {
+    return value;
+  }
+  const label = paramLabel(metadata, paramIndex);
+  throw runtimeError(
+    'RUNTIME.ENCODE_FAILED',
+    `Failed to send parameter ${label}: it is marked as encoded, so it has to be text, a number, a bigint, a boolean or bytes, as the driver returns them`,
+    { label, paramIndex },
+  );
 }
 
 function wrapEncodeFailure(
@@ -98,6 +123,10 @@ async function encodeParamValue(
 ): Promise<unknown> {
   if (value === null || value === undefined) {
     return null;
+  }
+
+  if (metadata.encoded) {
+    return requireDriverForm(value, metadata, paramIndex);
   }
 
   const codec = resolveParamCodec(metadata, contractCodecs);

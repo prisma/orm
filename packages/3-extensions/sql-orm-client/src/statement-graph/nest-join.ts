@@ -1,3 +1,5 @@
+import type { KeyColumn } from '../key-list';
+import { copyRow } from './copy-row';
 import type { StorageRow } from './edge';
 import { type Executed, Node, type OutputsOf, type Run } from './node';
 import { numberKeys } from './number-keys';
@@ -8,9 +10,10 @@ import type { WholeRows } from './whole-rows';
 /** One include a `NestJoin` attaches: the name its rows go under, the parent columns its rows are matched by, and the child-row columns that hold the parent's key. */
 export interface Nest {
   readonly name: string;
-  /** Whether a child row holds the values of `columns`, which identify the parent, or the number {@link numberKeys} gives them. */
-  readonly by: 'identity' | 'number';
-  readonly columns: readonly string[];
+  /** The parent's identity, whose values a child row holds, or the columns of the relation, for which it holds the number {@link numberKeys} gives them. */
+  readonly by:
+    | { readonly identity: readonly string[] }
+    | { readonly numbered: readonly KeyColumn[] };
   readonly parentKey: readonly string[];
 }
 
@@ -33,12 +36,14 @@ export class NestJoin extends Node<Inputs> {
       groupByKey(children[index] ?? [], nest.parentKey),
     );
     const parentKeys = this.nests.map((nest) => keysOfParents(inputs.left, nest));
+    const attached = this.nests.map(() => new Set<string>());
     return rowsResult(
       inputs.left.map((parent, position) => {
         const joined: StorageRow = { ...parent };
         this.nests.forEach((nest, index) => {
           const key = parentKeys[index]?.[position];
-          joined[nest.name] = (key === undefined ? undefined : groups[index]?.get(key)) ?? [];
+          joined[nest.name] =
+            key === undefined ? [] : rowsOfKey(groups[index], attached[index], key);
         });
         return joined;
       }),
@@ -46,13 +51,27 @@ export class NestJoin extends Node<Inputs> {
   }
 }
 
+/** The rows of a key: the rows themselves for the first parent, and copies for the next, so that no two parents share a value. */
+function rowsOfKey(
+  group: ReadonlyMap<string, readonly StorageRow[]> | undefined,
+  attached: Set<string> | undefined,
+  key: string,
+): readonly StorageRow[] {
+  const rows = group?.get(key) ?? [];
+  if (attached?.has(key)) {
+    return rows.map(copyRow);
+  }
+  attached?.add(key);
+  return rows;
+}
+
 function keysOfParents(
   parents: readonly StorageRow[],
-  { by, columns }: Nest,
+  { by }: Nest,
 ): readonly (string | undefined)[] {
-  return by === 'identity'
-    ? parents.map((parent) => keyOf(parent, columns))
-    : numberKeys(parents, columns).numbers.map((number) => number?.toString());
+  return 'identity' in by
+    ? parents.map((parent) => keyOf(parent, by.identity))
+    : numberKeys(parents, by.numbered).numbers.map((number) => number?.toString());
 }
 
 function groupByKey(

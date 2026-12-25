@@ -1,5 +1,9 @@
+import { modelSourceNamed } from '@internal/sql-contract/family-wiring';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { type HiddenColumns, readsNoRows, relatedReadsOf } from '../collection-dispatch';
+import { hasTrait } from '../column-codec';
+import type { KeyList } from '../key-list';
 import { projectTableColumns } from '../mutation-statements';
 import { ormError } from '../orm-errors';
 import { relatedRowsSelect } from '../query-plan-select';
@@ -19,7 +23,7 @@ type ParentModel = Pick<Model, 'modelName' | 'tables'>;
 export function addIncludeNodes(
   b: Builder,
   parent: NodeId,
-  { modelName, tables }: ParentModel,
+  parentModel: ParentModel,
   includes: readonly IncludeExpr[],
 ): NodeId {
   const reads = includes.flatMap(relatedReadsOf).filter((read) => !readsNoRows(read));
@@ -28,6 +32,7 @@ export function addIncludeNodes(
   }
   const { graph, context } = b;
   const { contract } = context;
+  const { tables } = parentModel;
   const children = reads.map(({ name, include }) => {
     const { ast, parentKey, keyList, identity } = relatedRowsSelect(
       contract,
@@ -35,6 +40,9 @@ export function addIncludeNodes(
       tables,
       include,
     );
+    if (keyList !== undefined) {
+      requireComparable(context, parentModel, include.relationName, keyList);
+    }
     const match =
       keyList === undefined
         ? new IdentityMatch(
@@ -42,9 +50,7 @@ export function addIncludeNodes(
               (item): ColumnMapping => [item, item],
             ),
           )
-        : new ListMatch(keyList, (column, precision) =>
-            inexactKey({ modelName, include: include.relationName, column, precision }),
-          );
+        : new ListMatch(keyList);
     const found = new FindRelated(ast, match);
     const read = graph.add(found, {
       keys: new Rows(parent, match.keyColumns),
@@ -52,8 +58,7 @@ export function addIncludeNodes(
     });
     const nest: Nest = {
       name,
-      by: keyList === undefined ? 'identity' : 'number',
-      columns: match.keyColumns.map(([source]) => source.alias),
+      by: keyList === undefined ? { identity } : { numbered: keyList.columns },
       parentKey,
     };
     const rows =
@@ -73,19 +78,30 @@ export function addIncludeNodes(
   });
 }
 
-function inexactKey(meta: {
-  readonly modelName: string;
-  readonly include: string;
-  readonly column: string;
-  readonly precision: number;
-}) {
-  const { modelName: model, include, column, precision } = meta;
-  return ormError(
+/** Refuses a relation on a column whose type the database can't compare, or not with a value Prisma sends, because its rows could go missing without an error. */
+function requireComparable(
+  context: ExecutionContext,
+  { modelName, tables }: ParentModel,
+  include: string,
+  keyList: KeyList,
+): void {
+  const column = keyList.columns.find(
+    ({ decoded: { codec } }) =>
+      codec !== undefined && (codec.many === true || !hasTrait(context, codec.codecId, 'equality')),
+  )?.decoded.alias;
+  if (column === undefined) return;
+  const { namespaceId, tableName } = tables.root.storage;
+  const isView =
+    modelSourceNamed(context.contract.storage, namespaceId, tableName)?.entityKind === 'view';
+  const reason = isView
+    ? `"${tableName}" is a view`
+    : `table "${tableName}" has no primary key, and no unique constraint whose columns are all NOT NULL`;
+  throw ormError(
     'ORM.ROW_IDENTITY_MISSING',
-    `Cannot load include "${include}" of model "${model}": the relation joins on column "${column}", which has ${precision} fractional digits of a second and is read as a JavaScript Date, which holds 3. The included rows could not be matched to their parent rows.`,
+    `Cannot load include "${include}" of model "${modelName}": ${reason}, so the included rows are matched by the relation's columns, and values of column "${column}" can't be compared for equality.`,
     {
-      fix: 'Declare the field with a type that is read as a Temporal value or as text, or query the related model separately.',
-      meta: { model, include, column, precision },
+      fix: `${isView ? 'Relate' : 'Add a primary key to the table, relate'} the models by a column of another type, or query the related model separately.`,
+      meta: { model: modelName, [isView ? 'view' : 'table']: tableName, include, column },
     },
   );
 }

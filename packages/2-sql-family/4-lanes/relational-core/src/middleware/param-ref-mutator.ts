@@ -31,7 +31,10 @@ export interface ParamRefHandle<TCodecId extends string | undefined = string | u
 /**
  * One outbound `ParamRef` slot in the plan exposed to middleware.
  * `value` is the current value (post any prior middleware mutations);
- * `codecId` is the codec id declared on the underlying `ParamRef.codec`.
+ * `codecId` is the codec id declared on the underlying `ParamRef.codec`,
+ * or `undefined` when the value is already in the driver's form
+ * (`ParamRef.encoded`) and no codec will encode it. A replacement for such
+ * a value has to be in the driver's form too.
  */
 export interface ParamRefEntry<TCodecId extends string | undefined = string | undefined> {
   readonly ref: ParamRefHandle<TCodecId>;
@@ -172,7 +175,7 @@ export function createSqlParamRefMutator<
       let codecId: string | undefined;
       if (ref.kind === 'param-ref') {
         value = i < view.length ? view[i] : ref.value;
-        codecId = ref.codec?.codecId;
+        codecId = ref.encoded ? undefined : ref.codec?.codecId;
       } else {
         // PreparedParamRef positions carry no AST-side fallback value —
         // the slot value at index `i` is the only source.

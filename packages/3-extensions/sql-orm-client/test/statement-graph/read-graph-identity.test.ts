@@ -50,7 +50,7 @@ describe('a read with includes, one query per relation, from a table with no ide
 
     expect(statementsOf('Log', state)).toMatchInlineSnapshot(`
       "n1 Find logs
-      n2 FindRelated users by (user_id) <- Rows n1
+      n2 FindRelated users by (user_id, __prisma_raw_1) <- Rows n1
       n3 NestJoin author <- WholeRows n1, WholeRows n2
       result: n3"
     `);
@@ -62,7 +62,7 @@ describe('a read with includes, one query per relation, from a table with no ide
     expect(statementsOf('User', state)).toMatchInlineSnapshot(`
       "n1 Find users
       n2 FindRelated logs by (id) <- Rows n1
-      n3 FindRelated users by (user_id) <- Rows n2
+      n3 FindRelated users by (user_id, __prisma_raw_1) <- Rows n2
       n4 NestJoin author <- WholeRows n2, WholeRows n3
       n5 NestJoin logs <- WholeRows n1, WholeRows n4
       result: n5"

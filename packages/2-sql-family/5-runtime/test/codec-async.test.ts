@@ -177,6 +177,37 @@ describe('encodeParams — async, concurrent dispatch', () => {
     expect([...result]).toEqual(['alpha:A-WIRE', 'bravo:B-WIRE', 42]);
   });
 
+  describe('with a value in the form of the driver', () => {
+    const registry = [
+      defineTestCodec({
+        typeId: 'test/marking@1',
+        toWire: (value: string) => `wire:${value}`,
+        fromWire: (wire: string) => wire,
+      }),
+    ];
+    const encodedPlan = (value: unknown) => {
+      const ref = ParamRef.of(value, {
+        name: 'p',
+        codec: { codecId: 'test/marking@1' },
+        encoded: true,
+      });
+      const plan = buildAstPlan({ params: [{ value, codecId: 'test/marking@1' }] });
+      return { ...plan, ast: SelectAst.noFrom().withProjection([ProjectionItem.of('p', ref)]) };
+    };
+
+    it.each(['text', 5, 5n, true, new Uint8Array([1])])('sends %s unchanged', async (value) => {
+      expect(await encodeParams(encodedPlan(value), {}, buildTestContractCodecs(registry))).toEqual(
+        [value],
+      );
+    });
+
+    it.each([new Date(0), { a: 1 }, [1]])('refuses %s, which no driver returns', async (value) => {
+      await expect(
+        encodeParams(encodedPlan(value), {}, buildTestContractCodecs(registry)),
+      ).rejects.toMatchObject({ code: 'RUNTIME.ENCODE_FAILED' });
+    });
+  });
+
   it('always awaits codec.toWire (no Promise leaks into the driver)', async () => {
     const registry = [
       defineTestCodec({

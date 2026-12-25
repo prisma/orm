@@ -1,3 +1,4 @@
+import { ColumnRef, ProjectionItem } from '@internal/sql-relational-core/ast';
 import { describe, expect, it } from 'vitest';
 import type { NodeId, StorageRow } from '../../src/statement-graph/edge';
 import { type Nest, NestJoin } from '../../src/statement-graph/nest-join';
@@ -6,16 +7,16 @@ import { recordingRun } from './statements';
 
 const posts: Nest = {
   name: 'posts',
-  by: 'identity',
-  columns: ['id'],
+  by: { identity: ['id'] },
   parentKey: ['__prisma_parent_key_0'],
 };
 const profile: Nest = {
   name: 'profile',
-  by: 'identity',
-  columns: ['id'],
+  by: { identity: ['id'] },
   parentKey: ['__prisma_parent_key_0'],
 };
+
+const customerId = ProjectionItem.of('customer_id', ColumnRef.of('orders', 'customer_id'));
 
 async function joined(
   nest: NestJoin,
@@ -67,8 +68,7 @@ describe('NestJoin', () => {
   it('matches a composite identity on every part', async () => {
     const composite: Nest = {
       name: 'members',
-      by: 'identity',
-      columns: ['tenant', 'id'],
+      by: { identity: ['tenant', 'id'] },
       parentKey: ['__prisma_parent_key_0', '__prisma_parent_key_1'],
     };
     const parents = [
@@ -95,8 +95,7 @@ describe('NestJoin', () => {
   it('attaches the rows of a numbered key to every parent that holds the key, and none to a parent with a null in it', async () => {
     const customer: Nest = {
       name: 'customer',
-      by: 'number',
-      columns: ['customer_id'],
+      by: { numbered: [{ decoded: customerId, raw: customerId }] },
       parentKey: ['__prisma_parent_key_0'],
     };
     const ada = { __prisma_parent_key_0: 0, name: 'Ada' };
@@ -114,6 +113,40 @@ describe('NestJoin', () => {
       { customer_id: 9, customer: [bob] },
       { customer_id: 7, customer: [ada] },
     ]);
+  });
+
+  it('gives parents that share a key values of their own', async () => {
+    const nest: Nest = {
+      name: 'refs',
+      by: { numbered: [{ decoded: customerId, raw: customerId }] },
+      parentKey: ['n'],
+    };
+    const ref = {
+      n: 0,
+      json: { list: [{ x: 1 }] },
+      at: new Date(5),
+      token: new Uint8Array([1, 2]),
+      nested: [{ json: { y: 1 } }],
+    };
+
+    const [first, second] = (await joined(
+      new NestJoin([nest]),
+      [{ customer_id: 7 }, { customer_id: 7 }],
+      [[ref]],
+    )) as [{ refs: (typeof ref)[] }, { refs: (typeof ref)[] }];
+
+    expect(second).toEqual(first);
+    const [a, b] = [first.refs[0], second.refs[0]];
+    for (const part of [
+      [a, b],
+      [a?.json, b?.json],
+      [a?.json.list[0], b?.json.list[0]],
+      [a?.at, b?.at],
+      [a?.token, b?.token],
+      [a?.nested[0]?.json, b?.nested[0]?.json],
+    ]) {
+      expect(part[1]).not.toBe(part[0]);
+    }
   });
 
   it('gives no rows for no parents', async () => {

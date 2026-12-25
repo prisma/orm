@@ -15,21 +15,21 @@ export interface KeylessDb {
 }
 
 const columns =
-  'code varchar(191), at datetime(3), day date, amount decimal(30,2), big bigint, token varbinary(8)';
+  'code varchar(191), at datetime(3), day date, amount decimal(30,2), big bigint, token varbinary(8), precise datetime(6), document json';
 
 /** `ref` and `entry` hold values that are equal to the server and not in JavaScript (`Ada` and `ada`), and values a double would round. */
 const statements = [
   `CREATE TABLE ref (id int NOT NULL PRIMARY KEY, ${columns}, KEY (code)) DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_general_ci`,
   `CREATE TABLE entry (n int NOT NULL, ${columns}) DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_general_ci`,
   `INSERT INTO ref VALUES
-    (1, 'Ada', '2026-01-02 03:04:05.678', '2026-01-02', 9007199254740993.01, 9007199254740993, x'0102'),
-    (2, 'ada', '2026-01-02 03:04:05.679', '2026-01-03', 9007199254740992.01, 9007199254740992, x'0103'),
-    (3, 'Bob', NULL, NULL, NULL, NULL, NULL)`,
+    (1, 'Ada', '2026-01-02 03:04:05.678', '2026-01-02', 9007199254740993.01, 9007199254740993, x'0102', '2026-01-02 03:04:05.678901', '{}'),
+    (2, 'ada', '2026-01-02 03:04:05.679', '2026-01-03', 9007199254740992.01, 9007199254740992, x'0103', '2026-01-02 03:04:05.678', '{}'),
+    (3, 'Bob', NULL, NULL, NULL, NULL, NULL, NULL, NULL)`,
   `INSERT INTO entry VALUES
-    (1, 'Ada', '2026-01-02 03:04:05.678', '2026-01-02', 9007199254740993.01, 9007199254740993, x'0102'),
-    (2, 'ada', '2026-01-02 03:04:05.679', '2026-01-03', 9007199254740992.01, 9007199254740992, x'0103'),
-    (3, 'BOB', NULL, NULL, NULL, NULL, NULL),
-    (4, 'Ada', '2026-01-02 03:04:05.678', '2026-01-02', 9007199254740993.01, 9007199254740993, x'0102')`,
+    (1, 'Ada', '2026-01-02 03:04:05.678', '2026-01-02', 9007199254740993.01, 9007199254740993, x'0102', '2026-01-02 03:04:05.678901', '{}'),
+    (2, 'ada', '2026-01-02 03:04:05.679', '2026-01-03', 9007199254740992.01, 9007199254740992, x'0103', '2026-01-02 03:04:05.678', '{}'),
+    (3, 'BOB', NULL, NULL, NULL, NULL, NULL, NULL, NULL),
+    (4, 'Ada', '2026-01-02 03:04:05.678', '2026-01-02', 9007199254740993.01, 9007199254740993, x'0102', '2026-01-02 03:04:05.678901', '{}')`,
 ] as const;
 
 export function describeOrmIncludesWithoutAKey(
@@ -41,7 +41,7 @@ export function describeOrmIncludesWithoutAKey(
     {
       timeout: timeouts.databaseOperation,
     },
-    (_loading, connect) => {
+    (loading, connect) => {
       async function using(
         run: (orm: KeylessModels, driver: SqlControlDriverInstance<LiveTargetId>) => Promise<void>,
       ): Promise<void> {
@@ -117,6 +117,24 @@ export function describeOrmIncludesWithoutAKey(
             ]);
           }),
       );
+
+      it('refuses a relation on JSON, which the server does not compare with a value', async () => {
+        const db = connect('mysql://nobody@127.0.0.1:1/none');
+        try {
+          const documents = db.orm.Entry.select('n').include('byDocument').all();
+          if (loading === 'one query') {
+            await expect(documents).rejects.not.toMatchObject({ code: 'ORM.ROW_IDENTITY_MISSING' });
+          } else {
+            await expect(documents).rejects.toMatchObject({
+              code: 'ORM.ROW_IDENTITY_MISSING',
+              fix: 'Add a primary key to the table, relate the models by a column of another type, or query the related model separately.',
+              meta: { model: 'Entry', table: 'entry', include: 'byDocument', column: 'document' },
+            });
+          }
+        } finally {
+          await db.close();
+        }
+      });
 
       it('reads more different values than one statement takes', () =>
         using(async ({ Entry }, driver) => {

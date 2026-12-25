@@ -133,6 +133,8 @@ totals: rel.hasOne(CustomerTotals, { by: 'customerEmail', localFields: 'email' }
 
 When you declare both sides of a relation, they have to join on the same fields. Two relations are the two sides of one when they name the same fields of the model that holds the reference, in `by` and `from`. Without `localFields` in this example, `Customer` would join on its `id` while the view refers to `email`. Such a contract is refused, with the fields to write.
 
+A view can always include its relations, with one exception. Where [the capabilities your contract lists](capabilities.md) don't allow an include in one query, Prisma loads it with a second query, and a relation can't join on a column whose values the database doesn't compare for equality, such as `json` in PostgreSQL. The include then fails with [`ORM.ROW_IDENTITY_MISSING`](error-reference.md). `jsonb` works.
+
 A many-to-many relation goes through a junction, a model whose rows link the two others. The junction has to be a table. If it has relations or foreign keys to the two models, this relation has to agree with them.
 
 | Option | Fields of | Without it |
@@ -153,15 +155,6 @@ regions: rel.manyToMany(RegionTotals, {
   targetFields: ['year', 'region'],
 })
 ```
-
-#### Includes from a view, with a query for each relation
-
-Prisma loads an include in one query where [the capabilities your contract lists](capabilities.md) allow it, and otherwise with a query for each relation. The second way sends the values that the view's rows hold in the relation's fields back to the database, so a value that JavaScript doesn't hold exactly matches no related row. That happens with a timestamp with microseconds that is read as a JavaScript `Date`, which holds only milliseconds: `2026-01-02 03:04:05.678901` comes back as `03:04:05.678`.
-
-- When the field's type states more than 3 fractional digits, as `type.TimestampJsDate(6)` does, the include fails with `ORM.ROW_IDENTITY_MISSING`.
-- When it states no precision, Prisma can't tell, and the related rows are missing without an error.
-
-Read the field with a type that keeps the digits, such as `type.TimestampTemporal(6)`, which gives a value of JavaScript's [Temporal](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal) API. Or relate the models by another field.
 
 ## Create the view
 
@@ -416,7 +409,7 @@ rawSql({
 
 ### Includes from a view
 
-A contract that lists the capabilities of `sqlite3_38` or `sqlite3_39` loads an include in one query. Without those capabilities Prisma loads each relation with a query of its own, and gives the same rows, [except for some timestamps](#includes-from-a-view-with-a-query-for-each-relation).
+A contract that lists the capabilities of `sqlite3_38` or `sqlite3_39` loads an include in one query. Without those capabilities Prisma loads each relation with a query of its own, and gives the same rows.
 
 ## Move from a table that Prisma doesn't manage
 
