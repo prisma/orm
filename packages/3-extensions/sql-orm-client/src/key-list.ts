@@ -14,6 +14,7 @@ import {
   SelectAst,
   SubqueryExpr,
 } from '@internal/sql-relational-core/ast';
+import { encodedValue } from '@internal/sql-relational-core/family-wiring';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { getAllTableColumns } from './collection-contract';
@@ -138,10 +139,9 @@ function keyParam({ alias, codec }: ProjectionItem, key: KeyValue | undefined): 
   if (key === undefined) {
     throw new InvariantError(`A key of the list has no value for column "${alias}"`);
   }
-  return ParamRef.of(key.value, {
+  return ParamRef.of(key.encoded ? encodedValue(key.value) : key.value, {
     name: alias,
     ...ifDefined('codec', codec),
-    ...(key.encoded ? { encoded: true } : {}),
   });
 }
 

@@ -11,6 +11,7 @@ import {
   collectOrderedParamRefs,
   type SqlCodecCallContext,
 } from '@internal/sql-relational-core/ast';
+import { isEncodedValue } from '@internal/sql-relational-core/family-wiring';
 import type { SqlExecutionPlan } from '@internal/sql-relational-core/plan';
 import { isInvariantError } from '@internal/utils/invariant-error';
 import { isStructuredError } from '@internal/utils/structured-error';
@@ -18,8 +19,6 @@ import { isStructuredError } from '@internal/utils/structured-error';
 export interface ParamMetadata {
   readonly codec: CodecRef | undefined;
   readonly name: string | undefined;
-  /** The value is in the driver's form already ({@link ParamRef.encoded}). */
-  readonly encoded?: boolean;
 }
 
 const NO_METADATA: ParamMetadata = Object.freeze({
@@ -31,11 +30,7 @@ const NO_METADATA: ParamMetadata = Object.freeze({
 // SQL adapters' lowered params follow.
 export function deriveParamMetadata(ast: AnyQueryAst): readonly ParamMetadata[] {
   return collectOrderedParamRefs(ast).map((ref): ParamMetadata => {
-    return {
-      codec: ref.codec,
-      name: ref.name,
-      ...(ref.kind === 'param-ref' && ref.encoded ? { encoded: true } : {}),
-    };
+    return { codec: ref.codec, name: ref.name };
   });
 }
 
@@ -67,7 +62,7 @@ function requireDriverForm(value: unknown, metadata: ParamMetadata, paramIndex: 
   const label = paramLabel(metadata, paramIndex);
   throw runtimeError(
     'RUNTIME.ENCODE_FAILED',
-    `Failed to send parameter ${label}: it is marked as encoded, so it has to be text, a number, a bigint, a boolean or bytes, as the driver returns them`,
+    `Failed to send parameter ${label}: it is marked as already encoded, so it has to be text, a number, a bigint, a boolean or bytes, as the driver returns them`,
     { label, paramIndex },
   );
 }
@@ -125,8 +120,8 @@ async function encodeParamValue(
     return null;
   }
 
-  if (metadata.encoded) {
-    return requireDriverForm(value, metadata, paramIndex);
+  if (isEncodedValue(value)) {
+    return requireDriverForm(value.wire, metadata, paramIndex);
   }
 
   const codec = resolveParamCodec(metadata, contractCodecs);

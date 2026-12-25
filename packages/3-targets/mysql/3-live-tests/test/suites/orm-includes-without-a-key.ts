@@ -118,12 +118,20 @@ export function describeOrmIncludesWithoutAKey(
           }),
       );
 
-      it('refuses a relation on JSON, which the server does not compare with a value', async () => {
-        const db = connect('mysql://nobody@127.0.0.1:1/none');
-        try {
-          const documents = db.orm.Entry.select('n').include('byDocument').all();
+      it('matches JSON in one query, and refuses it with one query per relation, because MySQL does not compare it with a value', () =>
+        using(async ({ Entry }) => {
+          const documents = Entry.select('n')
+            .orderBy((entry) => entry.n.asc())
+            .include('byDocument', (refs) => refs.select('id').orderBy((ref) => ref.id.asc()))
+            .all();
           if (loading === 'one query') {
-            await expect(documents).rejects.not.toMatchObject({ code: 'ORM.ROW_IDENTITY_MISSING' });
+            const both = [{ id: 1 }, { id: 2 }];
+            expect(await documents).toEqual([
+              { n: 1, byDocument: both },
+              { n: 2, byDocument: both },
+              { n: 3, byDocument: [] },
+              { n: 4, byDocument: both },
+            ]);
           } else {
             await expect(documents).rejects.toMatchObject({
               code: 'ORM.ROW_IDENTITY_MISSING',
@@ -131,10 +139,7 @@ export function describeOrmIncludesWithoutAKey(
               meta: { model: 'Entry', table: 'entry', include: 'byDocument', column: 'document' },
             });
           }
-        } finally {
-          await db.close();
-        }
-      });
+        }));
 
       it('reads more different values than one statement takes', () =>
         using(async ({ Entry }, driver) => {

@@ -1,6 +1,7 @@
 import { int4Column, textColumn } from '@internal/adapter-postgres/column-types';
 import { createPostgresAdapter } from '@internal/adapter-postgres/test';
 import { ParamRef, type SelectAst } from '@internal/sql-relational-core/ast';
+import { encodedValue } from '@internal/sql-relational-core/family-wiring';
 import { blindCast } from '@internal/utils/casts';
 import { describe, expect, it } from 'vitest';
 import type { PostgresContract } from '../../../3-targets/postgres/2-adapter/src/core/types';
@@ -275,7 +276,7 @@ describe('reading an include of a view, one query per relation', () => {
       ['at', 'pg/timestamp-date@1'],
       ['__prisma_raw_3', undefined],
     ]);
-    expect(related?.params).toEqual([at]);
+    expect(related?.params).toEqual([encodedValue(at)]);
   });
 
   it('refuses a statement that does not join its list', () => {

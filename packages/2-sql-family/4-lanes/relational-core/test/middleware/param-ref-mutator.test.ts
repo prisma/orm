@@ -9,6 +9,7 @@ import {
   SelectAst,
   TableSource,
 } from '../../src/exports/ast';
+import { encodedValue } from '../../src/exports/family-wiring';
 import { createSqlParamRefMutator } from '../../src/exports/middleware';
 import type { SqlExecutionPlan } from '../../src/sql-execution-plan';
 
@@ -55,11 +56,18 @@ describe('createSqlParamRefMutator entries()', () => {
     expect(entry!.codecId).toBeUndefined();
   });
 
-  it('yields codecId undefined for a value that is encoded already, so middleware does not encode it again', () => {
-    const ref = ParamRef.of('wire', { codec: { codecId: 'sql/varchar@1' }, encoded: true });
-    const mutator = createSqlParamRefMutator(planWith([ref], ['wire']));
+  it('gives a value in the form of the driver without codec id, and keeps a replacement in that form', () => {
+    const wire = encodedValue('wire');
+    const ref = ParamRef.of(wire, { codec: { codecId: 'sql/varchar@1' } });
+    const mutator = createSqlParamRefMutator(planWith([ref], [wire]));
 
-    expect([...mutator.entries()]).toEqual([{ ref, value: 'wire', codecId: undefined }]);
+    const [entry] = [...mutator.entries()];
+    expect(entry).toEqual({ ref, value: 'wire', codecId: undefined });
+    if (entry?.codecId === undefined && entry !== undefined) {
+      mutator.replaceValue(entry.ref, 'other');
+    }
+    expect(mutator.currentParams()).toEqual([encodedValue('other')]);
+    expect([...mutator.entries()]).toEqual([{ ref, value: 'other', codecId: undefined }]);
   });
 
   it('returns originalParams by reference identity when no mutation happens', () => {

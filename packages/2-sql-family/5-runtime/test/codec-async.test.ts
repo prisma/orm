@@ -12,9 +12,10 @@ import {
   SelectAst,
   TableSource,
 } from '@internal/sql-relational-core/ast';
+import { encodedValue } from '@internal/sql-relational-core/family-wiring';
 import type { SqlExecutionPlan } from '@internal/sql-relational-core/plan';
 import { timeouts } from '@repo/test-utils';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   buildDecodeContext,
   decodeRow as decodeRowBase,
@@ -185,20 +186,23 @@ describe('encodeParams — async, concurrent dispatch', () => {
         fromWire: (wire: string) => wire,
       }),
     ];
-    const encodedPlan = (value: unknown) => {
-      const ref = ParamRef.of(value, {
-        name: 'p',
-        codec: { codecId: 'test/marking@1' },
-        encoded: true,
-      });
-      const plan = buildAstPlan({ params: [{ value, codecId: 'test/marking@1' }] });
-      return { ...plan, ast: SelectAst.noFrom().withProjection([ProjectionItem.of('p', ref)]) };
-    };
+    const encodedPlan = (value: unknown) =>
+      buildAstPlan({ params: [{ value: encodedValue(value), codecId: 'test/marking@1' }] });
 
     it.each(['text', 5, 5n, true, new Uint8Array([1])])('sends %s unchanged', async (value) => {
       expect(await encodeParams(encodedPlan(value), {}, buildTestContractCodecs(registry))).toEqual(
         [value],
       );
+    });
+
+    it('recognises a value that another copy of the module marked', async () => {
+      vi.resetModules();
+      const copy = await import('@internal/sql-relational-core/family-wiring');
+      expect(copy.encodedValue).not.toBe(encodedValue);
+      const plan = buildAstPlan({
+        params: [{ value: copy.encodedValue('text'), codecId: 'test/marking@1' }],
+      });
+      expect(await encodeParams(plan, {}, buildTestContractCodecs(registry))).toEqual(['text']);
     });
 
     it.each([new Date(0), { a: 1 }, [1]])('refuses %s, which no driver returns', async (value) => {

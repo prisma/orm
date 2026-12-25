@@ -1,4 +1,5 @@
 import type { ParamRefMutator } from '@internal/framework-components/runtime';
+import { encodedValue, isEncodedValue } from '../ast/encoded-value';
 import type { AnyParamRef } from '../ast/types';
 import { collectOrderedParamRefs } from '../ast/util';
 import type { SqlExecutionPlan } from '../sql-execution-plan';
@@ -32,9 +33,9 @@ export interface ParamRefHandle<TCodecId extends string | undefined = string | u
  * One outbound `ParamRef` slot in the plan exposed to middleware.
  * `value` is the current value (post any prior middleware mutations);
  * `codecId` is the codec id declared on the underlying `ParamRef.codec`,
- * or `undefined` when the value is already in the driver's form
- * (`ParamRef.encoded`) and no codec will encode it. A replacement for such
- * a value has to be in the driver's form too.
+ * or `undefined` when the value is already in the driver's form and no
+ * codec will encode it. A replacement for such a value has to be in the
+ * driver's form too.
  */
 export interface ParamRefEntry<TCodecId extends string | undefined = string | undefined> {
   readonly ref: ParamRefHandle<TCodecId>;
@@ -162,7 +163,7 @@ export function createSqlParamRefMutator<
 
   const writeAt = (index: number, value: unknown): void => {
     const buffer = ensureWorkingParams();
-    buffer[index] = value;
+    buffer[index] = isEncodedValue(originalParams[index]) ? encodedValue(value) : value;
   };
 
   function* entries(): IterableIterator<ParamRefEntryUnion<TCodecMap>> {
@@ -175,12 +176,16 @@ export function createSqlParamRefMutator<
       let codecId: string | undefined;
       if (ref.kind === 'param-ref') {
         value = i < view.length ? view[i] : ref.value;
-        codecId = ref.encoded ? undefined : ref.codec?.codecId;
+        codecId = ref.codec?.codecId;
       } else {
         // PreparedParamRef positions carry no AST-side fallback value —
         // the slot value at index `i` is the only source.
         value = i < view.length ? view[i] : undefined;
         codecId = ref.codec.codecId;
+      }
+      if (isEncodedValue(value)) {
+        value = value.wire;
+        codecId = undefined;
       }
       // The runtime erases the discriminated union to a single shape; the
       // public type pins each entry's `ref` to the matching `codecId`

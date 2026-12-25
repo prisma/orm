@@ -16,6 +16,7 @@ import {
   ColumnRef,
   LiteralExpr,
   ParamRef,
+  RawExpr,
 } from '@internal/sql-relational-core/ast';
 import type { SqlMiddleware } from '@internal/sql-runtime';
 import { createDevDatabase, type DevDatabase, timeouts } from '@repo/test-utils';
@@ -217,14 +218,21 @@ describe.each(loadings)('a relation of a view, loaded in %s', (loading) => {
       );
     }));
 
-  it('works with middleware that adds a condition to every select from a table or view', () => {
+  it('works with middleware that adds a condition to every select from a table or view, and copies every parameter', () => {
+    const copyParam = ({ value, codec }: ParamRef) => ParamRef.of(value, codec && { codec });
     const onlyWith = (source: string, column: string, value: number): SqlMiddleware => ({
       name: `only-${source}`,
       familyId: 'sql',
       async beforeCompile(draft) {
         const ast = draft.ast.rewrite({
-          // A copy that forgets `encoded`. It never gets the parameters of a list, which are inside raw SQL.
-          paramRef: ({ value, codec }) => ParamRef.of(value, codec && { codec }),
+          paramRef: copyParam,
+          rawExpr: ({ parts, returns }) =>
+            new RawExpr({
+              parts: parts.map((part) =>
+                typeof part !== 'string' && part.kind === 'param-ref' ? copyParam(part) : part,
+              ),
+              returns,
+            }),
           select: (select) => {
             if (select.from?.kind !== 'table-source' || select.from.name !== source) return select;
             const condition = BinaryExpr.lte(
