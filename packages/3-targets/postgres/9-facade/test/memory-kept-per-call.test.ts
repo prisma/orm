@@ -26,7 +26,14 @@ it('keeps nothing of a finished call in long-lived memory', {
   });
   const windows: Record<string, number[]> = JSON.parse(stdout);
 
-  expect(Object.keys(windows)).toEqual(['read', 'write', 'transaction']);
+  expect(Object.keys(windows)).toEqual([
+    'read',
+    'write',
+    'transaction',
+    'include',
+    'nestedCreate',
+    'sqlBuilderLoop',
+  ]);
   for (const [name, bytesPerCall] of Object.entries(windows)) {
     expect(
       bytesPerCall.length,
@@ -34,7 +41,7 @@ it('keeps nothing of a finished call in long-lived memory', {
     ).toBeGreaterThanOrEqual(2);
     expect(
       median(bytesPerCall),
-      `${name}: bytes of long-lived memory each call keeps until a full garbage collection. An object with its own getter, a generator function created during the call, an object used as a prototype, or a WeakMap entry left behind can cause it. This measures the built packages: run pnpm build after a change to the source.`,
+      `${name}: bytes of long-lived memory each call keeps until a full garbage collection. The causes, and what to write instead, are under "What a call may leave behind" in docs/architecture docs/subsystems/4. Runtime & Middleware Framework.md. This measures the built packages: run pnpm build after a change to the source.`,
     ).toBeLessThan(allowedBytesPerCall);
   }
 });

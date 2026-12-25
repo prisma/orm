@@ -23,16 +23,20 @@ const longLivedSpaces = new Set([
 ]);
 
 const post = { id: 1, title: 'Hello', user_id: 1, views: 0 };
+const comment = { id: 1, body: 'Hi', post_id: 1 };
 
 function answerTo(request) {
   const { text, rowMode } = typeof request === 'string' ? { text: request } : request;
   const command = text.split(' ', 1)[0];
-  const rows = ['SELECT', 'INSERT', 'UPDATE'].includes(command) ? [post] : [];
+  const row = text.startsWith('INSERT INTO "public"."comments"')
+    ? comment
+    : { ...post, comments: JSON.stringify([comment]) };
+  const rows = ['SELECT', 'INSERT', 'UPDATE'].includes(command) ? [row] : [];
   return {
     command,
     rowCount: rows.length,
-    fields: Object.keys(post).map((name) => ({ name })),
-    rows: rowMode === 'array' ? rows.map(Object.values) : rows.map((row) => ({ ...row })),
+    fields: Object.keys(row).map((name) => ({ name })),
+    rows: rowMode === 'array' ? rows.map(Object.values) : rows,
   };
 }
 
@@ -64,6 +68,22 @@ const cases = {
   read: (id) => Post.where((p) => p.id.eq(id)).first(),
   write: (id) => Post.where({ id }).updateFirst({ title: 'Hello' }),
   transaction: (id) => db.transaction((tx) => tx.orm.public.Post.first({ id })),
+  include: (id) => Post.where({ id }).include('comments').all(),
+  nestedCreate: (id) =>
+    Post.create({
+      id,
+      title: 'Hello',
+      userId: 1,
+      views: 0,
+      comments: (comments) => comments.create([{ id, body: 'Hi' }]),
+    }),
+  sqlBuilderLoop: async (id) => {
+    const plan = db.sql.public.posts
+      .select('id', 'title')
+      .where((p, fns) => fns.eq(p.id, id))
+      .build();
+    for await (const row of db.query(plan)) row.title.length;
+  },
 };
 
 let fullCollections = 0;

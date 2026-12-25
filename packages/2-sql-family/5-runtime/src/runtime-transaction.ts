@@ -52,14 +52,16 @@ export interface OpenTransaction {
   readonly transactionBeneath: (parent: ActivityParent) => Promise<RuntimeTransaction>;
 }
 
-/** A driver transaction together with the transaction the runtime began on it, whose children its statements are. */
+/** A driver transaction together with the transaction the runtime began on it, whose children its statements are. A type test checks that it has every member of `SqlQueryable`, the optional ones included. */
 export class TransactionQueryable implements SqlQueryable {
   readonly transaction: OpenTransaction;
+  declare readonly explain?: NonNullable<SqlQueryable['explain']>;
   readonly #driverTx: SqlTransaction;
 
   constructor(driverTx: SqlTransaction, transaction: OpenTransaction) {
     this.#driverTx = driverTx;
     this.transaction = transaction;
+    if (driverTx.explain !== undefined) this.explain = driverTx.explain.bind(driverTx);
   }
 
   query<Row = Record<string, unknown>>(request: SqlExecuteRequest): AsyncIterable<Row> {
@@ -85,7 +87,7 @@ export interface TransactionRuntime {
   onConnectionReleased(connection: SqlConnection, teardown: () => Promise<void>): void;
 }
 
-class LiveSettlement implements TransactionSettlementState {
+class TransactionSettlement implements TransactionSettlementState {
   readonly logDroppedError: TransactionSettlementState['logDroppedError'];
   readonly abandon: TransactionSettlementState['abandon'];
   readonly #entry: StackEntry;
@@ -158,7 +160,7 @@ abstract class TransactionBase
       startActivity: (clientActivity) => runtime.startActivity(this.route, clientActivity),
       planContentHash: (plan) => runtime.planContentHash(plan, activity),
     };
-    this[transactionSettlement] = new LiveSettlement(entry, {
+    this[transactionSettlement] = new TransactionSettlement(entry, {
       isClosed: () => this.isClosed,
       logDroppedError: (error) => this.logDroppedError(error),
       abandon: async () => {
