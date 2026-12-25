@@ -42,6 +42,7 @@ import {
   withDatabaseUnchanged,
 } from '@internal/framework-components/control';
 import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
+import { ledgerOriginFromStored } from '@internal/migration-tools/ledger-origin';
 import {
   canonicalize,
   defaultMongoIndexName,
@@ -562,22 +563,42 @@ function renameTargetExistsRefusal(
 /** The name of the index on `_id` that MongoDB gives every collection. */
 const ID_INDEX_NAME = '_id_';
 
+/** What a refusal of an index the collection already has needs to know, beside the operation. */
+interface ExistingIndex {
+  readonly migration: PlannedMigration;
+  readonly source: OperationSource;
+  readonly before: Ran;
+  /** Whether the contract the run leads to has the index the database holds: under the same name, or, for the index on only `_id`, under any. */
+  readonly inContract: boolean;
+}
+
+/**
+ * The steps after a change of the contract source that takes effect in the migration that stopped: `change` moves the contract that migration ends at, so it and the later ones are planned again as one, from the contract it starts at.
+ */
+function planAgainText({ edge }: PlannedMigration, change: string): string {
+  const from = ledgerOriginFromStored(edge?.from ?? null) ?? '@empty';
+  return `if no other database has applied this migration or a later one: ${thenEmit(change)}; then delete this migration and every later one, but first copy what you wrote in them by hand; then run \`prisma migration plan --from ${from}\`; if you copied anything, add it to the new migration.ts and run that file with node; then run the command again`;
+}
+
 /** The failure when a createIndex creates the index on only `_id`, which MongoDB makes itself. */
 function idIndexRefusal(
   op: MongoMigrationPlanOperation,
   create: CreateIndexCommand,
-  before: Ran,
-  migration: MigrationOfOperation,
+  { migration, source, before, inContract }: ExistingIndex,
 ): MongoMigrationRunnerResult {
-  const removed = thenEmit('Remove this index from the contract source');
   const wayOut = {
     appMigration: rerunText(
-      `${removed}; then delete this migration, plan again and run the command again`,
+      inContract
+        ? `To go on without it, ${planAgainText(migration, 'remove this index from the contract source')}`
+        : "The contract does not have this index, so only the createIndex call in this migration's migration.ts asks for it. Remove that call and run the file with node; then run the command again",
       before,
     ),
     extensionMigration: `${EXTENSION_MIGRATION_TEXT}.`,
-    contract: rerunText(`${removed}; then run the command again`, before),
-  }[sourceOf(migration)];
+    contract: rerunText(
+      `${thenEmit('Remove this index from the contract source')}; then run the command again`,
+      before,
+    ),
+  }[source];
   return runnerFailure(
     'MIGRATION.PRECHECK_FAILED',
     `Operation ${op.id} stopped: collection ${create.collection} already has this index, under the name ${ID_INDEX_NAME}`,
@@ -588,33 +609,26 @@ function idIndexRefusal(
   );
 }
 
-/**
- * The failure when a createIndex's before-check finds the same index under another name: that name, and how to keep the index. `inContract` says that the contract the run leads to already has an index of that name on the collection, as when a later operation of the run drops the index and creates it again under that name.
- */
+/** The failure when a createIndex's before-check finds the same index under another name: that name, how to give the index the new one, and how to keep the old one. */
 function indexUnderOtherNameRefusal(
   op: MongoMigrationPlanOperation,
   create: CreateIndexCommand,
   found: string,
-  inContract: boolean,
-  before: Ran,
-  migration: MigrationOfOperation,
+  { migration, source, before, inContract }: ExistingIndex,
 ): MongoMigrationRunnerResult {
   const name = indexNameOf(create);
-  const source = sourceOf(migration);
+  const dropped = `${rerunText(
+    `Drop ${found}, then run the command again, which creates the index as ${name}`,
+    before,
+  )}${create.unique ? ` Until the run has built ${name}, nothing refuses repeated values.` : ''}`;
   const written = `give the index the name ${found} in the contract source, with map: ${JSON.stringify(found)} in a Prisma schema or name: ${JSON.stringify(found)} in TypeScript`;
-  const keep = {
-    appMigration: `To keep ${found}, ${thenEmit(written)}; then, if no other database has applied this migration, delete it and plan again.`,
-    extensionMigration: `${EXTENSION_MIGRATION_TEXT}.`,
-    contract: `To keep ${found}, ${thenEmit(written)}; then run the command again.`,
-  }[source];
-  const drop = (lead: string) =>
-    rerunText(
-      `${lead} ${found}, then run the command again, which creates the index as ${name}`,
-      before,
-    );
   const wayOut = inContract
-    ? `The contract already has an index named ${found} on this collection, so leave the contract as it is. ${drop('Drop')}`
-    : `${keep} ${drop(source === 'extensionMigration' ? 'Drop' : 'Otherwise drop')}`;
+    ? `The contract already has an index named ${found} on this collection, so leave the contract as it is. ${dropped}`
+    : {
+        appMigration: `${dropped} To keep ${found} instead, ${planAgainText(migration, written)}.`,
+        extensionMigration: `${EXTENSION_MIGRATION_TEXT}. ${dropped}`,
+        contract: `${dropped} To keep ${found} instead, ${thenEmit(written)}; then run the command again.`,
+      }[source];
   return runnerFailure(
     'MIGRATION.PRECHECK_FAILED',
     `Operation ${op.id} stopped: collection ${create.collection} already has this index, under the name ${found}`,
@@ -2585,12 +2599,12 @@ export class MongoMigrationRunner {
             createTargetExistsRefusal(operation, failing, before, source) ??
             uncheckedCreateRefusal(operation, failing, before, options.policiesInForce, source) ??
             (await this.sameIndexRefusal(
+              run,
+              migration,
               operation,
               failing,
               filterEvaluator,
-              options.destinationContract,
               before,
-              source,
             )) ??
             (await this.documentsFailingValidatorRefusal(
               operation,
@@ -2674,12 +2688,12 @@ export class MongoMigrationRunner {
 
   /** {@link indexUnderOtherNameRefusal} or {@link idIndexRefusal}, when `failed` is a createIndex's check that found the same index under another name. */
   private async sameIndexRefusal(
+    { options, space, progress }: SpaceRun,
+    migration: PlannedMigration,
     operation: MongoMigrationPlanOperation,
     failed: MongoMigrationCheck,
     filterEvaluator: FilterEvaluator,
-    contract: MongoContract,
     before: Ran,
-    migration: MigrationOfOperation,
   ): Promise<MongoMigrationRunnerResult | undefined> {
     const create = operation.execute.find(
       ({ command }) => command instanceof CreateIndexCommand,
@@ -2699,12 +2713,19 @@ export class MongoMigrationRunner {
     if (typeof found !== 'string' || found === indexNameOf(create)) {
       return undefined;
     }
-    if (found === ID_INDEX_NAME) return idIndexRefusal(operation, create, before, migration);
+    const onId = found === ID_INDEX_NAME;
     const inContract =
-      contractToMongoSchemaIR(contract)
+      contractToMongoSchemaIR(options.destinationContract)
         .collection(create.collection)
-        ?.indexes.some(({ name }) => name === found) ?? false;
-    return indexUnderOtherNameRefusal(operation, create, found, inContract, before, migration);
+        ?.indexes.some(({ name, keys }) =>
+          onId ? keys.length === 1 && keys[0]?.field === '_id' : name === found,
+        ) ?? false;
+    progress.repairChangesContract = onId ? inContract : !inContract;
+    const source = sourceOf({ space, dirName: migrationNameOf(migration) });
+    const existing: ExistingIndex = { migration, source, before, inContract };
+    return onId
+      ? idIndexRefusal(operation, create, existing)
+      : indexUnderOtherNameRefusal(operation, create, found, existing);
   }
 
   /**

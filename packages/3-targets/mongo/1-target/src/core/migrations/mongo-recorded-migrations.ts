@@ -147,7 +147,9 @@ export function recordedMigrationsText(
         `This run skipped ${skipped} of the ${migration.end - migration.start} operations of migration ${JSON.stringify(stopped)}, whose result the database already held.`,
       );
     }
-    if (from !== null && space === APP_SPACE_ID) sentences.push(repairText(stopped, from));
+    if (from !== null && space === APP_SPACE_ID && !progress.repairChangesContract) {
+      sentences.push(repairText(stopped, from));
+    }
   }
   const applied = [
     ...recorded.filter((done) => migrationNameOf(done) !== undefined),
