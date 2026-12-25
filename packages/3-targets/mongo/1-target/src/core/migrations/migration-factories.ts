@@ -1619,10 +1619,27 @@ export function renameCollection(from: string, to: string): MongoMigrationPlanOp
   };
 }
 
-function removeConditionsMeta(names: readonly string[] | undefined) {
-  return names === undefined || names.length === 0
-    ? {}
-    : { meta: { removeConditions: [...names] } };
+/** The names are checked although their type says what they are, because a `migration.ts` runs without a type check. */
+function removeConditionsMeta(
+  factory: string,
+  collection: string,
+  names: readonly string[] | undefined,
+) {
+  if (names === undefined) return {};
+  const problem =
+    !Array.isArray(names) || !names.every((name) => typeof name === 'string')
+      ? "is not a list of condition names, such as ['$expr']"
+      : names.includes('$jsonSchema')
+        ? 'names $jsonSchema, which the operation always replaces; it takes only the conditions beside it'
+        : undefined;
+  if (problem !== undefined) {
+    throw mongoTargetError(
+      'MIGRATION.INVALID_OPERATION_ENTRY',
+      `removeConditions of ${factory} for collection ${collection} ${problem}.`,
+      { meta: { context: factory, collection } },
+    );
+  }
+  return names.length === 0 ? {} : { meta: { removeConditions: [...names] } };
 }
 
 export function setValidation(
@@ -1652,7 +1669,7 @@ export function setValidation(
     id: `collection.${collectionName}.setValidation`,
     label: `Set validation on ${collectionName}`,
     operationClass: 'widening',
-    ...removeConditionsMeta(options?.removeConditions),
+    ...removeConditionsMeta('setValidation', collectionName, options?.removeConditions),
     precheck: checks.precheck,
     execute: [
       {
@@ -1724,7 +1741,7 @@ export function collMod(
     id: meta?.id ?? `collection.${collectionName}.collMod`,
     label: meta?.label ?? `Modify collection ${collectionName}`,
     operationClass: meta?.operationClass ?? 'widening',
-    ...removeConditionsMeta(meta?.removeConditions),
+    ...removeConditionsMeta('collMod', collectionName, meta?.removeConditions),
     precheck:
       stored.validator != null
         ? [

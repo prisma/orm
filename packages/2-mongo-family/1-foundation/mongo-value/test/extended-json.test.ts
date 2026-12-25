@@ -467,6 +467,7 @@ describe('mongoshText', () => {
     ],
     [new Binary(new Uint8Array([1, 2])), 'BinData(0, "AQI=")'],
     [new Long(5), 'Long("5")'],
+    [{ 'a\u2028': '\\\u2029' }, '{"a\\u2028":"\\\\\\u2029"}'],
     [5n, 'Long("5")'],
     [new Int32(5), 'Int32(5)'],
     [new Double(5), 'Double(5)'],

@@ -691,7 +691,7 @@ const User = model('User', {
 });
 ```
 
-A MongoDB collection that isn't `managed` gets no validator from Prisma.
+A MongoDB collection that isn't `managed` gets no validator from Prisma. One that was `managed` before keeps the old one, which refuses fields you add later: see `references/migrations.md` § *Workflow — A rule somebody added to a MongoDB validator*, "To keep the rule for good".
 
 A contract-level default can be set via `defaultControlPolicy` on `prismaContract(path, { defaultControlPolicy })`. See `references/migrations.md` for how control policies affect DDL planning.
 

@@ -761,6 +761,8 @@ EJSON.stringify(db.getCollectionInfos({ name: 'users' })[0].options, { relaxed: 
 
   Keep the operation's other options. When the message says that an operation sets `$expr` to another value, put both into a `$and` beside its `$jsonSchema`, in place of its `$expr`: `$and: [{ $expr: /* its own */ }, { $expr: /* the rule */ }]`. This works for a condition of any name; two `$and` become one with the entries of both. Then name `$expr` in the operation's `removeConditions`, because the condition of that name goes. `ObjectId("…")` in the message is `new ObjectId('…')` here, and `ISODate("…")` is `new Date('…')`. `setValidation(name, schema, options)` takes only a `$jsonSchema`: replace it with a `collMod` that has the schema as `validator.$jsonSchema`, the level and action beside `validator`, and `checkDocuments` in the last argument. With `checkDocuments: true` the run checks the documents against the rule too, and stops when one doesn't fit.
 
+  The rule is enforced with the `validationLevel` and `validationAction` the operation sets, normally `strict` and `error`. The same holds for a rule you add back by hand after the run. If the collection was set to `warn` or `moderate` before, the rule now refuses documents it only warned about, so tell the user.
+
   The rule stays without a gap, and a new database gets it from `db migrate`, though not from `db init` or `db update`. Tell the user the cost: `db verify` goes on warning and `--strict` fails, and each later migration that changes this validator, also one already on disk, has to set the rule again. `migration plan` leaves it out. Then a database that has passed the earlier migration stops, but a new one, which runs both, loses the rule without a message.
 - **The rule may go, from every database.** Name it in the last argument of the first operation that would remove it: `removeConditions: ['$expr']`. A rule the list doesn't name still stops the run, so look at each database first. Prisma 8.0.1 refuses a migration with this option.
 - **The rule may go, from this database only.** Run the line that removes it, then run `db migrate` again.
@@ -782,6 +784,22 @@ After a change to a `migration.ts`, run it with `node`, commit it, and deploy it
 **When `db update` removes it.** The warning comes when the command ends, so run `db update --dry-run` first and show the user what it prints. One line sets the whole old validator again, with its old `$jsonSchema`, so MongoDB then refuses documents with fields the new one added. To put back only the rule, use the line that adds only what stood beside the `$jsonSchema`.
 
 **To keep the rule for good,** take the collection out of Prisma's hands: `controlPolicy: 'external'` (`references/contract.md` § *Workflow — `@@control`*). Only a contract written in TypeScript can set it on MongoDB, so a project with a Prisma schema would have to write its whole contract in TypeScript first; don't start that in the middle of a deploy. Emit the contract, plan a migration, which has no operations for the collection, and deploy it. A migration that is already pending still sets the validator, so get that one through first, as above. The costs: Prisma then sets neither the validator nor the indexes of that collection and doesn't create it. `db verify` ignores what it has beyond the contract, and still fails when the collection or an index the contract declares is missing. A new database gets the rule only if a migration sets it or you add it by hand. `tolerated` doesn't help, because `db verify --strict` then fails on the whole validator.
+
+At the switch, tell the user about two more costs:
+
+- **The old `$jsonSchema` stays, and it is closed.** When somebody later adds a field to the model, MongoDB refuses to write it with `Document failed validation`, and neither `migration plan` nor `db verify --strict` says anything. So once the migration that made the collection `external` is deployed, take the old `$jsonSchema` out by hand in each database and keep only the rule. In `mongosh`:
+
+  ```js
+  const { $jsonSchema, ...rule } = db.getCollectionInfos({ name: 'users' })[0].options.validator;
+  db.runCommand({ collMod: 'users', validator: rule });
+  ```
+
+  MongoDB then no longer checks the fields of the documents. To keep that check, leave the `$jsonSchema` in and change it by hand for each new field. A new database has the old `$jsonSchema` too, when earlier migrations create the collection.
+- **Every new index is made by hand, in every database.** `db migrate` stops at its end when an index the contract declares is missing. On a new database, a plain `db migrate` that stopped there can't go on, because the first migration then finds collections it wants to create. So migrate a new database in three steps:
+
+  1. `prisma db migrate --to <the migration that made the collection external> --db <url>`
+  2. Create the index in `mongosh`, for example `db.users.createIndex({ tag: 1 })`, with the name and options the contract gives it.
+  3. `prisma db migrate --db <url>`
 
 ## Workflow — Recover from a partially-applied migration
 

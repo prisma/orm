@@ -261,6 +261,25 @@ function operationText(removed: RemovedConditions): string {
   return `- Operation ${operation.id} of migration ${migration}${owner} would remove ${counted(conditions).conditions}.${joined}`;
 }
 
+/** What to write into the operations that set no condition of the same name. The others are told to join the two. */
+function keepText(removed: readonly RemovedConditions[]): readonly string[] {
+  const missing = removed.flatMap(({ conditions, replaced, live }) =>
+    conditions
+      .filter((name) => !replaced.includes(name))
+      .map((name) => [name, live.validator[name]] as const),
+  );
+  if (missing.length === 0) return [];
+  const rules = Object.fromEntries(missing);
+  const { them } = counted(Object.keys(rules));
+  const where = removed.length === 1 ? 'that operation' : 'each of these operations';
+  const except = removed.some(({ replaced }) => replaced.length > 0)
+    ? ', except a condition that it sets to another value'
+    : '';
+  return [
+    `To keep ${them}, write into the validator of ${where}, beside its own $jsonSchema${except}: ${mongoshText(rules).slice(1, -1)}`,
+  ];
+}
+
 /** What a run would remove from one validator: the lines for `mongosh` once, then every operation concerned. */
 function collectionText(removed: readonly [RemovedConditions, ...RemovedConditions[]]): string {
   const [first] = removed;
@@ -284,7 +303,7 @@ function collectionText(removed: readonly [RemovedConditions, ...RemovedConditio
     ...(isOfExtension(first)
       ? []
       : [
-          `To keep ${them}, write into the validator of ${removed.length === 1 ? 'that operation' : 'each of these operations'}, beside its own $jsonSchema: ${mongoshText(lost).slice(1, -1)}`,
+          ...keepText(removed),
           `To let the migration remove ${them} from every database, add to the last argument of ${removed.length === 1 ? 'that operation' : 'the first operation that would remove it'}: removeConditions: ${JSON.stringify(names)}`,
         ]),
   ].join('\n');

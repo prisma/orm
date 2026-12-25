@@ -5,6 +5,7 @@ import {
   createCollection,
   dropCollection,
   renameCollection,
+  setValidation,
 } from '../src/core/migrations/migration-factories';
 import {
   conditionsRemovedByRun,
@@ -34,6 +35,24 @@ async function found(
 }
 
 const setsRule = collMod('users', { validator: { $jsonSchema, ...rule } });
+
+describe('removeConditions', () => {
+  it.each([
+    ['a string', '$expr', 'is not a list of condition names'],
+    ['true', true, 'is not a list of condition names'],
+    ['a list with another value', ['$expr', 1], 'is not a list of condition names'],
+    ['$jsonSchema', ['$jsonSchema'], 'names $jsonSchema'],
+  ])('refuses %s', (_name, removeConditions, problem) => {
+    const options = { removeConditions: removeConditions as string[] };
+    expect(() => collMod('users', { validator: { $jsonSchema } }, options)).toThrow(problem);
+    expect(() => setValidation('users', $jsonSchema, options)).toThrow(problem);
+  });
+
+  it('takes a name that no validator has to have', () => {
+    const operation = collMod('users', { validator: {} }, { removeConditions: ['nosuch'] });
+    expect(operation.meta).toEqual({ removeConditions: ['nosuch'] });
+  });
+});
 
 describe('conditionsRemovedByRun', () => {
   it('names every collection whose conditions the run would remove', async () => {
@@ -203,6 +222,27 @@ describe('conditionsRemovedByRun', () => {
     ]);
     expect(lines[0]).toContain('in place of the $expr an operation below sets');
     expect(why).toContain('That does not help this run');
+    expect(lines).toContain(
+      'To keep it, write into the validator of each of these operations, beside its own $jsonSchema, except a condition that it sets to another value: "$expr":{"$ne":["$a",1]}',
+    );
+  });
+
+  it('leaves out what to write when every operation sets a condition of the name itself', async () => {
+    const [first] = await conditionsRemovedByRun(
+      [
+        {
+          operation: collMod('users', { validator: { $expr: { $ne: ['$a', 2] } } }),
+          migration: 'm',
+          space: 'app',
+        },
+      ],
+      [collection('users', { $jsonSchema, ...rule })],
+      async () => false,
+    );
+    if (first === undefined) throw new Error('Expected conditions');
+    const { why } = removedConditionsFailure([first], { rerun: 'Again.', started: false });
+    expect(why).toContain('To keep both, write in place of its $expr');
+    expect(why).not.toContain('beside its own $jsonSchema');
   });
 
   it.each([

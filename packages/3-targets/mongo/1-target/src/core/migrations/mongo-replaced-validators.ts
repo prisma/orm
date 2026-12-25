@@ -13,7 +13,7 @@ import type { MongoPlannerConflict } from './mongo-planner-conflict';
 
 /** How to keep a rule that a contract cannot hold. */
 export const KEEP_RULE_TEXT =
-  "A contract cannot hold a rule of your own. To keep one for good, set controlPolicy: 'external' on the model, which a contract written in TypeScript can do and a Prisma schema cannot, emit it, and plan a migration. From then on Prisma sets neither the validator nor the indexes of that collection, and db verify accepts the rule. A new database gets the rule only when you add it there.";
+  "A contract cannot hold a rule of your own. To keep one for good, set controlPolicy: 'external' on the model, which a contract written in TypeScript can do and a Prisma schema cannot, emit it, and plan a migration. From then on Prisma sets neither the validator nor the indexes of that collection, and db verify accepts the rule. The $jsonSchema Prisma set before stays, so MongoDB refuses a field you add to the model later until you take that $jsonSchema out of the validator by hand: the error reference says how, under MIGRATION.PRECHECK_FAILED. A new database gets the rule, and the indexes, only when you add them there.";
 
 /** The names of the conditions a validator has beside its `$jsonSchema`, in words, or `undefined` when it has none. */
 export function otherConditionsText(
@@ -45,7 +45,7 @@ export function addConditionsCommand(
   conditions: Readonly<Record<string, unknown>>,
 ): string {
   const present = `...db.getCollectionInfos(${mongoshText({ name: collection })})[0].options.validator`;
-  return `db.runCommand({"collMod":${JSON.stringify(collection)},"validator":{${present},${mongoshText(conditions).slice(1, -1)}}})`;
+  return `db.runCommand({"collMod":${mongoshText(collection)},"validator":{${present},${mongoshText(conditions).slice(1, -1)}}})`;
 }
 
 /**
