@@ -398,6 +398,12 @@
     },
     {
       "package": "@prisma/orm-family-mongo",
+      "type": "UnfinishedMigrationRead",
+      "status": "closed",
+      "reason": "Fixed by its meaning: a read finds no record, one this release can read, or one in a later form."
+    },
+    {
+      "package": "@prisma/orm-family-mongo",
       "type": "UpdateEnabled",
       "status": "type-parameter",
       "reason": "A type-level marker of the query builder's state; no value of it exists at run time."
