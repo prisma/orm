@@ -53,6 +53,7 @@ import type { RuntimeScope, SqlOrmPlan } from '@internal/sql-relational-core/typ
 import { invariant } from '@internal/utils/assertions';
 import { blindCast, castAs } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
+import { isThenable } from '@internal/utils/promise';
 import {
   isStructuredError,
   type StructuredError,
@@ -1009,7 +1010,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
             ? next.value
             : await awaitRowValues(next.value, decodeCtx, codecCtx);
           const decoded = decodeRow(row);
-          const decodedRow = decoded instanceof Promise ? await decoded : decoded;
+          const decodedRow = isThenable(decoded) ? await decoded : decoded;
           yield blindCast<Row, 'decoded SQL rows match the query plan result type'>(decodedRow);
         }
       } finally {

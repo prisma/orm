@@ -8,7 +8,7 @@ import {
   SubqueryExpr,
   TableSource,
 } from '@internal/sql-relational-core/ast';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   buildDecodeContext,
   recordDecoder,
@@ -321,6 +321,32 @@ describe('encoding parameters with codecs that never wait', () => {
     await expect(
       encode([Promise.reject(new Error('no name')), 'test/own-read@1']),
     ).rejects.toMatchObject({ code: 'RUNTIME.ENCODE_FAILED', cause: new Error('no name') });
+  });
+
+  it('treats a promise as one when a library has replaced the global Promise', async () => {
+    vi.stubGlobal('Promise', class extends Promise<unknown> {});
+    try {
+      const later = async (value: unknown) => value;
+      const reject = async () => refuse('caller');
+      expect(later(1)).not.toBeInstanceOf(Promise);
+
+      expect(
+        await encode(
+          [later('direct'), 'test/own-read@1'],
+          [later('no codec')],
+          ['1', 'test/waits@1'],
+          [[later('in a list')], 'test/own-read@1', true],
+        ),
+      ).toEqual(['direct', 'no codec', 'w:1', ['in a list']]);
+
+      await expect(
+        encode([reject()], [[reject()], 'test/direct@1', true], ['bad', 'test/direct@1']),
+      ).rejects.toThrow('direct failed');
+      await settleUnhandled();
+      expect(unhandled).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('leaves no rejection unhandled when a direct codec fails beside promises given as values', async () => {
