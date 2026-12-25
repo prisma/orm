@@ -241,6 +241,28 @@ describe('a view with two relations over the same fields', () => {
       }),
     );
   });
+
+  it('is printed when each has a relation of the view as its other side', async () => {
+    const paired = await readPsl(`// use prisma-8
+
+model Customer {
+  id     Int      @id
+  first  Totals[] @relation("First")
+  second Totals[] @relation("Second")
+}
+
+model Totals {
+  customerId Int
+  one        Customer? @relation("First", fields: [customerId], references: [id])
+  two        Customer? @relation("Second", fields: [customerId], references: [id])
+
+  @@view
+}
+`);
+    expect(serializedWithoutCapabilities(await printAndReadBack(paired))).toEqual(
+      serializedWithoutCapabilities(paired),
+    );
+  });
 });
 
 describe('a client on it', () => {

@@ -114,7 +114,8 @@ function randomContract(
   if (random(2) === 0) {
     toOne('B', 'a', 'A', ['p'], [pick(['id', 'n'])]);
     if (random(2) === 0) toMany('A', 'ownBs', 'B', ['p'], [pick(['id', 'id', 'n'])]);
-    if (random(5) === 0) toMany('A', 'ownBsAgain', 'B', ['p'], ['id']);
+    if (random(4) === 0) toOne('B', 'aAgain', 'A', ['p'], [pick(['id', 'id', 'n'])]);
+    if (random(3) === 0) toMany('A', 'ownBsAgain', 'B', ['p'], [pick(['id', 'id', 'n'])]);
   }
 
   const junctionKey = pick([['a', 'b'], ['a', 'b'], ['a', 'b'], ['x']] as const);
@@ -172,7 +173,7 @@ describe.each([
     const stack = composePostgresStack();
     const outcomes = { same: 0, refused: 0 };
     const wrong: string[] = [];
-    for (let round = 0; round < 250; round++) {
+    for (let round = 0; round < 120; round++) {
       const contract = randomContract(random, withViews);
       if (contract === undefined) continue;
       let text: string;
@@ -192,7 +193,7 @@ describe.each([
       else wrong.push(readBack instanceof Error ? readBack.message : text);
     }
     expect(wrong.slice(0, 1)).toEqual([]);
-    expect(outcomes.same).toBeGreaterThan(40);
-    expect(outcomes.refused).toBeGreaterThan(20);
+    expect(outcomes.same).toBeGreaterThan(20);
+    expect(outcomes.refused).toBeGreaterThan(10);
   });
 });

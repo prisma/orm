@@ -560,7 +560,7 @@ A model declares an empty unique constraint (a unique with no fields), raised du
   - a name PSL writes as an identifier is not one, or is `__proto__`: a namespace, model, field, value object, enum, enum member, native enum, policy, role or index option key. `NaN` and `Infinity` are number words, not identifiers (meta: `kind`, `name`);
   - a namespace holds a storage entity kind other than tables, views, value sets, native enums, row-level security settings, policies and roles (meta: `namespaceId`, `kind`, `names`).
 
-It is also raised for a contract with a database view in a project where an extension has a `@@view` attribute of its own, because `@@view` means the extension's there (meta: `view`, `extension`). Keep declaring the view in a TypeScript contract. See [Database views](./database-views.md#an-extension-with-a-view-attribute-of-its-own).
+It is also raised for a contract with a database view in a project where an extension has a `@@view` attribute of its own, because `@@view` means the extension's there (meta: `view`, and `component` with the extension's id). Keep declaring the view in a TypeScript contract. See [Database views](./database-views.md#an-extension-with-a-view-attribute-of-its-own).
 
 ### CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED
 

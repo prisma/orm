@@ -170,7 +170,7 @@ withTempDir(({ createTempDir }) => {
           await project.succeed('db', 'sign');
           await project.succeed('db', 'verify');
           expect(failureText(await project.run('contract', 'print'))).toContain(
-            'the view "totals" cannot be written in a Prisma schema of this project, because "@@view" is an attribute of the extension "acme" here.',
+            'the view "totals" cannot be written in a Prisma schema of this project, because "@@view" is an attribute of "acme" here.',
           );
         }),
       timeouts.spinUpPpgDev,

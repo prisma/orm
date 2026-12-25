@@ -111,33 +111,45 @@ export function foreignKeyFor(entry: ModelRelation, target: IndexedModel): Forei
   );
 }
 
+/** Whether `entry`, a back-relation, joins the same columns of both models as `owning`, a relation of its target. */
+function joinsAs(entry: ModelRelation, owning: ModelRelation): boolean {
+  return (
+    isOwningRelation(owning) &&
+    owning.targetCoordinate === modelCoordinate(entry.owner.namespaceId, entry.owner.name) &&
+    sameColumns(
+      columnsOf(owning, owning.relation.on.localFields),
+      columnsIn(owning.owner, entry.relation.on.targetFields),
+    ) &&
+    sameColumns(
+      columnsIn(entry.owner, owning.relation.on.targetFields),
+      columnsOf(entry, entry.relation.on.localFields),
+    )
+  );
+}
+
 /**
- * The owning relation on `target` that pairs with a back-relation `entry`: the
- * one pointing back at `entry`'s model over the same columns of both. The
- * back-relation's target fields name fields of the target model, so they are
- * resolved to columns through the candidate's own model, not through the
- * back-relation's.
+ * The owning relation on the target that pairs with a back-relation: the one that points back at its model over the same columns of both. Where several do, each back-relation over these columns gets its own, in order, and one that is left over shares the last.
  */
 export function owningPartner(
   entry: ModelRelation,
   relationsByModel: ReadonlyMap<string, readonly ModelRelation[]>,
 ): ModelRelation | undefined {
-  const ownerCoordinate = modelCoordinate(entry.owner.namespaceId, entry.owner.name);
-  return relationsByModel
-    .get(entry.targetCoordinate)
-    ?.find(
-      (candidate) =>
-        isOwningRelation(candidate) &&
-        candidate.targetCoordinate === ownerCoordinate &&
-        sameColumns(
-          columnsOf(candidate, candidate.relation.on.localFields),
-          columnsIn(candidate.owner, entry.relation.on.targetFields),
-        ) &&
-        sameColumns(
-          columnsIn(entry.owner, candidate.relation.on.targetFields),
-          columnsOf(entry, entry.relation.on.localFields),
-        ),
-    );
+  const partners = (relationsByModel.get(entry.targetCoordinate) ?? []).filter((candidate) =>
+    joinsAs(entry, candidate),
+  );
+  const [first] = partners;
+  if (first === undefined) return undefined;
+  const owner = modelCoordinate(entry.owner.namespaceId, entry.owner.name);
+  const position = (relationsByModel.get(owner) ?? [])
+    .filter(
+      ({ relation, targetCoordinate }) =>
+        relation.cardinality !== 'N:M' &&
+        relation.cardinality !== 'N:1' &&
+        targetCoordinate === entry.targetCoordinate,
+    )
+    .filter((sibling) => joinsAs(sibling, first))
+    .indexOf(entry);
+  return partners[position] ?? partners.at(-1);
 }
 
 /**
