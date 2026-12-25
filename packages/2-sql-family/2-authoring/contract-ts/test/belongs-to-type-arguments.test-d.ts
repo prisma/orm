@@ -31,6 +31,11 @@ const Profile = model('Profile', {
     optional: false,
   }),
   tokenArgumentsTrue: rel.belongsTo<typeof User, 'userId', 'id'>(User, { ...link, optional: true }),
+  lazyArgumentsTrue: rel.belongsTo<typeof User, 'userId', 'id'>(() => User, {
+    ...link,
+    optional: true,
+  }),
+  lazyArgumentsOmitted: rel.belongsTo<typeof User, 'userId', 'id'>(() => User, link),
   tokenArgumentsBoolean: rel.belongsTo<typeof User, 'userId', 'id'>(User, {
     ...link,
     optional: sometimes,
@@ -79,6 +84,8 @@ test('a belongsTo with the three type arguments of 8.0 takes optional', () => {
       | 'tokenArgumentsFalse'
       | 'tokenArgumentsTrue'
       | 'tokenArgumentsBoolean'
+      | 'lazyArgumentsTrue'
+      | 'lazyArgumentsOmitted'
     >
   >().toEqualTypeOf<{
     argumentsOmitted: false;
@@ -89,6 +96,8 @@ test('a belongsTo with the three type arguments of 8.0 takes optional', () => {
     tokenArgumentsFalse: false;
     tokenArgumentsTrue: true;
     tokenArgumentsBoolean: false;
+    lazyArgumentsTrue: true;
+    lazyArgumentsOmitted: false;
   }>();
 });
 

@@ -554,9 +554,6 @@ function lowerManyToManyRelation(
   );
   const throughFromFields = normalizeRelationFieldNames(relation.from);
   const throughToFields = normalizeRelationFieldNames(relation.to);
-  // Without them the build takes a table's primary key.
-  const statesTargetColumns =
-    relation.targetFields !== undefined || targetSpec.sourceKind === 'view';
 
   return {
     fieldName: relationName,
@@ -576,15 +573,11 @@ function lowerManyToManyRelation(
         throughToFields,
         throughSpec.fieldToColumn,
       ),
-      ...(statesTargetColumns
-        ? {
-            targetColumns: mapFieldNamesToColumnNames(
-              targetSpec.modelName,
-              targetFields,
-              targetSpec.fieldToColumn,
-            ),
-          }
-        : {}),
+      targetColumns: mapFieldNamesToColumnNames(
+        targetSpec.modelName,
+        targetFields,
+        targetSpec.fieldToColumn,
+      ),
     },
     on: {
       parentTable: currentSpec.sourceName,

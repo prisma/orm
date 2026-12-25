@@ -601,15 +601,26 @@ type UniqueKeyFieldNames<Definition, ModelName extends ModelNames<Definition>> =
         : never
       : never);
 
-type ModelAnchorFieldNames<Definition, ModelName extends ModelNames<Definition>, State> = [
-  StatedJoinFields<State, 'localFields'>,
-] extends [never]
-  ? ModelName extends ViewModelNames<Definition>
-    ? UniqueKeyFieldNames<Definition, ModelName>
-    : ModelIdFieldNames<Definition, ModelName> extends infer IdFields extends readonly string[]
-      ? IdFields
-      : readonly ['id']
-  : StatedJoinFields<State, 'localFields'>;
+// Whether a relation surely names its fields. When the option may be `undefined`, the build may pick the default fields instead, and the type has both.
+type StatesJoinFields<State, Option extends string> = [StatedJoinFields<State, Option>] extends [
+  never,
+]
+  ? false
+  : Option extends keyof State
+    ? undefined extends State[Option]
+      ? false
+      : true
+    : false;
+
+type ModelAnchorFieldNames<Definition, ModelName extends ModelNames<Definition>, State> =
+  | StatedJoinFields<State, 'localFields'>
+  | (StatesJoinFields<State, 'localFields'> extends true
+      ? never
+      : ModelName extends ViewModelNames<Definition>
+        ? UniqueKeyFieldNames<Definition, ModelName>
+        : ModelIdFieldNames<Definition, ModelName> extends infer IdFields extends readonly string[]
+          ? IdFields
+          : readonly ['id']);
 
 type AnyFieldNullable<Definition, ModelName extends ModelNames<Definition>, Fields> = true extends (
   RelationFieldUnion<Fields> extends infer FieldName
@@ -637,13 +648,15 @@ type BuiltRelationTarget<Definition, Target extends ModelNames<Definition>> = {
 };
 
 // The columns of the fields the relation states in `targetFields`; otherwise the target's primary key columns, or the columns of its unique key when it has no primary key, as the build picks them.
-type JunctionTargetColumns<Definition, Target extends ModelNames<Definition>, State> = [
-  StatedJoinFields<State, 'targetFields'>,
-] extends [never]
-  ? ModelIdFieldNames<Definition, Target> extends infer IdFields extends readonly string[]
-    ? FieldNamesToColumnNames<Definition, Target, IdFields>
-    : BuiltUnique<Definition, Target>['columns']
-  : FieldNamesToColumnNames<Definition, Target, StatedJoinFields<State, 'targetFields'>>;
+type JunctionTargetColumns<Definition, Target extends ModelNames<Definition>, State> =
+  | ([StatedJoinFields<State, 'targetFields'>] extends [never]
+      ? never
+      : FieldNamesToColumnNames<Definition, Target, StatedJoinFields<State, 'targetFields'>>)
+  | (StatesJoinFields<State, 'targetFields'> extends true
+      ? never
+      : ModelIdFieldNames<Definition, Target> extends infer IdFields extends readonly string[]
+        ? FieldNamesToColumnNames<Definition, Target, IdFields>
+        : BuiltUnique<Definition, Target>['columns']);
 
 type BuiltManyToManyRelation<
   Definition,

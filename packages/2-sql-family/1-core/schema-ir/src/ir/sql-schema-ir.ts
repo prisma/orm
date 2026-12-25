@@ -2,7 +2,7 @@ import type { DiffableNode } from '@internal/framework-components/control';
 import { freezeNode } from '@internal/framework-components/ir';
 import { RelationalSchemaNodeKind } from './schema-node-kinds';
 import type { SqlAnnotations } from './sql-column-ir';
-import { SqlSchemaIRNode } from './sql-schema-ir-node';
+import { defineNonEnumerable, SqlSchemaIRNode } from './sql-schema-ir-node';
 import { SqlTableIR, type SqlTableIRInput } from './sql-table-ir';
 import { SqlViewIR, type SqlViewIRInput } from './sql-view-ir';
 
@@ -41,7 +41,7 @@ export class SqlSchemaIR extends SqlSchemaIRNode implements DiffableNode {
   declare readonly annotations?: SqlAnnotations;
   /** The database's version text as the database reported it, such as `8.4.3-log`, or `undefined` for a tree derived from a contract or when the database reported none. It is no part of the schema, so the diff never compares it. */
   declare readonly databaseVersionText?: string | undefined;
-  /** Where the tree comes from: `'contract'`, or absent for a database. A plan asks the user for a view's SQL when it starts from a contract, and refuses when it starts from a database that lacks the view. It is no part of the schema, so the diff never compares it. */
+  /** Where the tree comes from: `'contract'`, or absent for a database. A plan asks the user for a view's SQL when it starts from a contract, and refuses when it starts from a database that lacks the view. It is no part of the schema: the diff never compares it, and it is non-enumerable, so that it stays out of JSON and structural equality. */
   declare readonly derivedFrom?: 'contract';
 
   constructor(input: SqlSchemaIRInput) {
@@ -67,7 +67,7 @@ export class SqlSchemaIR extends SqlSchemaIRNode implements DiffableNode {
     if (input.annotations !== undefined) this.annotations = input.annotations;
     if (input.databaseVersionText !== undefined)
       this.databaseVersionText = input.databaseVersionText;
-    if (input.derivedFrom !== undefined) this.derivedFrom = input.derivedFrom;
+    defineNonEnumerable(this, 'derivedFrom', input.derivedFrom);
     freezeNode(this);
   }
 
