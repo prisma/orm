@@ -2,7 +2,7 @@
 changes:
   - id: mongo-recorded-migrations
     summary: |
-      On MongoDB, `prisma db migrate` records each migration as soon as it has finished, so after a stop the next run starts at the migration that stopped. 8.0.1 started at the first migration of the run again and could stop there on every later run. A database that 8.0.1 left in that state needs one correction by hand.
+      On MongoDB, `prisma db migrate` records each migration as soon as it has finished, so after a stop the next run starts at the migration that stopped. 8.0.1 started at the first migration of the run again and could stop there on every later run. A database that 8.0.1 left in that state needs one correction by hand, before `prisma db migrate` runs there again with any release: until then, that command can delete documents, and no message says so.
     detection:
       glob: "**/migration.ts"
       matches:
@@ -13,11 +13,17 @@ changes:
 
 This applies to a project with MongoDB migrations. Below, "8.0.1" stands for that release (`8.0.1-ea.0` for the MongoDB packages) and the release candidates before it.
 
-If no database is waiting for a `prisma db migrate` that stopped part way, there is nothing to do. Ask the user whether one is, and run `prisma migration status --db <url>` for each database they name.
+**Before `prisma db migrate` runs on any database, with 8.0.1 or a later release, ask the user:** did a `prisma db migrate` stop on one of the project's databases, and has none finished there since? If so, keep every deploy from running `prisma db migrate` on that database until it is corrected as below. Running it again can delete documents, and no message says so. If there is no such database, there is nothing to do.
 
 ### Free a database that 8.0.1 stopped in a later migration
 
-8.0.1 applied several pending migrations as one run and recorded them only at its end. When it stopped in the second or a later one, the ones before had finished, but the database's contract signature did not say so. The new release reads the same signature, so it starts at the first of them again too. That can fail on every run, for example with `MIGRATION.PRECHECK_FAILED` and `That document has "b", a field the new validator does not name`, and a data transform without a `check` changes the data a second time. So do this before `prisma db migrate` runs there again.
+8.0.1 applied several pending migrations as one run and recorded them only at its end. When it stopped in the second or a later one, the ones before had finished, but the database's contract signature did not say so. The new release reads the same signature, so it starts at the first of them again too. Running the finished migrations a second time can do one of these:
+
+- **Delete a collection's documents.** This happens when a finished migration drops a collection, and the migration that stopped has since renamed another collection to that name, or created it anew. For example, the first drops `a`, and the second renames `b` to `a` and then stops at a unique index. The next run drops `a` again, now with every document that was in `b`. If that run has already happened, `a` and `b` are both missing, and the error says that the database has no collection `b`. Then the documents are gone: tell the user, and have `b` restored from a backup made before the first run that stopped, and then go on below.
+- **Change data twice,** when a finished migration has a data transform without a `check`.
+- **Stop on every run,** for example with `MIGRATION.PRECHECK_FAILED` and `That document has "b", a field the new validator does not name`.
+
+`prisma migration status --db <url>` lists the pending migrations and changes nothing.
 
 `prisma migration status` or an error may advise `prisma db sign` for such a database. Don't follow that. `db sign` compares only the schema, so it can record a migration whose data transform never finished. `prisma db migrate` then says "Already up to date", and the rest of the data change never runs.
 

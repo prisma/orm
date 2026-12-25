@@ -747,7 +747,7 @@ Every `prisma` command here addresses the database `prisma.config.ts` names, so 
 
 If the failure was an out-of-band side-effect that left external systems half-changed, repair those by hand before re-applying.
 
-**On MongoDB**, if `db migrate` of Prisma 8.0.1 stopped on the database, first follow the section `mongo-recorded-migrations` of the upgrade instructions: 8.0.1 didn't record the migrations that had finished, and the steps below would run them again.
+**On MongoDB**, if `db migrate` of Prisma 8.0.1 stopped on the database, follow the section `mongo-recorded-migrations` of the upgrade instructions before you run `db migrate` again: 8.0.1 didn't record the migrations that had finished, and `db migrate` of any release would run them again, which can delete documents without a message.
 
 Otherwise, the error names the migrations this run recorded, or the contract the database is recorded at, and the migration the next run starts at. `migration status` shows the recorded ones as applied. Finish the migration that stopped:
 
