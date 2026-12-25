@@ -71,6 +71,17 @@ describe('the delete rule, on a contract with returning', () => {
     },
   );
 
+  it('makes a Delete stand for the Find of the same condition once when the Find reads no column', () => {
+    const graph = newGraph();
+    const found = findUsers([nameIsAda], []);
+    graph.setResult(addWithState(graph, found));
+    const del = addWithState(graph, deleteUsers(found.ast.where));
+
+    expect(graph.result).toBe(del);
+    expect(returnedAt(graph, 0)).toEqual([]);
+    expect(printAsRun(graph)).toBe("n1 Delete users where name = 'Ada'\nresult: n1");
+  });
+
   it.each([
     [
       'a write to the table comes between it and the Find',
@@ -93,13 +104,6 @@ describe('the delete rule, on a contract with returning', () => {
       (graph: Graph) => {
         const { includes, tables } = createCollectionFor('User').collection.include('posts').state;
         const found = findUsersWith({ includes, tables, filters: [nameIsAda] });
-        return { find: addWithState(graph, found), where: found.ast.where };
-      },
-    ],
-    [
-      'the Find of the same condition reads no column',
-      (graph: Graph) => {
-        const found = findUsers([nameIsAda], []);
         return { find: addWithState(graph, found), where: found.ast.where };
       },
     ],
