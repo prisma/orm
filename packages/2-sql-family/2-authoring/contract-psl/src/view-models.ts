@@ -44,7 +44,7 @@ const modelAttributes: Readonly<Record<keyof typeof sqlAttributeSpecs.model, All
       'A view has no primary key. If the fields identify a row, write @@unique([...]) instead.',
   },
   index: {
-    refused: `${nothingCreated} To say that rows are unique, write @unique on a field, or @@unique([...]).`,
+    refused: `${nothingCreated} To index a materialized view, write CREATE INDEX beside the SQL of the view in a migration. To say that rows are unique, write @unique on a field, or @@unique([...]).`,
   },
   check: { refused: nothingCreated },
   discriminator: { refused: noInheritance },
@@ -401,7 +401,7 @@ export function viewBlockDiagnostic(block: BlockSymbol, sources: PslSources): Ps
   const diagnostic = unsupportedBlockDiagnostic(block, sources);
   return {
     ...diagnostic,
-    message: `${diagnostic.message}. Write the view as a model: \`model ${block.name} { … @@map("name_of_the_view") @@view }\`, with the same fields.`,
+    message: `${diagnostic.message}. Write the view as a model: \`model ${block.name} { … @@view }\`, with the same fields, and with @@map if the view has another name.`,
   };
 }
 

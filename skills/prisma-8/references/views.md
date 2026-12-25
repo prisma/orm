@@ -13,7 +13,7 @@ A model can be read from a database view, plain or materialized. The contract ho
 ## What works where
 
 - **PostgreSQL only.** SQLite, MySQL and MariaDB refuse a contract with a view.
-- **In a Prisma schema with `@@view`, in a TypeScript contract with `.sql({ view: '…' })`.** Both store the same contract. Use the language the project has. There is no `view` block, as in Prisma 7: write `model`, and add `@@view`.
+- **In a Prisma schema with `@@view`, in a TypeScript contract with `.sql({ view: '…' })`.** Both store the same contract. Use the language the project has. There is no `view` block, as in Prisma 7: write `model`, add `@@view`, and turn `@id` into `@unique`. An `@@index` in the old block means that the view is materialized, since PostgreSQL has no index on a plain view: move it into the migration's SQL.
 - **An extension may have a `@@view` of its own.** Then `@@view` means the extension's, an error there names it, and only a TypeScript contract can declare a database view. Don't move the project to one without asking.
 - `contract infer` and `db schema` don't show views. Read the columns from the database, for example with `\d+ customer_totals`, or `select attname, format_type(atttypid, atttypmod) from pg_attribute where attrelid = 'customer_totals'::regclass and attnum > 0`.
 
@@ -62,7 +62,7 @@ Then `pnpm prisma contract emit`.
 
 **Relations.** There is no foreign key, so make a relation to one row optional unless the row is always there: `Customer?`, or `optional: true` on `rel.belongsTo`. A view can't be the junction of a many-to-many relation.
 
-In a Prisma schema, write relations as between tables, without `onDelete`, `onUpdate`, `map` and `index`. `references` can name any fields of a view, several too. For a many-to-many relation, the junction is a table with an `@relation` to each side, and an `@@id` of exactly the fields of both.
+In a Prisma schema, write relations as between tables, without `onDelete`, `onUpdate`, `map` and `index`. `references` can name any fields of a view, several too. For a many-to-many relation, the junction is a table with an `@relation` to each side, and an `@@id` of exactly the fields of both. When the model has another relation to that view already, name this one, or its list would be the other side of the first: the same `@relation("Favourites")` on the list, and `@relation("Favourites", fields: …)` on the junction's relation to the model that has the list. `contract.json` shows `"cardinality": "N:M"` when it is right.
 
 In TypeScript, `rel.hasMany`, `rel.hasOne` and `rel.manyToMany` on a view join on its unique key when it has exactly one, on one field. Otherwise, and when `by` refers to another field of the view than that key, name the fields, because `by` alone would join it with the key and give wrong rows: `rel.hasMany(Order, { by: ['year', 'region'], localFields: ['year', 'region'] })`. A table that a view refers to by another field than its primary key needs it too: `rel.hasOne(CustomerTotals, { by: 'customerEmail', localFields: 'email' })`. For `rel.hasOne` the field in `by` has to be `.unique()`. In `rel.manyToMany`, `targetFields` names the fields of the target.
 

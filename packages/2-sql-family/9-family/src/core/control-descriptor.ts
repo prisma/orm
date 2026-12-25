@@ -60,13 +60,18 @@ export class SqlFamilyDescriptor
   }
 }
 
-/** `family` for a config with these extensions. An extension's own `@@view` takes the place of the SQL family's, because it was there first. */
+/**
+ * The SQL family for a config with these extensions. An extension's own attribute takes the place of one that a later release of Prisma added under its name, such as `@@view`. Without such an extension it is `family` itself.
+ *
+ * `defineConfig` of a database package calls it. A config composed without it needs it for the editor.
+ */
 export function sqlFamilyFor<Instance extends ControlFamilyInstance<'sql', unknown>>(
   family: ControlFamilyDescriptor<'sql', Instance>,
   extensions: readonly Pick<ExtensionPackRef<string, string>, 'id' | 'authoring'>[],
 ): ControlFamilyDescriptor<'sql', Instance> {
-  const attributeSpecs = sqlAttributeSpecsBeside(extensions);
-  if (attributeSpecs === undefined) return family;
+  const own = family.authoring?.attributeSpecs;
+  const attributeSpecs = own && sqlAttributeSpecsBeside(own, extensions);
+  if (attributeSpecs === undefined || attributeSpecs === own) return family;
   return {
     ...family,
     authoring: { ...family.authoring, attributeSpecs },

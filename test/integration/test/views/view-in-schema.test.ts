@@ -214,6 +214,35 @@ describe('a view in a Prisma schema', () => {
   });
 });
 
+describe('a view with two relations over the same fields', () => {
+  it('is refused, because a schema reads the second as a many-to-many relation without a name', () => {
+    const twice = defineContract({ requiredCapabilities }, ({ field, model, rel, type }) => {
+      const Customer = model('Customer', { fields: { id: field.column(type.Int()).id() } });
+      const Totals = model('Totals', {
+        fields: { customerId: field.column(type.Int()) },
+        relations: {
+          customer: rel.belongsTo(Customer, { from: 'customerId', to: 'id', optional: true }),
+        },
+      }).sql({ view: 'totals' });
+      return {
+        models: {
+          Customer: Customer.relations({
+            first: rel.hasMany(Totals, { by: 'customerId' }),
+            second: rel.hasMany(Totals, { by: 'customerId' }),
+          }),
+          Totals,
+        },
+      };
+    });
+    expect(() => printContract(twice)).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PRINT_UNSUPPORTED',
+        meta: { model: 'Customer', field: 'second' },
+      }),
+    );
+  });
+});
+
 describe('a client on it', () => {
   let database: DevDatabase;
   const connect = () =>

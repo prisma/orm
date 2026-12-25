@@ -732,8 +732,8 @@ export function refuseManyToManyJoinedDifferently(input: {
   const { modelName, fieldName, junctionModel, targetModel } = input;
   throw unsupported(
     `many-to-many relation "${modelName}.${fieldName}" does not join the fields that the relations of its junction model "${junctionModel}" name, so it cannot be written in Prisma 8 PSL.`,
-    `The PSL source reads what a many-to-many list field joins from the relations of the junction model: the one to "${modelName}", and the one to "${targetModel}", which references the primary key of a table, or the columns of a view in the order it names them.`,
-    `Give "${junctionModel}" a relation to each side over the same fields, in the same order, or keep authoring this contract in its current source.`,
+    `The PSL source reads what a many-to-many list field joins from the relations of the junction model: the one to "${modelName}", and the one to "${targetModel}", which references the primary key of a table, or the columns of a view in the order it names them. The primary key of the junction has exactly the fields of the two relations.`,
+    `Give "${junctionModel}" a relation to each side over the same fields, in the same order, and a primary key of those fields, or keep authoring this contract in its current source.`,
     { model: modelName, field: fieldName },
   );
 }
@@ -748,6 +748,21 @@ export function refuseBackRelationWithoutOwningRelation(input: {
     'The PSL source reads a relation field without `fields:` and `references:` only as the other side of a relation field that has them.',
     `Declare the relation on "${input.targetModel}" that holds the foreign key, or keep authoring this contract in its current source.`,
     { model: input.modelName, field: input.fieldName },
+  );
+}
+
+/** Two relations of one model that are the other side of the same relation, to or from a view. */
+export function refuseSecondBackRelation(input: {
+  readonly modelName: string;
+  readonly fieldName: string;
+  readonly firstFieldName: string;
+}): never {
+  const { modelName, fieldName, firstFieldName } = input;
+  throw unsupported(
+    `relations "${modelName}.${firstFieldName}" and "${modelName}.${fieldName}" join the same fields of a view, so they cannot both be written in Prisma 8 PSL.`,
+    'The PSL source reads both as the other side of one relation, and refuses that when a view is on either side, because it is nearly always a many-to-many relation without a name.',
+    'Remove one of the two relations, or keep authoring this contract in its current source.',
+    { model: modelName, field: fieldName },
   );
 }
 

@@ -321,6 +321,80 @@ model Yearly {
     });
   });
 
+  it('may share a field between the two relations of the junction, as nothing is written through it', () => {
+    const { models } =
+      contractOf(`model Author {
+  id         Int      @id
+  favourites Totals[]
+}
+
+model Totals {
+  authorId Int
+  country  String
+  @@unique([authorId, country])
+  @@view
+}
+
+model Favourite {
+  authorId Int
+  country  String
+  author   Author @relation(fields: [authorId], references: [id])
+  totals   Totals @relation(fields: [authorId, country], references: [authorId, country])
+
+  @@id([authorId, country])
+}
+`).domain.namespaces['public'] ?? {};
+    expect(models?.['Author']?.relations['favourites']).toMatchObject({
+      cardinality: 'N:M',
+      through: {
+        parentColumns: ['authorId'],
+        childColumns: ['authorId', 'country'],
+        targetColumns: ['authorId', 'country'],
+      },
+    });
+  });
+
+  it('is refused when its list would become a copy of another list, and accepted with a name', () => {
+    const named = (list: string, junction: string) => `model Author {
+  id         Int      @id
+  totals     Totals[]
+  favourites Totals[] ${list}
+}
+
+model Totals {
+  authorId Int
+  country  String
+  author   Author @relation(fields: [authorId], references: [id])
+  @@view
+}
+
+model Favourite {
+  authorId Int
+  ofAuthor Int
+  country  String
+  author   Author @relation(${junction}fields: [authorId], references: [id])
+  totals   Totals @relation(fields: [ofAuthor, country], references: [authorId, country])
+
+  @@id([authorId, ofAuthor, country])
+}
+`;
+    expect(refusalsOf(named('', ''))).toEqual([
+      {
+        code: 'PSL_AMBIGUOUS_BACKRELATION',
+        message:
+          'Relation fields "Author.totals" and "Author.favourites" are both the other side of "Totals.author", so they would hold the same rows. If "favourites" is a many-to-many relation, give it and the relation from its junction model to "Author" the same name, with @relation("..."). Otherwise remove one of the two.',
+        at: 'favourites Totals[]',
+      },
+    ]);
+    const { models } =
+      contractOf(named('@relation("Favourites")', '"Favourites", ')).domain.namespaces['public'] ??
+      {};
+    expect(models?.['Author']?.relations).toMatchObject({
+      totals: { cardinality: '1:N' },
+      favourites: { cardinality: 'N:M' },
+    });
+  });
+
   it('is refused when the junction is a view', () => {
     const refusals = refusalsOf(schema + reading('@@view'));
     expect(refusals).toHaveLength(2);
@@ -348,7 +422,7 @@ describe('what a view may not state', () => {
     ],
     [
       '@@index([key])',
-      `${model} it can't have @@index. Prisma creates nothing for a view. Remove it. To say that rows are unique, write @unique on a field, or @@unique([...]).`,
+      `${model} it can't have @@index. Prisma creates nothing for a view. Remove it. To index a materialized view, write CREATE INDEX beside the SQL of the view in a migration. To say that rows are unique, write @unique on a field, or @@unique([...]).`,
     ],
     [
       '@@check(expression: sql`key > 0`, name: "positive")',

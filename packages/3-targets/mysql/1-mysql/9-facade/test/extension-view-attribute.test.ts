@@ -1,11 +1,8 @@
 /** An extension that had a `@@view` of its own before Prisma added one keeps it (ADR 342). */
 import { modelAttribute } from '@internal/psl-parser';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { controlComponents } from '../src/config/components';
 import { defineConfig } from '../src/config/define-config';
-import { createMysqlControlClient } from '../src/exports/control';
-
-const { createControlClient } = vi.hoisted(() => ({ createControlClient: vi.fn() }));
-vi.mock('@internal/cli/control-api', () => ({ createControlClient }));
 
 const acme = {
   kind: 'extension' as const,
@@ -32,21 +29,12 @@ const hasOurs = (family: unknown) =>
     'view',
   );
 
-describe.each([
-  [
-    'the config',
-    (extensions: (typeof acme)[]) =>
-      defineConfig({ contract: './contract.prisma', extensions }).family,
-  ],
-  [
-    'the control client',
-    (extensions: (typeof acme)[]) => {
-      createMysqlControlClient({ extensions });
-      return createControlClient.mock.lastCall?.[0].family;
-    },
-  ],
-])('%s', (_, familyWith) => {
+describe('defineConfig', () => {
+  const familyWith = (extensions: (typeof acme)[]) =>
+    defineConfig({ contract: './contract.prisma', extensions }).family;
+
   it("has our @@view, and gives way to an extension's", () => {
+    expect(familyWith([])).toBe(controlComponents.family);
     expect(hasOurs(familyWith([]))).toBe(true);
     expect(hasOurs(familyWith([acme]))).toBe(false);
   });

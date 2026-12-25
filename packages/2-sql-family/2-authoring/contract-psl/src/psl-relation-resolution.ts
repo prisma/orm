@@ -181,19 +181,18 @@ type JunctionFkPair<K> = {
   readonly targetColumns: readonly string[] | undefined;
 };
 
+/** The two relations of a junction may share columns only when a view is on either side, because nothing is written through such a relation. */
 function idColumnsAreExactlyFkPair(
   idColumns: readonly string[],
   parentColumns: readonly string[],
   childColumns: readonly string[],
+  mayShareColumns: boolean,
 ): boolean {
-  if (idColumns.length !== parentColumns.length + childColumns.length) {
-    return false;
-  }
   const fkColumns = new Set([...parentColumns, ...childColumns]);
-  if (fkColumns.size !== parentColumns.length + childColumns.length) {
+  if (!mayShareColumns && fkColumns.size !== parentColumns.length + childColumns.length) {
     return false;
   }
-  return idColumns.every((column) => fkColumns.has(column));
+  return idColumns.length === fkColumns.size && idColumns.every((column) => fkColumns.has(column));
 }
 
 /**
@@ -301,7 +300,12 @@ function findJunctionFkPairs<K extends ModelKey>(input: {
         }
         if (
           !idColumns ||
-          !idColumnsAreExactlyFkPair(idColumns, parentFk.localColumns, childFk.localColumns)
+          !idColumnsAreExactlyFkPair(
+            idColumns,
+            parentFk.localColumns,
+            childFk.localColumns,
+            targetIsView || input.viewModels.has(input.candidate.modelName),
+          )
         ) {
           nearMisses.push({
             junctionModelName: modelName(junctionModelName),
@@ -446,6 +450,8 @@ export function applyBackrelationCandidates<K extends ModelKey = string>(input: 
   readonly diagnostics: PslDiagnosticCollector;
   readonly sources: PslSources;
 }): void {
+  const viewModels = input.viewModels ?? new Set<K>();
+  const pairedWith = new Map<FkRelationMetadata<K>, ModelBackrelationCandidate<K>>();
   for (const candidate of input.backrelationCandidates) {
     const source = diagnosticSource(input.sources, candidate.field.node.syntax);
     const pairMatches =
@@ -480,7 +486,7 @@ export function applyBackrelationCandidates<K extends ModelKey = string>(input: 
           candidate,
           fkRelationsByDeclaringModel: input.fkRelationsByDeclaringModel,
           modelIdColumns: input.modelIdColumns,
-          viewModels: input.viewModels ?? new Set<K>(),
+          viewModels,
         });
         const junctionPair = junctionPairs[0];
         if (junctionPairs.length === 1 && junctionPair) {
@@ -505,7 +511,7 @@ export function applyBackrelationCandidates<K extends ModelKey = string>(input: 
       }
       input.diagnostics.push({
         code: 'PSL_ORPHANED_BACKRELATION',
-        message: `Backrelation field "${modelName(candidate.modelName)}.${candidate.field.name}" has no matching FK-side relation on model "${modelName(candidate.targetModelName)}". Add @relation(fields: [...], references: [...]) on the FK-side relation${candidate.isList ? ' or use an explicit join model for many-to-many' : ''}.`,
+        message: `Backrelation field "${modelName(candidate.modelName)}.${candidate.field.name}" has no matching FK-side relation on model "${modelName(candidate.targetModelName)}". Add @relation(fields: [...], references: [...]) on the FK-side relation${candidate.isList ? ' or use an explicit join model for many-to-many' : ''}.${candidate.relationName === undefined ? '' : ` This field has the name "${candidate.relationName}", so the other side needs @relation("${candidate.relationName}") too${candidate.isList ? `: for many-to-many, the relation from the join model to "${modelName(candidate.modelName)}"` : ''}.`}`,
         ...source.at(candidate.field.span),
       });
       continue;
@@ -522,6 +528,22 @@ export function applyBackrelationCandidates<K extends ModelKey = string>(input: 
     invariant(matches.length === 1, 'Backrelation matching requires exactly one match');
     const matched = matches[0];
     assertDefined(matched, 'Backrelation matching requires a defined relation match');
+
+    const pairedBefore = pairedWith.get(matched);
+    pairedWith.set(matched, candidate);
+    if (
+      pairedBefore !== undefined &&
+      (viewModels.has(candidate.modelName) || viewModels.has(candidate.targetModelName))
+    ) {
+      const owner = modelName(candidate.modelName);
+      const field = candidate.field.name;
+      input.diagnostics.push({
+        code: 'PSL_AMBIGUOUS_BACKRELATION',
+        message: `Relation fields "${owner}.${pairedBefore.field.name}" and "${owner}.${field}" are both the other side of "${modelName(matched.declaringModelName)}.${matched.declaringFieldName}", so they would hold the same rows. If "${field}" is a many-to-many relation, give it and the relation from its junction model to "${owner}" the same name, with @relation("..."). Otherwise remove one of the two.`,
+        ...source.at(candidate.field.span),
+      });
+      continue;
+    }
 
     if (!candidate.isList) {
       const uniqueColumnSets = input.modelUniqueColumnSets.get(matched.declaringModelName) ?? [];

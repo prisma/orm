@@ -530,8 +530,9 @@ A model declares an empty unique constraint (a unique with no fields), raised du
   - a foreign key has no relation that travels it (meta: `namespaceId`, `table`, `columns`);
   - a relation targets a model in another contract space, which the printer does not write yet (meta: `model`, `field`, `spaceId`);
   - a many-to-many relation goes through a table whose model has no relation back to the relation's model (meta: `model`, `field`);
-  - a many-to-many relation doesn't join the fields that the relations of its junction model name. The Prisma 8 PSL source reads the join from those relations: the primary key of a table, or the columns of a view in the order the relation names them (meta: `model`, `field`);
+  - a many-to-many relation doesn't join the fields that the relations of its junction model name. The Prisma 8 PSL source reads the join from those relations: the primary key of a table, or the columns of a view in the order the relation names them. The junction's primary key has to have exactly the fields of the two relations (meta: `model`, `field`);
   - a one-to-many or one-to-one relation has no foreign key of its own, and the model it targets has no relation back that has `fields:` and `references:` and joins the same fields of both models (meta: `model`, `field`);
+  - two relations of a model to or from a view join the same fields, which the Prisma 8 PSL source refuses as `PSL_AMBIGUOUS_BACKRELATION` (meta: `model`, `field`);
   - a relation names no fields to join on (meta: `model`, `field`).
 - Enums and value sets:
   - a value set is not the value set of an enum or native enum of that name holding exactly its values, or an enum has no value set holding its members (meta: `namespaceId`, `name`);
@@ -786,8 +787,6 @@ Namespaces are declared (contract-level list or a model-level `namespace`) on a 
 ### CONTRACT.PACK_CONTRIBUTION_INVALID
 
 A composed pack's contribution is malformed or collides with another contribution; this is the extension-author-facing bucket. Covers: entity types colliding with reserved helper keys, duplicate entity kinds or index-type registrations, a registered entity kind with no `lowerEntityHandles` lowering, an invalid `indexTypes` shape, entries-slot collisions between a model attribute and a block entry kind, a model attribute that lowers to a malformed index, bad authoring-helper paths, a codec registered with an entity-ref arg but no `columnFromEntity` hook, an extension's index-type options validator or data-type parameter schema that answers asynchronously through Standard Schema (`The options validator of index type "<type>" is asynchronous; validators must be synchronous.`, meta `indexType` or `dataType`, and `reason: 'validator-asynchronous'`), and print-time contribution mismatches (a block keyword with no PSL block descriptor, or a descriptor whose discriminator disagrees with the block's kind). Raised during contract authoring/lowering and PSL printing.
-
-It is also raised when a Prisma schema is read with a config that has both the SQL family's model attribute `@@view` and an extension's own: ``The SQL family "sql" of @prisma/orm-family-sql and the extension "<id>" both have a model attribute "@@view".`` The extension's has to win, because Prisma added its own later. `defineConfig` from your database package sees to that, so only a config composed by hand gets this error. Use `defineConfig`, or set `family: sqlFamilyFor(sql, extensions)`, with `sqlFamilyFor` from `@prisma/orm-family-sql/family/control`. Payload (meta): `attribute`, `family`, and `extension` when it is known.
 
 A contributed type choice (`kind: 'typeChoice'`, such as PostgreSQL's `DateTime`) is refused when the stack is assembled, by the control stack and by the TypeScript builders, when its table cannot be resolved: `Type choice "<path>" contributed by "<id>" chooses "<name>", which is not a type constructor "<id>" registers beside it.`, for a row naming a constructor no component or only another component contributes, a row whose combination or an option default the option does not list, two rows for one combination (`… has two rows for as: <v>; each combination chooses one type.`), a combination of defaults with no row (`… has no row for its defaults as: <v>, so it cannot be written bare.`), a parameter default for an argument it does not pass on or that the chosen constructor does not take (`… gives a default for "<name>" to "<type>", which takes no argument of that name.`), a passed-on argument of another data type than the chosen constructor takes, or a row whose chosen constructor requires an argument the row gives no default for, since a type choice is also written bare (`… has a row for as: <v> that chooses "<type>", which requires "<name>", and gives it no default.`). Payload: `packId`, `contribution`.
 
@@ -1281,13 +1280,13 @@ A top-level block that the contract source does not read: `Unsupported top-level
 - A Prisma 6 MongoDB schema (`prisma6Schema`): `A Prisma 6 schema has no capabilities block, and a MongoDB contract lists no capabilities. Remove the block.`
 - A Prisma 7 schema (`prisma7Schema`): `A Prisma 7 schema has no capabilities block. Remove it, and list the capabilities the contract requires in the config, in requiredCapabilities.`
 
-A `view` block, as Prisma 7 writes one, gets the form to write instead in a SQL schema: ``Unsupported top-level block "view". Write the view as a model: `model <Name> { … @@map("name_of_the_view") @@view }`, with the same fields.`` See [Database views](./database-views.md).
+A `view` block, as Prisma 7 writes one, gets the form to write instead in a SQL schema: ``Unsupported top-level block "view". Write the view as a model: `model <Name> { … @@view }`, with the same fields, and with @@map if the view has another name.`` See [Database views](./database-views.md).
 
 ### PSL_NOT_ALLOWED_ON_VIEW
 
 A model with `@@view` states something that Prisma would create, enforce or write, which it does for no [database view](./database-views.md). Reported at the attribute, or at the argument when only that is refused, in SQL schemas. Each message ends with what to do. The cases:
 
-- `Model "<Model>" is read from the view "<view>", so it can't have <attribute>.`, for `@@id` (write `@@unique`), `@@index`, `@@check`, `@@discriminator`, `@@base` and every attribute of a target or an extension, such as `@@rls` and `@@fullTextIndex`.
+- `Model "<Model>" is read from the view "<view>", so it can't have <attribute>.`, for `@@id` (write `@@unique`), `@@index` (a materialized view gets its index from the SQL in a migration), `@@check`, `@@discriminator`, `@@base` and every attribute of a target or an extension, such as `@@rls` and `@@fullTextIndex`.
 - `… so it can't have the control policy "<policy>".`, for `managed` and `tolerated`. A view is `external` or `observed`.
 - `Field "<Model>.<field>" belongs to a model read from the view "<view>", so it can't have <attribute>.`, for `@id` (write `@unique`), `@default`, `@onCreate` and `@onUpdate`, and `… so it can't have the type "<Type>", which sets a default` (or `generates a value`) for a type alias that brings one, such as `temporal.UpdatedAt`.
 - ``… its @unique can't have `map`.``, on a field or as `@@unique`, because a view has no constraint that could have a name.
@@ -1304,6 +1303,10 @@ A model with `@@view` has the name of a table or another view of its namespace: 
 ### PSL_VIEW_UNSUPPORTED_TARGET
 
 A schema for SQLite, MySQL or MariaDB has a model with `@@view`, which these databases don't support yet: `The SQLite target does not support views yet: the contract declares view "<view>".` Reported at `@@view`. See [Database views](./database-views.md).
+
+### PSL_AMBIGUOUS_BACKRELATION
+
+A relation field without `fields:` and `references:` matches more than one relation, or two such fields match the same one. Reported at the field, in SQL schemas. Give the relations names, with `@relation("<name>")` on both sides. For a many-to-many relation, that is the list field and the relation from the junction model to the model that has the list. The case that concerns a [database view](./database-views.md): `Relation fields "<Model>.<a>" and "<Model>.<b>" are both the other side of "<Other>.<field>", so they would hold the same rows. If "<b>" is a many-to-many relation, give it and the relation from its junction model to "<Model>" the same name, with @relation("..."). Otherwise remove one of the two.` Between two tables such a pair of fields is accepted, and both hold the same rows.
 
 ### PSL_JUNCTION_IS_VIEW
 

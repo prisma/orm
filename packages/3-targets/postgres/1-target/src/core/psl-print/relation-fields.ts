@@ -26,6 +26,7 @@ import {
   refuseManyToManyWithoutJunctionRelation,
   refuseRelationToOtherContractSpace,
   refuseRelationWithoutJoin,
+  refuseSecondBackRelation,
   refuseToOneRelationWithoutForeignKey,
   refuseUnnamedForeignKeyBacking,
   refuseUnwritableName,
@@ -170,7 +171,7 @@ export function junctionParentRelation(
 }
 
 /**
- * Whether the PSL source, reading a many-to-many list field through the relations of its junction, gives it the join it has: `parent` leads to the field's own model, and another relation of the junction to its target. A table's columns are read in the order of its primary key, which the junction has to reference in full. A view has none, so its columns are read as the junction's relation names them.
+ * Whether the PSL source, reading a many-to-many list field through the relations of its junction, gives it the join it has: `parent` leads to the field's own model, and another relation of the junction to its target. A table's columns are read in the order of its primary key, which the junction has to reference in full. A view has none, so its columns are read as the junction's relation names them. The junction's primary key has exactly the columns of both relations, which they share only when a view is on either side.
  */
 export function junctionReadsBack(
   entry: ModelRelation,
@@ -189,6 +190,9 @@ export function junctionReadsBack(
     return false;
   }
   const junction = modelCoordinate(parent.owner.namespaceId, parent.owner.name);
+  const junctionKey = isStoredInTable(parent.owner)
+    ? (parent.owner.table.primaryKey?.columns ?? [])
+    : [];
   return (relationsByModel.get(junction) ?? []).some((child) => {
     if (
       child === parent ||
@@ -200,7 +204,13 @@ export function junctionReadsBack(
     const local = columnsOf(child, child.relation.on.localFields);
     const referenced = columnsIn(target, child.relation.on.targetFields);
     const read = isStoredInTable(target) ? (target.table.primaryKey?.columns ?? []) : referenced;
+    const joined = [...through.parentColumns, ...local];
+    const columns = new Set(joined);
+    const mayShareColumns = !isStoredInTable(target) || !isStoredInTable(entry.owner);
     return (
+      junctionKey.length === columns.size &&
+      junctionKey.every((column) => columns.has(column)) &&
+      (mayShareColumns || columns.size === joined.length) &&
       read.length === referenced.length &&
       sameColumns(read, through.targetColumns) &&
       sameColumns(
@@ -426,6 +436,7 @@ export function buildRelationFields(input: {
   readonly travelledForeignKeys: Set<ForeignKey>;
 }): readonly PslField[] {
   const fields: PslField[] = [];
+  const pairedWith = new Map<ModelRelation, ModelRelation>();
   for (const modelRelation of orderedByForeignKey(input.entry, input.relations)) {
     refuseUnwritableName('field', modelRelation.fieldName);
     const target = relationTarget(modelRelation, input.modelsByCoordinate);
@@ -458,6 +469,20 @@ export function buildRelationFields(input: {
         fieldName: modelRelation.fieldName,
         targetModel: target.name,
       });
+    }
+    if (!isOwningRelation(modelRelation) && junctionRelation === undefined) {
+      const pairedBefore = pairedWith.get(owning);
+      pairedWith.set(owning, modelRelation);
+      if (
+        pairedBefore !== undefined &&
+        !(isStoredInTable(modelRelation.owner) && isStoredInTable(target))
+      ) {
+        refuseSecondBackRelation({
+          modelName: modelRelation.owner.name,
+          fieldName: modelRelation.fieldName,
+          firstFieldName: pairedBefore.fieldName,
+        });
+      }
     }
     const name = input.pinned.has(relationKey(owning)) ? relationName(owning) : undefined;
     if (isOwningRelation(modelRelation)) {

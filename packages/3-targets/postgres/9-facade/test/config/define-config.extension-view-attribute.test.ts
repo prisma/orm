@@ -79,15 +79,20 @@ async function load(
   );
 }
 
-describe("an extension's own @@view", () => {
+describe.each<
+  [string, (config: PrismaConfig<'sql', 'postgres'>) => PrismaConfig<'sql', 'postgres'>]
+>([
+  ['defineConfig', (config) => config],
+  ['a config composed by hand', (config) => ({ ...config, family: controlComponents.family })],
+])("an extension's own @@view with %s", (_, composed) => {
   it('keeps its meaning', async () => {
-    const result = await load('@@view([title])', (config) => config);
+    const result = await load('@@view([title])', composed);
     expect(result).toMatchObject({ ok: true });
     expect(JSON.stringify(result)).toContain('"name":"acme_view"');
   });
 
   it('is named when a schema tries to declare a database view', async () => {
-    expect(await load('@@view', (config) => config)).toMatchObject({
+    expect(await load('@@view', composed)).toMatchObject({
       ok: false,
       failure: {
         diagnostics: [
@@ -98,17 +103,6 @@ describe("an extension's own @@view", () => {
           },
         ],
       },
-    });
-  });
-
-  it('is refused beside ours in a config composed by hand, with both packages and what to do', async () => {
-    await expect(
-      load('@@view([title])', (config) => ({ ...config, family: controlComponents.family })),
-    ).rejects.toMatchObject({
-      code: 'CONTRACT.PACK_CONTRIBUTION_INVALID',
-      message:
-        'The SQL family "sql" of @prisma/orm-family-sql and the extension "acme" both have a model attribute "@@view".',
-      fix: expect.stringContaining('sqlFamilyFor(sql, extensions)'),
     });
   });
 });

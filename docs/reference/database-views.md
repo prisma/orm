@@ -50,7 +50,7 @@ model CustomerTotals {
 }
 ```
 
-In Prisma 7 you wrote `view CustomerTotals { … }`. Write `model` instead of `view`, and add `@@view`.
+In Prisma 7 you wrote `view CustomerTotals { … }`. Write `model` instead of `view`, and add `@@view`. Change `@id` to `@unique`, and `@@id` to `@@unique`. An `@@index` means that the view is materialized, because PostgreSQL has no index on a plain view. Remove it from the schema, and [write it in the migration](#create-the-view).
 
 ### In TypeScript
 
@@ -203,6 +203,23 @@ model CustomerRegion {
 }
 ```
 
+If `Customer` already has another relation to `RegionTotals`, give the many-to-many relation a name. It goes on the list, and on the junction's relation to the model that has the list:
+
+```prisma
+model Customer {
+  // …
+  ownRegions RegionTotals[]
+  regions    RegionTotals[] @relation("Favourites")
+}
+
+model CustomerRegion {
+  // …
+  customer Customer @relation("Favourites", fields: [customerId], references: [id])
+}
+```
+
+Without the name, both lists would be the other side of the same relation. `contract emit` refuses that when a view is involved.
+
 #### In TypeScript
 
 `rel.hasMany`, `rel.hasOne` and `rel.manyToMany` join on the primary key of the model that has them. Name other fields in `localFields`. You need it in three cases.
@@ -250,7 +267,7 @@ regions: rel.manyToMany(RegionTotals, {
 
 An extension may have had a `@@view` before Prisma added this one. In a project with such an extension, `@@view` keeps the extension's meaning, so a Prisma schema there can't declare a database view. A TypeScript contract can. An error at `@@view` names the extension.
 
-This works in a config made with `defineConfig` from your database package. If you compose the config from the packages behind it, `contract emit` names the two packages that clash. Then set `family: sqlFamilyFor(sql, extensions)`, with `sqlFamilyFor` from `@prisma/orm-family-sql/family/control`.
+If you compose your config from the packages behind your database package, without its `defineConfig`, the editor stops at the two attributes, while the commands work. Then write `family: sqlFamilyFor(sql, extensions)` in the config, with `sqlFamilyFor` from `@prisma/orm-family-sql/family/control`.
 
 ## Create the view
 
@@ -279,7 +296,21 @@ If the database has the view already and you don't use migrations there, run `pr
 
 ## Read the view
 
-A view has every method that reads, in the ORM client and in the SQL query builder. The ORM client uses the names of the fields, and the query builder those of the columns. With a Prisma schema, pass the emitted `contract.json` to the client, as for any model. With `contract.ts` you can pass the contract itself:
+A view has every method that reads, in the ORM client and in the SQL query builder. The ORM client uses the names of the fields, and the query builder those of the columns. With a Prisma schema, pass the emitted contract to the client:
+
+```ts
+import postgres from '@prisma/orm-postgres/runtime';
+import { contractFromJson } from '@prisma/orm-postgres/static';
+import type { Contract } from './contract.d.ts';
+import contractJson from './contract.json' with { type: 'json' };
+
+const db = postgres({
+  contract: contractFromJson<Contract>(contractJson),
+  url: process.env['DATABASE_URL']!,
+});
+```
+
+With `contract.ts` you can pass the contract itself:
 
 ```ts
 import postgres from '@prisma/orm-postgres/runtime';
