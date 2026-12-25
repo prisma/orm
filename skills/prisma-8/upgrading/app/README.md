@@ -13,3 +13,7 @@ The command stopped before it changed the database. Do not rename anything by ha
 | SQLite | the table `prisma_signatures`, `prisma_config` or `prisma_ledger` | "Renaming a project's own table of one of Prisma's names", under `sqlite-prisma-tables-renamed` in [`8.0.0-rc.25-to-8.0.0-rc.26`](upgrades/8.0.0-rc.25-to-8.0.0-rc.26/instructions.md#sqlite-prisma-tables-renamed) |
 | MySQL, MariaDB | the table `prisma_signatures`, `prisma_config` or `prisma_ledger` | `mysql-prisma-tables-renamed` in [`8.0.0-rc.28-to-8.0.0-rc.29`](upgrades/8.0.0-rc.28-to-8.0.0-rc.29/instructions.md#mysql-prisma-tables-renamed) |
 | MongoDB | the collection `prisma_signatures`, `prisma_config` or `prisma_ledger` | `mongo-prisma-collections-renamed` in [`8.0.0-rc.28-to-8.0.0-rc.29`](upgrades/8.0.0-rc.28-to-8.0.0-rc.29/instructions.md#mongo-prisma-collections-renamed) |
+
+## Before `db migrate` runs again on a MongoDB database where `db migrate` of 8.0.1 stopped
+
+Ask the user whether a `db migrate` of `8.0.1` (`8.0.1-ea.0` for the MongoDB packages) or a release candidate stopped on one of the project's MongoDB databases, and none has finished there since. It didn't record the migrations that had finished, so the next `db migrate`, also of a later release, starts at them again. That can delete the documents of a collection, and no message says so, or change data twice. So before you run `db migrate` or `db sign` there, or follow the advice of an error, follow the section `mongo-recorded-migrations` in the instructions of the step from `8.0.1` to the next release.

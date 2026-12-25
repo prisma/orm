@@ -78,8 +78,8 @@ Algorithm applied by the runner per edge:
 
 ### Resume rules
 
-- On restart, the runner reads the ledger and re-evaluates post checks per op
-- If post holds, mark as succeeded and continue
+- On restart, the runner starts at the contract the signature records and re-evaluates post checks per op. It never reads the ledger to decide what to run: users may shorten it, so the signature alone says where the database is ([ADR 190](ADR%20190%20-%20CAS-based%20concurrency%20and%20migration%20state%20storage%20for%20MongoDB.md), [ADR 208](ADR%20208%20-%20Invariant-aware%20migration%20routing.md))
+- If post holds, skip the op and continue
 - If post fails but pre holds, re-run the op
 - If neither holds, stop and require operator intervention or re-plan
 

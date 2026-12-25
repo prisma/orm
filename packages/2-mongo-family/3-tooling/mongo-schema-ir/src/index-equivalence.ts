@@ -1,11 +1,16 @@
+import { bsonScalarKey, documentEntries } from '@internal/mongo-value';
+
 /**
- * Key-order-sensitive structural comparison. For key-order-independent
+ * Key-order-sensitive structural comparison, which compares BSON scalars by value and numbers by their numeric value. For key-order-independent
  * comparison, use `canonicalize` from `@internal/mongo-contract`.
  */
 export function deepEqual(a: unknown, b: unknown): boolean {
   if (a === b) return true;
   if (a === null || b === null) return false;
   if (a === undefined || b === undefined) return false;
+  const aKey = bsonScalarKey(a);
+  const bKey = bsonScalarKey(b);
+  if (aKey !== undefined || bKey !== undefined) return aKey === bKey;
   if (typeof a !== typeof b) return false;
 
   if (Array.isArray(a)) {
@@ -18,17 +23,15 @@ export function deepEqual(a: unknown, b: unknown): boolean {
   }
 
   if (typeof a === 'object' && typeof b === 'object') {
-    const aObj = a as Record<string, unknown>;
-    const bObj = b as Record<string, unknown>;
-    const aKeys = Object.keys(aObj);
-    const bKeys = Object.keys(bObj);
-    if (aKeys.length !== bKeys.length) return false;
-    for (let i = 0; i < aKeys.length; i++) {
-      if (aKeys[i] !== bKeys[i]) return false;
-      const key = aKeys[i] as string;
-      if (!deepEqual(aObj[key], bObj[key])) return false;
-    }
-    return true;
+    const aEntries = documentEntries(a);
+    const bEntries = documentEntries(b);
+    return (
+      aEntries.length === bEntries.length &&
+      aEntries.every(([key, value], index) => {
+        const other = bEntries[index];
+        return other !== undefined && other[0] === key && deepEqual(value, other[1]);
+      })
+    );
   }
 
   return false;

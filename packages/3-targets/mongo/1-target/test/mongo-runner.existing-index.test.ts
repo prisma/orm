@@ -14,6 +14,7 @@ import { MongoServerError } from 'mongodb';
 import { describe, expect, it } from 'vitest';
 import { createIndex, dataTransform, dropIndex } from '../src/core/migrations/migration-factories';
 import {
+  ADOPT_FIRST,
   ALL_POLICY,
   execute,
   executeFromMigrationDirectory,
@@ -66,8 +67,6 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
   });
 
   it('sends no step again when no after-check reads the list of its indexes', async () => {
-    const harness = harnessWithIndex();
-    harness.inspectionExecutor.collections = [{ name: 'users' }];
     const [indexListed] = createEmailIndex.postcheck;
     if (indexListed === undefined) throw new Error('createIndex has no postcheck');
 
@@ -76,10 +75,13 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
       { ...indexListed, source: new ListIndexesCommand('accounts') },
       { ...indexListed, filter: nameIs('old'), expect: 'notExists' as const },
     ]) {
-      (await execute(harness, [{ ...createEmailIndex, postcheck: [postcheck] }])).assertOk();
-    }
+      const harness = harnessWithIndex();
+      harness.inspectionExecutor.collections = [{ name: 'users' }];
 
-    expect(harness.ddlCalls).toEqual([]);
+      (await execute(harness, [{ ...createEmailIndex, postcheck: [postcheck] }])).assertOk();
+
+      expect(harness.ddlCalls).toEqual([]);
+    }
   });
 
   describe('when MongoDB refuses the repeated command', () => {
@@ -236,11 +238,16 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
     });
   });
 
-  it('passes on any other error', async () => {
+  it('reports any other error as an error of the operation', async () => {
     const refused = mongoError(112, 'WriteConflict');
-    const harness = harnessWithIndex({ ddlError: refused });
 
-    await expect(execute(harness, [createEmailIndex])).rejects.toBe(refused);
+    const result = await execute(harnessWithIndex({ ddlError: refused }), [createEmailIndex]);
+
+    const failure = result.assertNotOk();
+    expect({ message: failure.message, cause: failure.cause }).toEqual({
+      message: 'Operation index.users.create(email_1) failed: WriteConflict',
+      cause: refused,
+    });
   });
 });
 
@@ -294,7 +301,7 @@ describe('MongoMigrationRunner, a createIndex on only _id', () => {
     {
       source: 'an application migration',
       directory: { dirName: '20261224T0000_id' },
-      why: `${always} ${remove} delete this migration, plan again and run the command again; operations that already ran are skipped. ${unchanged}`,
+      why: `${ADOPT_FIRST} ${always} ${remove} delete this migration, plan again and run the command again; operations that already ran are skipped. ${unchanged}`,
     },
     {
       source: "an extension's migration",
@@ -392,7 +399,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
       code: 'MIGRATION.PRECHECK_FAILED',
       message:
         'Operation index.users.create(email_1) stopped: collection users already has this index, under the name users_email',
-      why: `${cannotHoldBoth} ${giveItsName} then, if no other database has applied this migration, delete it and plan again. Otherwise ${drop}`,
+      why: `${ADOPT_FIRST} ${cannotHoldBoth} ${giveItsName} then, if no other database has applied this migration, delete it and plan again. Otherwise ${drop}`,
       meta: {
         operationId: 'index.users.create(email_1)',
         collection: 'users',
@@ -438,7 +445,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
     });
 
     expect(result.assertNotOk().why).toBe(
-      `${cannotHoldBoth} The contract already has an index named users_email on this collection, so leave the contract as it is. D${drop.slice(1)}`,
+      `${ADOPT_FIRST} ${cannotHoldBoth} The contract already has an index named users_email on this collection, so leave the contract as it is. D${drop.slice(1)}`,
     );
   });
 

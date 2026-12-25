@@ -83,6 +83,7 @@
     "./runtime": "./dist/runtime.mjs",
     "./schema-ir": "./dist/schema-ir.mjs",
     "./value": "./dist/value.mjs",
+    "./value/extended-json": "./dist/value__extended-json.mjs",
     "./wire": "./dist/wire.mjs",
     "./package.json": "./package.json"
   },

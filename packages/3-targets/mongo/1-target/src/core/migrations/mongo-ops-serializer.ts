@@ -1,4 +1,5 @@
 import type { PlanMeta } from '@internal/contract/types';
+import { decodeBsonValues } from '@internal/family-mongo/migration';
 import type { MigrationRunnerPerSpaceOptions } from '@internal/framework-components/control';
 import {
   type AnyMongoDdlCommand,
@@ -48,10 +49,12 @@ import {
   RawUpdateManyCommand,
   RawUpdateOneCommand,
 } from '@internal/mongo-query-ast/execution';
+import { bsonClassTag } from '@internal/mongo-value';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { isStructuredError, type StructuredError } from '@internal/utils/structured-error';
 import { type } from 'arktype';
+import * as bson from 'bson';
 import { mongoTargetError } from '../mongo-target-errors';
 
 const IndexKeyDirection = type('1 | -1 | "text" | "2dsphere" | "2d" | "hashed"');
@@ -507,6 +510,15 @@ function validate<T>(schema: { assert: (data: unknown) => T }, data: unknown, co
   }
 }
 
+function isBsonInstance(value: object): boolean {
+  return (
+    bsonClassTag(value) !== undefined ||
+    value instanceof Date ||
+    value instanceof RegExp ||
+    value instanceof Uint8Array
+  );
+}
+
 /**
  * Strip `undefined`-valued properties before they reach arktype's optional-key
  * assertions.
@@ -520,10 +532,8 @@ function validate<T>(schema: { assert: (data: unknown) => T }, data: unknown, co
  * recovers the JSON-round-tripped shape (undefined keys absent) without
  * forcing every caller to round-trip.
  *
- * Returns the original value reference whenever no change is needed.
- * That preserves prototype-bound payload values such as BSON wrappers
- * (`ObjectId`, `Decimal128`, `Binary`, …) which embed no `undefined`
- * own-enumerable properties and therefore never trigger a rebuild.
+ * Returns the original value reference whenever no change is needed, and
+ * for a BSON value (`ObjectId`, `Decimal128`, `Binary`, a date, …) always.
  * Top-level op IRs (class instances with `undefined` optional fields)
  * still get flattened to plain records as required by arktype.
  */
@@ -537,25 +547,20 @@ function stripUndefinedDeep(value: unknown): SerializedSlot {
     });
     return changed ? next : value;
   }
-  if (value === null || typeof value !== 'object') {
+  if (value === null || typeof value !== 'object' || isBsonInstance(value)) {
     return blindCast<SerializedSlot, 'primitive serialized values are valid operation JSON slots'>(
       value,
     );
   }
   const entries = Object.entries(value);
-  const out: Record<string, unknown> = {};
-  let changed = false;
-  for (const [key, val] of entries) {
-    if (val === undefined) {
-      changed = true;
-      continue;
-    }
-    const stripped = stripUndefinedDeep(val);
-    if (stripped !== val) changed = true;
-    out[key] = stripped;
-  }
+  const kept = entries.flatMap(([key, entry]) =>
+    entry === undefined ? [] : [[key, stripUndefinedDeep(entry)] as const],
+  );
+  const changed =
+    kept.length !== entries.length ||
+    kept.some(([key, entry]) => entry !== Reflect.get(value, key));
   return changed
-    ? out
+    ? Object.fromEntries(kept)
     : blindCast<SerializedSlot, 'object serialized values are valid operation JSON slots'>(value);
 }
 
@@ -932,10 +937,8 @@ function deserializeDmlOp(json: unknown): MongoDmlOperation {
 }
 
 export function deserializeMongoOp(json: unknown): AnyMongoMigrationOperation {
-  if (isDmlOperationJson(json)) {
-    return deserializeDmlOp(json);
-  }
-  return deserializeDdlOp(json);
+  const operation = decodeBsonValues(json, bson);
+  return isDmlOperationJson(operation) ? deserializeDmlOp(operation) : deserializeDdlOp(operation);
 }
 
 /** Which migrations the operations being read belong to, in order, so a refusal can name one. */

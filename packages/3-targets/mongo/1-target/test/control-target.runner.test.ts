@@ -33,7 +33,9 @@ describe('the Mongo target runner across spaces', () => {
       destinationContract: { storage: { storageHash: 'dest', namespaces: {} } },
       policy: { allowedOperationClasses: ['widening'] },
       frameworkComponents: [],
-      migrationEdges: [],
+      migrationEdges: [
+        { dirName: '', migrationHash: 'dest', from: '', to: 'dest', operationCount: 1 },
+      ],
     } as unknown as MigrationRunnerPerSpaceOptions<'mongo', 'mongo'>;
 
     const result = await runner.execute({
@@ -54,5 +56,36 @@ describe('the Mongo target runner across spaces', () => {
       failingSpace: 'audit',
       databaseUnchanged: true,
     });
+  });
+
+  it('refuses an operation of a later space before the first space runs', async () => {
+    const runner = mongoTargetDescriptor.migrations.createRunner(family);
+    const started: string[] = [];
+    const [operation] = plan.operations;
+    const spaceWith = (space: string, operations: readonly unknown[]) =>
+      ({
+        space,
+        plan: { ...plan, spaceId: space, operations },
+        driver: {},
+        destinationContract: { storage: { storageHash: 'dest', namespaces: {} } },
+        policy: { allowedOperationClasses: ['additive'] },
+        frameworkComponents: [],
+        migrationEdges: [],
+        callbacks: { onOperationStart: () => started.push(space) },
+      }) as unknown as MigrationRunnerPerSpaceOptions<'mongo', 'mongo'>;
+
+    await expect(
+      runner.execute({
+        driver: {} as never,
+        perSpaceOptions: [
+          spaceWith('audit', [operation]),
+          spaceWith('app', [{ ...operation, valueFormat: 'unknown' }]),
+        ],
+      }),
+    ).rejects.toMatchObject({
+      code: 'MIGRATION.INVALID_OPERATION_ENTRY',
+      meta: { operationId: 'collection.orders.create', path: 'valueFormat' },
+    });
+    expect(started).toEqual([]);
   });
 });

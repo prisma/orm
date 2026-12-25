@@ -5,6 +5,9 @@ import type {
 } from '@internal/mongo-query-ast/control';
 import { type Db, type Document, MongoServerError } from 'mongodb';
 
+/** The driver's own regular expressions keep only the options `i`, `m` and `s`, so a check would not find one with `x`. */
+const REPORTED_WHOLE = { bsonRegExp: true } as const;
+
 /**
  * Executes the read-only catalog inspections (`listCollections` / `listIndexes`)
  * that migration prechecks/postchecks and operation preview evaluate, directly
@@ -16,7 +19,7 @@ export class MongoInspectionExecutor implements MongoInspectionCommandVisitor<Pr
 
   async listIndexes(cmd: ListIndexesCommand): Promise<Document[]> {
     try {
-      return await this.db.collection(cmd.collection).listIndexes().toArray();
+      return await this.db.collection(cmd.collection).listIndexes(REPORTED_WHOLE).toArray();
     } catch (error: unknown) {
       if (error instanceof MongoServerError && error.code === 26) {
         return [];
@@ -26,6 +29,6 @@ export class MongoInspectionExecutor implements MongoInspectionCommandVisitor<Pr
   }
 
   async listCollections(_cmd: ListCollectionsCommand): Promise<Document[]> {
-    return this.db.listCollections().toArray();
+    return this.db.listCollections({}, REPORTED_WHOLE).toArray();
   }
 }

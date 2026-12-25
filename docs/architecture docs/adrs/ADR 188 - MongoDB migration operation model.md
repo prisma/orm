@@ -82,6 +82,7 @@ The envelope is a plain interface — no `kind` discriminant, no visitor, no cla
 
 ```ts
 interface MongoMigrationPlanOperation extends MigrationPlanOperation {
+  readonly valueFormat?: 'extendedJson'; // see "BSON values"
   readonly precheck: readonly MongoMigrationCheck[];
   readonly execute: readonly MongoMigrationStep[];
   readonly postcheck: readonly MongoMigrationCheck[];
@@ -138,19 +139,19 @@ Each operation of a migration is self-contained: its precheck, execute and postc
 
 ### An index that is still being built
 
-Say a run of `db migrate` creates a unique index on a large collection and is killed during the build. MongoDB goes on building without it. The build can still fail on repeated values, and MongoDB then removes the index. But `listIndexes` lists an index from the start of its build, so the postcheck of `createIndex` already holds. If the next run skipped the operation, it would sign the database, that is, record that it matches the contract, for an index that may never exist. In a hand-written migration that creates the new index before it drops the one it replaces, the next run would also drop the old index, and the collection could end up with neither. (Planned migrations drop first.)
+Say a run of `db migrate` creates a unique index on a large collection and is killed during the build. MongoDB goes on building without it. The build can still fail on repeated values, and MongoDB then removes the index. But `listIndexes` lists an index from the start of its build, so the postcheck of `createIndex` already holds. If the next run skipped the operation, it would record the migration as finished, with an index that may never exist. In a hand-written migration that creates the new index before it drops the one it replaces, the next run would also drop the old index, and the collection could end up with neither. (Planned migrations drop first.)
 
 So `createIndex` steps are an exception to the runner's generic loop:
 
 1. The runner evaluates an operation's postchecks. When they do not hold, the loop runs as usual.
 2. When they hold and one of them found an index with `listIndexes`, the runner sends the `createIndex` steps on the same collection again, and no other step. In the grounding example, the postcheck finds `email_1`, so its `CreateIndexCommand` is sent again. A step for the index named `_id_` is not sent again: every collection has that index from its creation.
-3. Then it skips the operation, as it skips every operation whose postchecks hold.
+3. Then it skips the operation, as it skips every operation whose postchecks hold. So the migration is recorded ([ADR 190](ADR%20190%20-%20CAS-based%20concurrency%20and%20migration%20state%20storage%20for%20MongoDB.md#one-signature-write-for-each-migration)) only after the wait.
 
 A `createIndex` step is MongoDB's command `createIndexes`, and the server decides what it means:
 
 - **The index is finished.** The command changes nothing.
 - **The index is still being built.** The command waits for that build, on a sharded cluster for the build on every shard, and succeeds with it. If the build fails, the server tries it a second time for the caller that waits. If that fails too, the run stops with the error, as a first run would. The user repairs the data and runs the command again.
-- **The server refuses the command.** The user may lack the `createIndex` right (error 13), or the index has other options than the step gives it (85, `IndexOptionsConflict`, or 86, `IndexKeySpecsConflict`). The postcheck does not compare every option: someone who hid `email_1` with `hideIndex` gets error 85. The runner then reads the state of the index from the schema, as the next section describes. When the index is finished, hidden or not, it skips the operation, and the run signs. Otherwise it stops, before a later operation can drop the old index.
+- **The server refuses the command.** The user may lack the `createIndex` right (error 13), or the index has other options than the step gives it (85, `IndexOptionsConflict`, or 86, `IndexKeySpecsConflict`). The postcheck does not compare every option: someone who hid `email_1` with `hideIndex` gets error 85. The runner then reads the state of the index from the schema, as the next section describes. When the index is finished, hidden or not, it skips the operation, and the run goes on. Otherwise it stops, before a later operation can drop the old index.
 
 The checks in `ops.json` are unchanged, so migrations written earlier are covered too. The runner does not look first whether a build is running: sending the command both asks and waits. It waits and does not stop with a message, because the user could only wait and run the command again. A waiting run can be killed too: the build goes on.
 
@@ -182,6 +183,7 @@ The envelope described above covers DDL operations — creating indexes, modifyi
 ```ts
 interface MongoDmlOperation extends MigrationPlanOperation {
   readonly operationClass: MigrationOperationClass;
+  readonly valueFormat?: 'extendedJson'; // see "BSON values"
   readonly name: string;
   readonly precheck: readonly MongoDmlCheck[];
   readonly run: readonly MongoQueryPlan[];
@@ -294,7 +296,7 @@ Both DDL and DML operations are specializations of the generic three-phase migra
 
 ## Serialization
 
-Because all AST nodes are frozen plain-property objects, `JSON.stringify` produces the persisted format directly. For example, the precheck from the grounding example serializes as:
+All AST nodes are frozen plain-property objects, so `JSON.stringify` writes them as they are. What it cannot write is a BSON value inside a document, such as a date in a filter; [BSON values](#bson-values) below says how those are stored. A precheck that no index on `email` exists serializes as:
 
 ```json
 {
@@ -307,13 +309,104 @@ Because all AST nodes are frozen plain-property objects, `JSON.stringify` produc
 
 The execute and postcheck phases follow the same pattern — each AST node serializes to a `kind`-discriminated JSON object.
 
-On the deserialization side, the runner walks the JSON, matches `kind` discriminants, validates structure with Arktype schemas, and reconstructs live class instances. The rehydrated objects are indistinguishable from the originals — a `CreateIndexCommand` deserialized from JSON has the same `accept(visitor)` method and frozen properties as one constructed in code. This means the command executor, CLI formatter, or any future consumer can work with rehydrated operations identically to planner-produced ones.
+On the deserialization side, the runner walks the JSON, matches `kind` discriminants, validates structure with Arktype schemas, and reconstructs live class instances. A `CreateIndexCommand` deserialized from JSON has the same `accept(visitor)` method and frozen properties as one constructed in code. This means the command executor, CLI formatter, or any future consumer can work with rehydrated operations identically to planner-produced ones.
+
+A query plan is stored without its `resultShape`. That field tells a client how to decode rows ([ADR 209](ADR%20209%20-%20Mongo%20result-shape%20as%20a%20structural%20plan%20field.md)), and no migration reads it. An existing file that holds one is still read, and keeps its hash.
+
+### BSON values
+
+A migration can name any BSON value, and it reaches the database with its type:
+
+```ts
+dataTransform('close-old-orders', {
+  run: () =>
+    rawUpdateMany(
+      'orders',
+      { customer: new ObjectId('64b000000000000000000001'), at: { $lt: new Date('2020-01-01T00:00:00Z') } },
+      { $set: { state: 'closed', tries: 3, total: Long.fromString('5') } },
+    ),
+})
+```
+
+JSON has no date, no ObjectId and no 64-bit integer. `JSON.stringify` alone would turn the date and the ObjectId into strings, which select nothing, and a regular expression into `{}`. So a value JSON holds exactly is stored as JSON, any other BSON value is stored as [MongoDB Extended JSON v2](https://www.mongodb.com/docs/manual/reference/mongodb-extended-json/), and the operation says so in the field `valueFormat`:
+
+```json
+{
+  "id": "data_transform.close-old-orders",
+  "label": "Data transform: close-old-orders",
+  "operationClass": "data",
+  "valueFormat": "extendedJson",
+  "run": [
+    {
+      "command": {
+        "kind": "rawUpdateMany",
+        "filter": { "customer": { "$oid": "64b000000000000000000001" }, "at": { "$lt": { "$date": "2020-01-01T00:00:00Z" } } },
+        "update": { "$set": { "state": "closed", "tries": 3, "total": { "$numberLong": "5" } } }
+      }
+    }
+  ]
+}
+```
+
+(The example leaves out the operation's `name`, `precheck` and `postcheck`, and the query's `collection` and `meta`.)
+
+Why the operation has to say so: MongoDB accepts `{ $set: { at: { $date: '…' } } }` and stores a subdocument with a `$date` key. A release that does not know Extended JSON would do exactly that. It refuses a field it does not know, so `valueFormat` stops it.
+
+**How each value is stored.**
+
+| Value | Stored as |
+| --- | --- |
+| A plain number | A JSON number. The MongoDB driver chooses the same BSON type for it before and after it is stored |
+| An `Int32`, and a `Double` that the driver stores like the plain number, such as `new Double(1.5)` | The same JSON number, `5` or `1.5` |
+| Any other `Double`: a whole number that fits in 32 bits, which the driver would store as an `int` | `{ "$numberDouble": "5.0" }` |
+| `NaN`, the infinities and `-0`, which JSON loses | `{ "$numberDouble": "NaN" }` |
+| A date from 1970 to 9999 | `{ "$date": "2020-01-01T00:00:00Z" }`, which Extended JSON calls the relaxed form. A reviewer has to see in `ops.json` what will happen ([ADR 192](ADR%20192%20-%20ops.json%20is%20the%20migration%20contract.md)) |
+| Any other date | `{ "$date": { "$numberLong": "-14182940000" } }`, the canonical form, in milliseconds since 1970 |
+| A `bigint` that fits in 64 bits | `{ "$numberLong": "5" }` |
+| Any other BSON type | Its canonical form, the one form of Extended JSON that keeps every type, such as `{ "$oid": "64b000000000000000000001" }`. The scope of a `Code` is a document, stored by this table |
+
+**An operation without `valueFormat` goes to MongoDB as it is.** An operation that needs no Extended JSON is stored without the field, and has the hash it would have if this section did not exist. A file written before the field existed can also hold a document with a `$date` key, and it keeps its meaning: that key is stored as it is. The factories now refuse a document with a `$date` key, as "What is refused" says.
+
+**One BSON value has one written form.** Two values have the same text exactly when `bson` serializes them to the same bytes, and each value is read back as the same BSON type. `1` and `new Int32(1)` are one value to MongoDB, so they are stored alike, and `new Double(1)` is another. That makes the text safe to hash and compare. The one exception is a JavaScript regular expression with the flag `s`: the driver would drop the flag, and the stored form keeps it.
+
+**Only reading back needs the `bson` library.** The writer knows a value of `bson` by its type tag and reads its fields, so a value from `bson` 5 or later is written, whichever version made it. (`bson` 4 has other tags for two classes, `ObjectID` and `Symbol`, which are refused.) A check tells whether a stored value has the form the writer writes, and builds nothing. The reader runs that check first, and then builds the values with the `bson` library its caller passes, so that the family package depends on no BSON library. The MongoDB target passes its own version, which the driver accepts. The operation factories, the `Migration` class and the statement previews print a stored value from its stored form, so they load no BSON library either, and none of them needs the driver's classes. A `migration.ts` that names an `ObjectId` imports it, and so loads the driver, from `@prisma/orm-mongo/bson`. The deserializer in the MongoDB target is the only part that reads values back.
+
+**The reader accepts only the form the writer writes.** So `{ "$numberInt": "5" }` is refused. The reader and the writer walk the documents themselves. The `bson` library would read `{ $regex, $options }` as a regular expression, `{ $ref, $id }` as a `DBRef`, and `{ "$numberInt": "abc" }` as 0. Here `$regex`, `$options`, `$ref` and `$id` are ordinary keys. A stored regular expression is read as a `BSONRegExp` and not as a JavaScript `RegExp`: the driver writes a `RegExp` without its `s` flag.
+
+**Where values are converted.** An operation factory puts the documents it is given in stored form, and the operation's id, label and checks come from that form. For example, the id of a `deleteDocuments` contains its filter as JSON, so two that differ only in a regular expression have different ids. The framework then hashes and writes what the factory returned, and the runner records the same in the ledger. The commands inside the operation are still instances of their classes; only their documents are in stored form. The runner reads every operation through one deserializer, whether it comes from a file or straight from the planner, and that turns the values back and drops the field `valueFormat`.
+
+**What is refused.** These are refused when `migration.ts` runs, with `MIGRATION.INVALID_OPERATION_ENTRY`, and no `ops.json` is written. The error names the factory call or the operation, the path of the value, and what to write instead.
+
+| Value | Why |
+| --- | --- |
+| `undefined`, a function, a symbol, a hole in an array | JSON drops them, or writes `null` in an array. A filter `{ _id: undefined }` would become `{}`, which selects every document, so the message says to write the missing value, and not to leave the key out: that would change what a filter, a `$pull` or a validator means. For the same reason a factory refuses a `filter` that is given as `undefined`, or is not a document |
+| An instance of a class that is not a BSON type | MongoDB cannot store it as what it is |
+| An invalid date, a `bigint` outside 64 bits, a circular reference, a key with a NUL character | No BSON value stands for it |
+| Text with half of a surrogate pair, a `Decimal128` in an unusual encoding | It would have the same stored form, or the same bytes, as another value |
+| A JavaScript regular expression with a flag other than `i`, `m` and `s` | Only these mean the same in MongoDB |
+| A document with the key `_bsontype` | The driver takes it for a value of its own library, and refuses to store it |
+| A document or an array with a `toJSON` method | `JSON.stringify` would write what the method returns, and not the members |
+| A `DBRef` | MongoDB stores it as the document `{ $ref, $id }`, so the message says to write that |
+| A plain object with a key of Extended JSON (`$oid`, `$date`, `$numberInt`, `$numberLong`, `$numberDouble`, `$numberDecimal`, `$binary`, `$timestamp`, `$regularExpression`, `$code`, `$symbol`, `$minKey`, `$maxKey`, `$uuid`), such as `{ $oid: '…' }` copied from a MongoDB tool | MongoDB does not read it as an ObjectId: in an update it stores a subdocument, and in a filter it refuses the key. The message says to write `new ObjectId("…")` |
+
+A collection cannot have a field with one of these 14 names, because the field would be such a key in the `properties` of the collection's validator. `migration plan`, `db init` and `db update` build that validator, so they stop on such a field too. The error says to give the field another stored name in the contract. Allowing it would need a way to write such a key literally in the stored form.
+
+A stage of the typed query builder holds BSON values in its literals and field filters. A value elsewhere, such as a date in the boundaries of a `$bucket`, is refused, because the reader does not look for one there. So is a value JSON cannot hold anywhere else in an operation, such as a date in the `meta.annotations` of a query plan, and Extended JSON written by hand there.
+
+**Operations no factory made.** An operation can be assembled by hand, or changed after a factory returned it: `{ ...createIndex(…), postcheck: [mine] }`. `encodeBsonValues(operation)`, exported beside the factories, converts one. In an operation that has the field `valueFormat`, it takes `{ $oid: '…' }` for a value that is stored already and leaves it alone; it cannot tell one written by hand apart there. The MongoDB `Migration` base class checks every operation of a `migration.ts`, and refuses two kinds:
+
+- one that holds a value that was not converted;
+- one that holds stored documents but lacks the field `valueFormat`. That happens when someone copies `run` out of a factory's operation and leaves `valueFormat` behind.
+
+When an extension's own `OpFactoryCall` takes part in a plan, the target converts the operation it returns.
+
+**Comparing.** A check compares BSON values by value, and numbers by their numeric value, because the driver reads a stored `long` as a JavaScript number. As in MongoDB, `$gt`, `$gte`, `$lt` and `$lte` hold only between two values of the same type, so a check for a date before 2020 does not match a document whose date is `null`, and a missing field equals `null`. A comparison the evaluator does not make is refused: `$in` with a regular expression, and ordering against a document, an array, a regular expression, `MinKey`, `MaxKey` or `NaN`. So is ordering a stored date outside the range of a JavaScript `Date`, which the driver reads as an invalid date, comparing `null` with a stored value of the deprecated BSON type Undefined, on which MongoDB's versions differ, and a comparison with the collection or the database of a reference to a collection with one dot in its name: the driver reads `{ $ref: 'fs.files' }` and `{ $ref: 'files', $db: 'fs' }` alike. A check that never holds would skip its operation, and the migration would count as applied. These rules hold for every operation the runner reads, also one that an earlier release wrote. `8.0.1` compared differently, but no check that Prisma writes makes a comparison the rules change.
 
 ## Composability
 
 Because operations are composed from a small set of serializable primitives, anything that can assemble those primitives can produce a valid operation. The planner does this automatically by diffing contracts. But the same primitives are available to other producers:
 
-- **Hand-authored migrations** — a user could assemble an operation from the same building blocks the planner uses. The framework serializes it to `ops.json` and the runner executes it, without any special handling.
+- **Hand-authored migrations** — a user could assemble an operation from the same building blocks the planner uses. The framework serializes it to `ops.json` and the runner executes it. One that holds a BSON value goes through `encodeBsonValues` first (see [BSON values](#bson-values)).
 - **Extension packs** — a target-specific extension could contribute new command kinds (e.g. `CreateSearchIndexCommand`). As long as the command executor and deserializer handle the new `kind`, existing operations continue to work.
 
 ## Alternatives considered
@@ -340,3 +433,11 @@ The trade-off is a client-side filter evaluator, which is straightforward and al
 ### Embedding display strings in the plan
 
 We could add a `displayCommands: string[]` field to each operation, populated by the planner. This would couple plan data to CLI presentation and bloat the persisted format. Instead, the CLI uses a visitor-based formatter that produces display strings from the live DDL command objects after rehydration.
+
+### Another stored form for BSON values
+
+- **Canonical Extended JSON for every value, numbers too.** `contract.json` does this for a `Bson` value. In `ops.json` every number of every migration would become `{ "$numberInt": "1" }`, which is hard to review, and running the `migration.ts` of any existing migration again would write another hash.
+- **Relaxed Extended JSON as MongoDB defines it.** It writes a `Long` as a plain number, so the type is lost.
+- **Our own tags, or a codec id beside each value.** Extended JSON is MongoDB's standard, and its users know it.
+- **No marker, and a guess from the keys.** An operation stored by an earlier release may hold a document with a `$date` key that MongoDB is to store as it is.
+- **Conversion by the framework, before it hashes an operation.** The framework would have to know BSON. It would also come too late for the operation's id, label and checks, which the factory builds.

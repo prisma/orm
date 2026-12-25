@@ -20,6 +20,18 @@ const policy: MigrationOperationPolicy = {
   allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'],
 };
 
+/** What a stopped run says of the next one when it recorded no migration: where it starts and, for the application's own migration, how to repair it. */
+export function nextRunText(
+  dirName: string,
+  options: { readonly extension?: boolean; readonly from?: string } = {},
+) {
+  const from = options.from ?? 'origin';
+  const start = `The database is recorded at contract ${from}, so the next run starts at migration "${dirName}" again.`;
+  return options.extension
+    ? start
+    : `${start} If "${dirName}" itself has to change, edit its migration.ts, run it with node, and keep the contract it ends at. Only if that cannot work, delete its directory and plan another with migration plan --from ${from}. Do not change a recorded migration.`;
+}
+
 /** A closed validator of a `users` collection whose documents require every one of `properties`. */
 export function usersSchema(properties: Record<string, Record<string, unknown>>) {
   return {
@@ -147,6 +159,13 @@ export function useUsersDatabase(dbName: string) {
     contract: MongoContract,
     directory?: { readonly dirName: string; readonly spaceId?: string },
   ) {
+    if (directory?.spaceId !== undefined) {
+      await controlAdapter.initSignature(
+        new MongoControlDriver(live(), connected()),
+        directory.spaceId,
+        { storageHash: 'origin', profileHash: 'p1' },
+      );
+    }
     const plan: MigrationPlan = {
       targetId: 'mongo',
       operations: JSON.parse(serializeMongoOps(operations)),

@@ -128,6 +128,8 @@ A database can be at the ref's structural target hash *and* missing invariants t
 
 `MigrationApplyStep.providedInvariants` carries the manifest's aggregate from the control-api boundary into the runner; runners read `options.plan.providedInvariants ?? []` for contract signature writes and self-edge no-op detection. There is no separate runner option for invariants — the manifest aggregate is the single source of truth, and the load-time integrity check (re-derive from ops + recompute the migration hash, both performed when the migration is read from disk) is what ensures the manifest agrees with the ops it claims to summarise.
 
+MongoDB's runner records each migration of a run when it has finished ([ADR 190](ADR%20190%20-%20CAS-based%20concurrency%20and%20migration%20state%20storage%20for%20MongoDB.md#one-signature-write-for-each-migration)), and the plan carries only the sum over all of them. So for each write it derives the invariants from the operations of the migrations it records, with the function that the integrity check uses, and reads `options.plan.providedInvariants` only for a plan that holds no migration.
+
 Self-edges (data-only migrations against the same contract hash) are covered in [ADR 001 §Self-edges](./ADR%20001%20-%20Migrations%20as%20Edges.md); the routing-side rule is that a self-edge carrying a required invariant is a covering edge.
 
 ## Why the contract signature, not the ledger
