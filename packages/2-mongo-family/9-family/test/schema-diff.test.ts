@@ -223,7 +223,7 @@ describe('diffMongoSchemas', () => {
             actual: withCondition,
             explanation: {
               cause: 'differs',
-              text: expect.stringContaining('the condition $nor to this validator'),
+              text: expect.stringContaining('Somebody added the condition $nor by hand'),
             },
           },
           {
@@ -231,12 +231,32 @@ describe('diffMongoSchemas', () => {
             actual: withCondition,
             explanation: {
               cause: 'differs',
-              text: expect.stringContaining('the condition $expr to this validator'),
+              text: expect.stringContaining('Somebody added the condition $expr by hand'),
             },
           },
         ],
       });
     });
+
+    it.each([
+      ['managed', 'db update removes it'],
+      ['tolerated', "With controlPolicy: 'external', db verify --strict accepts it"],
+      ['observed', 'the control policy of the collection is observed'],
+    ] as const)(
+      'explains a validator the contract does not have on a %s collection',
+      (policy, text) => {
+        const live = ir({ users: coll('users', { validator: validator(schema1) }) });
+        const { failures, warnings } = diffMongoSchemas(
+          live,
+          ir({ users: coll('users') }),
+          true,
+          () => policy,
+        );
+        const [issue] = [...failures, ...warnings];
+        expect(issue?.explanation?.text).toContain(text);
+        expect(issue?.explanation?.text.includes('db update removes')).toBe(policy === 'managed');
+      },
+    );
 
     it('fails on a validator without a $jsonSchema when the contract has one', () => {
       const withoutSchema = new MongoSchemaValidator({

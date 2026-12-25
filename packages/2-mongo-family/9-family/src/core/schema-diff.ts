@@ -125,11 +125,21 @@ export function diffMongoSchemas(
   return { failures, warnings };
 }
 
-/** Says what the ways on are, because the command's own advice is `db update`, which deletes the rule, or a change of the contract, which cannot hold it. */
-function addedByHand(collection: string, what: string): NodeMismatchExplanation {
+/** What `db verify` says of a condition or a validator that only the database has. The command's own advice is `db update`, which deletes it on a managed collection, or a change of the contract, which cannot hold it. */
+function addedByHand(what: string, controlPolicy: ControlPolicy): NodeMismatchExplanation {
+  if (controlPolicy === 'managed') {
+    return {
+      cause: 'differs',
+      text: `Somebody added ${what} by hand, and the database may hold the only copy. A contract cannot hold it, and db update removes it, so ask first what it is for. The error reference says how to keep it, under MIGRATION.PRECHECK_FAILED`,
+    };
+  }
+  const accept =
+    controlPolicy === 'tolerated'
+      ? ". With controlPolicy: 'external', db verify --strict accepts it"
+      : '';
   return {
     cause: 'differs',
-    text: `Somebody added ${what}, and the database may hold the only copy. A contract cannot hold it, and db update removes it. So ask first what it is for, and look at it in mongosh: db.getCollectionInfos({ name: ${JSON.stringify(collection)} })[0].options.validator. To keep it, go on without --strict, or set controlPolicy: 'external' on the model, which only a contract written in TypeScript can do and which leaves the indexes of the collection to you too`,
+    text: `Prisma leaves ${what} alone, because the control policy of the collection is ${controlPolicy}${accept}`,
   };
 }
 
@@ -212,7 +222,7 @@ function diffValidator(
       {
         path: [collName, 'validator'],
         actual: live.validator,
-        explanation: addedByHand(collName, 'this validator, for which the contract has none'),
+        explanation: addedByHand('this validator', collectionControlPolicy),
       },
       strict ? 'fail' : 'warn',
       failures,
@@ -250,7 +260,7 @@ function diffValidator(
       {
         path: [collName, `validator:${condition}`],
         actual: liveVal,
-        explanation: addedByHand(collName, `the condition ${condition} to this validator`),
+        explanation: addedByHand(`the condition ${condition}`, collectionControlPolicy),
       },
       strict ? 'fail' : 'warn',
       failures,

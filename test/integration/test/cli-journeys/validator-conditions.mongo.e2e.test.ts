@@ -327,7 +327,7 @@ describe('Journeys (MongoDB): conditions in a validator that the contract does n
     const { $expr } = CONDITIONS;
     await db.command({ collMod: 'users', validator: { ...(await validator('users')), $expr } });
     const stopped = await runMigrate(ctx);
-    const line = /beside \$jsonSchema: (.*)$/m.exec(outputOf(stopped))?.[1];
+    const line = /beside its own \$jsonSchema: (.*)$/m.exec(outputOf(stopped))?.[1];
     expect(line).toBe('"$expr":{"$ne":["$name","root"]}');
 
     await rewrite(ctx, dir, (source) =>

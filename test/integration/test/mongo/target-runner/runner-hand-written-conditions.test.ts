@@ -201,27 +201,66 @@ describe('a validator change of a migration, over a condition somebody added by 
     expect(await validatorOf()).toEqual(live);
   });
 
-  it.each([
-    ['a new database', { $jsonSchema: usersSchema({}) }],
-    ['a database that already has it', { $jsonSchema: usersSchema(name), ...rule }],
-  ])(
-    'lets a run drop a condition that an earlier operation of it sets, on %s',
-    async (_name, live) => {
-      await createUsers(live);
-      const sets = collMod('users', { validator: { $jsonSchema: usersSchema(name), ...rule } });
+  const setsRule = collMod('users', {
+    validator: { $jsonSchema: usersSchema(name), ...rule },
+    validationLevel: 'strict',
+    validationAction: 'error',
+  });
 
-      const result = await migrate([
-        {
-          ...migration,
-          operations: [sets, usersValidatorChange(both)],
-          contract: usersContract(both),
-        },
-      ]);
+  it('lets a run drop a condition that an earlier operation of it sets, on a new database', async () => {
+    await createUsers({ $jsonSchema: usersSchema({}) });
 
-      expect(result.ok, JSON.stringify(result)).toBe(true);
-      expect(await validatorOf()).toEqual({ $jsonSchema: usersSchema(both) });
-    },
-  );
+    const result = await migrate([
+      {
+        ...migration,
+        operations: [setsRule, usersValidatorChange(both)],
+        contract: usersContract(both),
+      },
+    ]);
+
+    expect(result.ok, JSON.stringify(result)).toBe(true);
+    expect(await validatorOf()).toEqual({ $jsonSchema: usersSchema(both) });
+  });
+
+  it('stops at a later operation when an earlier one, already done, sets the condition the database holds', async () => {
+    const live = { $jsonSchema: usersSchema(name), ...rule };
+    await createUsers(live);
+
+    const result = await migrate([
+      {
+        ...migration,
+        operations: [setsRule, usersValidatorChange(both)],
+        contract: usersContract(both),
+      },
+    ]);
+
+    if (result.ok) throw new Error('Expected the run to stop');
+    expect(result.failure.meta).toMatchObject({
+      databaseUnchanged: true,
+      removedConditions: [{ operationId: 'validator.users.update', conditions: ['$expr'] }],
+    });
+    expect(await validatorOf()).toEqual(live);
+  });
+
+  it('judges a change 8.0.1 wrote that goes back to the present $jsonSchema after another change', async () => {
+    const live = { $jsonSchema: usersSchema(name), ...rule };
+    await createUsers(live);
+    const keeps = collMod(
+      'users',
+      { validator: { $jsonSchema: usersSchema(both), ...rule } },
+      { id: 'keeps' },
+    );
+
+    const result = await migrate([
+      { ...migration, operations: [keeps, writtenBy801(name)], contract: usersContract(name) },
+    ]);
+
+    if (result.ok) throw new Error('Expected the run to stop');
+    expect(result.failure.meta).toMatchObject({
+      removedConditions: [{ operationId: 'validator.users.update', conditions: ['$expr'] }],
+    });
+    expect(await validatorOf()).toEqual(live);
+  });
 
   it('looks at every collection an operation sets a validator of', async () => {
     await createUsers({ $jsonSchema: usersSchema(name), ...rule });

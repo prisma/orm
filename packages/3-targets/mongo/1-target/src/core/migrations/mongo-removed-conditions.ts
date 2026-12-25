@@ -44,6 +44,8 @@ export interface RemovedConditions extends MigrationOperation {
   readonly collection: string;
   readonly live: LiveValidator;
   readonly conditions: readonly string[];
+  /** The conditions among them that the operation sets to another value. */
+  readonly replaced: readonly string[];
 }
 
 function liveValidatorOf(info: CollectionInfo): LiveValidator | undefined {
@@ -63,11 +65,20 @@ function commandsOf(operation: AnyMongoMigrationOperation) {
   return isMongoDmlOperation(operation) ? [] : operation.execute.map(({ command }) => command);
 }
 
-/** Whether an operation sets a whole validator, or removes one. */
+type Validator = Readonly<Record<string, unknown>>;
+type ValidatorChange = CollModCommand & { readonly validator: Validator };
+
+/** Whether a command sets a whole validator, or removes one. */
+function isValidatorChange(command: unknown): command is ValidatorChange {
+  return command instanceof CollModCommand && command.validator !== undefined;
+}
+
 export function setsValidator(operation: AnyMongoMigrationOperation): boolean {
-  return commandsOf(operation).some(
-    (command) => command instanceof CollModCommand && command.validator !== undefined,
-  );
+  return commandsOf(operation).some(isValidatorChange);
+}
+
+function setsSame(validator: Validator, name: string, value: unknown): boolean {
+  return Object.hasOwn(validator, name) && deepEqual(validator[name], value);
 }
 
 function moveKey<T>(map: Map<string, T>, from: string, to: string): void {
@@ -77,93 +88,84 @@ function moveKey<T>(map: Map<string, T>, from: string, to: string): void {
 }
 
 /**
- * The validators of a run's collections, while its operations are gone through in order. It knows each collection by the name it has after the operations so far.
+ * The conditions beside the `$jsonSchema` that the database holds now, followed one by one through operations that are still to run. It knows each collection by the name it has after the operations so far. A `$jsonSchema` somebody changed by hand is not followed, because the runner does not have the contract the migration starts from; `db verify` fails on it.
  */
-export class ValidatorsOfRun {
+class HeldConditions {
   /** What the database reports now. */
   private readonly collections: Map<string, CollectionInfo>;
-  /** The validators in the database that no operation gone through replaces. */
-  private readonly live = new Map<string, LiveValidator>();
-  /** The validators the operations so far set. They are in `ops.json`, so a condition of one is not lost when a later operation drops it. */
-  private readonly setByRun = new Map<string, Readonly<Record<string, unknown>>[]>();
+  private readonly held = new Map<
+    string,
+    { readonly live: LiveValidator; readonly conditions: Map<string, unknown> }
+  >();
+  /** The collections whose validator an operation still to run sets, so that what the database reports now says nothing about a later change of it. */
+  private readonly changed = new Map<string, true>();
 
   constructor(collections: readonly CollectionInfo[]) {
     this.collections = new Map(collections.map((info) => [String(info['name']), info]));
     for (const [name, info] of this.collections) {
-      const validator = liveValidatorOf(info);
-      if (validator !== undefined) this.live.set(name, validator);
+      const live = liveValidatorOf(info);
+      if (live === undefined) continue;
+      const { $jsonSchema: _schema, ...conditions } = live.validator;
+      this.held.set(name, { live, conditions: new Map(Object.entries(conditions)) });
     }
   }
 
-  /** The collections as `listCollections` would report them after the renames and drops so far. */
-  listing(): readonly CollectionInfo[] {
-    return [...this.collections].map(([name, info]) => ({ ...info, name }));
-  }
-
-  /** Goes through an operation whose result the database already holds. */
-  passDone(operation: AnyMongoMigrationOperation): void {
-    for (const command of commandsOf(operation)) this.recordSet(command);
+  /** The collections as `listCollections` would report them after the renames and drops so far, or `undefined` when an earlier operation changes a validator that `operation` sets. */
+  listingFor(operation: AnyMongoMigrationOperation): readonly CollectionInfo[] | undefined {
+    const changedBefore = commandsOf(operation).some(
+      (command) => isValidatorChange(command) && this.changed.has(command.collection),
+    );
+    return changedBefore
+      ? undefined
+      : [...this.collections].map(([name, info]) => ({ ...info, name }));
   }
 
   /**
-   * Goes through an operation that is still to run, and gives what it would remove: each condition beside the `$jsonSchema` that somebody added by hand, that the operation does not set to the same value, and that its author did not name in `removeConditions`. A `$jsonSchema` somebody changed by hand is not found here, because the runner does not have the contract the migration starts from; `db verify` fails on it.
+   * Goes through an operation that is still to run, and gives the conditions it would remove. One that it sets to the same value stays, and one that its author named in `removeConditions` is followed no further. One that is reported is still followed, so that every operation that would remove it is named.
    */
-  passPending(entry: MigrationOperation): readonly RemovedConditions[] {
+  pass(entry: MigrationOperation): readonly RemovedConditions[] {
     const removed: RemovedConditions[] = [];
     for (const command of commandsOf(entry.operation)) {
-      if (command instanceof CollModCommand && command.validator !== undefined) {
-        const { collection, validator } = command;
-        const live = this.live.get(collection);
-        const conditions = this.conditionsLost(entry, collection, validator);
-        if (live !== undefined && conditions.length > 0) {
-          removed.push({ ...entry, collection, live, conditions });
-        }
-        this.live.delete(collection);
+      if (isValidatorChange(command)) {
+        const found = this.removedBy(entry, command);
+        if (found !== undefined) removed.push(found);
+        this.changed.set(command.collection, true);
       }
       if (command instanceof DropCollectionCommand) {
-        this.collections.delete(command.collection);
-        this.live.delete(command.collection);
+        for (const map of [this.collections, this.held, this.changed]) {
+          map.delete(command.collection);
+        }
       }
       if (command instanceof RenameCollectionCommand) {
         moveKey(this.collections, command.collection, command.to);
-        moveKey(this.live, command.collection, command.to);
+        moveKey(this.held, command.collection, command.to);
+        moveKey(this.changed, command.collection, command.to);
       }
-      this.recordSet(command);
     }
     return removed;
   }
 
-  private conditionsLost(
-    { operation }: MigrationOperation,
-    collection: string,
-    next: Readonly<Record<string, unknown>>,
-  ): readonly string[] {
-    const accepted = operation.meta?.removeConditions ?? [];
-    const known = [next, ...(this.setByRun.get(collection) ?? [])];
-    return Object.entries(this.live.get(collection)?.validator ?? {}).flatMap(([name, value]) =>
-      name === '$jsonSchema' ||
-      accepted.includes(name) ||
-      known.some((validator) => Object.hasOwn(validator, name) && deepEqual(validator[name], value))
-        ? []
-        : [name],
-    );
-  }
-
-  private recordSet(command: unknown): void {
-    if (command instanceof CollModCommand || command instanceof CreateCollectionCommand) {
-      const { collection, validator } = command;
-      if (validator === undefined) return;
-      this.setByRun.set(collection, [...(this.setByRun.get(collection) ?? []), validator]);
+  private removedBy(
+    entry: MigrationOperation,
+    { collection, validator }: ValidatorChange,
+  ): RemovedConditions | undefined {
+    const held = this.held.get(collection);
+    if (held === undefined) return undefined;
+    const accepted = entry.operation.meta?.removeConditions ?? [];
+    const conditions: string[] = [];
+    for (const [name, value] of held.conditions) {
+      if (setsSame(validator, name, value)) continue;
+      if (accepted.includes(name)) held.conditions.delete(name);
+      else conditions.push(name);
     }
-    if (command instanceof DropCollectionCommand) this.setByRun.delete(command.collection);
-    if (command instanceof RenameCollectionCommand) {
-      moveKey(this.setByRun, command.collection, command.to);
-    }
+    if (conditions.length === 0) return undefined;
+    const replaced = conditions.filter((name) => Object.hasOwn(validator, name));
+    return { ...entry, collection, live: held.live, conditions, replaced };
   }
 }
 
 /**
- * What a run's operations would remove, found before the first one runs, from the validators the database has now. `isDone` says whether the run will skip an operation, given the collections as they will be at its turn.
+ * What a run's operations would remove, found before the first one runs, from the validators the database has now. `isDone` says whether the run will skip an operation, given the collections as they will be at its turn. An operation that is done excuses no later one: the database does not show whether the operation or somebody by hand added a condition.
  */
 export async function conditionsRemovedByRun(
   entries: readonly MigrationOperation[],
@@ -173,15 +175,54 @@ export async function conditionsRemovedByRun(
     listing: readonly CollectionInfo[],
   ) => Promise<boolean>,
 ): Promise<readonly RemovedConditions[]> {
-  const validators = new ValidatorsOfRun(collections);
+  const held = new HeldConditions(collections);
   const found: RemovedConditions[] = [];
   for (const entry of entries) {
     const { operation } = entry;
     if (isMongoDmlOperation(operation)) continue;
-    if (await isDone(operation, validators.listing())) validators.passDone(operation);
-    else found.push(...validators.passPending(entry));
+    const listing = held.listingFor(operation);
+    if (listing !== undefined && (await isDone(operation, listing))) continue;
+    found.push(...held.pass(entry));
   }
   return found;
+}
+
+/**
+ * What an operation whose turn it is would remove from the validators the database has now. `earlier` are all operations of the plan before it. A condition that one of them sets to the same value was not in the database when the run started, or the look before the run would have named this operation. It is in `ops.json`, so it is not lost.
+ */
+export function conditionsRemovedNow(
+  entry: MigrationOperation,
+  collections: readonly CollectionInfo[],
+  earlier: readonly AnyMongoMigrationOperation[],
+): readonly RemovedConditions[] {
+  const setEarlier = validatorsSetBy(earlier);
+  return new HeldConditions(collections).pass(entry).flatMap((removed) => {
+    const { live } = removed;
+    const lost = (name: string) =>
+      !(setEarlier.get(live.collection) ?? []).some((validator) =>
+        setsSame(validator, name, live.validator[name]),
+      );
+    const conditions = removed.conditions.filter(lost);
+    return conditions.length === 0
+      ? []
+      : [{ ...removed, conditions, replaced: removed.replaced.filter(lost) }];
+  });
+}
+
+/** Every validator the operations set, by the name its collection has after them. */
+function validatorsSetBy(
+  operations: readonly AnyMongoMigrationOperation[],
+): ReadonlyMap<string, readonly Validator[]> {
+  const set = new Map<string, readonly Validator[]>();
+  for (const command of operations.flatMap(commandsOf)) {
+    if (command instanceof CollModCommand || command instanceof CreateCollectionCommand) {
+      const { collection, validator } = command;
+      if (validator !== undefined) set.set(collection, [...(set.get(collection) ?? []), validator]);
+    }
+    if (command instanceof DropCollectionCommand) set.delete(command.collection);
+    if (command instanceof RenameCollectionCommand) moveKey(set, command.collection, command.to);
+  }
+  return set;
 }
 
 const isOfExtension = ({ space }: MigrationOperation) => space !== APP_SPACE_ID;
@@ -192,34 +233,61 @@ function counted(names: readonly string[]) {
     : { conditions: `the conditions ${names.join(', ')}`, them: 'them' };
 }
 
-function removalText(removed: RemovedConditions): string {
-  const { live, collection, conditions, operation, migration } = removed;
-  const added = Object.fromEntries(conditions.map((name) => [name, live.validator[name]]));
+function operationText(removed: RemovedConditions): string {
+  const { operation, migration, space, conditions, replaced } = removed;
+  const owner = isOfExtension(removed) ? ` of extension ${JSON.stringify(space)}` : '';
+  const joined =
+    replaced.length === 0 || isOfExtension(removed)
+      ? ''
+      : ` It sets ${replaced.join(', ')} to another value. To keep both, join them there with $and, and name ${replaced.join(', ')} in removeConditions too.`;
+  return `- Operation ${operation.id} of migration ${migration}${owner} would remove ${counted(conditions).conditions}.${joined}`;
+}
+
+/** What a run would remove from one validator: the lines for `mongosh` once, then every operation concerned. */
+function collectionText(removed: readonly [RemovedConditions, ...RemovedConditions[]]): string {
+  const [first] = removed;
+  const { live } = first;
+  const names = [...new Set(removed.flatMap(({ conditions }) => conditions))];
+  const lost = Object.fromEntries(names.map((name) => [name, live.validator[name]]));
   const kept = Object.fromEntries(
-    Object.entries(live.validator).filter(([name]) => !conditions.includes(name)),
+    Object.entries(live.validator).filter(([name]) => !names.includes(name)),
   );
-  const { conditions: named, them } = counted(conditions);
-  const owner = isOfExtension(removed)
-    ? `migration ${migration} of extension ${JSON.stringify(removed.space)}`
-    : `migration ${migration}`;
+  const { conditions, them } = counted(names);
+  const collection = removed.at(-1)?.collection ?? live.collection;
+  const replaced = [...new Set(removed.flatMap((entry) => entry.replaced))];
+  const replaces =
+    replaced.length === 0 ? '' : `, in place of the ${replaced.join(', ')} an operation below sets`;
   return [
-    `Collection ${live.collection}: operation ${operation.id} of ${owner} would remove ${named} from its validator. The database may hold the only copy, so keep this line. In mongosh it adds ${them} to the validator that collection ${collection} has at that time:`,
-    addConditionsCommand(collection, added),
+    `Collection ${live.collection}: the validator holds ${conditions}. The database may hold the only copy, so keep this line. In mongosh it adds ${them} to the validator that collection ${collection} has at that time${replaces}:`,
+    addConditionsCommand(collection, lost),
     `This line removes ${them} from this database:`,
     setValidatorCommand({ ...live, validator: kept }),
-    ...(isOfExtension(removed)
+    ...removed.map(operationText),
+    ...(isOfExtension(first)
       ? []
       : [
-          `To keep ${them}, write into the validator of the operation, beside $jsonSchema: ${mongoshText(added).slice(1, -1)}`,
-          `To let the migration remove ${them} from every database, add to the last argument of the operation: removeConditions: ${JSON.stringify(conditions)}`,
+          `To keep ${them}, write into the validator of ${removed.length === 1 ? 'that operation' : 'each of these operations'}, beside its own $jsonSchema: ${mongoshText(lost).slice(1, -1)}`,
+          `To let the migration remove ${them} from every database, add to the last argument of ${removed.length === 1 ? 'that operation' : 'the first operation that would remove it'}: removeConditions: ${JSON.stringify(names)}`,
         ]),
   ].join('\n');
 }
 
+function byCollection(
+  removed: readonly RemovedConditions[],
+): readonly (readonly [RemovedConditions, ...RemovedConditions[]])[] {
+  const groups = new Map<string, [RemovedConditions, ...RemovedConditions[]]>();
+  for (const entry of removed) {
+    const group = groups.get(entry.live.collection);
+    if (group === undefined) groups.set(entry.live.collection, [entry]);
+    else group.push(entry);
+  }
+  return [...groups.values()];
+}
+
 const CHANGE_MIGRATION_TEXT = [
-  'If a rule has to stay, change the operation in the migration\'s migration.ts as given above, and leave its own $jsonSchema as it is. In TypeScript, write ObjectId("…") as new ObjectId("…") and ISODate("…") as new Date("…"); @prisma/orm-mongo/bson exports the BSON classes. setValidation takes only a $jsonSchema, so use collMod in its place. db verify goes on warning about the rule, and fails on it with --strict. Each later migration that changes this validator has to set the rule again.',
+  'If a rule has to stay, change every operation listed above, in its migration\'s migration.ts. In TypeScript, write ObjectId("…") as new ObjectId("…") and ISODate("…") as new Date("…"); @prisma/orm-mongo/bson exports the BSON classes. setValidation takes only a $jsonSchema, so use collMod in its place. db verify goes on warning about the rule, and fails on it with --strict. Each later migration that changes this validator has to set the rule again.',
   'If it may go, run the line that removes it from this database, or name it in removeConditions.',
-  'After a change, run that migration.ts with node, and deploy it. This is safe when another database has applied the migration, because the contract it ends at stays the same. That database does not get a rule you wrote into the migration: add it there with the line that adds it.',
+  'After a change, run each changed migration.ts with node, and deploy. This is safe when another database has applied the migration, because the contract it ends at stays the same. That database does not get a rule you wrote into the migration: add it there with the line that adds it.',
 ];
 
 /**
@@ -241,7 +309,7 @@ export function removedConditionsFailure(
       : `The run stopped before its first operation: it would remove ${what}, which its migrations do not set, from ${where}`,
     {
       why: [
-        ...removed.map(removalText),
+        ...byCollection(removed).map(collectionText),
         ...(removed.some((entry) => !isOfExtension(entry)) ? CHANGE_MIGRATION_TEXT : []),
         ...(removed.some(isOfExtension)
           ? [
@@ -249,7 +317,7 @@ export function removedConditionsFailure(
             ]
           : []),
         rerun,
-        KEEP_RULE_TEXT,
+        `${KEEP_RULE_TEXT} That does not help this run: the pending migration still sets the validator, so get it through first.`,
       ].join('\n'),
       meta: {
         ...(started ? { operationId: first.operation.id } : {}),

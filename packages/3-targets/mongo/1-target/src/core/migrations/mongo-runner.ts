@@ -121,9 +121,9 @@ import {
 } from './mongo-out-copy-reruns';
 import { byHandRenamePlacement, thenEmit } from './mongo-plan-text';
 import {
+  conditionsRemovedNow,
   removedConditionsFailure,
   setsValidator,
-  ValidatorsOfRun,
 } from './mongo-removed-conditions';
 import { type RewriteCollection, rewriteRefusals } from './mongo-rewrite-refusals';
 import { storedKeyFieldAt } from './mongo-stored-key-fills';
@@ -2082,12 +2082,12 @@ export class MongoMigrationRunner {
     if (operation === undefined || dirName === undefined || !setsValidator(operation)) {
       return undefined;
     }
-    const validators = new ValidatorsOfRun(
-      await this.deps.inspectionExecutor.listCollections(new ListCollectionsCommand()),
-    );
     const before = operations.slice(0, operationIndex);
-    for (const earlier of before) validators.passDone(earlier);
-    const [first, ...others] = validators.passPending({ operation, migration: dirName, space });
+    const [first, ...others] = conditionsRemovedNow(
+      { operation, migration: dirName, space },
+      await this.deps.inspectionExecutor.listCollections(new ListCollectionsCommand()),
+      before,
+    );
     return first === undefined
       ? undefined
       : notOk(

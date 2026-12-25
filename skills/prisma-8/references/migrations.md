@@ -732,15 +732,15 @@ The concept: Prisma gives a MongoDB collection a validator with one condition, a
 
 You are here when `db migrate` stopped with `MIGRATION.PRECHECK_FAILED` and `meta.removedConditions`, when `db verify` reports `users/validator:$expr` (or `users/validator`, a validator for which the contract has none), or when `db update` printed `MIGRATION.VALIDATOR_CONDITION_REMOVED`.
 
-**First ask the user what the rule is for and whether it may go.** Don't run `db update` because `db verify` advises it: it removes the rule. To find such rules in a database, run `prisma db verify --schema-only --db <url>`. Without `--schema-only`, a database with pending migrations stops at its contract signature, and the schema isn't looked at. That output also lists what the pending migrations will change. To see a rule in full, in `mongosh`:
+**First ask the user what the rule is for and whether it may go.** Don't run `db update` because `db verify` advises it: it removes the rule. To find such rules in a database, run `prisma db verify --schema-only --db <url>`. Without `--schema-only`, a database with pending migrations stops at its contract signature, and the schema isn't looked at. That output also lists what the pending migrations will change. To see a rule in full, and to save it, use this in `mongosh`, which shortens a deep document when it prints one itself:
 
 ```js
-db.getCollectionInfos({ name: 'users' })[0].options.validator;
+EJSON.stringify(db.getCollectionInfos({ name: 'users' })[0].options, { relaxed: false });
 ```
 
-**When `db migrate` stopped,** normally nothing has changed; the message says so. For each collection it prints two lines for `mongosh`: one *adds* the rule to whatever validator the collection has at that time, so keep it, and one *removes* the rule from this database.
+**When `db migrate` stopped,** normally nothing has changed; the message says so. For each collection it prints two lines for `mongosh`: one *adds* the rule to whatever validator the collection has at that time, so keep it, and one *removes* the rule from this database. Below them it names every pending operation that would remove the rule.
 
-- **The rule has to stay.** In the migration's `migration.ts`, write it into the validator of the operation, beside the operation's own `$jsonSchema`. The message prints the rule. Don't copy the `$jsonSchema` from the message: it is the old one.
+- **The rule has to stay.** Write it into the validator of *every* operation the message names, in its `migration.ts`, beside the operation's own `$jsonSchema`. If you leave one out, the next run stops at it. The message prints the rule. Don't copy the `$jsonSchema` from the message: it is the old one.
 
   ```ts
   import { ObjectId } from '@prisma/orm-mongo/bson';
@@ -759,10 +759,10 @@ db.getCollectionInfos({ name: 'users' })[0].options.validator;
   );
   ```
 
-  Keep the operation's other options. `ObjectId("…")` in the message is `new ObjectId('…')` here, and `ISODate("…")` is `new Date('…')`. `setValidation(name, schema, options)` takes only a `$jsonSchema`: replace it with a `collMod` that has the schema as `validator.$jsonSchema`, the level and action beside `validator`, and `checkDocuments` in the last argument. With `checkDocuments: true` the run checks the documents against the rule too, and stops when one doesn't fit.
+  Keep the operation's other options. When the message says that an operation sets `$expr` to another value, join the two in it, `$expr: { $and: [/* its own */, /* the rule */] }`, and name `$expr` in its `removeConditions`, because the value the database holds goes. `ObjectId("…")` in the message is `new ObjectId('…')` here, and `ISODate("…")` is `new Date('…')`. `setValidation(name, schema, options)` takes only a `$jsonSchema`: replace it with a `collMod` that has the schema as `validator.$jsonSchema`, the level and action beside `validator`, and `checkDocuments` in the last argument. With `checkDocuments: true` the run checks the documents against the rule too, and stops when one doesn't fit.
 
   The rule stays without a gap, and a new database gets it from `db migrate`, though not from `db init` or `db update`. Tell the user the cost: `db verify` goes on warning and `--strict` fails, and each later migration that changes this validator, also one already on disk, has to set the rule again. `migration plan` leaves it out. Then a database that has passed the earlier migration stops, but a new one, which runs both, loses the rule without a message.
-- **The rule may go, from every database.** Name it in the last argument of the operation: `removeConditions: ['$expr']`. A rule the list doesn't name still stops the run, so look at each database first. Prisma 8.0.1 refuses a migration with this option.
+- **The rule may go, from every database.** Name it in the last argument of the first operation that would remove it: `removeConditions: ['$expr']`. A rule the list doesn't name still stops the run, so look at each database first. Prisma 8.0.1 refuses a migration with this option.
 - **The rule may go, from this database only.** Run the line that removes it, then run `db migrate` again.
 - **The migration is an extension's.** Nobody in this project can change it. Run the line that removes the rule, then `db migrate`, and when the rule has to stay, the line that adds it. Writes are not checked against the rule in between.
 
@@ -772,7 +772,7 @@ After a change to a `migration.ts`, run it with `node`, commit it, and deploy it
 
 - **The rule has to stay:** drop `--strict` in the pipeline, if the user agrees. `db verify` then still warns about the rule, but it no longer fails on any other extra object either. Or take the collection out of Prisma's hands, as below.
 - **The rule may go,** and the database's change policy permits `db update`: run `prisma db update --dry-run` first, show the user what it removes, then run it without `--dry-run`.
-- **The rule may go,** and the database changes only through migrations: when a migration that sets this validator is pending, name the rule in its `removeConditions`. Otherwise save what `mongosh` showed, and have whoever owns the database remove it there:
+- **The rule may go,** and the database changes only through migrations: when a migration that sets this validator is pending, name the rule in its `removeConditions`. Otherwise save what the `EJSON.stringify` command above prints, and have whoever owns the database remove it there:
 
   ```js
   const { $expr, ...validator } = db.getCollectionInfos({ name: 'users' })[0].options.validator;

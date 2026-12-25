@@ -6,7 +6,10 @@ import {
   dropCollection,
   renameCollection,
 } from '../src/core/migrations/migration-factories';
-import { conditionsRemovedByRun } from '../src/core/migrations/mongo-removed-conditions';
+import {
+  conditionsRemovedByRun,
+  removedConditionsFailure,
+} from '../src/core/migrations/mongo-removed-conditions';
 
 const $jsonSchema = { bsonType: 'object' };
 const rule = { $expr: { $ne: ['$a', 1] } };
@@ -92,23 +95,113 @@ describe('conditionsRemovedByRun', () => {
     ).toEqual([['users', 'a']]);
   });
 
-  it('stops at a condition an earlier operation sets to another value', async () => {
-    const live = collection('users', { $jsonSchema, $expr: { $ne: ['$a', 2] } });
-    expect(await found([setsRule, change], [live], [setsRule])).toEqual([['users', '$expr']]);
+  describe('with two pending changes of one validator', () => {
+    const named = (id: string, validator: Record<string, unknown>, removeConditions?: string[]) =>
+      collMod('users', { validator }, { id, ...(removeConditions ? { removeConditions } : {}) });
+    const both = { $jsonSchema, ...rule, $nor: [{ a: 2 }] };
+    const other = { bsonType: 'object', title: 'next' };
+
+    async function stopsAt(
+      operations: readonly AnyMongoMigrationOperation[],
+      live: Record<string, unknown>,
+      done: readonly AnyMongoMigrationOperation[] = [],
+    ) {
+      const removed = await conditionsRemovedByRun(
+        operations.map((operation) => ({ operation, migration: 'm', space: 'app' })),
+        [collection('users', live)],
+        async (operation) => done.includes(operation),
+      );
+      return removed.map(({ operation, conditions }) => [operation.id, ...conditions]);
+    }
+
+    const m1 = named('m1', { $jsonSchema });
+    const m1Keeps = named('m1', { $jsonSchema, ...rule });
+    const m2 = named('m2', { $jsonSchema: other });
+    const held = { $jsonSchema, ...rule };
+
+    it.each([
+      ['names both when neither sets the rule', [m1, m2], held, ['m1', 'm2']],
+      ['names the second when only the first sets the rule', [m1Keeps, m2], held, ['m2']],
+      [
+        'names none when both set the rule',
+        [m1Keeps, named('m2', { $jsonSchema: other, ...rule })],
+        held,
+        [],
+      ],
+      [
+        'names none when the second accepts the removal',
+        [m1Keeps, named('m2', { $jsonSchema: other }, ['$expr'])],
+        held,
+        [],
+      ],
+      [
+        'names none when the first accepts the removal',
+        [named('m1', { $jsonSchema }, ['$expr']), m2],
+        held,
+        [],
+      ],
+      ['names none when the database does not hold the rule', [m1Keeps, m2], { $jsonSchema }, []],
+    ])('%s', async (_name, operations, live, expected) => {
+      expect(await stopsAt(operations, live)).toEqual(expected.map((id) => [id, '$expr']));
+    });
+
+    it('names the second when the first is done, since somebody may have added the rule by hand', async () => {
+      expect(await stopsAt([m1Keeps, m2], held, [m1Keeps])).toEqual([['m2', '$expr']]);
+    });
+
+    it('does not take a later change for done while an earlier one is pending', async () => {
+      expect(await stopsAt([m1Keeps, m2], held, [m2])).toEqual([['m2', '$expr']]);
+    });
+
+    it('follows each condition by itself', async () => {
+      const keepsNor = named('m1', { $jsonSchema, $nor: both.$nor }, ['$expr']);
+      expect(await stopsAt([keepsNor, m2], both)).toEqual([['m2', '$nor']]);
+    });
+
+    it('follows a condition through a rename', async () => {
+      const removed = await found(
+        [
+          collMod('members', { validator: { $jsonSchema, ...rule } }),
+          renameCollection('members', 'users'),
+          change,
+        ],
+        [collection('members', { $jsonSchema, ...rule })],
+      );
+      expect(removed).toEqual([['members', '$expr']]);
+    });
+  });
+
+  it('prints the lines for mongosh once for each collection, then every operation', async () => {
+    const another = { $expr: { $ne: ['$a', 2] } };
+    const [first, ...others] = await conditionsRemovedByRun(
+      [
+        {
+          operation: collMod('users', { validator: { $jsonSchema } }),
+          migration: 'm1',
+          space: 'app',
+        },
+        { operation: collMod('users', { validator: another }), migration: 'm2', space: 'app' },
+      ],
+      [collection('users', { $jsonSchema, ...rule })],
+      async () => false,
+    );
+    if (first === undefined) throw new Error('Expected conditions');
+    const { why } = removedConditionsFailure([first, ...others], {
+      rerun: 'Again.',
+      started: false,
+    });
+    const lines = why?.split('\n') ?? [];
+    expect(lines.filter((line) => line.startsWith('db.runCommand('))).toHaveLength(2);
+    expect(lines.filter((line) => line.startsWith('- Operation'))).toEqual([
+      '- Operation collection.users.collMod of migration m1 would remove the condition $expr.',
+      '- Operation collection.users.collMod of migration m2 would remove the condition $expr. It sets $expr to another value. To keep both, join them there with $and, and name $expr in removeConditions too.',
+    ]);
+    expect(lines[0]).toContain('in place of the $expr an operation below sets');
+    expect(why).toContain('That does not help this run');
   });
 
   it.each([
     ['an operation the run skips', 1, [change]],
-    ['a condition an earlier operation of the run set, which is done', 1, [setsRule, change]],
-    [
-      'a condition an earlier operation set before a rename that is done too',
-      2,
-      [
-        createCollection('members', { validator: { $jsonSchema, ...rule } }),
-        renameCollection('members', 'users'),
-        change,
-      ],
-    ],
     [
       'a collection the run drops and creates again',
       0,
