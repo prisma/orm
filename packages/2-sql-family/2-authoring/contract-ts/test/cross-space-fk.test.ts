@@ -269,7 +269,7 @@ describe('cross-space FK to a handle with no statically readable table name', ()
       expect.objectContaining({
         code: 'CONTRACT.FOREIGN_KEY_INVALID',
         message:
-          'Foreign key on "LineNote" references model "OrderItem" in contract space "supabase" but the target table name is unknown: the handle\'s .sql() stage is a factory function, so its table cannot be read statically. Declare the target model\'s .sql() stage with a static object carrying `table`.',
+          'Foreign key on "LineNote" references model "OrderItem" in contract space "supabase" but the target table name is unknown: the handle\'s .sql() stage is a factory function, so its table cannot be read statically, or it names a view, which a foreign key cannot reference. Declare the target model\'s .sql() stage with a static object carrying `table`, or remove the foreign key.',
       }),
     );
   });

@@ -388,6 +388,20 @@ const expectedRefusals: ReadonlyMap<string, ExpectedRefusal> = new Map<string, E
     },
   ],
   [
+    'test/integration/test/views/fixtures/declared/generated/contract.json',
+    {
+      reason: 'declares 1 "view" entity (customer_totals)',
+      meta: { namespaceId: 'public', kind: 'view', names: ['customer_totals'] },
+    },
+  ],
+  [
+    'test/integration/test/views/fixtures/declared-relations/generated/contract.json',
+    {
+      reason: 'declares 1 "view" entity (customer_totals)',
+      meta: { namespaceId: 'public', kind: 'view', names: ['customer_totals'] },
+    },
+  ],
+  [
     'test/integration/test/views/fixtures/optional-relation/generated/contract.json',
     { reason: 'has no foreign key in storage', meta: { model: 'Post', field: 'author' } },
   ],
