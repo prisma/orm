@@ -4,7 +4,7 @@ export {
   type ReadDefaultResult,
   readDataTypeDefault,
 } from '../data-type-default';
-export { buildEntityTypesByDiscriminator, duplicateRelationAttributes } from '../interpreter';
+export { buildEntityTypesByDiscriminator, duplicateAttributes } from '../interpreter';
 export {
   type ColumnDescriptor,
   instantiateFieldTypeConstructor,

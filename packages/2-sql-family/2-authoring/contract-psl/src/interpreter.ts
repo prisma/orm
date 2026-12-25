@@ -60,6 +60,7 @@ import {
   interpretExtensionBlocks,
   type ModelAttributeSpecFactory,
   type ModelSymbol,
+  type NamedTypeSymbol,
   type NamespaceSymbol,
   nodePslSpan,
   type PslDiagnostic,
@@ -68,6 +69,7 @@ import {
   type ResolvedAttribute,
   type ResolvedAttributeArg,
   type ResolvedEntityReference,
+  readResolvedAttribute,
   type SymbolTable,
   typeAliasAttributeNames,
   typeReferenceNode,
@@ -2436,21 +2438,54 @@ function stiRefusalDiagnostic(
   };
 }
 
-export function duplicateRelationAttributes(
-  model: ModelSymbol,
+export function duplicateAttributes(
+  owner: ModelSymbol | BlockSymbol | NamedTypeSymbol,
   sources: PslSources,
 ): ContractSourceDiagnostic[] {
   const duplicates: ContractSourceDiagnostic[] = [];
-  for (const field of Object.values(model.fields)) {
-    if (field.attributes.length < 2) continue;
-    const [, duplicate] = field.attributes.filter(({ name }) => name === 'relation');
-    if (duplicate === undefined) continue;
-    duplicates.push({
-      code: 'PSL_DUPLICATE_ATTRIBUTE',
-      message: `\`@relation\` declared more than once on field "${model.name}.${field.name}".`,
-      sourceId: sources.sourceFileFor(duplicate.node.syntax).filename,
-      span: duplicate.span,
-    });
+  function check(
+    attributes: readonly ResolvedAttribute[],
+    names: readonly string[],
+    prefix: '@' | '@@',
+    subject: string,
+  ) {
+    if (attributes.length < 2) return;
+    const counts = new Map<string, number>();
+    for (const attribute of attributes) {
+      const { name } = attribute;
+      if (!names.includes(name)) continue;
+      const count = (counts.get(name) ?? 0) + 1;
+      counts.set(name, count);
+      if (count !== 2) continue;
+      duplicates.push({
+        code: 'PSL_DUPLICATE_ATTRIBUTE',
+        message: `\`${prefix}${name}\` declared more than once on ${subject}.`,
+        sourceId: sources.sourceFileFor(attribute.node.syntax).filename,
+        span: attribute.span,
+      });
+    }
+  }
+
+  if (owner.kind === 'model') {
+    for (const field of Object.values(owner.fields)) {
+      check(
+        field.attributes,
+        ['relation', 'default', 'map', 'unique'],
+        '@',
+        `field "${owner.name}.${field.name}"`,
+      );
+    }
+    check(owner.attributes, ['map'], '@@', `model "${owner.name}"`);
+  } else if (owner.kind === 'namedType') {
+    check(owner.attributes, ['default'], '@', `type alias "${owner.name}"`);
+  } else {
+    for (const entry of owner.entries) {
+      const attributes = Array.from(entry.attributes(), (node) =>
+        readResolvedAttribute(node, sources),
+      );
+      check(attributes, ['map'], '@', `enum member "${owner.name}.${entry.key()?.name()}"`);
+    }
+    check(owner.attributes, ['map'], '@@', `enum "${owner.name}"`);
   }
   return duplicates;
 }
@@ -2544,7 +2579,9 @@ export function interpretPslDocumentToSqlContract(
       compositeTypes.push(compositeType);
     }
   }
-  const duplicates = models.flatMap((model) => duplicateRelationAttributes(model, input.sources));
+  const duplicates = [...models, ...Object.values(input.symbolTable.namedTypes)].flatMap((owner) =>
+    duplicateAttributes(owner, input.sources),
+  );
   if (duplicates.length > 0) {
     return notOk({
       summary: 'PSL to SQL contract interpretation failed',

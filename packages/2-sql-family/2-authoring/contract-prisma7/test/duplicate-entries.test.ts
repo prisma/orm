@@ -51,6 +51,32 @@ ${prefix}${rest}
   ]);
 });
 
+it('reports duplicate attributes on models, fields, enums and members', async () => {
+  const result = await loadSchema(`datasource db {
+  provider = "postgresql"
+}
+model X {
+  id Int @id
+  n Int @default(1) @map("a") @default("oops") @map("b")
+  key String @unique @unique @unique
+  @@map("first")
+  @@map("last")
+}
+enum Role {
+  Admin @map("a") @map("b")
+  @@map("first")
+  @@map("last")
+}`);
+  expect(result.ok ? [] : result.failure.diagnostics).toMatchObject([
+    { code: 'PSL_DUPLICATE_ATTRIBUTE', span: { start: { line: 6, column: 31 } } },
+    { code: 'PSL_DUPLICATE_ATTRIBUTE', span: { start: { line: 6, column: 48 } } },
+    { code: 'PSL_DUPLICATE_ATTRIBUTE', span: { start: { line: 7, column: 22 } } },
+    { code: 'PSL_DUPLICATE_ATTRIBUTE', span: { start: { line: 9, column: 3 } } },
+    { code: 'PSL_DUPLICATE_ATTRIBUTE', span: { start: { line: 12, column: 19 } } },
+    { code: 'PSL_DUPLICATE_ATTRIBUTE', span: { start: { line: 14, column: 3 } } },
+  ]);
+});
+
 describe('prisma7-owned duplicate block entries', () => {
   it('reports a duplicate enum member name once, first occurrence wins', async () => {
     const result = await loadSchema(

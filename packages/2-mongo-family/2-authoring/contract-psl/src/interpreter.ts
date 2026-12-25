@@ -72,6 +72,7 @@ import {
   isContributedTypeChoice,
   nodePslSpan,
   type PslDiagnosticCollector,
+  readResolvedAttribute,
   refuseRepeatedTypeAliasAttributes,
   typeAttributeSpecContextOfField,
   typeReferenceNode,
@@ -1094,21 +1095,48 @@ function relationNodeOf(fieldName: string, relation: ContractReferenceRelation):
   };
 }
 
-export function duplicateRelationAttributes(
-  model: ModelSymbol,
+export function duplicateAttributes(
+  owner: ModelSymbol | BlockSymbol,
   sources: PslSources,
+  fieldAttributes: readonly string[],
 ): ContractSourceDiagnostic[] {
   const duplicates: ContractSourceDiagnostic[] = [];
-  for (const field of Object.values(model.fields)) {
-    if (field.attributes.length < 2) continue;
-    const [, duplicate] = field.attributes.filter(({ name }) => name === 'relation');
-    if (duplicate === undefined) continue;
-    duplicates.push({
-      code: 'PSL_DUPLICATE_ATTRIBUTE',
-      message: `\`@relation\` declared more than once on field "${model.name}.${field.name}".`,
-      sourceId: sources.sourceFileFor(duplicate.node.syntax).filename,
-      span: duplicate.span,
-    });
+  function check(
+    attributes: readonly ResolvedAttribute[],
+    names: readonly string[],
+    prefix: '@' | '@@',
+    subject: string,
+  ) {
+    if (attributes.length < 2) return;
+    const counts = new Map<string, number>();
+    for (const attribute of attributes) {
+      const { name } = attribute;
+      if (!names.includes(name)) continue;
+      const count = (counts.get(name) ?? 0) + 1;
+      counts.set(name, count);
+      if (count !== 2) continue;
+      duplicates.push({
+        code: 'PSL_DUPLICATE_ATTRIBUTE',
+        message: `\`${prefix}${name}\` declared more than once on ${subject}.`,
+        sourceId: sources.sourceFileFor(attribute.node.syntax).filename,
+        span: attribute.span,
+      });
+    }
+  }
+
+  if (owner.kind === 'model') {
+    for (const field of Object.values(owner.fields)) {
+      check(field.attributes, fieldAttributes, '@', `field "${owner.name}.${field.name}"`);
+    }
+    check(owner.attributes, ['map'], '@@', `model "${owner.name}"`);
+  } else {
+    for (const entry of owner.entries) {
+      const attributes = Array.from(entry.attributes(), (node) =>
+        readResolvedAttribute(node, sources),
+      );
+      check(attributes, ['map'], '@', `enum member "${owner.name}.${entry.key()?.name()}"`);
+    }
+    check(owner.attributes, ['map'], '@@', `enum "${owner.name}"`);
   }
   return duplicates;
 }
@@ -1163,7 +1191,7 @@ export function interpretPslDocumentToMongoContract(
     dataTypes: input.dataTypes,
   });
   const duplicates = allModels.flatMap((model) =>
-    duplicateRelationAttributes(model, input.sources),
+    duplicateAttributes(model, sources, ['relation', 'map', 'unique']),
   );
   if (duplicates.length > 0) {
     return notOk({

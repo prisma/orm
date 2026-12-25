@@ -623,6 +623,21 @@ model Item {
     });
   });
 
+  it('reports duplicate mappings and field constraints at their second occurrence', () => {
+    const result = interpret(`model X {
+  id ObjectId @id @map("_id")
+  n String @map("a") @map("b")
+  key String @unique @unique @unique
+  @@map("first")
+  @@map("last")
+}`);
+    expect(result.ok ? [] : result.failure.diagnostics).toMatchObject([
+      { code: 'PSL_DUPLICATE_ATTRIBUTE', span: { start: { line: 3, column: 22 } } },
+      { code: 'PSL_DUPLICATE_ATTRIBUTE', span: { start: { line: 4, column: 22 } } },
+      { code: 'PSL_DUPLICATE_ATTRIBUTE', span: { start: { line: 6, column: 3 } } },
+    ]);
+  });
+
   describe('relations', () => {
     const blogSchema = `
       model User {

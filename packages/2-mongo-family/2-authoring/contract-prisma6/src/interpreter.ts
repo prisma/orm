@@ -25,7 +25,7 @@ import type { CodecLookupWithDescriptors } from '@internal/framework-components/
 import type { GeneratorFunctionRegistry } from '@internal/framework-components/components';
 import type { AssembledAuthoringContributions } from '@internal/framework-components/control';
 import {
-  duplicateRelationAttributes,
+  duplicateAttributes,
   type MongoBackRelationCandidate,
   type MongoForeignKeyRelation,
   pairMongoBackRelations,
@@ -341,8 +341,8 @@ export function interpretPrisma6Documents(
     });
   }
 
-  const duplicates = models.flatMap(({ symbol, sources }) =>
-    duplicateRelationAttributes(symbol, sources),
+  const duplicates = [...models, ...enumBlocks].flatMap(({ symbol, sources }) =>
+    duplicateAttributes(symbol, sources, ['relation', 'default', 'map', 'unique']),
   );
   if (duplicates.length > 0) {
     diagnostics.push(...duplicates);

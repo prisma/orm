@@ -163,6 +163,24 @@ model Event {
     ]);
   });
 
+  it('rejects a second default on a type alias', () => {
+    expect(
+      diagnostics(`types {
+  Count = Int @default(1) @default(2)
+}
+model X {
+  id Int @id
+  n Count
+}`),
+    ).toEqual([
+      {
+        code: 'PSL_DUPLICATE_ATTRIBUTE',
+        message: '`@default` declared more than once on type alias "Count".',
+        line: 2,
+      },
+    ]);
+  });
+
   it('refuse an alias that repeats a generator attribute, naming the alias', () => {
     expect(
       diagnostics(`types {

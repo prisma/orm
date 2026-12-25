@@ -57,6 +57,42 @@ function expectDiagnosticForSchema(
 }
 
 describe('interpretPslDocumentToSqlContract diagnostics', () => {
+  it('reports the second occurrence of each duplicate attribute', () => {
+    const result = interpretSqlContract(
+      `model X {
+  id Int @id
+  n Int @default(1) @map("a") @default("oops") @map("b")
+  key String @unique @unique @unique
+  @@map("first")
+  @@map("last")
+}`,
+      baseInput,
+    );
+    expect(result.ok ? [] : result.failure.diagnostics).toMatchObject([
+      { code: 'PSL_DUPLICATE_ATTRIBUTE', span: { start: { line: 3, column: 31 } } },
+      { code: 'PSL_DUPLICATE_ATTRIBUTE', span: { start: { line: 3, column: 48 } } },
+      { code: 'PSL_DUPLICATE_ATTRIBUTE', span: { start: { line: 4, column: 22 } } },
+      { code: 'PSL_DUPLICATE_ATTRIBUTE', span: { start: { line: 6, column: 3 } } },
+    ]);
+  });
+
+  it('allows separate compound constraints and indexes on one model', () => {
+    const result = interpretSqlContract(
+      `model X {
+  id Int @id
+  a Int @unique
+  b Int
+  c Int
+  @@unique([a, b])
+  @@unique([a, c])
+  @@index([b])
+  @@index([c])
+}`,
+      baseInput,
+    );
+    expect(result.ok).toBe(true);
+  });
+
   it.each(['42', '"ignored", extra: true', 'name: "ignored"', '', '""'])(
     'reports malformed storage names (%s) once despite multiple incoming references',
     (argument) => {

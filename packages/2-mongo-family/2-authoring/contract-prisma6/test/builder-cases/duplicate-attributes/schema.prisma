@@ -1,0 +1,15 @@
+datasource db {
+  provider = "mongodb"
+}
+model X {
+  id String @id @map("_id") @db.ObjectId
+  n Int @default(1) @map("a") @default("oops") @map("b")
+  key String @unique @unique @unique
+  @@map("first")
+  @@map("last")
+}
+enum Role {
+  Admin @map("a") @map("b")
+  @@map("first")
+  @@map("last")
+}
