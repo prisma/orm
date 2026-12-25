@@ -2519,6 +2519,7 @@ A swap of two tables or columns of the same shape, with nothing else changed and
 - renaming or removing a field of one root model in a collection that stores several root models without a discriminator, when another of them stores the same field and does not rename it to the same new name in the same plan. Removal is a `MIGRATION.CHANGE_CANNOT_BE_PLANNED` conflict. The message says to move the models to separate collections, or to carry out the change in a `dataTransform` operation with a filter;
 - a collection the schema being planned from does not have, which includes a view; a collection rename onto a name the schema already has, or onto a name MongoDB rejects (empty, containing `$` or a null character, or starting with `system.`);
 - a field stored in documents on one side of the statement only, an embedded relation, or a field of a model that is embedded on one side of the statement only;
+- a collection rename out of a collection another contract space declares, as in `Cannot rename collection "events" to "app_events": another contract space declares collection "events"`, since the rename would take that contract space's collection away. The ways to make the change are in [Moving a model off a collection an extension declares](#moving-a-model-off-a-collection-an-extension-declares), which the message names by that heading;
 - a collection whose control policy is not `managed`;
 - a field rename whose model's name and collection both change with no statement renaming the model. The message says to add the model rename before the field statement, so the collection is renamed with its documents;
 - `--convert` of a variant of an embedded model, since its documents are inside another model's.
@@ -2559,6 +2560,29 @@ None of these enum messages offers a hand-written migration: on Postgres an enum
 
 - when `db update` allows all of them (`widening` and `destructive`), the next action is `db update`, which applies them, asking what each operation that would lose data means;
 - when one is `data`, which `db update` does not apply, the next action is `migration plan`, to plan a migration that `db migrate` then applies.
+
+#### Moving a model off a collection an extension declares
+
+On MongoDB, one change can add or upgrade an extension that declares a collection, and move your own model off that collection. The plan is refused, because a command applies the migrations of extensions before those of the application: by the time the rename ran, the collection would be the extension's. In these steps, your model `Event` moves from `events` to `app_events`, and the extension declares `events`.
+
+**If `events` holds the documents of `Event`,** move the model before the extension's new collection arrives:
+
+1. Take the extension out of `extensions` in `prisma.config.ts`. If the project already uses it, and only its new version declares `events`, install the version you used before in place of that. Without the extension, no contract declares its other collections, so `db update` would drop them: it asks first under the default data protection policy, and doesn't ask under `data-loss-permitted`.
+2. Run `prisma contract emit`.
+3. Apply the move to every database, with `prisma db update`, or with `prisma migration plan` and `prisma db migrate`.
+4. Put the extension, or its new version, back. Run `prisma contract emit`, and then `prisma db update` or `prisma db migrate` on every database.
+
+After this, the application's migrations still create `events` and rename it, so `db migrate` fails on a database that has not run them, as long as the extension is there:
+
+- When the two collections have different options, it stops with `MIGRATION.PRECHECK_FAILED`: `collection events already exists without the options this migration creates it with`. Don't give `events` the options that message names: the rename would then take the collection.
+- **When they have the same options, it reports success, and the rename takes the extension's collection.** `events` is then missing, and `db update` does not create it again.
+
+So check that no database is left out before step 4. For a database that has not run the move:
+
+- **A new database:** create it with `prisma db init`, which plans from the contracts and not from the migrations. Later migrations then apply with `db migrate`. A job that builds its database with `db migrate` alone has to change to this, or do steps 1 to 4 each time, from an empty database.
+- **A database that was left out:** do steps 1 to 4 for it, with `prisma db migrate`. Nothing has to be planned again.
+
+**If the documents belong to the extension,** leave out the rename statement, or remove the model in one change and add it back in a second, as the message says. `events` stays as it is, and `app_events` starts without documents. If the extension has not been applied to the database yet, `db update` or `db migrate` can stop with the same `MIGRATION.PRECHECK_FAILED`, because `events` still has your model's options. Here, do give it the options of the extension's `createCollection`, with `collMod`, and run the command again: it continues, and the documents stay. Dropping `events`, the other way that message offers, deletes them. Indexes of your model stay on `events`; drop those the extension doesn't declare, or `db verify --strict` fails. Create a new database with `db init` here, too.
 
 ### MIGRATION.PLAN_ANSWER_INVALID
 

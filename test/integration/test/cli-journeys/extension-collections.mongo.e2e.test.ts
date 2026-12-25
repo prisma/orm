@@ -269,6 +269,7 @@ describe('Journey: MongoDB collections an extension declares', {
     expectSuccess(await runDbUpdate(ctx, ['--no-interactive']), 'db update with the extension');
 
     expect(await documentsOf('app_events')).toEqual([{ tenant: 'acme' }]);
+    expect(await db.listCollections({ name: 'audit_events' }).toArray()).toHaveLength(1);
     expect(await documentsOf('audit_events')).toEqual([]);
   });
 

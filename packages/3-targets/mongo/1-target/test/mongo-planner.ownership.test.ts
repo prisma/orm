@@ -146,7 +146,7 @@ describe('MongoMigrationPlanner, collections of other contract spaces', () => {
         kind: 'MIGRATION.STATEMENT_REFUSED',
         summary:
           'Cannot rename model "Event" to "AppEvent": another contract space declares collection "events"',
-        why: 'The statement renames collection "events" to "app_events", which would take that contract space\'s collection away. If collection "events" holds the documents of model "Event", make this change first, without the extension that declares the collection, and apply it to every database. Add the extension only after that, because a command applies an extension\'s migrations before the application\'s. If the documents belong to the extension, leave out this statement: collection "events" then stays as it is, and collection "app_events" starts without documents.',
+        why: 'The statement renames collection "events" to "app_events", which would take that contract space\'s collection away. If collection "events" holds the documents of model "Event", make this change first, without the extension that declares the collection, or with the version you used before if the project already has it. Run `prisma contract emit` after each change of the extension, and apply this change to every database before you add or upgrade it, because a command applies an extension\'s migrations before the application\'s. If the documents belong to the extension, leave out this statement: collection "events" then stays as it is, and collection "app_events" starts without documents. Before you do either, read "Moving a model off a collection an extension declares" in the error reference for MIGRATION.PLANNING_FAILED, which has the steps and says how to build a new database afterwards.',
       },
     ]);
   });
@@ -178,7 +178,7 @@ describe('MongoMigrationPlanner, collections of other contract spaces', () => {
 
     it('says to leave out both statements when both are renamed', () => {
       const advice =
-        'If the documents belong to the extension, leave out each statement that renames models "Login" and "Logout": collection "events" then stays as it is, and collection "app_events" starts without documents.';
+        'If the documents belong to the extension, leave out each statement that renames models "Login" and "Logout": collection "events" then stays as it is, and collection "app_events" starts without documents. Before you do either, read "Moving a model off a collection an extension declares" in the error reference for MIGRATION.PLANNING_FAILED, which has the steps and says how to build a new database afterwards.';
       expect(
         startEmptyAdvice(twoModels('to', 'SignIn', 'SignOut', 'app_events'), [
           renameModel('Login', 'SignIn'),
@@ -193,7 +193,7 @@ describe('MongoMigrationPlanner, collections of other contract spaces', () => {
           renameModel('Login', 'SignIn'),
         ]),
       ).toEqual([
-        'If the documents belong to the extension, remove models "SignIn" and "Logout" from the contract source in one change and add them back in a second, which starts collection "app_events" without documents.',
+        'If the documents belong to the extension, remove models "SignIn" and "Logout" from the contract source in one change and add them back in a second, which starts collection "app_events" without documents. Before you do either, read "Moving a model off a collection an extension declares" in the error reference for MIGRATION.PLANNING_FAILED, which has the steps and says how to build a new database afterwards.',
       ]);
     });
   });
@@ -229,7 +229,7 @@ describe('MongoMigrationPlanner, collections of other contract spaces', () => {
         kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary:
           'Cannot rename collection "events" to "app_events": another contract space declares collection "events"',
-        why: 'The collection of model "Event" changes from "events" to "app_events", and another contract space declares collection "events", so a rename would take that contract space\'s collection away. If collection "events" holds the documents of model "Event", make this change first, without the extension that declares the collection, and apply it to every database. Add the extension only after that, because a command applies an extension\'s migrations before the application\'s. If the documents belong to the extension, remove model "Event" from the contract source in one change and add it back in a second, which starts collection "app_events" without documents.',
+        why: 'The collection of model "Event" changes from "events" to "app_events", and another contract space declares collection "events", so a rename would take that contract space\'s collection away. If collection "events" holds the documents of model "Event", make this change first, without the extension that declares the collection, or with the version you used before if the project already has it. Run `prisma contract emit` after each change of the extension, and apply this change to every database before you add or upgrade it, because a command applies an extension\'s migrations before the application\'s. If the documents belong to the extension, remove model "Event" from the contract source in one change and add it back in a second, which starts collection "app_events" without documents. Before you do either, read "Moving a model off a collection an extension declares" in the error reference for MIGRATION.PLANNING_FAILED, which has the steps and says how to build a new database afterwards.',
       },
     ]);
   });
