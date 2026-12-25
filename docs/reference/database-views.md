@@ -347,7 +347,7 @@ mismatch: database/customer_totals. SQLite reports no type for "orders", so Pris
 
 Despite its first word this is no mismatch: the check passed, and the line says what it couldn't compare. `prisma db sign` doesn't print it, so it signs such a database without saying so.
 
-With a cast SQLite reports a type, and both commands compare it. A cast also converts every value that isn't of that type, so use it where the expression already gives such values:
+With a cast SQLite reports a type, and both commands compare it, except for `BLOB`, as said below. A cast also converts every value that isn't of that type, so use it where the expression already gives such values:
 
 | The field | In the view's SQL |
 | --- | --- |
@@ -355,8 +355,8 @@ With a cast SQLite reports a type, and both commands compare it. A cast also con
 | `Float`, also for a total of a `Decimal` | `cast(sum(price) AS real)` |
 | `String` | `cast(max(name) AS text)` |
 | `Bytes` | `cast(<expression> AS blob)` |
-| `Decimal` | `cast(<expression> AS text)`, only for a stored `Decimal` that the view passes on unchanged, as in `coalesce(price, '0')`. A cast of a calculation to text would give a rounded number that looks exact |
-| `DateTime`, `Json` and the other date and time types | No cast. Prisma can read values, such as the milliseconds Prisma 7 stored, that a cast to text would make unreadable. So it doesn't check the type of a computed column, and doesn't warn. When the view passes on a table's column of another type, such as `DATETIME`, `db verify` fails. Write `+paid_at` in the view: that is an expression, so SQLite reports no type, and the values stay the same |
+| `Decimal` | `cast(<expression> AS text)`, only for a `Decimal` that is stored as text, as Prisma 8 stores it, and that the view passes on unchanged, as in `coalesce(price, '0')`. A cast of a calculation, or of a number in a `DECIMAL` column such as Prisma 7 creates, would give digits that look exact and aren't. Declare those as `Float` |
+| `DateTime`, `Json` and the other date and time types | No cast. Prisma can read values, such as the milliseconds Prisma 7 stored, that a cast to text would make unreadable. So it doesn't check the type of a computed column, and doesn't warn. When the view passes on a table's column of another type, such as `DATETIME`, `db verify` fails. Write `+paid_at` in the view: that is an expression, so SQLite reports no type, and the values stay the same. SQLite then uses no index of the table for a filter on that column |
 
 There is also no warning for a view marked `'observed'`, because somebody else writes its SQL, and none for a list or a `type.Raw` field.
 
@@ -378,7 +378,7 @@ execute: [
 ```
 
 - **The view changes in the same migration.** The plan's own step for the view comes after the change to the table, which is too late for its `DROP VIEW`. Move that entry into your step before the change, and leave `CREATE VIEW` where it is.
-- **A change that SQLite doesn't refuse.** SQLite drops a table under a view without an error, and the view then fails when somebody reads it. A new column can break a view too, when the view uses its name without saying which table it means: write `"order".note` and not `note` in a view with a join. Prisma checks for that at the end of the run, and rolls back when a view that the contract declares can no longer be read. Drop the view before the change, and create it after with SQL that fits.
+- **A change that SQLite doesn't refuse.** SQLite drops a table under a view without an error, and the view then fails when somebody reads it. A new column can break a view too, when the view uses its name without saying which table it means: write `"order".note` and not `note` in a view with a join or a subquery. In a subquery the name can also begin to mean the new column, which gives other values and no error. Prisma checks for that at the end of the run, and rolls back when a view that the contract declares can no longer be read. Drop the view before the change, and create it after with SQL that fits.
 - **A dropped table.** For a view that leaves the contract with the table, the migration ends with a step that reads the view and fails if it can't, because the contract no longer tells Prisma about the view. Add a step with `DROP VIEW` before the table is dropped, and keep the step that reads: it passes when the view is gone. A view that you never declared isn't checked.
 - **A renamed column.** The view follows, but a column that the view selects without an `AS` gets the new name too, so the view no longer has the column you declared and `db migrate` rolls back. Drop the view before the rename and create it after, with the declared name: `SELECT client_id AS customer_id`. A column that already has an `AS` keeps its name.
 

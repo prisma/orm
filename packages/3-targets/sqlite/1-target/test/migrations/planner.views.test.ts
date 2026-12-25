@@ -78,6 +78,14 @@ describe('migration plan', () => {
     expect(migrationTs(planFromContract({ from, to }))).toMatchSnapshot();
   });
 
+  it('writes a step where a column changes from a blob to another type', async () => {
+    const blob = { dataType: 'sqlite/blob', codecId: 'sqlite/blob@1', nullable: false };
+    const from = contractOf({ view: { totals: viewOf({ data: blob }) } });
+    const to = contractOf({ view: { totals: viewOf({ data: integer }) } });
+
+    expect(await operationIds(planFromContract({ from, to }))).toEqual(['unfilled view."totals"']);
+  });
+
   it.each([
     ['nullability', viewOf({ customer_id: integer, orders: { ...integer, nullable: true } })],
     ['nothing', totals],
