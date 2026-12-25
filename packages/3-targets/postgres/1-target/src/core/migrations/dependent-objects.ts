@@ -13,13 +13,15 @@ export const DEPENDENT_OBJECTS_STILL_EXIST = '2BP01';
 /** Postgres's error code for changing the type of a column that a view, a rule or a policy reads. */
 export const FEATURE_NOT_SUPPORTED = '0A000';
 
-const DEPENDENCY_LINE =
-  /^(?:rule .+ on (?=(?:materialized )?view ))?(.+?) ((?:"(?:[^"]|"")*"|[^\s".]+)(?:\.(?:"(?:[^"]|"")*"|[^\s".]+))*) depends on /;
+const DEPENDENT_VIEW_LINE =
+  /^(?:rule .+ on )?((?:materialized )?view) ((?:"(?:[^"]|"")*"|[^\s".]+)(?:\.(?:"(?:[^"]|"")*"|[^\s".]+))?) depends on /;
+
+const DEPENDENCY_LINE = /^(.+) (\S+) depends on /;
 
 /** The objects Postgres's error detail says depend on what the statement removes. */
 export function dependentsOf(detail: string | undefined): readonly BlockingObject[] {
   return (detail ?? '').split('\n').flatMap((line) => {
-    const match = DEPENDENCY_LINE.exec(line.trim());
+    const match = DEPENDENT_VIEW_LINE.exec(line.trim()) ?? DEPENDENCY_LINE.exec(line.trim());
     const [, kind, name] = match ?? [];
     return kind === undefined || name === undefined ? [] : [{ kind, name }];
   });

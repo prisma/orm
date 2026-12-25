@@ -48,12 +48,14 @@ describe('a declared view that depends on what an operation changes', () => {
           'view "My ""view""" depends on column price of table "order"',
           'rule _RETURN on materialized view billing.totals depends on column "price"',
           'policy p on table audit depends on column "price"',
+          'function f("Mood") depends on type "Mood"',
         ].join('\n'),
       ),
     ).toEqual([
       { kind: 'view', name: '"My ""view"""' },
       { kind: 'materialized view', name: 'billing.totals' },
       { kind: 'policy p on table', name: 'audit' },
+      { kind: 'function', name: 'f("Mood")' },
     ]);
   });
 
