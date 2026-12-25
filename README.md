@@ -1,6 +1,6 @@
 # MongoDB GA: what needs you
 
-**14 pull requests to approve, and 2 other things.** Updated 2026-12-25 07:33 UTC.
+**15 pull requests to approve, and 2 other things.** Updated 2026-12-25 07:50 UTC.
 
 ## Pull requests to approve
 
@@ -14,14 +14,15 @@ Best from the top: those hold up the most other work. You can approve one before
 | 4 | [#31628](https://github.com/prisma/orm/pull/31628) | Each model is stored in exactly one place | Some TypeScript contracts that worked are refused until they are changed | ✅ Ready |  |
 | 5 | [#31633](https://github.com/prisma/orm/pull/31633) | The agreed client names: `db.orm.User`, `db.mql`, `db.query(plan)` | Everyone on MongoDB changes code. A few calls still compile but mean something else | ✅ Ready | Merges after [#31621](https://github.com/prisma/orm/pull/31621) |
 | 6 | [#31626](https://github.com/prisma/orm/pull/31626) | Works out which fields each collection's documents hold. Preparation for the contract format | One new public function | ✅ Ready | Merges after [#31628](https://github.com/prisma/orm/pull/31628) |
-| 7 | [#31622](https://github.com/prisma/orm/pull/31622) | `db update` works on collections with a collation, and CI tests MongoDB 9.0 | One more required CI job, about four minutes | ✅ Ready |  |
-| 8 | [#31655](https://github.com/prisma/orm/pull/31655) | MongoDB 7.0 is the oldest server we support | Older servers are refused. A team that skips the upgrade notes may find out in a deploy | ✅ Ready | Merges after [#31622](https://github.com/prisma/orm/pull/31622) |
-| 9 | [#31641](https://github.com/prisma/orm/pull/31641) | Safer advice when a migration's copy loses its connection | Prisma prints instructions and doesn't find or end the copy itself. On Atlas Free and Flex only the instructions protect the data | ✅ Ready | Merges after [#31622](https://github.com/prisma/orm/pull/31622) |
-| 10 | [#31632](https://github.com/prisma/orm/pull/31632) | A UUID type for MongoDB | `Bytes` fields now refuse UUIDs. Some teams have to rewrite data with their programs stopped | ✅ Ready | Merges after [#31619](https://github.com/prisma/orm/pull/31619) |
-| 11 | [#31627](https://github.com/prisma/orm/pull/31627) | Transactions in the MongoDB runtime | Final at GA: no nesting, no automatic retry, a failed statement ends the transaction, a standalone server is refused | ✅ Ready |  |
-| 12 | [#31637](https://github.com/prisma/orm/pull/31637) | Indexes work on collections with a default collation | In a rare case `db update` can cost somebody a unique index | ✅ Ready |  |
-| 13 | [#31652](https://github.com/prisma/orm/pull/31652) | `db update` accepts a renamed model in a shared collection | It offers less help when a model there loses a field | ✅ Ready | Merges after [#31626](https://github.com/prisma/orm/pull/31626) |
-| 14 | [#31657](https://github.com/prisma/orm/pull/31657) | Data changes in migrations can use the typed query builder | `dataTransform` returns a promise from now on, final at GA. One aggregation workaround in ordinary queries gives another result, without an error | ✅ Ready | Merges after [#31624](https://github.com/prisma/orm/pull/31624) |
+| 7 | [#31647](https://github.com/prisma/orm/pull/31647) | The new contract format: Prisma notices when a stored field changes | The format is final at GA. Every MongoDB contract gets a new hash, and a team upgrades together | 🔄 Checks running. You can approve | Merges after [#31626](https://github.com/prisma/orm/pull/31626) |
+| 8 | [#31622](https://github.com/prisma/orm/pull/31622) | `db update` works on collections with a collation, and CI tests MongoDB 9.0 | One more required CI job, about four minutes | ✅ Ready |  |
+| 9 | [#31655](https://github.com/prisma/orm/pull/31655) | MongoDB 7.0 is the oldest server we support | Older servers are refused. A team that skips the upgrade notes may find out in a deploy | ✅ Ready | Merges after [#31622](https://github.com/prisma/orm/pull/31622) |
+| 10 | [#31641](https://github.com/prisma/orm/pull/31641) | Safer advice when a migration's copy loses its connection | Prisma prints instructions and doesn't find or end the copy itself. On Atlas Free and Flex only the instructions protect the data | ✅ Ready | Merges after [#31622](https://github.com/prisma/orm/pull/31622) |
+| 11 | [#31632](https://github.com/prisma/orm/pull/31632) | A UUID type for MongoDB | `Bytes` fields now refuse UUIDs. Some teams have to rewrite data with their programs stopped | ✅ Ready | Merges after [#31619](https://github.com/prisma/orm/pull/31619) |
+| 12 | [#31627](https://github.com/prisma/orm/pull/31627) | Transactions in the MongoDB runtime | Final at GA: no nesting, no automatic retry, a failed statement ends the transaction, a standalone server is refused | ✅ Ready |  |
+| 13 | [#31637](https://github.com/prisma/orm/pull/31637) | Indexes work on collections with a default collation | In a rare case `db update` can cost somebody a unique index | ✅ Ready |  |
+| 14 | [#31652](https://github.com/prisma/orm/pull/31652) | `db update` accepts a renamed model in a shared collection | It offers less help when a model there loses a field | ✅ Ready | Merges after [#31626](https://github.com/prisma/orm/pull/31626) |
+| 15 | [#31657](https://github.com/prisma/orm/pull/31657) | Data changes in migrations can use the typed query builder | `dataTransform` returns a promise from now on, final at GA. One aggregation workaround in ordinary queries gives another result, without an error | ✅ Ready | Merges after [#31624](https://github.com/prisma/orm/pull/31624) |
 
 ## Other things that need you
 
@@ -34,7 +35,6 @@ Best from the top: those hold up the most other work. You can approve one before
 
 | Pull request | What changes | State |
 | --- | --- | --- |
-| [#31647](https://github.com/prisma/orm/pull/31647) | The new contract format: Prisma notices when a stored field changes | Back in work. Please skip it for now |
 | [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Passed my check. Waits for [#31624](https://github.com/prisma/orm/pull/31624) to merge |
 | [#31660](https://github.com/prisma/orm/pull/31660) | Rules added by hand to a validator are reported, and `db migrate` stops before it removes one | Back in work: one option could still lose a rule |
 | [#31650](https://github.com/prisma/orm/pull/31650) | An index filter can hold dates and ids | Passed my check. Waits for [#31647](https://github.com/prisma/orm/pull/31647) to be ready again |
