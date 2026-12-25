@@ -128,7 +128,7 @@ If a type is wrong, `prisma db verify` names the type the view returns, and says
 `external` and `observed` are the two control policies a view can have. A control policy says how far Prisma manages something in the database, and it creates or changes a view under neither. A default policy that you set for the whole contract doesn't apply to views.
 
 - `external`, the default: `db verify` fails when the view is missing or different, and a migration has a step where you write its SQL.
-- `observed`, for a view that someone else owns and may change: a difference is only a warning, and migrations leave its SQL to its owner.
+- `observed`, for a view that someone else owns and may change: a difference is only a warning, and migrations leave its SQL to its owner. `prisma db verify` lists such a view, and `prisma db verify --schema-only` says what differs.
 
 Say another team owns a view of the totals for each year and region. Two fields identify its rows together:
 
@@ -492,13 +492,20 @@ The rest of this section is what else differs.
 
 ### Types that SQLite doesn't report
 
-SQLite knows the type of a view's column only when the view passes on a column of a table. For anything computed, such as `count(*)`, `sum(price)` or `max(paid_at)`, it reports none. **Prisma then checks only that the column exists.** `prisma db verify` still passes, and warns:
+SQLite knows the type of a view's column only when the view passes on a column of a table. For anything computed, such as `count(*)`, `sum(price)` or `max(paid_at)`, it reports none. **Prisma then checks only that the column exists.** `prisma db verify` still passes, and lists the view as a warning, without saying why:
+
+```text
+⚠ Schema warnings
+└─ ⚠ database/customer_totals
+```
+
+`prisma db verify --schema-only` gives the explanation:
 
 ```text
 mismatch: database/customer_totals. SQLite reports no type for "orders", so Prisma checked only that it exists. To have its type checked, cast in the view's SQL what already gives such values, because a cast converts others: cast(<expression> as integer) for "orders".
 ```
 
-Despite its first word this is no mismatch: the check passed, and the line says what it couldn't compare. `prisma db sign` doesn't print it, so it signs such a database without saying so.
+Despite its first word this is no mismatch: the check passed, and the line says what it couldn't compare. `prisma db sign` prints neither, so it signs such a database without saying so.
 
 With a cast SQLite reports a type, and both commands compare it, except for `BLOB`, as said below. A cast also converts every value that isn't of that type, so use it where the expression already gives such values:
 
