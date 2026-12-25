@@ -145,18 +145,6 @@ function migrationsBeyondAdditions(migrations: readonly MigrationPackage[]) {
     .filter(({ problems }) => problems.length > 0);
 }
 
-/** Migrations after the first that change `prisma_config` or `prisma_ledger`, found by either name anywhere in their operations. */
-function migrationsThatChangeConfigOrLedger(
-  migrations: readonly MigrationPackage[],
-): readonly string[] {
-  return migrations
-    .filter((pkg) => pkg.metadata.from !== null)
-    .filter((pkg) =>
-      pkg.ops.some((op) => /(?<!\w)prisma_(config|ledger)(?!\w)/.test(JSON.stringify(op))),
-    )
-    .map((pkg) => pkg.dirName);
-}
-
 const contractCollections: Record<
   string,
   { readonly validator: { readonly jsonSchema: Record<string, unknown> } }
@@ -342,26 +330,6 @@ describe("the MongoDB target's contract space for Prisma's own collections", () 
         'op.data is a data operation',
       ]);
     });
-  });
-
-  it('changes neither prisma_config nor prisma_ledger in any migration after the first, which the runner cannot yet resume', () => {
-    expect(
-      migrationsThatChangeConfigOrLedger(prismaCollectionsSpace().migrations),
-      "A migration after the first changes prisma_config or prisma_ledger. A run that stops after it, before the runner writes the _prisma document, makes the next command run the first migration again, which refuses the changed collection. Make the MongoDB runner write the _prisma space's document after each migration of that space first: see ADR 339, section 'MongoDB'.",
-    ).toEqual([]);
-  });
-
-  it('finds a later migration that changes prisma_config', () => {
-    const [first] = prismaCollectionsSpace().migrations;
-    if (first === undefined) throw new Error('the space has no migration');
-    const later: MigrationPackage = {
-      dirName: 'later',
-      metadata: { ...first.metadata, from: first.metadata.to },
-      ops: [
-        { id: 'collection.prisma_config.collMod', label: 'Change', operationClass: 'additive' },
-      ],
-    };
-    expect(migrationsThatChangeConfigOrLedger([first, later])).toEqual(['later']);
   });
 });
 

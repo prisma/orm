@@ -1,4 +1,5 @@
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
+import type { PlannedMigration } from './mongo-planned-migrations';
 
 /**
  * The document counts the runner reads just before an `$out` copy that the planner prints: the
@@ -28,11 +29,62 @@ export interface ApplyProgress {
   inFlightMayHaveWritten: boolean;
   recordWriteUnresolved: boolean;
   copyCounts: CopyCounts | undefined;
+  /** Whether a command changed the database, its signature and ledger included. */
+  changedDatabase: boolean;
+  /** Whether a command of an operation changed the database. */
+  operationsChangedDatabase: boolean;
+  /** The contract the space's signature recorded when the run began, `null` for no signature, and `undefined` until the run has compared it with its plan. */
+  startedAt: string | null | undefined;
+  migrations: readonly PlannedMigration[];
+  /** The position in `migrations` of the one being applied; their number once all are done. */
+  current: number;
+  /** How many operations of the current migration this run found done and skipped. */
+  skipped: number;
+  /** The migrations this run recorded in the ledger and the signature, which no later run repeats. */
+  recorded: readonly PlannedMigration[];
+  /** The migrations whose record was being written when the apply stopped: whether they are recorded is not known. */
+  recording: readonly PlannedMigration[];
+  /** What another command changed, when the run found that out only while it recorded migrations after a stop. The stop stays the failure, and this is added to it. */
+  changeFoundAfterStop: { readonly of: 'signature' | 'policies'; readonly why: string } | undefined;
 }
 
-/** The operations that finished, and the one that was running when the apply stopped. */
+export function newApplyProgress(): ApplyProgress {
+  return {
+    operations: [],
+    finished: 0,
+    inFlight: false,
+    inFlightMayHaveWritten: false,
+    recordWriteUnresolved: false,
+    copyCounts: undefined,
+    changedDatabase: false,
+    operationsChangedDatabase: false,
+    startedAt: undefined,
+    migrations: [],
+    current: 0,
+    skipped: 0,
+    recorded: [],
+    recording: [],
+    changeFoundAfterStop: undefined,
+  };
+}
+
+/** Notes that a command of an operation changed the database. */
+export function noteOperationChange(progress: ApplyProgress): void {
+  progress.changedDatabase = true;
+  progress.operationsChangedDatabase = true;
+}
+
+/** The index of the current migration's first operation: the next run repeats none before it. */
+export function currentMigrationStart(progress: Readonly<ApplyProgress>): number {
+  return progress.migrations[progress.current]?.start ?? progress.operations.length;
+}
+
+/** The operations of the current migration that finished, and the one that was running when the apply stopped. */
 export function operationsThatMayHaveRun(
   progress: Readonly<ApplyProgress>,
 ): readonly AnyMongoMigrationOperation[] {
-  return progress.operations.slice(0, progress.finished + (progress.inFlight ? 1 : 0));
+  return progress.operations.slice(
+    currentMigrationStart(progress),
+    progress.finished + (progress.inFlight ? 1 : 0),
+  );
 }

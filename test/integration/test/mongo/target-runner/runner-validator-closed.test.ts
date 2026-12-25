@@ -217,7 +217,7 @@ describe('MongoMigrationRunner - closed validators', () => {
       schema: originIR,
       policy: wideningPolicy,
       fromContract: null,
-      origin: null,
+      origin: { storageHash: 'origin' },
       statements: [],
       frameworkComponents: [],
       snapshotsImportPath: '../../snapshots',

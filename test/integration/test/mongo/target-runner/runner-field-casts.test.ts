@@ -24,6 +24,7 @@ import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createPrismaCollections } from '../prisma-collections';
+import { nextRunText } from './runner-users-fixtures';
 
 const controlAdapter = new MongoControlAdapterImpl();
 const policy: MigrationOperationPolicy = {
@@ -225,7 +226,7 @@ describe('MongoMigrationRunner, a cast of a field', () => {
         code: 'MIGRATION.EXECUTION_FAILED',
         message:
           'Operation field.users.age.cast(int) failed: a value of field "User.age" in collection users cannot be cast to int',
-        why: `MongoDB's $convert met a value of field "User.age" it cannot cast to int: Failed to parse number 'abc' in $convert with no onError value: Did not consume whole string. Documents cast before that value stay cast, and a re-run casts the rest. Until it does, a document already cast holds a type the collection's current validator does not allow, so updates to it fail. The operations that ran before the failure stay applied.`,
+        why: `MongoDB's $convert met a value of field "User.age" it cannot cast to int: Failed to parse number 'abc' in $convert with no onError value: Did not consume whole string. Documents cast before that value stay cast, and a re-run casts the rest. Until it does, a document already cast holds a type the collection's current validator does not allow, so updates to it fail. ${nextRunText('20261201T0000_change')} The operations that ran before the failure stay applied.`,
         meta: {
           operationId: 'field.users.age.cast(int)',
           mongoCode: 241,
@@ -417,7 +418,7 @@ describe('MongoMigrationRunner, a data transform whose update MongoDB cannot con
     };
   };
   const conversionWhy = (reason: string) =>
-    `MongoDB stopped the data transform's update: ${reason}. Documents it updated before that value stay updated. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. When the command runs again, this update changes only the documents its filter still selects, the same documents its check finds. A document it already took out of that filter is not changed again. A document it changed but left inside that filter, as an update of only other fields does, is changed again. Fix the update in the migration's migration.ts; then run that migration.ts with node; then run the command again; operations that already ran are skipped. The operations that ran before the failure stay applied.`;
+    `MongoDB stopped the data transform's update: ${reason}. Documents it updated before that value stay updated. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. When the command runs again, this update changes only the documents its filter still selects, the same documents its check finds. A document it already took out of that filter is not changed again. A document it changed but left inside that filter, as an update of only other fields does, is changed again. Fix the update in the migration's migration.ts; then run that migration.ts with node; then run the command again; operations that already ran are skipped. ${nextRunText('20261201T0000_change')} The operations that ran before the failure stay applied.`;
 
   it(
     "reports the user's update failing, not a type change, for a filled --convert",
@@ -554,7 +555,7 @@ describe('MongoMigrationRunner, a data transform whose update MongoDB refuses fo
         why: result.failure.why,
       }).toEqual({
         message: 'Operation data_transform.User.code failed',
-        why: "Documents the update changed before the error stay changed. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. When the command runs again, this update changes only the documents its filter still selects, the same documents its check finds. A document it already took out of that filter is not changed again. A document it changed but left inside that filter, as an update of only other fields does, is changed again. Fix what MongoDB names; when it comes from the update, change it in the migration's migration.ts; then run that migration.ts with node. Then run the command again; operations that already ran are skipped. The operations that ran before the failure stay applied.",
+        why: `Documents the update changed before the error stay changed. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. When the command runs again, this update changes only the documents its filter still selects, the same documents its check finds. A document it already took out of that filter is not changed again. A document it changed but left inside that filter, as an update of only other fields does, is changed again. Fix what MongoDB names; when it comes from the update, change it in the migration's migration.ts; then run that migration.ts with node. Then run the command again; operations that already ran are skipped. ${nextRunText('20261201T0000_change')} The operations that ran before the failure stay applied.`,
       });
     },
     timeouts.spinUpMongoMemoryServer,

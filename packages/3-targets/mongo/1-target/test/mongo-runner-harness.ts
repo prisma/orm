@@ -38,6 +38,7 @@ import type {
   AnyMongoWireCommand,
 } from '@internal/mongo-wire';
 import { ifDefined } from '@internal/utils/defined';
+import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { serializeMongoOps } from '../src/core/migrations/mongo-ops-serializer';
 import {
   MongoMigrationRunner,
@@ -63,6 +64,34 @@ export const NOOP_SIGNATURE_OPS: PrismaCollectionOperations = {
   recordDatabasePolicies: async () => true,
   writeLedgerEntries: async () => {},
 };
+
+/** The signature operations of a database that keeps what the runner writes. */
+export function rememberingSignatureOps(): PrismaCollectionOperations {
+  let signature: Awaited<ReturnType<PrismaCollectionOperations['readSignature']>> = null;
+  const write = async (
+    destination: Parameters<PrismaCollectionOperations['initSignature']>[1],
+  ): Promise<boolean> => {
+    signature = {
+      storageHash: destination.storageHash,
+      profileHash: destination.profileHash,
+      invariants: destination.invariants ?? [],
+      updatedAt: new Date(0),
+    };
+    return true;
+  };
+  return {
+    ...NOOP_SIGNATURE_OPS,
+    readSignature: async () => signature,
+    initSignature: (_space, destination) => write(destination),
+    updateSignature: (_space, _expected, destination) => write(destination),
+  };
+}
+
+/** What a check that stops `db migrate` on a database without a signature says first. */
+export const ADOPT_FIRST = `The database has no contract signature. If it was set up without db migrate and already matches the contract, adopt it with db sign, with the same --db and --config as this command. If a db migrate stopped on it, do not sign it, or the data changes that are left never run; if that was Prisma 8.0.1, first follow "mongo-recorded-migrations" in the upgrade instructions (${APP_UPGRADE_GUIDES_URL}). Otherwise go on as follows.`;
+
+/** The same where the database's policies do not permit `db sign`. */
+export const REPORT_FIRST = `The database has no contract signature. If it was set up without db migrate and already matches the contract, change nothing, and report it to whoever owns the database. If db migrate of Prisma 8.0.1 stopped on it, first follow "mongo-recorded-migrations" in the upgrade instructions (${APP_UPGRADE_GUIDES_URL}). Otherwise go on as follows.`;
 
 export class EventLog {
   readonly entries: string[] = [];
@@ -283,6 +312,7 @@ export function executeFromMigrationDirectory(
 
 export interface Harness {
   readonly runner: MongoMigrationRunner;
+  readonly deps: MongoRunnerDependencies;
   readonly driver: StubMongoDriver;
   readonly adapter: StubMongoAdapter;
   readonly inspectionExecutor: StubInspectionExecutor;
@@ -310,11 +340,12 @@ export function makeHarness(
       log.record(`ddl:${command.kind}:${command.collection}`);
       if (options.ddlError !== undefined) throw options.ddlError;
     },
-    prismaCollectionOps: options.prismaCollectionOps ?? NOOP_SIGNATURE_OPS,
+    prismaCollectionOps: options.prismaCollectionOps ?? rememberingSignatureOps(),
     introspectSchema: async () => new MongoSchemaIR([], { fromDatabase: false }),
   };
   return {
     runner: new MongoMigrationRunner(deps),
+    deps,
     driver,
     adapter,
     inspectionExecutor,
