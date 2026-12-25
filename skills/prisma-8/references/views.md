@@ -34,17 +34,17 @@ const CustomerTotals = model('CustomerTotals', {
 ```
 
 - **Types have to match what the view returns.** `count(*)` is a `bigint`: declare `type.BigInt()`, or cast in the SQL (`count(*)::int`) and declare `type.Int()`. `sum()` of a `numeric` is a `numeric` without precision: declare a bare `type.Decimal()`. `db verify` names the type the view returns.
-- **Nullability and uniqueness are not checked.** The database doesn't record them for a view. A wrong statement gives wrong results without an error, so derive them from the SQL: `sum`, `max` and outer joins can give null; `GROUP BY customer_id` makes `customer_id` unique. When unsure, write `.optional()` and leave `.unique()` out.
+- **Nullability and uniqueness are not checked.** The database doesn't record them for a view. A wrong statement gives wrong results without an error, so derive them from the SQL: `sum` and `max` over a nullable column, and outer joins, can give null; `GROUP BY customer_id` makes `customer_id` unique. When unsure, write `.optional()` and leave `.unique()` out.
 - **Refused on a view:** `.id()` (write `.unique()`), `.default()`, `.onCreate()`, `.onUpdate()` and types that carry them such as `type.temporal.UpdatedAt()`, a name for a unique key, `indexes`, `checks`, `foreignKeys`, `.sql({ fk })` on a relation, row policies, and any `control` but `'external'` (the default) and `'observed'`. The error says what to write instead.
 - `control: 'observed'` is for a view that someone else owns and may change: a difference is only a warning, and migrations leave no step for it.
 
-**Relations.** There is no foreign key, so write `optional: true` on `rel.belongsTo` unless the row is always there. `rel.hasMany`, `rel.hasOne` and `rel.manyToMany` on a view join on its unique key when it has exactly one, on one field. Otherwise name the fields: `rel.hasMany(Order, { by: ['year', 'region'], localFields: ['year', 'region'] })`. A table that a view refers to by another field than its primary key needs it too: `rel.hasOne(CustomerTotals, { by: 'customerEmail', localFields: 'email' })`. In `rel.manyToMany`, `targetFields` names the fields of the target. A view can't be the junction (`through`).
+**Relations.** There is no foreign key, so write `optional: true` on `rel.belongsTo` unless the row is always there. `rel.hasMany`, `rel.hasOne` and `rel.manyToMany` on a view join on its unique key when it has exactly one, on one field. Otherwise name the fields: `rel.hasMany(Order, { by: ['year', 'region'], localFields: ['year', 'region'] })`. A table that a view refers to by another field than its primary key needs it too: `rel.hasOne(CustomerTotals, { by: 'customerEmail', localFields: 'email' })`. For `rel.hasOne` the field in `by` has to be `.unique()`. In `rel.manyToMany`, `targetFields` names the fields of the target. A view can't be the junction (`through`).
 
 Then `pnpm prisma contract emit`.
 
 ## Workflow — Create the view
 
-The concept: `migration plan` leaves one step for each new view, after the table changes, whose comment holds the SQL to use. Fill in the `placeholder(...)` as a string and remove `placeholder` from the import when nothing else uses it:
+The concept: `migration plan` leaves one step for each new view that isn't `observed`, after the table changes. Its comment holds the statement to complete with your `SELECT`. Fill in the `placeholder(...)` as a string and remove `placeholder` from the import when nothing else uses it:
 
 ```typescript
 sql: `CREATE OR REPLACE VIEW "public"."customer_totals" AS
@@ -55,11 +55,11 @@ sql: `CREATE OR REPLACE VIEW "public"."customer_totals" AS
 Use `CREATE MATERIALIZED VIEW IF NOT EXISTS` for a materialized view. Then self-emit (`node <package dir>/migration.ts`) and run `db migrate`, which creates tables and view in one transaction and rolls back when the view doesn't match.
 
 - The view exists already and the project uses no migrations: create nothing, run `db sign`.
-- `db init` and `db update` refuse while a view is missing or different, before they change anything, and name the way forward. Follow the refusal. `db init` alone can't build an empty database for a contract with a view; migrations can.
+- `db init` and `db update` refuse while an `external` view is missing or different, before they change anything, and name the way forward. Follow the refusal. `db init` alone can't build an empty database for a contract with a view; migrations can.
 
 ## Workflow — Change the view
 
-**Its columns change:** change the declaration, emit, `migration plan`. The step's comment gives `DROP VIEW …; CREATE VIEW …` in one string. Dropping also drops grants and a materialized view's indexes, which nothing checks: create them again in the same step. If only the declaration was wrong, delete the step.
+**A column is added, removed, renamed or gets another type:** change the declaration, emit, `migration plan`. The step's comment gives `DROP VIEW …; CREATE VIEW …` in one string. Dropping also drops grants and a materialized view's indexes, which nothing checks: create them again in the same step. If only the declaration was wrong, delete the step.
 
 **Only its SQL changes:** the contract doesn't change, so nothing is planned. Put a `rawSql` step into the next migration, or ship it alone as a migration that starts and ends at the same contract:
 
@@ -73,7 +73,7 @@ Use `CREATE MATERIALIZED VIEW IF NOT EXISTS` for a materialized view. Then self-
    }),
    ```
 
-   `db` is `postgres({ contract: contractFromJson<End>(endContract) })`, from `@prisma/orm-postgres/runtime` and `/static`. For a materialized view give `run` a list with one function for each statement: drop, create, indexes. This is DDL, so the rule against raw SQL in a transform, which is about rows, doesn't apply.
+   `db` is `postgres({ contract: contractFromJson<End>(endContract) })`, from `@prisma/orm-postgres/runtime` and `/static`. For a materialized view give `run` a list with one function for each statement: drop, create, indexes. This is DDL, so the rule against raw SQL in a transform, which is about rows (`references/migrations.md` § *Data changes go in a data transform*), doesn't apply.
 3. Self-emit, then `pnpm prisma migration ref invariant add <ref> paid-orders-only` for the ref the deploy goes to, and `db migrate --to <ref>`. Without a ref that requires the id, the migration doesn't run.
 
 **A table under the view changes:** PostgreSQL refuses to drop or retype a column a view reads, and the error names the views. Add a `rawSql` step before the change that drops the view, and one after it that creates it again.
@@ -88,7 +88,7 @@ Reading is as on a table, includes and filters through relations too. Methods th
 
 ## Common Pitfalls
 
-1. **Declaring the view as a table with `control: 'external'` in a TypeScript contract.** That was the way on 8.0. It claims a primary key and foreign keys no view has, and `db verify` reports them. To move, change `table` to `view`, remove `.id()` and foreign keys, and plan a migration: it drops nothing, and its step keeps the existing view.
+1. **Declaring the view as a table with `control: 'external'` in a TypeScript contract.** That was the way on 8.0. `db verify` finds no such table and reports it as missing, with its columns and keys. To move, change `table` to `view`, remove `.id()` and foreign keys, and plan a migration: it drops nothing, and its step keeps the existing view.
 2. **Deploying the contract before every application is upgraded.** 8.0 can't read a contract with a view, and says that a newer release wrote it.
 3. **`CREATE OR REPLACE VIEW` for changed columns.** PostgreSQL can only add columns at the end that way. Drop and create.
 
