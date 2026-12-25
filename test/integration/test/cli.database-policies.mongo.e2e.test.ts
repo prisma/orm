@@ -65,15 +65,15 @@ withTempDir(({ createTempDir }) => {
 
     definePolicyEnforcementJourneys(onMongo, timeouts.spinUpMongoMemoryServer);
 
-    definePolicyMigrateJourneys(onMongo, timeouts.spinUpMongoMemoryServer);
+    definePolicyMigrateJourneys(onMongo, timeouts.spinUpMongoMemoryServer, true);
 
-    it('keeps the first migration applied when the second fails, and records the policies on a retry', async () => {
+    it('keeps the first migration recorded when the second fails, and records the policies on a retry', async () => {
       const { url, name } = nextDatabaseUrl();
       const project = setupPolicyProject('mongo', createTempDir(), url);
-      const base = await recordedDataLossPermitted(project);
+      await recordedDataLossPermitted(project);
       const users = client.db(name).collection('users');
       await users.insertMany([{ email: 'a@x.io' }, { email: 'a@x.io' }]);
-      await planTo(project, 'next', 'add-name');
+      const next = await planTo(project, 'next', 'add-name');
       const unique = await planTo(project, 'unique', 'unique-email');
       await writePolicyRef(project, 'production', unique, MIGRATE_ONLY_DECLARED);
       const deploy = ['--to', 'production', '--permit-policy-change', '--json'];
@@ -99,7 +99,7 @@ withTempDir(({ createTempDir }) => {
         ).includes('"name"'),
         retried: retried.exitCode,
       }).toEqual({
-        storageHash: base,
+        storageHash: next,
         policies: DATA_LOSS_PERMITTED_RECORDED,
         nameInValidator: true,
         retried: 0,

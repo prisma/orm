@@ -472,7 +472,11 @@ describe('FilterEvaluator', () => {
       expect(matches(comparing(at, '$eq', { a: 2, owner }))).toBe(false);
       expect(matches(comparing(at, '$eq', { a: 1, owner: { ...owner, $id: 'b' } }))).toBe(false);
       expect(matches(comparing(`${at}.a`, '$eq', 1))).toBe(true);
-      expect(() => matches(comparing(`${at}.owner.$db`, '$eq', 'fs'))).toThrow(refused);
+      expect(matches(comparing(at, '$in', [{ a: 1, owner }]))).toBe(true);
+      for (const path of ['$ref', '$db']) {
+        expect(() => matches(comparing(`${at}.owner.${path}`, '$eq', 'fs'))).toThrow(refused);
+        expect(() => matches(comparing(`${at}.owner.${path}`, '$in', ['files']))).toThrow(refused);
+      }
     });
 
     it('compares what is not in doubt', () => {

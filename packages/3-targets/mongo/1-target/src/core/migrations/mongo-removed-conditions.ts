@@ -440,11 +440,15 @@ const CHANGE_MIGRATION_TEXT = [
 ];
 
 /**
- * The failure of a run whose operations would remove conditions somebody put in a validator by hand. `rerun` is the sentence that says to run the command again, and `started` whether the run had already started.
+ * The failure of a run whose operations would remove conditions somebody put in a validator by hand. `lead` says first what the run has changed, `rerun` to run the command again, and `started` whether the run had already started.
  */
 export function removedConditionsFailure(
   removed: readonly [RemovedConditions, ...RemovedConditions[]],
-  { rerun, started }: { readonly rerun: string; readonly started: boolean },
+  {
+    lead,
+    rerun,
+    started,
+  }: { readonly lead: string; readonly rerun: string; readonly started: boolean },
 ): MigrationRunnerFailure & { readonly code: 'MIGRATION.PRECHECK_FAILED' } {
   const collections = [...new Set(removed.map(({ live }) => live.collection))];
   const where = `the ${collections.length === 1 ? 'validator of collection' : 'validators of collections'} ${collections.join(', ')}`;
@@ -458,6 +462,7 @@ export function removedConditionsFailure(
       : `The run stopped before its first operation: it would remove ${what}, which its migrations do not set, from ${where}`,
     {
       why: [
+        lead,
         ...byCollection(removed).map(collectionText),
         ...(removed.some((entry) => !isOfExtension(entry)) ? CHANGE_MIGRATION_TEXT : []),
         ...(removed.some(isOfExtension)

@@ -6,12 +6,12 @@
 
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 import { timeouts } from '@repo/test-utils';
-import { BSON, type Db, type Document, MongoClient } from 'mongodb';
+import { BSON, Collection, type Db, type Document, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { fixtureAppDir, writeProjectManifest } from '../utils/cli-test-helpers';
 import {
   type CommandResult,
@@ -27,7 +27,7 @@ import {
 } from '../utils/journey-test-helpers';
 import { writeMongoPslConfig } from '../utils/journey-workspace-helpers';
 
-const contract = (field = '') => `// use prisma-8
+const contract = (field = '', postField = field) => `// use prisma-8
 
 model User {
   id   ObjectId @id @map("_id")
@@ -39,7 +39,7 @@ ${field}
 model Post {
   id    ObjectId @id @map("_id")
   title String?
-${field}
+${postField}
   @@map("posts")
 }
 `;
@@ -135,8 +135,8 @@ describe('Journeys (MongoDB): conditions in a validator that the contract does n
       configPath: writeMongoPslConfig(testDir, url.toString()),
       outputDir: join(testDir, 'output'),
     };
-    const emit = async (field?: string) => {
-      writeFileSync(join(testDir, 'contract.prisma'), contract(field), 'utf-8');
+    const emit = async (field?: string, postField?: string) => {
+      writeFileSync(join(testDir, 'contract.prisma'), contract(field, postField), 'utf-8');
       const emitted = await runContractEmit(ctx);
       expect(emitted.exitCode, outputOf(emitted)).toBe(0);
     };
@@ -347,6 +347,79 @@ describe('Journeys (MongoDB): conditions in a validator that the contract does n
       .listCollections({ name: 'users' }, { bsonRegExp: true })
       .toArray();
     expect(Reflect.get(info ?? {}, 'options').validator).toEqual(inProduction);
+  });
+
+  /** A project with two pending migrations, the first of which changes both validators and the second only that of `users`. */
+  async function twoPending(dbName: string) {
+    const project = await migratedProject(dbName);
+    const second = project.dir;
+    const { to } = JSON.parse(readFileSync(join(second, 'migration.json'), 'utf-8'));
+    await project.emit(
+      '  note String?\n  tag String?\n  @@index([note])',
+      '  note String?\n  @@index([note])',
+    );
+    const third = await planned(project.ctx, 'add_tag', ['--from', to]);
+    const recorded = async () =>
+      (await project.db.collection('prisma_ledger').countDocuments({ space: 'app' })) - 1;
+    return { ...project, second, third, recorded };
+  }
+
+  it('records nothing when the first of two pending migrations would remove a rule', async () => {
+    const { ctx, db, validator, second, third, recorded } = await twoPending('validator_two_first');
+    const users = { ...(await validator('users')), $expr: CONDITIONS.$expr };
+    await db.command({ collMod: 'users', validator: users });
+
+    const stopped = await runMigrate(ctx);
+
+    const output = outputOf(stopped);
+    expect(stopped.exitCode).not.toBe(0);
+    for (const dir of [second, third]) expect(output).toContain(`of migration ${basename(dir)}`);
+    expect(output).toMatch(
+      /The failed apply changed nothing\. If db migrate of Prisma 8\.0\.1 stopped on this database, first follow/,
+    );
+    expect(output.match(/The failed apply changed nothing/g)).toHaveLength(1);
+    expect(output.indexOf('changed nothing')).toBeLessThan(output.indexOf('Collection users:'));
+    expect(await recorded()).toBe(0);
+    expect(await validator('users')).toEqual(users);
+  });
+
+  it('records the first of two migrations when a rule added meanwhile stops the second, and goes on there', async () => {
+    const { ctx, db, validator, second, third, recorded } =
+      await twoPending('validator_two_second');
+    const { insertOne } = Collection.prototype;
+    let rules: Document | undefined;
+    const spy = vi.spyOn(Collection.prototype, 'insertOne').mockImplementation(async function (
+      this: Collection,
+      ...args: Parameters<typeof insertOne>
+    ) {
+      const result = await insertOne.apply(this, args);
+      if (rules === undefined && this.collectionName === 'prisma_ledger') {
+        rules = { ...(await validator('users')), ...CONDITIONS };
+        await db.command({ collMod: 'users', validator: rules });
+      }
+      return result;
+    });
+    const stopped = await runMigrate(ctx).finally(() => spy.mockRestore());
+
+    const output = outputOf(stopped);
+    expect(stopped.exitCode).not.toBe(0);
+    expect(output).toContain(`This run has changed nothing of migration "${basename(third)}".`);
+    expect(output).toContain(
+      `Migration "${basename(second)}" is recorded, so the next run starts at migration "${basename(third)}".`,
+    );
+    expect(await recorded()).toBe(1);
+    expect(rules).toBeDefined();
+    expect(await validator('users')).toEqual(rules);
+
+    await rewrite(ctx, third, acceptRemoval(stopped));
+    const finished = await runMigrate(ctx);
+
+    expect(finished.exitCode, outputOf(finished)).toBe(0);
+    expect(outputOf(finished)).not.toContain(basename(second));
+    expect(await recorded()).toBe(2);
+    expect(Object.keys(await validator('users'))).toEqual(['$jsonSchema']);
+    const verified = await runDbVerify(ctx, ['--strict']);
+    expect(verified.exitCode, outputOf(verified)).toBe(0);
   });
 
   it('keeps a condition that the pending migration sets too', async () => {

@@ -271,7 +271,12 @@ export class ListingFilterEvaluator extends FilterEvaluator {
   }
 
   override field(expr: MongoFieldFilter): boolean {
-    if (!Array.isArray(expr.value) && !isPlainDocument(expr.value)) return super.field(expr);
+    const isWhole = (value: unknown) => Array.isArray(value) || isPlainDocument(value);
+    const comparesWhole =
+      expr.op === '$in' && Array.isArray(expr.value)
+        ? expr.value.some(isWhole)
+        : isWhole(expr.value);
+    if (!comparesWhole) return super.field(expr);
     return new FilterEvaluator().evaluate(
       MongoFieldFilter.of(
         expr.field,

@@ -26,6 +26,18 @@ const policy: MigrationOperationPolicy = {
   allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'],
 };
 
+/** What a stopped run says of the next one when it recorded no migration: where it starts and, for the application's own migration, how to repair it. */
+export function nextRunText(
+  dirName: string,
+  options: { readonly extension?: boolean; readonly from?: string } = {},
+) {
+  const from = options.from ?? 'origin';
+  const start = `The database is recorded at contract ${from}, so the next run starts at migration "${dirName}" again.`;
+  return options.extension
+    ? start
+    : `${start} If "${dirName}" itself has to change, edit its migration.ts, run it with node, and keep the contract it ends at. Only if that cannot work, delete its directory and plan another with migration plan --from ${from}. Do not change a recorded migration.`;
+}
+
 /** A closed validator of a `users` collection whose documents require every one of `properties`. */
 export function usersSchema(properties: Record<string, Record<string, unknown>>) {
   return {
@@ -153,6 +165,13 @@ export function useUsersDatabase(dbName: string) {
     contract: MongoContract,
     directory?: { readonly dirName: string; readonly spaceId?: string },
   ) {
+    if (directory?.spaceId !== undefined) {
+      await controlAdapter.initSignature(
+        new MongoControlDriver(live(), connected()),
+        directory.spaceId,
+        { storageHash: 'origin', profileHash: 'p1' },
+      );
+    }
     const plan: MigrationPlan = {
       targetId: 'mongo',
       operations: JSON.parse(serializeMongoOps(operations)),
@@ -179,7 +198,7 @@ export function useUsersDatabase(dbName: string) {
     });
   }
 
-  /** Runs the migrations of several contract spaces as `db migrate` does. An empty `dirName` stands for operations planned from the contract, as `db update` passes the application's. */
+  /** Runs the migrations of several contract spaces as `db migrate` does, on a database whose signature is where they start. An empty `dirName` stands for operations planned from the contract, as `db update` passes the application's. */
   async function migrate(
     spaces: readonly {
       readonly operations: readonly AnyMongoMigrationOperation[];
@@ -195,6 +214,13 @@ export function useUsersDatabase(dbName: string) {
         adapter: mongoAdapterDescriptor,
       }),
     );
+    for (const { space = 'app' } of spaces) {
+      await live().collection<{ _id: string }>('prisma_signatures').deleteOne({ _id: space });
+      await controlAdapter.initSignature(new MongoControlDriver(live(), connected()), space, {
+        storageHash: 'origin',
+        profileHash: 'p1',
+      });
+    }
     return mongoTargetDescriptor.migrations.createRunner(family).execute({
       driver: new MongoControlDriver(live(), connected()),
       perSpaceOptions: spaces.map(({ operations, contract, dirName, space = 'app' }) => ({

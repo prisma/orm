@@ -80,7 +80,7 @@ const prismaCollectionsSpace = contractSpaceFromJson<MongoContract>({
 /**
  * After a run that wrote the database's policies: a space whose signature is not where this run left it. A space the run applied is at its plan's destination, whether its step wrote the signature or found it there; a space whose leftover signature the run removed has none; any other space is where the run found it. Another command moved it under the policies it read before this run changed them, and would have been refused under them, so the run reports a concurrent change; the records written stand. The Prisma contract space is left out: the user's policies do not govern its migrations.
  */
-function signatureMovedByAnotherRun(
+function signaturesMovedAfterPolicies(
   before: ReadonlyMap<string, ContractSignatureRecord>,
   after: ReadonlyMap<string, ContractSignatureRecord>,
   leftAt: ReadonlyMap<string, string | null>,
@@ -218,12 +218,12 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
         // Mongo cannot wrap DDL ops in a session transaction (createCollection,
         // createIndex, collMod, setValidation all bypass transactions even on
         // replica sets), so the cross-space envelope is *resumable* rather than
-        // transactional. Per-space-internal verify-gated signature atomicity
-        // already lives in `MongoMigrationRunner.execute`: ops apply, schema is
-        // introspected and verified, and the signature advances only on verify-pass.
-        // This loop composes that guarantee across spaces — earlier-advanced
-        // signatures are not rolled back when a later space fails. Re-running reads
-        // each signature, finds spaces 1..N−1 at-head (no-op skip), retries N onward.
+        // transactional. `MongoMigrationRunner.execute` records each migration of a
+        // space when its operations have run, and verifies the schema before it
+        // records the last one. This loop composes that across spaces: signatures
+        // already written are not rolled back when a later space fails. Re-running
+        // reads each signature, finds spaces 1..N−1 at-head (no-op skip), and goes on
+        // at the migration of space N that stopped.
         //
         // Per-space verify is scoped by `scopeVerifyResultToSpace`: the live DB
         // holds collections owned by sibling contract spaces, so each space
@@ -258,8 +258,12 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
             if (!checked.ok) return notOk(checked.failure);
           }
           cachedDeps ??= family.createRunnerDependencies({ driver });
-          const handWritten = await handWrittenConditionsFailure(cachedDeps, perSpaceOptions);
-          if (handWritten !== undefined) return notOk(withDatabaseUnchanged(handWritten, true));
+          const handWritten = await handWrittenConditionsFailure(
+            cachedDeps,
+            perSpaceOptions,
+            expectedDatabasePolicies,
+          );
+          if (handWritten !== undefined) return notOk(handWritten);
           const contracts = perSpaceOptions.map((opts) =>
             blindCast<Contract, 'destinationContract validated at aggregate boundary'>(
               opts.destinationContract,
@@ -308,7 +312,7 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
           }
           const { removedSignatures } = removal;
           if (signaturesBefore !== undefined) {
-            const moved = signatureMovedByAnotherRun(
+            const moved = signaturesMovedAfterPolicies(
               signaturesBefore,
               await family.readAllSignatures({ driver }),
               new Map<string, string | null>([

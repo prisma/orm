@@ -123,6 +123,7 @@ describe('a condition an operation joins with its own in $and', () => {
       );
       if (first === undefined) throw new Error('Expected conditions');
       const failure = removedConditionsFailure([first, ...others], {
+        lead: 'First.',
         rerun: 'Again.',
         started: false,
       });

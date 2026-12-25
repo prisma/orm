@@ -1,3 +1,4 @@
+import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import { ListCollectionsCommand } from '@internal/mongo-query-ast/control';
 import { MongoFieldFilter } from '@internal/mongo-query-ast/execution';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -160,7 +161,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
       prismaCollectionOps: {
         ...NOOP_SIGNATURE_OPS,
         readSignature: async () => ({
-          storageHash: 'origin',
+          storageHash: EMPTY_CONTRACT_HASH,
           profileHash: 'origin',
           updatedAt: new Date(0),
           invariants: [],
@@ -725,7 +726,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
       options: { bypassDocumentValidation: true },
     },
   ])(
-    'passes on what a move the planner prints into a collection that is not time-series throws, since its merge stage matches by _id and a re-run is safe: $shape',
+    'says nothing of a copy that may run twice when a move the planner prints into a collection that is not time-series throws, since its merge stage matches by _id and a re-run is safe: $shape',
     async ({ pipeline, options }) => {
       const copy = dataTransform('move Member to members', {
         run: () => rawAggregate('events', pipeline, options),
@@ -733,7 +734,10 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
       const harness = makeHarness();
       harness.driver.failAggregateWith(LOST);
 
-      await expect(execute(harness, [copy, deletion])).rejects.toBe(LOST);
+      const failure = (await execute(harness, [copy, deletion])).assertNotOk();
+
+      expect(failure.cause).toBe(LOST);
+      expect(failure.why).not.toMatch(/a second time|may have finished|compare/);
     },
   );
 

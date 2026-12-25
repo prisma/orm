@@ -275,6 +275,7 @@ describe('conditionsRemovedByRun', () => {
     );
     if (first === undefined) throw new Error('Expected conditions');
     const { why } = removedConditionsFailure([first, ...others], {
+      lead: 'First.',
       rerun: 'Again.',
       started: false,
     });
@@ -284,7 +285,8 @@ describe('conditionsRemovedByRun', () => {
       '- Operation collection.users.collMod of migration m1 would remove the condition $expr. To keep $expr, write into its validator, beside its own $jsonSchema: $expr: { $ne: ["$a", 1] }',
       '- Operation collection.users.collMod of migration m2 would remove the condition $expr. It sets $expr to another value. To keep both, write into its validator in place of its $expr: $and: [{ $expr: { $ne: ["$a", 2] } }, { $expr: { $ne: ["$a", 1] } }].',
     ]);
-    expect(lines[0]).toContain('in place of the $expr an operation below sets');
+    expect(lines[0]).toBe('First.');
+    expect(lines[1]).toContain('in place of the $expr an operation below sets');
     expect(why).toContain('That does not help this run');
   });
 
@@ -299,7 +301,11 @@ describe('conditionsRemovedByRun', () => {
       async () => false,
     );
     if (first === undefined) throw new Error('Expected conditions');
-    const { why } = removedConditionsFailure([first], { rerun: 'Again.', started: false });
+    const { why } = removedConditionsFailure([first], {
+      lead: 'First.',
+      rerun: 'Again.',
+      started: false,
+    });
     const commands = why?.split('\n').filter((line) => line.startsWith('db.runCommand('));
     expect(commands?.map((line) => line.slice(0, 35))).toEqual([
       expect.stringContaining('"collMod":"members"'),
@@ -315,7 +321,11 @@ describe('conditionsRemovedByRun', () => {
       async () => false,
     );
     if (first === undefined) throw new Error('Expected conditions');
-    const { why } = removedConditionsFailure([first], { rerun: 'Again.', started: false });
+    const { why } = removedConditionsFailure([first], {
+      lead: 'First.',
+      rerun: 'Again.',
+      started: false,
+    });
     expect(why).toContain('correct the line before you use it');
   });
 
@@ -359,7 +369,11 @@ describe('conditionsRemovedByRun', () => {
       async () => false,
     );
     if (first === undefined) throw new Error('Expected conditions');
-    const { why } = removedConditionsFailure([first], { rerun: 'Again.', started: false });
+    const { why } = removedConditionsFailure([first], {
+      lead: 'First.',
+      rerun: 'Again.',
+      started: false,
+    });
     const lines = why?.split('\n') ?? [];
     const note = lines.findIndex((line) => line.includes('correct the line before you use it'));
     expect(lines[note - 1]).toContain('"$jsonSchema"');
@@ -378,7 +392,11 @@ describe('conditionsRemovedByRun', () => {
       async () => false,
     );
     if (first === undefined) throw new Error('Expected conditions');
-    const { why } = removedConditionsFailure([first], { rerun: 'Again.', started: false });
+    const { why } = removedConditionsFailure([first], {
+      lead: 'First.',
+      rerun: 'Again.',
+      started: false,
+    });
     expect(why).toContain(
       'would remove the condition $expr. Its removeConditions names $expr with another value than this database holds: { $expr: { $ne: ["$a", 2] } }.',
     );
@@ -399,7 +417,11 @@ describe('conditionsRemovedByRun', () => {
       async () => false,
     );
     if (first === undefined) throw new Error('Expected conditions');
-    const { why } = removedConditionsFailure([first], { rerun: 'Again.', started: false });
+    const { why } = removedConditionsFailure([first], {
+      lead: 'First.',
+      rerun: 'Again.',
+      started: false,
+    });
     expect(why).toContain('with another value than this database holds');
     expect(why).not.toContain('leave the option as it is');
   });
@@ -412,7 +434,11 @@ describe('conditionsRemovedByRun', () => {
       async () => false,
     );
     if (first === undefined) throw new Error('Expected conditions');
-    const { why } = removedConditionsFailure([first], { rerun: 'Again.', started: false });
+    const { why } = removedConditionsFailure([first], {
+      lead: 'First.',
+      rerun: 'Again.',
+      started: false,
+    });
     expect(why).toContain(
       '$and: [{ "address.zip": { $type: "string" } }, { "address.zip": { $ne: "" } }]',
     );
@@ -427,7 +453,11 @@ describe('conditionsRemovedByRun', () => {
       async () => false,
     );
     if (first === undefined) throw new Error('Expected conditions');
-    const { why } = removedConditionsFailure([first], { rerun: 'Again.', started: false });
+    const { why } = removedConditionsFailure([first], {
+      lead: 'First.',
+      rerun: 'Again.',
+      started: false,
+    });
     expect(why).toContain(
       'removeConditions: { owner: { $ref: "files", $id: new ObjectId("64b000000000000000000001"), $db: "fs" } }\nThe texts for migration.ts hold a reference with $db.',
     );
@@ -461,7 +491,11 @@ describe('conditionsRemovedByRun', () => {
       async () => false,
     );
     if (first === undefined) throw new Error('Expected conditions');
-    const { why } = removedConditionsFailure([first], { rerun: 'Again.', started: false });
+    const { why } = removedConditionsFailure([first], {
+      lead: 'First.',
+      rerun: 'Again.',
+      started: false,
+    });
     expect(why).toContain('To keep both, write into its validator in place of its $expr');
     expect(why).not.toContain('beside its own $jsonSchema');
   });
