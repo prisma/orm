@@ -6,7 +6,7 @@ This guide describes the canonical authoring shape for codecs in Prisma 8: **cla
 
 A codec is **three artifacts**:
 
-1. A **codec class** that implements four conversions. A SQL codec that never waits extends `SyncCodecImpl<Id, TTraits, TWire, TInput>` and writes `toWireSync`, `fromWireSync`, `toDataTypeValue` and `fromDataTypeValue`. A codec that has to wait extends `CodecImpl` and writes `toWire` and `fromWire` instead of the first two; [Codecs that wait and codecs that don't](#codecs-that-wait-and-codecs-that-dont) says how to choose. The constructor passes the descriptor, the data type it converts values of and the column's parameters of that type to the base class: `super(descriptor, dataType, params)`.
+1. A **codec class** that implements four conversions. A SQL codec that never waits extends `SyncCodecImpl<Id, TTraits, TWire, TInput>` and writes `toWireSync`, `fromWireSync`, `toDataTypeValue` and `fromDataTypeValue`. A codec that has to wait extends `CodecImpl` and writes `toWire` and `fromWire` instead of the first two; [Codecs that wait and codecs that don't](#codecs-that-wait-and-codecs-that-dont) says how to choose. Either way, the constructor calls `super(descriptor, dataType, params)`, where `params` are the column's parameters of the data type.
 2. A **descriptor class** that extends `CodecDescriptorImpl<P>` for a target-neutral codec, or the target-owned `PostgresCodecDescriptor<P>` / `SqliteCodecDescriptor<P>` for a target-bound SQL codec, and declares the data type it represents, the codec id, traits, params schema, and the curried factory that materializes codec instances.
 3. A **per-codec column helper function** that calls `descriptor.factory(...)` directly and packages the result into a `ColumnSpec` via the framework-supplied `column(...)` packager. The helper carries a `satisfies ColumnHelperFor<D>` clause that ties it to its descriptor at compile time.
 
@@ -53,7 +53,7 @@ fromWireSync(wire: string) { return parseVector(wire); }
 toWireSync(value: number[]) { return `[${value.join(',')}]`; }
 ```
 
-The class derives the asynchronous `fromWire` and `toWire` from them, so do not write those as well. A query then converts each value without a promise, except inside a list, which matters most when it returns many rows. Every codec that Prisma ships for a SQL database is written this way.
+The class derives the asynchronous `fromWire` and `toWire` from them, so do not write those in the same class. Except inside a list, a query then converts each value without a promise. That matters most when it returns many rows. Every codec that Prisma ships for a SQL database is written this way.
 
 When either method has to wait, for example for a key from a key service, extend `CodecImpl` and write both as `async`:
 
@@ -66,12 +66,13 @@ async toWire(value: string, ctx: SqlCodecCallContext) {
 }
 ```
 
-All four methods take the call context as their second argument; leave it out when you don't use it. `SqlCodecCallContext` comes from `@internal/sql-relational-core/ast`.
+`fromWire`, `toWire` and their synchronous forms take the call context as their second argument; leave it out when you don't use it. `SqlCodecCallContext` comes from `@internal/sql-relational-core/ast`.
 
 - **Never return a promise from `fromWireSync` or `toWireSync`.** Nothing awaits them, so the promise itself would end up in the row or be sent to the driver.
-- **A codec that reads more than it writes** names what it reads in the fifth type parameter. `pg/bytea@1` writes a `Uint8Array` but also reads the text form an include carries: `SyncCodecImpl<Id, Traits, Uint8Array, Uint8Array, Uint8Array | string>`.
+- **A codec that reads more than it writes** names what it reads in the fifth type parameter. `pg/bytea@1` writes a `Uint8Array` but also reads the hex text that [an include carries](#rows-the-database-returns-as-json): `SyncCodecImpl<Id, Traits, Uint8Array, Uint8Array, Uint8Array | string>`.
 - **A subclass of a codec that never waits** overrides `fromWireSync` or `toWireSync`. It may override `fromWire` or `toWire` instead when its own code has to wait; that override is then awaited.
 - **A codec that extends `CodecImpl` although it never waits** works correctly. It only costs more.
+- **In this repository, a codec that has to wait is listed with the reason** in `codecsThatWait`, in `test/integration/test/cross-package/sql-codecs-direct.test.ts`. The test fails on any other codec that is not used directly.
 
 [ADR 362](../architecture%20docs/adrs/ADR%20362%20-%20A%20SQL%20codec%20that%20never%20waits%20is%20used%20without%20a%20promise.md) explains how the choice is made. MongoDB codecs are not classes; see [Target-owned Mongo codecs](#target-owned-mongo-codecs).
 

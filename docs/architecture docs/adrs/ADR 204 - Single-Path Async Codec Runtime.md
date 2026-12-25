@@ -183,7 +183,7 @@ Every cell encode/decode allocates one Promise even when the codec body is synch
 The runtime is mitigated by two factors:
 
 - **V8/JSC fast-async paths.** Modern engines (V8 since the 2018 fast-async revamp; JSC similarly) recognize already-resolved Promises in `Promise.all` continuations and resume on a single microtask tick after the last cell settles. Per-row microtask cost is O(1), not O(M).
-- **The synchronous path.** A value whose SQL codec extends `SyncCodecImpl` costs no promise, except in a list ([ADR 362](ADR%20362%20-%20A%20SQL%20codec%20that%20never%20waits%20is%20used%20without%20a%20promise.md)).
+- **The synchronous path.** A value whose SQL codec extends `SyncCodecImpl` costs no promise, except in a list or when a subclass overrides the asynchronous method ([ADR 362](ADR%20362%20-%20A%20SQL%20codec%20that%20never%20waits%20is%20used%20without%20a%20promise.md)).
 
 For a codec that has to wait, such as an encrypting one, the promise costs little beside the work it waits for.
 

@@ -4,7 +4,7 @@
 
 > **Retrospective note — the methods are renamed.** [ADR 254 — Data types and casts](ADR%20254%20-%20Data%20types%20and%20casts.md#codecs) renames the query-time methods this ADR threads the context into: `encode` is `toWire` and `decode` is `fromWire`. Both still take the per-call context as their second argument. The examples' `encodeJson` and `decodeJson` are `toDataTypeValue` and `fromDataTypeValue`, which convert a value of the codec's data type and take no context.
 
-> **Update — a SQL codec that never waits is called without a promise.** [ADR 362](ADR%20362%20-%20A%20SQL%20codec%20that%20never%20waits%20is%20used%20without%20a%20promise.md) adds `toWireSync` and `fromWireSync`, which receive the same call context as the methods described here. The flow and the abort table below describe codecs that wait. A synchronous method cannot be interrupted, so the runtime checks the signal before it reads a row or writes a statement's parameters, and again after the synchronous methods have run. The context that names a column is built once for each column of a statement, not once for each cell.
+> **Update — a SQL codec that never waits is called without a promise.** [ADR 362](ADR%20362%20-%20A%20SQL%20codec%20that%20never%20waits%20is%20used%20without%20a%20promise.md) adds `toWireSync` and `fromWireSync`, which receive the same call context as the methods described here. The flow and the abort table below describe codecs that wait. A synchronous method cannot be interrupted, so the runtime checks the signal before it reads a row or writes a statement's parameters, and again after the synchronous methods have run. The context that names a column is built once for each column of a statement's own rows, not once for each cell.
 
 ## Status
 
@@ -266,7 +266,7 @@ We considered wiring `signal.aborted` directly into the driver's wire-level canc
 
 ### Shapes ADR 204 keeps off the codec surface
 
-ADR 204 names shapes the public codec surface must not grow. We considered them, and three more, before landing this design:
+ADR 204 names shapes the public codec surface must not grow. We considered four of them, and three more constraints, before landing this design:
 
 
 | Shape or constraint                                                                                  | Held?                                                                                |
