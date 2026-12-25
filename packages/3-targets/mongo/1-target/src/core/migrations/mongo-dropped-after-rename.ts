@@ -85,7 +85,7 @@ function dropsBeforeRenames(
       if (!(command instanceof RenameCollectionCommand)) return [];
       const { collection: from, to: name } = command;
       const before = operations.slice(0, rename);
-      const drop = before.findLastIndex((earlier) => dropsCollection(earlier, name));
+      const drop = before.map((earlier) => dropsCollection(earlier, name)).lastIndexOf(true);
       if (drop === -1 || before.some((earlier) => mayCreate(earlier, from))) return [];
       if (before.slice(drop + 1).some((earlier) => mayCreate(earlier, name))) return [];
       return [{ name, from, drop, rename }];
