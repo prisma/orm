@@ -1096,9 +1096,9 @@ function relationNodeOf(fieldName: string, relation: ContractReferenceRelation):
 }
 
 export function duplicateAttributes(
-  owner: ModelSymbol | BlockSymbol,
+  owner: ModelSymbol | CompositeTypeSymbol | BlockSymbol,
   sources: PslSources,
-  fieldAttributes: readonly string[],
+  dialect: 'prisma8' | 'prisma6',
 ): ContractSourceDiagnostic[] {
   const duplicates: ContractSourceDiagnostic[] = [];
   function check(
@@ -1110,14 +1110,17 @@ export function duplicateAttributes(
     if (attributes.length < 2) return;
     const counts = new Map<string, number>();
     for (const attribute of attributes) {
-      const { name } = attribute;
+      const name = attribute.name.startsWith('db.') ? 'db.*' : attribute.name;
       if (!names.includes(name)) continue;
       const count = (counts.get(name) ?? 0) + 1;
       counts.set(name, count);
       if (count !== 2) continue;
       duplicates.push({
         code: 'PSL_DUPLICATE_ATTRIBUTE',
-        message: `\`${prefix}${name}\` declared more than once on ${subject}.`,
+        message:
+          name === 'db.*'
+            ? `Native type declared more than once on ${subject}.`
+            : `\`${prefix}${name}\` declared more than once on ${subject}.`,
         sourceId: sources.sourceFileFor(attribute.node.syntax).filename,
         span: attribute.span,
       });
@@ -1125,10 +1128,19 @@ export function duplicateAttributes(
   }
 
   if (owner.kind === 'model') {
+    const fieldAttributes =
+      dialect === 'prisma8'
+        ? ['relation', 'map', 'unique']
+        : ['relation', 'default', 'map', 'unique', 'db.*'];
+    const modelAttributes = dialect === 'prisma8' ? ['map', 'base', 'discriminator'] : ['map'];
     for (const field of Object.values(owner.fields)) {
       check(field.attributes, fieldAttributes, '@', `field "${owner.name}.${field.name}"`);
     }
-    check(owner.attributes, ['map'], '@@', `model "${owner.name}"`);
+    check(owner.attributes, modelAttributes, '@@', `model "${owner.name}"`);
+  } else if (owner.kind === 'compositeType') {
+    for (const field of Object.values(owner.fields)) {
+      check(field.attributes, ['db.*'], '@', `field "${owner.name}.${field.name}"`);
+    }
   } else {
     for (const entry of owner.entries) {
       const attributes = Array.from(entry.attributes(), (node) =>
@@ -1190,9 +1202,7 @@ export function interpretPslDocumentToMongoContract(
     generatorFunctions,
     dataTypes: input.dataTypes,
   });
-  const duplicates = allModels.flatMap((model) =>
-    duplicateAttributes(model, sources, ['relation', 'map', 'unique']),
-  );
+  const duplicates = allModels.flatMap((model) => duplicateAttributes(model, sources, 'prisma8'));
   if (duplicates.length > 0) {
     return notOk({
       summary: 'PSL to Mongo contract interpretation failed',

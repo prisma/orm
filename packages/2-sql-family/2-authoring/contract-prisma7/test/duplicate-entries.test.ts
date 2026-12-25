@@ -51,6 +51,23 @@ ${prefix}${rest}
   ]);
 });
 
+it('rejects a second native type even when the names differ', async () => {
+  const result = await loadSchema(`datasource db {
+  provider = "postgresql"
+}
+model X {
+  id Int @id
+  n Int @db.SmallInt @db.Integer @db.Integer
+}`);
+  expect(result.ok ? [] : result.failure.diagnostics).toMatchObject([
+    {
+      code: 'PSL_DUPLICATE_ATTRIBUTE',
+      message: 'Native type declared more than once on field "X.n".',
+      span: { start: { line: 6, column: 22 } },
+    },
+  ]);
+});
+
 it('reports duplicate attributes on models, fields, enums and members', async () => {
   const result = await loadSchema(`datasource db {
   provider = "postgresql"

@@ -225,6 +225,24 @@ describe('the Prisma 6 reader on the contract builder', () => {
     ]);
   });
 
+  it('rejects a second native type on model and composite fields', async () => {
+    const result = await loadPrisma6Schema(
+      join(casesDir, 'duplicate-native-types', 'schema.prisma'),
+    );
+    expect(result.ok ? [] : result.failure.diagnostics).toMatchObject([
+      {
+        code: 'PSL_DUPLICATE_ATTRIBUTE',
+        message: 'Native type declared more than once on field "X.n".',
+        span: { start: { line: 7, column: 17 } },
+      },
+      {
+        code: 'PSL_DUPLICATE_ATTRIBUTE',
+        message: 'Native type declared more than once on field "Details.n".',
+        span: { start: { line: 12, column: 18 } },
+      },
+    ]);
+  });
+
   it('reports duplicate attributes on models, fields, enums and members', async () => {
     const result = await loadPrisma6Schema(join(casesDir, 'duplicate-attributes', 'schema.prisma'));
     expect(result.ok ? [] : result.failure.diagnostics).toMatchObject([
@@ -234,6 +252,7 @@ describe('the Prisma 6 reader on the contract builder', () => {
       { code: 'PSL_DUPLICATE_ATTRIBUTE', span: { start: { line: 9, column: 3 } } },
       { code: 'PSL_DUPLICATE_ATTRIBUTE', span: { start: { line: 12, column: 19 } } },
       { code: 'PSL_DUPLICATE_ATTRIBUTE', span: { start: { line: 14, column: 3 } } },
+      { code: 'PSL_DUPLICATE_ATTRIBUTE', span: { start: { line: 20, column: 3 } } },
     ]);
   });
 

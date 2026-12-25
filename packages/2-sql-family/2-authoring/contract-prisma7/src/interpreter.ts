@@ -438,7 +438,7 @@ export function interpretPrisma7Documents(
     };
     for (const symbol of Object.values(symbolTable.defaultNamespace.models)) {
       if (!claimName('model', symbol.name, sourceId, symbol.span)) continue;
-      const repeated = duplicateAttributes(symbol, sources);
+      const repeated = duplicateAttributes(symbol, sources, 'prisma7');
       if (repeated.length > 0) {
         duplicates.push(...repeated);
         continue;
@@ -466,7 +466,7 @@ export function interpretPrisma7Documents(
   reportTableCollisions(models, diagnostics);
 
   for (const { block, sources } of enumBlocks) {
-    duplicates.push(...duplicateAttributes(block, sources));
+    duplicates.push(...duplicateAttributes(block, sources, 'prisma7'));
   }
   if (duplicates.length > 0) {
     return notOk({ summary: SUMMARY, diagnostics: [...diagnostics, ...duplicates] });

@@ -321,10 +321,9 @@ export function interpretPrisma6Documents(
     }
     for (const symbol of Object.values(symbolTable.defaultNamespace.models)) {
       if (!claimName('model', symbol.name, sourceId, symbol.span)) continue;
+      models.push({ symbol, sourceId, sources });
       if (symbol.attributes.some((attribute) => attribute.name === 'ignore')) {
         ignoredModels.add(symbol.name);
-      } else {
-        models.push({ symbol, sourceId, sources });
       }
     }
   }
@@ -341,8 +340,8 @@ export function interpretPrisma6Documents(
     });
   }
 
-  const duplicates = [...models, ...enumBlocks].flatMap(({ symbol, sources }) =>
-    duplicateAttributes(symbol, sources, ['relation', 'default', 'map', 'unique']),
+  const duplicates = [...models, ...compositeTypes, ...enumBlocks].flatMap(({ symbol, sources }) =>
+    duplicateAttributes(symbol, sources, 'prisma6'),
   );
   if (duplicates.length > 0) {
     diagnostics.push(...duplicates);
@@ -358,7 +357,7 @@ export function interpretPrisma6Documents(
     enumSites.set(located.symbol.name, read.site);
   }
 
-  const modelNames = new Set([...models.map((m) => m.symbol.name), ...ignoredModels]);
+  const modelNames = new Set(models.map((m) => m.symbol.name));
   const compositeTypeNames = new Set(compositeTypes.map((c) => c.symbol.name));
   const enumNames = new Set(enumBlocks.map((located) => located.symbol.name));
   const typeContext: TypeContext = {
@@ -380,6 +379,7 @@ export function interpretPrisma6Documents(
 
   const builds = new Map<string, ModelBuild>();
   for (const located of models) {
+    if (ignoredModels.has(located.symbol.name)) continue;
     builds.set(located.symbol.name, readModel(located, modelNames, ignoredModels, typeContext));
   }
 

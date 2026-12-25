@@ -2441,6 +2441,7 @@ function stiRefusalDiagnostic(
 export function duplicateAttributes(
   owner: ModelSymbol | BlockSymbol | NamedTypeSymbol,
   sources: PslSources,
+  dialect: 'prisma8' | 'prisma7',
 ): ContractSourceDiagnostic[] {
   const duplicates: ContractSourceDiagnostic[] = [];
   function check(
@@ -2452,14 +2453,17 @@ export function duplicateAttributes(
     if (attributes.length < 2) return;
     const counts = new Map<string, number>();
     for (const attribute of attributes) {
-      const { name } = attribute;
+      const name = attribute.name.startsWith('db.') ? 'db.*' : attribute.name;
       if (!names.includes(name)) continue;
       const count = (counts.get(name) ?? 0) + 1;
       counts.set(name, count);
       if (count !== 2) continue;
       duplicates.push({
         code: 'PSL_DUPLICATE_ATTRIBUTE',
-        message: `\`${prefix}${name}\` declared more than once on ${subject}.`,
+        message:
+          name === 'db.*'
+            ? `Native type declared more than once on ${subject}.`
+            : `\`${prefix}${name}\` declared more than once on ${subject}.`,
         sourceId: sources.sourceFileFor(attribute.node.syntax).filename,
         span: attribute.span,
       });
@@ -2467,15 +2471,15 @@ export function duplicateAttributes(
   }
 
   if (owner.kind === 'model') {
+    const fieldAttributes =
+      dialect === 'prisma8'
+        ? ['relation', 'default', 'map', 'unique']
+        : ['relation', 'default', 'map', 'unique', 'db.*'];
+    const modelAttributes = dialect === 'prisma8' ? ['map', 'base', 'discriminator'] : ['map'];
     for (const field of Object.values(owner.fields)) {
-      check(
-        field.attributes,
-        ['relation', 'default', 'map', 'unique'],
-        '@',
-        `field "${owner.name}.${field.name}"`,
-      );
+      check(field.attributes, fieldAttributes, '@', `field "${owner.name}.${field.name}"`);
     }
-    check(owner.attributes, ['map'], '@@', `model "${owner.name}"`);
+    check(owner.attributes, modelAttributes, '@@', `model "${owner.name}"`);
   } else if (owner.kind === 'namedType') {
     check(owner.attributes, ['default'], '@', `type alias "${owner.name}"`);
   } else {
@@ -2580,7 +2584,7 @@ export function interpretPslDocumentToSqlContract(
     }
   }
   const duplicates = [...models, ...Object.values(input.symbolTable.namedTypes)].flatMap((owner) =>
-    duplicateAttributes(owner, input.sources),
+    duplicateAttributes(owner, input.sources, 'prisma8'),
   );
   if (duplicates.length > 0) {
     return notOk({

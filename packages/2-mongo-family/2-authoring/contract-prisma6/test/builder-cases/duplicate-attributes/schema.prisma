@@ -13,3 +13,10 @@ enum Role {
   @@map("first")
   @@map("last")
 }
+
+model Ignored {
+  id String @id @map("_id") @db.ObjectId
+  @@map("a")
+  @@map("b")
+  @@ignore
+}
