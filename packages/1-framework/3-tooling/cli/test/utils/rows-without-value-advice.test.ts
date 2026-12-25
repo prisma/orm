@@ -128,7 +128,7 @@ describe('the advice for rows a required field has no value for', () => {
         FROM_PROJECT,
       ).fix,
     ).toBe(
-      'Make field "Item.code" optional in the contract source; then run `{bin} contract emit` and `{bin} db init`; then make it required again in the contract source; then run `{bin} contract emit`; then run `{bin} db update`, which says how to give the rows a value.',
+      'Make field "Item.code" optional in the contract source; then run `{bin} contract emit` and `{bin} db init`; then make it required again in the contract source; then run `{bin} contract emit`; then look at `{bin} db update --dry-run`, because the update also drops what no contract declares; then run `{bin} db update`, which says how to give the rows a value.',
     );
   });
 
@@ -145,7 +145,7 @@ describe('the advice for rows a required field has no value for', () => {
         { ...FROM_PROJECT, rerunArgs: ['--advance-ref', 'staging'] },
       ).fix,
     ).toBe(
-      'Make field "Item.code" optional in the contract source; then run `{bin} contract emit` and `{bin} db init --advance-ref staging`; then make it required again in the contract source; then run `{bin} contract emit`; then run `{bin} db update --advance-ref staging`, which says how to give the rows a value.',
+      'Make field "Item.code" optional in the contract source; then run `{bin} contract emit` and `{bin} db init --advance-ref staging`; then make it required again in the contract source; then run `{bin} contract emit`; then look at `{bin} db update --advance-ref staging --dry-run`, because the update also drops what no contract declares; then run `{bin} db update --advance-ref staging`, which says how to give the rows a value.',
     );
   });
 
@@ -251,7 +251,7 @@ describe('the advice for rows a required field has no value for', () => {
       ).fix,
     ]).toEqual([
       'Plan it with `{bin} migration plan --from db --backfill Item.note --config app/prisma.config.ts`; then fill the backfill steps in the migration.ts that plan writes; then run the migration.ts that plan writes with `node <migration directory>/migration.ts --config app/prisma.config.ts`; then run `{bin} db migrate --config app/prisma.config.ts`. Or: Make the field optional in the contract source; then run `{bin} contract emit --config app/prisma.config.ts`; then run `{bin} db update --config app/prisma.config.ts`.',
-      'Make field "Item.note" optional in the contract source; then run `{bin} contract emit --config app/prisma.config.ts` and `{bin} db init --config app/prisma.config.ts`; then make it required again in the contract source; then run `{bin} contract emit --config app/prisma.config.ts`; then run `{bin} db update --config app/prisma.config.ts`, which says how to give the rows a value.',
+      'Make field "Item.note" optional in the contract source; then run `{bin} contract emit --config app/prisma.config.ts` and `{bin} db init --config app/prisma.config.ts`; then make it required again in the contract source; then run `{bin} contract emit --config app/prisma.config.ts`; then look at `{bin} db update --dry-run --config app/prisma.config.ts`, because the update also drops what no contract declares; then run `{bin} db update --config app/prisma.config.ts`, which says how to give the rows a value.',
     ]);
   });
 
