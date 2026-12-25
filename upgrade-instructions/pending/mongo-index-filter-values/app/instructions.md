@@ -51,7 +51,7 @@ db.users.aggregate([
 
 - **`$match`:** take the filter from the index's `partialFilterExpression` in the `contract.json` you emitted in step 1, not from the schema. For an index of a variant it also holds the variant's condition, such as `"type": "bug"`, and without that the query reports documents that do not repeat each other. In `mongosh`, write its values as `ObjectId('…')`, `ISODate('…')`, `Long('…')` and `NumberDecimal('…')`.
 - **`$group`:** list every field of the index, by its stored name, each in `$ifNull`. A unique index takes a missing field and `null` for one value.
-- **A list field:** the index holds each element of the list, and an empty list as a value of its own. For a list `tags`, put these two stages after the first `$match`: `{ $set: { tags: { $cond: [{ $eq: ['$tags', []] }, ['(empty list)'], '$tags'] } } }, { $unwind: { path: '$tags', preserveNullAndEmptyArrays: true } }`.
+- **A list field:** the index holds each element of the list, and an empty list as a value of its own. For a list `tags`, put these two stages after the first `$match`: `{ $set: { tags: { $cond: [{ $eq: ['$tags', []] }, [[]], '$tags'] } } }, { $unwind: { path: '$tags', preserveNullAndEmptyArrays: true } }`.
 - **A collation:** when the index or its collection has one, pass it as the second argument, for example `aggregate([…], { collation: { locale: 'en', strength: 2 } })`. Otherwise the query misses values that differ only in what the collation ignores, such as upper and lower case.
 
 If the query returns documents, show them to the user and agree on which to keep before you change any data. `ids` has the documents that share a value.
@@ -64,6 +64,8 @@ Between the drop and the create, a unique index refuses nothing. If the applicat
 - **With `prisma db update` only:** run it. It does the same.
 
 If a create fails, the error names the index and the repeated value. Correct the documents as in step 2, and run the same command again until it succeeds: it creates the indexes that are still missing.
+
+`prisma db migrate` starts again at the first operation, so it may now stop with `MIGRATION.PRECHECK_FAILED` at the drop of an index that the failed run has already replaced: the index no longer has the old filter. Drop that index in `mongosh`, for example `db.users.dropIndex('email_1')`, and run the command again. It creates the index once more. Do this only after a failed run of this migration, and only for an index whose filter is already the new one in `db.users.getIndexes()`.
 
 Then run `prisma db verify`, which now passes. To see which indexes differ before you replace them, run `prisma db verify --schema-only` after step 1: it lists each one as missing and as extra, under the same name.
 
