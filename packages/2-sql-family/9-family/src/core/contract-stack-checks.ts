@@ -14,7 +14,11 @@ import {
   validateCodecTypeParams,
 } from '@internal/framework-components/codec';
 import type { AssembledAuthoringContributions } from '@internal/framework-components/control';
-import { modelSourceOf } from '@internal/sql-contract/family-wiring';
+import {
+  type ModelSource,
+  modelSourceOf,
+  modelSources,
+} from '@internal/sql-contract/family-wiring';
 import {
   isStorageTypeInstance,
   nonEmptyTypeParams,
@@ -47,30 +51,17 @@ function tablesOf(storage: SqlStorage) {
   );
 }
 
-/** Every table and view, with its columns. */
-function tablesAndViewsOf(
-  storage: SqlStorage,
-): readonly { readonly path: string; readonly columns: StorageTable['columns'] }[] {
-  const views = Object.entries(storage.namespaces).flatMap(([namespaceId, namespace]) =>
-    Object.entries(namespace.entries.view ?? {}).map(([viewName, view]) => ({
-      path: `storage.namespaces.${namespaceId}.entries.view.${viewName}`,
-      columns: view.columns,
-    })),
-  );
-  return [
-    ...tablesOf(storage).map(({ path, table }) => ({ path, columns: table.columns })),
-    ...views,
-  ];
-}
+const pathOf = ({ namespaceId, entityKind, name }: ModelSource): string =>
+  `storage.namespaces.${namespaceId}.entries.${entityKind}.${name}`;
 
 function dataTypeProblems(
   storage: SqlStorage,
   codecLookup: CodecLookupWithDescriptors,
 ): readonly string[] {
   const typed = [
-    ...tablesAndViewsOf(storage).flatMap(({ path, columns }) =>
-      Object.entries(columns).map(([columnName, column]) => ({
-        path: `${path}.columns.${columnName}`,
+    ...modelSources(storage).flatMap((source) =>
+      Object.entries(source.columns).map(([columnName, column]) => ({
+        path: `${pathOf(source)}.columns.${columnName}`,
         codecId: column.codecId,
         dataType: column.dataType,
       })),
@@ -121,9 +112,9 @@ function fieldTypesOf(
 function parameterizedPlaces(contract: Contract<SqlStorage>): readonly ParameterizedPlace[] {
   const storage = contract.storage;
   return [
-    ...tablesAndViewsOf(storage).flatMap(({ path, columns }) =>
-      Object.entries(columns).map(([columnName, column]) => ({
-        path: `${path}.columns.${columnName}`,
+    ...modelSources(storage).flatMap((source) =>
+      Object.entries(source.columns).map(([columnName, column]) => ({
+        path: `${pathOf(source)}.columns.${columnName}`,
         codecId: column.codecId,
         typeParams: column.typeParams,
       })),
@@ -182,7 +173,7 @@ function typeParamsProblems(
 /** Refuses, with the data type's own `CONTRACT.TYPE_PARAMS_INVALID`, the first column or storage type that gives type parameters its data type refuses, as planning and the client refuse them. */
 function assertDataTypesAcceptParams(storage: SqlStorage, dataTypes: DataTypeLookup): void {
   const places = [
-    ...tablesAndViewsOf(storage).flatMap(({ columns }) => Object.values(columns)),
+    ...modelSources(storage).flatMap(({ columns }) => Object.values(columns)),
     ...Object.values(storage.types ?? {}).filter(isStorageTypeInstance),
   ];
   for (const { dataType, typeParams } of places) {

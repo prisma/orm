@@ -1,3 +1,6 @@
+import type { Contract } from '@internal/contract/types';
+import { modelSourceNamed } from '@internal/sql-contract/family-wiring';
+import type { SqlStorage } from '@internal/sql-contract/types';
 import { InvariantError } from '@internal/utils/invariant-error';
 import { resolveRowIdentityColumns } from '../collection-contract';
 import { type HiddenColumns, readsNoRows, relatedReadsOf } from '../collection-dispatch';
@@ -33,7 +36,7 @@ export function addIncludeNodes(
   const { namespaceId, tableName } = parentTables.root.storage;
   const identity = resolveRowIdentityColumns(contract, namespaceId, tableName);
   if (identity.length === 0) {
-    throw identityMissing(parentModel.modelName, tableName, first.include.relationName);
+    throw identityMissing(contract, parentModel, first.include.relationName);
   }
   const { root } = parentTables;
   const keyColumns = identity.map((column): ColumnMapping => {
@@ -70,11 +73,29 @@ export function addIncludeNodes(
   });
 }
 
-export function identityMissing(modelName: string, tableName: string, include: string) {
+export function identityMissing(
+  contract: Contract<SqlStorage>,
+  { modelName, tables }: ParentModel,
+  include: string,
+) {
+  const { namespaceId, tableName } = tables.root.storage;
+  const entityKind =
+    modelSourceNamed(contract.storage, namespaceId, tableName)?.entityKind ?? 'table';
+  const missing =
+    entityKind === 'table'
+      ? `table "${tableName}" has no primary key, and no unique constraint whose columns are all NOT NULL`
+      : `view "${tableName}" states no unique key whose fields are all required`;
   return ormError(
     'ORM.ROW_IDENTITY_MISSING',
-    `Cannot load include "${include}" of model "${modelName}": table "${tableName}" has no primary key, and no unique constraint whose columns are all NOT NULL, to match the included rows to their parent rows by.`,
-    { meta: { model: modelName, table: tableName, include } },
+    `Cannot load include "${include}" of model "${modelName}": ${missing}, to match the included rows to their parent rows by.`,
+    {
+      ...(entityKind === 'view'
+        ? {
+            fix: "State a unique key on the view's model whose fields are all required, or query the related model separately.",
+          }
+        : {}),
+      meta: { model: modelName, [entityKind]: tableName, include },
+    },
   );
 }
 

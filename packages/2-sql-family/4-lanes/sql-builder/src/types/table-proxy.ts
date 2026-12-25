@@ -166,6 +166,34 @@ export type WhereFilter<
   Name extends TableNamesInNamespace<C, NsId>,
 > = ExpressionBuilder<TableScope<C, NsId, Name>, ContractToQC<C, NsId, Name>>;
 
+export declare const TableOrView: unique symbol;
+
+/** What a method that writes needs: a table. Its name is what the compile error prints on a database view. */
+export interface NotADatabaseView {
+  readonly [TableOrView]?: 'table' | undefined;
+}
+
+/** The `this` of a method that writes: a table, or `Detached`, which is what a method has that is passed on as a function. */
+type WritesOnATable<Detached> = Detached | (object & NotADatabaseView);
+
+/** It distributes over the contract, so that a table stands for a table in code generic over the contract, which can write to it. It looks for a table first, so that a contract typed `any` has tables. */
+type TableOrViewKind<
+  C extends TableProxyContract,
+  NsId extends string,
+  Name extends string,
+> = C extends unknown
+  ? [C['storage']['namespaces'][NsId]['entries']] extends [
+      { readonly table: { readonly [K in Name]: unknown } },
+    ]
+    ? 'table'
+    : C['storage']['namespaces'][NsId]['entries'] extends { readonly view: infer Views }
+      ? Name extends keyof Views
+        ? `${Name} is a database view, and nothing writes to a view`
+        : 'table'
+      : 'table'
+  : never;
+
+/** A table of the contract, or a database view, which offers the same for reading and refuses to be written to. */
 export interface TableProxy<
   C extends TableProxyContract,
   NsId extends string,
@@ -176,10 +204,13 @@ export interface TableProxy<
 > extends JoinSource<TableScopeTable<C, NsId, Name>, Alias>,
     WithSelect<QC, AvailableScope, EmptyRow>,
     WithJoin<QC, AvailableScope, C['requiredCapabilities']> {
+  /** Whether this is a table. It exists in the types only. */
+  readonly [TableOrView]?: TableOrViewKind<C, NsId, Name>;
+
   /** The table's columns, for naming in a raw statement's row spec. */
   readonly columns: ColumnRefs<C, NsId, Name>;
 
-  /** The table's indexes, keyed by the name the contract source gave each, with their columns bound to this table's alias. */
+  /** The table's indexes, keyed by the name the contract source gave each, with their columns bound to this table's alias. A view has none. */
   readonly indexes: IndexReferences<C, NsId, Name>;
 
   as<NewAlias extends string>(
@@ -187,21 +218,24 @@ export interface TableProxy<
   ): TableProxy<C, NsId, Name, NewAlias, RebindScope<AvailableScope, Alias, NewAlias>, QC>;
 
   insert(
+    this: WritesOnATable<void>,
     rows: ReadonlyArray<
       ResolvedInsertValues<C, NsId, NamespaceTable<C, NsId, Name>, Name, QC['codecTypes']>
     >,
   ): InsertQuery<QC, AvailableScope, EmptyRow>;
 
   update(
+    this: WritesOnATable<void>,
     set: ResolvedUpdateValues<C, NsId, NamespaceTable<C, NsId, Name>, Name, QC['codecTypes']>,
   ): UpdateQuery<QC, AvailableScope, EmptyRow>;
 
   update(
+    this: WritesOnATable<void>,
     callback: (
       fields: FieldProxy<AvailableScope>,
       fns: Functions<QC>,
     ) => ResolvedUpdateExpressions<NamespaceTable<C, NsId, Name>>,
   ): UpdateQuery<QC, AvailableScope, EmptyRow>;
 
-  delete(): DeleteQuery<QC, AvailableScope, EmptyRow>;
+  delete(this: WritesOnATable<void>): DeleteQuery<QC, AvailableScope, EmptyRow>;
 }

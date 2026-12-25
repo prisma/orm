@@ -16,7 +16,7 @@ import { loadsIncludesPerRelation } from '../include-strategy';
 import { projectTableColumns, returningProjection } from '../mutation-statements';
 import { buildOrmQueryPlan, deriveParamsFromAst } from '../query-plan-meta';
 import { queryPlanRows } from '../query-plan-rows';
-import { storageTableForContract } from '../storage-resolution';
+import { sourceForContract } from '../storage-resolution';
 import type { CallContext } from '../types';
 import type { Edge, NodeId, StorageRow } from './edge';
 import type { Graph } from './graph';
@@ -67,7 +67,7 @@ function returnCallerColumns(graph: Graph, callerRows: DescribeCollectionRowsOpt
   const { contract } = context;
   const { root } = state.tables;
   const { namespaceId, tableName } = root.storage;
-  const rootColumns = storageTableForContract(contract, namespaceId, tableName).columns;
+  const rootColumns = sourceForContract(contract, namespaceId, tableName).columns;
   const columns =
     state.selectedFields === undefined
       ? returningProjection(contract, modelName, root, undefined)

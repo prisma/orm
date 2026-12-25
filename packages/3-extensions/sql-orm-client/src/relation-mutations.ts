@@ -18,6 +18,7 @@ import {
   type RelationCollection,
 } from './relation-mutator';
 import type { MutationCreateInput, MutationUpdateInput, RelationMutation } from './types';
+import { assertRelationIsWritten } from './write-guards';
 
 export interface JunctionRelation extends ResolvedRelation {
   readonly through: ResolvedThrough;
@@ -105,6 +106,7 @@ function parseModelInput(
       continue;
     }
     assertRelationInThisSpace(messageName, fieldName, relation);
+    assertRelationIsWritten(contract, messageName, fieldName, relation);
 
     if (!isRelationMutationCallback(value)) {
       throw ormError(
