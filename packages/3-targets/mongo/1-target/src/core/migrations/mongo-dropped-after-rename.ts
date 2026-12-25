@@ -13,7 +13,7 @@ import {
 } from '@internal/mongo-query-ast/control';
 import type { MongoQueryPlan } from '@internal/mongo-query-ast/execution';
 import type { MongoMigrationRunnerFailure } from './mongo-apply-records';
-import { copyTargetOf } from './mongo-copy-target';
+import { copiesInto, copyTargetOfCommand } from './mongo-copy-target';
 import { EXTENSION_MIGRATION_TEXT } from './mongo-plan-text';
 import { migrationNameOf, type PlannedMigration } from './mongo-planned-migrations';
 import { UPGRADE_SECTION } from './mongo-recorded-migrations';
@@ -40,8 +40,12 @@ interface EndangeredDrop {
   readonly failing: Rename;
 }
 
-/** Whether `plan` can make the collection. Every write that can create a collection has to be listed here: one that is missing makes the check stop a healthy run. */
-function planMayCreate(plan: MongoQueryPlan, collection: string): boolean {
+/** Whether `plan` can make the collection in `database`. Every write that can create a collection has to be listed here: one that is missing makes the check stop a healthy run. */
+function planMayCreate(
+  plan: MongoQueryPlan,
+  collection: string,
+  database: string | undefined,
+): boolean {
   const { command } = plan;
   switch (command.kind) {
     case 'insertOne':
@@ -55,13 +59,8 @@ function planMayCreate(plan: MongoQueryPlan, collection: string): boolean {
     case 'rawFindOneAndUpdate':
       return command.upsert && command.collection === collection;
     case 'rawAggregate':
-      return copyTargetOf(plan)?.collection === collection;
     case 'aggregate':
-      return command.pipeline.some((stage) => {
-        if (stage.kind === 'out') return stage.collection === collection;
-        if (stage.kind !== 'merge') return false;
-        return (typeof stage.into === 'string' ? stage.into : stage.into.coll) === collection;
-      });
+      return copiesInto(copyTargetOfCommand(command), collection, database);
     case 'rawUpdateOne':
     case 'rawUpdateMany':
     case 'deleteOne':
@@ -78,14 +77,17 @@ function planMayCreate(plan: MongoQueryPlan, collection: string): boolean {
 class PendingCollections {
   readonly #steps: readonly Step[];
   readonly #exists: (collection: string) => boolean;
+  readonly #database: string | undefined;
   readonly #mayExist = new Map<string, boolean>();
 
   constructor(
     operations: readonly AnyMongoMigrationOperation[],
     exists: (collection: string) => boolean,
+    database: string | undefined,
   ) {
     this.#steps = stepsOf(operations);
     this.#exists = exists;
+    this.#database = database;
   }
 
   /** The last drop that would delete documents an earlier run renamed into place, of those `counts` accepts: its renames ran last, so the name holds what they brought. */
@@ -99,8 +101,8 @@ class PendingCollections {
   #dropBefore(rename: Rename): EndangeredDrop | undefined {
     const drop = this.#steps
       .filter(
-        ({ operation, command }) =>
-          operation < rename.operation &&
+        ({ command }, step) =>
+          step < rename.step &&
           command instanceof DropCollectionCommand &&
           command.collection === rename.to,
       )
@@ -123,7 +125,7 @@ class PendingCollections {
   /** The later rename that takes the name `rename` frees, unless something else may make a collection of that name before it. */
   #renameToFreedName(rename: Rename): Rename | undefined {
     const next = renamesOf(this.#steps).find(
-      ({ to, operation }) => to === rename.from && operation > rename.operation,
+      ({ to, step }) => to === rename.from && step > rename.step,
     );
     return next === undefined || this.#mayBeMadeBetween(next.to, rename.step, next.step)
       ? undefined
@@ -149,7 +151,7 @@ class PendingCollections {
   #mayMake(step: number, collection: string): boolean {
     const command = this.#steps[step]?.command;
     if (command === undefined) return false;
-    if ('command' in command) return planMayCreate(command, collection);
+    if ('command' in command) return planMayCreate(command, collection, this.#database);
     if (command instanceof RenameCollectionCommand) {
       return command.to === collection && this.#mayExistBefore(command.collection, step);
     }
@@ -186,8 +188,22 @@ function renamesToDroppedName(operations: readonly AnyMongoMigrationOperation[])
   );
 }
 
-/** The number of documents in a collection, or `undefined` when it could not be read. */
-export type CountDocuments = (collection: string) => Promise<number | undefined>;
+/** What the check reads of the database. */
+export interface DatabaseReads {
+  readonly inspection: Inspection;
+  /** The number of documents in a collection, or `undefined` when it could not be read. */
+  readonly countDocuments: (collection: string) => Promise<number | undefined>;
+  /** The name of the database that `collection` is in, or `undefined` when it could not be read. */
+  readonly databaseOf: (collection: string) => Promise<string | undefined>;
+}
+
+/** Whether a pending copy names the database it writes into. Only then does the check need the name of its own. */
+function copiesNameDatabase(operations: readonly AnyMongoMigrationOperation[]): boolean {
+  return stepsOf(operations).some(
+    ({ command }) =>
+      'command' in command && copyTargetOfCommand(command.command)?.database !== undefined,
+  );
+}
 
 type Listed = Readonly<Record<string, unknown>>;
 
@@ -221,8 +237,7 @@ async function collectionsMadeByWrite(
 export async function dropOfRenamedCollection(
   operations: readonly AnyMongoMigrationOperation[],
   migrations: readonly PlannedMigration[],
-  inspection: Inspection,
-  count: CountDocuments,
+  { inspection, countDocuments, databaseOf }: DatabaseReads,
   space: string,
 ): Promise<MongoMigrationRunnerFailure | undefined> {
   if (!renamesToDroppedName(operations)) return undefined;
@@ -235,7 +250,14 @@ export async function dropOfRenamedCollection(
     listed,
     inspection,
   );
-  const boundToFail = new PendingCollections(operations, exists).endangeredDrop(
+  const collection = listed.find(({ type }) => type === undefined || type === 'collection')?.[
+    'name'
+  ];
+  const database =
+    copiesNameDatabase(operations) && typeof collection === 'string'
+      ? await databaseOf(collection)
+      : undefined;
+  const boundToFail = new PendingCollections(operations, exists, database).endangeredDrop(
     ({ renames, failing }) => exists(renames[0].to) || failing === renames[0],
   );
   const found =
@@ -243,6 +265,7 @@ export async function dropOfRenamedCollection(
     new PendingCollections(
       operations,
       (name) => exists(name) && !madeByWrite.has(name),
+      database,
     ).endangeredDrop(({ renames }) => {
       const dropped = listing(renames[0].to);
       return dropped !== undefined && Object.hasOwn(optionsOf(dropped), 'validator');
@@ -281,7 +304,7 @@ export async function dropOfRenamedCollection(
             name,
             from,
             made,
-            counts: { dropped: await count(name), made: await count(made) },
+            counts: { dropped: await countDocuments(name), made: await countDocuments(made) },
             wayOut: sameMigration
               ? undoText(made)
               : `${followText(name)} It also says what to do with the documents that ${made} holds now.`,

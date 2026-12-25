@@ -2120,8 +2120,11 @@ export class MongoMigrationRunner {
     const dropAfterRename = await dropOfRenamedCollection(
       operations,
       migrations,
-      this.deps.inspectionExecutor,
-      (collection) => this.countDocuments(collection),
+      {
+        inspection: this.deps.inspectionExecutor,
+        countDocuments: (collection) => this.countDocuments(collection),
+        databaseOf: (collection) => this.databaseOf(collection),
+      },
       space,
     );
     if (dropAfterRename !== undefined) return notOk(dropAfterRename);
@@ -3017,6 +3020,17 @@ export class MongoMigrationRunner {
       if (documents !== 0) return documents;
       const first = await this.firstRow(rawAggregate(collection, [{ $limit: 1 }]));
       return first === undefined ? 0 : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** The name of the database that `collection` is in, or `undefined` when it cannot be read. A database's name has no dot. */
+  private async databaseOf(collection: string): Promise<string | undefined> {
+    try {
+      const row = await this.firstRow(rawAggregate(collection, [{ $collStats: {} }]));
+      const namespace = row?.['ns'];
+      return typeof namespace === 'string' ? namespace.split('.', 1)[0] : undefined;
     } catch {
       return undefined;
     }

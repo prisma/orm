@@ -25,10 +25,9 @@ import { StubInspectionExecutor } from './mongo-runner-harness';
 
 const DROP = dropCollection('a');
 const RENAME = renameCollection('b', 'a');
-const copyInto = (collection: string) =>
-  dataTransform('copy', {
-    run: () => rawAggregate('old', [{ $merge: { into: collection } }]),
-  });
+const rawCopy = (stage: Record<string, unknown>) =>
+  dataTransform('copy', { run: () => rawAggregate('old', [stage]) });
+const copyInto = (collection: string) => rawCopy({ $merge: { into: collection } });
 
 const structuredCopy = (stage: MongoOutStage | MongoMergeStage) => {
   const plan = rawUpdateMany('old', {}, {});
@@ -91,6 +90,7 @@ async function stopOn(
   live: Readonly<Record<string, Collection>>,
   dirNameOf: (index: number) => string = (index) => `${index + 1}`,
   space = 'app',
+  database: string | undefined = 'shop',
 ) {
   const inspection = new InspectionOf(live);
   let end = 0;
@@ -109,8 +109,11 @@ async function stopOn(
   return dropOfRenamedCollection(
     migrations.flat(),
     planned,
-    inspection,
-    async (collection) => live[collection]?.documents,
+    {
+      inspection,
+      countDocuments: async (collection) => live[collection]?.documents,
+      databaseOf: async () => database,
+    },
     space,
   );
 }
@@ -130,8 +133,20 @@ describe('dropOfRenamedCollection', () => {
       [structuredCopy(new MongoMergeStage({ into: 'other' }))],
     ],
     [
-      'a $merge goes into another collection, named with its database',
-      [structuredCopy(new MongoMergeStage({ into: { db: 'app', coll: 'other' } }))],
+      'a $merge goes into its name in another database',
+      [structuredCopy(new MongoMergeStage({ into: { db: 'archive', coll: 'b' } }))],
+    ],
+    [
+      'a $out goes into its name in another database',
+      [structuredCopy(new MongoOutStage('b', 'archive'))],
+    ],
+    [
+      'a raw $merge goes into its name in another database',
+      [rawCopy({ $merge: { into: { db: 'archive', coll: 'b' } } })],
+    ],
+    [
+      'a raw $out goes into its name in another database',
+      [rawCopy({ $out: { db: 'archive', coll: 'b' } })],
     ],
     ['a rename to its name has no source', [renameCollection('c', 'b')]],
   ])('stops when the collection to rename is missing and %s', async (_name, between) => {
@@ -159,7 +174,17 @@ describe('dropOfRenamedCollection', () => {
     ],
     [
       'a $merge that names the database makes it',
-      [[DROP], [structuredCopy(new MongoMergeStage({ into: { db: 'app', coll: 'b' } })), RENAME]],
+      [[DROP], [structuredCopy(new MongoMergeStage({ into: { db: 'shop', coll: 'b' } })), RENAME]],
+      ['a'],
+    ],
+    [
+      'a $out that names the database makes it',
+      [[DROP], [structuredCopy(new MongoOutStage('b', 'shop')), RENAME]],
+      ['a'],
+    ],
+    [
+      'a raw $merge that names the database makes it',
+      [[DROP], [rawCopy({ $merge: { into: { db: 'shop', coll: 'b' } } }), RENAME]],
       ['a'],
     ],
     [
@@ -337,6 +362,37 @@ describe('dropOfRenamedCollection', () => {
     expect(why).toMatch(
       /give it a check in migration\.ts and run that file with node\. .*from a missing a it empties b: first give it a check that finds the documents of a missing in b, and run migration\.ts with node, .* Then rename it back/,
     );
+  });
+
+  it('takes a database a copy names for another one when its own name cannot be read', async () => {
+    const copy = rawCopy({ $merge: { into: { db: 'shop', coll: 'b' } } });
+    const live = { a: MANAGED };
+
+    expect(
+      await dropOfRenamedCollection(
+        [DROP, copy, RENAME],
+        [
+          {
+            edge: { dirName: '1', migrationHash: 'h1', from: 'c0', to: 'c1', operationCount: 3 },
+            start: 0,
+            end: 3,
+          },
+        ],
+        {
+          inspection: new InspectionOf(live),
+          countDocuments: async () => undefined,
+          databaseOf: async () => undefined,
+        },
+        'app',
+      ),
+    ).toMatchObject({ code: 'MIGRATION.PRECHECK_FAILED' });
+  });
+
+  it('stops when one operation both drops and renames', async () => {
+    const both = { ...DROP, execute: [...DROP.execute, ...RENAME.execute] };
+
+    expect(await stopOf([[both]], ['a'])).toMatchObject({ code: 'MIGRATION.PRECHECK_FAILED' });
+    expect(await stopOf([[both]], ['a', 'b'])).toBeUndefined();
   });
 
   it("names no migration.ts for an extension's migration", async () => {
