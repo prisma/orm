@@ -149,6 +149,8 @@ But for most operations the check is better than a record, because it also sees 
 
 **A finished `$out` is never made again,** with a check or without, because it replaces a target that may hold the only copy. An earlier version of this design repeated it when that seemed safe. The reviews found more than ten sequences in which it wasn't: a delete that was interrupted or edited out, a source written again under its old name, a check that finds one late document. The price is that a migration with a hand-written `$out` stops for its user when it is interrupted between the copy and the removal of the source, where it ran again by itself before.
 
+**A `$out` from a collection that doesn't exist** into one that holds documents is refused, with a record or without: it would only empty the target, for example after somebody renamed a collection back.
+
 **The way on is the same in every case.** Stop the writes to the source, and make a backup. Compare the source with the collection that holds the copy, and copy by hand what is missing or newer. Then do by hand what the pending operation would do to the source: drop it, delete the documents or remove the values. The message tells the user to keep the collection when a pending operation still renames or reads it. Run the command again: it finds nothing left to remove and goes on. For a pending update the message says to give it a filter first, in `migration.ts`, that selects only what it still has to change, to run that file with `node`, and to make the change by hand once. Otherwise an update such as a multiplication would run twice. This needs no command, flag or mark of ours. The database is asked on every run, so if the application writes again, the run stops again. Where the copy is a summary and not a copy of documents, the message says to decide whether the summary has to be made again before the source goes. It doesn't advise a check, because the record decides about a `$out`.
 
 **Before it uses the record,** the run compares two things, and stops before it changes anything when one differs:
@@ -168,13 +170,13 @@ But for most operations the check is better than a record, because it also sees 
 - It is written after each operation, and only while the signature and the run's id are as this run left them. It doesn't change `updatedAt`.
 - The update that moves the signature removes it, so a migration is never recorded with its progress left over. That update also requires the run's id.
 - A record whose `updatedAt` isn't the document's is ignored: a release that doesn't know the field has written the signature since.
-- `db update` and `db init` remove it before their first change, not after, because a run of theirs that fails would leave a record that isn't true.
+- `db update` and `db init` write none, so nothing of theirs blocks a later run. While one is there, they refuse (below).
 
 **What changes for users**
 
 - **Renaming a collection back by hand,** which the skill and an error advise today, now stops the run, and the message says to undo it. Those texts change, and then hold only for a database without a record.
 - **Editing a migration after a stop** works as today, except for a drop, rename or unchecked transform that has already run. Such an operation has to stay in the migration.
-- **Going back to the start by hand:** `db update` finishes without the record. To run the migration from its start again, the user removes the field in `mongosh`; the message gives the statement.
+- **Going back to the start by hand:** to run the migration from its start again, the user removes the field in `mongosh`; the message gives the statement.
 - **`db sign` after a stop:** today it succeeds on a database whose data transform never finished, and only a sentence in an error warns of it. With the record it knows, and refuses.
 - **A backup:** restored together with Prisma's collections from before the stop, all is of one moment. Restored without them, or taken during a stop, the uuids differ and the run stops, where today it would drop or copy again. Documents restored into the same collection keep its uuid, so a finished transform is then not repeated for them.
 - **Two runs at once:** the second takes over the id, and the first stops with `MIGRATION.CONCURRENT_CHANGE` at its next write, and not only at the end of a migration as today.
@@ -183,7 +185,7 @@ But for most operations the check is better than a record, because it also sees 
 
 **A database without a signature.** Its first migration has no document to write into, and an application that had its database before Prisma starts there. So the runner writes the document at the empty contract, once an operation has changed the database. It is a place for the record and no signature: the Mongo family reads it as none, and `db sign` replaces it. Tried on real servers with the preview and with `8.0.1`: every command took the same path and gave the same exit code as without it. `8.0.1` shows it as a signature at contract `empty`, which is misleading but loses nothing.
 
-**`db sign` while a migration is unfinished** refuses, with an error of the Mongo family, so no framework type changes. The ways on are `db migrate`, or, when the database already has what the migration would make, doing its remaining changes to documents by hand and removing the record with the statement the message prints. There is no flag for it: people would come to pass it by habit.
+**`db sign`, `db update` and `db init` while a migration is unfinished** refuse with `MIGRATION.UNFINISHED`, an error of the Mongo family, so no framework type changes. They look at every contract space before they change any, `db sign` before it compares the schema, and `db update` before it asks about lost data if the Mongo side can do that alone. In a trial, `db update` after a stop asked for consent, dropped the good copy, set every amount to 0 and succeeded, without a word about the migration. The message says what giving up means: the changes to documents that haven't run never will, and a copy the migration made may be the only good one. The ways on are `db migrate`, or, when the database already has what the migration would make, doing its remaining changes to documents by hand and removing the record with the statement the message prints. There is no flag for it: people would come to pass it by habit.
 
 **A sharded cluster:** through `mongos` the uuids behave as on a replica set, for sharded and other collections (tried with one shard). Resharding gives a new uuid, so a run would stop without need.
 
