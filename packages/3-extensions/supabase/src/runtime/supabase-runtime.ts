@@ -286,24 +286,28 @@ function streamOnSession<Row>(
   open: () => Promise<BoundSession>,
   rows: (session: BoundSession) => AsyncIterable<Row>,
 ): AsyncIterableResult<Row> {
-  const generator = async function* (): AsyncGenerator<Row, void, unknown> {
-    const session = await open();
-    let errored = false;
-    try {
-      for await (const row of rows(session)) {
-        yield row;
-      }
-    } catch (err) {
-      errored = true;
-      await session.destroy(err).catch(() => undefined);
-      throw err;
-    } finally {
-      if (!errored) {
-        await session.release();
-      }
+  return new AsyncIterableResult(rowsOnSession(open, rows));
+}
+
+async function* rowsOnSession<Row>(
+  open: () => Promise<BoundSession>,
+  rows: (session: BoundSession) => AsyncIterable<Row>,
+): AsyncGenerator<Row, void, unknown> {
+  const session = await open();
+  let errored = false;
+  try {
+    for await (const row of rows(session)) {
+      yield row;
     }
-  };
-  return new AsyncIterableResult(generator());
+  } catch (err) {
+    errored = true;
+    await session.destroy(err).catch(() => undefined);
+    throw err;
+  } finally {
+    if (!errored) {
+      await session.release();
+    }
+  }
 }
 
 async function executeOnSession(

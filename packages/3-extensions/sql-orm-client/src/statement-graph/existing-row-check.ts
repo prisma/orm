@@ -54,36 +54,37 @@ export class ExistingRowCheck extends StatementNode<Inputs> {
     if (requirementUnmet(inputs.requires)) {
       return rowsResult([]);
     }
+    return new AsyncIterableResult(this.#checkedRows(run));
+  }
+
+  async *#checkedRows(run: Run): AsyncGenerator<StorageRow, void, unknown> {
     const { existing, inside, owner, ofVariant } = this;
-    const generator = async function* (): AsyncGenerator<StorageRow, void, unknown> {
-      const found = await run.query(existing).toArray();
-      if (found.length === 0) {
-        return;
+    const found = await run.query(existing).toArray();
+    if (found.length === 0) {
+      return;
+    }
+    if ((await run.query(inside).toArray()).length < found.length) {
+      if (
+        ofVariant !== undefined &&
+        (await run.query(ofVariant.rows).toArray()).length < found.length
+      ) {
+        throw ofVariant.refusal(1, 1);
       }
-      if ((await run.query(inside).toArray()).length < found.length) {
-        if (
-          ofVariant !== undefined &&
-          (await run.query(ofVariant.rows).toArray()).length < found.length
-        ) {
-          throw ofVariant.refusal(1, 1);
-        }
-        throw ormError(
-          'ORM.ARGUMENT_INVALID',
-          `upsert() on model "${owner.modelName}" would update a row outside the collection's filter, so it wrote nothing`,
-          {
-            why: 'A collection filtered with where() is a set of rows, and upsert() through it may only update a row inside that set. The row its conflict values match exists and is outside the filter.',
-            fix: 'Give conflict values of a row inside the filter, or call upsert() on the collection without the filter.',
-            meta: {
-              method: 'upsert()',
-              model: owner.modelName,
-              problem: 'existing-row-outside-filter',
-            },
+      throw ormError(
+        'ORM.ARGUMENT_INVALID',
+        `upsert() on model "${owner.modelName}" would update a row outside the collection's filter, so it wrote nothing`,
+        {
+          why: 'A collection filtered with where() is a set of rows, and upsert() through it may only update a row inside that set. The row its conflict values match exists and is outside the filter.',
+          fix: 'Give conflict values of a row inside the filter, or call upsert() on the collection without the filter.',
+          meta: {
+            method: 'upsert()',
+            model: owner.modelName,
+            problem: 'existing-row-outside-filter',
           },
-        );
-      }
-      yield* found;
-    };
-    return new AsyncIterableResult(generator());
+        },
+      );
+    }
+    yield* found;
   }
 
   override withReturning(_columns: readonly ProjectionItem[]): ExistingRowCheck {

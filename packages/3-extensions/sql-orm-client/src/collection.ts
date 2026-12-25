@@ -79,7 +79,7 @@ import {
   collectionMethodTable,
   createCollectionMethods,
 } from './collection-methods';
-import { assertModelFieldNames } from './collection-runtime';
+import { assertModelFieldNames, rowsOnFirstRead } from './collection-runtime';
 import {
   type CollectionTables,
   createCollectionTables,
@@ -2511,8 +2511,7 @@ export class CollectionBase<
     conflictSkip?: InsertConflictSkip,
   ): (queryable: CollectionQueryable) => AsyncIterableResult<Row> {
     if (data.length === 0) {
-      const generator = async function* (): AsyncGenerator<Row, void, unknown> {};
-      return () => new AsyncIterableResult(generator());
+      return () => new AsyncIterableResult(rowsOnFirstRead<Row>(() => []));
     }
 
     const rows = blindCast<

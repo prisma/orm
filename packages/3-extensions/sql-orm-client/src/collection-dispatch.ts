@@ -45,6 +45,7 @@ import {
   mapResultRows,
   mapStorageRowToModelFields,
   type RowEnvelope,
+  rowsOnFirstRead,
   stripHiddenMappedFields,
 } from './collection-runtime';
 import {
@@ -167,14 +168,18 @@ export function consumeRowsWithAttachedIncludes<Row>(
   rows: AsyncIterableResult<Record<string, unknown>>,
   hidden: HiddenColumns,
 ): AsyncIterableResult<Row> {
-  const { context, state, modelName, namespaceId } = options;
-  const generator = async function* (): AsyncGenerator<Row, void, unknown> {
-    const shape = await attachedIncludeRowShaper(context, namespaceId, modelName, state, hidden);
-    for await (const row of rows) {
-      yield blindCast<Row, 'collection row generic matches the selected model shape'>(shape(row));
-    }
-  };
-  return new AsyncIterableResult(generator());
+  return new AsyncIterableResult(rowsWithAttachedIncludes<Row>(options, rows, hidden));
+}
+
+async function* rowsWithAttachedIncludes<Row>(
+  { context, state, modelName, namespaceId }: DescribeCollectionRowsOptions,
+  rows: AsyncIterableResult<Record<string, unknown>>,
+  hidden: HiddenColumns,
+): AsyncGenerator<Row, void, unknown> {
+  const shape = await attachedIncludeRowShaper(context, namespaceId, modelName, state, hidden);
+  for await (const row of rows) {
+    yield blindCast<Row, 'collection row generic matches the selected model shape'>(shape(row));
+  }
 }
 
 type RowShaper = (row: Record<string, unknown>) => Record<string, unknown>;
@@ -318,17 +323,22 @@ function createPreparedRowsConsumer<Row>(
     return (rows) => mapResultRows(rows, (row) => castRow(mapRow(row)));
   }
   return (rows) =>
-    new AsyncIterableResult(
-      (async function* () {
-        const parents = (await rows.toArray()).map((raw) => ({ raw, mapped: mapRow(raw) }));
-        for (const parent of parents) {
-          for (const include of includes) {
-            parent.mapped[include.name] = await include.consume(parent.raw[include.alias]);
-          }
-        }
-        for (const parent of parents) yield castRow(parent.mapped);
-      })(),
-    );
+    new AsyncIterableResult(preparedRowsWithIncludes(rows, mapRow, includes, castRow));
+}
+
+async function* preparedRowsWithIncludes<Row>(
+  rows: AsyncIterableResult<Record<string, unknown>>,
+  mapRow: RowShaper,
+  includes: readonly IncludeConsumer[],
+  castRow: (row: Record<string, unknown>) => Row,
+): AsyncGenerator<Row, void, unknown> {
+  const parents = (await rows.toArray()).map((raw) => ({ raw, mapped: mapRow(raw) }));
+  for (const parent of parents) {
+    for (const include of includes) {
+      parent.mapped[include.name] = await include.consume(parent.raw[include.alias]);
+    }
+  }
+  for (const parent of parents) yield castRow(parent.mapped);
 }
 
 function createPreparedIncludeConsumer(
@@ -544,12 +554,7 @@ export function describeCollectionQuery<Row>(
   };
   return {
     hashInput: planHashInput(() => query().plan),
-    rows: (scope) => {
-      const generator = async function* (): AsyncGenerator<Row, void, unknown> {
-        yield* runQuery(scope, query());
-      };
-      return new AsyncIterableResult(generator());
-    },
+    rows: (scope) => new AsyncIterableResult(rowsOnFirstRead(() => runQuery(scope, query()))),
   };
 }
 
@@ -576,51 +581,59 @@ function consumeIncludeRows<Row>(
   modelName: string,
   rows: AsyncIterableResult<Record<string, unknown>>,
 ): AsyncIterableResult<Row> {
+  return new AsyncIterableResult(
+    rowsWithIncludes<Row>(context, state, namespaceId, modelName, rows),
+  );
+}
+
+async function* rowsWithIncludes<Row>(
+  context: CodecExecutionContext,
+  state: CollectionState,
+  namespaceId: string,
+  modelName: string,
+  rows: AsyncIterableResult<Record<string, unknown>>,
+): AsyncGenerator<Row, void, unknown> {
   const { contract } = context;
-  const generator = async function* (): AsyncGenerator<Row, void, unknown> {
-    const parentRowsRaw = await rows.toArray();
-    if (parentRowsRaw.length === 0) {
-      return;
-    }
+  const parentRowsRaw = await rows.toArray();
+  if (parentRowsRaw.length === 0) {
+    return;
+  }
 
-    const polyInfo = resolvePolymorphismInfo(contract, namespaceId, modelName);
-    const parentRows: RowEnvelope[] = parentRowsRaw.map((row) => {
-      const mapped = polyInfo
-        ? mapPolymorphicRow(
-            contract,
-            namespaceId,
-            modelName,
-            polyInfo,
-            state.tables,
-            row,
-            state.variantValue,
-          )
-        : mapStorageRowToModelFields(contract, namespaceId, modelName, row);
-      return { raw: row, mapped };
-    });
-
-    const bindings: IncludedColumnBindings = new WeakMap();
-    for (const parent of parentRows) {
-      for (const include of state.includes) {
-        parent.mapped[include.relationName] = await decodeIncludePayload(
+  const polyInfo = resolvePolymorphismInfo(contract, namespaceId, modelName);
+  const parentRows: RowEnvelope[] = parentRowsRaw.map((row) => {
+    const mapped = polyInfo
+      ? mapPolymorphicRow(
           contract,
-          context,
-          include,
-          parent.raw[include.alias],
-          bindings,
-        );
-      }
-    }
+          namespaceId,
+          modelName,
+          polyInfo,
+          state.tables,
+          row,
+          state.variantValue,
+        )
+      : mapStorageRowToModelFields(contract, namespaceId, modelName, row);
+    return { raw: row, mapped };
+  });
 
-    for (const row of parentRows) {
-      yield blindCast<
-        Row,
-        'collection row generic is supplied by the caller and matched to the selected model shape'
-      >(row.mapped);
+  const bindings: IncludedColumnBindings = new WeakMap();
+  for (const parent of parentRows) {
+    for (const include of state.includes) {
+      parent.mapped[include.relationName] = await decodeIncludePayload(
+        contract,
+        context,
+        include,
+        parent.raw[include.alias],
+        bindings,
+      );
     }
-  };
+  }
 
-  return new AsyncIterableResult(generator());
+  for (const row of parentRows) {
+    yield blindCast<
+      Row,
+      'collection row generic is supplied by the caller and matched to the selected model shape'
+    >(row.mapped);
+  }
 }
 
 /**

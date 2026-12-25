@@ -250,12 +250,23 @@ export function mapResultRows<TIn, TOut>(
   result: AsyncIterableResult<TIn>,
   mapper: (value: TIn) => TOut,
 ): AsyncIterableResult<TOut> {
-  const generator = async function* (): AsyncGenerator<TOut, void, unknown> {
-    for await (const value of result) {
-      yield mapper(value);
-    }
-  };
-  return new AsyncIterableResult(generator());
+  return new AsyncIterableResult(mappedRows(result, mapper));
+}
+
+async function* mappedRows<TIn, TOut>(
+  result: AsyncIterableResult<TIn>,
+  mapper: (value: TIn) => TOut,
+): AsyncGenerator<TOut, void, unknown> {
+  for await (const value of result) {
+    yield mapper(value);
+  }
+}
+
+/** The rows of what `open` returns, which is called on the first read. */
+export async function* rowsOnFirstRead<Row>(
+  open: () => AsyncIterable<Row> | Iterable<Row>,
+): AsyncGenerator<Row, void, unknown> {
+  yield* open();
 }
 
 export async function acquireRuntimeScope(

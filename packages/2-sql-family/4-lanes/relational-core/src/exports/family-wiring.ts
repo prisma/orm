@@ -18,3 +18,4 @@ export { codecRefForStorageColumn } from '../codec-ref-for-column';
 export { createRawSql } from '../expression';
 export { ExpressionImpl } from '../expression-impl';
 export { createIndexReferences } from '../index-reference';
+export { sharedGetter } from '../shared-getter';
