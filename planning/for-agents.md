@@ -126,7 +126,7 @@ Read its evidence critically; the verdict is yours. Write each verdict beside wh
 | prisma/orm#31683 `db update` keeps the collections of extensions | Send after three corrections to its texts: the general advice for a collection that exists contradicts the new section, and following it loses the extension's collection | |
 | prisma/orm#31686 `db migrate` stops before it drops what 8.0.1 renamed into place | Send back once, for its messages: a team that rebuilds a collection in two deploys is stopped too, and the message leads it to put the old documents back. Corrected; on Will's list since 25 December | |
 | prisma/orm#31695 `db init` beside undeclared collections; what `db update` says it drops | Send after three corrections. The reviewer got the fixed text for the first time, and found that a hand-made index MongoDB allows still blocks `db init`. Corrected; on Will's list since 25 December | |
-| prisma/orm#31700 What `db init` advises when it refuses | Send after one addition. Only texts, so I read it myself and started no reviewer. A third advice that ends in `db update` had no warning | |
+| prisma/orm#31700 What `db init` advises when it refuses | Send after one addition. Only texts, so I read it myself and started no reviewer. A third advice that ends in `db update` had no warning. Added; on Will's list since 25 December | |
  Problems go back to the session. When it passes, the session marks it ready, and you give Will the link, what changes for a user, the trade-offs and what can't be undone. Will approves on GitHub, and the session merges. Don't approve, push or merge for a session.
 
 If you notice that you pass things on without judging them, start a separate review coordinator.
