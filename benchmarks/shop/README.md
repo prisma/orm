@@ -23,7 +23,7 @@ The database must be empty the first time. The benchmark fills it, and later cha
 
 - **Node CPU per request**, in the round where it was lowest;
 - **requests per second**, in the round where they were highest;
-- **Node CPU as a share of `pg`, of Prisma 7 and of the first build**: the ratio within each round, and then the median of the rounds. Compare versions with these, because whatever else the machine is doing slows all versions in a round alike.
+- **Node CPU as a share of `pg`, of Prisma 7 and of the first build**: the ratio within each round, and then the median of the rounds. Compare versions with these, because a busy machine slows all versions in a round about equally, as long as nothing else fills some of the cores.
 
 The columns are `pg`, `prisma7`, `release` (the version in the root `package.json`, from npm), `release (copy)` and `tree` (your working tree, built and packed as we publish it). The copy is the same build once more. How far it is from 100% of the first shows how large a difference means nothing.
 
@@ -57,6 +57,6 @@ This needs no database and no `oha`. It calls the ORM in one process, on drivers
 - `scripts/compare.ts` then starts all versions side by side, each on its own core, and sends them the same request at the same time over 10 connections. Every round has its own random order of versions, new processes, and the rows as they were at first.
 - `scripts/builds.ts` installs each build of Prisma 8 in its own folder, with the same `pg`, and lets it emit its own contract.
 
-The folder is a pnpm workspace of its own, with its own lockfile, so Prisma 7 stays out of the repository's dependencies. CI doesn't run it. After a change here, run `pnpm lint`, `pnpm test` and, once `pnpm compare` has installed the release, `pnpm typecheck`.
+The folder is a pnpm workspace of its own, for two reasons: it installs each build from packages, as users do, where a package of the repository's workspace would be linked to the source folders; and its dependencies stay out of the root's install, checks and lockfile. CI doesn't run it. After a change here, run `pnpm lint`, `pnpm test` and, once `pnpm compare` has installed the release, `pnpm typecheck`.
 
 On a system for which Prisma 7 has no prebuilt engines, such as NixOS, set `PRISMA_SCHEMA_ENGINE_BINARY` to any existing program. Prisma 7 looks for that engine when it generates its client, but doesn't run it.

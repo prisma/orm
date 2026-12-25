@@ -25,7 +25,7 @@ Two slices run at once, because each needs builds and tests on a shared machine:
 ## 1. The shop benchmark is in the repository
 
 - **Outcome:** anyone can run one command that compares pg, Prisma 7, the last release and the working tree on the ten requests, and a second one that measures our own time per call without a database.
-- **Criteria:** every client returns the same data for every request, checked before measuring. Versions run side by side on their own cores, and the report gives times and per-round ratios. It is not part of CI's required checks and is not a workspace package, so Prisma 7 never enters our dependency tree.
+- **Criteria:** every client returns the same data for every request, checked before measuring. Versions run side by side on their own cores, and the report gives times and per-round ratios. It is not part of CI's required checks and is not a workspace package, because it installs each build from packed packages, as users do.
 - **Validation:** a run on this machine reproduces the spec's columns for pg, Prisma 7 and today's Prisma 8 within the noise. Running one build against a copy of itself shows how large that noise is, and the report always includes such a pair.
 - **Beyond PostgreSQL:** the in-process measurement also covers a MongoDB read, a SQL driver without `queryAll`, a read with the cache middleware installed, and one with a list column, because later slices change those too.
 - **Notes:** the README of [`benchmarks/shop`](../../benchmarks/shop/README.md) states the principle: measure the queries our guidance leads people to write.

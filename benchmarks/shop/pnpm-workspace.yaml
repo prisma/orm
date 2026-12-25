@@ -1,4 +1,4 @@
-# This file makes the folder a pnpm workspace of its own, so Prisma 7 never enters the repository's lockfile.
+# This file makes the folder a pnpm workspace of its own, so its dependencies stay out of the root's install, checks and lockfile.
 # The settings are the repository's own supply-chain settings, with the exceptions this folder needs.
 blockExoticSubdeps: true
 minimumReleaseAge: 1440
