@@ -6,7 +6,6 @@ export type Prisma7DiagnosticCode = `PSL.${Prisma7Subcode}`;
 
 type Prisma7Subcode =
   | 'PRISMA7_PROVIDER_MISMATCH'
-  | 'PRISMA7_RELATION_MODE_UNSUPPORTED'
   | 'PRISMA7_VIEW_UNSUPPORTED'
   | 'PRISMA7_UNSUPPORTED_TYPE'
   | 'PRISMA7_NATIVE_TYPE_UNSUPPORTED'
@@ -91,13 +90,14 @@ export function unmappedFieldJoined(input: {
   readonly fieldNames: readonly string[];
   readonly reason: UnmappedReason;
   readonly relationField: string;
+  readonly hasForeignKey: boolean;
   readonly sourceId: string;
   readonly span: PslSpan;
 }): ContractSourceDiagnostic {
   const fields = fieldList(input.modelName, input.fieldNames);
   const one = input.fieldNames.length === 1;
   const relation = `relation field "${input.relationField}"`;
-  const relationIgnore = `${relation} @ignore${input.reason === 'ignored' ? ' as well' : ''}: Prisma 7's next migration is then empty, the relation field disappears from the Prisma 7 client, and Prisma 8 keeps its foreign key while leaving the relation out of the contract's models.`;
+  const relationIgnore = `${relation} @ignore${input.reason === 'ignored' ? ' as well' : ''}: Prisma 7's next migration is then empty, the relation field disappears from the Prisma 7 client, and Prisma 8 ${input.hasForeignKey ? 'keeps its foreign key while leaving' : 'leaves'} the relation out of the contract's models.`;
   const edits =
     input.reason === 'ignored'
       ? `Remove @ignore from ${fields}: Prisma 7's next migration is then empty, and ${one ? 'the field appears' : 'the fields appear'} in the Prisma 7 client again. Or mark ${relationIgnore}`
@@ -140,6 +140,8 @@ export interface ActionInEffect {
 /** The referential actions of a relation field that holds foreign key fields. */
 export interface RelationActions {
   readonly relationField: string;
+  /** The model with the relation field is read from a view. */
+  readonly ofView: boolean;
   readonly onDelete: ActionInEffect;
   readonly onUpdate: ActionInEffect;
 }
@@ -167,6 +169,18 @@ function relationsByAction(relations: readonly RelationActions[]): readonly stri
   );
 }
 
+/** What the Prisma 7 client did for the relations a view has, which is not what it did for those of a table. */
+function viewRelationsNote(relations: readonly RelationActions[]): readonly string[] {
+  const ofViews = relations.filter(({ ofView }) => ofView);
+  if (ofViews.length === 0) return [];
+  const fields = andList(ofViews.map(({ relationField }) => relationField));
+  const [belongs, them] =
+    ofViews.length === 1 ? ['belongs to a view', 'it'] : ['belong to views', 'them'];
+  return [
+    `${fields} ${belongs}. For ${them}, the Prisma 7 client refuses the delete or key change with Restrict if the view has a row for it, and with Cascade or SetNull it tries to change the rows of the view, which fails unless the database can write through the view. Prisma 8 does neither: the delete or key change succeeds.`,
+  ];
+}
+
 /** The warning for a schema whose referential actions only the Prisma 7 client carries out. */
 export function referentialActionsNotApplied(
   input: ReferentialActionsNotApplied,
@@ -177,6 +191,7 @@ export function referentialActionsNotApplied(
       [
         `${input.property} = "prisma": the database has no foreign keys, so the Prisma 7 client carries out onDelete and onUpdate itself. Prisma 8 does not. A delete or key change that Prisma 7 would refuse (Restrict) succeeds, and Cascade and SetNull change no related rows, so rows can be left pointing at a row that is gone. include then gives null for that row, even for a required relation. Before you delete a row or change its key through Prisma 8, check or change the related rows in your own code, in the same transaction. That still misses a row another transaction adds at the same time, which a foreign key would refuse. Relations:`,
         ...relationsByAction(input.actions),
+        ...viewRelationsNote(input.actions),
       ].join('\n'),
       input.sourceId,
       input.span,

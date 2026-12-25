@@ -40,9 +40,9 @@ The `NativeTypes.citext` column needs the `citext` extension. Run `CREATE EXTENS
 
 ## Ground truth only
 
-This directory records what Prisma 7 does. It is not the input for the zero-findings end-to-end proof (`contract emit`, `db sign`, `db verify`), because the interpreter reports two constructs in this schema as errors:
+This directory records what Prisma 7 does. It is not the input for the zero-findings end-to-end proof (`contract emit`, `db sign`, `db verify`), because the interpreter reports a construct in this schema as an error, and Prisma 7 doesn't create the view it declares:
 
-- `view UserSummary` (`PSL.PRISMA7_VIEW_UNSUPPORTED`)
+- `view UserSummary`; `../views/` reads views, with the SQL that creates them
 - `@db.Citext` on `NativeTypes` without the citext pack composed (`PSL.PRISMA7_EXTENSION_PACK_MISSING`); `../citext/` reads citext columns with the pack composed
 
 Use `../supported/` for the end-to-end proof. It is this schema with those two constructs removed and nothing else changed.

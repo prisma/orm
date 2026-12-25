@@ -1,0 +1,467 @@
+{
+  "formatVersion": 2,
+  "target": "postgres",
+  "targetFamily": "sql",
+  "domain": {
+    "namespaces": {
+      "reports": {
+        "models": {
+          "Order": {
+            "storage": {
+              "table": "order",
+              "namespaceId": "reports",
+              "fields": {
+                "id": {
+                  "column": "id"
+                },
+                "region": {
+                  "column": "region"
+                },
+                "price": {
+                  "column": "price"
+                },
+                "at": {
+                  "column": "at"
+                },
+                "code": {
+                  "column": "code"
+                },
+                "state": {
+                  "column": "state"
+                }
+              }
+            },
+            "fields": {
+              "id": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/int4@1"
+                },
+                "nullable": false
+              },
+              "region": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/text@1"
+                },
+                "nullable": false
+              },
+              "price": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/numeric-bignumber@1",
+                  "typeParams": {
+                    "precision": 65,
+                    "scale": 30
+                  }
+                },
+                "nullable": false
+              },
+              "at": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/timestamp-date@1",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "nullable": false
+              },
+              "code": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "sql/varchar@1",
+                  "typeParams": {
+                    "length": 255
+                  }
+                },
+                "nullable": false
+              },
+              "state": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/enum@1",
+                  "typeParams": {
+                    "typeName": "reports.State"
+                  }
+                },
+                "nullable": false
+              }
+            },
+            "relations": {}
+          },
+          "RegionTotals": {
+            "storage": {
+              "view": "region_totals",
+              "namespaceId": "reports",
+              "fields": {
+                "region": {
+                  "column": "region"
+                },
+                "year": {
+                  "column": "year"
+                },
+                "orders": {
+                  "column": "orders"
+                },
+                "spent": {
+                  "column": "spent"
+                },
+                "average": {
+                  "column": "average"
+                },
+                "last": {
+                  "column": "last"
+                },
+                "lastDay": {
+                  "column": "last_day"
+                },
+                "lastHour": {
+                  "column": "last_hour"
+                },
+                "code": {
+                  "column": "code"
+                },
+                "letter": {
+                  "column": "letter"
+                },
+                "state": {
+                  "column": "state"
+                },
+                "codes": {
+                  "column": "codes"
+                }
+              }
+            },
+            "fields": {
+              "region": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/text@1"
+                },
+                "nullable": false
+              },
+              "year": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/int4@1"
+                },
+                "nullable": false
+              },
+              "orders": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/int8@1"
+                },
+                "nullable": false
+              },
+              "spent": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/numeric-bignumber@1"
+                },
+                "nullable": true
+              },
+              "average": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/numeric-bignumber@1",
+                  "typeParams": {
+                    "precision": 10,
+                    "scale": 2
+                  }
+                },
+                "nullable": true
+              },
+              "last": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/timestamp-date@1"
+                },
+                "nullable": true
+              },
+              "lastDay": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/date-string@1"
+                },
+                "nullable": true
+              },
+              "lastHour": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/timestamptz-date@1",
+                  "typeParams": {
+                    "precision": 6
+                  }
+                },
+                "nullable": true
+              },
+              "code": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "sql/varchar@1",
+                  "typeParams": {
+                    "length": 255
+                  }
+                },
+                "nullable": true
+              },
+              "letter": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "sql/char@1",
+                  "typeParams": {
+                    "length": 1
+                  }
+                },
+                "nullable": false
+              },
+              "state": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/enum@1",
+                  "typeParams": {
+                    "typeName": "reports.State"
+                  }
+                },
+                "nullable": true
+              },
+              "codes": {
+                "type": {
+                  "kind": "scalar",
+                  "codecId": "pg/text@1"
+                },
+                "nullable": true,
+                "many": {
+                  "elementNullable": true
+                }
+              }
+            },
+            "relations": {}
+          }
+        }
+      }
+    }
+  },
+  "roots": {
+    "order": {
+      "namespace": "reports",
+      "model": "Order"
+    },
+    "region_totals": {
+      "namespace": "reports",
+      "model": "RegionTotals"
+    }
+  },
+  "extensions": {},
+  "requiredCapabilities": ["conn.interactiveTransactions", "db.returning"],
+  "profileHash": "12c248ca5c3528412859837597a57a47e3af2150f3ec993b2ba5d88803347f79",
+  "meta": {},
+  "storage": {
+    "storageHash": "ac389c98684d2621042ed2d203b13a1c0016e88fd6e38fbf30fb54a98c46ccf4",
+    "namespaces": {
+      "public": {
+        "id": "public",
+        "kind": "postgres-schema",
+        "entries": {
+          "table": {}
+        }
+      },
+      "reports": {
+        "id": "reports",
+        "kind": "postgres-schema",
+        "entries": {
+          "table": {
+            "order": {
+              "columns": {
+                "id": {
+                  "dataType": "pg/int4",
+                  "codecId": "pg/int4@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "region": {
+                  "dataType": "pg/text",
+                  "codecId": "pg/text@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "price": {
+                  "dataType": "pg/numeric",
+                  "codecId": "pg/numeric-bignumber@1",
+                  "nullable": false,
+                  "many": false,
+                  "typeParams": {
+                    "precision": 65,
+                    "scale": 30
+                  }
+                },
+                "at": {
+                  "dataType": "pg/timestamp",
+                  "codecId": "pg/timestamp-date@1",
+                  "nullable": false,
+                  "many": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "code": {
+                  "dataType": "pg/varchar",
+                  "codecId": "sql/varchar@1",
+                  "nullable": false,
+                  "many": false,
+                  "typeParams": {
+                    "length": 255
+                  }
+                },
+                "state": {
+                  "dataType": "pg/enum",
+                  "codecId": "pg/enum@1",
+                  "nullable": false,
+                  "many": false,
+                  "typeParams": {
+                    "typeName": "reports.State"
+                  },
+                  "valueSet": {
+                    "plane": "storage",
+                    "entityKind": "valueSet",
+                    "namespaceId": "reports",
+                    "entityName": "State"
+                  }
+                }
+              },
+              "uniques": [],
+              "indexes": [],
+              "foreignKeys": [],
+              "primaryKey": {
+                "columns": ["id"]
+              }
+            }
+          },
+          "view": {
+            "region_totals": {
+              "columns": {
+                "region": {
+                  "dataType": "pg/text",
+                  "codecId": "pg/text@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "year": {
+                  "dataType": "pg/int4",
+                  "codecId": "pg/int4@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "orders": {
+                  "dataType": "pg/int8",
+                  "codecId": "pg/int8@1",
+                  "nullable": false,
+                  "many": false
+                },
+                "spent": {
+                  "dataType": "pg/numeric",
+                  "codecId": "pg/numeric-bignumber@1",
+                  "nullable": true,
+                  "many": false
+                },
+                "average": {
+                  "dataType": "pg/numeric",
+                  "codecId": "pg/numeric-bignumber@1",
+                  "nullable": true,
+                  "many": false,
+                  "typeParams": {
+                    "precision": 10,
+                    "scale": 2
+                  }
+                },
+                "last": {
+                  "dataType": "pg/timestamp",
+                  "codecId": "pg/timestamp-date@1",
+                  "nullable": true,
+                  "many": false
+                },
+                "last_day": {
+                  "dataType": "pg/date",
+                  "codecId": "pg/date-string@1",
+                  "nullable": true,
+                  "many": false
+                },
+                "last_hour": {
+                  "dataType": "pg/timestamptz",
+                  "codecId": "pg/timestamptz-date@1",
+                  "nullable": true,
+                  "many": false,
+                  "typeParams": {
+                    "precision": 6
+                  }
+                },
+                "code": {
+                  "dataType": "pg/varchar",
+                  "codecId": "sql/varchar@1",
+                  "nullable": true,
+                  "many": false,
+                  "typeParams": {
+                    "length": 255
+                  }
+                },
+                "letter": {
+                  "dataType": "pg/char",
+                  "codecId": "sql/char@1",
+                  "nullable": false,
+                  "many": false,
+                  "typeParams": {
+                    "length": 1
+                  }
+                },
+                "state": {
+                  "dataType": "pg/enum",
+                  "codecId": "pg/enum@1",
+                  "nullable": true,
+                  "many": false,
+                  "typeParams": {
+                    "typeName": "reports.State"
+                  },
+                  "valueSet": {
+                    "plane": "storage",
+                    "entityKind": "valueSet",
+                    "namespaceId": "reports",
+                    "entityName": "State"
+                  }
+                },
+                "codes": {
+                  "dataType": "pg/text",
+                  "codecId": "pg/text@1",
+                  "nullable": true,
+                  "many": {
+                    "elementNullable": true
+                  }
+                }
+              },
+              "control": "external",
+              "uniqueKeys": [
+                {
+                  "columns": ["region", "year"]
+                }
+              ]
+            }
+          },
+          "native_enum": {
+            "State": {
+              "kind": "postgres-enum",
+              "typeName": "State",
+              "members": ["open", "PAID"]
+            }
+          },
+          "valueSet": {
+            "State": {
+              "kind": "valueSet",
+              "values": ["open", "PAID"]
+            }
+          }
+        }
+      }
+    }
+  }
+}

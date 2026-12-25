@@ -1203,15 +1203,11 @@ A warning, not an error: `contract emit` still writes the contract. The Prisma 7
 
 Before Prisma 8 deletes a row or changes its key, check or change the related rows in the same transaction. That still misses a row another transaction adds at the same time, which a foreign key would refuse. To add foreign keys, set `relationMode = "foreignKeys"`, in place of `referentialIntegrity` if the schema has that, and let Prisma 7 migrate. That migration fails if any existing row breaks a foreign key.
 
-The message lists the relation fields that have `fields:`, grouped by action: those the schema writes first, then the defaults, marked "the Prisma 7 default". Reported once by the Prisma 7 contract source (`prisma7Schema`), at the `relationMode` or `referentialIntegrity` line, in the `diagnostics` of a successful `contract emit`, with severity `warn`. `where` carries `path` and `line`, and `meta` carries the source's `span`.
+The message lists the relation fields that have `fields:`, grouped by action: those the schema writes first, then the defaults, marked "the Prisma 7 default". A relation from a view to a table is listed too, and the message says what the Prisma 7 client did for it: with `Restrict` it refuses the delete or key change when the view has a row, and with `Cascade` or `SetNull` it tries to change the rows of the view, which fails unless the database can write through the view. A relation that refers to a view is not listed, because Prisma 8 never deletes or changes a row of a view. Reported once by the Prisma 7 contract source (`prisma7Schema`), at the `relationMode` or `referentialIntegrity` line, in the `diagnostics` of a successful `contract emit`, with severity `warn`. `where` carries `path` and `line`, and `meta` carries the source's `span`.
 
 ### PSL.PRISMA7_RELATION_MODE_UNSUPPORTED
 
-With `relationMode = "prisma"`, or the older `referentialIntegrity = "prisma"`, an optional relation field over required foreign key fields that is not ignored, such as `author User?` over `authorId Int`. The database has no foreign key, so the related row can be missing, and a contract cannot say that yet. Prisma 8 does not silently treat the row as always present. Version 8.0.1 raised this code for every schema with that setting; later versions read the others.
-
-If you accept that the row is treated as always present, remove the `?`. Prisma 7's next migration is then empty, and both clients type the relation as never null. It can still be `null` where the row is missing, and Prisma 7 then rejects a filter such as `where: { author: null }`.
-
-Reported by the Prisma 7 contract source (`prisma7Schema`) during `contract emit` or `contract print`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
+Retired. 8.0.1 raised it for every Prisma 7 schema with `relationMode = "prisma"`, or the older `referentialIntegrity = "prisma"`. Later versions read such schemas: the contract has their relations and no foreign keys, and `contract emit` gives the warning [PSL.PRISMA7_REFERENTIAL_ACTIONS_NOT_APPLIED](#pslprisma7_referential_actions_not_applied). Nothing raises this code.
 
 ### PSL.PRISMA7_RELATION_NAME_SHARED
 
@@ -1251,7 +1247,15 @@ An unknown field type, or a type constructor other than `Unsupported("...")`, wh
 
 ### PSL.PRISMA7_VIEW_UNSUPPORTED
 
-A `view` block, which this source can't read yet: a contract written in TypeScript or in a Prisma 8 schema can declare a [database view](./database-views.md). Remove the view, or replace it with a model over the underlying table. Reported by the Prisma 7 contract source (`prisma7Schema`) during `contract emit` or `contract print`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
+A `view` block in a Prisma 7 schema that can't be read as a [database view](./database-views.md). The message says why:
+
+- The view has `@id`, `@@id` or `@@index`, or `map`, `sort` or `type` on a unique key. A view has no primary key and no index. Prisma 7 refuses this schema too. For a primary key, write `@unique` or `@@unique([...])`; remove the others.
+- The view has no field that Prisma can read, because it is empty or every field is `@ignore` or `Unsupported(...)`. Prisma 7 can't generate a client for such a view. Give it another field, or add `@@ignore`.
+- The database of the schema isn't one that Prisma 8 supports views on.
+
+Release 8.0 raised this code for every `view` block.
+
+Reported by the Prisma 7 contract source (`prisma7Schema`) during `contract emit` or `contract print`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
 
 ### PSL_BACKTICK_STRING_REQUIRES_TAG
 

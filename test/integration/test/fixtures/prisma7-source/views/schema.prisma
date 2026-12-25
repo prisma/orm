@@ -1,0 +1,44 @@
+generator client {
+  provider        = "prisma-client"
+  output          = "../generated/prisma"
+  previewFeatures = ["views"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Stock {
+  id        String         @id
+  name      String
+  metadata  StockMetadata?
+  totals    StockTotal[]
+  movements Movement[]
+}
+
+model Movement {
+  id       Int            @id
+  stockId  String
+  place    String
+  quantity Int
+  stock    Stock          @relation(fields: [stockId], references: [id])
+  metadata StockMetadata? @relation(fields: [stockId], references: [stockId], map: "Movement_metadata")
+}
+
+view StockMetadata {
+  stockId   String     @unique
+  stock     Stock      @relation(fields: [stockId], references: [id])
+  delivered Boolean
+  movements Movement[]
+}
+
+view StockTotal {
+  stockId  String
+  place    String
+  quantity BigInt
+  average  Decimal? @db.Decimal(10, 1)
+  stock    Stock?   @relation(fields: [stockId], references: [id])
+
+  @@unique([stockId, place])
+  @@map("stock_total")
+}

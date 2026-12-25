@@ -1,0 +1,26 @@
+generator client {
+  provider        = "prisma-client"
+  output          = "../generated/prisma"
+  previewFeatures = ["views"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+view WithId {
+  id Int @id
+}
+
+view WithIndex {
+  id   Int
+  name String @unique(map: "by_name")
+
+  @@id([id, name])
+  @@index([name])
+  @@unique([id(sort: Desc)])
+}
+
+view OnlyIgnored {
+  id Int @ignore
+}

@@ -67,7 +67,10 @@ export interface RelationField {
 /** Everything the relation pass needs to know about one interpreted model. */
 export interface RelationModel {
   readonly modelName: string;
+  /** The name of the table, or of the view the model is read from. */
   readonly tableName: string;
+  /** The model is read from a view. No relation from or to it has a foreign key. */
+  readonly isView: boolean;
   /** The model is `@@ignore`: every field of it is ignored, and its table has no model. */
   readonly ignored: boolean;
   /** The model's `@@map` attribute, or the model when it has none. */
@@ -113,7 +116,7 @@ export interface RelationLowering {
   /** Junctions with an ignored side: each table is kept, with no model and no relations. */
   readonly ignoredJunctions: ReadonlyMap<string, TableNode>;
   readonly foreignKeys: ReadonlyMap<string, readonly ForeignKeyNode[]>;
-  /** One entry per relation field that holds foreign key fields, `@ignore` and `@@ignore` ones included: the Prisma 7 client acts on those too. */
+  /** One entry per relation field that holds foreign key fields and refers to a table, `@ignore` and `@@ignore` ones included: with `relationMode = "prisma"` the Prisma 7 client acts on those too. Prisma 8 never deletes or changes a row of a view, so a relation that refers to one needs no entry. */
   readonly actions: readonly RelationActions[];
   readonly relations: ReadonlyMap<string, readonly RelationNode[]>;
 }
@@ -443,6 +446,7 @@ export function lowerRelations(
         const attribute = relationField.attribute;
         if (attribute === undefined || attribute.fields === undefined) continue;
         const ignoredRelation = model.ignoredRelationFields.includes(relationField);
+        const hasForeignKey = relationMode === 'foreignKeys' && !model.isView && !target.isView;
         const joinedIgnored = ignoredRelation
           ? []
           : [
@@ -455,6 +459,7 @@ export function lowerRelations(
                   fieldNames,
                   reason,
                   relationField: `${model.modelName}.${field.name}`,
+                  hasForeignKey,
                   sourceId: model.sourceId,
                   span: attribute.span,
                 }),
@@ -529,28 +534,18 @@ export function lowerRelations(
           );
           continue;
         }
-        if (relationMode === 'prisma' && field.optional && !anyNullable && !ignoredRelation) {
-          rejectFkSide(
-            model,
-            relationField,
-            prisma7Diagnostic(
-              'PSL.PRISMA7_RELATION_MODE_UNSUPPORTED',
-              `${label} is optional, but its foreign key ${attribute.fields.length === 1 ? 'field is' : 'fields are'} required. With a foreign key the related row always exists. This database has none, so the row can be missing, and a Prisma 8 contract cannot say that yet. Prisma 8 does not silently treat the row as always present. If you accept that, remove the "?": Prisma 7's next migration is then empty, and both clients type the relation as never null. It can still be null where the row is missing, and Prisma 7 then rejects a filter such as { ${field.name}: null }.`,
-              model.sourceId,
-              field.span,
-            ),
-          );
-          continue;
-        }
         const onDelete =
           attribute.onDelete ?? (nullability.includes(false) ? 'restrict' : 'setNull');
         const onUpdate = attribute.onUpdate ?? 'cascade';
-        actions.push({
-          relationField: `${model.modelName}.${field.name}`,
-          onDelete: { action: onDelete, written: attribute.onDelete !== undefined },
-          onUpdate: { action: onUpdate, written: attribute.onUpdate !== undefined },
-        });
-        if (relationMode === 'foreignKeys') {
+        if (!target.isView) {
+          actions.push({
+            relationField: `${model.modelName}.${field.name}`,
+            ofView: model.isView,
+            onDelete: { action: onDelete, written: attribute.onDelete !== undefined },
+            onUpdate: { action: onUpdate, written: attribute.onUpdate !== undefined },
+          });
+        }
+        if (hasForeignKey) {
           const actionRejections = referentialActionRejections({
             model,
             relationField: field,
@@ -591,7 +586,7 @@ export function lowerRelations(
           targetTableName: target.tableName,
           targetNamespaceId: target.namespaceId,
           relationName: effectiveRelationName(attribute, model.modelName, target.modelName),
-          nullable: anyNullable,
+          nullable: hasForeignKey ? anyNullable : field.optional,
           localColumns,
           referencedColumns,
         });
@@ -790,6 +785,9 @@ export function lowerRelations(
     }
     modelUniqueColumnSets.set(model.modelName, sets);
   }
+  const viewModels = new Set(
+    [...models.values()].filter((model) => model.isView).map((model) => model.modelName),
+  );
   for (const key of junctions.keys()) {
     modelIdColumns.set(key, ['A', 'B']);
     modelUniqueColumnSets.set(key, [['A', 'B']]);
@@ -819,6 +817,7 @@ export function lowerRelations(
       fkRelationsByDeclaringModel,
       modelIdColumns,
       modelUniqueColumnSets,
+      viewModels,
       modelRelations,
       diagnostics: pairingDiagnostics,
       sources,

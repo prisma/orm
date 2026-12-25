@@ -75,6 +75,7 @@ const expectedRefusals: ReadonlyMap<string, ExpectedRefusal> = new Map([
   ],
   ['referential-integrity', relationWithoutForeignKey('User', 'manager')],
   ['relation-mode', relationWithoutForeignKey('User', 'manager')],
+  ['relation-mode-optional-over-required', relationWithoutForeignKey('Post', 'author')],
   [
     'relation-name-in-two-schemas',
     modelInTwoNamespaces({ modelName: 'X', namespaces: ['one', 'two'] }),

@@ -1,0 +1,26 @@
+generator client {
+  provider        = "prisma-client"
+  output          = "../generated/prisma"
+  previewFeatures = ["views"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Order {
+  id     Int      @id
+  region String   @db.VarChar(255)
+  items  Int
+  price  Decimal
+  at     DateTime @db.Timestamptz(3)
+}
+
+view Totals {
+  region String   @unique @db.VarChar(255)
+  orders BigInt
+  items  BigInt
+  spent  Decimal?
+  month  DateTime @db.Timestamptz(6)
+  day    DateTime @db.Date
+}

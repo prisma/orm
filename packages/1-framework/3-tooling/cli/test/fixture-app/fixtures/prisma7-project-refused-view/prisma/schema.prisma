@@ -24,6 +24,6 @@ model Post {
 }
 
 view UserInfo {
-  id    Int    @unique
+  id    Int    @id
   email String
 }

@@ -1,0 +1,60 @@
+generator client {
+  provider        = "prisma-client"
+  output          = "../generated/prisma"
+  previewFeatures = ["views"]
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["public", "reports"]
+}
+
+enum State {
+  open
+  paid @map("PAID")
+
+  @@schema("reports")
+}
+
+model Order {
+  id     Int      @id
+  region String
+  price  Decimal
+  at     DateTime
+  code   String   @db.VarChar(255)
+  state  State
+
+  @@map("order")
+  @@schema("reports")
+}
+
+/// Every field states the type the view returns.
+view RegionTotals {
+  region   String                  @default("none")
+  year     Int                     @default(autoincrement())
+  orders   BigInt
+  spent    Decimal?
+  average  Decimal?                @db.Decimal(10, 2)
+  last     DateTime?               @updatedAt
+  lastDay  DateTime?               @map("last_day") @db.Date
+  lastHour DateTime?               @map("last_hour") @db.Timestamptz(6)
+  code     String?                 @db.VarChar(255)
+  letter   String                  @default(uuid()) @db.Char(1)
+  state    State?
+  codes    String[]
+  hidden   Int                     @ignore
+  search   Unsupported("tsvector")
+
+  @@unique([region, year], name: "place")
+  @@unique([year, region])
+  @@unique([region, hidden])
+  @@map("region_totals")
+  @@schema("reports")
+}
+
+view Secret {
+  id Int @unique
+
+  @@ignore
+  @@schema("public")
+}

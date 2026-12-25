@@ -6,6 +6,8 @@ Each folder is one case: a Prisma 7 schema (`schema.prisma`, or a `schema/` fold
 
 Every case with an `expected-contract.json` is a schema `prisma@7.10.0 validate` accepts, and has a `migration.sql` beside it: the SQL Prisma 7.10.0 generates for that schema against an empty Postgres database. `test/integration/test/prisma7-source/interpreter-fixtures.integration.test.ts` applies each `migration.sql`, interprets the schema, and runs `db verify`. Lenient and strict verify must both report nothing: the contract keeps the tables, columns, keys, indexes and foreign keys of `@ignore` and `@@ignore` constructs as storage with no model. Because verify does not compare constraint names, the same test also checks that every primary key and foreign key in the database has the name the migration planner would use for it: the contract's name, or the one the planner derives. A case with no `migration.sql` fails that test.
 
+Prisma 7 creates no views. In a case with a `view` that is not `@@ignore`, the statements that create the views follow the generated SQL, under a comment that says so. The generated part of these cases, and of `relation-mode-optional-over-required`, is from `prisma@7.10.1`.
+
 ## How `migration.sql` is produced
 
 Run these from a scratch folder that holds a copy of the case's schema and this `prisma.config.ts` (use `schema: 'schema'` for a multi-file case). The URL is a placeholder: a diff from empty never connects to it, but the schema engine needs one.

@@ -161,6 +161,10 @@ describe('Prisma 7 fixtures', () => {
       'updated-at-with-default',
       'view',
       'view-attributed-fields',
+      'view-fields',
+      'view-refused',
+      'view-relation-mode',
+      'view-relations',
     ]);
   });
 

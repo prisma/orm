@@ -39,17 +39,14 @@ After each Prisma 7 migration the project runs `contract emit` and `db sign` aga
 A schema Prisma 8 cannot describe is refused with the file, the line, and the edit to make:
 
 ```prisma
-model User {
-  id Int @id
-}
-
-view ActiveUsers {
-  id Int
+model Settings {
+  id    Int  @id
+  theme Json @default("null")
 }
 ```
 
 ```text
-[PSL.PRISMA7_VIEW_UNSUPPORTED] ./schema.prisma:5:1 View "ActiveUsers" is not supported in a Prisma 7 schema yet. Remove the view or replace it with a model over the underlying table.
+[PSL.PRISMA7_JSON_NULL_DEFAULT_UNSUPPORTED] ./schema.prisma:3:3 Field "Settings.theme": @default("null") is the JSON value null, which the contract cannot tell apart from SQL NULL. Remove the @default or give it another JSON value; either changes the column default on Prisma 7's next migration.
 ```
 
 ## Why read the schema directly
@@ -58,7 +55,7 @@ The Prisma 7 schema is the one description of the database that Prisma 7's own m
 
 ## Every construct is described exactly, or it is an error
 
-There is no third outcome. Each construct in the schema is either lowered to a contract that describes the database exactly, or refused with a diagnostic that names the construct, gives its position, and states an edit that is valid in Prisma 7. The reader never guesses, never approximates, and never drops anything silently. The [amendment of December 24, 2026](#amendment-december-24-2026--what-a-reader-may-leave-out-with-a-warning) says what it may leave out, and when it warns. A contract that quietly describes something other than the live database is worse than a refusal: it passes `db sign` and fails later, in production.
+There is no third outcome. Each construct in the schema is either lowered to a contract that describes the database exactly, or refused with a diagnostic that names the construct, gives its position, and states an edit that is valid in Prisma 7. The reader never guesses, never approximates, and never drops anything silently. The [amendment of December 24, 2026](#amendment-december-24-2026--what-a-reader-may-leave-out-with-a-warning) says what it may leave out, and when it warns, and the [one after it](#amendment-december-25-2026--what-a-view-block-means) applies that to views. A contract that quietly describes something other than the live database is worse than a refusal: it passes `db sign` and fails later, in production.
 
 Two rules follow, and they are what separate this reader from a compatibility layer:
 
@@ -112,7 +109,7 @@ flowchart LR
   facade -. wires .-> binding
 ```
 
-**The parser is shared.** `@internal/psl-parser` parses every PSL document, whichever Prisma version wrote it. The earlier language needs two constructs that Prisma 8 does not use: attributes on enum members, and field lines inside a `view` block. Attributes on enum members parse in every document, because they only extend the syntax of one entry. Field lines inside a `view` block are different: reading a `view` body as model fields replaces the grammar of the whole block, and Prisma 8 does not intend to keep that grammar, since a pack may claim the `view` keyword and Prisma 8 views may get a syntax of their own. So field lines parse only in the `prisma-7` grammar. The parser names the grammar versions it accepts after the Prisma version whose grammar they are: `prisma-8`, the default, and `prisma-7`. A PSL contract source declares its grammar in `parserOptions`, and the Prisma 7 and Prisma 6 sources declare `prisma-7`, since Prisma 6 schemas use the same grammar. Every tool that parses a source's files passes the source's options to the parser: the source's own `load`, `contract format`, and the language server. In the `prisma-8` grammar, a `view` body parses as `key = value` entries. A field line with an attribute is then a parse error, and a field line without one reads as two bare entries, which `contract format` and the editor write on separate lines. Each reader decides what it accepts. The Prisma 8 readers report an attribute on an enum member, and report a `view` block like any other block whose keyword no composed pack claims, so a Prisma 8 PSL contract that uses either fails. The Prisma 7 reader reads enum member attributes and refuses a `view` with the error shown above.
+**The parser is shared.** `@internal/psl-parser` parses every PSL document, whichever Prisma version wrote it. The earlier language needs two constructs that Prisma 8 does not use: attributes on enum members, and field lines inside a `view` block. Attributes on enum members parse in every document, because they only extend the syntax of one entry. Field lines inside a `view` block are different: reading a `view` body as model fields replaces the grammar of the whole block, and Prisma 8 does not keep that grammar: a pack may claim the `view` keyword, and Prisma 8 declares a view as a model with `@@view` ([ADR 360](<./ADR 360 - A database view is an entity of the SQL family that Prisma verifies and never changes.md>)). So field lines parse only in the `prisma-7` grammar. The parser names the grammar versions it accepts after the Prisma version whose grammar they are: `prisma-8`, the default, and `prisma-7`. A PSL contract source declares its grammar in `parserOptions`, and the Prisma 7 and Prisma 6 sources declare `prisma-7`, since Prisma 6 schemas use the same grammar. Every tool that parses a source's files passes the source's options to the parser: the source's own `load`, `contract format`, and the language server. In the `prisma-8` grammar, a `view` body parses as `key = value` entries. A field line with an attribute is then a parse error, and a field line without one reads as two bare entries, which `contract format` and the editor write on separate lines. Each reader decides what it accepts. The Prisma 8 readers report an attribute on an enum member, and report a `view` block like any other block whose keyword no composed pack claims, so a Prisma 8 PSL contract that uses either fails. The Prisma 7 reader reads both.
 
 **Rules of the language live in the family authoring package.** `@internal/sql-contract-prisma7` holds everything that is true of the Prisma 7 language for the SQL family: blocks and attributes, relation pairing, junction tables, defaults, and the diagnostics. It knows nothing about a particular database and depends on no Prisma 7 package.
 
@@ -165,7 +162,7 @@ For as long as the Prisma version it reads is supported. The repository's [READM
 
 **A behaviour flag, or letting each tool detect the version.** A flag such as `viewBodyAsModelFields` has no meaning on its own: it exists only because the Prisma 7 grammar reads `view` bodies that way, and no Prisma 8 source would set it. Naming the grammar says why, and absorbs any further Prisma 7 grammar difference without a second flag. The framework vocabulary rule forbids names of Prisma versions before 8, but the parser is the authority on its own grammar, so the rule records that exception for the grammar names. Detecting the version from the file, for example from a missing `// use prisma-8` line, would make every tool repeat a guess that can be wrong. A parse function on the source, instead of options, is more than the problem needs, and the config loader cannot check a function. The source declares its grammar instead.
 
-**Build the missing Prisma 8 features as part of the reader.** Views and column types with no Prisma 8 codec, such as `Unsupported("tsvector")`, or `@db.Money` before it gained one, are each their own piece of work with their own design. Bundling them into the reader would tie a transition tool to features it does not need. `Unsupported("...")` is now read, as a raw column with no field, because ADR 273 gave Prisma 8 a data type for such columns.
+**Build the missing Prisma 8 features as part of the reader.** Views and column types with no Prisma 8 codec, such as `Unsupported("tsvector")`, or `@db.Money` before it gained one, are each their own piece of work with their own design. Bundling them into the reader would tie a transition tool to features it does not need. Both have since been built, and the reader followed: `Unsupported("...")` is read as a raw column with no field, because ADR 273 gave Prisma 8 a data type for such columns, and a `view` block is read as a view, because ADR 360 gave Prisma 8 views.
 
 ## Amendment (October 9, 2026) — the earlier version's migration ledger is not described
 
@@ -211,8 +208,30 @@ When either fails, the construct is refused, as before. An `onDelete` on a forei
 
 In this mode the `map` of a relation needs no warning: it names a constraint that does not exist, and Prisma 8 does nothing differently without it.
 
-The `?` of `author User?` over a required `authorId` is refused in this mode, not warned about. A contract without it would say that the author is always there, the opposite of what the schema says, while a warning covers only something the contract says nothing about.
+The `?` of `author User?` over a required `authorId` is kept in this mode: without a foreign key the author can be missing, and the contract says so ([ADR 360](<./ADR 360 - A database view is an entity of the SQL family that Prisma verifies and never changes.md>), decision 8). With a foreign key the author is always there, so the relation is then read as required.
 
 **Why not refuse `onDelete`.** A refusal asks the team to remove it from a schema its production application still runs on. The Prisma 7 client would then stop deleting the posts, or start refusing the delete, before the team has moved a single call to Prisma 8. The refusal would protect nothing, because the contract is the same with the attribute and without it.
 
 **Why not put the actions in the contract.** The contract holds what Prisma 8 honours. An action that is recorded and never performed is a promise the client breaks.
+
+## Amendment (December 25, 2026) — what a `view` block means
+
+A Prisma 7 schema declares a view as a block, and its user writes the SQL that creates it:
+
+```prisma
+view CustomerTotals {
+  customerId Int       @unique
+  spent      Decimal?  @default(0)
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
+}
+```
+
+The reader gives the contract that a Prisma 8 schema gives for a model with `@@view` ([ADR 360](<./ADR 360 - A database view is an entity of the SQL family that Prisma verifies and never changes.md>)). Prisma 7 creates nothing for the block, and that decides the rest. The following was tried with Prisma 7.10.1:
+
+- **A type parameter that the schema doesn't write is left out.** On a table a bare `Decimal` means `numeric(65,30)`, because that is what Prisma 7 creates. A view returns what its SQL returns, so here it means a `numeric` with any precision. The same holds for `DateTime`, and for `@db.Char` and `@db.Bit` without a length.
+- **`@default`, `@updatedAt` and, on a relation, `onDelete`, `onUpdate` and `map` are left out.** The database has nothing for them, so the contract is exact without them. There is no warning, because Prisma 8 never writes to a view, and without `relationMode = "prisma"` the Prisma 7 client does nothing for the relation either.
+- **With `relationMode = "prisma"`, a relation from a view to a table is in the warning about referential actions.** There the Prisma 7 client looks for rows in the view before it deletes the customer or changes its key. With `Restrict` it refuses when it finds one. With `Cascade` or `SetNull` it sends a `DELETE` or `UPDATE` to the view, which the database refuses unless it can write through the view. Prisma 8 does neither. A relation that refers to a view is not in the warning: Prisma 8 never deletes or changes a row of a view, so nothing could follow from it.
+- **An `@ignore` or `Unsupported(...)` field is left out of the contract, and so is an `@@ignore` view.** For a table their storage stays in the contract, because a plan would otherwise drop it. No plan drops anything of a view, and verification accepts columns and views that the contract doesn't have. Keeping them would only make `db verify` fail over a column that no client reads, and `contract print` refuse the schema. A unique key that names such a field is left out as a whole, because a key on the remaining fields would claim something else. A relation that joins on one is refused, as on a table.
+- **What Prisma 7 refuses on a view is refused here too,** with `PSL.PRISMA7_VIEW_UNSUPPORTED`: a primary key, an index, and `map` or `sort` on a unique key. So is a view without a field that a client can read, for which Prisma 7 can't generate a client.
+
+Whether a database's views can be read at all is for its target to say, when a contract with a view is built (ADR 360, decision 10). The reader has no list of such databases: it reports the target's refusal, at the view.

@@ -29,7 +29,8 @@ import { noRegistryLookup, noRegistryPeersLookup } from '../utils/registry-keywo
 import { createTestProjectDir, fixtureAppDir } from '../utils/test-project-dir';
 
 const FIXTURE = join(fixtureAppDir, 'fixtures/prisma7-project');
-const VIEW_FIXTURE = join(fixtureAppDir, 'fixtures/prisma7-project-view');
+/** `prisma7-project` with a view that has an `@id`, which Prisma 7 refuses too. */
+const REFUSED_VIEW_FIXTURE = join(fixtureAppDir, 'fixtures/prisma7-project-refused-view');
 const CLI_PACKAGE_DIR = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const CLI_BIN = join(CLI_PACKAGE_DIR, 'dist/bin.mjs');
 const PRISMA_CONFIG = join(CLI_PACKAGE_DIR, '../../../../test/prisma-bin/config.mjs');
@@ -252,10 +253,44 @@ describe('init on the Prisma 7 fixture, end to end', () => {
   );
 
   it(
-    'refuses a schema with a view before changing the project',
+    'accepts a schema with a view and emits its contract',
     async () => {
-      copyFixture(VIEW_FIXTURE);
-      const fixtureFile = (relative: string) => readFileSync(join(VIEW_FIXTURE, relative), 'utf-8');
+      copyFixture();
+      const schemaPath = join(projectDir, 'prisma/schema.prisma');
+      writeFileSync(
+        schemaPath,
+        `${readProjectFile('prisma/schema.prisma')}\nview UserInfo {\n  id    Int    @unique\n  email String\n}\n`,
+      );
+
+      const init = await withDatabaseUrl('postgresql://localhost:5432/unused', () =>
+        harness().run(
+          [
+            'orm',
+            'init',
+            '--from-prisma7-schema',
+            'prisma/schema.prisma',
+            '--confirm',
+            basename(projectDir),
+            '--json',
+          ],
+          { cwd: projectDir },
+        ),
+      );
+
+      expect(init.exitCode).toBe(0);
+      expect(init.presented?.data).toMatchObject({ contractEmitted: true });
+      const contract = JSON.parse(readProjectFile('src/prisma/contract.json'));
+      expect(Object.keys(contract.storage.namespaces.public.entries.view)).toEqual(['UserInfo']);
+    },
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'refuses a schema that the contract source refuses before changing the project',
+    async () => {
+      copyFixture(REFUSED_VIEW_FIXTURE);
+      const fixtureFile = (relative: string) =>
+        readFileSync(join(REFUSED_VIEW_FIXTURE, relative), 'utf-8');
 
       const init = await harness().run(
         [
@@ -276,7 +311,7 @@ describe('init on the Prisma 7 fixture, end to end', () => {
         error: {
           code: 'CLI.INIT_PRISMA7_SCHEMA_REFUSED',
           why: expect.stringContaining(
-            'prisma/schema.prisma:26:1 PSL.PRISMA7_VIEW_UNSUPPORTED View "UserInfo" is not supported',
+            'prisma/schema.prisma:27:16 PSL.PRISMA7_VIEW_UNSUPPORTED View "UserInfo" can\'t have @id.',
           ),
           meta: {
             diagnostics: [expect.objectContaining({ code: 'PSL.PRISMA7_VIEW_UNSUPPORTED' })],
