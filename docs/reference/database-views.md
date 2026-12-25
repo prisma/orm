@@ -156,7 +156,12 @@ regions: rel.manyToMany(RegionTotals, {
 
 #### Includes from a view, with a query for each relation
 
-Prisma loads an include in one query where [the capabilities your contract lists](capabilities.md) allow it, and otherwise with a query for each relation. The second way sends the values that the view's rows hold in the relation's fields back to the database. So it matches no related row where the value JavaScript holds isn't the one in the database. That happens with a timestamp with microseconds that is read as a JavaScript `Date`, which holds only milliseconds: `2026-01-02 03:04:05.678901` comes back as `03:04:05.678`. When the field's type states more than 3 digits, as `type.TimestampJsDate(6)` does, the include fails with `ORM.ROW_IDENTITY_MISSING`. When it states no precision, Prisma can't tell, and the related rows are missing without an error. Read the field as a `Temporal` value, or relate the models by another field.
+Prisma loads an include in one query where [the capabilities your contract lists](capabilities.md) allow it, and otherwise with a query for each relation. The second way sends the values that the view's rows hold in the relation's fields back to the database, so a value that JavaScript doesn't hold exactly matches no related row. That happens with a timestamp with microseconds that is read as a JavaScript `Date`, which holds only milliseconds: `2026-01-02 03:04:05.678901` comes back as `03:04:05.678`.
+
+- When the field's type states more than 3 fractional digits, as `type.TimestampJsDate(6)` does, the include fails with `ORM.ROW_IDENTITY_MISSING`.
+- When it states no precision, Prisma can't tell, and the related rows are missing without an error.
+
+Read the field with a type that keeps the digits, such as `type.TimestampTemporal(6)`, which gives a value of JavaScript's [Temporal](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Temporal) API. Or relate the models by another field.
 
 ## Create the view
 

@@ -51,6 +51,12 @@ describe('numberKeys', () => {
     expect(numbersOf(['Ada', 'ada'])).toEqual([0, 1]);
   });
 
+  it('keeps apart values of different types that have the same text, which a JSON column can hold', () => {
+    expect(numbersOf([1, '1', 1n, true, 'true', new Uint8Array([0xab]), 'ab', '1'])).toEqual([
+      0, 1, 2, 3, 4, 5, 6, 1,
+    ]);
+  });
+
   it('gives a value it cannot compare a number of its own', () => {
     expect(numbersOf([{ x: 1 }, { x: 1 }, [1]])).toEqual([0, 1, 2]);
   });

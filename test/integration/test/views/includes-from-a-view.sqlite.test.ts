@@ -1,9 +1,11 @@
 /** Includes from a view on SQLite. */
+
+import { rmSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { defineContract, sqlite3_39, sqliteDriver } from '@internal/sqlite/contract-builder';
 import sqlite from '@internal/sqlite/runtime';
-import { join } from 'pathe';
-import { beforeAll } from 'vitest';
+import { dirname, join } from 'pathe';
+import { afterAll, beforeAll } from 'vitest';
 import { withTempDir } from '../utils/cli-test-helpers';
 import { data, describeIncludesFromAView, type Models, type OpenDb } from './includes-from-a-view';
 import { capabilitiesFor, type Loading } from './includes-from-a-view-contract';
@@ -96,6 +98,8 @@ withTempDir(({ createTempDir }) => {
     `);
     db.close();
   });
+
+  afterAll(() => rmSync(dirname(path), { recursive: true, force: true }));
 
   describeIncludesFromAView('SQLite', (loading): OpenDb => {
     const db = sqlite({ contract: contractOf(loading), path, verifyContractSignature: false });

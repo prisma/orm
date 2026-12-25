@@ -14,13 +14,24 @@ export function stitchKey(parts: readonly unknown[]): string {
   );
 }
 
-/** The string {@link stitchKey} gives, or `undefined` when a part has no text that equal values share. */
-export function stitchedKey(parts: readonly unknown[]): string | undefined {
+function stitchedKey(parts: readonly unknown[]): string | undefined {
   const texts = parts.map(partText);
   if (texts.includes(undefined)) {
     return undefined;
   }
   return texts.length === 1 ? texts[0] : JSON.stringify(texts);
+}
+
+/** Like {@link stitchKey}, but values of different types, such as `1` and `'1'` in a JSON column, give different strings, and a value that has no text equal values share gives `undefined`. */
+export function typedKey(parts: readonly unknown[]): string | undefined {
+  const texts = parts.map(partText);
+  return texts.includes(undefined)
+    ? undefined
+    : JSON.stringify(parts.map((part, index) => [typeOf(part), texts[index]]));
+}
+
+function typeOf(value: unknown): string {
+  return typeof value === 'object' ? Object.prototype.toString.call(value) : typeof value;
 }
 
 function partText(value: unknown): string | undefined {

@@ -9,6 +9,7 @@ import {
   postgresDriver,
 } from '@internal/postgres/contract-builder';
 import postgres from '@internal/postgres/runtime';
+import { and } from '@internal/sql-orm-client';
 import { AndExpr, BinaryExpr, ColumnRef, LiteralExpr } from '@internal/sql-relational-core/ast';
 import type { SqlMiddleware } from '@internal/sql-runtime';
 import { createDevDatabase, type DevDatabase, timeouts } from '@repo/test-utils';
@@ -107,6 +108,8 @@ beforeAll(async () => {
     insert into ref values (1, ${first}), (2, ${second});
     insert into entry_data values (1, ${firstWrittenDifferently}), (2, ${second}), (4, ${first});
     insert into entry_data (n) values (3);
+    insert into ref (id, json) values (2000, '1'), (2001, '"1"');
+    insert into entry_data (n, json) values (2000, '1'), (2001, '"1"');
     insert into ref (id, text) select id, 'many ' || id from generate_series(1000, 1400) id;
     insert into entry_data (n, text) select n, 'many ' || n from generate_series(1000, 1400) n;
     create view entry as select * from entry_data;
@@ -146,11 +149,26 @@ describe.each(loadings)('a relation of a view, loaded in %s', (loading) => {
     }),
   );
 
+  it('keeps apart a number and a string of the same text in a JSON column', () =>
+    using(connect(loading), async (entry) => {
+      expect(
+        await entry
+          .select('n')
+          .where((row) => row.n.gte(2000))
+          .orderBy((row) => row.n.asc())
+          .include('byJson', (refs) => refs.select('id'))
+          .all(),
+      ).toEqual([
+        { n: 2000, byJson: [{ id: 2000 }] },
+        { n: 2001, byJson: [{ id: 2001 }] },
+      ]);
+    }));
+
   it('reads more different values than one statement takes', () =>
     using(connect(loading), async (entry) => {
       const rows = await entry
         .select('n')
-        .where((row) => row.n.gte(1000))
+        .where((row) => and(row.n.gte(1000), row.n.lt(2000)))
         .orderBy((row) => row.n.asc())
         .include('byText', (refs) => refs.select('id'))
         .all();

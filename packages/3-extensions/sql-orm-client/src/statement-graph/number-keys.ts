@@ -1,5 +1,5 @@
 import type { StorageRow } from './edge';
-import { stitchedKey } from './stitch-key';
+import { typedKey } from './stitch-key';
 
 export interface NumberedKey {
   readonly number: number;
@@ -21,7 +21,7 @@ export function numberKeys(rows: readonly StorageRow[], columns: readonly string
     if (parts.some((part) => part === null || part === undefined)) {
       return undefined;
     }
-    const text = stitchedKey(parts);
+    const text = typedKey(parts);
     const known = text === undefined ? undefined : numberByText.get(text);
     if (known !== undefined) {
       return known;
