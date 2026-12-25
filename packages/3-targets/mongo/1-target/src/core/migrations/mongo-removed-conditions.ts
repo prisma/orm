@@ -221,13 +221,14 @@ export function conditionsRemovedNow(
   });
 }
 
-/** The same finding, with the name the collection has after the operations that follow. */
+/** The same finding, with the name the collection has after the operations that follow, or the last one it has when one of them drops it. */
 function renamedBy(
   later: readonly AnyMongoMigrationOperation[],
   removed: RemovedConditions,
 ): RemovedConditions {
   let { collection } = removed;
   for (const command of later.flatMap(commandsOf)) {
+    if (command instanceof DropCollectionCommand && command.collection === collection) break;
     if (command instanceof RenameCollectionCommand && command.collection === collection) {
       collection = command.to;
     }
@@ -308,6 +309,7 @@ function collectionText(removed: readonly [RemovedConditions, ...RemovedConditio
   const { conditions, them } = counted(names);
   const collection = removed.at(-1)?.collection ?? live.collection;
   const adds = addConditionsCommand(collection, lost);
+  const removes = setValidatorCommand({ ...live, validator: kept });
   const replaced = [...new Set(removed.flatMap((entry) => entry.replaced))];
   const replaces =
     replaced.length === 0 ? '' : `, in place of the ${replaced.join(', ')} an operation below sets`;
@@ -316,7 +318,8 @@ function collectionText(removed: readonly [RemovedConditions, ...RemovedConditio
     adds,
     ...referenceNote(adds),
     `This line removes ${them} from this database:`,
-    setValidatorCommand({ ...live, validator: kept }),
+    removes,
+    ...referenceNote(removes),
     ...removed.map(operationText),
     ...(isOfExtension(first)
       ? []

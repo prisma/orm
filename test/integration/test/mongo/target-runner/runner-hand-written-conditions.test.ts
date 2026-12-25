@@ -383,6 +383,31 @@ describe('a validator change of a migration, over a condition somebody added by 
     expect(failure.why).toContain('of extension "an-extension"');
   });
 
+  it("stops db update at an extension's migration, before the application's own change", async () => {
+    const live = { $jsonSchema: usersSchema(name), ...rule };
+    await createUsers(live);
+    await db().createCollection('audit', { validator: rule });
+
+    const result = await migrate([
+      {
+        space: 'an-extension',
+        dirName: '20270101T0000_audit',
+        operations: [collMod('audit', { validator: {} })],
+        contract: usersContract(name),
+      },
+      { dirName: '', operations: [usersValidatorChange(both)], contract: usersContract(both) },
+    ]);
+
+    if (result.ok) throw new Error('Expected the run to stop');
+    expect(result.failure.meta).toMatchObject({
+      databaseUnchanged: true,
+      removedConditions: [{ space: 'an-extension', collection: 'audit' }],
+    });
+    expect(result.failure.meta['removedConditions']).toHaveLength(1);
+    expect(await validatorOf('audit')).toEqual(rule);
+    expect(await validatorOf()).toEqual(live);
+  });
+
   it('does not stop db update, which prints what it removes', async () => {
     await createUsers({ $jsonSchema: usersSchema(name), ...rule });
 

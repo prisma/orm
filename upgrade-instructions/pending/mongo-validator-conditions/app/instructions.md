@@ -25,17 +25,24 @@ prisma db verify --schema-only --db <url>
 
 Without `--schema-only`, a database that has migrations pending stops at its contract signature, and its schema isn't looked at. That is the database at which the next deploy would stop. The output also lists what the pending migrations will change; look only for validators.
 
-`users/validator:$expr` names a collection and a condition. An extra `users/validator` is a validator on a collection for which the contract has none. A collection that is in no contract is listed only by its name, without its validator, so when one of the project's migrations sets a validator there, look at it with the command below. If there is neither, there is nothing to do for that database. In a pipeline that runs `prisma db verify --strict`, such a condition now fails the run.
+`users/validator:$expr` names a collection and a condition. An extra `users/validator` is a validator on a collection for which the contract has none. A collection that is in no contract is listed only by its name, without its validator, so when one of the project's migrations sets a validator there, look at it with `prisma db schema`, as below. If there is neither, there is nothing to do for that database. In a pipeline that runs `prisma db verify --strict`, such a condition now fails the run.
 
-Otherwise ask the user what the condition is for, and whether it is written down anywhere else. Keep a copy of the validator. In `mongosh`, this prints a line that sets it again exactly as it was:
+Otherwise ask the user what the condition is for, and whether it is written down anywhere else. Keep a copy of each condition. This command changes nothing and works for every database, also with migrations pending:
 
-```js
-const { validator, validationLevel = 'strict', validationAction = 'error' } = db.getCollectionInfos({ name: 'users' })[0].options;
-const saved = EJSON.stringify({ collMod: 'users', validator, validationLevel, validationAction }, { relaxed: false });
-print(`db.runCommand(EJSON.parse(${JSON.stringify(saved)}, { relaxed: false }))`);
+```sh
+prisma db schema --db <url>
 ```
 
-`mongosh` leaves out the option `x` of a regular expression when it reads one. Don't run the printed line after a migration has changed the validator: it brings back the old `$jsonSchema`, and MongoDB then refuses documents with the new fields.
+Under the collection's `validator` it prints a line for each condition, such as `condition {"$expr":{"$ne":["$name","root"]}}`, with the validation level and action above them. The part in braces is what `mongosh` takes. Copy it from this output and not from `--json`, which writes an ObjectId or a date as a plain string. To put a condition back beside whatever the validator then has, paste it after the last three dots:
+
+```js
+db.runCommand({
+  collMod: 'users',
+  validator: { ...db.getCollectionInfos({ name: 'users' })[0].options.validator, ...{"$expr":{"$ne":["$name","root"]}} },
+});
+```
+
+`mongosh` leaves out the option `x` of a regular expression when it reads the present validator, so put back every condition that has one, not only the one that is missing. Don't copy a validator with `EJSON.stringify` to read it back with `EJSON.parse`: that turns `{ $regex: '^a', $ne: 'admin' }` into a regular expression and drops the `$ne`. If `prisma db verify` also reports that the collection's `$jsonSchema` differs, somebody changed that by hand too: keep a copy of it from `prisma db schema --json`.
 
 Then choose one of these with the user:
 
@@ -49,7 +56,7 @@ Then choose one of these with the user:
     db.runCommand({ collMod: 'users', validator: rule });
     ```
 
-    MongoDB then no longer checks the fields of the documents.
+    MongoDB then no longer checks the fields of the documents. When a condition holds a regular expression with the option `x`, `mongosh` drops the option as it reads the validator, so write the conditions as `prisma db schema` prints them in place of `rule`.
   - A new index on the collection has to be created by hand in every database. For a new database, run `prisma db migrate --to <the migration that made the collection external>`, create the index, then run `prisma db migrate`.
 
 ### Migrations written by hand that set a condition

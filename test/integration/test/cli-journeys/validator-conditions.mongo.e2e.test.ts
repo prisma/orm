@@ -18,6 +18,7 @@ import {
   type JourneyContext,
   latestMigrationDirName,
   runContractEmit,
+  runDbSchema,
   runDbUpdate,
   runDbVerify,
   runMigrate,
@@ -386,5 +387,28 @@ describe('Journeys (MongoDB): conditions in a validator that the contract does n
     expect(await validator('auth_users')).toEqual(CONDITIONS);
     const strict = await runDbVerify(ctx, ['--strict']);
     expect(strict.exitCode, outputOf(strict)).toBe(0);
+  });
+
+  it('prints each condition with db schema so that pasting it restores it, on a database with a pending migration', async () => {
+    const { ctx, db, validator } = await migratedProject('validator_schema');
+    const ours = await validator();
+    const rules = {
+      ...CONDITIONS,
+      name: { $type: 'string', $regex: '^a', $ne: 'admin' },
+    };
+    await db.command({ collMod: 'users', validator: { ...ours, ...rules } });
+
+    const shown = await runDbSchema(ctx);
+
+    expect(shown.exitCode, outputOf(shown)).toBe(0);
+    const printed = [...outputOf(shown).matchAll(/ condition (\{.*\})$/gm)].map(([, text]) => text);
+    expect(printed, outputOf(shown)).toHaveLength(3);
+    await db.command({ collMod: 'users', validator: ours });
+    const spread = printed.map((text) => `...${text}`).join(',');
+    await paste(
+      db,
+      `db.runCommand({"collMod":"users","validator":{...db.getCollectionInfos({"name":"users"})[0].options.validator,${spread}}})`,
+    );
+    expect(await validator()).toEqual({ ...ours, ...rules });
   });
 });

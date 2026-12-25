@@ -2698,6 +2698,8 @@ const { $jsonSchema, ...rule } = db.getCollectionInfos({ name: 'users' })[0].opt
 db.runCommand({ collMod: 'users', validator: rule });
 ```
 
+When a condition holds a regular expression with the option `x`, `mongosh` drops the option as it reads the validator, so write the conditions as `prisma db schema` prints them in place of `rule`.
+
 This does not help the run that has just stopped: its pending migration still sets the validator, so get it through first in one of the ways above.
 
 A `$jsonSchema` somebody changed by hand does not stop `db migrate`; `db verify` fails on it.

@@ -179,7 +179,7 @@ export function useUsersDatabase(dbName: string) {
     });
   }
 
-  /** Runs the migrations of several contract spaces as `db migrate` does. */
+  /** Runs the migrations of several contract spaces as `db migrate` does. An empty `dirName` stands for operations planned from the contract, as `db update` passes the application's. */
   async function migrate(
     spaces: readonly {
       readonly operations: readonly AnyMongoMigrationOperation[];

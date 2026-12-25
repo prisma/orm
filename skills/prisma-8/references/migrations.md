@@ -732,11 +732,7 @@ The concept: Prisma gives a MongoDB collection a validator with one condition, a
 
 You are here when `db migrate` stopped with `MIGRATION.PRECHECK_FAILED` and `meta.removedConditions`, when `db verify` reports `users/validator:$expr` (or `users/validator`, a validator for which the contract has none), or when `db update` printed `MIGRATION.VALIDATOR_CONDITION_REMOVED`.
 
-**First ask the user what the rule is for and whether it may go.** Don't run `db update` because `db verify` advises it: it removes the rule. To find such rules in a database, run `prisma db verify --schema-only --db <url>`. Without `--schema-only`, a database with pending migrations stops at its contract signature, and the schema isn't looked at. That output also lists what the pending migrations will change. To see a rule in full, and to save it, use this in `mongosh`, which shortens a deep document when it prints one itself:
-
-```js
-EJSON.stringify(db.getCollectionInfos({ name: 'users' })[0].options, { relaxed: false });
-```
+**First ask the user what the rule is for and whether it may go.** Don't run `db update` because `db verify` advises it: it removes the rule. To find such rules in a database, run `prisma db verify --schema-only --db <url>`. Without `--schema-only`, a database with pending migrations stops at its contract signature, and the schema isn't looked at. That output also lists what the pending migrations will change. To see a rule in full, and to save it, run `prisma db schema --db <url>`, which changes nothing. Under the collection's `validator` it prints a line for each rule, `condition {…}`; the part in braces is what `mongosh` takes. Copy it from this output and not from `--json`, which writes an ObjectId or a date as a plain string. Don't save a validator with `EJSON.stringify` to read it back with `EJSON.parse`: that drops what stands beside a string `$regex`.
 
 **When `db migrate` stopped,** normally nothing has changed; the message says so. For each collection it prints two lines for `mongosh`: one *adds* the rule to whatever validator the collection has at that time, so keep it, and one *removes* the rule from this database. Below them it names every pending operation that would remove the rule.
 
@@ -774,12 +770,14 @@ After a change to a `migration.ts`, run it with `node`, commit it, and deploy it
 
 - **The rule has to stay:** drop `--strict` in the pipeline, if the user agrees. `db verify` then still warns about the rule, but it no longer fails on any other extra object either. Or take the collection out of Prisma's hands, as below.
 - **The rule may go,** and the database's change policy permits `db update`: run `prisma db update --dry-run` first, show the user what it removes, then run it without `--dry-run`.
-- **The rule may go,** and the database changes only through migrations: when a migration that sets this validator is pending, name the rule in its `removeConditions`. Otherwise save what the `EJSON.stringify` command above prints, and have whoever owns the database remove it there:
+- **The rule may go,** and the database changes only through migrations: when a migration that sets this validator is pending, name the rule in its `removeConditions`. Otherwise save the lines `prisma db schema` prints, and have whoever owns the database remove it there:
 
   ```js
   const { $expr, ...validator } = db.getCollectionInfos({ name: 'users' })[0].options.validator;
   db.runCommand({ collMod: 'users', validator });
   ```
+
+  If another rule that stays has a regular expression with the option `x`, `mongosh` drops the option here. Then add `...` and that rule as `prisma db schema` prints it, after `...validator`: `validator: { ...validator, ...{…} }`.
 
 **When `db update` removes it.** (At an extension's migration it stops like `db migrate`, with the same message.) The warning comes when the command ends, so run `db update --dry-run` first and show the user what it prints. One line sets the whole old validator again, with its old `$jsonSchema`, so MongoDB then refuses documents with fields the new one added. To put back only the rule, use the line that adds only what stood beside the `$jsonSchema`.
 
@@ -793,6 +791,8 @@ At the switch, tell the user about two more costs:
   const { $jsonSchema, ...rule } = db.getCollectionInfos({ name: 'users' })[0].options.validator;
   db.runCommand({ collMod: 'users', validator: rule });
   ```
+
+  When a condition holds a regular expression with the option `x`, `mongosh` drops the option as it reads the validator, so write the conditions as `prisma db schema` prints them in place of `rule`.
 
   MongoDB then no longer checks the fields of the documents. To keep that check, leave the `$jsonSchema` in and change it by hand for each new field. A new database has the old `$jsonSchema` too, when earlier migrations create the collection.
 - **Every new index is made by hand, in every database.** `db migrate` stops at its end when an index the contract declares is missing. On a new database, a plain `db migrate` that stopped there can't go on, because the first migration then finds collections it wants to create. So migrate a new database in three steps:

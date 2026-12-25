@@ -9,6 +9,7 @@ import {
 } from '../src/core/migrations/migration-factories';
 import {
   conditionsRemovedByRun,
+  conditionsRemovedNow,
   removedConditionsFailure,
 } from '../src/core/migrations/mongo-removed-conditions';
 
@@ -256,6 +257,52 @@ describe('conditionsRemovedByRun', () => {
     if (first === undefined) throw new Error('Expected conditions');
     const { why } = removedConditionsFailure([first], { rerun: 'Again.', started: false });
     expect(why).toContain('correct the line before you use it');
+  });
+
+  it('names the collection as a later operation renames it, in the look before each operation', () => {
+    const entry = { operation: change, migration: 'm', space: 'app' };
+    const later = [renameCollection('users', 'members')];
+    const live = [collection('users', { $jsonSchema, ...rule })];
+    expect(conditionsRemovedNow(entry, live, { earlier: [], later })).toMatchObject([
+      { collection: 'members', live: { collection: 'users' }, conditions: ['$expr'] },
+    ]);
+  });
+
+  it('follows no other collection that takes the name after a drop', () => {
+    const entry = { operation: change, migration: 'm', space: 'app' };
+    const later = [
+      dropCollection('users'),
+      renameCollection('staging', 'users'),
+      renameCollection('users', 'people'),
+    ];
+    const live = [collection('users', { $jsonSchema, ...rule })];
+    expect(conditionsRemovedNow(entry, live, { earlier: [], later })).toMatchObject([
+      { collection: 'users' },
+    ]);
+  });
+
+  it('says it of the line that removes a condition too, when another one that stays has the reference', async () => {
+    const owner = { $ref: 'files', $id: 'a', $db: 'fs' };
+    const [first] = await conditionsRemovedByRun(
+      [
+        {
+          operation: collMod(
+            'users',
+            { validator: { $jsonSchema } },
+            { removeConditions: ['owner'] },
+          ),
+          migration: 'm',
+          space: 'app',
+        },
+      ],
+      [collection('users', { $jsonSchema, owner, ...rule })],
+      async () => false,
+    );
+    if (first === undefined) throw new Error('Expected conditions');
+    const { why } = removedConditionsFailure([first], { rerun: 'Again.', started: false });
+    const lines = why?.split('\n') ?? [];
+    const note = lines.findIndex((line) => line.includes('correct the line before you use it'));
+    expect(lines[note - 1]).toContain('"$jsonSchema"');
   });
 
   it('leaves out what to write when every operation sets a condition of the name itself', async () => {
