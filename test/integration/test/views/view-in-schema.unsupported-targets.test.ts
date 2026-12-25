@@ -5,7 +5,6 @@ import type { PrismaConfig } from '@internal/config/config-types';
 import { createControlStack } from '@internal/framework-components/control';
 import { defineConfig as mysql } from '@internal/mysql/config';
 import { contractSourceContextFromControlStack } from '@internal/psl-parser/test';
-import { defineConfig as sqlite } from '@internal/sqlite/config';
 import { join } from 'pathe';
 import { describe, expect, it } from 'vitest';
 import { withTempDir } from '../utils/cli-test-helpers';
@@ -15,7 +14,6 @@ const schema =
 
 withTempDir(({ createTempDir }) => {
   describe.each<[string, (contract: string) => PrismaConfig<'sql', string>]>([
-    ['SQLite', (path) => sqlite({ contract: path })],
     ['MySQL', (path) => mysql({ contract: path })],
   ])('%s', (name, configOf) => {
     it('refuses the schema at @@view', async () => {

@@ -56,6 +56,7 @@ import {
   DropTableCall,
   RecreateTableCall,
   type SqliteOpFactoryCall,
+  type ViewSqlCall,
 } from './op-factory-call';
 import type {
   SqliteColumnSpec,
@@ -542,7 +543,7 @@ function emptySchemaIR(): SqlSchemaIR {
 }
 
 export function conflictForDisallowedCall(
-  call: SqliteOpFactoryCall,
+  call: SqliteOpFactoryCall | ViewSqlCall,
   allowed: readonly string[],
 ): SqlPlannerConflict {
   const summary = `Operation "${call.label}" requires class "${call.operationClass}", but policy allows only: ${allowed.join(', ')}`;
@@ -556,7 +557,9 @@ export function conflictForDisallowedCall(
   };
 }
 
-function locationForCall(call: SqliteOpFactoryCall): SqlPlannerConflictLocation | undefined {
+function locationForCall(
+  call: SqliteOpFactoryCall | ViewSqlCall,
+): SqlPlannerConflictLocation | undefined {
   const location: { entityKind?: string; entityName?: string; column?: string; index?: string } =
     {};
   if ('tableName' in call) {

@@ -301,6 +301,8 @@
 (not exported) interface ModelRename, readonly required property from: ModelCoordinate
 (not exported) interface ModelRename, readonly required property statement: ResolvedModelRenameStatement | undefined
 (not exported) interface ModelRename, readonly required property to: ModelCoordinate
+(not exported) interface NamedView
+(not exported) interface NamedView, readonly required property sqlName: string
 (not exported) interface NestedCreateOptions, readonly optional property conflictOn?: UniqueKeyFieldList<TContract, ModelName, NsId>
 (not exported) interface NestedCreateOptions, readonly required property onConflict: ConflictAction
 (not exported) interface NestedCreateOptions<TContract extends Contract<SqlStorage>, ModelName extends string, ConflictAction extends NestedCreateConflictAction = NestedCreateConflictAction, NsId extends string = never>
@@ -2440,6 +2442,7 @@
 ./family/control: function createSqlOperationsReader<TTargetDetails>(format: SqlTargetOperationsFormat): SqlOperationsReader<TTargetDetails>
 ./family/control: function createSqlTextSources(moduleSpecifier: string): SqlTextSources
 ./family/control: function databaseCapabilitiesNotProvidedByVersion(input: { readonly database: string; readonly table: CapabilitiesByVersion; readonly required: readonly string[]; readonly databaseVersion: ParsedDatabaseVersion | undefined; readonly versionQuery: string; }): DatabaseCapabilitiesNotProvided | undefined
+./family/control: function declaredViewsBlockAdvice(input: BlockingViewsAdviceInput): string
 ./family/control: function detectTableNameCaseChanges(input: { readonly issues: readonly SchemaDiffIssue[]; readonly tableOf: (issue: SchemaDiffIssue) => TableNameCaseGuardTable | undefined; readonly namespaceIdOf: (issue: SchemaDiffIssue) => string; readonly renameByHandStatements: (rename: TableRename) => readonly string[]; readonly renameTableCall: (rename: TableRenameRequest) => string; readonly contract: Contract<SqlStorage>; readonly defaultNamespaceId: string; }): SqlPlannerConflict[]
 ./family/control: function encodeStoredValue(value: StoredEnumValue, codec: StoredValueCodec | undefined): Promise<StoredEnumValue>
 ./family/control: function ensureNoSpaceDeclaresReservedName<TTargetDetails>(perSpaceOptions: ReadonlyArray<SqlMigrationRunnerExecuteOptions<TTargetDetails>>, reserved: PrismaReservedNames): void
@@ -2465,6 +2468,7 @@
 ./family/control: function planStoredRewrites<TCall extends OpFactoryCall, TRemoval extends TCall>(input: { readonly statements: readonly ResolvedMigrationStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; readonly tables: SchemaTables; readonly types: TypeLookups; readonly policy: MigrationOperationPolicy; readonly calls: StoredRewriteCalls<TCall, TRemoval>; }): Result<PlannedStoredRewrites<TCall>, SqlPlannerConflict>
 ./family/control: function planVariantColumnClears(input: { readonly statements: readonly ResolvedMigrationStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; }): readonly VariantColumnClear[]
 ./family/control: function planVariantStorageMoves(input: { readonly statements: readonly ResolvedMigrationStatement[]; readonly fromContract: Contract<SqlStorage> | null; readonly contract: Contract<SqlStorage>; }): readonly VariantStorageMove[]
+./family/control: function planViews<View extends DeclaredView, Step>(input: ViewPlanningInput<View, Step>): PlannedViews<Step, View>
 ./family/control: function plannedStatementsAfter(planned: readonly PlannedStatement[], count: number): readonly PlannedStatement[]
 ./family/control: function plannerFailure(conflicts: readonly SqlPlannerConflict[]): SqlPlannerFailureResult
 ./family/control: function prismaReservedTables(tables: ReservedTables): PrismaReservedNames
@@ -2507,6 +2511,14 @@
 ./family/control: function variantStorageMoveCheckId(table: string, rows: RequiredInVariants): string
 ./family/control: function variantStorageMoveCheckText(move: VariantStorageMove): string
 ./family/control: function variantStorageMoveNotice(move: VariantStorageMove): SqlPlannerConflict
+./family/control: interface BlockingViewsAdviceInput
+./family/control: interface BlockingViewsAdviceInput, readonly required property migration: string | undefined
+./family/control: interface BlockingViewsAdviceInput, readonly required property offerMigration: boolean
+./family/control: interface BlockingViewsAdviceInput, readonly required property others: string | undefined
+./family/control: interface BlockingViewsAdviceInput, readonly required property step: string
+./family/control: interface BlockingViewsAdviceInput, readonly required property texts: ViewTexts
+./family/control: interface BlockingViewsAdviceInput, readonly required property views: readonly NamedView[]
+./family/control: interface BlockingViewsAdviceInput, readonly required property whenAViewReadsAChange: string
 ./family/control: interface CallSubjects
 ./family/control: interface CallSubjects, readonly required property accessChanges: readonly (SubjectStorage & { readonly widens: boolean; })[]
 ./family/control: interface CallSubjects, readonly required property dataLoss: readonly (SubjectStorage & { readonly loss: MigrationDataLossKind; readonly keepDataAdvice?: string; })[]
@@ -2551,6 +2563,11 @@
 ./family/control: interface ConvertedColumn, readonly required property by: 'cast' | 'conversion'
 ./family/control: interface ConvertedColumn, readonly required property column: string
 ./family/control: interface ConvertedColumn, readonly required property table: string
+./family/control: interface DeclaredView
+./family/control: interface DeclaredView, readonly required property control: StorageView['control']
+./family/control: interface DeclaredView, readonly required property name: string
+./family/control: interface DeclaredView, readonly required property namespaceId: string
+./family/control: interface DeclaredView, readonly required property sqlName: string
 ./family/control: interface DefaultResolverColumn
 ./family/control: interface DefaultResolverColumn, readonly required property dataTypeId: string
 ./family/control: interface DefaultResolverColumn, readonly required property many: boolean
@@ -2628,6 +2645,13 @@
 ./family/control: interface PlannedStoredRewrites, readonly required property variantRows: ReadonlyMap<OpFactoryCall, ModelCoordinate>
 ./family/control: interface PlannedStoredRewrites, required method operationIndexes(planCalls: readonly OpFactoryCall[], statement: ResolvedMigrationStatement): readonly number[]
 ./family/control: interface PlannedStoredRewrites<TCall extends OpFactoryCall>
+./family/control: interface PlannedViews, readonly required property conflicts: readonly SqlPlannerConflict[]
+./family/control: interface PlannedViews, readonly required property differenceWarnings: readonly SqlPlannerConflict[]
+./family/control: interface PlannedViews, readonly required property drops: readonly Step[]
+./family/control: interface PlannedViews, readonly required property removed: readonly RemovedView<View>[]
+./family/control: interface PlannedViews, readonly required property removedWarnings: readonly SqlPlannerConflict[]
+./family/control: interface PlannedViews, readonly required property steps: readonly Step[]
+./family/control: interface PlannedViews<Step, View extends DeclaredView = DeclaredView>
 ./family/control: interface PrismaReservedNames
 ./family/control: interface PrismaReservedNames, readonly required property usesIn: (storage: SqlStorage, from: ReservedNamesFrom) => readonly ReservedNameUse[]
 ./family/control: interface PrismaTablesLocations
@@ -2637,6 +2661,9 @@
 ./family/control: interface PrismaTablesMissing, readonly required property locations: PrismaTablesLocations
 ./family/control: interface PrismaTablesMissing, readonly required property missing: readonly string[]
 ./family/control: interface PrismaTablesMissing, readonly required property signatureLocation: string
+./family/control: interface RemovedView, readonly required property place: ViewPlace
+./family/control: interface RemovedView, readonly required property view: View
+./family/control: interface RemovedView<View extends DeclaredView = DeclaredView>
 ./family/control: interface RequiredColumn
 ./family/control: interface RequiredColumn, readonly optional property variants?: RequiredInVariants
 ./family/control: interface RequiredColumn, readonly required property column: string
@@ -2810,6 +2837,7 @@
 ./family/control: interface SqlSchemaDiffInput, readonly required property frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'sql', string>>
 ./family/control: interface SqlSchemaDiffInput, readonly required property schema: SqlSchemaIRNode
 ./family/control: interface SqlSchemaDiffResult
+./family/control: interface SqlSchemaDiffResult, readonly optional property notices?: readonly SchemaDiffIssue[]
 ./family/control: interface SqlSchemaDiffResult, readonly required property issues: readonly SchemaDiffIssue[]
 ./family/control: interface SqlSchemaDiffResult, readonly required property namespacePairs: ReadonlyArray<{ readonly actual: SqlSchemaIRNode | undefined; }>
 ./family/control: interface SqlSchemaDiffResult, readonly required property resolveControlPolicy: (issue: SchemaDiffIssue) => ControlPolicy | undefined
@@ -2951,6 +2979,34 @@
 ./family/control: interface VariantStorageMove, readonly required property rows: RequiredInVariants
 ./family/control: interface VariantStorageMove, readonly required property summary: string
 ./family/control: interface VariantStorageMove, readonly required property table: string
+./family/control: interface ViewPlace
+./family/control: interface ViewPlace, readonly required property name: string
+./family/control: interface ViewPlace, readonly required property schema: string
+./family/control: interface ViewPlanningInput, readonly optional property removedViewNote?: (place: ViewPlace) => string | undefined
+./family/control: interface ViewPlanningInput, readonly required property contract: Contract<SqlStorage>
+./family/control: interface ViewPlanningInput, readonly required property databaseHasTables: boolean
+./family/control: interface ViewPlanningInput, readonly required property declaredView: (contract: Contract<SqlStorage> | null, place: ViewPlace) => View | undefined
+./family/control: interface ViewPlanningInput, readonly required property declaresTable: (contract: Contract<SqlStorage>, place: ViewPlace) => boolean
+./family/control: interface ViewPlanningInput, readonly required property dropsTable: (place: ViewPlace) => boolean
+./family/control: interface ViewPlanningInput, readonly required property expected: readonly { readonly place: ViewPlace; readonly view: SqlViewIR; }[]
+./family/control: interface ViewPlanningInput, readonly required property fromContract: Contract<SqlStorage> | null
+./family/control: interface ViewPlanningInput, readonly required property givesTableName: (place: ViewPlace) => boolean
+./family/control: interface ViewPlanningInput, readonly required property hasOtherChanges: boolean
+./family/control: interface ViewPlanningInput, readonly required property originDeclaresManagedTable: (origin: ViewPlace) => boolean
+./family/control: interface ViewPlanningInput, readonly required property originPlace: (place: ViewPlace) => ViewPlace
+./family/control: interface ViewPlanningInput, readonly required property originView: (origin: ViewPlace) => SqlViewIR | undefined
+./family/control: interface ViewPlanningInput, readonly required property placeOf: (path: readonly string[]) => ViewPlace | undefined
+./family/control: interface ViewPlanningInput, readonly required property startsFromContract: boolean
+./family/control: interface ViewPlanningInput, readonly required property step: (view: View, reason: ViewStepReason) => Step
+./family/control: interface ViewPlanningInput, readonly required property texts: ViewTexts
+./family/control: interface ViewPlanningInput, readonly required property viewIssues: readonly SchemaDiffIssue[]
+./family/control: interface ViewPlanningInput<View extends DeclaredView, Step>
+./family/control: interface ViewTexts
+./family/control: interface ViewTexts, readonly optional property viewsBlockOtherChanges?: boolean
+./family/control: interface ViewTexts, readonly required property beforeTheView: string
+./family/control: interface ViewTexts, readonly required property dropViews: (sqlNames: readonly string[]) => string
+./family/control: interface ViewTexts, readonly required property tablesComeFirst: string
+./family/control: interface ViewTexts, readonly required property whatAViewUses: string
 ./family/control: interface WorkingSchemaOrigins
 ./family/control: interface WorkingSchemaOrigins, required method originColumn(origin: ModelTable, column: string): string
 ./family/control: interface WorkingSchemaOrigins, required method originTable(current: ModelTable): ModelTable
@@ -2975,6 +3031,7 @@
 ./family/control: type SqlSlot = { readonly kind: 'placeholder'; readonly slot: string; } | { readonly kind: 'sql'; readonly sql: string; }
 ./family/control: type StatementOperations = { readonly kind: 'planned'; readonly operationIndexes: readonly number[]; } | { readonly kind: 'plannedWithDiff'; }
 ./family/control: type StoredEnumValue = number | string
+./family/control: type ViewStepReason = NonExhaustive< /** No migration made the view, though a database may have it. */ { readonly kind: 'becomesTable'; } | { readonly kind: 'changed'; readonly differences: readonly string[]; } | { readonly kind: 'new'; } | { readonly kind: 'replacesTable'; readonly tableDropped: boolean; }, 'kind'>
 ./family/diff: function classifyDiffSubjectGranularity(issue: SchemaDiffIssue, granularityOf: (nodeKind: string) => DiffSubjectGranularity): DiffSubjectGranularity | undefined
 ./family/diff: function verifySqlSchemaByDiff(input: VerifySqlSchemaByDiffInput): VerifyDatabaseSchemaResult
 ./family/diff: interface VerifySqlSchemaByDiffInput
@@ -5446,6 +5503,7 @@
 ./schema-ir/types: class SqlSchemaIR, constructor(input: SqlSchemaIRInput)
 ./schema-ir/types: class SqlSchemaIR, readonly optional property annotations?: SqlAnnotations
 ./schema-ir/types: class SqlSchemaIR, readonly optional property databaseVersionText?: string | undefined
+./schema-ir/types: class SqlSchemaIR, readonly optional property derivedFrom?: 'contract'
 ./schema-ir/types: class SqlSchemaIR, readonly optional property views?: Readonly<Record<string, SqlViewIR>>
 ./schema-ir/types: class SqlSchemaIR, readonly required property get id(): string
 ./schema-ir/types: class SqlSchemaIR, readonly required property nodeKind: "sql-schema"
@@ -5499,6 +5557,7 @@
 ./schema-ir/types: class SqlViewIR extends SqlSchemaIRNode implements DiffableNode
 ./schema-ir/types: class SqlViewIR, constructor(input: SqlViewIRInput)
 ./schema-ir/types: class SqlViewIR, readonly optional property occupiedBy?: string
+./schema-ir/types: class SqlViewIR, readonly optional property unreadable?: string
 ./schema-ir/types: class SqlViewIR, readonly required property columns: Readonly<Record<string, SqlViewColumnIR>>
 ./schema-ir/types: class SqlViewIR, readonly required property get id(): string
 ./schema-ir/types: class SqlViewIR, readonly required property name: string
@@ -5569,6 +5628,7 @@
 ./schema-ir/types: interface SqlSchemaIRInput
 ./schema-ir/types: interface SqlSchemaIRInput, readonly optional property annotations?: SqlAnnotations
 ./schema-ir/types: interface SqlSchemaIRInput, readonly optional property databaseVersionText?: string | undefined
+./schema-ir/types: interface SqlSchemaIRInput, readonly optional property derivedFrom?: 'contract'
 ./schema-ir/types: interface SqlSchemaIRInput, readonly optional property views?: Readonly<Record<string, SqlViewIR | SqlViewIRInput>>
 ./schema-ir/types: interface SqlSchemaIRInput, readonly required property tables: Record<string, SqlTableIR | SqlTableIRInput>
 ./schema-ir/types: interface SqlTableIRInput
@@ -5589,6 +5649,7 @@
 ./schema-ir/types: interface SqlViewColumnIRInput, readonly optional property storedTypeParams?: DataTypeParams
 ./schema-ir/types: interface SqlViewIRInput
 ./schema-ir/types: interface SqlViewIRInput, readonly optional property occupiedBy?: string
+./schema-ir/types: interface SqlViewIRInput, readonly optional property unreadable?: string
 ./schema-ir/types: interface SqlViewIRInput, readonly required property columns: Readonly<Record<string, SqlViewColumnIR | SqlViewColumnIRInput>>
 ./schema-ir/types: interface SqlViewIRInput, readonly required property name: string
 ./schema-ir/types: type RelationalSchemaNodeKind = NonExhaustive<(typeof RelationalSchemaNodeKind)[keyof typeof RelationalSchemaNodeKind]>

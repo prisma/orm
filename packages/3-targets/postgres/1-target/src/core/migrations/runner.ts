@@ -15,6 +15,7 @@ import {
   checkSpacesDatabaseCapabilities,
   contractViewNamesByNamespace,
   convertedColumnOf,
+  declaredViewsBlockAdvice,
   ensureNoSpaceDeclaresReservedName,
   keepRowsEdit,
   prismaTablesMissingFailure,
@@ -88,6 +89,7 @@ import { POSTGRES_RESERVED_SCHEMAS } from './reserved-schemas';
 import { resolveDdlSchemaForNamespaceStorage } from './resolve-ddl-schema';
 import { CHECK_VIOLATION, rowsFailingCheckOf } from './rows-failing-check';
 import {
+  listed,
   SCHEMA_OBJECTS_SQL,
   schemaBlockingObjects,
   schemaContentsOf,
@@ -107,7 +109,7 @@ import {
   unexpectedColumnsParams,
   unexpectedColumnsSummary,
 } from './table-columns';
-import { declaredViewsBlockAdvice } from './view-advice';
+import { POSTGRES_VIEW_TEXTS } from './view-advice';
 
 interface ApplyPlanSuccessValue {
   readonly operationsExecuted: number;
@@ -184,6 +186,11 @@ function contractsWithViews({
     ),
   );
   return destination === undefined ? ofEdges : [destinationContract, ...ofEdges];
+}
+
+function migrationInWords(plan: PlanPosition): string | undefined {
+  const directory = directoryOf(plan);
+  return directory === undefined ? undefined : `migration "${directory}"`;
 }
 
 /** The directory of the migration that the failing operation is in; `undefined` for an operation `db init` or `db update` planned. */
@@ -854,9 +861,15 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
               {
                 why: declaredViewsBlockAdvice({
                   views,
-                  others: others.map(({ kind, name }) => `${kind} ${name}`),
-                  migration: directoryOf(plan),
+                  others:
+                    others.length === 0
+                      ? undefined
+                      : listed(others.map(({ kind, name }) => `${kind} ${name}`)),
+                  migration: migrationInWords(plan),
                   offerMigration: plan.signedWithOther,
+                  whenAViewReadsAChange: 'PostgreSQL keeps what a view reads from changing',
+                  step: 'the one that fails',
+                  texts: POSTGRES_VIEW_TEXTS,
                 }),
                 meta: {
                   dependentViews: views.map(({ sqlName }) => sqlName),

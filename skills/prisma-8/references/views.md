@@ -7,12 +7,12 @@ A model can be read from a database view, plain or materialized. The contract ho
 ## When to Use
 
 - The user wants a model over a view or a materialized view, or computed values such as totals per customer.
-- `migration plan` left a `placeholder('the SQL of view …')`, or `db init`, `db update` or `db migrate` names a view.
+- `migration plan` left a `placeholder('the SQL of view …')`, or on SQLite `placeholder('the SQL that creates view …')`, or `db init`, `db update` or `db migrate` names a view.
 - The user wants to change a view's SQL or columns, or remove it.
 
 ## What works where
 
-- **PostgreSQL only.** SQLite, MySQL and MariaDB refuse a contract with a view.
+- **PostgreSQL and SQLite.** MySQL and MariaDB refuse a contract with a view. The statements below are PostgreSQL's; on SQLite read [On SQLite](#on-sqlite) too before you write any.
 - **In a Prisma schema with `@@view`, in a TypeScript contract with `.sql({ view: '…' })`.** Both store the same contract. Use the language the project has. There is no `view` block, as in Prisma 7: write `model`, add `@@view`, remove `@default` and `@updatedAt`, and keep `@unique` and `@@map`. Prisma 7 couldn't state the indexes of a materialized view, so look them up in the database and put them into the migration's SQL.
 - **An extension may have a `@@view` of its own.** Then `@@view` means the extension's, and only a TypeScript contract can declare a database view. `contract print` refuses to write that one as a Prisma schema. Don't move the project to TypeScript without asking; raw SQL can read the view meanwhile (`references/queries-postgres.md`).
 - `contract infer` and `db schema` don't show views. Read the columns from the database, for example with `\d+ customer_totals`, or `select attname, format_type(atttypid, atttypmod) from pg_attribute where attrelid = 'customer_totals'::regclass and attnum > 0`.
@@ -152,6 +152,20 @@ Leave the class of a step that `migration plan` wrote as it is. In your own, `wi
 ## Workflow — Remove the view
 
 Take the model out of the contract. The view stays in the database, and unless it is `observed` the plan says so; when the user wants it gone, add a `rawSql` step with `DROP VIEW`, or `DROP MATERIALIZED VIEW` for a materialized one.
+
+## On SQLite
+
+Everything above holds, with `@prisma/orm-sqlite`, its capabilities (`+sqlite3_39` and `+sqliteDriver` in the schema's `capabilities` block, `[...sqlite3_39, ...sqliteDriver]` in TypeScript), `target: { id: 'sqlite' }` in a `rawSql`, and names without a schema, except:
+
+- **Each string of a step holds one statement.** Prisma runs only the first statement of a string and ignores the rest without an error. A changed view's step has two placeholders, for `DROP VIEW` and `CREATE VIEW`. Add an entry to `execute` for every further statement.
+- **To see a view's columns** run `pragma table_info('customer_totals')`. `\d+` and `pg_attribute` are PostgreSQL's.
+- **The statements differ.** There is no `CREATE OR REPLACE VIEW`, no `DROP VIEW a, b` and no materialized view. Write `CREATE VIEW IF NOT EXISTS`, or drop the view first. Dropping a view drops its triggers.
+- **A computed column has no type.** For `count(*)`, `sum(price)` or `max(paid_at)` Prisma checks only that the column exists. `db verify` passes and lists only the view under `Schema warnings`, such as `database/customer_totals`. Run `db verify --schema-only` for the explanation and the cast: its line starts with `mismatch:`, and that check passes too. Write the cast where the expression already gives such values, because a cast converts all others: `integer` for `Int`, `BigInt` and `Boolean`, `real` for `Float`, `text` for `String`. Cast to `text` for a `Decimal` only where the view passes on unchanged one that is stored as text. One in a `DECIMAL` column, such as Prisma 7 creates, is a number: declare it as `Float`. Never cast a `DateTime` or a `Json`: that can make stored values unreadable. When `db verify` fails because the table's column has another type, such as `DATETIME`, write `+paid_at` in the view, which has no type and keeps the values.
+- **A total of a `Decimal` is a `Float`.** SQLite stores `Decimal` as text, and `sum()` gives a floating-point number. Declare `Float` and write `cast(sum(price) as real)`. Without the cast, a `Decimal` passes `db verify` and fails when it is read. Don't cast a total to `text`: `db verify` is then clean, and the value is rounded and looks exact. `min` and `max` compare the text: write `max(cast(price as real))`.
+- **Most changes of a table recreate it, and SQLite refuses that while any view reads the table,** also for another default, a new foreign key or a new required column. So put a `rawSql` step before the change that drops every view that reads the table, also through another view, and one after it that creates them again. Dropping a column that no view reads needs neither, and nor does a new column that is optional or has a default. But look first for views with a join or a subquery that use the new column's name without saying which table they mean: a join then fails, and a subquery can read the new column without an error. Create such a view again with qualified names before the change. When the plan has a step of its own for a changed view, move its `DROP VIEW` entry into the step before.
+- **Renaming a column** renames the view's column too, unless the view's SQL gives it a name with `AS`. Drop the view before the rename, and create it after with `SELECT new_name AS declared_name`.
+- **SQLite doesn't refuse every change that breaks a view,** such as a dropped table, or a new column whose name a join in the view uses without its table. Prisma fails the run when a view of the contract breaks: drop the view before the change, and create it after with SQL that fits. When the view leaves the contract with the table, put a step with `DROP VIEW` first, and keep the step at the end that reads the view: it passes when the view is gone. Prisma doesn't look at a view that nobody declared, so look for one in `sqlite_master` first.
+- **Changing only the view's SQL:** a data transform can't carry an `invariantId` on SQLite. Use a `rawSql` with `operationClass: 'data'` and `invariantId`. The current SQL is in `select sql from sqlite_master where name = '…'`.
 
 ## Workflow — Read the view
 

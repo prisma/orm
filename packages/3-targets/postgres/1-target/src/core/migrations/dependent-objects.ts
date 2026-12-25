@@ -3,7 +3,7 @@ import type { SqlMigrationPlanOperationStep } from '@internal/family-sql/control
 import type { BlockingObject } from '@internal/framework-components/control';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { type } from 'arktype';
-import { type DeclaredView, declaredViewAt } from './declared-view';
+import { declaredViewAt, type PostgresDeclaredView } from './declared-view';
 import type { PostgresPlanTargetDetails } from './planner-target-details';
 import { listed } from './schema-contents';
 
@@ -54,7 +54,7 @@ export function declaredViewsAmong(
   objects: readonly BlockingObject[],
   contracts: readonly Contract<SqlStorage>[],
   visibleViews: readonly VisibleView[],
-): { readonly views: readonly DeclaredView[]; readonly others: readonly BlockingObject[] } {
+): { readonly views: readonly PostgresDeclaredView[]; readonly others: readonly BlockingObject[] } {
   const found = objects.map((object) => {
     const parts = nameParts(object.name);
     const name = parts.at(-1);

@@ -530,7 +530,7 @@ export function contractToSchemaIR(
   }
 
   if (!contract) {
-    return new SqlSchemaIR({ tables: {} });
+    return new SqlSchemaIR({ tables: {}, derivedFrom: 'contract' });
   }
 
   const storage = contract.storage;
@@ -577,5 +577,9 @@ export function contractToSchemaIR(
     }
     viewNames.add(view);
   }
-  return new SqlSchemaIR({ tables, views: Object.fromEntries(views) });
+  return new SqlSchemaIR({
+    tables,
+    views: Object.fromEntries(views),
+    derivedFrom: 'contract',
+  });
 }

@@ -46,7 +46,11 @@ import {
   SqlTableIR,
 } from '@internal/sql-schema-ir/types';
 import { ok, type Result } from '@internal/utils/result';
-import { buildSqlitePlanDiff, sqliteActualSchema } from './diff-database-schema';
+import {
+  buildSqlitePlanDiff,
+  sqliteActualSchema,
+  sqliteContractToSchema,
+} from './diff-database-schema';
 import { indexNameCaseChange, pairIndexReplacements } from './index-replacements';
 import {
   coalesceSubtreeIssues,
@@ -85,6 +89,7 @@ import {
   sqliteTableRenameByHand,
   sqliteTableRenameCall,
 } from './table-rename-calls';
+import { declaredViewNamed, declaresManagedTableNamed, planSqliteViews } from './view-planning';
 import { createWorkingSchema } from './working-schema';
 
 export function createSqliteMigrationPlanner(
@@ -202,6 +207,7 @@ export class SqliteMigrationPlanner
       expected,
       actual,
       issues: diffIssues,
+      viewIssues,
     } = this.collectSchemaIssues(options, statements.value.schema);
     const replacedIndexes = pairIndexReplacements(diffIssues, indexNameCaseChange);
     const disallowedIndexCalls = replacedIndexes.calls.filter(
@@ -309,13 +315,39 @@ export class SqliteMigrationPlanner
     // Codec-emitted calls already conform to `OpFactoryCall` — render +
     // toOp + importRequirements ride directly through the same emit path
     // as structural ops, no `RawSqlCall` wrap.
-    const calls = [
+    const callsWithoutViews = [
       ...variantMoves.map((move) => new RawSqlCall(requireNoVariantRows(move))),
       ...statements.value.calls,
       ...replacedIndexes.calls,
       ...result.value.calls,
       ...storedRewrites.value.calls,
       ...fieldEventOps,
+    ];
+    const views = planSqliteViews({
+      contract: options.contract,
+      fromContract: options.fromContract,
+      schema: actual,
+      viewIssues,
+      expected,
+      originTree: () => sqliteContractToSchema(options.fromContract, types),
+      calls: callsWithoutViews,
+    });
+    const refusedSteps = [...views.drops, ...views.steps].filter(
+      (step) => !options.policy.allowedOperationClasses.includes(step.operationClass),
+    );
+    if (views.conflicts.length > 0 || refusedSteps.length > 0) {
+      return plannerFailure([
+        ...views.conflicts,
+        ...refusedSteps.map((step) =>
+          conflictForDisallowedCall(step, options.policy.allowedOperationClasses),
+        ),
+      ]);
+    }
+    const calls = [...views.drops, ...callsWithoutViews, ...views.steps, ...views.checks];
+    const warnings = [
+      ...variantMoves.map(variantStorageMoveNotice),
+      ...views.removedWarnings,
+      ...views.differenceWarnings,
     ];
 
     const destination: SqliteMigrationDestinationInfo = {
@@ -340,7 +372,10 @@ export class SqliteMigrationPlanner
       ),
       appliedStatements: appliedStatementsInOrder(
         options.statements,
-        plannedStatementsAfter(statements.value.plannedStatements, variantMoves.length),
+        plannedStatementsAfter(
+          statements.value.plannedStatements,
+          views.drops.length + variantMoves.length,
+        ),
         (statement) => storedRewrites.value.operationIndexes(calls, statement),
       ),
       ...subjectsOfCalls(
@@ -362,7 +397,7 @@ export class SqliteMigrationPlanner
           movedVariants: variantMoves.map(({ model }) => model),
         },
       ),
-      ...(variantMoves.length > 0 ? { warnings: variantMoves.map(variantStorageMoveNotice) } : {}),
+      ...(warnings.length > 0 ? { warnings } : {}),
     };
   }
 
@@ -455,6 +490,7 @@ export class SqliteMigrationPlanner
     readonly expected: SqlSchemaIR;
     readonly actual: SqlSchemaIR;
     readonly issues: readonly SchemaDiffIssue[];
+    readonly viewIssues: readonly SchemaDiffIssue[];
   } {
     const allowed = options.policy.allowedOperationClasses;
     const strict = allowed.includes('widening') || allowed.includes('destructive');
@@ -462,15 +498,18 @@ export class SqliteMigrationPlanner
       expected,
       actual,
       issues: rawIssues,
+      viewIssues,
     } = buildSqlitePlanDiff({
       contract: options.contract,
       actualSchema: schema,
       frameworkComponents: options.frameworkComponents,
     });
     const coalesced = coalesceSubtreeIssues(rawIssues);
-    const owned = retainUnownedExtras(coalesced, options.ownership);
+    const owned = retainUnownedExtras(coalesced, options.ownership).filter(
+      (issue) => !isUnmanagedTableUnderViewName(issue, options),
+    );
     const issues = strict ? owned : owned.filter((issue) => issueOutcome(issue) !== 'not-expected');
-    return { expected, actual, issues };
+    return { expected, actual, issues, viewIssues };
   }
 }
 
@@ -519,6 +558,22 @@ function retainUnownedExtras(
       })
     );
   });
+}
+
+/**
+ * Whether an issue is an extra table that has the name of a view this contract declares and that the origin contract doesn't declare as Prisma's to manage. Someone else put such a table there, and dropping it would lose its rows; or it is a view, which 8.0 could only declare as an `external` or `observed` table. A managed table of the origin became a view, and is dropped as any table the contract no longer declares.
+ */
+function isUnmanagedTableUnderViewName(
+  issue: SchemaDiffIssue,
+  { contract, fromContract }: SqlMigrationPlannerPlanOptions,
+): boolean {
+  const node = issueNode(issue);
+  return (
+    issueOutcome(issue) === 'not-expected' &&
+    node instanceof SqlTableIR &&
+    declaredViewNamed(contract, node.name) !== undefined &&
+    !declaresManagedTableNamed(fromContract, node.name)
+  );
 }
 
 /** The tables of `contract` with a foreign key to `table`. */

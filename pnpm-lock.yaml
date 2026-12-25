@@ -6076,6 +6076,9 @@ importers:
       '@internal/sql-contract-ts':
         specifier: workspace:8.0.1
         version: link:../../../2-sql-family/2-authoring/contract-ts
+      '@internal/sql-errors':
+        specifier: workspace:8.0.1
+        version: link:../../../2-sql-family/1-core/errors
       '@internal/sql-operations':
         specifier: workspace:8.0.1
         version: link:../../../2-sql-family/1-core/operations
@@ -6107,9 +6110,6 @@ importers:
       '@internal/migration-tools':
         specifier: workspace:8.0.1
         version: link:../../../1-framework/3-tooling/migration
-      '@internal/sql-errors':
-        specifier: workspace:8.0.1
-        version: link:../../../2-sql-family/1-core/errors
       '@prisma/cli-engine':
         specifier: 0.12.5
         version: 0.12.5(@prisma/management-api-sdk@1.127.0)(magicast@0.5.4)

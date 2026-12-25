@@ -2,7 +2,7 @@
 
 Prisma 8 can read a model from a database view, plain or materialized. You declare the view's columns in your contract, and write the SQL that creates it in a migration. Prisma runs that SQL, checks that the database has the view with the columns you declared, and reads it like a table. It never creates, changes or drops a view with SQL of its own, and never writes rows through one.
 
-- **Views work on PostgreSQL.** SQLite, MySQL and MariaDB refuse a contract that has one.
+- **Views work on PostgreSQL and SQLite.** MySQL and MariaDB refuse a contract that has one. The examples on this page are for PostgreSQL; [On SQLite](#on-sqlite) says what differs there.
 - **You declare a view in a Prisma schema with `@@view`, or in a TypeScript contract with `.sql({ view: '…' })`.** Both say the same and store the same contract. An extension can have [a `@@view` of its own](#an-extension-with-a-view-attribute-of-its-own), which then wins in a Prisma schema.
 - **Before you declare a view, upgrade every application that reads the contract.** Prisma 8.0 can't read a contract that has a view; it says that a newer release of Prisma wrote the file. Every application needs a release later than 8.0.
 
@@ -128,7 +128,7 @@ If a type is wrong, `prisma db verify` names the type the view returns, and says
 `external` and `observed` are the two control policies a view can have. A control policy says how far Prisma manages something in the database, and it creates or changes a view under neither. A default policy that you set for the whole contract doesn't apply to views.
 
 - `external`, the default: `db verify` fails when the view is missing or different, and a migration has a step where you write its SQL.
-- `observed`, for a view that someone else owns and may change: a difference is only a warning, and migrations leave its SQL to its owner.
+- `observed`, for a view that someone else owns and may change: a difference is only a warning, and migrations leave its SQL to its owner. `prisma db verify` lists such a view, and `prisma db verify --schema-only` says what differs.
 
 Say another team owns a view of the totals for each year and region. Two fields identify its rows together:
 
@@ -461,6 +461,115 @@ rawSql({
 Take the model out of the contract, and the relations of other models to it. The view stays in the database, because Prisma never drops one. For a view that isn't `observed`, `migration plan` says so. To drop it, add a [step of your own](#write-a-step-of-your-own) to the migration, with `DROP VIEW`, or `DROP MATERIALIZED VIEW` for a materialized one. Then run the file with `node`, and `prisma db migrate`.
 
 To replace a view with a table, remove `@@view`, or change `view` to `table`, and give the model a primary key. The migration then has a first step in which you drop the view.
+
+## On SQLite
+
+A view is declared, created, read and removed in the same way, with the packages of `@prisma/orm-sqlite`. The contract lists the capabilities of SQLite, as any does: `+sqlite3_39` and `+sqliteDriver` in the `capabilities` block of a Prisma schema, or `[...sqlite3_39, ...sqliteDriver]` in TypeScript. A view needs none of its own. Names have no schema, a step's `target` is `{ id: 'sqlite' }`, and there are no materialized views. The model of the example is:
+
+```prisma
+model CustomerTotals {
+  customerId Int       @unique @map("customer_id")
+  orders     BigInt
+  spent      Float?
+  customer   Customer? @relation(fields: [customerId], references: [id])
+
+  @@map("customer_totals")
+  @@view
+}
+```
+
+and its view:
+
+```sql
+CREATE VIEW IF NOT EXISTS "customer_totals" AS
+  SELECT customer_id, cast(count(*) AS integer) AS orders, cast(sum(price) AS real) AS spent
+  FROM "order" GROUP BY customer_id
+```
+
+**A total of a `Decimal` field is a `Float`.** SQLite stores a `Decimal` as text, and `sum()` gives a floating-point number. So `spent` is a `Float`. Without the cast, a `Decimal` passes `db verify` and fails when it is read. `min()`, `max()` and comparisons take the text character by character, where `9.50` is more than `10.10`. Convert the column first: `max(cast(price AS real))`.
+
+The rest of this section is what else differs.
+
+### Types that SQLite doesn't report
+
+SQLite knows the type of a view's column only when the view passes on a column of a table. For anything computed, such as `count(*)`, `sum(price)` or `max(paid_at)`, it reports none. **Prisma then checks only that the column exists.** `prisma db verify` still passes, and lists the view as a warning, without saying why:
+
+```text
+⚠ Schema warnings
+└─ ⚠ database/customer_totals
+```
+
+`prisma db verify --schema-only` gives the explanation:
+
+```text
+mismatch: database/customer_totals. SQLite reports no type for "orders", so Prisma checked only that it exists. To have its type checked, cast in the view's SQL what already gives such values, because a cast converts others: cast(<expression> as integer) for "orders".
+```
+
+Despite its first word this is no mismatch: the check passed, and the line says what it couldn't compare. `prisma db sign` prints neither, so it signs such a database without saying so.
+
+With a cast SQLite reports a type, and both commands compare it, except for `BLOB`, as said below. A cast also converts every value that isn't of that type, so use it where the expression already gives such values:
+
+| The field | In the view's SQL |
+| --- | --- |
+| `Int`, `BigInt`, `Boolean` | `cast(count(*) AS integer)` |
+| `Float`, also for a total of a `Decimal` | `cast(sum(price) AS real)` |
+| `String` | `cast(max(name) AS text)` |
+| `Bytes` | `cast(<expression> AS blob)` |
+| `Decimal` | `cast(<expression> AS text)`, only for a `Decimal` that is stored as text, as Prisma 8 stores it, and that the view passes on unchanged, as in `coalesce(price, '0')`. A cast of a calculation, or of a number in a `DECIMAL` column such as Prisma 7 creates, would give digits that look exact and aren't. Declare those as `Float` |
+| `DateTime`, `Json` and the other date and time types | No cast. Prisma can read values, such as the milliseconds Prisma 7 stored, that a cast to text would make unreadable. So it doesn't check the type of a computed column, and doesn't warn. When the view passes on a table's column of another type, such as `DATETIME`, `db verify` fails. Write `+paid_at` in the view: that is an expression, so SQLite reports no type, and the values stay the same. SQLite then uses no index of the table for a filter on that column |
+
+There is also no warning for an `observed` view, because somebody else writes its SQL, and none for a list or a field of type `Raw`.
+
+SQLite reports `BLOB` for a column declared as `blob` and also for some that have no type, such as one that a `UNION` of two types gives. Prisma can't tell them apart. So a view column that returns a `blob` passes as one without a type when you declare another type.
+
+### One statement in each string
+
+Prisma runs only the first statement of a string on SQLite. So the step for a changed view has two placeholders, one for `DROP VIEW` and one for `CREATE VIEW`. When you need more statements, for example to create a trigger again that was dropped with the view, add an entry to `execute` for each. SQLite has no `CREATE OR REPLACE VIEW`: write `CREATE VIEW IF NOT EXISTS` to keep a view that a database has, or drop it first.
+
+### A table under the view changes
+
+SQLite can rename or drop a column in place, and add one that is optional or has a default. For most other changes, such as a new required column or another default, type or foreign key, Prisma recreates the table, and SQLite refuses that while a view reads the table, whatever columns the view reads. It also refuses to drop a column that a view reads. `db migrate` then fails, changes nothing, and names the views in the way, or for a dropped column the first of them. In that migration, drop them in a [step of your own](#write-a-step-of-your-own) before the change, each in an entry of its own, and create them again in a step after it. Drop every view that reads the table, also through another view:
+
+```ts
+execute: [
+  { description: 'Drop the view of the best customers', sql: 'DROP VIEW "best_customers"' },
+  { description: 'Drop the view of the totals', sql: 'DROP VIEW "customer_totals"' },
+],
+```
+
+- **The view changes in the same migration.** The plan's own step for the view comes after the change to the table, which is too late for its `DROP VIEW`. Move that entry into your step before the change, and leave `CREATE VIEW` where it is.
+- **A change that SQLite doesn't refuse.** SQLite drops a table under a view without an error, and the view then fails when somebody reads it. A new column can break a view too, when the view uses its name without saying which table it means: write `"order".note` and not `note` in a view with a join or a subquery. In a subquery the name can also begin to mean the new column, which gives other values and no error. Prisma checks for that at the end of the run, and rolls back when a view that the contract declares can no longer be read. Drop the view before the change, and create it after with SQL that fits.
+- **A dropped table.** For a view that leaves the contract with the table, the migration ends with a step that reads the view and fails if it can't, because the contract no longer tells Prisma about the view. Add a step with `DROP VIEW` before the table is dropped, and keep the step that reads: it passes when the view is gone. A view that you never declared isn't checked.
+- **A renamed column.** The view follows, but a column that the view selects without an `AS` gets the new name too, so the view no longer has the column you declared and `db migrate` rolls back. Drop the view before the rename and create it after, with the declared name: `SELECT client_id AS customer_id`. A column that already has an `AS` keeps its name.
+
+### Only the view's SQL changes
+
+A data transform can't carry an `invariantId` on SQLite. Use `rawSql` from `@prisma/orm-sqlite/migration` in its place, with `operationClass: 'data'` and the id. Otherwise follow [Only its SQL changes](#only-its-sql-changes), without the client `db` and its imports, and add the id of your own step to the ref. To see the SQL a database has now, run `SELECT sql FROM sqlite_master WHERE name = 'customer_totals'`.
+
+```ts
+rawSql({
+  id: 'skip-free-orders',
+  label: 'Leave free orders out of the totals',
+  operationClass: 'data',
+  invariantId: 'skip-free-orders',
+  target: { id: 'sqlite' },
+  precheck: [],
+  execute: [
+    { description: 'Drop the view', sql: 'DROP VIEW "customer_totals"' },
+    {
+      description: 'Create the view',
+      sql: `CREATE VIEW "customer_totals" AS
+        SELECT customer_id, cast(count(*) AS integer) AS orders, cast(sum(price) AS real) AS spent
+        FROM "order" WHERE cast(price AS real) > 0 GROUP BY customer_id`,
+    },
+  ],
+  postcheck: [],
+}),
+```
+
+### Includes from a view
+
+A contract that lists the capabilities of `sqlite3_38` or `sqlite3_39` loads an include in one query, and a view then needs no unique key. Without those capabilities Prisma loads each relation with a query of its own. An include *from* a view then fails unless the view states a unique key whose fields are all required, and the error says so.
 
 ## Move from a table that Prisma doesn't manage
 

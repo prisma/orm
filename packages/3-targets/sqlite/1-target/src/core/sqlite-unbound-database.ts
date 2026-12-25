@@ -1,6 +1,10 @@
 import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
-import { freezeNode, hydrateNamespaceEntities } from '@internal/framework-components/ir';
-import { tableEntityKind } from '@internal/sql-contract/entity-kinds';
+import {
+  type AnyEntityKindDescriptor,
+  freezeNode,
+  hydrateNamespaceEntities,
+} from '@internal/framework-components/ir';
+import { tableEntityKind, viewEntityKind } from '@internal/sql-contract/entity-kinds';
 import {
   SqlNamespaceBase,
   type SqlNamespaceEntries,
@@ -19,8 +23,8 @@ export type SqliteDatabaseInput = {
 const SQLITE_NAMESPACE_KIND = 'sqlite-namespace' as const;
 
 /**
- * SQLite namespace concretion carrying table metadata under
- * `entries.table` and unqualified `qualifyTable()` emission for runtime
+ * SQLite namespace concretion carrying tables under `entries.table`, views
+ * under `entries.view`, and unqualified `qualifyTable()` emission for runtime
  * SQL rendering.
  */
 export class SqliteDatabase extends SqlNamespaceBase {
@@ -35,14 +39,17 @@ export class SqliteDatabase extends SqlNamespaceBase {
 
     const dispatched = hydrateNamespaceEntities(
       input.entries,
-      new Map([['table', tableEntityKind]]),
+      new Map<string, AnyEntityKindDescriptor>([
+        ['table', tableEntityKind],
+        ['view', viewEntityKind],
+      ]),
       'carry',
     );
 
     this.entries = Object.freeze(
       blindCast<
         SqlNamespaceEntries,
-        "SQLite's table-only descriptor map hydrates table→StorageTable and carries every other kind raw, so this open-dict result satisfies SqlNamespaceEntries; the descriptor Map erases the per-kind Node type from the return."
+        "SQLite's descriptor map hydrates tables and views and carries every other kind raw, so this open-dict result satisfies SqlNamespaceEntries; the descriptor Map erases the per-kind Node type from the return."
       >(dispatched),
     );
     Object.defineProperty(this, 'kind', {
@@ -120,22 +127,10 @@ function rejectSqlBodyIndexes(input: SqlNamespaceInput): void {
   }
 }
 
-/** The refusal of views, which the SQLite target neither introspects nor verifies yet: `db sign` would sign a database without looking at the view. */
-function rejectViews(input: SqlNamespaceInput): void {
-  const [viewName] = Object.keys(input.entries['view'] ?? {});
-  if (viewName === undefined) return;
-  throw sqliteError(
-    'CONTRACT.ARGUMENT_INVALID',
-    `The SQLite target does not support views yet: the contract declares view "${viewName}".`,
-    { meta: { view: viewName } },
-  );
-}
-
 export function buildSqliteNamespace(
   input: SqlNamespaceInput,
 ): SqliteDatabase | SqliteUnboundDatabase {
   rejectSqlBodyIndexes(input);
-  rejectViews(input);
   if (input.id !== UNBOUND_NAMESPACE_ID) {
     throw sqliteError(
       'CONTRACT.NAMESPACE_INVALID',

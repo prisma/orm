@@ -12,7 +12,7 @@ export default class M extends Migration<never, End> {
   override get operations() {
     return [
       // The declaration of view "public"."totals" changed: column "orders" changes from int8 to numeric; column "spent" of type numeric is new; column "gone" is gone.
-      // If the view in the database was right all along and only the declaration is corrected, delete this step.
+      // If only the declaration is corrected, and earlier migrations already give the view these columns, in a new and empty database too, delete this step.
       // Otherwise replace placeholder(...) with a string that holds your SQL, because Prisma doesn't change views:
       //   DROP VIEW "public"."totals";
       //   CREATE VIEW "public"."totals" AS

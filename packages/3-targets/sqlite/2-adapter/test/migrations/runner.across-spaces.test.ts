@@ -5,7 +5,7 @@ import {
   UNBOUND_NAMESPACE_ID,
 } from '@internal/contract/types';
 import { INIT_ADDITIVE_POLICY } from '@internal/family-sql/test';
-import { SqlStorage } from '@internal/sql-contract/types';
+import { SqlStorage, StorageView } from '@internal/sql-contract/types';
 import type { SqlitePlanTargetDetails } from '@internal/target-sqlite/planner-target-details';
 import { sqliteCreateNamespace } from '@internal/target-sqlite/types';
 import { applicationDomainOf, timeouts } from '@repo/test-utils';
@@ -42,6 +42,10 @@ const extensionContract: Contract<SqlStorage> = {
   extensions: {},
   meta: {},
 };
+
+function withEmptyStorage(base: Contract<SqlStorage>): Contract<SqlStorage> {
+  return { ...base, storage: extensionContract.storage };
+}
 
 function buildSuccessfulExtensionPlan() {
   return createMigrationPlan<SqlitePlanTargetDetails>({
@@ -282,5 +286,160 @@ describe('SqliteMigrationRunner.execute', {
       throw new Error(formatRunnerFailure(result.failure));
     }
     expect(result.value.perSpaceResults).toEqual([]);
+  });
+
+  describe('a view that another space breaks', () => {
+    const withView = (
+      base: Contract<SqlStorage>,
+      control: 'external' | 'observed',
+    ): Contract<SqlStorage> => ({
+      ...base,
+      storage: new SqlStorage({
+        storageHash: coreHash(`with-view-${control}`),
+        namespaces: {
+          [UNBOUND_NAMESPACE_ID]: sqliteCreateNamespace({
+            id: UNBOUND_NAMESPACE_ID,
+            entries: {
+              table: {},
+              view: {
+                helped: new StorageView({
+                  columns: {
+                    id: {
+                      dataType: 'sqlite/integer',
+                      codecId: 'sqlite/integer@1',
+                      nullable: false,
+                    },
+                  },
+                  control,
+                }),
+              },
+            },
+          }),
+        },
+      }),
+    });
+    const withoutView = withEmptyStorage(appContract);
+
+    /** Runs the extension and then the application, one of which drops the table under the view. */
+    async function run(
+      ext: { readonly contract: Contract<SqlStorage>; readonly sql: readonly string[] },
+      app: { readonly contract: Contract<SqlStorage>; readonly sql: readonly string[] },
+      command: 'db migrate' | 'db update' = 'db migrate',
+    ) {
+      testDb = await createTestDatabase();
+      const { driver } = testDb;
+      driver.db.exec(
+        'CREATE TABLE helper (id integer); CREATE VIEW helped AS SELECT id FROM helper; INSERT INTO helper VALUES (1);',
+      );
+      const spaceOptions = (space: string, { contract, sql }: typeof ext) => {
+        const plan = createMigrationPlan<SqlitePlanTargetDetails>({
+          targetId: 'sqlite',
+          spaceId: space,
+          origin: null,
+          destination: toPlanContractInfo(contract),
+          operations: sql.map((statement) => ({
+            id: statement,
+            label: statement,
+            operationClass: 'additive',
+            target: { id: 'sqlite' },
+            precheck: [],
+            execute: [{ description: statement, sql: statement }],
+            postcheck: [],
+          })),
+          providedInvariants: [],
+        });
+        return {
+          space,
+          plan,
+          migrationEdges: synthEdges(plan).map((edge) => ({
+            ...edge,
+            dirName: space === 'app' && command === 'db update' ? '' : `${space}_1`,
+          })),
+          driver,
+          destinationContract: contract,
+          policy: INIT_ADDITIVE_POLICY,
+          strictVerification: false,
+          frameworkComponents,
+        };
+      };
+      const result = await sqliteTargetDescriptor.createRunner(familyInstance).execute({
+        driver,
+        perSpaceOptions: [spaceOptions('ext', ext), spaceOptions('app', app)],
+      });
+      expect(driver.db.prepare('SELECT id FROM helped').all()).toEqual([{ id: 1 }]);
+      if (result.ok) throw new Error('expected the run to fail');
+      return result.failure;
+    }
+
+    const message =
+      'The run leaves a view that can\'t be read. "helped": no such table: main.helper.';
+    const drop = ['DROP TABLE helper'];
+
+    it('fails for an observed view of the application that an extension breaks', async () => {
+      const failure = await run(
+        { contract: extensionContract, sql: drop },
+        { contract: withView(appContract, 'observed'), sql: [] },
+      );
+
+      expect(failure).toMatchObject({
+        message,
+        meta: {
+          failingSpace: 'app',
+          blockingObjects: [{ kind: 'view', name: '"helped"' }],
+        },
+      });
+    });
+
+    it('fails for an external one, and names no migration of the application', async () => {
+      const failure = await run(
+        { contract: extensionContract, sql: drop },
+        { contract: withView(appContract, 'external'), sql: [] },
+      );
+
+      expect(failure).toMatchObject({ message, meta: { failingSpace: 'app' } });
+      expect(failure.why).toContain('has applied the migration that breaks it, change its');
+      expect(failure.why).toContain("The migration that breaks it may be an extension's.");
+      expect(failure.why).not.toContain('app_1');
+    });
+
+    it('names the migration of the application when only that has operations', async () => {
+      const failure = await run(
+        { contract: extensionContract, sql: [] },
+        { contract: withView(appContract, 'external'), sql: drop },
+      );
+
+      expect(failure.why).toContain('has applied migration "app_1", change its');
+    });
+
+    it.each([
+      ['the extension breaks the view in a migration', drop, []],
+      ['the application does, beside a migration of the extension', ['SELECT 1'], drop],
+      ['the application does, and the extension has no operations', [], drop],
+    ])('speaks of no migration to change under db update, where %s', async (_what, ext, app) => {
+      const failure = await run(
+        { contract: extensionContract, sql: ext },
+        { contract: withView(appContract, 'external'), sql: app },
+        'db update',
+      );
+
+      expect(failure).toMatchObject({ message, meta: { failingSpace: 'app' } });
+      expect(failure.why).toContain('Take the view out of the contract source');
+      expect(failure.why).not.toContain('migration');
+    });
+
+    it('fails for a view of an extension that the application breaks', async () => {
+      const failure = await run(
+        { contract: withView(extensionContract, 'external'), sql: [] },
+        { contract: withoutView, sql: drop },
+      );
+
+      expect(failure).toMatchObject({
+        message,
+        meta: {
+          failingSpace: 'ext',
+          blockingObjects: [{ kind: 'view', name: '"helped"' }],
+        },
+      });
+    });
   });
 });

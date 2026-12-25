@@ -16,6 +16,8 @@ import type { SqlPslBuildContext } from '../psl-build/psl-build-context';
 export interface SqlSchemaDiffResult {
   /** The full, ownership-scoped diff issue list. */
   readonly issues: readonly SchemaDiffIssue[];
+  /** What the target couldn't compare, with what the author can do about it. Verification reports these as warnings whatever the control policy and the strictness, so they never fail it. An issue here is no difference, so the `cause` of its explanation has no meaning. */
+  readonly notices?: readonly SchemaDiffIssue[];
   /**
    * Resolves a diff issue's subject table's declared control policy directly
    * from the contract (Decision 5's own-layer-per-concern discipline extends

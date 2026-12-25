@@ -70,7 +70,7 @@ A view has the read methods of a model on every query surface: the ORM client, i
 
 Methods that extensions add for reading, such as pgvector's nearest-neighbour search, work on a view. One that names an index, such as full-text search, has none to name.
 
-Including relations from a view works on every target the contract supports, whether or not the view states a unique key, or fails with a clear error where the target needs a row identity.
+Including relations from a view works on every target the contract supports, whether or not the view states a unique key. Where a database loads includes with one query per relation, the related rows are matched by the values in the relation's columns, and the database compares them. The values go back as the driver returned them, not through JavaScript, so none is changed on the way. An include on a column whose type has no equality in the database, such as JSON on MySQL, is refused.
 
 ### Commands
 
@@ -160,9 +160,9 @@ The index operator class (dali-65's work) uses version 2 as well. Its content is
 
 ### The Prisma 7 reader
 
-It reads a `view` block as the same view. `@unique`, `@@unique`, `@map`, `@@map`, `@@schema`, `@ignore` and `@@ignore` mean what they mean on a model. Prisma 7 itself refuses `@id` and `@@index` on a view, and creates no foreign key for a relation with a view on either side (tried on 7.10.1).
+It reads a `view` block as the same view. `@unique`, `@@unique`, `@map`, `@@map` and `@@schema` mean what they mean on a model. A field with `@ignore` or `Unsupported(…)`, and a view with `@@ignore`, are left out of the contract. A table keeps such a column in storage, so that no plan drops it; Prisma never drops one from a view, and verification accepts extra columns. Prisma 7 itself refuses `@id` and `@@index` on a view, and creates no foreign key for a relation with a view on either side (tried on 7.10.1).
 
-A field without a native type gets its type without Prisma 7's default parameters: those say what Prisma 7 creates for a table, and it creates no view. `@default`, `@updatedAt`, `map` on `@unique` and referential actions on a view are read and left out. Prisma 7 creates nothing for them, so the contract still describes the database exactly; the update to ADR 252 says so.
+A field without a native type gets its type without Prisma 7's default parameters: those say what Prisma 7 creates for a table, and it creates no view. `@default`, `@updatedAt` and referential actions on a view are read and left out. `map` and `sort` on a key are refused, as Prisma 7 does. Prisma 7 creates nothing for them, so the contract still describes the database exactly; the update to ADR 252 says so.
 
 fionn-56's work on `relationMode = "prisma"` (TML-4404) comes first and lets the same reader leave out a relation's foreign key and its derived index. Views extend that one condition to a relation with a view on either side.
 

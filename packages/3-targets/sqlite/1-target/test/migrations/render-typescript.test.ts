@@ -21,6 +21,7 @@ import {
   RenameStoredKeyCall,
   RenameTableCall,
   ReplaceStoredValueCall,
+  ViewSqlCall,
 } from '../../src/core/migrations/op-factory-call';
 import type { SqliteColumnSpec } from '../../src/core/migrations/operations/shared';
 import { renderCallsToTypeScript } from '../../src/core/migrations/render-typescript';
@@ -234,6 +235,7 @@ describe('renderCallsToTypeScript (sqlite) — the sql import', () => {
       execute: [{ description: 'do thing', sql: 'SELECT 1' }],
       postcheck: [],
     }),
+    new ViewSqlCall({ viewName: 'v', change: 'replace', comment: 'Fill in.' }),
   ];
 
   const templateCalls = [

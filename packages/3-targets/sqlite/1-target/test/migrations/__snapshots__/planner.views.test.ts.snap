@@ -1,0 +1,259 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`db init and db update > are refused for an empty database, with migrations as the way 1`] = `
+[
+  {
+    "kind": "MIGRATION.CHANGE_CANNOT_BE_PLANNED",
+    "location": {
+      "entityKind": "view",
+      "entityName": "totals",
+      "namespaceId": "unbound",
+    },
+    "summary": "View "totals" doesn't match the contract. The database has no view "totals".",
+    "why": "Prisma never creates a view, and a view can't be read before the tables it reads exist, so build an empty database with migrations. Run \`prisma migration plan\`, with \`--from @empty\` if the project has no migrations yet: a migration it writes has a step for each view in its migration.ts. Then write the SQL that creates the view into that step, run the file with \`node\`, and apply the migration with \`prisma db migrate\`. If the migrations on disk already lead to this contract, run only \`prisma db migrate\`.",
+  },
+]
+`;
+
+exports[`db init and db update > are refused where a view can't be read and nothing else changes 1`] = `
+[
+  {
+    "kind": "MIGRATION.CHANGE_CANNOT_BE_PLANNED",
+    "location": {
+      "entityKind": "view",
+      "entityName": "totals",
+      "namespaceId": "unbound",
+    },
+    "summary": "View "totals" doesn't match the contract. The database has the view and can't read it: no such table: main.order.",
+    "why": "Prisma never creates or changes a view. Create or change each view with your own SQL so that it matches the contract, or correct its declaration in the contract source and run \`prisma contract emit\`; then run this command again. If something else has the view's name, drop or rename that first.",
+  },
+]
+`;
+
+exports[`db init and db update > are refused where a view has a table in its place and nothing else changes 1`] = `
+[
+  {
+    "kind": "MIGRATION.CHANGE_CANNOT_BE_PLANNED",
+    "location": {
+      "entityKind": "view",
+      "entityName": "totals",
+      "namespaceId": "unbound",
+    },
+    "summary": "View "totals" doesn't match the contract. The database has this under its name: table.",
+    "why": "Prisma never creates or changes a view. Create or change each view with your own SQL so that it matches the contract, or correct its declaration in the contract source and run \`prisma contract emit\`; then run this command again. If something else has the view's name, drop or rename that first.",
+  },
+]
+`;
+
+exports[`db init and db update > are refused where a view is missing and nothing else changes 1`] = `
+[
+  {
+    "kind": "MIGRATION.CHANGE_CANNOT_BE_PLANNED",
+    "location": {
+      "entityKind": "view",
+      "entityName": "totals",
+      "namespaceId": "unbound",
+    },
+    "summary": "View "totals" doesn't match the contract. The database has no view "totals".",
+    "why": "Prisma never creates or changes a view. Create or change each view with your own SQL so that it matches the contract, or correct its declaration in the contract source and run \`prisma contract emit\`; then run this command again. If something else has the view's name, drop or rename that first.",
+  },
+]
+`;
+
+exports[`db init and db update > are refused where a view lacks a column and nothing else changes 1`] = `
+[
+  {
+    "kind": "MIGRATION.CHANGE_CANNOT_BE_PLANNED",
+    "location": {
+      "entityKind": "view",
+      "entityName": "totals",
+      "namespaceId": "unbound",
+    },
+    "summary": "View "totals" doesn't match the contract. The view has no column "customer_id".",
+    "why": "Prisma never creates or changes a view. Create or change each view with your own SQL so that it matches the contract, or correct its declaration in the contract source and run \`prisma contract emit\`; then run this command again. If something else has the view's name, drop or rename that first.",
+  },
+]
+`;
+
+exports[`db init and db update > are refused with both ways where tables change too 1`] = `
+[
+  {
+    "kind": "MIGRATION.CHANGE_CANNOT_BE_PLANNED",
+    "location": {
+      "entityKind": "view",
+      "entityName": "totals",
+      "namespaceId": "unbound",
+    },
+    "summary": "View "totals" doesn't match the contract. The database has no view "totals".",
+    "why": "Prisma never creates or changes a view, and this run would also change other things, which a view may read. If you change this database with \`prisma db migrate\`: run \`prisma migration plan\`, unless a migration on disk already leads to this contract. Each view has a step in the migration.ts of the migration that adds or changes it: write the SQL that creates the view into that step, run the file with \`node\`, and apply the migration with \`prisma db migrate\`. If you change it with \`prisma db update\`: take the view out of the contract source, run \`prisma contract emit\`, drop it with \`DROP VIEW "totals"\` (also drop every other view that reads what you drop), if the database has it, and run this command. Then create or replace the view with your own SQL, put it back into the contract source, run \`prisma contract emit\`, and run this command again. If something else has the view's name, drop or rename that first.",
+  },
+]
+`;
+
+exports[`migration plan > starts with a step that drops the view whose name a table it creates takes 1`] = `
+"#!/usr/bin/env -S node
+import type { Contract as End } from '../../snapshots/3eb1d3772d925e7585304aa5287f42a6255aeee2e94f4da81e69a9dd0e3d9ad8/contract';
+import endContract from '../../snapshots/3eb1d3772d925e7585304aa5287f42a6255aeee2e94f4da81e69a9dd0e3d9ad8/contract.json' with { type: "json" };
+import type { Contract as Start } from '../../snapshots/4bea91b84d2898b6148ade657e06dd1b51723d28199fe8c914294363403456e5/contract';
+import startContract from '../../snapshots/4bea91b84d2898b6148ade657e06dd1b51723d28199fe8c914294363403456e5/contract.json' with { type: "json" };
+import { Migration, MigrationCLI, col, placeholder, primaryKey, rawSql } from '@prisma/orm-sqlite/migration';
+
+export default class M extends Migration<Start, End> {
+  override readonly startContractJson = startContract;
+  override readonly endContractJson = endContract;
+
+  override get operations() {
+    return [
+      // The contract declares "totals" as a table now, and as a view before. The table can't have the name while the view has it. Prisma doesn't drop views, so replace placeholder(...) with a string that holds your SQL:
+      //   DROP VIEW IF EXISTS "totals"
+      // If other views read this one, drop them too, in entries of their own, and create them again in a step at the end.
+      // Don't delete or move this step: it has to come before the table gets its name.
+      // Then run this file with \`node\`.
+      rawSql({
+        id: "view.\\"totals\\"",
+        label: "Drop view \\"totals\\"",
+        operationClass: "widening",
+        target: { id: 'sqlite' },
+        precheck: [],
+        execute: [
+          { description: "Drop view \\"totals\\"", sql: placeholder("the SQL that drops view \\"totals\\"") },
+        ],
+        postcheck: [],
+      }),
+      this.createTable({ table: "totals", columns: [col("id", "INTEGER", { notNull: true, codecRef: { codecId: "sqlite/integer@1" } })], constraints: [primaryKey(["id"])] })
+    ];
+  }
+}
+
+MigrationCLI.run(import.meta.url, M);
+"
+`;
+
+exports[`migration plan > starts with a step that drops the view whose name a table it creates, in other letter case, takes 1`] = `
+"#!/usr/bin/env -S node
+import type { Contract as End } from '../../snapshots/3429e9fb7b7e9815f2844df1ad973a15d596fc7e43862ddb386e583e6192b1c4/contract';
+import endContract from '../../snapshots/3429e9fb7b7e9815f2844df1ad973a15d596fc7e43862ddb386e583e6192b1c4/contract.json' with { type: "json" };
+import type { Contract as Start } from '../../snapshots/4bea91b84d2898b6148ade657e06dd1b51723d28199fe8c914294363403456e5/contract';
+import startContract from '../../snapshots/4bea91b84d2898b6148ade657e06dd1b51723d28199fe8c914294363403456e5/contract.json' with { type: "json" };
+import { Migration, MigrationCLI, col, placeholder, primaryKey, rawSql } from '@prisma/orm-sqlite/migration';
+
+export default class M extends Migration<Start, End> {
+  override readonly startContractJson = startContract;
+  override readonly endContractJson = endContract;
+
+  override get operations() {
+    return [
+      // The contract declares "totals" as a table now, and as a view before. The table can't have the name while the view has it. Prisma doesn't drop views, so replace placeholder(...) with a string that holds your SQL:
+      //   DROP VIEW IF EXISTS "totals"
+      // If other views read this one, drop them too, in entries of their own, and create them again in a step at the end.
+      // Don't delete or move this step: it has to come before the table gets its name.
+      // Then run this file with \`node\`.
+      rawSql({
+        id: "view.\\"totals\\"",
+        label: "Drop view \\"totals\\"",
+        operationClass: "widening",
+        target: { id: 'sqlite' },
+        precheck: [],
+        execute: [
+          { description: "Drop view \\"totals\\"", sql: placeholder("the SQL that drops view \\"totals\\"") },
+        ],
+        postcheck: [],
+      }),
+      this.createTable({ table: "Totals", columns: [col("id", "INTEGER", { notNull: true, codecRef: { codecId: "sqlite/integer@1" } })], constraints: [primaryKey(["id"])] })
+    ];
+  }
+}
+
+MigrationCLI.run(import.meta.url, M);
+"
+`;
+
+exports[`migration plan > writes a placeholder for each statement of a changed view, and says what changed 1`] = `
+"#!/usr/bin/env -S node
+import type { Contract as Start } from '../../snapshots/4af557e40326e766f4ab5ff42f7168e1f846f0bac902180ae73faf52991c5f9d/contract';
+import startContract from '../../snapshots/4af557e40326e766f4ab5ff42f7168e1f846f0bac902180ae73faf52991c5f9d/contract.json' with { type: "json" };
+import type { Contract as End } from '../../snapshots/aaab131899afc1aab684de894364d827438511c74a6071a0bfad237b2f8688ec/contract';
+import endContract from '../../snapshots/aaab131899afc1aab684de894364d827438511c74a6071a0bfad237b2f8688ec/contract.json' with { type: "json" };
+import { Migration, MigrationCLI, placeholder, rawSql } from '@prisma/orm-sqlite/migration';
+
+export default class M extends Migration<Start, End> {
+  override readonly startContractJson = startContract;
+  override readonly endContractJson = endContract;
+
+  override get operations() {
+    return [
+      // The declaration of view "totals" changed: column "orders" changes from integer to text; column "spent" of type real is new; column "gone" is gone.
+      // If only the declaration is corrected, and earlier migrations already give the view these columns, in a new and empty database too, delete this step.
+      // Otherwise replace each placeholder(...) with a string that holds your SQL, because Prisma doesn't change views. The first drops the view:
+      //   DROP VIEW "totals"
+      // and the second creates it again:
+      //   CREATE VIEW "totals" AS
+      //   SELECT ...
+      // Each string holds one statement, because Prisma runs only the first one of a string on SQLite. Add an entry to \`execute\` for each further statement.
+      // Dropping a view also drops its triggers. Add entries that create them again.
+      // If this migration recreates a table that the view reads, or drops a column that the view reads, SQLite refuses that while the view exists. Then move the entry that drops the view into a \`rawSql\` step of its own before that change, together with one for each other view that reads the table, and create them all here.
+      // Then run this file with \`node\`.
+      rawSql({
+        id: "view.\\"totals\\"",
+        label: "Replace view \\"totals\\"",
+        operationClass: "widening",
+        target: { id: 'sqlite' },
+        precheck: [],
+        execute: [
+          { description: "Drop view \\"totals\\"", sql: placeholder("the SQL that drops view \\"totals\\"") },
+          { description: "Create view \\"totals\\"", sql: placeholder("the SQL that creates view \\"totals\\"") },
+        ],
+        postcheck: [],
+      })
+    ];
+  }
+}
+
+MigrationCLI.run(import.meta.url, M);
+"
+`;
+
+exports[`migration plan > writes the step as rawSql, with the SQL of a new view in its comment 1`] = `
+"#!/usr/bin/env -S node
+import type { Contract as End } from '../../snapshots/3c90408423bd0dd254cce9cbd071bd2d1b1467132de2a4de5bf9c545f05a5e4c/contract';
+import endContract from '../../snapshots/3c90408423bd0dd254cce9cbd071bd2d1b1467132de2a4de5bf9c545f05a5e4c/contract.json' with { type: "json" };
+import type { Contract as Start } from '../../snapshots/87a7ed41614d73c9d627082970185ceb090ac88df2ab8f3cb920d58bc4b1eb8d/contract';
+import startContract from '../../snapshots/87a7ed41614d73c9d627082970185ceb090ac88df2ab8f3cb920d58bc4b1eb8d/contract.json' with { type: "json" };
+import { Migration, MigrationCLI, placeholder, rawSql } from '@prisma/orm-sqlite/migration';
+
+export default class M extends Migration<Start, End> {
+  override readonly startContractJson = startContract;
+  override readonly endContractJson = endContract;
+
+  override get operations() {
+    return [
+      // From this migration on, the database has to have view "totals". Prisma doesn't create views, so replace placeholder(...) with a string that holds your SQL.
+      // This keeps a view that a database has already, also one that the contract declared as a table so far. It creates the view in a database without it:
+      //   CREATE VIEW IF NOT EXISTS "totals" AS
+      //   SELECT ...
+      // If a database has the view with other columns or other SQL, put this entry first in \`execute\`, so that the view is created anew:
+      //   { description: 'Drop the old view', sql: "DROP VIEW IF EXISTS \\"totals\\"" },
+      // Dropping a view also drops its triggers. Add entries that create them again.
+      // Each string holds one statement, because Prisma runs only the first one of a string on SQLite. Add an entry to \`execute\` for each further statement.
+      // If a database has a table or something else under this name, drop or rename that first.
+      // Delete this step only if something else creates the view before this migration runs, in a new and empty database too.
+      // Keep this step after the changes to tables: SQLite refuses most of them while a view can't be read.
+      // Then run this file with \`node\`.
+      rawSql({
+        id: "view.\\"totals\\"",
+        label: "Create view \\"totals\\"",
+        operationClass: "additive",
+        target: { id: 'sqlite' },
+        precheck: [],
+        execute: [
+          { description: "Create view \\"totals\\"", sql: placeholder("the SQL that creates view \\"totals\\"") },
+        ],
+        postcheck: [],
+      })
+    ];
+  }
+}
+
+MigrationCLI.run(import.meta.url, M);
+"
+`;

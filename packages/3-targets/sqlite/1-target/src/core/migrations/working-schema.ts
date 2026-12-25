@@ -185,8 +185,10 @@ function mapTables(
         return [rebuilt.name, rebuilt];
       }),
     ),
+    ...ifDefined('views', schema.views),
     ...ifDefined('annotations', schema.annotations),
     databaseVersionText: schema.databaseVersionText,
+    ...ifDefined('derivedFrom', schema.derivedFrom),
   });
 }
 

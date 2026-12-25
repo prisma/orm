@@ -254,6 +254,20 @@ export {
   variantStorageMoveNotice,
 } from '../core/migrations/variant-storage-moves';
 export {
+  type BlockingViewsAdviceInput,
+  declaredViewsBlockAdvice,
+  type ViewTexts,
+} from '../core/migrations/view-advice';
+export {
+  type DeclaredView,
+  type PlannedViews,
+  planViews,
+  type RemovedView,
+  type ViewPlace,
+  type ViewPlanningInput,
+  type ViewStepReason,
+} from '../core/migrations/view-planning';
+export {
   contractTableNames,
   contractTableNamesByNamespace,
   contractViewNamesByNamespace,
