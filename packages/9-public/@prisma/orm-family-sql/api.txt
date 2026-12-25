@@ -3895,8 +3895,12 @@
 ./relational-core/ast: interface SqlExecuteRequest, readonly required property sql: string
 ./relational-core/ast: interface SqlExplainResult, readonly required property rows: ReadonlyArray<Row>
 ./relational-core/ast: interface SqlExplainResult<Row = Record<string, unknown>>
+./relational-core/ast: interface SqlQueryResult
+./relational-core/ast: interface SqlQueryResult, readonly required property columns: readonly string[]
+./relational-core/ast: interface SqlQueryResult, readonly required property rows: ReadonlyArray<readonly unknown[]>
 ./relational-core/ast: interface SqlQueryable
 ./relational-core/ast: interface SqlQueryable, optional method explain?(request: SqlExecuteRequest): Promise<SqlExplainResult>
+./relational-core/ast: interface SqlQueryable, optional method queryAll?(request: SqlExecuteRequest): Promise<SqlQueryResult> | undefined
 ./relational-core/ast: interface SqlQueryable, required method execute(request: SqlExecuteRequest): Promise<SqlStatementStats>
 ./relational-core/ast: interface SqlQueryable, required method query<Row = Record<string, unknown>>(request: SqlExecuteRequest): AsyncIterable<Row>
 ./relational-core/ast: interface SqlStatementStats
@@ -4903,8 +4907,12 @@
 ./relational-core: interface SqlQueryPlan, readonly required property ast: AnyQueryAst
 ./relational-core: interface SqlQueryPlan, readonly required property params: readonly unknown[]
 ./relational-core: interface SqlQueryPlan<Row = unknown> extends QueryPlan<Row>
+./relational-core: interface SqlQueryResult
+./relational-core: interface SqlQueryResult, readonly required property columns: readonly string[]
+./relational-core: interface SqlQueryResult, readonly required property rows: ReadonlyArray<readonly unknown[]>
 ./relational-core: interface SqlQueryable
 ./relational-core: interface SqlQueryable, optional method explain?(request: SqlExecuteRequest): Promise<SqlExplainResult>
+./relational-core: interface SqlQueryable, optional method queryAll?(request: SqlExecuteRequest): Promise<SqlQueryResult> | undefined
 ./relational-core: interface SqlQueryable, required method execute(request: SqlExecuteRequest): Promise<SqlStatementStats>
 ./relational-core: interface SqlQueryable, required method query<Row = Record<string, unknown>>(request: SqlExecuteRequest): AsyncIterable<Row>
 ./relational-core: interface SqlStatementStats

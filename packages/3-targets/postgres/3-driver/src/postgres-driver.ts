@@ -8,6 +8,7 @@ import type {
   SqlExecuteRequest,
   SqlExplainResult,
   SqlQueryable,
+  SqlQueryResult,
   SqlStatementStats,
   SqlTransaction,
   SqlTransactionOptions,
@@ -221,7 +222,7 @@ function acquireClientQueryLock(client: ClientBase): Promise<() => void> {
 }
 
 abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Client>
-  implements SqlQueryable
+  implements SqlQueryable, Pick<Required<SqlQueryable>, 'queryAll'>
 {
   abstract acquireClient(): Promise<C>;
   abstract releaseClient(client: C): Promise<void>;
@@ -244,6 +245,32 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     yield* this.withStaleHandleStreamRetry<Row>(preparedStatementHandle, name, (name) =>
       this.runQuery<Row>(request, name),
     );
+  }
+
+  /** Answers with every row unless cursors are on. It waits as often as `execute()` does before it reaches the client, so that statements that start together are sent in the order they start. */
+  queryAll(request: SqlExecuteRequest): Promise<SqlQueryResult> | undefined {
+    if (!this.options.cursorDisabled) return undefined;
+    const preparedStatementHandle = request.preparedStatementHandle;
+    if (preparedStatementHandle === undefined || !this.options.preparedStatementsEnabled) {
+      return this.runQueryAll(request);
+    }
+    const name = this.preparedStatementName(preparedStatementHandle);
+    return this.withStaleHandleRetry(preparedStatementHandle, name, (name) =>
+      this.runQueryAll(request, name),
+    );
+  }
+
+  private async runQueryAll(request: SqlExecuteRequest, name?: string): Promise<SqlQueryResult> {
+    const client = await this.acquireClient();
+    let result: PgQueryResult;
+    try {
+      result = await this.fetchBuffered(client, request.sql, request.params, name, 'array');
+    } catch (error) {
+      throw normalizeStatementError(client, error);
+    } finally {
+      await this.releaseClient(client);
+    }
+    return valuesOf(result);
   }
 
   async execute(request: SqlExecuteRequest): Promise<SqlStatementStats> {
@@ -422,7 +449,10 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
         }
       }
 
-      rows = await this.executeBuffered(client, request.sql, request.params, name);
+      const result = await this.fetchBuffered(client, request.sql, request.params, name);
+      rows = blindCast<ReadonlyArray<Record<string, unknown>>, 'pg does not type query rows'>(
+        result.rows,
+      );
     } catch (error) {
       throw normalizeStatementError(client, error);
     } finally {
@@ -549,15 +579,16 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
     }
   }
 
-  // Return buffered rows separately so runQuery can release both the query
-  // lock and its owned pool lease before handing control to the consumer.
-  private async executeBuffered(
+  // Returns the whole result, so that the caller can release its pool lease before it hands over
+  // the rows.
+  private async fetchBuffered(
     client: PoolClient | Client,
     sql: string,
     params: readonly unknown[] | undefined,
     name?: string,
-  ): Promise<ReadonlyArray<Record<string, unknown>>> {
-    const config: QueryConfig = {
+    rowMode?: 'array',
+  ): Promise<PgQueryResult> {
+    const config: QueryConfig & { rowMode?: 'array' } = {
       name,
       text: sql,
       values: blindCast<
@@ -565,19 +596,17 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
         'pg query types require a mutable array but pg does not mutate execution params'
       >(params ?? []),
       types: serverTextTypes,
+      ...ifDefined('rowMode', rowMode),
     };
     const releaseLock = await acquireClientQueryLock(client);
-    let result: PgQueryResult;
     try {
       assertClientUsable(client);
-      result = await client.query(config);
+      const result = await client.query(config);
       clearFailureUnlessEmptyStatement(client, result);
+      return result;
     } finally {
       releaseLock();
     }
-    return blindCast<ReadonlyArray<Record<string, unknown>>, 'pg does not type query rows'>(
-      result.rows,
-    );
   }
 }
 
@@ -1183,6 +1212,16 @@ export function createBoundDriverFromBinding(
         sessionSettings,
       });
   }
+}
+
+/** The values of a result that was asked for in array mode. A client that ignores the mode, as some stand-ins for pg do, answers with records, which become lists here. */
+function valuesOf({ fields, rows }: PgQueryResult): SqlQueryResult {
+  const [first] = rows;
+  if (first === undefined || Array.isArray(first)) {
+    return { columns: fields?.map(({ name }) => name) ?? [], rows };
+  }
+  const columns = Object.keys(first);
+  return { columns, rows: rows.map((row) => columns.map((column) => row[column])) };
 }
 
 async function sendLivenessCheck(
