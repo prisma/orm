@@ -156,7 +156,7 @@ A foreign key column physically exists on one side of a relationship — the sid
 
 `hasMany`, `hasOne` and `manyToMany` join on the primary key of the model that has them. `localFields` names other fields of that model, in the order of `by` or `from`: `rel.hasOne('Totals', { by: 'userEmail', localFields: 'email' })`. In `manyToMany`, `targetFields` names the fields of the other model that `to` refers to. A Prisma schema says the same with `references:`. Neither option has to name unique fields, as `to` of a `belongsTo` doesn't have to.
 
-The names are those of the contract, where a relation has `on: { localFields, targetFields }`. For a many-to-many relation the contract's `on.targetFields` holds the columns of the junction, and `through.targetColumns` the columns that `targetFields` names here.
+`targetFields` says what the author means: the fields of the target model. The contract uses the word otherwise. In a many-to-many relation its `on.targetFields` holds the columns of the junction, and `through.targetColumns` the columns that `targetFields` names here.
 
 A model can be read from a database view, with `.sql({ view: 'customer_totals' })` in place of `table`. A view has no primary key. Unless it has exactly one unique key, on one field, the relation has to name the fields.
 
