@@ -21,7 +21,9 @@ import {
   parseJsonOutput,
   parseMigrationStatusJson,
   runContractEmit,
+  runDbInit,
   runDbSign,
+  runDbUpdate,
   runMigrate,
   runMigrationLog,
   runMigrationPlan,
@@ -217,6 +219,43 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
       counters: await counters.findOne({}, { projection: { _id: 0 } }),
     }).toEqual({ signed: 0, migrated: 0, counters: { done: false, runs: 1 } });
   });
+
+  it.each([
+    { command: 'db update', run: runDbUpdate, signed: true },
+    { command: 'db init', run: runDbInit, signed: false },
+  ])(
+    'lets $command sign the database when the migration that stopped left it no operation to run',
+    async ({ command, run, signed }) => {
+      const dbName = `no_operation_left_${command.replace(' ', '_')}`;
+      startProject(dbName);
+      if (signed) {
+        await planMigration('initial', '', '', []);
+        expect((await runMigrate(ctx)).exitCode, 'migrate initial').toBe(0);
+      }
+      await planMigration(
+        'transform',
+        '  a Int?',
+        `dataTransform('unfinished', {
+          check: { source: () => rawAggregate('users', [{ $collStats: { count: {} } }, { $set: { _id: 1 } }]) },
+          run: () => rawUpdateMany('users', {}, { $set: { a: 1 } }),
+        }),`,
+        signed ? ['--from', latestMigrationToHash(ctx)] : [],
+      );
+      const db = client.db(dbName);
+      const stopped = await runMigrate(ctx, ['--json']);
+      expect(engineError(stopped)?.code, stopped.stdout).toBe('MIGRATION.POSTCHECK_FAILED');
+      const signature = () =>
+        db.collection<{ _id: string }>('prisma_signatures').findOne({ _id: 'app' });
+      expect(await signature()).toHaveProperty('unfinishedMigration');
+
+      const done = await run(ctx);
+
+      expect(done.exitCode, `${command}: ${done.stdout}\n${done.stderr}`).toBe(0);
+      const after = await signature();
+      expect(after).toMatchObject({ storageHash: latestMigrationToHash(ctx) });
+      expect(after).not.toHaveProperty('unfinishedMigration');
+    },
+  );
 
   it('advises db sign on every run for a database that is ahead and has no signature', async () => {
     startProject('ahead_without_signature');
