@@ -45,6 +45,7 @@ import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggreg
 import {
   canonicalize,
   defaultMongoIndexName,
+  indexLookupKey,
   type MongoContract,
   modelFieldStoredAs,
   propertyBsonTypesOf,
@@ -70,6 +71,7 @@ import {
   CollModCommand,
   CreateCollectionCommand,
   CreateIndexCommand,
+  DropIndexCommand,
   isInspectionCheckSource,
   isMongoDmlOperation,
   ListCollectionsCommand,
@@ -578,6 +580,8 @@ interface ExistingIndex {
   readonly inContract: boolean;
   /** Whether only the name in the `createIndex` call is wrong: with the contract's name for the index, its check would hold, and no later operation of the run creates the index under that name. */
   readonly wrongName: boolean;
+  /** Whether a later operation of the run drops the index the database holds. */
+  readonly droppedLater: boolean;
 }
 
 /** The failure when a createIndex creates the index on only `_id`, which MongoDB makes itself. */
@@ -609,14 +613,19 @@ function idIndexRefusal(
   );
 }
 
-/** What the operations after the one that stopped do to `collection`: the name it has after them, and whether one creates an index named `index` on it. */
+/** What the operations after the one that stopped do to `collection`: the name it has after them, and whether one creates or drops an index named `index` on it. */
 function laterOnCollection(
   { operations, finished }: Readonly<ApplyProgress>,
   collection: string,
   index: string,
-): { readonly collection: string; readonly createsIndex: boolean } {
+): {
+  readonly collection: string;
+  readonly createsIndex: boolean;
+  readonly dropsIndex: boolean;
+} {
   let name = collection;
   let createsIndex = false;
+  let dropsIndex = false;
   for (const operation of operations.slice(finished + 1)) {
     if (isMongoDmlOperation(operation)) continue;
     for (const { command } of operation.execute) {
@@ -625,21 +634,25 @@ function laterOnCollection(
       if (command instanceof CreateIndexCommand && indexNameOf(command) === index) {
         createsIndex = true;
       }
+      if (command instanceof DropIndexCommand && command.name === index) dropsIndex = true;
     }
   }
-  return { collection: name, createsIndex };
+  return { collection: name, createsIndex, dropsIndex };
 }
 
 /** The ways on from an index that exists under another name: give the call the right name, give the index the new name, or keep the old one. */
 function otherNameWayOut(
   create: CreateIndexCommand,
   found: string,
-  { migration, source, before, inContract, wrongName }: ExistingIndex,
+  { migration, source, before, inContract, wrongName, droppedLater }: ExistingIndex,
 ): string {
   if (wrongName && source === 'extensionMigration') return `${EXTENSION_MIGRATION_TEXT}.`;
   if (wrongName && source === 'appMigration') {
+    const correction = droppedLater
+      ? `A later dropIndex call of this run would then drop ${found}. Give the createIndex call the name ${found}, remove that dropIndex call from its migration.ts, and run each file you changed with node`
+      : `Give it the name ${found} and run the file with node`;
     return rerunText(
-      `The contract names this index ${found}, and nothing later in this run creates it under that name, so the createIndex call in this migration's migration.ts has the wrong name. Give it the name ${found} and run the file with node; then run the command again`,
+      `The contract names this index ${found}, and nothing later in this run creates it under that name, so the createIndex call in this migration's migration.ts has the wrong name. ${correction}; then run the command again`,
       before,
     );
   }
@@ -2760,14 +2773,22 @@ export class MongoMigrationRunner {
     const wrongName =
       contractIndex !== undefined &&
       !later.createsIndex &&
-      createIndex(
-        create.collection,
-        contractIndex.keys,
-        schemaIndexToCreateIndexOptions(contractIndex),
-      ).postcheck.every(({ filter }) => filterEvaluator.evaluate(filter, live));
+      (indexLookupKey(create) === indexLookupKey(contractIndex) ||
+        createIndex(
+          create.collection,
+          contractIndex.keys,
+          schemaIndexToCreateIndexOptions(contractIndex),
+        ).postcheck.every(({ filter }) => filterEvaluator.evaluate(filter, live)));
     progress.repairChangesContract = onId ? inContract : !inContract;
     const source = sourceOf({ space, dirName: migrationNameOf(migration) });
-    const existing: ExistingIndex = { migration, source, before, inContract, wrongName };
+    const existing: ExistingIndex = {
+      migration,
+      source,
+      before,
+      inContract,
+      wrongName,
+      droppedLater: later.dropsIndex,
+    };
     return onId
       ? idIndexRefusal(operation, create, existing)
       : indexUnderOtherNameRefusal(operation, create, found, existing);
