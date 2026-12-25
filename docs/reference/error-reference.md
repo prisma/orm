@@ -2691,14 +2691,12 @@ MongoDB commits each command as it runs, so a command that stops after some of t
 
 After a change to a `migration.ts`, run the file with `node` and deploy it. This is safe when another database has applied the migration, because the contract it ends at stays the same; `migration status` then shows the migration on that database as neither applied nor pending. That database does not get a rule you wrote into the migration, so add it there with the line that adds it.
 
-To take the collection out of Prisma's hands for good, set `controlPolicy: 'external'` on the model in a contract written in TypeScript, emit it and plan a migration. From then on Prisma sets neither the validator nor the indexes of the collection, and `db verify` accepts the rule. A new database does not get the rule, or a new index, by itself. The `$jsonSchema` Prisma set before stays in the database and allows no other fields, so MongoDB refuses a field you add to the model later, while `db verify --strict` passes. Once the migration is deployed, take it out in `mongosh` and keep only the rule:
+To take the collection out of Prisma's hands for good, set `controlPolicy: 'external'` on the model in a contract written in TypeScript, emit it and plan a migration. From then on Prisma sets neither the validator nor the indexes of the collection, and `db verify` accepts the rule. A new database does not get the rule, or a new index, by itself. The `$jsonSchema` Prisma set before stays in the database and allows no other fields, so MongoDB refuses a field you add to the model later, while `db verify --strict` passes. Once the migration is deployed, take it out in `mongosh` and keep only the rule. If a condition holds a regular expression with the option `x`, don't use `rule` below: `mongosh` drops the option as it reads the validator. Write the conditions there as `prisma db schema` prints them.
 
 ```js
 const { $jsonSchema, ...rule } = db.getCollectionInfos({ name: 'users' })[0].options.validator;
 db.runCommand({ collMod: 'users', validator: rule });
 ```
-
-When a condition holds a regular expression with the option `x`, `mongosh` drops the option as it reads the validator, so write the conditions as `prisma db schema` prints them in place of `rule`.
 
 This does not help the run that has just stopped: its pending migration still sets the validator, so get it through first in one of the ways above.
 

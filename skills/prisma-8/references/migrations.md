@@ -755,7 +755,7 @@ You are here when `db migrate` stopped with `MIGRATION.PRECHECK_FAILED` and `met
   );
   ```
 
-  Keep the operation's other options. When the message says that an operation sets `$expr` to another value, put both into a `$and` beside its `$jsonSchema`, in place of its `$expr`: `$and: [{ $expr: /* its own */ }, { $expr: /* the rule */ }]`. This works for a condition of any name; two `$and` become one with the entries of both. Then name `$expr` in the operation's `removeConditions`, because the condition of that name goes. `ObjectId("…")` in the message is `new ObjectId('…')` here, and `ISODate("…")` is `new Date('…')`. `setValidation(name, schema, options)` takes only a `$jsonSchema`: replace it with a `collMod` that has the schema as `validator.$jsonSchema`, the level and action beside `validator`, and `checkDocuments` in the last argument. With `checkDocuments: true` the run checks the documents against the rule too, and stops when one doesn't fit.
+  Keep the operation's other options. When the message says that an operation sets `$expr` to another value, put both into a `$and` beside its `$jsonSchema`, in place of its `$expr`: `$and: [{ $expr: /* its own */ }, { $expr: /* the rule */ }]`. This works for a condition of any name; two `$and` become one with the entries of both. Then name `$expr` in the operation's `removeConditions`, because the condition of that name goes. `ObjectId("…")` in the message is `new ObjectId('…')` here, and `ISODate("…")` is `new Date('…')`. A stored regular expression is printed as `BSONRegExp("a b", "x")`: write `new BSONRegExp('a b', 'x')`, because `{ $regex: 'a b', $options: 'x' }` counts as another value and the run stops again. `setValidation(name, schema, options)` takes only a `$jsonSchema`: replace it with a `collMod` that has the schema as `validator.$jsonSchema`, the level and action beside `validator`, and `checkDocuments` in the last argument. With `checkDocuments: true` the run checks the documents against the rule too, and stops when one doesn't fit.
 
   The rule is enforced with the `validationLevel` and `validationAction` the operation sets, normally `strict` and `error`. The same holds for a rule you add back by hand after the run. If the collection was set to `warn` or `moderate` before, the rule now refuses documents it only warned about, so tell the user.
 
@@ -785,16 +785,14 @@ After a change to a `migration.ts`, run it with `node`, commit it, and deploy it
 
 At the switch, tell the user about two more costs:
 
-- **The old `$jsonSchema` stays, and it is closed.** When somebody later adds a field to the model, MongoDB refuses to write it with `Document failed validation`, and neither `migration plan` nor `db verify --strict` says anything. So once the migration that made the collection `external` is deployed, take the old `$jsonSchema` out by hand in each database and keep only the rule. In `mongosh`:
+- **The old `$jsonSchema` stays, and it is closed.** When somebody later adds a field to the model, MongoDB refuses to write it with `Document failed validation`, and neither `migration plan` nor `db verify --strict` says anything. So once the migration that made the collection `external` is deployed, take the old `$jsonSchema` out by hand in each database and keep only the rule. If a condition holds a regular expression with the option `x`, don't use `rule` below: `mongosh` drops the option as it reads the validator. Write the conditions there as `prisma db schema` prints them. In `mongosh`:
 
   ```js
   const { $jsonSchema, ...rule } = db.getCollectionInfos({ name: 'users' })[0].options.validator;
   db.runCommand({ collMod: 'users', validator: rule });
   ```
 
-  When a condition holds a regular expression with the option `x`, `mongosh` drops the option as it reads the validator, so write the conditions as `prisma db schema` prints them in place of `rule`.
-
-  MongoDB then no longer checks the fields of the documents. To keep that check, leave the `$jsonSchema` in and change it by hand for each new field. A new database has the old `$jsonSchema` too, when earlier migrations create the collection.
+  MongoDB then no longer checks the fields of the documents. To keep that check, leave the `$jsonSchema` in and change it by hand for each new field. Or set `additionalProperties: true` in it, or, for a model with variants, in each entry of its `oneOf`: MongoDB then accepts new fields unchecked and still checks the others. A new database has the old `$jsonSchema` too, when earlier migrations create the collection, so one that CI builds each time needs this on every run.
 - **Every new index is made by hand, in every database.** `db migrate` stops at its end when an index the contract declares is missing. On a new database, a plain `db migrate` that stopped there can't go on, because the first migration then finds collections it wants to create. So migrate a new database in three steps:
 
   1. `prisma db migrate --to <the migration that made the collection external> --db <url>`
@@ -916,7 +914,7 @@ For the full graph topology: `pnpm prisma migration graph` (also supports `--leg
 
 ## `@@control` and DDL scope
 
-Objects whose `@@control` policy excludes them from Prisma 8's managed surface are omitted from planned DDL. The four policies are: `managed` (Prisma plans and applies DDL), `tolerated` (Prisma creates it when it is missing, and never alters or drops it), `external` (no DDL; `db verify` fails when it is missing or differs), `observed` (no DDL; `db verify` warns when it is missing or differs, and never fails). On an `observed` table, `db verify` reports what the contract does not declare, such as an extra column or row-level security policy, only with `--strict`, as a warning. Declare `@@control(managed|tolerated|external|observed)` in your schema, or, on MongoDB, `controlPolicy` in a TypeScript contract; see `references/contract.md` and [`packages/2-sql-family/2-authoring/contract-psl/README.md`](https://github.com/prisma/orm/blob/main/packages/2-sql-family/2-authoring/contract-psl/README.md) for authoring syntax.
+Objects whose `@@control` policy excludes them from Prisma 8's managed surface are omitted from planned DDL. The four policies are: `managed` (Prisma plans and applies DDL), `tolerated` (Prisma creates it when it is missing, and never alters or drops it), `external` (no DDL; `db verify` fails when it is missing or lacks something the contract declares, or has it in another form; on MongoDB the contract then declares no validator, so any validator passes, also none), `observed` (no DDL; `db verify` warns when it is missing or differs, and never fails). On an `observed` table, `db verify` reports what the contract does not declare, such as an extra column or row-level security policy, only with `--strict`, as a warning. Declare `@@control(managed|tolerated|external|observed)` in your schema, or, on MongoDB, `controlPolicy` in a TypeScript contract; see `references/contract.md` and [`packages/2-sql-family/2-authoring/contract-psl/README.md`](https://github.com/prisma/orm/blob/main/packages/2-sql-family/2-authoring/contract-psl/README.md) for authoring syntax.
 
 ## Telemetry
 
