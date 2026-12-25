@@ -27,6 +27,13 @@ export interface ContractSpec {
   readonly unmanagedPolicy?: 'external' | 'observed';
   /** The schema of the views, when it isn't `public`. */
   readonly viewSchema?: string;
+  /** The schema of the tables, when it isn't `public`. */
+  readonly tableSchema?: string;
+  /** The model of a table or a view, where it isn't the name with a capital letter. */
+  readonly modelNames?: {
+    readonly tables?: Readonly<Record<string, string>>;
+    readonly views?: Readonly<Record<string, string>>;
+  };
   readonly enumMembers?: readonly [string, ...string[]];
 }
 
@@ -50,8 +57,9 @@ export function contractWith(spec: ContractSpec) {
       createNamespace: postgresCreateNamespace,
       models: [
         ...Object.entries(spec.tables ?? {}).map(([name, columns]) => ({
-          modelName: modelName(name),
+          modelName: spec.modelNames?.tables?.[name] ?? modelName(name),
           tableName: name,
+          ...(spec.tableSchema === undefined ? {} : { namespaceId: spec.tableSchema }),
           fields: fields({ id: 'int4', ...columns }),
           id: { columns: ['id'] },
         })),
@@ -63,7 +71,7 @@ export function contractWith(spec: ContractSpec) {
         })),
       ],
       viewModels: Object.entries(spec.views ?? {}).map(([name, columns]) => ({
-        modelName: modelName(name),
+        modelName: spec.modelNames?.views?.[name] ?? modelName(name),
         viewName: name,
         ...namespace,
         ...(spec.observed?.includes(name) === true ? { control: 'observed' as const } : {}),
