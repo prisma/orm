@@ -1,5 +1,6 @@
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { supplyChainSettings } from '../../../scripts/public-api/compat-install.mjs';
 import { requireTool, run } from './tools.ts';
 
@@ -37,9 +38,7 @@ export function prepareBuilds(names: string[]): Build[] {
   return names.map((name) => {
     if (name === 'release') installRelease();
     else if (name === 'tree') buildTree(name);
-    else if (!existsSync(folderOf(name))) {
-      throw new Error(`There is no build "${name}". Make one with: pnpm keep ${name}`);
-    }
+    else requireKept(name);
     const folder = folderOf(name);
     addApps(folder);
     return { name, folder, version: readFileSync(join(folder, 'version'), 'utf8') };
@@ -55,44 +54,70 @@ export function buildTree(name: string): void {
   const filters = PACKAGES.map((packageName) => `--filter=@prisma/${packageName}`);
   run('pnpm', ['turbo', 'run', 'build', ...filters, '--output-logs=errors-only'], repository);
 
-  const tarballs = join(shop, '.builds', `${name}-packages`);
-  rmSync(tarballs, { recursive: true, force: true });
-  mkdirSync(tarballs, { recursive: true });
-  const packed = PACKAGES.map((packageName) => {
-    const tarball = join(tarballs, `${packageName}.tgz`);
-    run('pnpm', ['pack', '--out', tarball], sourceOf(packageName));
-    return [`@prisma/${packageName}`, `file:${tarball}`];
-  });
-  install(
-    name,
-    Object.fromEntries(packed),
-    run('git', ['describe', '--always', '--dirty'], repository),
-  );
+  rmSync(folderOf(name), { recursive: true, force: true });
+  mkdirSync(join(folderOf(name), 'packages'), { recursive: true });
+  for (const packageName of PACKAGES) {
+    run('pnpm', ['pack', '--out', tarballOf(name, packageName)], sourceOf(packageName));
+  }
+  install(name, tarballsOf(name), run('git', ['describe', '--always', '--dirty'], repository));
+}
+
+/** Refuses to replace a build, because it may be the one that later changes are compared with. */
+export function requireNotKept(name: string): void {
+  if (existsSync(join(folderOf(name), 'version'))) {
+    throw new Error(`There is a build "${name}" already. To replace it, delete ${folderOf(name)}`);
+  }
+}
+
+function requireKept(name: string): void {
+  const folder = folderOf(name);
+  if (!existsSync(join(folder, 'version'))) {
+    throw new Error(`There is no build "${name}". Make one with: pnpm keep ${name}`);
+  }
+  if (!isInstalled(name, tarballsOf(name))) {
+    throw new Error(
+      `The build "${name}" was installed with other dependencies than today's, such as another pg. Delete ${folder} and keep the build again.`,
+    );
+  }
 }
 
 function installRelease(): void {
-  const versions = PACKAGES.map((name) => [
-    `@prisma/${name}`,
-    readManifest(sourceOf(name)).version,
-  ]);
+  const versions = packageMap((name) => readManifest(sourceOf(name)).version);
+  if (isInstalled('release', versions)) return;
   const { version } = readManifest(sourceOf('orm-postgres'));
-  const installed = join(folderOf('release'), 'version');
-  if (existsSync(installed) && readFileSync(installed, 'utf8') === version) return;
   console.error(`Installing Prisma ${version}`);
-  install('release', Object.fromEntries(versions), version);
+  rmSync(folderOf('release'), { recursive: true, force: true });
+  mkdirSync(folderOf('release'), { recursive: true });
+  install('release', versions, version);
 }
 
-function install(name: string, packages: Record<string, string>, version: string): void {
-  const folder = folderOf(name);
-  rmSync(folder, { recursive: true, force: true });
-  mkdirSync(folder, { recursive: true });
+const packageMap = (specifierOf: (name: string) => string): Record<string, string> =>
+  Object.fromEntries(PACKAGES.map((name) => [`@prisma/${name}`, specifierOf(name)]));
+const tarballOf = (build: string, name: string) => join(folderOf(build), 'packages', `${name}.tgz`);
+const tarballsOf = (build: string) => packageMap((name) => `file:${tarballOf(build, name)}`);
+
+function manifestFor(packages: Record<string, string>) {
   const { packageManager, dependencies } = readManifest(shop);
-  writeJson(join(folder, 'package.json'), {
+  return {
     private: true,
     type: 'module',
     packageManager,
     dependencies: { ...packages, mongodb: '7.4.0', pg: dependencies.pg },
-  });
+  };
+}
+
+/** Whether the build was installed completely, with exactly the dependencies it would get now. */
+function isInstalled(name: string, packages: Record<string, string>): boolean {
+  const folder = folderOf(name);
+  return (
+    existsSync(join(folder, 'version')) &&
+    isDeepStrictEqual(readManifest(folder), manifestFor(packages))
+  );
+}
+
+function install(name: string, packages: Record<string, string>, version: string): void {
+  const folder = folderOf(name);
+  writeJson(join(folder, 'package.json'), manifestFor(packages));
   // JSON is YAML. The overrides make our packages find each other in the same build.
   writeJson(join(folder, 'pnpm-workspace.yaml'), {
     ...supplyChainSettings(readFileSync(join(repository, 'pnpm-workspace.yaml'), 'utf8')),

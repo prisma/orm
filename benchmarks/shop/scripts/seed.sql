@@ -1,3 +1,7 @@
+-- Every seventh customer has no city, so that the benchmark reads nulls.
+create function seeded_city(id integer) returns text immutable language sql
+return case when id % 7 > 0 then 'City ' || id % 500 end;
+
 create table "Customer" (
   id serial primary key,
   company text not null,
@@ -22,7 +26,7 @@ create table "Item" (
 );
 
 insert into "Customer" (company, contact, city, country, phone)
-select 'Company ' || g, 'Contact ' || g, 'City ' || g % 500, 'Country ' || g % 90, '+64 21 ' || g
+select 'Company ' || g, 'Contact ' || g, seeded_city(g), 'Country ' || g % 90, '+64 21 ' || g
 from generate_series(1, 10000) g;
 
 insert into "Order" ("customerId", "placedAt", freight, "shipCity")
@@ -35,5 +39,3 @@ from generate_series(1, 200000) g;
 
 create index on "Order" ("customerId");
 create index on "Item" ("orderId");
-
-comment on table "Customer" is 'shop benchmark';

@@ -17,7 +17,7 @@ export SHOP_DATABASE_URL=postgresql://postgres@localhost:5432/shop
 pnpm compare
 ```
 
-The database must be empty the first time. The benchmark fills it, and later changes and deletes rows in it.
+The database must be empty the first time. The benchmark fills it, and later changes and deletes rows in it. Only one run at a time can measure on a machine, because two would use the same cores. For the same reason, let builds and tests finish first.
 
 `pnpm compare` takes about five minutes and prints, for every request:
 
@@ -38,7 +38,7 @@ pnpm compare before tree
 pnpm compare before tree --requests customer,signup --rounds 10
 ```
 
-The first build you name is the one that runs twice. Kept builds are folders in `.builds/`; delete the ones you no longer need.
+The first build you name is the one that runs twice. Kept builds are folders in `.builds/`. To keep a new build under the same name, delete the old folder first.
 
 ## Measure our own time per call
 
@@ -46,13 +46,13 @@ The first build you name is the one that runs twice. Kept builds are folders in 
 pnpm per-call                # takes the same builds and --rounds as compare
 ```
 
-This needs no database and no `oha`. It calls the ORM in one process, on drivers that answer at once, so nearly all the time is ours. Besides the shop's requests it covers paths the shop doesn't use: a list column, a client with the cache middleware installed, a SQL driver that has only `query()`, and MongoDB.
+This needs no database and no `oha`. It calls the ORM in one process, on drivers that answer at once, so nearly all the time is ours. Besides the shop's requests it covers paths the shop doesn't use: a list column, a client with the cache middleware installed, a SQL driver that has only `query()`, and MongoDB. It reports nothing when the builds return different data.
 
 ## How it works
 
 - `apps/` has the ten requests for each client: `pg.ts`, `prisma7.ts` and `prisma8.ts`. Each app is an HTTP server that answers `/<request>?n=<number>`.
-- **Every version returns the same data, or nothing is measured.** `scripts/check.ts` sends each request to every version and compares the answers, and the rows each write stored, with those of `pg`.
-- `scripts/compare.ts` then starts all versions side by side, each on its own core, and sends them the same request at the same time over 10 connections. The cores change every round.
+- **Every version returns the same data, or nothing is measured.** `scripts/check.ts` sends each request to every version and compares the answers, and the rows each write stored, with those of `pg`. A date that a version leaves as a string counts as different.
+- `scripts/compare.ts` then starts all versions side by side, each on its own core, and sends them the same request at the same time over 10 connections. Every round has its own random order of versions, new processes, and the rows as they were at first.
 - `scripts/builds.ts` installs each build of Prisma 8 in its own folder, with the same `pg`, and lets it emit its own contract.
 
 The folder is a pnpm workspace of its own, with its own lockfile, so Prisma 7 stays out of the repository's dependencies. CI doesn't run it. After a change here, run `pnpm lint`, `pnpm test` and, once `pnpm compare` has installed the release, `pnpm typecheck`.

@@ -1,4 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { createServer } from 'node:net';
 import { availableParallelism } from 'node:os';
 
 export function run(command: string, args: string[], cwd: string, env = process.env): string {
@@ -28,7 +30,7 @@ export function onCores(cores: number[], command: string[]): [string, string[]] 
 }
 
 export const pinning = canPin
-  ? 'each process on its own core, changing every round'
+  ? 'each process on its own core, in a random order every round'
   : 'NOT pinned to cores, because `taskset` is missing, so expect more noise';
 
 export function requireCores(needed: number): void {
@@ -37,6 +39,25 @@ export function requireCores(needed: number): void {
       `This comparison needs ${needed} cores and the machine has ${availableParallelism()}. Compare fewer builds.`,
     );
   }
+}
+
+const MEASURING_PORT = 47467;
+
+/** Listens on a fixed port until this process ends, because two runs would use the same cores. */
+export async function requireOnlyRun(): Promise<void> {
+  const server = createServer().listen(MEASURING_PORT, '127.0.0.1').unref();
+  await once(server, 'listening').catch(() => {
+    throw new Error(
+      `Another run is measuring on this machine, or port ${MEASURING_PORT} is taken. Wait until it has finished.`,
+    );
+  });
+}
+
+export function shuffled<T>(items: readonly T[]): T[] {
+  return items
+    .map((item) => ({ item, position: Math.random() }))
+    .sort((a, b) => a.position - b.position)
+    .map(({ item }) => item);
 }
 
 export async function main(command: () => Promise<void>): Promise<void> {

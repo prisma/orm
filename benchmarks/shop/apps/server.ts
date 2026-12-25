@@ -24,7 +24,14 @@ export function newOrder(n: number) {
   };
 }
 
-/** Serves each request at `/<name>?n=<number>`, and the CPU time this process has used, in µs, at `/cpu`. */
+/** A JSON replacer that names the class of a value such as a `Date`, which JSON writes like a string. */
+export function withTypes(this: Record<string, unknown>, key: string, value: unknown): unknown {
+  const original = this[key];
+  const isConverted = typeof original === 'object' && original !== null && 'toJSON' in original;
+  return isConverted ? { [original.constructor.name]: value } : value;
+}
+
+/** Serves each request at `/<name>?n=<number>`, its answer with the types named at `&types=1`, and the CPU time this process has used, in µs, at `/cpu`. */
 export function serve(requests: Requests): void {
   const server = http.createServer(async (request, response) => {
     try {
@@ -33,7 +40,7 @@ export function serve(requests: Requests): void {
       const body =
         name === 'cpu' ? cpuTime() : await requests[name]?.(Number(searchParams.get('n')));
       response.setHeader('content-type', 'application/json');
-      response.end(JSON.stringify(body));
+      response.end(JSON.stringify(body, searchParams.has('types') ? withTypes : undefined));
     } catch (error) {
       console.error(error);
       response.statusCode = 500;

@@ -1,4 +1,4 @@
-import { availableParallelism, cpus, loadavg } from 'node:os';
+import { availableParallelism, cpus } from 'node:os';
 import { pinning } from './tools.ts';
 
 /** The median over all rounds of `values[round] / base[round]`. */
@@ -19,22 +19,21 @@ export function table(
   columns: string[],
   cell: (row: string, column: string) => string,
 ): string {
-  const lines = [
-    ['', ...columns],
-    ...rows.map((row) => [row, ...columns.map((c) => cell(row, c))]),
-  ];
-  const widths = columns.map((_, i) => Math.max(...lines.map((line) => line[i + 1]?.length ?? 0)));
-  const first = Math.max(...rows.map((row) => row.length));
-  const text = lines.map(([name = '', ...cells]) => {
-    const padded = cells.map((value, i) => value.padStart(widths[i] ?? 0));
-    return `| ${name.padEnd(first)} | ${padded.join(' | ')} |`;
-  });
-  const rule = `|${'-'.repeat(first + 2)}|${widths.map((width) => `${'-'.repeat(width + 1)}:|`).join('')}`;
-  return [title, '', text[0], rule, ...text.slice(1), ''].join('\n');
+  const line = ([name = '', ...cells]: string[]) =>
+    `| ${name.padEnd(26)} | ${cells.map((value) => value.padStart(14)).join(' | ')} |`;
+  return [
+    title,
+    '',
+    line(['', ...columns]),
+    `|---|${'---:|'.repeat(columns.length)}`,
+    ...rows.map((row) => line([row, ...columns.map((column) => cell(row, column))])),
+    '',
+  ].join('\n');
 }
 
-/** What a reader needs to judge a result. Call it just before measuring, for the load at the start. */
+/** What a reader needs to judge a result. `load` is from before the command built anything. */
 export function conditions(
+  load: number,
   rounds: number,
   versions: readonly { readonly name: string; readonly version: string }[],
 ): string {
@@ -42,6 +41,6 @@ export function conditions(
     `- Rounds: ${rounds}, ${pinning}`,
     `- Versions: ${versions.map(({ name, version }) => `${name} ${version}`).join(', ')}`,
     `- Node: ${process.version}`,
-    `- Machine: ${availableParallelism()} cores, ${cpus()[0]?.model.trim()}, load ${loadavg()[0]?.toFixed(1)} at the start`,
+    `- Machine: ${availableParallelism()} cores, ${cpus()[0]?.model.trim()}, load ${load.toFixed(1)} at the start`,
   ].join('\n');
 }

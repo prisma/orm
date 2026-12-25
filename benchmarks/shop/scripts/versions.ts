@@ -18,9 +18,7 @@ const dependencyVersion = (name: string) =>
 export function references(): Version[] {
   if (!existsSync(join(shop, 'node_modules')))
     throw new Error(`Run pnpm install in ${shop} first.`);
-  if (!existsSync(join(shop, 'apps/prisma7-client'))) {
-    run('pnpm', ['prisma', 'generate', '--schema', 'apps/prisma7.prisma'], shop);
-  }
+  run('pnpm', ['prisma', 'generate', '--schema', 'apps/prisma7.prisma'], shop);
   return [
     { name: 'pg', version: dependencyVersion('pg'), folder: shop, app: 'pg.ts' },
     {

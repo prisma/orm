@@ -30,8 +30,8 @@ serve({
        from "Order" o join "Customer" c on c.id = o."customerId" where o.id = $1`,
       [n],
     ),
-  account: (n) =>
-    row(
+  account: async (n) => {
+    const customer = await row(
       `select ${CUSTOMER}, (
          select coalesce(json_agg(x), '[]') from (
            select ${ORDER}, ${ITEMS} from "Order" o
@@ -40,7 +40,10 @@ serve({
        ) orders
        from "Customer" c where id = $1`,
       [n],
-    ),
+    );
+    for (const order of customer?.orders ?? []) order.placedAt = new Date(order.placedAt);
+    return customer;
+  },
   signup: () => {
     const { company, contact, city, country, phone } = newCustomer();
     return row(

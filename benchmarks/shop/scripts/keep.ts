@@ -1,4 +1,4 @@
-import { buildTree } from './builds.ts';
+import { buildTree, requireNotKept } from './builds.ts';
 import { main } from './tools.ts';
 
 await main(async () => {
@@ -8,6 +8,7 @@ await main(async () => {
       'Usage: pnpm keep <name>, in small letters, and not release, tree, pg or prisma7',
     );
   }
+  requireNotKept(name);
   buildTree(name);
   console.error(`Kept. Compare the working tree with it: pnpm compare ${name} tree`);
 });

@@ -7,7 +7,6 @@ import contractJson from './shop.json' with { type: 'json' };
 const db = postgres({
   contract: contractFromJson<Contract>(contractJson),
   url: databaseUrl ?? '',
-  verifyContractSignature: false,
 });
 const { Customer, Order } = db.orm.public;
 

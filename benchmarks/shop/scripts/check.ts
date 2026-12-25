@@ -10,18 +10,27 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 const isItem = (value: unknown): value is { id: number } => isObject(value) && 'orderId' in value;
 
-/** Dates get one format. Keys, and an order's items, which no request asks to sort, get one order. */
+/** Keys, and an order's items, which no request asks to sort, get one order. */
 function normalized(value: unknown): unknown {
   if (Array.isArray(value)) {
     const sorted = value.every(isItem) ? value.toSorted((a, b) => a.id - b.id) : value;
     return sorted.map(normalized);
   }
-  if (isObject(value)) {
-    const keys = Object.keys(value).sort();
-    return Object.fromEntries(keys.map((key) => [key, normalized(value[key])]));
-  }
-  const isDate = typeof value === 'string' && /^\d{4}-\d\d-\d\dT/.test(value);
-  return isDate ? new Date(value).toISOString() : value;
+  if (!isObject(value)) return value;
+  const keys = Object.keys(value).sort();
+  return Object.fromEntries(keys.map((key) => [key, normalized(value[key])]));
+}
+
+/** What a new row's id and time, which differ in every run, have to be. */
+function withoutNewValues(answer: unknown): unknown {
+  if (!isObject(answer)) return answer;
+  const { id, placedAt, ...rest } = answer;
+  const time = isObject(placedAt) ? Date.parse(String(placedAt['Date'])) : Number.NaN;
+  return {
+    ...rest,
+    id: typeof id,
+    ...('placedAt' in answer && { placedAt: Math.abs(Date.now() - time) < 60_000 && 'now' }),
+  };
 }
 
 /** The names of the answers that are not equal. */
@@ -47,14 +56,16 @@ async function answersOf(version: Version, database: pg.Client): Promise<Answers
     await resetRows(database);
     for (const request of READS) {
       for (const n of [1, 77, 4242, 8999]) {
-        answers[`${request}?n=${n}`] = await server.get(`${request}?n=${n}`);
+        answers[`${request}?n=${n}`] = await server.get(`${request}?n=${n}&types=1`);
       }
     }
     for (const request of WRITES) {
       await resetRows(database);
-      const answer = await server.get(`${request}?n=77`);
-      const { id, placedAt, ...rest } = isObject(answer) ? answer : {};
-      answers[`${request}, answer`] = { ...rest, hasId: typeof id === 'number' };
+      for (const attempt of [1, 2, 3]) {
+        const answer = await server.get(`${request}?n=77&types=1`);
+        answers[`${request}, answer ${attempt}`] =
+          request === 'edit' ? answer : withoutNewValues(answer);
+      }
       answers[`${request}, stored rows`] = await changedRows(database);
     }
     return answers;

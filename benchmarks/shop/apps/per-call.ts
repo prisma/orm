@@ -1,5 +1,8 @@
-// Measures our own CPU time per call in one process. Every driver here answers at once, with the
-// same rows PostgreSQL or MongoDB would send. Prints one JSON object with µs per call by case.
+// Measures our own CPU time per call in one process, with three fake backends that answer at once:
+//   pool                 a pg pool, under the driver we ship
+//   queryOnlyConnection  a SQL driver by someone else, with only the methods the interface requires
+//   mongoClient          a MongoDB client, under the driver we ship
+// Prints the µs per call and the first answer of every case, as JSON.
 import assert from 'node:assert/strict';
 import { createCacheMiddleware } from '@prisma/orm-extension-middleware-cache';
 import mongo from '@prisma/orm-mongo/runtime';
@@ -11,6 +14,7 @@ import { MongoClient, ObjectId } from 'mongodb';
 import pg from 'pg';
 import type { Contract as ArticleContract } from './article.d.ts';
 import articleJson from './article.json' with { type: 'json' };
+import { withTypes } from './server.ts';
 import type { Contract } from './shop.d.ts';
 import contractJson from './shop.json' with { type: 'json' };
 
@@ -104,7 +108,7 @@ const queryOnlyDb = orm({
 });
 
 const articles = Array.from({ length: 50 }, (_, i) => ({
-  _id: new ObjectId(),
+  _id: new ObjectId(String(i).padStart(24, '0')),
   title: `Title ${i}`,
   author: `Author ${i}`,
   views: i,
@@ -204,12 +208,14 @@ const cpu = () => {
   return user + system;
 };
 
-const results: Record<string, number> = {};
+const times: Record<string, number> = {};
+const answers: Record<string, unknown> = {};
 for (const [name, { rows, answer: table, run }] of Object.entries(cases)) {
   if (table !== undefined) answer = table;
   const result = await run(1);
   const got = Array.isArray(result) ? result.length : Number(result !== null);
   assert.equal(got, rows, `${name} returned another number of rows`);
+  answers[name] = result;
 
   for (let i = 0; i < WARM_UP_CALLS; i++) await run(i);
   let lowest = Number.POSITIVE_INFINITY;
@@ -218,7 +224,6 @@ for (const [name, { rows, answer: table, run }] of Object.entries(cases)) {
     for (let i = 0; i < CALLS_PER_BATCH; i++) await run(i);
     lowest = Math.min(lowest, (cpu() - before) / CALLS_PER_BATCH);
   }
-  results[name] = lowest;
+  times[name] = lowest;
 }
-console.log(JSON.stringify(results));
-process.exit(0);
+process.stdout.write(JSON.stringify({ times, answers }, withTypes), () => process.exit(0));
