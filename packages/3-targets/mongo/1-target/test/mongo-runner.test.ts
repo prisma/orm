@@ -865,7 +865,7 @@ describe('MongoMigrationRunner, a collection rename stopped because the new coll
     const result = await execute(harness, [renameCollection('events', 'occasions')]);
 
     expect(result.assertNotOk().why).toBe(
-      'Look at occasions. After an earlier run that stopped, it may hold the documents that were in events. Do not rename a collection to an unused name in this database, because db update drops a collection that the contract does not have. Export what you need of occasions with mongodump, then drop it, then run the command again; operations that already ran are skipped. If occasions is a temporary name that a refused rename suggested, you can instead give the model that uses collection occasions another temporary name in the contract source, one the database does not have; then run `prisma contract emit`; then run the command again. The failed apply changed nothing.',
+      'Look at occasions. After an earlier run that stopped, it may hold the documents that were in events. Do not rename a collection to an unused name in this database, because db update drops a collection that the contract does not have. Export what you need of occasions with mongodump, and import it into occasions after the run. Then drop occasions, then run the command again; operations that already ran are skipped. If occasions is a temporary name that a refused rename suggested, you can instead give the model that uses collection occasions another temporary name in the contract source, one the database does not have; then run `prisma contract emit`; then run the command again. The failed apply changed nothing.',
     );
   });
 });

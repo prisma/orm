@@ -541,7 +541,7 @@ function renameTargetExistsRefusal(
     before,
   );
   const exported = rerunText(
-    `${look}. Do not rename a collection to an unused name in this database, because db update drops a collection that the contract does not have. Export what you need of ${to} with mongodump, then drop it, then run the command again`,
+    `${look}. Do not rename a collection to an unused name in this database, because db update drops a collection that the contract does not have. Export what you need of ${to} with mongodump, and import it into ${to} after the run. Then drop ${to}, then run the command again`,
     before,
   );
   const why = {
