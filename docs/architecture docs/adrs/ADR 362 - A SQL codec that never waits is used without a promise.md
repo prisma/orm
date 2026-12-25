@@ -46,7 +46,7 @@ Below, a codec is **used directly** when the SQL family calls its `fromWireSync`
 3. **The choice is made for each column and each parameter.** One awaited column does not change how the others in its row are read. Lists are always awaited. A target's list decoder, which another package can supply, takes a list column apart and awaits each element, and a list parameter is written in the same way.
 4. **Values used directly come before anything that waits**, in a statement's rows and in its parameters. The rows of an `.include()` are an exception. The ORM client reads those itself, in column order, and awaits each value that needs it before it reads the next, so no promise is left behind there either.
 5. **A parameter whose value is itself a promise takes the asynchronous path.** Its codec's `toWire` receives the promise, and the runtime awaits what `toWire` returns. So the value behind the promise is sent when the codec returns what it is given, and when the parameter has no codec. A codec that calculates with its value gets the promise, and can write something wrong: `pg/jsonb@1` writes the text `{}`. TypeScript refuses a promise for a typed column, but plain JavaScript, a value typed `any` and a raw column do not.
-6. **A promise in a row that a middleware supplies is awaited** before the row is decoded. Rows from a driver never hold one, so they are not checked.
+6. **A promise in a row that a middleware supplies is awaited** before the row is decoded. A driver never puts one in a row, so its rows are not checked. A middleware's `onRow` hook is there to observe such a row: a promise that it writes into one is not awaited, and stays in the row when the column's codec is used directly or the column has none.
 
 ## Why
 

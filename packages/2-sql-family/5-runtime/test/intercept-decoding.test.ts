@@ -344,26 +344,32 @@ describe('intercepted rows go through codec decoding', () => {
     expect(out).toEqual([{ profile: { id: 1 }, plain: 'x' }]);
   });
 
-  it('rejects once when a promised value rejects beside a value its codec refuses', async () => {
-    const unhandled = vi.fn();
-    process.on('unhandledRejection', unhandled);
-    const interceptor: SqlMiddleware = {
-      name: 'mock-cache',
-      familyId: 'sql',
-      intercept: {
-        async onQuery() {
-          return { rows: [{ profile: 'not json', extra: Promise.reject(new Error('no value')) }] };
+  it.each([
+    ['alone', () => Promise.reject(new Error('no value')), 'no value'],
+    ['inside a list', () => [Promise.reject(new Error('no value'))], 'Failed to decode column'],
+  ])(
+    'leaves no rejection unhandled for a rejecting promise %s beside a value its codec refuses',
+    async (_where, extra, message) => {
+      const unhandled = vi.fn();
+      process.on('unhandledRejection', unhandled);
+      const interceptor: SqlMiddleware = {
+        name: 'mock-cache',
+        familyId: 'sql',
+        intercept: {
+          async onQuery() {
+            return { rows: [{ profile: 'not json', extra: extra() }] };
+          },
         },
-      },
-    };
-    try {
-      const { runtime } = createTestSetup([interceptor]);
-      const rows = runtime.query(createJsonProjectionPlan('profile')).toArray();
-      await expect(rows).rejects.toThrow('no value');
-      await new Promise((resolve) => setTimeout(resolve, 5));
-      expect(unhandled).not.toHaveBeenCalled();
-    } finally {
-      process.off('unhandledRejection', unhandled);
-    }
-  });
+      };
+      try {
+        const { runtime } = createTestSetup([interceptor]);
+        const rows = runtime.query(createJsonProjectionPlan('profile')).toArray();
+        await expect(rows).rejects.toThrow(message);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        expect(unhandled).not.toHaveBeenCalled();
+      } finally {
+        process.off('unhandledRejection', unhandled);
+      }
+    },
+  );
 });
