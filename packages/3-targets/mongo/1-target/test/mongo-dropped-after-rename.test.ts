@@ -209,7 +209,7 @@ describe('dropOfRenamedCollection', () => {
 
       expect(stop?.message).toContain('which may hold the documents of collection b');
       expect(stop?.why).toMatch(
-        /MongoDB has probably made b for a write.* Look at what a holds\..* If it does not, there are two ways on\. If no pending migration reads or changes a before the drop, rename a to an unused name .* If one does, leave a, give b an index .* Do neither while a holds the documents that were in b\. .*db update would drop it/,
+        /Either a migration or a script filled b on purpose\. .*about as many documents as a\. .*rename a to an unused name and run the command again, which then drops nothing\. Or an earlier db migrate renamed the real b and then stopped, .* a holds those that were in b: .* If you cannot tell which it is, change nothing in the database\. .*db update would drop it/,
       );
     });
 
@@ -228,7 +228,7 @@ describe('dropOfRenamedCollection', () => {
       const stop = await stopOn([[DROP, RENAME]], { a: MANAGED, b: BARE });
 
       expect(stop?.why).toMatch(
-        /rename b to an unused name, .*Then rename it back in mongosh with db\.getCollection\("a"\)\.renameCollection\("b"\)/,
+        /first follow .* if db migrate of Prisma 8\.0\.1 stopped on this database\. .*rename b to an unused name, .*; then rename it back in mongosh with db\.getCollection\("a"\)\.renameCollection\("b"\)/,
       );
     });
   });
@@ -261,7 +261,7 @@ describe('dropOfRenamedCollection', () => {
 
   it('warns of a data transform that runs again when one migration drops and renames', async () => {
     expect((await stopOf([[DROP, RENAME]], ['a']))?.why).toContain(
-      'A data transform without a check runs again too.',
+      'also a data transform without a check',
     );
   });
 

@@ -43,7 +43,8 @@ Don't use `prisma db sign` or `prisma db update` on such a database, also when `
    | The documents that were in `b` | State | What to do |
    | --- | --- | --- |
    | are in `a`, and `b` doesn't exist | The rename ran. Nothing is lost. | Go on. |
-   | are in `a`, and `b` exists too | Something has made `b` again since: a write of the old version of the application, or a pending migration. | If a pending migration names `b` after the rename, stop and ask the user. Otherwise ask which documents of `b` to keep, and copy them into `a`. Then rename `b` to an unused name. |
+   | are in `a`, and `b` exists too, with only a few, recent documents | Something has made `b` again since: a write of the old version of the application, or a pending migration. | If a pending migration names `b` after the rename, stop and ask the user. Otherwise ask which documents of `b` to keep, and copy them into `a`. Then rename `b` to an unused name. |
+   | were copied from `a` into `b` by an applied migration or a script, and `b` holds about as many as `a` | `b` is a copy made on purpose, and the rename hasn't run. Nothing is lost. | Keep `b`. If the new release stops with `Nothing was dropped:`, rename `a` to an unused name. Then go on. |
    | are still in `b` | The rename hasn't run. Nothing is lost. | If `a` exists although the migration that drops it has finished, rename it to an unused name, because the rename needs the name. Then go on. |
    | are in neither | A second run has dropped them. | Rename `a` and `b`, if they exist, to unused names. Have `b` restored from a backup made before the rename. Ask the user which newer documents of the two to copy into it. What stopped the migration, such as a duplicate, is then back too. |
 

@@ -1,12 +1,14 @@
 import { MongoControlAdapterImpl } from '@internal/adapter-mongo/control';
 import { MongoControlDriver } from '@internal/driver-mongo/control';
 import { APP_SPACE_ID } from '@internal/framework-components/control';
-import { MongoCollection } from '@internal/mongo-contract';
+import { MongoCollection, type MongoContract } from '@internal/mongo-contract';
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
 import { MongoMigrationRunner, serializeMongoOps } from '@internal/target-mongo/control';
 import {
   createIndex,
+  dataTransform,
   dropCollection,
+  rawAggregate,
   renameCollection,
   setValidation,
 } from '@internal/target-mongo/migration';
@@ -84,11 +86,23 @@ describe('two pending migrations, the first dropping a collection and the second
       : separate;
     const recorded = (await adapter.readSignature(driver, APP_SPACE_ID))?.storageHash;
     const pending = migrations.slice(migrations.findIndex(({ from }) => from === recorded));
+    return apply(pending, destinationContract);
+  }
+
+  async function apply(
+    pending: readonly {
+      readonly dirName: string;
+      readonly from: string;
+      readonly to: string;
+      readonly operations: readonly AnyMongoMigrationOperation[];
+    }[],
+    destinationContract: MongoContract,
+  ) {
     return new MongoMigrationRunner(adapter.createRunnerDependencies(driver)).execute({
       plan: {
         targetId: 'mongo',
         origin: { storageHash: pending[0]?.from ?? '' },
-        destination: { storageHash: RENAMED },
+        destination: { storageHash: pending.at(-1)?.to ?? '' },
         operations: JSON.parse(serializeMongoOps(pending.flatMap((m) => m.operations))),
       },
       migrationEdges: pending.map(({ dirName, from, to, operations }) => ({
@@ -99,7 +113,7 @@ describe('two pending migrations, the first dropping a collection and the second
         operationCount: operations.length,
       })),
       destinationContract,
-      policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
+      policy: { allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'] },
       frameworkComponents: [],
       strictVerification: false,
     });
@@ -233,7 +247,7 @@ describe('two pending migrations, the first dropping a collection and the second
         const { message, why } = (await run(operations)).assertNotOk();
 
         expect(message).toMatch(/^Nothing was dropped: /);
-        expect(why).toContain('MongoDB has probably made memos for a write');
+        expect(why).toContain('MongoDB made memos again for a write');
         expect(await database()).toEqual(before);
 
         await db().collection('notes').insertOne({ text: 'late memo' });
@@ -314,5 +328,71 @@ describe('two pending migrations, the first dropping a collection and the second
 
     expect((await run(second, true)).ok).toBe(true);
     expect(await database()).toMatchObject({ notes: ['memo 1', 'memo 2'], memos: [] });
+  });
+
+  describe('when the second takes a copy that is made without a validator', () => {
+    const validator = { $jsonSchema: { bsonType: 'object' } };
+    const COPY = 'notes_new';
+    const takeCopy = [
+      renameCollection(COPY, 'notes'),
+      setValidation('notes', validator.$jsonSchema),
+      UNIQUE_CODE,
+    ];
+
+    beforeEach(async () => {
+      await db().command({ collMod: 'notes', validator });
+      await removeDuplicate();
+    });
+
+    const copyByMigration = async () => {
+      const copies = {
+        dirName: '000_copy',
+        from: 'before',
+        to: START,
+        operations: [dataTransform('copy', { run: () => rawAggregate('notes', [{ $out: COPY }]) })],
+      };
+      await moveSignature(START, 'before');
+      expect((await apply([copies], contract(START, {}, {}))).ok).toBe(true);
+    };
+    const copyByScript = async () => {
+      await db()
+        .collection('notes')
+        .aggregate([{ $out: COPY }])
+        .toArray();
+    };
+
+    it.each([
+      ['an applied migration', copyByMigration],
+      ['a script', copyByScript],
+    ])(
+      'stop, and finish with the copy of %s once the old one has another name',
+      async (_name, copy) => {
+        await copy();
+
+        const { message, why } = (await run(takeCopy)).assertNotOk();
+
+        expect(message).toMatch(/^Nothing was dropped: /);
+        expect(why).toContain('Either a migration or a script filled notes_new on purpose.');
+        expect((await database()).notes).toEqual(['old note']);
+
+        await db().collection('notes').rename('set_aside');
+
+        expect(await migrate(takeCopy)).toBe('ok');
+        expect((await database()).notes).toEqual(['old note']);
+      },
+    );
+
+    it('stop as well when 8.0.1 stopped after the rename and something has written to the name of the copy since', async () => {
+      await copyByMigration();
+      await db().dropCollection('notes');
+      await db().collection(COPY).rename('notes');
+      await db().command({ collMod: 'notes', validator });
+      await db().collection(COPY).insertOne({ text: 'late note' });
+
+      const { why } = (await run(takeCopy)).assertNotOk();
+
+      expect(why).toContain('MongoDB made notes_new again for a write');
+      expect((await database()).notes).toEqual(['old note']);
+    });
   });
 });
