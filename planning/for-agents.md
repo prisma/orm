@@ -116,6 +116,7 @@ Read its evidence critically; the verdict is yours. Write each verdict beside wh
 | prisma/orm#31657 transforms with the typed builder | Send, after corrections of text: a change that reaches ordinary client queries was presented as one for migrations | |
 | prisma/orm#31660 rules added by hand to a validator | Send back once: the option that accepts a removal goes by name, so a different rule of the same name in production is deleted in silence | |
 | prisma/orm#31646 a stopped `db migrate` goes on where it stopped | Send back once, for its texts: 8.0.1 can delete documents here, and neither the page nor the upgrade instructions said so | |
+| prisma/orm#31646, second time | Send at 3a635c5f2a: the loss comes first on the page and in the upgrade instructions, which a fresh agent followed on five databases without losing a document. Only wording changed after that, and I read the last version | |
  Problems go back to the session. When it passes, the session marks it ready, and you give Will the link, what changes for a user, the trade-offs and what can't be undone. Will approves on GitHub, and the session merges. Don't approve, push or merge for a session.
 
 If you notice that you pass things on without judging them, start a separate review coordinator.
