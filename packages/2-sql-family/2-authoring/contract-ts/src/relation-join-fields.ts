@@ -4,6 +4,7 @@ import {
   resolveRelationModelName,
 } from './contract-dsl';
 import { contractError } from './contract-errors';
+import { junctionKeyOf } from './junction-key';
 import type { RuntimeModelSpec } from './runtime-model-spec';
 
 type JoinOption = 'localFields' | 'targetFields';
@@ -38,7 +39,7 @@ interface JoinSide {
   /** The fields on the other side of the join, in order, and the option that states them. */
   readonly joinedWith: readonly string[];
   readonly joinedWithOption: 'by' | 'from' | 'to';
-  /** The statements of one kind each. Within a group one that agrees is enough, because a model may have several relations over the same fields. */
+  /** What the model that holds the reference states, and what a relation back states. Within a group one that agrees is enough, because a model may have several relations over the same fields. */
   readonly counterparts: readonly (readonly Counterpart[])[];
 }
 
@@ -108,7 +109,7 @@ function assertJoinIsSound(join: StatedJoin, model: RuntimeModelSpec): void {
   }
 }
 
-/** The unique keys of a view as sets of fields: a key stated twice, in whatever order, is one. */
+/** The unique keys of a model as sets of fields, in the order of the contract: a key stated twice, in whatever order, is one. */
 function uniqueKeysOf(model: RuntimeModelSpec): readonly (readonly string[])[] {
   const stated = [
     ...Object.entries(model.fieldBuilders)
@@ -121,15 +122,19 @@ function uniqueKeysOf(model: RuntimeModelSpec): readonly (readonly string[])[] {
   );
 }
 
-/** The fields a relation joins on when it names none: a table's primary key, or its field "id"; a view's unique key when it has exactly one, on one field. */
-function defaultFieldsOf(model: RuntimeModelSpec): readonly string[] | undefined {
+/** The fields that the contract stores for a relation which names none: a view's unique key when it has exactly one, on one field; a table's primary key; for a table without one, the field "id", and as the target of a many-to-many relation the first unique key, provided there is a field "id". */
+function defaultFieldsOf(
+  model: RuntimeModelSpec,
+  option: JoinOption,
+): readonly string[] | undefined {
   if (model.sourceKind === 'view') {
     const [key, ...others] = uniqueKeysOf(model);
     return key?.length === 1 && others.length === 0 ? key : undefined;
   }
   const { idConstraint } = model;
   if (idConstraint !== undefined && idConstraint.fields.length > 0) return idConstraint.fields;
-  return 'id' in model.fieldToColumn ? ['id'] : undefined;
+  if (!('id' in model.fieldToColumn)) return undefined;
+  return option === 'localFields' ? ['id'] : junctionKeyOf(undefined, uniqueKeysOf(model));
 }
 
 /** What to write when the default fields don't do: the fields a counterpart names, when there is one. */
@@ -164,6 +169,13 @@ function refuseUnstatedFields(side: JoinSide, defaults: readonly string[] | unde
       { meta: { ...meta, reason: 'join-fields-not-stated' } },
     );
   }
+  if (defaults === undefined && 'id' in model.fieldToColumn) {
+    throw contractError(
+      'CONTRACT.IDENTITY_INVALID',
+      `${relation} does not say which fields of model "${model.modelName}" it joins on, and the model has no primary key and no unique key. ${fix}`,
+      { meta: { modelName: model.modelName, reason: 'no-key-for-junction-target-columns' } },
+    );
+  }
   if (defaults === undefined) {
     throw contractError(
       'CONTRACT.IDENTITY_INVALID',
@@ -171,9 +183,15 @@ function refuseUnstatedFields(side: JoinSide, defaults: readonly string[] | unde
       { meta: { modelName: model.modelName, reason: 'missing-anchor-id' } },
     );
   }
+  const key =
+    model.idConstraint !== undefined
+      ? 'primary key'
+      : side.option === 'localFields'
+        ? 'field "id"'
+        : 'first unique key';
   throw contractError(
     'CONTRACT.RELATION_INVALID',
-    `${relation} joins on the primary key of model "${model.modelName}", which has ${defaults.length} field(s), while \`${joinedWithOption}\` names ${joinedWith.length}. ${fix}`,
+    `${relation} joins on the ${key} of model "${model.modelName}", which has ${defaults.length} field(s), while \`${joinedWithOption}\` names ${joinedWith.length}. ${fix}`,
     {
       meta: {
         ...meta,
@@ -214,7 +232,7 @@ function assertAgreesWithCounterparts(side: JoinSide, fields: readonly string[])
 
 function resolveSide(side: JoinSide, mustAgree: boolean): readonly string[] {
   const { owner, relationName, option, model, stated, joinedWith, joinedWithOption } = side;
-  const defaults = stated === undefined ? defaultFieldsOf(model) : undefined;
+  const defaults = stated === undefined ? defaultFieldsOf(model, option) : undefined;
   if (stated === undefined && defaults?.length !== joinedWith.length) {
     refuseUnstatedFields(side, defaults);
   }
@@ -258,7 +276,7 @@ function belongsToCounterparts(
         subject: relationSubject(holder, name),
         relationName: name,
         named: `${quoted}, ${role},`,
-        correction: `\`to\` in ${quoted}`,
+        correction: `\`to\` in ${quoted}. If they are two different relations, write a second \`belongsTo\` in "${holder.modelName}"`,
         fields: from,
         fieldsOption: 'from',
         refersTo: normalizeRelationFieldNames(relation.to),
@@ -327,7 +345,7 @@ function reverseCounterparts(
     const fields = normalizeRelationFieldNames(side === 'localFields' ? reverse.to : reverse.from);
     const stated = reverse[option];
     const refersTo =
-      stated === undefined ? defaultFieldsOf(model) : normalizeRelationFieldNames(stated);
+      stated === undefined ? defaultFieldsOf(model, option) : normalizeRelationFieldNames(stated);
     // The relation back is refused itself when its default fields don't do.
     if (refersTo === undefined || (stated === undefined && refersTo.length !== fields.length)) {
       return [];
@@ -371,8 +389,10 @@ export function reverseRelationLocalFields(
       joinedWith: by,
       joinedWithOption: 'by',
       counterparts: [
-        belongsToCounterparts(target, owner, by, 'the other side of the relation'),
-        foreignKeyCounterparts(target, owner, by),
+        [
+          ...belongsToCounterparts(target, owner, by, 'the other side of the relation'),
+          ...foreignKeyCounterparts(target, owner, by),
+        ],
       ],
     },
     // Release 8.0 accepts two tables whose sides contradict each other, so a relation between tables without the option stays accepted.
@@ -408,8 +428,10 @@ export function manyToManyJoinFields(
         joinedWith,
         joinedWithOption: local ? 'from' : 'to',
         counterparts: [
-          belongsToCounterparts(through, model, joinedWith, 'the relation of the junction'),
-          foreignKeyCounterparts(through, model, joinedWith),
+          [
+            ...belongsToCounterparts(through, model, joinedWith, 'the relation of the junction'),
+            ...foreignKeyCounterparts(through, model, joinedWith),
+          ],
           reverseCounterparts(back, target, model, option),
         ],
       },

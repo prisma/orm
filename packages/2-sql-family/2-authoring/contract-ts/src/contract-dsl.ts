@@ -2622,7 +2622,7 @@ function belongsTo<
   const FromField extends string | readonly string[],
   const ToField extends RelationTargetFields<Target>,
 >(
-  toModel: Target,
+  toModel: Target | LazyNamedModelToken<Extract<Target, AnyNamedModelToken>>,
   options: { readonly from: FromField; readonly to: ToField; readonly optional: true },
 ): RelationBuilder<
   BelongsToRelation<
