@@ -61,7 +61,6 @@ type RecordOps = Pick<
   | 'writeUnfinishedMigration'
   | 'addFinishedOperation'
   | 'takeOverUnfinishedMigration'
-  | 'removeUnfinishedMigration'
 >;
 
 /** The operations on the record of an unfinished migration, for a test that keeps the signature. `place` puts the document of a database without a signature in place. The record is in force while the signature is the one it was written with. */
@@ -108,9 +107,6 @@ export function recordOps(
       const current = await inForce(space);
       if (current !== undefined) await write(space, { ...current, run });
       return read(await inForce(space));
-    },
-    removeUnfinishedMigration: async () => {
-      record = undefined;
     },
   };
 }

@@ -386,6 +386,12 @@
     },
     {
       "package": "@prisma/orm-family-mongo",
+      "type": "RefusedCommand",
+      "status": "input",
+      "reason": "Our own commands pass it to say which of them refuses; nobody receives one, so a new member breaks no caller."
+    },
+    {
+      "package": "@prisma/orm-family-mongo",
       "type": "TypedUpdateOp.$pop.direction",
       "status": "input",
       "reason": "A user builds an update operator with the query builder and passes it to an update; only our own code reads it, and a catch-all member would remove the check of its spelling."

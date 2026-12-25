@@ -24,3 +24,9 @@ export {
   type ContractSignatureSwapFailure,
   signatureSwapFailure,
 } from '../core/signature-swap-failure';
+export {
+  errorUnfinishedMigration,
+  removeRecordStatement,
+  unfinishedMigrationFailure,
+  unfinishedMigrationSummary,
+} from '../core/unfinished-migration-error';

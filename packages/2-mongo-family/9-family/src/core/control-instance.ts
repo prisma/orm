@@ -55,7 +55,7 @@ import { mongoOperationsToPreview } from './operation-preview';
 import { mongoStorageNameOf } from './operation-storage-name';
 import { mongoSchemaToView } from './schema-to-view';
 import { verifyMongoSchema } from './schema-verify/verify-mongo-schema';
-import { errorUnfinishedMigration } from './unfinished-migration-error';
+import { errorUnfinishedMigration, unfinishedMigrationSummary } from './unfinished-migration-error';
 
 export interface MongoControlFamilyInstance
   extends ControlFamilyInstance<'mongo', MongoSchemaIR>,
@@ -482,14 +482,23 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
 
     async signSpaces(options): Promise<SignSpacesResult> {
       const mongoDriver = asMongoDriver(options.driver);
+      // Every space of the database, and not only those to sign: the caller leaves out one whose schema does not fit its contract, which an unfinished migration can be the cause of.
+      const adapter = getControlAdapter();
+      const recorded = await adapter.readAllSignatures(mongoDriver);
+      for (const space of new Set([
+        ...options.spaces.map((each) => each.space),
+        ...recorded.keys(),
+      ])) {
+        const unfinished = unfinishedMigrationSummary(
+          space,
+          await adapter.readUnfinishedMigration(mongoDriver, space),
+        );
+        if (unfinished !== undefined) throw errorUnfinishedMigration('db sign', unfinished);
+      }
       const checked = options.expectedDatabasePolicies;
       if (checked !== undefined) {
         const conflict = await databasePoliciesHeld(mongoDriver, checked);
         if (conflict !== undefined) return { outcomes: [conflict], removedSignatures: [] };
-      }
-      for (const { space } of options.spaces) {
-        const read = await getControlAdapter().readUnfinishedMigration(mongoDriver, space);
-        if (read.kind !== 'none') throw errorUnfinishedMigration(space, read);
       }
       const outcomes: SpaceSignOutcome[] = [];
       for (const space of options.spaces) {

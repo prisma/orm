@@ -115,6 +115,7 @@ const goesOn = (
   finished: new Set(finished),
   skipped: new Set(skipped),
   repeated: new Set(repeated),
+  ...(repeated.length === 0 ? { copies: [] } : {}),
 });
 
 describe('resumeOf', () => {
@@ -256,6 +257,44 @@ describe('resumeOf', () => {
           before,
         }),
       ).toMatchObject({ kind: 'collectionsReplaced' });
+    });
+
+    it('knows a copy that somebody dropped and that can be made again, and one that cannot', async () => {
+      const COPY = copy('a', { $out: 'b' });
+      const gone = live('a');
+      const from = { before: live('a', 'b') };
+
+      expect(
+        await resume([COPY, index('b')], [COPY, index('b'), STOP, dropCollection('a')], gone, from),
+      ).toMatchObject({
+        kind: 'collectionsReplaced',
+        droppedCopies: [{ name: 'b', source: 'a', copy: { id: COPY.id } }],
+        mayBeRestored: false,
+      });
+      for (const [done, now] of [
+        [[COPY, increment('b')], gone],
+        [[COPY], [{ name: 'a', uuid: 'other' }]],
+      ] as const) {
+        expect(await resume(done, [...done, STOP], now, from)).toMatchObject({
+          kind: 'collectionsReplaced',
+          droppedCopies: [],
+        });
+      }
+    });
+
+    it('may take the database for a restored one only when none of the recorded collections is left', async () => {
+      const done = [increment('a'), increment('b')];
+      const others = (...names: readonly string[]) =>
+        names.map((name) => ({ name, uuid: `other-${name}` }));
+      const from = { before: live('a', 'b') };
+
+      expect(await resume(done, [...done, STOP], others('a', 'b'), from)).toMatchObject({
+        mayBeRestored: true,
+      });
+      expect(
+        await resume(done, [...done, STOP], [...others('a'), ...live('b')], from),
+      ).toMatchObject({ mayBeRestored: false });
+      expect(await resume(done, [...done, STOP], [], from)).toMatchObject({ mayBeRestored: false });
     });
 
     it('tells a replaced collection from a missing one', async () => {

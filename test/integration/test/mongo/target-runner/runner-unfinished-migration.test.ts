@@ -177,6 +177,11 @@ describe('the record of the operations that have finished', {
           ),
         },
       );
+  /** As the statement that the messages print does. */
+  const removeRecord = () =>
+    db()
+      .collection<{ _id: string }>('prisma_signatures')
+      .updateOne({ _id: APP_SPACE_ID }, { $unset: { unfinishedMigration: '' } });
   const takeOver = async () => {
     const { run: owner } = (await record()) ?? expect.fail();
     await adapter.takeOverUnfinishedMigration(driver, APP_SPACE_ID, owner, 'other-run');
@@ -314,7 +319,7 @@ describe('the record of the operations that have finished', {
       });
       expect(await signatureDocument()).toEqual(before);
 
-      await adapter.removeUnfinishedMigration(driver, APP_SPACE_ID);
+      await removeRecord();
       const { outcomes } = await sign();
 
       expect(outcomes).toMatchObject([{ space: APP_SPACE_ID, status: 'created' }]);
@@ -434,7 +439,7 @@ describe('the record of the operations that have finished', {
       const code = await run([COUNT, COPY, UNIQUE_CODE], {
         override: ({ addFinishedOperation }) => ({
           addFinishedOperation: async (...args) => {
-            await adapter.removeUnfinishedMigration(driver, APP_SPACE_ID);
+            await removeRecord();
             return addFinishedOperation(...args);
           },
         }),
@@ -507,37 +512,73 @@ describe('the record of the operations that have finished', {
   describe('db update and db init', () => {
     const command = { dirName: '' };
 
-    it('remove it before they change the database, and not when they stop before that', async () => {
-      await sign();
-      await run([COUNT, UNIQUE_CODE]);
+    it.each([
+      ['an operation', [dropCollection('items')]],
+      ['no operation', []],
+    ])(
+      'refuse while it is there, with %s to run, and change nothing',
+      async (_name, operations) => {
+        await sign();
+        await run([COUNT, UNIQUE_CODE]);
+        const before = await signatureDocument();
+        let stopped: unknown;
 
-      expect(await run([renameCollection('missing', 'other')], command)).toBe(
-        'MIGRATION.PRECHECK_FAILED',
-      );
-      expect(await record()).toBeDefined();
+        const code = await run(operations, {
+          ...command,
+          onFailure: (failure) => {
+            stopped = failure;
+          },
+        });
+
+        expect(code).toBe('MIGRATION.UNFINISHED');
+        expect(stopped).toMatchObject({
+          message: expect.stringContaining('migration "001_rebuild" is unfinished'),
+          meta: { databaseUnchanged: true, finishedOperations: [COUNT.id] },
+        });
+        expect(await signatureDocument()).toEqual(before);
+        expect(await collectionNames()).toContain('items');
+
+        await removeRecord();
+        await removeDuplicate();
+        expect(await run(operations, command)).toBe('ok');
+      },
+    );
+
+    it('write none of their own, so one that stopped does not block the next', async () => {
+      await sign();
 
       expect(await run([dropCollection('items'), UNIQUE_CODE], command)).toBe(
         'MIGRATION.EXECUTION_FAILED',
       );
       expect(await signatureDocument()).not.toHaveProperty('unfinishedMigration');
+
+      await removeDuplicate();
+      expect(await run([UNIQUE_CODE], command)).toBe('ok');
     });
 
-    it.each([
-      ['no operation has to run', []],
-      ['every operation is found done', [UNIQUE_CODE]],
-    ])('sign the database without it when %s', async (_name, operations) => {
+    it('find it in the introspected schema, in every contract space, whatever its form', async () => {
       await sign();
+      await sign(EXTENSION_SPACE);
+      expect((await adapter.introspectSchema(driver)).unfinishedMigrations).toBeUndefined();
+
+      await run([COUNT, UNIQUE_CODE], { space: EXTENSION_SPACE });
       await run([COUNT, UNIQUE_CODE]);
-      await removeDuplicate();
-      await db()
-        .collection('orders')
-        .createIndex({ code: 1 }, { name: 'code_unique', unique: true });
+      await setInRecord({ form: 2, operations: 'other' });
 
-      expect(await run(operations, command)).toBe('ok');
-
-      const document = await signatureDocument();
-      expect(document).toMatchObject({ storageHash: END });
-      expect(document).not.toHaveProperty('unfinishedMigration');
+      const { unfinishedMigrations = [] } = await adapter.introspectSchema(driver);
+      expect(new Map(unfinishedMigrations.map((each) => [each.space, each]))).toEqual(
+        new Map([
+          [APP_SPACE_ID, { space: APP_SPACE_ID, finishedOperations: [] }],
+          [
+            EXTENSION_SPACE,
+            {
+              space: EXTENSION_SPACE,
+              migration: { name: '001_rebuild', from: START, to: END },
+              finishedOperations: [COUNT.id],
+            },
+          ],
+        ]),
+      );
     });
   });
 
@@ -566,12 +607,8 @@ describe('the record of the operations that have finished', {
       expect(await signatureDocument()).toEqual(before);
     });
 
-    it('is removed by db update', async () => {
-      await removeDuplicate();
-
-      expect(await run([UNIQUE_CODE], { dirName: '' })).toBe('ok');
-
-      expect(await signatureDocument()).not.toHaveProperty('unfinishedMigration');
+    it('stops db update as well', async () => {
+      expect(await run([UNIQUE_CODE], { dirName: '' })).toBe('MIGRATION.UNFINISHED');
     });
 
     it('counts as none when it is of an older signature', async () => {

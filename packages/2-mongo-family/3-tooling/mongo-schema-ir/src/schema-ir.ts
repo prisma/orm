@@ -3,6 +3,14 @@ import type { MongoSchemaCollection } from './schema-collection';
 import { MongoSchemaIRNode } from './schema-node';
 import type { MongoSchemaVisitor } from './visitor';
 
+/** A migration of a contract space that `db migrate` has begun and not finished. `migration` is missing when a later release recorded it in a form this one cannot read. */
+export interface UnfinishedMigrationSummary {
+  readonly space: string;
+  readonly migration?: { readonly name: string; readonly from: string; readonly to: string };
+  /** The ids of the operations that have finished. */
+  readonly finishedOperations: readonly string[];
+}
+
 export class MongoSchemaIR extends MongoSchemaIRNode {
   readonly nodeKind = 'schema' as const;
   /** Fixed sentinel: the schema is always the diff tree's single root. */
@@ -11,15 +19,23 @@ export class MongoSchemaIR extends MongoSchemaIRNode {
   readonly collectionNames: ReadonlyArray<string>;
   /** Whether the schema was read from a database, which reports some index options with server defaults filled in. */
   readonly fromDatabase: boolean;
+  /** The migrations the database has unfinished. Absent when there are none, and also when nobody looked, as in a schema made from a contract. */
+  readonly unfinishedMigrations?: ReadonlyArray<UnfinishedMigrationSummary> | undefined;
 
   private readonly _byName: Map<string, MongoSchemaCollection>;
 
   constructor(
     collections: ReadonlyArray<MongoSchemaCollection>,
-    options: { readonly fromDatabase: boolean },
+    options: {
+      readonly fromDatabase: boolean;
+      readonly unfinishedMigrations?: ReadonlyArray<UnfinishedMigrationSummary>;
+    },
   ) {
     super();
     this.fromDatabase = options.fromDatabase;
+    if (options.unfinishedMigrations !== undefined && options.unfinishedMigrations.length > 0) {
+      this.unfinishedMigrations = options.unfinishedMigrations;
+    }
     const sorted = [...collections].sort((a, b) => a.name.localeCompare(b.name));
     this.collections = sorted;
     this._byName = new Map(sorted.map((c) => [c.name, c]));

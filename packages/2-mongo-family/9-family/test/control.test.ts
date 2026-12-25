@@ -165,6 +165,7 @@ describe('createMongoFamilyInstance', () => {
     const adapter = {
       missingPrismaCollections: async () => [],
       readUnfinishedMigration: async () => ({ kind: 'none' }),
+      readAllSignatures: async () => new Map(),
       readSignature: async () => reads.shift() ?? null,
       updateSignature: async () => false,
     } as unknown as MongoControlAdapter<'mongo'>;
@@ -208,6 +209,7 @@ describe('createMongoFamilyInstance', () => {
     const adapter = {
       missingPrismaCollections: async () => [],
       readUnfinishedMigration: async () => ({ kind: 'none' }),
+      readAllSignatures: async () => new Map(),
       readSignature: async (_driver: unknown, space: string) =>
         space === 'app' ? null : { storageHash: 'old', profileHash: 'old' },
       initSignature: async (_driver: unknown, space: string) => {
@@ -258,6 +260,7 @@ describe('createMongoFamilyInstance', () => {
     const adapter = {
       missingPrismaCollections: async () => [],
       readUnfinishedMigration: async () => ({ kind: 'none' }),
+      readAllSignatures: async () => new Map(),
       readSignature: async () => ({ storageHash: 'moved', profileHash: 'moved-profile' }),
       initSignature: async (_driver: unknown, space: string) => {
         writes.push(`init ${space}`);
@@ -310,6 +313,7 @@ describe('createMongoFamilyInstance', () => {
       const adapter = {
         missingPrismaCollections: async () => [],
         readUnfinishedMigration: async () => ({ kind: 'none' }),
+        readAllSignatures: async () => new Map(),
         readSignature: async () => expected,
         readDatabaseConfig: async () => {
           const read = { policies };

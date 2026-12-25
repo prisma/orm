@@ -76,8 +76,8 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
       run: () =>
         rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'members' } }]),
     });
-    const advice = (collection: string) =>
-      `MongoDB error 121 (DocumentValidationFailure): Document failed validation. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. A later operation of this migration updates the validator of collection ${collection} without checking the documents already in it. In the migration's migration.ts, set checkDocuments to true on that update and in the migration's migration.ts, add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call, so the copy writes under the old validator and that update checks every document, the moved ones too: run that migration.ts with node; then run the command again. Or change the pipeline in the migration's migration.ts so the documents it writes fit the validator; then run that migration.ts with node; then run the command again. The operations that ran before the failure stay applied.`;
+    const advice = (collection: string, toCome = '') =>
+      `MongoDB error 121 (DocumentValidationFailure): Document failed validation. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. A later operation of this migration updates the validator of collection ${collection} without checking the documents already in it. In the migration's migration.ts, set checkDocuments to true on that update and in the migration's migration.ts, add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call, so the copy writes under the old validator and that update checks every document, the moved ones too: run that migration.ts with node; then run the command again. Or change the pipeline in the migration's migration.ts so the documents it writes fit the validator; then run that migration.ts with node; then run the command again. ${toCome}The operations that ran before the failure stay applied.`;
 
     it.each([
       [
@@ -92,19 +92,20 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
           setValidation('members', { bsonType: 'object' }),
         ],
         'members',
+        'Operation documents.users.delete.where({"kind":"user"}) is still to delete documents from collection users. What the application writes there from now on can be lost with it, so stop these writes first. ',
       ],
       [
         'the target is renamed between them',
         [renameCollection('members', 'people'), setValidation('people', { bsonType: 'object' })],
         'members, as collection people,',
       ],
-    ])('%s', async (_name, later, collection) => {
+    ])('%s', async (_name, later, collection, toCome?: string) => {
       const harness = makeHarness();
       harness.driver.failAggregateWith(rejected());
 
       const result = await execute(harness, [copy, ...later]);
 
-      expect(failureFields(result.assertNotOk()).why).toBe(advice(collection));
+      expect(failureFields(result.assertNotOk()).why).toBe(advice(collection, toCome));
     });
   });
 

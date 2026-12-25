@@ -243,7 +243,7 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
     { command: 'db update', run: runDbUpdate, signed: true },
     { command: 'db init', run: runDbInit, signed: false },
   ])(
-    'lets $command sign the database when the migration that stopped left it no operation to run',
+    'refuses $command, a dry run too, before it asks about lost data, and lets it sign once the record is removed',
     async ({ command, run, signed }) => {
       const dbName = `no_operation_left_${command.replace(' ', '_')}`;
       startProject(dbName);
@@ -267,6 +267,23 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
         db.collection<{ _id: string }>('prisma_signatures').findOne({ _id: 'app' });
       expect(await signature()).toHaveProperty('unfinishedMigration');
 
+      await db.collection('stray').insertOne({ text: 'copy' });
+      const before = await signature();
+
+      for (const args of [['--json'], ['--dry-run', '--json']]) {
+        const refused = await run(ctx, args);
+        expect({ args, code: engineError(refused)?.code }).toEqual({
+          args,
+          code: 'MIGRATION.UNFINISHED',
+        });
+        expect(refused.stdout).not.toContain('--delete');
+      }
+      expect(await signature()).toEqual(before);
+
+      await db.collection('stray').drop();
+      await db
+        .collection<{ _id: string }>('prisma_signatures')
+        .updateOne({ _id: 'app' }, { $unset: { unfinishedMigration: '' } });
       const done = await run(ctx);
 
       expect(done.exitCode, `${command}: ${done.stdout}\n${done.stderr}`).toBe(0);
@@ -275,6 +292,28 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
       expect(after).not.toHaveProperty('unfinishedMigration');
     },
   );
+
+  it('refuses db sign for the unfinished migration also when the schema does not fit', async () => {
+    startProject('unfinished_other_schema');
+    await planMigration('initial', '', '', []);
+    await planMigration(
+      'transform',
+      '  a Int?',
+      `dataTransform('unfinished', {
+        check: { source: () => rawAggregate('counters', [{ $match: { done: false } }]) },
+        run: () => rawUpdateMany('counters', {}, { $inc: { runs: 1 } }),
+      }),`,
+      ['--from', latestMigrationToHash(ctx)],
+    );
+    await client.db('unfinished_other_schema').collection('counters').insertOne({ done: false });
+    expect(engineError(await runMigrate(ctx, ['--json']))?.code).toBe('MIGRATION.POSTCHECK_FAILED');
+    await emitContract('  a Int?\n  other String\n\n  @@unique([other])');
+
+    const refused = await runDbSign(ctx, ['--json']);
+
+    expect(engineError(refused)?.code).toBe('MIGRATION.UNFINISHED');
+    expect(refused.stdout).not.toContain('db update');
+  });
 
   it('advises db sign on every run for a database that is ahead and has no signature', async () => {
     startProject('ahead_without_signature');

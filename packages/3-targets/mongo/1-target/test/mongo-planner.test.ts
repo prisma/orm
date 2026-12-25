@@ -149,6 +149,20 @@ function planCallsSuccess(
 describe('MongoMigrationPlanner', () => {
   const planner = new MongoMigrationPlanner();
 
+  it('refuses to plan while a migration of any contract space is unfinished', () => {
+    const schema = new MongoSchemaIR([], {
+      fromDatabase: true,
+      unfinishedMigrations: [{ space: 'audit', finishedOperations: [] }],
+    });
+
+    expect(() => planSuccess(planner, makeContract({ users: {} }), schema)).toThrow(
+      expect.objectContaining({
+        code: 'MIGRATION.UNFINISHED',
+        meta: { spaceId: 'audit' },
+      }),
+    );
+  });
+
   describe('index diffing', () => {
     it('emits createIndex when destination has an index origin lacks', () => {
       const contract = makeContract({

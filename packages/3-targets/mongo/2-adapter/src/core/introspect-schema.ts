@@ -5,6 +5,7 @@ import {
   MongoSchemaIndex,
   MongoSchemaIR,
   MongoSchemaValidator,
+  type UnfinishedMigrationSummary,
 } from '@internal/mongo-schema-ir';
 import { bsonClassTag, documentEntries, type MongoCollation } from '@internal/mongo-value';
 import { isReservedCollectionName } from '@internal/target-mongo/prisma-collections';
@@ -117,7 +118,10 @@ function parseCollectionOptions(info: Document): MongoSchemaCollectionOptions | 
   });
 }
 
-export async function introspectSchema(db: Db): Promise<MongoSchemaIR> {
+export async function introspectSchema(
+  db: Db,
+  unfinishedMigrations: readonly UnfinishedMigrationSummary[] = [],
+): Promise<MongoSchemaIR> {
   const collectionInfos = await db.listCollections().toArray();
 
   const collections: MongoSchemaCollection[] = [];
@@ -147,5 +151,5 @@ export async function introspectSchema(db: Db): Promise<MongoSchemaIR> {
     );
   }
 
-  return new MongoSchemaIR(collections, { fromDatabase: true });
+  return new MongoSchemaIR(collections, { fromDatabase: true, unfinishedMigrations });
 }

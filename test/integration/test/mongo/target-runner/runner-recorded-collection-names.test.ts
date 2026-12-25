@@ -151,6 +151,11 @@ describe('two pending migrations, the first dropping a collection and the second
     };
   }
 
+  const removeRecord = () =>
+    db()
+      .collection<{ _id: string }>('prisma_signatures')
+      .updateOne({ _id: APP_SPACE_ID }, { $unset: { unfinishedMigration: '' } });
+
   const removeDuplicate = () =>
     db()
       .collection('orders')
@@ -360,7 +365,7 @@ describe('two pending migrations, the first dropping a collection and the second
     const validator = { $jsonSchema: { bsonType: 'object' } };
     await db().command({ collMod: 'memos', validator });
     (await run(second, true)).assertNotOk();
-    await adapter.removeUnfinishedMigration(driver, APP_SPACE_ID);
+    await removeRecord();
     await removeDuplicate();
     await db().collection('memos').insertOne({ text: 'late memo' });
     const before = await database();

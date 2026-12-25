@@ -41,9 +41,24 @@ export interface FinishedPositions {
   readonly repeated: ReadonlySet<number>;
 }
 
+/** A finished copy that runs again, because `removal` would still remove documents of `source`. */
+export interface RepeatedCopy {
+  readonly copy: FinishedOperation;
+  readonly source: string;
+  readonly target: string;
+  readonly removal: RemovalToCome;
+}
+
+/** A collection that is missing, but that a finished copy can make again from `source`, which is still there. */
+export interface DroppedCopy {
+  readonly name: string;
+  readonly copy: FinishedOperation;
+  readonly source: string;
+}
+
 /** Where a run goes on in a migration that an earlier one left unfinished, or why it can't. */
 export type Resume =
-  | ({ readonly kind: 'resume' } & FinishedPositions)
+  | ({ readonly kind: 'resume'; readonly copies: readonly RepeatedCopy[] } & FinishedPositions)
   /** A finished operation about which only the record decides is no longer in the migration, or not in its place. */
   | { readonly kind: 'operationGone'; readonly operation: FinishedOperation }
   /** An operation that has not run comes before a finished one that gave its collection's name to another collection. */
@@ -58,6 +73,9 @@ export type Resume =
       readonly collections: readonly CollectionIdentity[];
       /** Those of them whose names the database has, as other collections. */
       readonly present: readonly string[];
+      readonly droppedCopies: readonly DroppedCopy[];
+      /** Whether somebody may have restored the whole database: it has none of the recorded collections any more, but others of their names. */
+      readonly mayBeRestored: boolean;
     }
   | CopyBehind
   | CopyLeftUndone;
@@ -247,6 +265,29 @@ function mayRunAgain(
   });
 }
 
+/** The finished copy that made the missing collection `name`, when nothing else that the record decides about has worked on it, and its sources are the ones it read. */
+function droppedCopyOf(
+  migration: Migration,
+  skipped: ReadonlySet<number>,
+  name: string,
+  isWhole: (source: string) => boolean,
+): DroppedCopy | undefined {
+  const { operations, database } = migration;
+  const named = [...skipped].filter((position) => {
+    const operation = operations[position];
+    return operation !== undefined && collectionsNamedBy(operation, database).includes(name);
+  });
+  const [position, ...others] = named;
+  if (position === undefined || others.length > 0) return undefined;
+  const operation = operations[position];
+  const [copy] = copiesAt(migration, position);
+  const [source] = copy?.sources ?? [];
+  if (operation === undefined || copy === undefined || source === undefined) return undefined;
+  return copiesInto(copy.target, name, database) && copy.sources.every(isWhole)
+    ? { name, copy: operation, source }
+    : undefined;
+}
+
 /** What a run asks the database about, to decide where it goes on. */
 export interface ResumeQuestions extends RemovalQuestions {
   readonly live: readonly LiveCollection[];
@@ -302,7 +343,21 @@ export async function resumeOf(
     const present = replaced
       .map(({ name }) => name)
       .filter((name) => live.some((each) => each.name === name));
-    return { kind: 'collectionsReplaced', collections: replaced, present };
+    const same = ({ name, uuid }: CollectionIdentity) =>
+      live.some((each) => each.name === name && each.uuid === uuid);
+    return {
+      kind: 'collectionsReplaced',
+      collections: replaced,
+      present,
+      droppedCopies: replaced.flatMap(({ name }) =>
+        present.includes(name)
+          ? []
+          : (droppedCopyOf(migration, skipped, name, (source) =>
+              collections.some((each) => each.name === source && same(each)),
+            ) ?? []),
+      ),
+      mayBeRestored: present.length > 0 && !collections.some(same),
+    };
   }
 
   const sameCollection = (name: string) =>
@@ -311,6 +366,7 @@ export async function resumeOf(
 
   const at = (positions: readonly number[]) => positions.flatMap((each) => operations[each] ?? []);
   const repeated = new Set<number>();
+  const copies: RepeatedCopy[] = [];
   // From the last to the first, because whether a copy may be made again depends on the later ones.
   for (const position of [...finished].sort((a, b) => b - a)) {
     const operation = operations[position];
@@ -333,6 +389,7 @@ export async function resumeOf(
         if (removal === undefined) continue;
         if (mayRepeat) {
           repeated.add(position);
+          copies.push({ copy: operation, source, target: copy.target.collection, removal });
           continue;
         }
         return {
@@ -358,6 +415,7 @@ export async function resumeOf(
   }
   return {
     kind: 'resume',
+    copies,
     finished,
     skipped: new Set([...skipped].filter((position) => !repeated.has(position))),
     repeated,

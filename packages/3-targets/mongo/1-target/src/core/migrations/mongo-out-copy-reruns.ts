@@ -295,9 +295,21 @@ function interruptedCopyText(
  * migration, which no run repeats.
  */
 export function outCopyRerunText(progress: Readonly<ApplyProgress>): string | undefined {
+  const texts = outCopyAdvice(progress).map(({ text }) => text);
+  return texts.length === 0 ? undefined : texts.join(' ');
+}
+
+/** The collections for which {@link outCopyRerunText} already says that writes must be stopped. */
+export function outCopySources(progress: Readonly<ApplyProgress>): ReadonlySet<string> {
+  return new Set(outCopyAdvice(progress).map(({ source }) => source));
+}
+
+function outCopyAdvice(
+  progress: Readonly<ApplyProgress>,
+): readonly { readonly source: string; readonly text: string }[] {
   const { operations, finished, inFlight, copyCounts } = progress;
   const start = currentMigrationStart(progress);
-  const texts = operationsThatMayHaveRun(progress).flatMap((operation, position) => {
+  return operationsThatMayHaveRun(progress).flatMap((operation, position) => {
     const index = start + position;
     const copy = unionCopyOf(operation);
     if (copy === undefined) return [];
@@ -307,18 +319,18 @@ export function outCopyRerunText(progress: Readonly<ApplyProgress>): string | un
     const ids = pending.flatMap((removalIndex) => operations[removalIndex]?.id ?? []);
     const [first] = ids;
     if (first === undefined) return [];
+    const { source } = copy;
     if (index === finished) {
-      return [
+      const text =
         copyCounts === undefined
           ? uncountedCopyText(copy)
-          : interruptedCopyText(copy, ids, copyCounts),
-      ];
+          : interruptedCopyText(copy, ids, copyCounts);
+      return [{ source, text }];
     }
-    return [
+    const text =
       copy.filters.length === 0
         ? undroppedText(copy, first, inFlight && pending[0] === finished)
-        : unfinishedDeleteText(copy, ids),
-    ];
+        : unfinishedDeleteText(copy, ids);
+    return [{ source, text }];
   });
-  return texts.length === 0 ? undefined : texts.join(' ');
 }

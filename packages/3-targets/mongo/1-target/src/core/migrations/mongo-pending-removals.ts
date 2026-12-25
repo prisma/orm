@@ -61,13 +61,26 @@ export function commandsRunBy(operation: AnyMongoMigrationOperation): readonly u
     : operation.execute.map(({ command }) => command);
 }
 
-const isDelete = (command: unknown) =>
+type Delete =
+  | RawDeleteManyCommand
+  | RawDeleteOneCommand
+  | RawFindOneAndDeleteCommand
+  | DeleteManyCommand
+  | DeleteOneCommand
+  | FindOneAndDeleteCommand;
+
+const isDelete = (command: unknown): command is Delete =>
   command instanceof RawDeleteManyCommand ||
   command instanceof RawDeleteOneCommand ||
   command instanceof RawFindOneAndDeleteCommand ||
   command instanceof DeleteManyCommand ||
   command instanceof DeleteOneCommand ||
   command instanceof FindOneAndDeleteCommand;
+
+/** The collection that `command`, when it is a delete, deletes documents from. */
+export function deletesFrom(command: unknown): string | undefined {
+  return isDelete(command) ? command.collection : undefined;
+}
 
 const isRawUpdate = (command: unknown): command is RawUpdate =>
   command instanceof RawUpdateManyCommand ||

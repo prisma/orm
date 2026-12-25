@@ -1,3 +1,7 @@
+import {
+  unfinishedMigrationFailure,
+  unfinishedMigrationSummary,
+} from '@internal/family-mongo/control';
 import type {
   FinishedOperation,
   PrismaCollectionOperations,
@@ -25,9 +29,10 @@ import {
   finishedOperationOf,
   type LiveCollection,
 } from './mongo-finished-operations';
+import { outCopySources } from './mongo-out-copy-reruns';
 import { migrationNameOf, type PlannedMigration } from './mongo-planned-migrations';
 import { type FinishedPositions, resumeOf } from './mongo-resume';
-import { resumeRefusal } from './mongo-resume-refusals';
+import { removalsToComeText, repeatedCopiesText, resumeRefusal } from './mongo-resume-refusals';
 
 export interface UnfinishedMigrationDependencies {
   readonly prismaCollectionOps: PrismaCollectionOperations;
@@ -84,7 +89,7 @@ function laterFormFailure(space: string): MongoMigrationRunnerFailure {
 /**
  * Before the first migration: reads what an earlier run recorded of it. The record stays the other run's until just before this one changes the database, so that a run which changes nothing doesn't stop one that still works. Then this run takes it over, and the other stops before its next operation.
  *
- * `db update` and `db init` change the database in another way than the migration, so they remove the record instead, in whatever form it is. That is before they write the signature too: they do so also when no operation has to run.
+ * `db update` and `db init` change the database in another way than the migration, so they refuse. The planner has looked already; this finds a migration that was begun since.
  */
 export async function openUnfinishedMigration(
   dependencies: UnfinishedMigrationDependencies,
@@ -95,14 +100,11 @@ export async function openUnfinishedMigration(
   const { space, progress, unfinished } = run;
   if (isPrismaContractSpace(space) || run.signature === null) return undefined;
   if (first?.edge === undefined || migrationNameOf(first) === undefined) {
-    unfinished.owner = (await prismaCollectionOps.readSignatureWithRecordOwner(space)).recordOwner;
-    if (unfinished.owner === null) return undefined;
-    progress.beforeFirstChange = async () => {
-      await prismaCollectionOps.removeUnfinishedMigration(space);
-      unfinished.owner = null;
-      return undefined;
-    };
-    return undefined;
+    const begun = unfinishedMigrationSummary(
+      space,
+      await prismaCollectionOps.readUnfinishedMigration(space),
+    );
+    return begun === undefined ? undefined : unfinishedMigrationFailure(begun);
   }
   const read = await prismaCollectionOps.readUnfinishedMigration(space);
   if (read.kind === 'none') return undefined;
@@ -155,6 +157,56 @@ function goOnAt(
   unfinished.finished = new Set(finished);
   unfinished.skipped = skipped;
   unfinished.repeated = repeated;
+}
+
+/** What a stop says about the next run, which the user has to know before they repair anything: what it still removes, and which finished copies it makes again. */
+export async function aboutNextRun(
+  dependencies: UnfinishedMigrationDependencies,
+  run: SpaceApply,
+): Promise<string | undefined> {
+  const { space, progress, unfinished, options } = run;
+  const migration = progress.migrations[progress.current];
+  const { edge } = migration ?? {};
+  if (migration === undefined || edge === undefined || migrationNameOf(migration) === undefined) {
+    return undefined;
+  }
+  const removals = removalsToComeText(
+    { space, ...progress },
+    progress.finished,
+    outCopySources(progress),
+  );
+  if (unfinished.finished.size === 0) return removals;
+  const { start, end } = migration;
+  const stored = options.plan.operations.slice(start);
+  const finished = stored
+    .slice(0, end - start)
+    .map(finishedOperationOf)
+    .filter((_, position) => unfinished.finished.has(position));
+  const live = await liveCollections(dependencies);
+  const database = await ownDatabase(dependencies, stored.map(finishedOperationOf), live);
+  const resume = await resumeOf(
+    {
+      run: unfinished.runId,
+      migration: { name: edge.dirName, from: edge.from, to: edge.to },
+      operations: finished,
+      collections: collectionsLeftBy(finished, live, database),
+    },
+    { operations: progress.operations.slice(start), stored, length: end - start },
+    {
+      live,
+      database,
+      finds: dependencies.finds,
+      checkHolds: (index) => dependencies.checkHolds(progress.operations[start + index]),
+    },
+  );
+  if (resume.kind !== 'resume') return removals;
+  const copies = resume.copies.map(({ removal, ...copy }) => ({
+    ...copy,
+    removal: { ...removal, index: start + removal.index },
+  }));
+  const repeated = repeatedCopiesText({ space, ...progress }, copies);
+  if (repeated === undefined) return removals;
+  return removals === undefined ? repeated : `${repeated} ${removals}`;
 }
 
 /** After operation `operationIndex` of the plan has finished: records it, once an operation of the run has changed the database. `executed` is false for one that was found done or is skipped. */

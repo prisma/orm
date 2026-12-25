@@ -5,7 +5,10 @@ import {
   withLedgerReadErrorHandling,
   withSignatureReadErrorHandling,
 } from '@internal/errors/execution';
-import { errorPrismaCollectionsMissing } from '@internal/family-mongo/control';
+import {
+  errorPrismaCollectionsMissing,
+  unfinishedMigrationSummary,
+} from '@internal/family-mongo/control';
 import type {
   CollectionIdentity,
   FinishedOperation,
@@ -48,7 +51,7 @@ import {
 } from '@internal/mongo-query-ast/execution';
 import { fn } from '@internal/mongo-query-builder';
 import { collection } from '@internal/mongo-query-builder/contract-free';
-import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
+import type { MongoSchemaIR, UnfinishedMigrationSummary } from '@internal/mongo-schema-ir';
 import { MongoParamRef, type MongoValue } from '@internal/mongo-value';
 import {
   PRISMA_COLLECTION_NAMES,
@@ -586,18 +589,6 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
     return parseUnfinishedMigration(doc);
   }
 
-  async removeUnfinishedMigration(
-    driver: ControlDriverInstance<'mongo', 'mongo'>,
-    space: string,
-  ): Promise<void> {
-    await this.#execute(
-      driver,
-      this.#signatures
-        .match((f) => f._id.eq(space))
-        .findOneAndUpdate((f) => [f.stage.unset(RECORD)], { upsert: false }),
-    );
-  }
-
   async deleteSignature(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     space: string,
@@ -776,8 +767,35 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
     return entries;
   }
 
+  /** The unfinished migrations of every contract space. A record that cannot be read is one, too. */
+  async #unfinishedMigrations(
+    driver: ControlDriverInstance<'mongo', 'mongo'>,
+  ): Promise<readonly UnfinishedMigrationSummary[]> {
+    const docs = await this.#execute(
+      driver,
+      withFields(
+        this.#signatures
+          .aggregate()
+          .match((f) => f._id.type('string'))
+          .build(),
+        { _id: 1, updatedAt: 1, [RECORD]: 1 },
+      ),
+    );
+    return docs.flatMap((doc): readonly UnfinishedMigrationSummary[] => {
+      if (recordOwnerOf(doc) === null) return [];
+      const space = String(doc['_id']);
+      try {
+        const summary = unfinishedMigrationSummary(space, parseUnfinishedMigration(doc));
+        return summary === undefined ? [] : [summary];
+      } catch (error) {
+        if (!isStructuredError(error)) throw error;
+        return [{ space, finishedOperations: [] }];
+      }
+    });
+  }
+
   async introspectSchema(driver: ControlDriverInstance<'mongo', 'mongo'>): Promise<MongoSchemaIR> {
-    return introspectSchema(extractDb(driver));
+    return introspectSchema(extractDb(driver), await this.#unfinishedMigrations(driver));
   }
 
   createRunnerDependencies(
@@ -810,7 +828,6 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
           this.addFinishedOperation(controlDriver, space, expected, operation, collections),
         takeOverUnfinishedMigration: (space, from, run) =>
           this.takeOverUnfinishedMigration(controlDriver, space, from, run),
-        removeUnfinishedMigration: (space) => this.removeUnfinishedMigration(controlDriver, space),
         deleteSignature: (space, storageHash) =>
           this.deleteSignature(controlDriver, space, storageHash),
         recordDatabasePolicies: (policies, checkedPolicies) =>

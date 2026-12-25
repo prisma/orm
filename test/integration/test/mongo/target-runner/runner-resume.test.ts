@@ -539,7 +539,7 @@ describe('a run of a migration that an earlier one left unfinished', {
 
       expect(stopped).toMatchObject(BEHIND);
       expect(stopped?.message).toContain('collection archive may lack');
-      expect(stopped?.why).toContain('copy into archive by hand');
+      expect(stopped?.why).toContain('bring archive up to date by hand');
       expect(await codes('orders')).toEqual(['a', 'b', 'late']);
     });
 
@@ -665,6 +665,90 @@ describe('a run of a migration that an earlier one left unfinished', {
       expect(await run(operations)).toBeUndefined();
 
       expect(await codes('orders')).toEqual(['a', 'b']);
+    });
+
+    it('refuses to empty the copy when the source was renamed away and the record removed', async () => {
+      const operations = [OUT, drop, renameCollection('copies', 'orders'), UNIQUE_N];
+      await stop(operations);
+      await db().collection('orders').rename('copies');
+
+      const replaced = await run(operations);
+      expect(replaced).toMatchObject({ meta: { reason: 'collectionsReplaced' } });
+      expect(replaced?.why).not.toContain('$unset');
+      await db()
+        .collection<{ _id: string }>('prisma_signatures')
+        .updateOne({ _id: APP_SPACE_ID }, { $unset: { unfinishedMigration: '' } });
+
+      const refused = await run(operations);
+      expect(refused).toMatchObject({
+        code: 'MIGRATION.PRECHECK_FAILED',
+        meta: { reason: 'copySourceMissing', databaseUnchanged: true },
+      });
+      expect(await codes('copies')).toEqual(['a', 'b']);
+
+      await db().collection('copies').rename('orders');
+      expect(await run(operations)).toBeUndefined();
+      expect(await codes('orders')).toEqual(['a', 'b']);
+    });
+
+    it('makes a copy again that somebody dropped by hand, with the statement of the message', async () => {
+      const operations = [
+        OUT,
+        createIndex('copies', [{ field: 'code', direction: 1 }]),
+        UNIQUE_N,
+        drop,
+      ];
+      await stop(operations);
+      await db().dropCollection('copies');
+
+      const stopped = await run(operations);
+      expect(stopped).toMatchObject({ meta: { reason: 'collectionsReplaced' } });
+      const [, hash] =
+        stopped?.why?.match(/"unfinishedMigration.operations": { hash: "(\w+)" }/) ?? [];
+      await db()
+        .collection<{
+          _id: string;
+          unfinishedMigration: { operations: { hash: string }[]; collections: { name: string }[] };
+        }>('prisma_signatures')
+        .updateOne(
+          { _id: APP_SPACE_ID },
+          {
+            $pull: {
+              'unfinishedMigration.operations': { hash: hash ?? expect.fail(stopped?.why) },
+              'unfinishedMigration.collections': { name: 'copies' },
+            },
+          },
+        );
+
+      expect(await run(operations)).toBeUndefined();
+      expect(await codes('copies')).toEqual(['a', 'b']);
+      expect(await db().collection('copies').indexes()).toHaveLength(2);
+    });
+
+    it('says at a stop to repair a repeated copy in its source, and which writes to stop, and ends when that is done', async () => {
+      await insert('orders', { code: 'a' });
+      const operations = [
+        MERGE,
+        createIndex('copies', [{ field: 'code', direction: 1 }], { unique: true }),
+        renameCollection('orders', 'orders_old'),
+        dropCollection('orders_old'),
+      ];
+
+      const stopped = await run(operations);
+
+      expect(stopped).toMatchObject({ code: 'MIGRATION.EXECUTION_FAILED' });
+      expect(stopped?.why).toContain(
+        `But the next run makes ${MERGE.id} again, because ${operations[3]?.id} has not run yet, and it writes the values of orders over those in copies. So change these documents in orders, not in copies.`,
+      );
+      expect(stopped?.why).toContain(
+        `Operation ${operations[3]?.id} is still to drop collection orders. What the application writes there from now on can be lost with it, so stop these writes first.`,
+      );
+
+      await db()
+        .collection('orders')
+        .updateOne({ code: 'a' }, { $set: { code: 'c' } });
+      expect(await run(operations)).toBeUndefined();
+      expect(await codes('copies')).toEqual(['a', 'b', 'c']);
     });
 
     it('says to keep a source that the run still gives a validator, and goes on when it is empty', async () => {
@@ -808,6 +892,14 @@ describe('a run of a migration that an earlier one left unfinished', {
       ).toBeUndefined();
       expect(await items()).toEqual([['a'], ['late']]);
     });
+  });
+
+  it('names a collection that may have another name when an operation finds none', async () => {
+    const stopped = await run([
+      { ...collMod('missing', { validator: {} }), precheck: [], postcheck: [] },
+    ]);
+
+    expect(stopped?.why).toContain('it may have another name now');
   });
 
   it('multiplies every price exactly once when the user follows the message', async () => {

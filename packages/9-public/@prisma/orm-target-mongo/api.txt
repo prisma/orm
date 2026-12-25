@@ -118,7 +118,6 @@
 ./adapter/control: class MongoControlAdapterImpl, required method readSignatureWithRecordOwner(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string): Promise<SignatureWithRecordOwner>
 ./adapter/control: class MongoControlAdapterImpl, required method readUnfinishedMigration(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string): Promise<UnfinishedMigrationRead>
 ./adapter/control: class MongoControlAdapterImpl, required method recordDatabasePolicies(driver: ControlDriverInstance<'mongo', 'mongo'>, policies: DatabasePolicies, checkedPolicies: DatabasePolicies | undefined): Promise<boolean>
-./adapter/control: class MongoControlAdapterImpl, required method removeUnfinishedMigration(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string): Promise<void>
 ./adapter/control: class MongoControlAdapterImpl, required method takeOverUnfinishedMigration(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, from: string, run: string): Promise<UnfinishedMigrationRead>
 ./adapter/control: class MongoControlAdapterImpl, required method updateSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, expected: SignatureExpectation, destination: ContractSignatureInsert): Promise<boolean>
 ./adapter/control: class MongoControlAdapterImpl, required method writeLedgerEntries(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, startedFrom: null | string, entries: readonly LedgerEntryInsert[]): Promise<void>
@@ -131,7 +130,7 @@
 ./adapter/control: export default = const mongoAdapterDescriptor: MongoControlAdapterDescriptor<'mongo'>
 ./adapter/control: function createMongoAdapter(codecs?: MongoCodecRegistry): MongoAdapter
 ./adapter/control: function extractDb(driver: ControlDriverInstance<'mongo', 'mongo'>): Db
-./adapter/control: function introspectSchema(db: Db): Promise<MongoSchemaIR>
+./adapter/control: function introspectSchema(db: Db, unfinishedMigrations?: readonly UnfinishedMigrationSummary[]): Promise<MongoSchemaIR>
 ./adapter/control: function isMongoControlDriver(driver: ControlDriverInstance<'mongo', string>): driver is MongoControlDriverWithDb
 ./adapter/control: interface MongoControlDriverWithDb extends MongoControlDriverInstance
 ./adapter/control: interface MongoControlDriverWithDb, readonly required property db: Db
