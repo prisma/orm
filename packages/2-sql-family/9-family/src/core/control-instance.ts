@@ -54,6 +54,7 @@ import { assertDescriptorSelfConsistency } from '@internal/migration-tools/space
 import { requiresNameUniqueAcrossNamespaces } from '@internal/sql-contract/family-wiring';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import type { SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
+import { componentWithViewAttribute } from '@internal/sql-contract-psl/attribute-specs';
 import { settleSqlQueryOperations } from '@internal/sql-operations/query-operation-settlement';
 import type {
   AnyQueryAst,
@@ -1159,6 +1160,24 @@ export function createSqlFamilyInstance<TTargetId extends string>(
             why: 'The target descriptor does not provide the buildPslContract hook, so the contract cannot be printed as a Prisma 8 PSL file.',
             fix: 'Use a target whose descriptor provides buildPslContract, or write the Prisma 8 PSL file by hand.',
             meta: { targetId: target.targetId },
+          },
+        );
+      }
+      const viewOwner = componentWithViewAttribute([target, adapter, ...extensions]);
+      const viewName =
+        viewOwner === undefined
+          ? undefined
+          : Object.values(contract.storage.namespaces)
+              .flatMap(({ entries }) => Object.keys(entries.view ?? {}))
+              .at(0);
+      if (viewOwner !== undefined && viewName !== undefined) {
+        throw sqlFamilyError(
+          'CONTRACT.PRINT_UNSUPPORTED',
+          `contract print: the view "${viewName}" cannot be written in a Prisma schema of this project, because "@@view" is an attribute of "${viewOwner.id}" here.`,
+          {
+            why: 'A Prisma schema declares a database view with `@@view`. Where an extension, or the package of the database, has an attribute of that name, the schema is read with that one.',
+            fix: 'Keep declaring the view in a TypeScript contract.',
+            meta: { view: viewName, component: viewOwner.id },
           },
         );
       }

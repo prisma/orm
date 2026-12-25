@@ -18,7 +18,8 @@ import { buildColumnDefault } from './column-defaults';
 import { buildColumnType, type PslColumnType } from './column-types';
 import {
   discriminatorValueSetOf,
-  type ModelWithTable,
+  type IndexedModel,
+  isStoredInTable,
   type VariantInfo,
 } from './contract-model-index';
 import type { NativeEnumEmission } from './enum-blocks';
@@ -94,7 +95,7 @@ function scalarFieldAttributes(input: {
  * The scalar and value-object fields of one model, one per column its storage names.
  */
 export function buildScalarFields(input: {
-  readonly entry: ModelWithTable;
+  readonly entry: IndexedModel;
   readonly variant: VariantInfo | undefined;
   readonly enums: NativeEnumEmission;
   readonly domainEnums: Readonly<Record<string, ContractEnum>>;
@@ -105,21 +106,22 @@ export function buildScalarFields(input: {
 }): readonly PslField[] {
   const { entry, variant, enums, domainEnums, inferredConstructors, context, executionDefaults } =
     input;
-  const primaryKeyColumns = variant === undefined ? (entry.table.primaryKey?.columns ?? []) : [];
+  const primaryKey = isStoredInTable(entry) ? entry.table.primaryKey : undefined;
+  const primaryKeyColumns = variant === undefined ? (primaryKey?.columns ?? []) : [];
   const fields: PslField[] = [];
   const discriminatorField =
     discriminatorValueSetOf(entry) === undefined ? undefined : entry.model.discriminator?.field;
 
   for (const [fieldName, fieldStorage] of Object.entries(entry.storage.fields)) {
     const columnName = fieldStorage.column;
-    const coordinate = `"${entry.namespaceId}"."${entry.tableName}"."${columnName}"`;
-    const storedColumn = entry.table.columns[columnName];
+    const coordinate = `"${entry.namespaceId}"."${entry.sourceName}"."${columnName}"`;
+    const storedColumn = entry.columns[columnName];
     const column =
       fieldName === discriminatorField && storedColumn !== undefined
         ? withoutValueSet(storedColumn)
         : storedColumn;
     const field = entry.model.fields[fieldName];
-    assertDefined(column, `column ${coordinate} is not declared by its table`);
+    assertDefined(column, `column ${coordinate} is not declared by its ${entry.sourceKind}`);
     if (field === undefined) refuseStorageOfUndeclaredField({ entry, fieldName, coordinate });
     refuseUnwritableName('field', fieldName);
     refuseUnwritableMappedName('column', columnName);
@@ -148,7 +150,7 @@ export function buildScalarFields(input: {
     const { typeName, typeConstructor } = columnType;
 
     const execution = executionDefaults.get(
-      JSON.stringify([entry.namespaceId, entry.tableName, columnName]),
+      JSON.stringify([entry.namespaceId, entry.sourceName, columnName]),
     );
     const generatorAttributes =
       execution === undefined
@@ -174,10 +176,10 @@ export function buildScalarFields(input: {
         column,
         fieldName,
         namespaceId: entry.namespaceId,
-        tableName: entry.tableName,
+        tableName: entry.sourceName,
         columnName,
         isSingleColumnId: primaryKeyColumns.length === 1 && primaryKeyColumns[0] === columnName,
-        primaryKeyName: entry.table.primaryKey?.name,
+        primaryKeyName: primaryKey?.name,
         pslTypeName: columnType.typeName,
         isEnum: column.codecId === PG_ENUM_CODEC_ID,
         domainEnum:

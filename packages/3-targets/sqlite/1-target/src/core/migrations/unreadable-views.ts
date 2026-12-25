@@ -2,12 +2,11 @@ import type { Contract } from '@internal/contract/types';
 import {
   contractViewNamesByNamespace,
   declaredViewsBlockAdvice,
-  type ViewTexts,
 } from '@internal/family-sql/control';
 import type { SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
 import { SqlQueryError } from '@internal/sql-errors';
 import { quoteIdentifier } from '../sql-utils';
-import { STATEMENTS_IN_ENTRIES } from './view-advice';
+import { SQLITE_VIEW_TEXTS, STATEMENTS_IN_ENTRIES } from './view-advice';
 import { declaredViewNamed } from './view-planning';
 
 type Driver = Pick<SqlControlDriverInstance<string>, 'query'>;
@@ -85,7 +84,7 @@ export function viewsFailure(input: {
   readonly migration: string | undefined;
   readonly offerMigration: boolean;
   readonly step: string;
-  readonly texts: ViewTexts;
+  readonly whenAViewReadsAChange: string;
   readonly reason: string;
 }): ViewsFailure {
   const views = input.names.filter(
@@ -112,7 +111,8 @@ export function viewsFailure(input: {
     migration: input.migration,
     offerMigration: input.offerMigration,
     step: input.step,
-    texts: input.texts,
+    whenAViewReadsAChange: input.whenAViewReadsAChange,
+    texts: SQLITE_VIEW_TEXTS,
   });
   return {
     why: input.migration === undefined ? advice : `${advice} ${STATEMENTS_IN_ENTRIES}`,

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { expect } from 'vitest';
 import { writeProjectManifest } from '../utils/cli-test-helpers';
-import { sqliteTsConfigFixture } from '../utils/journey-test-helpers';
+import { sqlitePslConfigFixture, sqliteTsConfigFixture } from '../utils/journey-test-helpers';
 import { projectOf } from './view-project';
 
 type FieldType = 'Int' | 'BigInt' | 'String' | 'Float' | 'DateTime';
@@ -57,8 +57,15 @@ export const contract = defineContract(
 `;
 }
 
-/** A project on a SQLite file, with a `contract.ts`. */
-export function sqliteViewProject(createTempDir: () => string) {
+/** A project on a SQLite file, with a `contract.ts` or a Prisma schema. */
+export function sqliteViewProject(
+  createTempDir: () => string,
+  language: 'typescript' | 'schema' = 'typescript',
+) {
+  const [configFixture, contractFile] =
+    language === 'schema'
+      ? [sqlitePslConfigFixture, 'contract.prisma']
+      : [sqliteTsConfigFixture, 'contract.ts'];
   const testDir = createTempDir();
   writeProjectManifest(testDir);
   mkdirSync(testDir, { recursive: true });
@@ -66,9 +73,9 @@ export function sqliteViewProject(createTempDir: () => string) {
   const configPath = join(testDir, 'prisma.config.ts');
   writeFileSync(
     configPath,
-    readFileSync(sqliteTsConfigFixture, 'utf-8').replace('{{DB_PATH}}', () => file),
+    readFileSync(configFixture, 'utf-8').replace('{{DB_PATH}}', () => file),
   );
-  const project = projectOf({ testDir, configPath, contractPath: join(testDir, 'contract.ts') });
+  const project = projectOf({ testDir, configPath, contractPath: join(testDir, contractFile) });
   return {
     ...project,
     file,

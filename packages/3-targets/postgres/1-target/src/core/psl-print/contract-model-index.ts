@@ -3,25 +3,52 @@ import { canonicalizeJson } from '@internal/framework-components/utils';
 import { discriminatorValueSet } from '@internal/sql-contract/check-expressions';
 import type {
   ForeignKey,
-  SqlModelStorage,
   SqlStorage,
+  SqlTableOrViewModelStorage,
+  StorageColumn,
   StorageTable,
+  StorageView,
 } from '@internal/sql-contract/types';
 import { assertDefined } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
 
-/** One domain model paired with the storage table it is bridged to. */
-export interface ModelWithTable {
+interface NamedSource {
   readonly namespaceId: string;
-  readonly name: string;
-  readonly tableName: string;
-  readonly storage: SqlModelStorage;
-  readonly model: ContractModelBase;
+  /** The name of the table or view. */
+  readonly sourceName: string;
+  readonly columns: Readonly<Record<string, StorageColumn>>;
+}
+
+interface TableSource extends NamedSource {
+  readonly sourceKind: 'table';
   readonly table: StorageTable;
+}
+
+interface ViewSource extends NamedSource {
+  readonly sourceKind: 'view';
+  readonly view: StorageView;
+}
+
+interface MappedModel {
+  readonly name: string;
+  readonly storage: SqlTableOrViewModelStorage;
+  readonly model: ContractModelBase;
   /** Column name → field name, the inverse of `storage.fields`. */
   readonly fieldNamesByColumn: ReadonlyMap<string, string>;
   /** The columns this model's own fields occupy. */
   readonly ownColumns: ReadonlySet<string>;
+}
+
+/** One domain model paired with the storage table it is bridged to. */
+export type ModelWithTable = TableSource & MappedModel;
+
+/** One domain model paired with the database view it is read from. */
+export type ModelWithView = ViewSource & MappedModel;
+
+export type IndexedModel = ModelWithTable | ModelWithView;
+
+export function isStoredInTable(entry: IndexedModel): entry is ModelWithTable {
+  return entry.sourceKind === 'table';
 }
 
 /** How a model relates to a polymorphic base, when it is a variant of one. */
@@ -36,29 +63,71 @@ export function modelCoordinate(namespaceId: string, modelName: string): string 
   return JSON.stringify([namespaceId, modelName]);
 }
 
+export function modelStorageOf(model: ContractModelBase): SqlTableOrViewModelStorage {
+  return blindCast<SqlTableOrViewModelStorage, 'SQL contract model storage'>(model.storage);
+}
+
+/** The table or view a model's storage names. */
+export function sourceOf(storage: SqlTableOrViewModelStorage): {
+  readonly kind: 'table' | 'view';
+  readonly name: string;
+} {
+  return 'view' in storage
+    ? { kind: 'view', name: storage.view }
+    : { kind: 'table', name: storage.table };
+}
+
+/** The tables and views of a namespace, each of which a model can be read from. */
+export function sourcesOf(
+  contract: Contract<SqlStorage>,
+  namespaceId: string,
+): readonly (TableSource | ViewSource)[] {
+  const { table = {}, view = {} } = contract.storage.namespaces[namespaceId]?.entries ?? {};
+  return [
+    ...Object.entries(table).map(
+      ([sourceName, entry]): TableSource => ({
+        sourceKind: 'table',
+        namespaceId,
+        sourceName,
+        columns: entry.columns,
+        table: entry,
+      }),
+    ),
+    ...Object.entries(view).map(
+      ([sourceName, entry]): ViewSource => ({
+        sourceKind: 'view',
+        namespaceId,
+        sourceName,
+        columns: entry.columns,
+        view: entry,
+      }),
+    ),
+  ];
+}
+
 /**
- * Every domain model of the contract, in declaration order, with its storage table. Contract
- * validation has checked that each model's table exists, in the namespace of the model.
+ * Every domain model of the contract, in declaration order, with its storage table or its view.
+ * Contract validation has checked that each exists, in the namespace of the model.
  */
-export function indexContractModels(contract: Contract<SqlStorage>): readonly ModelWithTable[] {
-  const entries: ModelWithTable[] = [];
+export function indexContractModels(contract: Contract<SqlStorage>): readonly IndexedModel[] {
+  const entries: IndexedModel[] = [];
   for (const [namespaceId, domainNamespace] of Object.entries(contract.domain.namespaces)) {
     for (const [name, model] of Object.entries(domainNamespace.models)) {
-      const storage = blindCast<SqlModelStorage, 'SQL contract model storage'>(model.storage);
-      const table =
-        contract.storage.namespaces[storage.namespaceId]?.entries.table?.[storage.table];
+      const storage = modelStorageOf(model);
+      const { kind: sourceKind, name: sourceName } = sourceOf(storage);
+      const source = sourcesOf(contract, storage.namespaceId).find(
+        (candidate) => candidate.sourceKind === sourceKind && candidate.sourceName === sourceName,
+      );
       assertDefined(
-        table,
-        `model "${namespaceId}.${name}" is stored in table "${storage.namespaceId}"."${storage.table}", which the storage does not declare`,
+        source,
+        `model "${namespaceId}.${name}" names the ${sourceKind} "${storage.namespaceId}"."${sourceName}", which the storage does not declare`,
       );
       const fields = Object.entries(storage.fields);
       entries.push({
-        namespaceId: storage.namespaceId,
+        ...source,
         name,
-        tableName: storage.table,
         storage,
         model,
-        table,
         fieldNamesByColumn: new Map(fields.map(([fieldName, field]) => [field.column, fieldName])),
         ownColumns: new Set(fields.map(([, field]) => field.column)),
       });
@@ -68,9 +137,9 @@ export function indexContractModels(contract: Contract<SqlStorage>): readonly Mo
 }
 
 /** Models keyed by their `(namespace, model)` coordinate. */
-export function modelsByCoordinate(
-  entries: readonly ModelWithTable[],
-): ReadonlyMap<string, ModelWithTable> {
+export function modelsByCoordinate<Entry extends IndexedModel>(
+  entries: readonly Entry[],
+): ReadonlyMap<string, Entry> {
   return new Map(entries.map((entry) => [modelCoordinate(entry.namespaceId, entry.name), entry]));
 }
 
@@ -103,13 +172,13 @@ export function variantInfo(
   return {
     base,
     value,
-    singleTable: base.namespaceId === entry.namespaceId && base.tableName === entry.tableName,
+    singleTable: base.namespaceId === entry.namespaceId && base.sourceName === entry.sourceName,
   };
 }
 
 /** The columns the PSL source adds to a multi-table variant's table: its base's primary key. */
 export function variantLinkColumns(
-  entry: ModelWithTable,
+  entry: IndexedModel,
   variant: VariantInfo | undefined,
 ): readonly string[] {
   if (variant === undefined || variant.singleTable) return [];
@@ -127,7 +196,7 @@ export function isVariantLinkForeignKey(fk: ForeignKey, variant: VariantInfo | u
   const baseKey = canonicalizeJson(variant.base.table.primaryKey?.columns ?? []);
   return (
     fk.target.namespaceId === variant.base.namespaceId &&
-    fk.target.tableName === variant.base.tableName &&
+    fk.target.tableName === variant.base.sourceName &&
     fk.target.spaceId === undefined &&
     canonicalizeJson(fk.source.columns) === baseKey &&
     canonicalizeJson(fk.target.columns) === baseKey &&
@@ -141,13 +210,13 @@ export function isVariantLinkForeignKey(fk: ForeignKey, variant: VariantInfo | u
  * The value set the PSL source writes for a discriminator, keyed `<Base>.<field>` and holding the variants' values, sorted. A discriminator an enum types keeps the enum's value set, so it writes none.
  */
 export function discriminatorValueSetOf(
-  entry: ModelWithTable,
+  entry: IndexedModel,
 ): { readonly name: string; readonly values: readonly string[] } | undefined {
   const { discriminator, variants } = entry.model;
   if (discriminator === undefined || variants === undefined) return undefined;
   const derived = discriminatorValueSet(entry.name, discriminator.field, Object.keys(variants));
   const columnName = entry.storage.fields[discriminator.field]?.column;
-  const valueSet = columnName === undefined ? undefined : entry.table.columns[columnName]?.valueSet;
+  const valueSet = columnName === undefined ? undefined : entry.columns[columnName]?.valueSet;
   return valueSet?.entityName === derived.name && valueSet.namespaceId === entry.namespaceId
     ? derived
     : undefined;

@@ -14,7 +14,8 @@ This keeps core/CLI source-agnostic while giving PSL-first SQL users a one-line 
 ## Responsibilities
 
 - Interpret a PSL `SymbolTable` into SQL `Contract`
-- Interpret generic PSL attributes into SQL contract semantics (`@id`, `@unique`, `@default`, `@relation`, `@map`, `@@map`, `@@control`)
+- Interpret generic PSL attributes into SQL contract semantics (`@id`, `@unique`, `@default`, `@relation`, `@map`, `@@map`, `@@control`, `@@view`)
+- Lower a model with `@@view` to a database view ([ADR 360](../../../../docs/architecture%20docs/adrs/ADR%20360%20-%20A%20database%20view%20is%20an%20entity%20of%20the%20SQL%20family%20that%20Prisma%20verifies%20and%20never%20changes.md)). `src/view-models.ts` lists what such a model, its fields and its relations may state; a new attribute is refused on a view until someone adds it there. An extension's own `@@view` takes the place of this one ([ADR 342](../../../../docs/architecture%20docs/adrs/ADR%20342%20-%20A%20name%20we%20add%20never%20hides%20or%20breaks%20a%20name%20a%20user%20or%20an%20extension%20chose.md))
 - Interpret SQL timestamp semantics: `DateTime @default(now())` as a storage default, and `temporal.CreatedAt` / `temporal.UpdatedAt` as client-side execution mutation defaults
 - Lower shared constructor expressions in both `types {}` blocks and inline field positions (for example `ShortName = sql.Varchar(length: 35)` and `embedding pgvector.Vector(length: 1536)?`)
 - Lower supported default functions through composed registry inputs

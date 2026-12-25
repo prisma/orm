@@ -45,6 +45,8 @@ withTempDir(({ createTempDir }) => {
       expect(rowsOf(project.file, 'SELECT * FROM totals')).toEqual([
         { customer: 1, count: 2, spent: 10 },
       ]);
+      const listed = textOf(await project.succeed('db', 'verify'));
+      expect(listed).toContain('Schema warnings └─ ⚠ database/totals');
       expect(textOf(await project.succeed('db', 'verify', '--schema-only'))).toContain(
         'SQLite reports no type for "count", "spent", so Prisma checked only that they exist.',
       );

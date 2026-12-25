@@ -3,13 +3,21 @@ import { assertContractHashes, type SavedContractHashes } from '@internal/contra
 import { contractFromJson } from '@internal/postgres/static';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
 import { PostgresContractSerializer } from '@internal/target-postgres/runtime';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { readPsl } from '../psl-print/print-and-read-back';
 import { timeouts, withPushedContractRuntime } from '../sql-orm-client/integration-helpers';
-import { contract as built } from './fixtures/view/contract';
 import type { Contract } from './fixtures/view/generated/contract';
 import contractJson from './fixtures/view/generated/contract.json' with { type: 'json' };
 
 const serializer = new PostgresContractSerializer();
+
+let built: Awaited<ReturnType<typeof readPsl>>;
+
+beforeAll(async () => {
+  built = await readPsl(
+    readFileSync(new URL('./fixtures/view/contract.prisma', import.meta.url), 'utf8'),
+  );
+});
 
 const savedContract = (name: string) =>
   JSON.parse(

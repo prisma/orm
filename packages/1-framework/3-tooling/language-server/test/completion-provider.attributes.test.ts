@@ -271,7 +271,17 @@ describe('providePslCompletionItems', () => {
         ['model Post {', '  id Int', '  @@|', '}'].join('\n'),
         stack,
       ).items.map((item) => item.label),
-    ).toEqual(['base', 'check', 'control', 'discriminator', 'id', 'index', 'map', 'unique']);
+    ).toEqual([
+      'base',
+      'check',
+      'control',
+      'discriminator',
+      'id',
+      'index',
+      'map',
+      'unique',
+      'view',
+    ]);
     expect(
       completeWithActualStack(['enum Role {', '  Admin', '  @@|', '}'].join('\n'), stack).items.map(
         (item) => item.label,
@@ -385,6 +395,7 @@ describe('providePslCompletionItems', () => {
       'index',
       'map',
       'unique',
+      'view',
     ]);
     expect(labelsAt(['model Post {', '  id Int @|', '}'].join('\n'))).toEqual([
       'default',

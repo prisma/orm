@@ -8,12 +8,8 @@ export interface ViewTexts {
   readonly beforeTheView: string;
   /** What a view can use that a plan can drop or change, as in "a table, a column or an enum type". */
   readonly whatAViewUses: string;
-  /** What happens when a plan changes something that a view reads, as a clause. */
-  readonly whenAViewReadsAChange: string;
   /** Whether a view can be in the way of a change to something it doesn't read. Then a view is dropped before a change in any case. */
   readonly viewsBlockOtherChanges?: boolean;
-  /** What happens to a view that left the contract when the plan drops what it uses, as a sentence, where the database doesn't refuse that. */
-  readonly whenARemovedViewIsBroken?: string;
 }
 
 interface NamedView {
@@ -80,6 +76,8 @@ export interface BlockingViewsAdviceInput {
   readonly migration: string | undefined;
   /** Whether `migration plan` would write a migration for the change: not when the database is signed with the contract the run goes to, and has only drifted from it. */
   readonly offerMigration: boolean;
+  /** Why the views are in the way, as a clause about the database, such as "PostgreSQL keeps what a view reads from changing". */
+  readonly whenAViewReadsAChange: string;
   /** What the step of the migration is that the views are in the way of. */
   readonly step: string;
   readonly texts: ViewTexts;
@@ -104,5 +102,5 @@ export function declaredViewsBlockAdvice(input: BlockingViewsAdviceInput): strin
           withoutViewsFirst(views, false, texts),
         )
       : `If no other database has applied ${input.migration}, change its migration.ts: ${steps} Then run the file with \`node\`, and run \`prisma db migrate\` again.`;
-  return `${texts.whenAViewReadsAChange}, and Prisma never drops a view. ${advice}${others}`;
+  return `${input.whenAViewReadsAChange}, and Prisma never drops a view. ${advice}${others}`;
 }

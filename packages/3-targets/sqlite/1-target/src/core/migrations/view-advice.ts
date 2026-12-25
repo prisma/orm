@@ -10,19 +10,19 @@ export const SQLITE_VIEW_TEXTS: ViewTexts = {
   tablesComeFirst: "a view can't be read before the tables it reads exist",
   beforeTheView: "If something else has the view's name, drop or rename that first.",
   whatAViewUses: 'a table or a column',
-  whenAViewReadsAChange:
-    "SQLite can't recreate a table while any view reads it, which most changes of a column need, nor drop or rename a column that a view needs as it is",
   viewsBlockOtherChanges: true,
-  whenARemovedViewIsBroken:
-    "SQLite itself drops a table that a view reads without an error. So a plan that drops a table ends with a step that reads the view, and fails if the view can't be read.",
 };
 
-/** The texts for a view that can't be read after the operations, none of which SQLite refused. */
-export const SQLITE_BROKEN_VIEW_TEXTS: ViewTexts = {
-  ...SQLITE_VIEW_TEXTS,
-  whenAViewReadsAChange:
-    'SQLite makes some changes that a view cannot follow without an error, such as dropping a table that it reads or adding a column with a name that it uses',
-};
+/** Why a view is in the way of an operation that SQLite refuses. */
+export const VIEW_BLOCKS_A_CHANGE =
+  "SQLite can't recreate a table while any view reads it, which most changes of a column need, nor drop or rename a column that a view needs as it is";
+
+/** Why a view can't be read after operations none of which SQLite refused. */
+export const VIEW_LEFT_BROKEN =
+  'SQLite makes some changes that a view cannot follow without an error, such as dropping a table that it reads or adding a column with a name that it uses';
+
+export const REMOVED_VIEW_NOTE =
+  "SQLite itself drops a table that a view reads without an error. So a plan that drops a table ends with a step that reads the view, and fails if the view can't be read.";
 
 const RUN_THE_FILE = 'Then run this file with `node`.';
 /** What to add where a user writes the steps of a migration by hand. */

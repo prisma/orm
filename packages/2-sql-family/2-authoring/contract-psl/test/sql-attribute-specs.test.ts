@@ -219,6 +219,7 @@ describe('sqlAttributeSpecs', () => {
       'index',
       'map',
       'unique',
+      'view',
     ]);
     expect(Object.keys(sqlAttributeSpecs.field).sort()).toEqual([
       'default',

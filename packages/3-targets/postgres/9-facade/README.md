@@ -191,7 +191,7 @@ An `Unsupported("X")` field becomes a raw column (ADR 273): its type is the text
 |---|---|---|
 | `PSL.PRISMA7_PROVIDER_MISMATCH` | No `datasource` block, or its `provider` is not `postgresql`. | Use this source only with a Postgres schema. |
 | `PSL.PRISMA7_RELATION_MODE_UNSUPPORTED` | `relationMode = "prisma"`, or the older `referentialIntegrity = "prisma"`. | Remove it or set `relationMode = "foreignKeys"`. Prisma 7's next migration then adds the foreign keys, and fails if any existing row breaks one. |
-| `PSL.PRISMA7_VIEW_UNSUPPORTED` | A `view` block. | Remove the view. Only a contract written in TypeScript can declare a [database view](../../../../docs/reference/database-views.md) yet. |
+| `PSL.PRISMA7_VIEW_UNSUPPORTED` | A `view` block. | Remove the view. A Prisma 8 schema and a TypeScript contract can declare a [database view](../../../../docs/reference/database-views.md); a Prisma 7 schema can't yet. |
 | `PSL.PRISMA7_UNSUPPORTED_TYPE` | An unknown type, a type constructor other than `Unsupported(...)`, or an `Unsupported(...)` that is not one string holding one type name. | Correct the type name. Write `Unsupported("<type>")` with the type as the database prints it, such as `Unsupported("tsvector")`. |
 | `PSL.PRISMA7_NATIVE_TYPE_UNSUPPORTED` | A `@db.*` spelling the Postgres target does not know; Prisma 7 refuses it too. | Correct the spelling. |
 | `PSL.PRISMA7_EXTENSIONS_PREVIEW_FEATURE_MISSING` | The datasource lists `extensions` without the `postgresqlExtensions` preview feature; Prisma 7 refuses the schema too. | Add `"postgresqlExtensions"` to `previewFeatures` in the generator block. |
@@ -412,7 +412,7 @@ export const contract = defineContract(
 );
 ```
 
-`.sql({ view: 'customer_totals' })` declares a model that is read from a database view. See [Database views](../../../../docs/reference/database-views.md).
+`.sql({ view: 'customer_totals' })`, or `@@view` in a Prisma schema, declares a model that is read from a database view. See [Database views](../../../../docs/reference/database-views.md).
 
 ### `@internal/postgres/migration`
 

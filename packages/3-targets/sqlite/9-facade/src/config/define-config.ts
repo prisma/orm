@@ -9,6 +9,7 @@ import {
   typescriptContractEntryWithCapabilities,
   typescriptContractNotTs,
 } from '@internal/family-sql/contract-entry';
+import { sqlFamilyFor } from '@internal/family-sql/control';
 import type { ControlExtensionDescriptor } from '@internal/framework-components/control';
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
 import {
@@ -112,6 +113,7 @@ export function defineConfig<const Path extends string>(
 
   return coreDefineConfig({
     ...controlComponents,
+    family: sqlFamilyFor(controlComponents.family, extensions),
     extensions,
     contract: { ...contractConfig, typesModule: contractTypesModule },
     migrations: { ...options.migrations, module: `${moduleBase}/migration` },

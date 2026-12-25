@@ -88,8 +88,10 @@ export function planPostgresViews(input: PostgresViewPlanningInput): PlannedView
           ddlSchemaOfCallSchema(call.schemaName) === place.schema,
       ),
     step: viewStep,
-    staysWith: (place) =>
-      entriesInSchema(contract, place.schema).length === 0 ? ', with its schema' : '',
+    removedViewNote: (place) =>
+      entriesInSchema(contract, place.schema).length === 0
+        ? "The view's schema stays too."
+        : undefined,
     texts: POSTGRES_VIEW_TEXTS,
   });
   return {
