@@ -550,7 +550,7 @@ function renameTargetExistsRefusal(
   const readAgain = before.operations.some(
     (operation) => isMongoDmlOperation(operation) && operation.postcheck.length === 0,
   )
-    ? ` But first look at the operations without a check that this migration ran before the rename: they run again. If one of them reads ${from}, as a copy with $out does, give it a check before you rename ${from}, because from a missing ${from} it would empty what it filled.`
+    ? ` But first look at the operations without a check that this migration ran before the rename: they run again. If one of them reads ${from}, as a copy with $out does, ${migration.space === APP_SPACE_ID ? 'give it a check in migration.ts and run that file with node' : 'you need a version of the extension that gives it a check'} before you rename ${from}, because from a missing ${from} it would empty what it filled.`
     : '';
   const aside = rerunText(
     `${look}: then copy what you need of ${from} into ${to}, and rename ${from} to an unused name.${readAgain} Otherwise rename ${to} to an unused name. ${ASIDE_TEXT} Then run the command again`,
