@@ -253,8 +253,8 @@ export function resolvedViewRefusals(input: {
     }
     const map = getAttribute(field.attributes, 'map');
     diagnostics.push({
-      code: PSL_NOT_ALLOWED_ON_VIEW,
-      message: `Field "${model.name}.${field.name}" maps the column "${columnName}" of the view "${viewName}", which the field "${other}" already maps. Remove one of them.`,
+      code: 'PSL_DUPLICATE_STORED_NAME',
+      message: `Fields "${model.name}.${other}" and "${model.name}.${field.name}" both read the column "${columnName}" of the view "${viewName}". Give each field its own column with @map, or remove one of them.`,
       ...(map === undefined ? atField : attributeLocation(map, sources)),
     });
   }

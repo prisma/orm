@@ -411,9 +411,9 @@ describe('what a view may not state', () => {
       ),
     ).toEqual([
       {
-        code: NOT_ALLOWED,
+        code: 'PSL_DUPLICATE_STORED_NAME',
         message:
-          'Field "Totals.other" maps the column "key" of the view "totals", which the field "key" already maps. Remove one of them.',
+          'Fields "Totals.key" and "Totals.other" both read the column "key" of the view "totals". Give each field its own column with @map, or remove one of them.',
         at: '@map("key")',
       },
       {

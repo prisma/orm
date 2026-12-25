@@ -3,7 +3,7 @@
 Prisma 8 can read a model from a database view, plain or materialized. You declare the view's columns in your contract, and write the SQL that creates it in a migration. Prisma runs that SQL, checks that the database has the view with the columns you declared, and reads it like a table. It never writes SQL that creates, changes or drops a view, and never writes rows through one.
 
 - **Views work on PostgreSQL.** SQLite, MySQL and MariaDB refuse a contract that has one.
-- **You declare a view in a contract written in TypeScript.** A Prisma schema can't declare one yet. In a Prisma schema you can read a view through a model with `@@map("customer_totals")` and `@@control(observed)`. Prisma then takes it for a table that someone else manages, so it leaves it alone, and `db verify` reports each difference as a warning.
+- **You declare a view in a Prisma schema with `@@view`, or in a TypeScript contract with `.sql({ view: '…' })`.** Both say the same and store the same contract. An extension can have [a `@@view` of its own](#an-extension-with-a-view-attribute-of-its-own), which then wins in a Prisma schema.
 - **Upgrade every application that reads the contract first.** Prisma 8.0 can't read a contract that has a view; it says that a newer release of Prisma wrote the file.
 
 ## Declare a view
@@ -16,7 +16,45 @@ CREATE VIEW customer_totals AS
   FROM "order" GROUP BY customer_id;
 ```
 
-A model with `.sql({ view: '…' })` is read from the view of that name. `view` stands where `table` stands for a model stored in a table. A plain and a materialized view are declared in the same way:
+A plain and a materialized view are declared in the same way.
+
+### In a Prisma schema
+
+A model with `@@view` is read from a view. `@@map` names the view; without it, the view has the name of the model.
+
+```prisma
+model Customer {
+  id     Int             @id
+  name   String
+  totals CustomerTotals?
+
+  @@map("customer")
+}
+
+model Order {
+  id         Int      @id
+  customerId Int      @map("customer_id")
+  price      Decimal?
+
+  @@map("order")
+}
+
+model CustomerTotals {
+  customerId Int       @unique @map("customer_id")
+  orders     BigInt
+  spent      Decimal?
+  customer   Customer? @relation(fields: [customerId], references: [id])
+
+  @@map("customer_totals")
+  @@view
+}
+```
+
+In Prisma 7 you wrote `view CustomerTotals { … }`. Write `model` instead of `view`, and add `@@view`.
+
+### In TypeScript
+
+A model with `.sql({ view: '…' })` is read from the view of that name. `view` stands where `table` stands for a model stored in a table:
 
 ```ts
 import { defineContract, postgres18, postgresDriver } from '@prisma/orm-postgres/contract-builder';
@@ -59,25 +97,42 @@ export const contract = defineContract(
 );
 ```
 
-Then run `prisma contract emit`. `prisma contract infer` and `prisma db schema` don't show views yet, so you write the fields by hand.
+### What to write in the fields
 
-**Give each field the type the view returns.** In PostgreSQL `count(*)` is a `bigint`, so `orders` is a `type.BigInt()`; to get a `number`, cast it in the view's SQL (`count(*)::int`) and declare `type.Int()`. `sum()` over a `numeric` column returns a `numeric` without precision, so `spent` is a bare `type.Decimal()`. If a type is wrong, `prisma db verify` names the type the view returns, and says to change either the field or the view's SQL.
+Run `prisma contract emit` when you have declared the view. `prisma contract infer` and `prisma db schema` don't show views yet, so you write the fields by hand.
+
+**Give each field the type the view returns.** In PostgreSQL `count(*)` is a `bigint`, so `orders` is a `BigInt`; to get a `number`, cast it in the view's SQL (`count(*)::int`) and declare an `Int`. `sum()` over a `numeric` column returns a `numeric` without precision, so `spent` is a `Decimal` without arguments. A bare `DateTime` stands for a `timestamptz(3)`; for a column without a precision, such as the result of `date_trunc`, write `DateTime(precision: 6)`. If a type is wrong, `prisma db verify` names the type the view returns, and says to change either the field or the view's SQL.
 
 **Prisma takes your word for what is optional and what is unique.** No database records either for a view, so nothing checks them, and a mistake shows up in your results:
 
-- A field that you declare as required, but that can be null, gives you `null` where the types promise a value. `spent` is optional because `sum()` gives null when every price is null. When you aren't sure, call `.optional()`.
+- A field that you declare as required, but that can be null, gives you `null` where the types promise a value. `spent` is optional because `sum()` gives null when every price is null. When you aren't sure, make the field optional.
 - A unique key that isn't unique gives you one of several rows, and can attach the rows of an include to the wrong parent. State a key only when the view's SQL guarantees it. `customerId` is unique because the view groups by exactly that column.
 
 ### What a view can state
 
-| | In TypeScript |
-| --- | --- |
-| A row's identity | `.unique()` on a field, or `uniques` in `.attributes()` for several fields together |
-| A field | Every type a table's field can have, with `.optional()`, `.many()` and `.column()` |
-| Relations | `rel.belongsTo`, `rel.hasMany`, `rel.hasOne` and `rel.manyToMany` |
-| How strictly it is checked | `control: 'external'` in `.sql()`, the default: `db verify` fails when the view is missing or different. `control: 'observed'`, for a view that someone else may change: a difference is only a warning, and migrations leave no step for the view |
+| | In a Prisma schema | In TypeScript |
+| --- | --- | --- |
+| A row's identity | `@unique` on a field, or `@@unique([…])` for several fields together | `.unique()` on a field, or `uniques` in `.attributes()` |
+| A field | Every type a table's field can have, with `?`, `[]` and `@map` | Every type a table's field can have, with `.optional()`, `.many()` and `.column()` |
+| Relations | `@relation` with `fields` and `references`, a list, and a name | `rel.belongsTo`, `rel.hasMany`, `rel.hasOne` and `rel.manyToMany` |
+| How strictly it is checked | `@@control(external)` or `@@control(observed)` | `control: 'external'` or `'observed'` in `.sql()` |
+
+`external` is the default: `db verify` fails when the view is missing or different. `observed` is for a view that someone else may change: a difference is only a warning, and migrations leave no step for the view. The default control policy of the contract doesn't apply to a view.
 
 A view of the totals for each year and region, which another team owns, uses the last two:
+
+```prisma
+model RegionTotals {
+  year   Int
+  region String
+  spent  Decimal?
+
+  @@unique([year, region])
+  @@map("region_totals")
+  @@view
+  @@control(observed)
+}
+```
 
 ```ts
 const RegionTotals = model('RegionTotals', {
@@ -95,20 +150,59 @@ const RegionTotals = model('RegionTotals', {
 
 A view can't state what Prisma would create, enforce or write:
 
-- a primary key: write `.unique()` instead of `.id()`
-- `table` beside `view`, and `indexes`, `checks` and `foreignKeys` in `.sql()`
-- a foreign key on a relation, with `.sql({ fk })`
-- a default or a generated value, also from a type such as `type.temporal.UpdatedAt()`
+- a primary key: write `@unique` or `.unique()` instead
+- an index, a check, or a foreign key: in a Prisma schema `@@index`, `@@check`, and `onDelete`, `onUpdate`, `map` and `index` in `@relation`; in TypeScript `indexes`, `checks` and `foreignKeys` in `.sql()`, and `.sql({ fk })` on a relation
+- a default or a generated value, also from a type such as `temporal.UpdatedAt`
 - a name for a unique key
-- row-level security
+- inheritance: `@@discriminator` and `@@base`
+- row-level security, or what an extension attaches to a table
 
-TypeScript reports most of these where you pass the model to `defineContract`. The build refuses all of them and says what to write instead.
+`contract emit` refuses all of them and says what to write instead. In a Prisma schema your editor shows the same at the place. TypeScript reports most of them where you pass the model to `defineContract`. A view can't have the name of a table or another view of the same PostgreSQL schema either.
 
 ### Relations
 
-A relation to or from a view never has a foreign key, so nothing guarantees the related row. Declare a `belongsTo` with `optional: true` unless you know that the row is always there. An include of one row gives `null` when the row is missing, and never leaves out the row you asked for.
+A relation to or from a view never has a foreign key, so nothing guarantees the related row. Make a relation to one row optional, with `?` or `optional: true`, unless you know that the row is always there. An include of one row gives `null` when the row is missing, and never leaves out the row you asked for.
 
-`rel.hasMany`, `rel.hasOne` and `rel.manyToMany` join on the primary key of the model that has them. A view has none. When it has exactly one unique key, on one field, they join on that field. Otherwise name the fields in `localFields`. Say `Order` has the fields `year` and `region` too. Then this relation of `RegionTotals` gives the orders of each row:
+#### In a Prisma schema
+
+Relations are written as between tables: one side has `fields` and `references`, which name the fields that both sides join on. Nothing checks that the fields in `references` identify one row of a view. If they don't, a relation to one row gives you one of several. Say `Order` has the fields `year` and `region` too. Then `RegionTotals` gets the orders of each row like this:
+
+```prisma
+model Order {
+  // …
+  year   Int
+  region String
+  totals RegionTotals? @relation(fields: [year, region], references: [year, region])
+}
+
+model RegionTotals {
+  // …
+  orders Order[]
+}
+```
+
+A many-to-many relation goes through a junction, a model whose rows link the two others. The junction has to be a table, with a relation to each side. Its `@@id` has exactly the fields of the two relations:
+
+```prisma
+model Customer {
+  // …
+  regions RegionTotals[]
+}
+
+model CustomerRegion {
+  customerId Int
+  year       Int
+  region     String
+  customer   Customer      @relation(fields: [customerId], references: [id])
+  totals     RegionTotals? @relation(fields: [year, region], references: [year, region])
+
+  @@id([customerId, year, region])
+}
+```
+
+#### In TypeScript
+
+`rel.hasMany`, `rel.hasOne` and `rel.manyToMany` join on the primary key of the model that has them. A view has none. When it has exactly one unique key, on one field, they join on that field. Otherwise name the fields in `localFields`. With `year` and `region` in `Order`, this relation of `RegionTotals` gives the orders of each row:
 
 ```ts
 orders: rel.hasMany(Order, { by: ['year', 'region'], localFields: ['year', 'region'] })
@@ -124,7 +218,7 @@ totals: rel.hasOne(CustomerTotals, { by: 'customerEmail', localFields: 'email' }
 
 When you declare both sides of a relation, they have to join on the same fields. The build refuses the relation if they don't.
 
-A many-to-many relation goes through a junction, a model whose rows link the two others. The junction has to be a table. `from` and `to` name its fields, `localFields` the fields of this model that `from` refers to, and `targetFields` the fields of the other model that `to` refers to:
+For a many-to-many relation, `through` is the junction, which has to be a table. `from` and `to` name its fields, `localFields` the fields of this model that `from` refers to, and `targetFields` the fields of the other model that `to` refers to:
 
 ```ts
 // CustomerRegion is a table with customerId, year and region
@@ -135,6 +229,12 @@ regions: rel.manyToMany(RegionTotals, {
   targetFields: ['year', 'region'],
 })
 ```
+
+### An extension with a `@@view` attribute of its own
+
+An extension may have had a `@@view` before Prisma added this one. In a project with such an extension, `@@view` keeps the extension's meaning, so a Prisma schema there can't declare a database view. A TypeScript contract can. An error at `@@view` names the extension.
+
+This works in a config made with `defineConfig` from your database package. If you compose the config from the packages behind it, `contract emit` names the two packages that clash. Then set `family: sqlFamilyFor(sql, extensions)`, with `sqlFamilyFor` from `@prisma/orm-family-sql/family/control`.
 
 ## Create the view
 
@@ -159,7 +259,7 @@ If the database has the view already and you don't use migrations there, run `pr
 
 ## Read the view
 
-A view has every method that reads, in the ORM client and in the SQL query builder. With `contract.ts` you can pass the contract itself to the client:
+A view has every method that reads, in the ORM client and in the SQL query builder. With a contract in TypeScript you can pass the contract itself to the client. With a Prisma schema, pass the emitted `contract.json`, as for any model:
 
 ```ts
 import postgres from '@prisma/orm-postgres/runtime';
@@ -180,7 +280,7 @@ Prisma doesn't refresh a materialized view. Do it with raw SQL when you need to:
 
 ### Its columns change
 
-This is for a column that is added, removed or renamed, or gets another type. A change to `.optional()` or `.unique()` alone needs nothing from the database, and its migration has no steps.
+This is for a column that is added, removed or renamed, or gets another type. A change to what is optional or unique alone needs nothing from the database, and its migration has no steps.
 
 Change the declaration, then run `prisma contract emit` and `prisma migration plan`. The migration has a step for the view with a `placeholder(...)`, and a comment that shows the statements to put there. They drop the view and create it again, because PostgreSQL's `CREATE OR REPLACE VIEW` can only add columns at the end:
 
@@ -267,11 +367,15 @@ Leave `postcheck` empty: a step whose postchecks already hold is skipped, and a 
 
 Take the model out of the contract. The view stays in the database, because Prisma never drops one, and `migration plan` says so. To drop it, add a [step of your own](#write-a-step-of-your-own) to the migration, with `DROP VIEW`, or `DROP MATERIALIZED VIEW` for a materialized one.
 
-To replace a view with a table, change `view` to `table` and give the model a primary key. The migration then has a first step in which you drop the view.
+To replace a view with a table, remove `@@view`, or change `view` to `table`, and give the model a primary key. The migration then has a first step in which you drop the view.
 
 ## Move from a table that Prisma doesn't manage
 
-In Prisma 8.0 the way to read a view was a model declared as a table, with `control: 'external'` or `'observed'` in TypeScript. The client still reads such a model. With `'observed'`, `db verify` only warns about it; with `'external'` it fails, because it finds no table of that name. To declare the model as read from a view, change `table` to `view`, remove `.id()` and foreign keys, and plan a migration. It drops nothing. Unless the view is `'observed'`, it has a step whose comment gives the statement that keeps the view the database has.
+In Prisma 8.0 the way to read a view was a model declared as a table that Prisma doesn't manage, with `@@control(external)` or `@@control(observed)`, or the same `control` in TypeScript. The client still reads such a model. With `observed`, `db verify` only warns about it; with `external` it fails, because it finds no table of that name. To declare the model as read from a view, add `@@view`, or change `table` to `view`. Replace the primary key with a unique key, remove what describes a foreign key, and plan a migration. It drops nothing. Unless the view is `observed`, it has a step whose comment gives the statement that keeps the view the database has.
+
+## Move a contract from TypeScript to a Prisma schema
+
+`prisma contract print` writes a contract as a Prisma schema, views included. It refuses a contract with something that a schema can't say. For a view that is a many-to-many relation whose junction has no relation to each side, or whose `to` and `targetFields` are in another order than the junction's own relation has them.
 
 ## See also
 

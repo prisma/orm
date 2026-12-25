@@ -22,7 +22,7 @@ Both files are **emitted artefacts**. Edit the source; never the JSON or `.d.ts`
 - User wants to add an index (including a descending column or a nulls placement), unique constraint, check constraint, enum, or value object (composite type).
 - User wants to add a namespace block (Postgres schema) or a cross-contract foreign key.
 - User wants to set `@@control` on a model or configure `defaultControlPolicy`.
-- User wants a model over a database view → `references/views.md`.
+- User wants a model over a database view (`@@view`, `.sql({ view })`), or has a `view` block from Prisma 7 → `references/views.md`.
 - User wants to use a custom type from an extension (`pgvector.Vector(1536)`, `postgis.Geometry(...)`).
 - User needs a column of a database type no Prisma column type covers (`tsvector`, `circle`, a domain): a raw column, ``Raw(sql`...`)``.
 - User wants to install or configure an extension via `extensions: [...]` in `prisma.config.ts`, including `@prisma/orm-extension-supabase`.
@@ -683,6 +683,8 @@ model AuditLog {
   @@control(observed)
 }
 ```
+
+For a database view use `@@view` instead (`references/views.md`).
 
 A contract-level default can be set via `defaultControlPolicy` on `prismaContract(path, { defaultControlPolicy })`. See `references/migrations.md` for how control policies affect DDL planning.
 

@@ -787,6 +787,8 @@ Namespaces are declared (contract-level list or a model-level `namespace`) on a 
 
 A composed pack's contribution is malformed or collides with another contribution; this is the extension-author-facing bucket. Covers: entity types colliding with reserved helper keys, duplicate entity kinds or index-type registrations, a registered entity kind with no `lowerEntityHandles` lowering, an invalid `indexTypes` shape, entries-slot collisions between a model attribute and a block entry kind, a model attribute that lowers to a malformed index, bad authoring-helper paths, a codec registered with an entity-ref arg but no `columnFromEntity` hook, an extension's index-type options validator or data-type parameter schema that answers asynchronously through Standard Schema (`The options validator of index type "<type>" is asynchronous; validators must be synchronous.`, meta `indexType` or `dataType`, and `reason: 'validator-asynchronous'`), and print-time contribution mismatches (a block keyword with no PSL block descriptor, or a descriptor whose discriminator disagrees with the block's kind). Raised during contract authoring/lowering and PSL printing.
 
+It is also raised when a Prisma schema is read with a config that has both the SQL family's model attribute `@@view` and an extension's own: ``The SQL family "sql" of @prisma/orm-family-sql and the extension "<id>" both have a model attribute "@@view".`` The extension's has to win, because Prisma added its own later. `defineConfig` from your database package sees to that, so only a config composed by hand gets this error. Use `defineConfig`, or set `family: sqlFamilyFor(sql, extensions)`, with `sqlFamilyFor` from `@prisma/orm-family-sql/family/control`. Payload (meta): `attribute`, `family`, and `extension` when it is known.
+
 A contributed type choice (`kind: 'typeChoice'`, such as PostgreSQL's `DateTime`) is refused when the stack is assembled, by the control stack and by the TypeScript builders, when its table cannot be resolved: `Type choice "<path>" contributed by "<id>" chooses "<name>", which is not a type constructor "<id>" registers beside it.`, for a row naming a constructor no component or only another component contributes, a row whose combination or an option default the option does not list, two rows for one combination (`… has two rows for as: <v>; each combination chooses one type.`), a combination of defaults with no row (`… has no row for its defaults as: <v>, so it cannot be written bare.`), a parameter default for an argument it does not pass on or that the chosen constructor does not take (`… gives a default for "<name>" to "<type>", which takes no argument of that name.`), a passed-on argument of another data type than the chosen constructor takes, or a row whose chosen constructor requires an argument the row gives no default for, since a type choice is also written bare (`… has a row for as: <v> that chooses "<type>", which requires "<name>", and gives it no default.`). Payload: `packId`, `contribution`.
 
 A contributed type alias (`kind: 'typeAlias'`, such as `temporal.CreatedAt`) is refused when the stack is assembled, by the control stack and by the TypeScript builders, so PSL and TypeScript refuse the same packs. Its type params may not reference an argument, because a type alias takes none: `Invalid authoring type alias "<path>" contributed by descriptor "<id>". output.type.typeParams.<key> references an argument, but a type alias takes none. Write the value itself.` Each generator call must resolve for the alias's codec: `Type alias "<path>" calls now() on create, which does not apply to its codec "<codecId>".`, `…, which its codec "<codecId>" refuses: <reason>`, or `…, but no component declares the generator function "<name>".` Payload: `packId`, `contribution`, `reason`, `keyword`, `paramName`, `codecId`.
@@ -1235,7 +1237,7 @@ An unknown field type, or a type constructor other than `Unsupported("...")`, wh
 
 ### PSL.PRISMA7_VIEW_UNSUPPORTED
 
-A `view` block, which this source can't read yet: only a contract written in TypeScript can declare a [database view](./database-views.md). Remove the view, or replace it with a model over the underlying table. Reported by the Prisma 7 contract source (`prisma7Schema`) during `contract emit` or `contract print`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
+A `view` block, which this source can't read yet: a contract written in TypeScript or in a Prisma 8 schema can declare a [database view](./database-views.md). Remove the view, or replace it with a model over the underlying table. Reported by the Prisma 7 contract source (`prisma7Schema`) during `contract emit` or `contract print`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
 
 ### PSL_BACKTICK_STRING_REQUIRES_TAG
 
@@ -1278,6 +1280,34 @@ A top-level block that the contract source does not read: `Unsupported top-level
 - A MongoDB schema: `A MongoDB contract lists no capabilities, so a MongoDB schema has no capabilities block. Remove it.`
 - A Prisma 6 MongoDB schema (`prisma6Schema`): `A Prisma 6 schema has no capabilities block, and a MongoDB contract lists no capabilities. Remove the block.`
 - A Prisma 7 schema (`prisma7Schema`): `A Prisma 7 schema has no capabilities block. Remove it, and list the capabilities the contract requires in the config, in requiredCapabilities.`
+
+A `view` block, as Prisma 7 writes one, gets the form to write instead in a SQL schema: ``Unsupported top-level block "view". Write the view as a model: `model <Name> { … @@map("name_of_the_view") @@view }`, with the same fields.`` See [Database views](./database-views.md).
+
+### PSL_NOT_ALLOWED_ON_VIEW
+
+A model with `@@view` states something that Prisma would create, enforce or write, which it does for no [database view](./database-views.md). Reported at the attribute, or at the argument when only that is refused, in SQL schemas. Each message ends with what to do. The cases:
+
+- `Model "<Model>" is read from the view "<view>", so it can't have <attribute>.`, for `@@id` (write `@@unique`), `@@index`, `@@check`, `@@discriminator`, `@@base` and every attribute of a target or an extension, such as `@@rls` and `@@fullTextIndex`.
+- `… so it can't have the control policy "<policy>".`, for `managed` and `tolerated`. A view is `external` or `observed`.
+- `Field "<Model>.<field>" belongs to a model read from the view "<view>", so it can't have <attribute>.`, for `@id` (write `@unique`), `@default`, `@onCreate` and `@onUpdate`, and `… so it can't have the type "<Type>", which sets a default` (or `generates a value`) for a type alias that brings one, such as `temporal.UpdatedAt`.
+- ``… its @unique can't have `map`.``, on a field or as `@@unique`, because a view has no constraint that could have a name.
+- `… so it can't state a unique key twice.`, for two keys on the same fields, in whatever order.
+- ``Relation field "<Model>.<field>" can't have `<argument>`: model "<Model>" is read from the view "<view>", so the relation has no foreign key.``, for `onDelete`, `onUpdate`, `map` and `index`.
+- `Model "<Variant>" can't have the base "<Model>", which is read from the view "<view>".`, at the variant's `@@base`.
+- `` `<keyword>` block "<name>" names model "<Model>", which is read from the view "<view>".``, for a block that belongs to a table, such as `policy_select`.
+- `@@view on model "<Model>" takes no arguments. Name the view in @@map, as in @@map("customer_totals").`
+
+### PSL_VIEW_NAME_TAKEN
+
+A model with `@@view` has the name of a table or another view of its namespace: `Model "<Model>" is read from the view "<view>", but model "<Other>" is stored in a table of that name in the same namespace.` (or `is read from a view of that name`) `Give one of them another name with @@map.` Reported at the model's `@@map`, or at `@@view` when it has none, in SQL schemas. If both models mean the same view, keep one of them.
+
+### PSL_VIEW_UNSUPPORTED_TARGET
+
+A schema for SQLite, MySQL or MariaDB has a model with `@@view`, which these databases don't support yet: `The SQLite target does not support views yet: the contract declares view "<view>".` Reported at `@@view`. See [Database views](./database-views.md).
+
+### PSL_JUNCTION_IS_VIEW
+
+A many-to-many list field goes through a model that is read from a [database view](./database-views.md): `Relation field "<Model>.<field>" goes through model "<Junction>", which is read from a view. The junction of a many-to-many relation is a table, because connecting two rows writes to it.` Reported at the list field, in SQL schemas. To read through such a view, relate each side to it with a list of its own.
 
 ### PSL_UNRESOLVED_REFERENCE
 
@@ -1384,6 +1414,7 @@ Two fields are stored under one name, so they would hold one value. Reported at 
 - In a MongoDB schema, a variant field stored under the name a different field of its base model is stored under: `Fields "<Base>.<baseField>" and "<Variant>.<field>" are both stored as "<name>", and a variant's documents hold its base's fields too. Give each field its own stored name with @map.`
 - In a SQL schema, a field of a variant without `@@map`, which shares its base's table, stored in the column of a different base field: `Fields "<Base>.<baseField>" and "<Variant>.<field>" are both stored in column "<column>", and "<Variant>" shares the table of its base model "<Base>" (single-table inheritance), so its rows hold the base's fields too. Give each field its own column with @map.`
 - In a SQL schema, a field of a variant with `@@map`, which has a table of its own, stored in the column of the base's key under another name, whatever its type: `Fields "<Base>.<keyField>" and "<Variant>.<field>" are both stored in column "<column>". "<Variant>" inherits "<keyField>", the key of its base model "<Base>", and its table gets that column to join on. Remove "<field>" from "<Variant>", or give it its own column with @map.` Before, such a schema was accepted, but the variant's table got no foreign key to the base's table, and without `@id` on the field no primary key.
+- In a SQL schema, two fields of a model with `@@view`: `Fields "<Model>.<a>" and "<Model>.<b>" both read the column "<column>" of the view "<view>". Give each field its own column with @map, or remove one of them.` Reported at the second field's `@map`.
 
 ### PSL_VARIANT_COLUMN_TYPE_CONFLICT
 
@@ -1437,7 +1468,7 @@ The same code reports a discriminator the discriminator rule refuses, in SQL and
 
 ### PSL_UNSUPPORTED_FIELD_ATTRIBUTE
 
-A field carries an attribute the schema's family does not take. For `@updatedAt`, which Prisma 8 PSL does not take, the message names the replacement: `Field "<Model>.<field>" uses unsupported attribute "@updatedAt". Use @onCreate(now()) @onUpdate(now()), or type the field temporal.UpdatedAt.` The hint is left out when the field already writes `@onUpdate`. Reported at the attribute, in SQL and Mongo schemas.
+A field carries an attribute the schema's family does not take. For `@updatedAt`, which Prisma 8 PSL does not take, the message names the replacement: `Field "<Model>.<field>" uses unsupported attribute "@updatedAt". Use @onCreate(now()) @onUpdate(now()), or type the field temporal.UpdatedAt.` The hint is left out when the field already writes `@onUpdate`. In a model with `@@view` the message goes on `Its model is read from a view, which is never written. Remove it.` instead. Reported at the attribute, in SQL and Mongo schemas.
 
 ## ORM
 
