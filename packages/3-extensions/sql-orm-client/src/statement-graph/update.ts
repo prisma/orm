@@ -104,13 +104,18 @@ export class Update extends StatementNode<Inputs> {
     const statement = ast.withWhere(filteredWhere(ast, filter, link)).withReturning(undefined);
     const set = valuesOf(ast.set);
     const keys = filter.flat().map(({ key }) => key);
-    const { returns } = this;
-    const generator = async function* (): AsyncGenerator<StorageRow, void, unknown> {
-      await run.execute(statement);
-      for (const key of keys) {
-        yield columnsOf(returns, { ...key, ...set });
-      }
-    };
-    return new AsyncIterableResult(generator());
+    return new AsyncIterableResult(this.#ownValues(statement, keys, set, run));
+  }
+
+  async *#ownValues(
+    statement: UpdateAst,
+    keys: readonly StorageRow[],
+    set: StorageRow,
+    run: Run,
+  ): AsyncGenerator<StorageRow, void, unknown> {
+    await run.execute(statement);
+    for (const key of keys) {
+      yield columnsOf(this.returns, { ...key, ...set });
+    }
   }
 }
