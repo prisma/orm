@@ -449,8 +449,7 @@ function emitBlockBody(
   const openIndex = children.findIndex((el) => !(el instanceof SyntaxNode) && el.kind === 'LBrace');
 
   const headerComments = streamHeader(writer, node);
-  const openingComment = sameLineCommentAfter(children, openIndex);
-  if (openingComment !== undefined) headerComments.push(openingComment);
+  headerComments.push(...sameLineCommentsAfter(children, openIndex));
   const [firstComment, ...otherComments] = headerComments;
   if (firstComment !== undefined) writer.comment(firstComment);
   else writer.newline();
@@ -607,19 +606,21 @@ function sameLineTrailingComment(
   return { text: undefined, index: undefined };
 }
 
-function sameLineCommentAfter(
-  children: readonly SyntaxElement[],
-  openIndex: number,
-): string | undefined {
+function sameLineCommentsAfter(children: readonly SyntaxElement[], openIndex: number): string[] {
+  const comments: string[] = [];
+  if (openIndex < 0) return comments;
   for (let i = openIndex + 1; i < children.length; i++) {
     const child = children[i];
     if (child === undefined) continue;
-    if (child instanceof SyntaxNode) return undefined;
+    if (child instanceof SyntaxNode) break;
     if (child.kind === 'Whitespace') continue;
-    if (child.kind === 'Comment') return child.text;
-    return undefined;
+    if (child.kind === 'Comment') {
+      comments.push(child.text);
+      continue;
+    }
+    break;
   }
-  return undefined;
+  return comments;
 }
 
 interface AlignmentColumns {

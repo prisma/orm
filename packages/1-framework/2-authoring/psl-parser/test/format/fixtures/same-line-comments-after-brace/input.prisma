@@ -1,0 +1,3 @@
+model X { /* mark1 */ // mark2
+  id Int @id
+}
