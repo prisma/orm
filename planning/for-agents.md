@@ -128,6 +128,7 @@ Read its evidence critically; the verdict is yours. Write each verdict beside wh
 | prisma/orm#31695 `db init` beside undeclared collections; what `db update` says it drops | Send after three corrections. The reviewer got the fixed text for the first time, and found that a hand-made index MongoDB allows still blocks `db init`. Corrected; on Will's list since 25 December | |
 | prisma/orm#31700 What `db init` advises when it refuses | Send after one addition. Only texts, so I read it myself and started no reviewer. A third advice that ends in `db update` had no warning. Added; on Will's list since 25 December | |
 | prisma/orm#31698 Names that begin with `prisma_` are reserved on MongoDB | Send once its texts are corrected. The reviewer said "ready". One case stays without a warning: no copy of the signed contract, and the new collection exists already. The documents stay, and the instructions say so | |
+| prisma/orm#31702 `db update` names and warns when it switches off change stream images | Send once the way out for a project with a Prisma schema is right. A small change, so I read it myself and started no reviewer | |
  Problems go back to the session. When it passes, the session marks it ready, and you give Will the link, what changes for a user, the trade-offs and what can't be undone. Will approves on GitHub, and the session merges. Don't approve, push or merge for a session.
 
 If you notice that you pass things on without judging them, start a separate review coordinator.
