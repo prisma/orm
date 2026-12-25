@@ -49,10 +49,10 @@ WHERE c.relkind IN ('v', 'm')
   AND n.nspname NOT IN ('pg_catalog', 'information_schema')
   AND pg_catalog.pg_table_is_visible(c.oid)`;
 
-/** Which of the objects are views a contract declares. Postgres prints the name of a visible view without its schema, so such a name is looked up in `visibleViews`. */
+/** Which of the objects are `external` views that one of the contracts declares, the first that does. An `observed` one is someone else's, and a command goes on without it, so it counts as any other object. Postgres prints the name of a visible view without its schema, so such a name is looked up in `visibleViews`. */
 export function declaredViewsAmong(
   objects: readonly BlockingObject[],
-  contract: Contract<SqlStorage>,
+  contracts: readonly Contract<SqlStorage>[],
   visibleViews: readonly VisibleView[],
 ): { readonly views: readonly DeclaredView[]; readonly others: readonly BlockingObject[] } {
   const found = objects.map((object) => {
@@ -65,24 +65,28 @@ export function declaredViewsAmong(
     const view =
       name === undefined || !VIEW_KINDS.has(object.kind)
         ? undefined
-        : candidates.map((schema) => declaredViewAt(contract, schema, name)).find(Boolean);
+        : contracts
+            .flatMap((contract) =>
+              candidates.flatMap((schema) => declaredViewAt(contract, schema, name) ?? []),
+            )
+            .at(0);
     return { object, view };
   });
   return {
-    views: found.flatMap(({ view }) => (view === undefined ? [] : [view])),
-    others: found.flatMap(({ object, view }) => (view === undefined ? [object] : [])),
+    views: found.flatMap(({ view }) => (view?.control === 'external' ? [view] : [])),
+    others: found.flatMap(({ object, view }) => (view?.control === 'external' ? [] : [object])),
   };
 }
 
 /** What a runner failure says when objects the contract does not know depend on what an operation removes. */
 export function dependentsSummary(
-  details: PostgresPlanTargetDetails,
+  details: PostgresPlanTargetDetails | undefined,
   label: string,
   dependents: readonly BlockingObject[],
 ): string {
   const named = listed(dependents.map(({ kind, name }) => `${kind} ${name}`));
   const depend = dependents.length === 1 ? 'depends' : 'depend';
-  return details.objectType === 'table' && details.table === undefined
+  return details?.objectType === 'table' && details.table === undefined
     ? `Table "${details.schema}"."${details.name}" cannot be dropped while ${named} ${depend} on it.`
     : `${label} cannot run while ${named} ${depend} on what it changes.`;
 }

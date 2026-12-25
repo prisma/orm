@@ -13,6 +13,7 @@ import type {
 import {
   checkDatabasePoliciesHeld,
   checkSpacesDatabaseCapabilities,
+  contractViewNamesByNamespace,
   convertedColumnOf,
   ensureNoSpaceDeclaresReservedName,
   keepRowsEdit,
@@ -148,8 +149,41 @@ interface PlanPosition {
   readonly edges: readonly { readonly operationCount: number; readonly dirName: string }[];
   /** Whether the database had a contract signature for the space before the run. */
   readonly signed: boolean;
-  /** The views the session finds without a schema as the operation starts; read only when the contract declares a view. */
+  /** The contracts this run brings the database to, the last one first, that declare a view. */
+  readonly contractsWithViews: readonly Contract<SqlStorage>[];
+  /** The views the session finds without a schema as the operation starts; read only when one of those contracts declares one. */
   readonly visibleViews: readonly VisibleView[];
+}
+
+/**
+ * A view can leave the contract in a later migration of the same run, so the contract of every migration counts, and the destination first. An edge holds its contract as JSON, which has the entries this reads.
+ */
+function contractsWithViews({
+  destinationContract,
+  migrationEdges,
+}: Pick<
+  SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>,
+  'destinationContract' | 'migrationEdges'
+>): readonly Contract<SqlStorage>[] {
+  const ofEdges = [...migrationEdges]
+    .reverse()
+    .map(({ destinationContractJson }) => destinationContractJson)
+    .filter((json) =>
+      [...contractViewNamesByNamespace(json).values()].some((names) => names.length > 0),
+    )
+    .map((json) =>
+      blindCast<
+        Contract<SqlStorage>,
+        'the recorded contract of a migration, whose views were read'
+      >(json),
+    );
+  const [destination] = Object.keys(destinationContract.storage.namespaces).filter((id) =>
+    declaresViewIn(
+      destinationContract,
+      resolveDdlSchemaForNamespaceStorage(destinationContract.storage, id),
+    ),
+  );
+  return destination === undefined ? ofEdges : [destinationContract, ...ofEdges];
 }
 
 /** The directory of the migration that the failing operation is in; `undefined` for an operation `db init` or `db update` planned. */
@@ -440,13 +474,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
 
     let operationsExecuted = 0;
     const executedOperations: Array<SqlMigrationPlanOperation<PostgresPlanTargetDetails>> = [];
-    const { destinationContract } = options;
-    const declaresView = Object.keys(destinationContract.storage.namespaces).some((id) =>
-      declaresViewIn(
-        destinationContract,
-        resolveDdlSchemaForNamespaceStorage(destinationContract.storage, id),
-      ),
-    );
+    const contracts = contractsWithViews(options);
     for (const operation of ops) {
       options.callbacks?.onOperationStart?.(operation);
       try {
@@ -468,9 +496,9 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
           operations: ops,
           edges: options.migrationEdges,
           signed,
-          visibleViews: declaresView
-            ? (await driver.query<VisibleView>(VISIBLE_VIEWS_SQL)).rows
-            : [],
+          contractsWithViews: contracts,
+          visibleViews:
+            contracts.length > 0 ? (await driver.query<VisibleView>(VISIBLE_VIEWS_SQL)).rows : [],
         };
 
         // Prechecks: only run if enabled
@@ -814,8 +842,12 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
           const details = operation.target.details;
           const readers =
             error.sqlState === FEATURE_NOT_SUPPORTED ? dependentsOf(error.detail) : dependents;
-          const { views, others } = declaredViewsAmong(readers, plan.contract, plan.visibleViews);
-          if (views.length > 0 && details !== undefined) {
+          const { views, others } = declaredViewsAmong(
+            readers,
+            plan.contractsWithViews,
+            plan.visibleViews,
+          );
+          if (views.length > 0) {
             return runnerFailure(
               'MIGRATION.EXECUTION_FAILED',
               dependentsSummary(details, operation.label, readers),

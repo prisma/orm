@@ -134,4 +134,16 @@ describe.each(servers)('the SQL of a view in one step, on %s', (_name, start) =>
     expect(result.ok).toBe(true);
     expect(await columnsOfView()).toEqual(['id', 'email']);
   });
+
+  it('drops views that read each other in one statement, in either order', async () => {
+    for (const names of ['emails, ids', 'ids, emails']) {
+      await driver.query('DROP VIEW IF EXISTS emails CASCADE');
+      await driver.query('CREATE VIEW emails AS SELECT id FROM "user"');
+      await driver.query('CREATE VIEW ids AS SELECT id FROM emails');
+
+      const result = await applySql(`DROP VIEW ${names}`);
+
+      expect(result.ok).toBe(true);
+    }
+  });
 });

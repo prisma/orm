@@ -22,7 +22,8 @@ export default class M extends Migration<never, End> {
       //   CREATE MATERIALIZED VIEW "public"."totals" AS
       //   SELECT ...;
       // Dropping a view also drops its grants, and the indexes of a materialized view. Add the SQL that creates them again.
-      // If this migration drops or changes a column that the view reads, PostgreSQL refuses while the view exists. Then drop the view in a \`rawSql\` step of its own before that change, and only create it here.
+      // If other views read this one, drop them with it, as in DROP VIEW a, b, and create them again after it.
+      // If this migration drops or changes a table, a column or an enum type that the view uses, PostgreSQL refuses while the view exists. Then drop the view in a \`rawSql\` step of its own before that change, and only create it here.
       // Then run this file with \`node\`.
       rawSql({
         id: "view.\\"public\\".\\"totals\\"",
@@ -60,6 +61,7 @@ export default class M extends Migration<never, End> {
       //   CREATE MATERIALIZED VIEW IF NOT EXISTS "public"."totals" AS
       //   SELECT ...;
       // Delete this step only if something else creates the view before this migration runs, in a new and empty database too.
+      // Steps can be moved: a view has to come after the views it reads.
       // Then run this file with \`node\`.
       rawSql({
         id: "view.\\"public\\".\\"totals\\"",

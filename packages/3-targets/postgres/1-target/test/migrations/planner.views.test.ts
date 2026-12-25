@@ -165,7 +165,9 @@ describe('migration plan', () => {
         kind: 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
         summary:
           'View "public"."totals" is no longer in the contract, and this plan leaves it in the database.',
-        why: 'Prisma never drops a view. To drop it, run `DROP VIEW "public"."totals"` yourself, or add that SQL to the migration as a `rawSql` step. For a materialized view, write DROP MATERIALIZED VIEW.',
+        why: expect.stringMatching(
+          /^Prisma never drops a view\. To drop it, run `DROP VIEW "public"\."totals"`.*that step is needed, and has to come before the change\.$/,
+        ),
         location: { namespaceId: 'public', entityKind: 'view', entityName: 'totals' },
       },
     ]);
@@ -205,16 +207,114 @@ describe('migration plan', () => {
     ]);
   });
 
-  it('says to drop a view that becomes a table before the step that creates the table', async () => {
-    const to = contractOf({ public: { table: { customer, totals: tableOf() } } });
+  it.each(['external', 'observed'] as const)(
+    'starts with a step that drops an %s view that becomes a table, and counts positions from there',
+    async (control) => {
+      const from = contractOf({
+        public: {
+          table: { customer, gone: tableOf() },
+          view: { totals: viewOf({ customer_id: int4 }, control) },
+        },
+      });
+      const to = contractOf({ public: { table: { customer, totals: tableOf() } } });
 
-    const result = planMigration({ from: withView, to });
+      const result = planMigration({ from, to });
 
-    expect(await operationIds(result)).toEqual(['table.totals']);
+      expect(await operationIds(result)).toEqual([
+        'unfilled view."public"."totals"',
+        'dropTable.gone',
+        'table.totals',
+      ]);
+      expect(succeeded(result).dataLoss).toEqual([expect.objectContaining({ operationIndex: 1 })]);
+      expect(succeeded(result).warnings).toBeUndefined();
+      expect(migrationTs(result)).toContain('DROP VIEW IF EXISTS "public"."totals";');
+    },
+  );
+
+  it('leaves no step for a view that a table Prisma does not manage takes the name of', async () => {
+    const to = contractOf({
+      public: { table: { customer, totals: tableOf({ id: int4 }, [], ['id'], 'external') } },
+    });
+
+    expect(await operationIds(planMigration({ from: withView, to }))).toEqual([]);
+    expect(
+      await operationIds(planDatabase({ from: withView, to, database: databaseOf(withView) })),
+    ).toEqual([]);
+  });
+
+  it('drops the view before a schema is renamed, under the name it has then', async () => {
+    const result = planMigration({
+      from: contractOf({ billing: { table: { customer }, view: { totals } } }),
+      to: contractOf({ finance: { table: { customer, totals: tableOf() } } }),
+      statements: [
+        {
+          kind: 'rename',
+          entity: 'namespace',
+          from: asNamespaceId('billing'),
+          to: asNamespaceId('finance'),
+        },
+      ],
+    });
+
+    expect(await operationIds(result)).toEqual([
+      'unfilled view."billing"."totals"',
+      'renameSchema.billing',
+      'table.totals',
+    ]);
+    expect(succeeded(result).appliedStatements).toEqual([
+      expect.objectContaining({ operationIndexes: [1] }),
+    ]);
+  });
+
+  it.each([
+    ['its own policy external', 'external', undefined],
+    ['its own policy observed', 'observed', undefined],
+    ['the default policy external', undefined, 'external'],
+    ['the default policy observed', undefined, 'observed'],
+  ] as const)(
+    'drops no table under %s that becomes a view, and keeps a view that is there',
+    async (_what, control, defaultPolicy) => {
+      const from = contractOf(
+        { public: { table: { totals: tableOf({ id: int4 }, [], ['id'], control) } } },
+        defaultPolicy,
+      );
+      const to = contractOf({ public: { view: { totals } } });
+
+      const result = planMigration({ from, to });
+
+      expect(await operationIds(result)).toEqual(['unfilled view."public"."totals"']);
+      expect(succeeded(result).dataLoss).toEqual([]);
+      expect(migrationTs(result)).toContain("as a table that Prisma doesn't manage");
+      expect(migrationTs(result)).toContain('CREATE OR REPLACE VIEW');
+    },
+  );
+
+  it.each([
+    ['the same columns', { customer_id: int4, orders: int8 }],
+    ['other columns', { customer_id: int4 }],
+  ])('takes a view that was observed, with %s, for a new one', async (_what, columns) => {
+    const from = contractOf({
+      public: { table: { customer }, view: { totals: viewOf(columns, 'observed') } },
+    });
+
+    const result = planMigration({ from, to: withView });
+
+    expect(await operationIds(result)).toEqual(['unfilled view."public"."totals"']);
+    expect(migrationTs(result)).toContain('is new to the contract');
+  });
+
+  it('says that a schema stays because of an observed view', async () => {
+    const from = contractOf({
+      billing: { table: { customer }, view: { totals: viewOf({}, 'observed') } },
+    });
+
+    const result = planMigration({ from, to: empty });
+
+    expect(await operationIds(result)).toEqual(['dropTable.customer']);
     expect(succeeded(result).warnings).toEqual([
       expect.objectContaining({
-        summary: 'View "public"."totals" becomes a table, and this plan doesn\'t drop the view.',
-        why: expect.stringContaining('before the one that creates the table'),
+        summary:
+          'Schema "billing" is no longer in the contract, and this plan leaves it in the database.',
       }),
     ]);
   });
@@ -304,7 +404,7 @@ describe('db init and db update', () => {
     expect(conflictsOf(result)).toEqual([
       {
         kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
-        summary: expect.stringContaining(
+        summary: expect.stringMatching(
           'View "public"."totals" doesn\'t match the contract. The database has no view "totals".',
         ),
         why: expect.stringContaining('then run this command again'),
@@ -402,7 +502,9 @@ describe('db init and db update', () => {
         kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary:
           'Table "public"."totals" cannot be created: the database has a view of that name, which the contract declared before.',
-        why: 'Prisma never drops a view. Drop it with `DROP VIEW "public"."totals"`, or DROP MATERIALIZED VIEW for a materialized one; then run this command again.',
+        why: expect.stringMatching(
+          /^Prisma never drops a view\. Drop it with `DROP VIEW "public"\."totals"`.*then run this command again\.$/,
+        ),
         location: { namespaceId: 'public', entityKind: 'table', entityName: 'totals' },
       },
     ]);

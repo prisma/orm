@@ -1,4 +1,4 @@
-import type { Contract } from '@internal/contract/types';
+import { type Contract, governingControlPolicy } from '@internal/contract/types';
 import type { SqlStorage, StorageView } from '@internal/sql-contract/types';
 import { ownEntry } from '../own-entry';
 import { sqlNameOf } from './bound-schema';
@@ -46,6 +46,24 @@ export function declaredViewAt(
     };
   }
   return undefined;
+}
+
+/** Whether a contract declares a table that Prisma manages under a name in a live schema. */
+export function declaresManagedTableAt(
+  contract: Contract<SqlStorage> | null,
+  ddlSchemaName: string,
+  name: string,
+): boolean {
+  return entriesInSchema(contract, ddlSchemaName).some(({ entries }) => {
+    const table = ownEntry(entries.table, name);
+    return (
+      table !== undefined &&
+      governingControlPolicy(
+        { explicitNodeControlPolicy: table.control },
+        contract?.defaultControlPolicy,
+      ) === 'managed'
+    );
+  });
 }
 
 /** Whether a contract declares a table under a name in a live schema. */

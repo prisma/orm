@@ -22,6 +22,9 @@ export interface ContractSpec {
   readonly tables?: Readonly<Record<string, Columns>>;
   readonly views?: Readonly<Record<string, Columns>>;
   readonly observed?: readonly string[];
+  /** Tables that Prisma doesn't manage, without a key: how 8.0 reads a view. */
+  readonly unmanagedTables?: Readonly<Record<string, Columns>>;
+  readonly unmanagedPolicy?: 'external' | 'observed';
   /** The schema of the views, when it isn't `public`. */
   readonly viewSchema?: string;
   readonly enumMembers?: readonly [string, ...string[]];
@@ -45,12 +48,20 @@ export function contractWith(spec: ContractSpec) {
       target: postgresPack,
       requiredCapabilities: [...postgres18, ...postgresDriver],
       createNamespace: postgresCreateNamespace,
-      models: Object.entries(spec.tables ?? {}).map(([name, columns]) => ({
-        modelName: modelName(name),
-        tableName: name,
-        fields: fields({ id: 'int4', ...columns }),
-        id: { columns: ['id'] },
-      })),
+      models: [
+        ...Object.entries(spec.tables ?? {}).map(([name, columns]) => ({
+          modelName: modelName(name),
+          tableName: name,
+          fields: fields({ id: 'int4', ...columns }),
+          id: { columns: ['id'] },
+        })),
+        ...Object.entries(spec.unmanagedTables ?? {}).map(([name, columns]) => ({
+          modelName: modelName(name),
+          tableName: name,
+          fields: fields(columns),
+          control: spec.unmanagedPolicy ?? 'observed',
+        })),
+      ],
       viewModels: Object.entries(spec.views ?? {}).map(([name, columns]) => ({
         modelName: modelName(name),
         viewName: name,

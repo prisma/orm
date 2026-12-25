@@ -1892,6 +1892,8 @@ export class RawSqlCall extends PostgresOpFactoryCallNode {
   }
 }
 
+const VIEW_CHANGE_VERBS = { create: 'Create', replace: 'Replace', drop: 'Drop' } as const;
+
 /**
  * The step a plan leaves for the SQL of a view, which the user writes. `migration.ts` holds it as a `rawSql` operation under a comment that says what to write; until that is done the call lowers to no operation. It has no postcheck: one that asks whether the view exists would let the runner skip a replacement.
  */
@@ -1907,15 +1909,14 @@ export class ViewSqlCall extends PostgresOpFactoryCallNode {
   constructor(input: {
     readonly schemaName: string;
     readonly viewName: string;
-    readonly change: 'create' | 'replace';
+    readonly change: 'create' | 'replace' | 'drop';
     readonly comment: string;
   }) {
     super();
-    const creates = input.change === 'create';
     this.schemaName = input.schemaName;
     this.viewName = input.viewName;
-    this.operationClass = creates ? 'additive' : 'widening';
-    this.label = `${creates ? 'Create' : 'Replace'} view "${input.viewName}"`;
+    this.operationClass = input.change === 'create' ? 'additive' : 'widening';
+    this.label = `${VIEW_CHANGE_VERBS[input.change]} view "${input.viewName}"`;
     this.comment = input.comment;
     this.freeze();
   }

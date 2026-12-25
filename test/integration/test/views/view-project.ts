@@ -91,9 +91,9 @@ export function viewProject(createTempDir: () => string, connectionString: strin
 }
 
 /** Fills the step of a view with SQL. */
-export function fillView(name: string, sql: string) {
+export function fillView(name: string, sql: string, schema = 'public') {
   return (source: string): string => {
-    const slot = `placeholder('the SQL of view "public"."${name}"')`;
+    const slot = `placeholder('the SQL of view "${schema}"."${name}"')`;
     expect(source).toContain(slot);
     return source.replace(slot, JSON.stringify(sql));
   };
@@ -115,12 +115,24 @@ function sqlStep(id: string, sql: string): string {
 export function withSteps(steps: { readonly before: string; readonly after?: string }) {
   return (source: string): string =>
     source
-      .replace('import type', "import { rawSql } from '@internal/postgres/migration';\nimport type")
+      .replace('import type', (before) =>
+        source.includes('rawSql')
+          ? before
+          : `import { rawSql } from '@internal/postgres/migration';\n${before}`,
+      )
       .replace('return [', `return [\n${sqlStep('first', steps.before)}`)
       .replace(
         /,?\s*\];\n {2}\}\n\}/,
         `,\n${steps.after === undefined ? '' : sqlStep('last', steps.after)}    ];\n  }\n}`,
       );
+}
+
+/** Deletes the `rawSql` step of a view with its comment, as a comment allows. */
+export function deleteViewStep(source: string): string {
+  const start = source.indexOf('// The declaration of view');
+  const end = source.indexOf('postcheck: [],', start);
+  expect(start).toBeGreaterThan(-1);
+  return source.slice(0, start) + source.slice(end).replace(/^postcheck: \[\],\s*\}\),?/, '');
 }
 
 /** The SQL a step's comment gives, for a plain or a materialized view, with its SELECT filled in. */

@@ -33,6 +33,7 @@ export function tableOf(
   columns: Columns = { id: int4 },
   foreignKeys: ConstructorParameters<typeof StorageTable>[0]['foreignKeys'] = [],
   primaryKey: readonly string[] = ['id'],
+  control?: ControlPolicy,
 ): StorageTable {
   return new StorageTable({
     columns,
@@ -40,6 +41,7 @@ export function tableOf(
     uniques: [],
     indexes: [],
     foreignKeys,
+    ...(control === undefined ? {} : { control }),
   });
 }
 

@@ -108,7 +108,9 @@ Applying the tables and leaving the database unsigned was rejected: these comman
 
 **A change to a view's SQL that leaves its columns alone.** The contract doesn't change, so nothing is planned. The SQL can go into the next migration, or into one of its own that starts and ends at the same contract, as a data transform with an invariant that the ref requires (tried on 8.0.1, it works). The docs show it.
 
-**A model that moves between a table and a view.** Table to view: the table is dropped, with the usual question about its data, and the view's step comes after. View to table: `CREATE TABLE` fails while the view holds the name, so the docs say to drop the view in the same migration first. A rename statement that names a view is refused.
+**A model declared as a table over a view.** On 8.0 people read a view through a model with `@@control(observed)` or `@@control(external)`. When they declare it as a view, no `DROP TABLE` is planned, because the table was never Prisma's, and the step says how to keep the view the database has.
+
+**A model that moves between a table and a view.** Table to view: the table is dropped, with the usual question about its data, and the view's step comes after. View to table: `CREATE TABLE` fails while the view holds the name, so the plan leaves a step before everything else, in which the user drops the view. A rename statement that names a view is refused.
 
 **Refreshing** a materialized view stays raw SQL.
 

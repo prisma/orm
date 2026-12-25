@@ -67,7 +67,7 @@ describe('a declared view that depends on what an operation changes', () => {
         { kind: 'view', name: 'billing.other' },
         { kind: 'function', name: 'totals()' },
       ],
-      contract,
+      [contract],
       [{ schema: 'public', name: 'My "view"' }],
     );
 
@@ -83,12 +83,24 @@ describe('a declared view that depends on what an operation changes', () => {
 
   it('is the visible one when its name has no schema, and none when that one is not declared', () => {
     const found = (schema: string) =>
-      declaredViewsAmong([{ kind: 'view', name: 'totals' }], contract, [
-        { schema, name: 'totals' },
-      ]).views.map(({ sqlName }) => sqlName);
+      declaredViewsAmong(
+        [{ kind: 'view', name: 'totals' }],
+        [contract],
+        [{ schema, name: 'totals' }],
+      ).views.map(({ sqlName }) => sqlName);
 
     expect(found('billing')).toEqual(['"billing"."totals"']);
     expect(found('public')).toEqual(['"public"."totals"']);
     expect(found('other')).toEqual([]);
+  });
+
+  it('is not one that is observed, and may be declared by an earlier contract alone', () => {
+    const found = (contracts: Parameters<typeof declaredViewsAmong>[1]) =>
+      declaredViewsAmong([{ kind: 'view', name: 'public.totals' }], contracts, []).views.length;
+
+    expect(
+      found([contractOf({ public: { view: { totals: viewOf(undefined, 'observed') } } })]),
+    ).toBe(0);
+    expect(found([contractOf({}), contract])).toBe(1);
   });
 });

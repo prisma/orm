@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { withTempDir } from '../utils/cli-test-helpers';
 import type { ContractSpec } from './contract-with';
 import {
+  deleteViewStep,
   execute,
   failureText,
   fillView,
@@ -19,6 +20,10 @@ const tables = { orders: { customer: 'int4' } } as const;
 const totals = { customer: 'int4', count: 'int8' } as const;
 const withoutView: ContractSpec = { tables };
 const withView: ContractSpec = { tables, views: { totals } };
+const wideWithRegion: ContractSpec = {
+  tables: { orders: { customer: 'int4', region: 'text' } },
+  views: { totals },
+};
 
 const SELECT = 'SELECT customer, count(*) AS count FROM orders GROUP BY customer';
 const CREATE_VIEW = `CREATE VIEW totals AS ${SELECT}`;
@@ -104,22 +109,49 @@ withTempDir(({ createTempDir }) => {
     };
 
     it(
-      'leads to a migration when the project has none yet',
+      'leads to a migration for a database that db migrate changes',
       onProject(async ({ project, connectionString }) => {
         await project.emit(withoutView);
-        await project.succeed('db', 'update');
+        await project.plan('init');
+        await project.succeed('db', 'migrate');
         await project.emit(next);
 
         const refused = failureText(await project.run('db', 'update'));
-        expect(refused).toContain('plan a migration with `prisma migration plan`');
+        expect(refused).toContain('If you change this database with `prisma db migrate`: run');
 
-        const { migrationTs, baselineTs } = await project.plan('add_totals');
-        expect(baselineTs).toBeDefined();
+        const { migrationTs } = await project.plan('add_totals');
         await project.editMigration(migrationTs, fillView('totals', CREATE_VIEW));
         await project.succeed('db', 'migrate');
 
         expect(await stateOf(connectionString)).toMatchObject({ relations: { totals: 'v' } });
         await project.succeed('db', 'verify');
+      }),
+      timeouts.spinUpPpgDev,
+    );
+
+    it(
+      'and starting with migrations, whose baseline has a step too, builds an empty database',
+      onProject(async ({ project, connectionString }) => {
+        await execute(
+          connectionString,
+          'CREATE TABLE orders (id int4 PRIMARY KEY, customer int4 NOT NULL)',
+          CREATE_VIEW,
+        );
+        await project.emit(withView);
+        await project.succeed('db', 'sign');
+        await project.emit(next);
+
+        const { migrationTs, baselineTs } = await project.plan('add_region');
+        if (baselineTs === undefined) throw new Error('No baseline was written.');
+        await project.editMigration(baselineTs, fillView('totals', CREATE_VIEW));
+        expect(readFileSync(migrationTs, 'utf-8')).not.toContain('placeholder(');
+
+        await project.succeed('db', 'migrate');
+        await project.succeed('db', 'verify');
+        await withDevDatabase(async ({ connectionString: empty }) => {
+          await project.succeed('db', 'migrate', '--db', empty);
+          await project.succeed('db', 'verify', '--db', empty);
+        });
       }),
       timeouts.spinUpPpgDev,
     );
@@ -272,7 +304,7 @@ withTempDir(({ createTempDir }) => {
 
           const failed = failureText(await project.run('db', 'update', ...answers));
           expect(failed).toContain('view totals');
-          expect(failed).toContain('The contract declares view "public"."totals"');
+          expect(failed).toContain('drop it with `DROP VIEW "public"."totals"`');
           expect(failed).not.toMatch(/Drop or change view/);
 
           await project.emit({ ...next, views: {} });
@@ -287,18 +319,17 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
-      'makes a db update fail with a migration as a way that works',
-      onProject(async ({ project, connectionString }) => {
-        await project.emit({ ...wide, views: {} });
-        await project.succeed('db', 'update');
-        await execute(connectionString, VIEW_WITH_REGION);
+      'makes a db update fail with a migration as a way that works too',
+      onProject(async ({ project }) => {
         await project.emit(wide);
-        await project.succeed('db', 'update');
+        const first = await project.plan('init');
+        await project.editMigration(first.migrationTs, fillView('totals', VIEW_WITH_REGION));
+        await project.succeed('db', 'migrate');
         await project.emit(withView);
 
         const answer = ['--delete', 'Orders.region'];
         const failed = failureText(await project.run('db', 'update', ...answer));
-        expect(failed).toContain('plan a migration with `prisma migration plan`');
+        expect(failed).toContain('If you change this database with `prisma db migrate`: run');
 
         const { migrationTs } = await project.plan('drop_region', ...answer);
         await project.editMigration(
@@ -322,7 +353,7 @@ withTempDir(({ createTempDir }) => {
         const { migrationTs } = await project.plan('drop_region', '--delete', 'Orders.region');
 
         const failed = failureText(await project.run('db', 'migrate'));
-        expect(failed).toContain('add a `rawSql` step that drops it before the change');
+        expect(failed).toContain('add a `rawSql` step before the one that fails, which drops it');
         expect(failed).toMatch(/migration "\d{8}T\d{4}_drop_region"/);
 
         await project.editMigration(
@@ -348,7 +379,7 @@ withTempDir(({ createTempDir }) => {
 
         await project.emit(withView);
         const refused = failureText(await project.run('db', 'update', '--dry-run'));
-        expect(refused).toContain('under the name "totals": table');
+        expect(refused).toContain('under its name: table');
         const toView = await project.plan(
           'to_view',
           '--from',
@@ -367,9 +398,12 @@ withTempDir(({ createTempDir }) => {
         expect(await stateOf(connectionString)).toMatchObject({ relations: { totals: 'v' } });
 
         await project.emit(asTable);
-        const { migrationTs, planned } = await project.plan('to_table');
-        expect(textOf(planned)).toContain('becomes a table');
-        await project.editMigration(migrationTs, withSteps({ before: 'DROP VIEW totals' }));
+        const { migrationTs } = await project.plan('to_table');
+        expect(failureText(await project.run('db', 'migrate'))).toContain('UNFILLED_PLACEHOLDER');
+        await project.editMigration(
+          migrationTs,
+          fillView('totals', sqlOfComment(readFileSync(migrationTs, 'utf-8'), 'view', '')),
+        );
         await project.succeed('db', 'migrate');
         expect(await stateOf(connectionString)).toMatchObject({ relations: { totals: 'r' } });
         await project.succeed('db', 'verify');
@@ -426,11 +460,275 @@ withTempDir(({ createTempDir }) => {
       await project.editMigration(migrationTs, fillView('totals', CREATE_VIEW));
       const filled = readFileSync(migrationTs, 'utf-8');
 
-      await project.run('migration', 'plan', '--name', 'init');
-      await project.run('migration', 'plan', '--name', 'init', '--from', '@empty');
+      const again = await project.plan('again', '--from', '@empty');
 
+      expect(readFileSync(again.migrationTs, 'utf-8')).toContain('placeholder(');
       expect(readFileSync(migrationTs, 'utf-8')).toBe(filled);
     }),
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'the step of a declaration that is only corrected can be deleted, as its comment says',
+    onProject(async ({ project, connectionString }) => {
+      await execute(
+        connectionString,
+        'CREATE TABLE orders (id int4 PRIMARY KEY, customer int4 NOT NULL)',
+        CREATE_VIEW,
+      );
+      await project.emit({ tables, views: { totals: { customer: 'int4' } } });
+      await project.succeed('db', 'sign');
+      await project.emit(withView);
+
+      const { migrationTs } = await project.plan('declare_count');
+      await project.editMigration(migrationTs, deleteViewStep);
+      await project.succeed('db', 'migrate');
+
+      await project.succeed('db', 'verify');
+    }),
+    timeouts.spinUpPpgDev,
+  );
+
+  describe('a view that 8.0 declared as a table Prisma does not manage', () => {
+    const workaround: ContractSpec = { tables, unmanagedTables: { totals } };
+
+    it(
+      'moves to a view on a signed database and on an empty one, with the SQL of the comment',
+      onProject(async ({ project, connectionString }) => {
+        await execute(
+          connectionString,
+          'CREATE TABLE orders (id int4 PRIMARY KEY, customer int4 NOT NULL)',
+          CREATE_VIEW,
+        );
+        await project.emit(workaround);
+        await project.succeed('db', 'sign');
+        await project.emit(withView);
+
+        const { migrationTs } = await project.plan('to_view');
+        const source = readFileSync(migrationTs, 'utf-8');
+        expect(source).not.toContain('dropTable');
+        await project.editMigration(
+          migrationTs,
+          fillView('totals', sqlOfComment(source, 'view', SELECT)),
+        );
+        await project.succeed('db', 'migrate');
+        await project.succeed('db', 'verify');
+
+        await withDevDatabase(async ({ connectionString: empty }) => {
+          await project.succeed('db', 'migrate', '--db', empty);
+          await project.succeed('db', 'verify', '--db', empty);
+        });
+      }),
+      timeouts.spinUpPpgDev,
+    );
+
+    it.each(['external', 'observed'] as const)(
+      'moves to a view by db update alone, from an %s table',
+      (unmanagedPolicy) =>
+        onProject(async ({ project, connectionString }) => {
+          await execute(
+            connectionString,
+            'CREATE TABLE orders (id int4 PRIMARY KEY, customer int4 NOT NULL)',
+            CREATE_VIEW,
+          );
+          await project.emit({ ...workaround, unmanagedPolicy });
+          if (unmanagedPolicy === 'observed') await project.succeed('db', 'sign');
+          await project.emit(withView);
+
+          await project.succeed('db', 'update');
+
+          await project.succeed('db', 'verify');
+          expect(await stateOf(connectionString)).toMatchObject({ relations: { totals: 'v' } });
+        })(),
+      timeouts.spinUpPpgDev,
+    );
+  });
+
+  it(
+    'a view that was observed gets its SQL into a migration, for an empty database too',
+    onProject(async ({ project, connectionString }) => {
+      await project.emit({ ...withView, observed: ['totals'] });
+      await project.plan('init');
+      await project.succeed('db', 'migrate');
+      await execute(connectionString, CREATE_VIEW);
+      await project.emit(withView);
+
+      const { migrationTs } = await project.plan('own_totals');
+      await project.editMigration(
+        migrationTs,
+        fillView('totals', sqlOfComment(readFileSync(migrationTs, 'utf-8'), 'view', SELECT)),
+      );
+      await project.succeed('db', 'migrate');
+      await project.succeed('db', 'verify');
+      await withDevDatabase(async ({ connectionString: empty }) => {
+        await project.succeed('db', 'migrate', '--db', empty);
+        await project.succeed('db', 'verify', '--db', empty);
+      });
+    }),
+    timeouts.spinUpPpgDev,
+  );
+
+  describe('a view that another view reads', () => {
+    const A_TOP = 'CREATE VIEW a_top AS SELECT customer, region FROM orders';
+    const A_TOP_NARROW = 'CREATE VIEW a_top AS SELECT customer FROM orders';
+    const B_MID = 'CREATE VIEW b_mid AS SELECT customer FROM a_top';
+    const both: ContractSpec = {
+      tables: { orders: { customer: 'int4', region: 'text' } },
+      views: { a_top: { customer: 'int4' }, b_mid: { customer: 'int4' } },
+    };
+
+    async function withBothViews(project: ReturnType<typeof viewProject>, spec: ContractSpec) {
+      await project.emit(spec);
+      const { migrationTs } = await project.plan('init');
+      await project.editMigration(migrationTs, (source) =>
+        fillView('b_mid', B_MID)(fillView('a_top', A_TOP)(source)),
+      );
+      await project.succeed('db', 'migrate');
+    }
+
+    it(
+      'is dropped with it, before a table change that both block',
+      onProject(async ({ project }) => {
+        await withBothViews(project, both);
+        await project.emit({ ...both, tables });
+        const { migrationTs } = await project.plan('drop_region', '--delete', 'Orders.region');
+
+        const failed = failureText(await project.run('db', 'migrate'));
+        expect(failed).toContain('`DROP VIEW "public"."a_top", "public"."b_mid"`');
+
+        await project.editMigration(
+          migrationTs,
+          withSteps({
+            before: 'DROP VIEW "public"."a_top", "public"."b_mid"',
+            after: `${A_TOP_NARROW}; ${B_MID}`,
+          }),
+        );
+        await project.succeed('db', 'migrate');
+        await project.succeed('db', 'verify');
+      }),
+      timeouts.spinUpPpgDev,
+    );
+
+    it(
+      'makes the SQL of its own step fail with a way that works',
+      onProject(async ({ project }) => {
+        await withBothViews(project, both);
+        await project.emit({
+          ...both,
+          views: { a_top: { customer: 'int4', region: 'text' }, b_mid: { customer: 'int4' } },
+        });
+        const { migrationTs } = await project.plan('show_region');
+        const step = sqlOfComment(
+          readFileSync(migrationTs, 'utf-8'),
+          'view',
+          'SELECT customer, region FROM orders',
+        );
+        await project.editMigration(migrationTs, fillView('a_top', step));
+
+        const failed = failureText(await project.run('db', 'migrate'));
+        expect(failed).toContain('Replace view "a_top" cannot run while view b_mid depends on');
+        expect(failed).toContain('add a `rawSql` step before the one that fails');
+        expect(failed).not.toMatch(/Drop or change view/);
+
+        await project.editMigration(
+          migrationTs,
+          withSteps({ before: 'DROP VIEW "public"."b_mid"', after: B_MID }),
+        );
+        await project.succeed('db', 'migrate');
+        await project.succeed('db', 'verify');
+      }),
+      timeouts.spinUpPpgDev,
+    );
+  });
+
+  it(
+    'a view that leaves the contract with what it reads fails with a way that builds an empty database',
+    onProject(async ({ project }) => {
+      const invoices: ContractSpec = {
+        tables: { ...tables, invoices: { customer: 'int4' } },
+        views: { totals },
+      };
+      await project.emit(invoices);
+      const first = await project.plan('init');
+      await project.editMigration(
+        first.migrationTs,
+        fillView('totals', CREATE_VIEW.replace('FROM orders', 'FROM invoices')),
+      );
+      await project.emit(withoutView);
+      const { migrationTs, planned } = await project.plan(
+        'without_invoices',
+        '--from',
+        first.directory,
+        '--delete',
+        'Invoices',
+      );
+      expect(textOf(planned)).toContain('that step is needed, and has to come before the change');
+
+      const failed = failureText(await project.run('db', 'migrate'));
+      expect(failed).toMatch(
+        /change its migration\.ts: add a `rawSql` step before the one that fails/,
+      );
+      expect(failed).toMatch(/migration "\d{8}T\d{4}_without_invoices"/);
+
+      await project.editMigration(
+        migrationTs,
+        withSteps({ before: 'DROP VIEW "public"."totals"' }),
+      );
+      await project.succeed('db', 'migrate');
+      await project.succeed('db', 'verify');
+    }),
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'an observed view that blocks a table change gets the ordinary advice',
+    onProject(async ({ project, connectionString }) => {
+      const observed = { observed: ['totals'] };
+      await project.emit({ ...wideWithRegion, ...observed });
+      await project.succeed('db', 'update');
+      await execute(connectionString, CREATE_VIEW.replace('GROUP', "WHERE region <> '' GROUP"));
+      await project.emit({ ...withView, ...observed });
+
+      const answer = ['--delete', 'Orders.region'];
+      const failed = failureText(await project.run('db', 'update', ...answer));
+      expect(failed).toContain('Drop or change view totals in the database yourself');
+
+      await execute(connectionString, 'DROP VIEW totals');
+      await project.succeed('db', 'update', ...answer);
+      await project.succeed('db', 'verify');
+    }),
+    timeouts.spinUpPpgDev,
+  );
+
+  it.each(['init', 'update'])(
+    'a refusal of db %s for a view in a schema the database lacks leads to creating what the view needs',
+    (command) =>
+      onProject(async ({ project, connectionString }) => {
+        const audited: ContractSpec = {
+          tables,
+          views: { states: { state: 'state' } },
+          viewSchema: 'audit',
+        };
+        await project.emit(withoutView);
+        await project.succeed('db', command);
+        await project.emit(audited);
+
+        const refused = failureText(await project.run('db', command));
+        expect(refused).toMatch(/take the view out of the contract source/i);
+        expect(refused).toContain('its schema, and the enum types it returns');
+
+        await project.emit(withoutView);
+        await project.succeed('db', command);
+        await execute(
+          connectionString,
+          'CREATE SCHEMA IF NOT EXISTS audit',
+          "CREATE TYPE audit.state AS ENUM ('open', 'paid')",
+          "CREATE VIEW audit.states AS SELECT 'open'::audit.state AS state",
+        );
+        await project.emit(audited);
+        await project.succeed('db', command);
+        await project.succeed('db', 'verify');
+      })(),
     timeouts.spinUpPpgDev,
   );
 
