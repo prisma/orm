@@ -18,21 +18,30 @@ export interface UnreadableView {
   readonly reason: string;
 }
 
-/** SQLite checks a view only when something reads it, so each is asked for its columns. */
-export async function unreadableViews(driver: Driver): Promise<readonly UnreadableView[]> {
+/** The views of a database by name, each with the reason why it can't be read, or `undefined` for one that can. SQLite checks a view only when something reads it, so each is asked for its columns. */
+export async function viewsWithReasons(
+  driver: Driver,
+): Promise<ReadonlyMap<string, string | undefined>> {
   const { rows } = await driver.query<{ name: string }>(
     "SELECT name FROM sqlite_master WHERE type = 'view' ORDER BY name",
   );
-  const unreadable: UnreadableView[] = [];
+  const views = new Map<string, string | undefined>();
   for (const { name } of rows) {
     try {
       await driver.query('SELECT name FROM pragma_table_info(?1)', [name]);
+      views.set(name, undefined);
     } catch (error) {
       if (!SqlQueryError.is(error)) throw error;
-      unreadable.push({ name, reason: error.message });
+      views.set(name, error.message);
     }
   }
-  return unreadable;
+  return views;
+}
+
+export function unreadableOf(
+  views: ReadonlyMap<string, string | undefined>,
+): readonly UnreadableView[] {
+  return [...views].flatMap(([name, reason]) => (reason === undefined ? [] : [{ name, reason }]));
 }
 
 /** Whether a contract declares a view. Without one, a run asks the database nothing about views. */

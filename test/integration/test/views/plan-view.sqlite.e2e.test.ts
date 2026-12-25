@@ -267,6 +267,27 @@ withTempDir(({ createTempDir }) => {
     );
   });
 
+  it(
+    'a mistake in the SQL of a new view is reported as that view being unreadable, and changes nothing',
+    onProject(async (project) => {
+      await project.emit(withView);
+      const { migrationTs } = await project.plan('init');
+      const wrong = CREATE_VIEW.replace('FROM orders', 'FROM order_lines');
+      await project.editMigration(migrationTs, fillSqliteView('totals', { create: wrong }));
+
+      const failed = failureText(await project.run('db', 'migrate'));
+      expect(failed).toContain(
+        'The database has view "totals" and can\'t read it: no such table: main.order_lines. Drop the view and create it again',
+      );
+      expect(stateOf(project.file).relations).toEqual({});
+
+      await project.editMigration(migrationTs, (source) => source.replace('order_lines', 'orders'));
+      await project.succeed('db', 'migrate');
+      await project.succeed('db', 'verify');
+    }),
+    timeout,
+  );
+
   describe('a table change under a view', () => {
     const wide: SqliteSpec = {
       tables: wideTables,
