@@ -1995,7 +1995,12 @@ A `warn` diagnostic of `db init`, `db update` and `migration plan`: something th
 
 ### MIGRATION.CHANGE_STREAM_IMAGES_SWITCHED_OFF
 
-A `warn` diagnostic of `db update` on MongoDB: the option `changeStreamPreAndPostImages` is on for a collection, the contract does not declare it, and the plan switches it off. The run still plans and applies it, without a question, because it changes no stored document. Later changes get no images. A change stream that asks for them with `whenAvailable` then gets `null` in `fullDocumentBeforeChange` or `fullDocument`, and one that asks with `required` fails with `NoMatchingDocument`, also one that was open already. To keep the images, declare `changeStreamPreAndPostImages: { enabled: true }` in the `collectionOptions` of a model stored in the collection, which only a TypeScript contract has, and run `prisma contract emit` before you run `db update`. There is no warning when the contract declares the option itself, also as `enabled: false`, and none from `migration plan`, which switches it off only when it was removed from the contract. `db init` leaves the option on. Payload: none.
+A `warn` diagnostic of `db update` on MongoDB: the option `changeStreamPreAndPostImages` is on for a collection, the contract does not declare it, and the plan switches it off. The run still plans and applies it, without a question, because it changes no stored document. Later changes get no images. A change stream that asks for them with `whenAvailable` then gets `null` in `fullDocumentBeforeChange` or `fullDocument`, and one that asks with `required` fails with `NoMatchingDocument`, also one that was open already. There is no warning when the contract declares the option itself, also as `enabled: false`, and none from `migration plan`, which switches the images off only when the option was removed from the contract or set to `enabled: false` there. `db init` leaves the option on. Payload: none.
+
+To keep the images:
+
+- **With a TypeScript contract:** declare `changeStreamPreAndPostImages: { enabled: true }` in the `collectionOptions` of a model stored in the collection, and run `prisma contract emit` before you run `db update`.
+- **With a Prisma schema,** which cannot declare the option: change the database with `prisma migration plan` and `prisma db migrate`. They compare two contracts, neither of which has the option, so they leave the images on. `db sign` and `db verify` pass; `db verify --strict` fails with `extra: users/options`. If you have to use `db update`, switch the images on again afterwards, in `mongosh`: `db.runCommand({ collMod: "users", changeStreamPreAndPostImages: { enabled: true } })`. The changes in between have no images.
 
 ### MIGRATION.CHECK_CONTRACT_UNREADABLE
 
