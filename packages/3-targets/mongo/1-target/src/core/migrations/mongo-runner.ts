@@ -547,13 +547,8 @@ function renameTargetExistsRefusal(
   }
   const { collection: from, to } = rename;
   const look = `Look at ${to}. After an earlier run that stopped, it may hold the documents that were in ${from}`;
-  const readAgain = before.operations.some(
-    (operation) => isMongoDmlOperation(operation) && operation.postcheck.length === 0,
-  )
-    ? ` But first look at the operations without a check that this migration ran before the rename: they run again. If one of them reads ${from}, as a copy with $out does, ${migration.space === APP_SPACE_ID ? 'give it a check in migration.ts and run that file with node' : 'you need a version of the extension that gives it a check'} before you rename ${from}, because from a missing ${from} it would empty what it filled.`
-    : '';
   const aside = rerunText(
-    `${look}: then copy what you need of ${from} into ${to}, and rename ${from} to an unused name.${readAgain} Otherwise rename ${to} to an unused name. ${ASIDE_TEXT} Then run the command again`,
+    `${look}: then copy what you need of ${from} into ${to}, and rename ${from} to an unused name. Otherwise rename ${to} to an unused name. ${ASIDE_TEXT} Then run the command again`,
     before,
   );
   const exported = rerunText(
@@ -838,20 +833,27 @@ function noDocumentMatchOf(
 interface Ran {
   readonly operations: readonly AnyMongoMigrationOperation[];
   readonly skips: boolean;
+  /** Whether the last of `operations` is the one that stopped, which may have run in part. */
+  readonly interrupted: boolean;
 }
 
 /**
  * The sentence that says to run the command again, and what a re-run does with the operations
- * that ran before the one that stopped: those whose check shows they ran are skipped, and one with
- * no check, such as a copy in a dataTransform, runs again.
+ * that ran before: a finished one is skipped by its check or by the record of the unfinished migration, and the one that stopped runs again when it has no check.
  */
 function rerunText(runAgain: string, before: Ran): string {
   if (!before.skips) {
     return `${runAgain}. With postchecks or idempotency checks turned off, a run skips no operation, so each operation that already ran runs again.`;
   }
-  return before.operations.some((operation) => operation.postcheck.length === 0)
-    ? `${runAgain}. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again.`
-    : `${runAgain}; operations that already ran are skipped.`;
+  if (before.operations.every(hasCheck)) {
+    return `${runAgain}; operations that already ran are skipped.`;
+  }
+  const last = before.operations.at(-1);
+  const stopped =
+    before.interrupted && last !== undefined && !hasCheck(last)
+      ? ` ${last.id}, which stopped, has no check, so it runs again.`
+      : '';
+  return `${runAgain}. An operation that has finished does not run again, unless its check shows that something is left to do.${stopped}`;
 }
 
 function validatorSetBy(op: MongoMigrationPlanOperation): CollModCommand | undefined {
@@ -1590,7 +1592,11 @@ function ranBefore(
   position: Pick<DmlPosition, 'operationIndex' | 'migrationStart' | 'plan' | 'skips'>,
   end = position.operationIndex,
 ): Ran {
-  return { operations: position.plan.slice(position.migrationStart, end), skips: position.skips };
+  return {
+    operations: position.plan.slice(position.migrationStart, end),
+    skips: position.skips,
+    interrupted: end > position.operationIndex,
+  };
 }
 
 /** What a later operation of the migration does to the validator of the collection a copy writes into, and the name the collection has by then. */
@@ -2090,6 +2096,7 @@ export class MongoMigrationRunner {
             {
               operations: operationsThatMayHaveRun(progress),
               skips: runSkips(options.executionChecks),
+              interrupted: inFlight,
             },
             progress.notingOperation,
           ),

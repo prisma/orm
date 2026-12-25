@@ -139,7 +139,7 @@ export function timeSeriesRenameCopyText(from: string, to: string): string {
     `${CODE_INDENT}${CODE_INDENT}${oneLine(jsonToTsSource({ $out: to }))},`,
     `${CODE_INDENT}])`,
   ].join('\n');
-  return `${timeSeriesCopyLimits(to)} So its run reads the documents collection "${to}" holds, adds those of collection "${from}" with a $unionWith stage, and writes them all back with an $out stage, which rewrites the whole collection:\n\n${call}\n\nThe copy has no check, so it runs again on every run of the migration; once collection "${from}" is dropped, it adds nothing. If the apply stops after the copy and before the drop, delete the documents of collection "${from}" or drop it yourself before you run db migrate again: otherwise the copy adds them to collection "${to}" a second time. Do not delete documents from collection "${to}" instead.`;
+  return `${timeSeriesCopyLimits(to)} So its run reads the documents collection "${to}" holds, adds those of collection "${from}" with a $unionWith stage, and writes them all back with an $out stage, which rewrites the whole collection:\n\n${call}\n\nThe copy has no check. If the apply stops after the copy and before the drop, delete the documents of collection "${from}" yourself before you run db migrate again: otherwise it stops, because it cannot tell whether the copy took them. Do not delete documents from collection "${to}" instead.`;
 }
 
 function rawAggregateCall(
@@ -220,7 +220,7 @@ function unionDeletesText(
   const stop = one
     ? `If the apply stops after the copy and before the delete has finished, finish that delete yourself, on collection "${from}" with the same filter and collation,`
     : `If the apply stops after the copy and before the deletes have finished, finish them yourself, on collection "${from}", each with its stage's filter and that collation,`;
-  return `${after}\n\n${calls}\n\n${collationWhy}\n\nThe copy has no check, so it runs again on every run of the migration, and a run after the ${one ? 'delete has' : 'deletes have'} finished writes back what collection "${to}" already holds. ${stop} before you run db migrate again: otherwise the copy adds the documents still in collection "${from}" to collection "${to}" a second time. Do not delete documents from collection "${to}" instead: a time-series collection does not enforce a unique _id, so a delete by _id there can also remove a document it already held.`;
+  return `${after}\n\n${calls}\n\n${collationWhy}\n\nThe copy has no check. ${stop} before you run db migrate again: otherwise it stops, because it cannot tell whether the copy took the documents still in collection "${from}". Do not delete documents from collection "${to}" instead: a time-series collection does not enforce a unique _id, so a delete by _id there can also remove a document it already held.`;
 }
 
 /**
