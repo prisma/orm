@@ -65,7 +65,7 @@ Between the drop and the create, a unique index refuses nothing. If the applicat
 
 If a create fails, the error names the index and the repeated value. Correct the documents as in step 2, and run the same command again until it succeeds: it creates the indexes that are still missing.
 
-`prisma db migrate` starts again at the first operation, so it may now stop with `MIGRATION.PRECHECK_FAILED` at the drop of an index that the failed run has already replaced: the index no longer has the old filter. Drop that index in `mongosh`, for example `db.users.dropIndex('email_1')`, and run the command again. It creates the index once more. Do this only after a failed run of this migration, and only for an index whose filter is already the new one in `db.users.getIndexes()`.
+In one case `prisma db migrate` stops on that second run, with `MIGRATION.PRECHECK_FAILED` for `index.….drop(…)`: when the failed run had already replaced an index whose old filter held no object with a key such as `$oid` or `$date`, and only a field name, a whole object or a rounded number in it was corrected. The error speaks of drift, but the database only has the new index already. If `db.users.getIndexes()` in `mongosh` shows that index with the new filter, drop it, for example with `db.users.dropIndex('email_1')`, and run `prisma db migrate` again: it creates that index and the missing ones. Do not drop an index by hand in any other case. `prisma db update` does not stop there, because it compares with the database and creates only what is missing.
 
 Then run `prisma db verify`, which now passes. To see which indexes differ before you replace them, run `prisma db verify --schema-only` after step 1: it lists each one as missing and as extra, under the same name.
 
