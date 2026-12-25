@@ -166,7 +166,7 @@ describe('migration plan', () => {
         summary:
           'View "public"."totals" is no longer in the contract, and this plan leaves it in the database.',
         why: expect.stringMatching(
-          /^Prisma never drops a view\. To drop it, run `DROP VIEW "public"\."totals"`.*that step is needed, and has to come before the change\.$/,
+          /^Prisma never drops a view\. To drop it, run `DROP VIEW "public"\."totals"`.*in a `rawSql` step before the change\.$/,
         ),
         location: { namespaceId: 'public', entityKind: 'view', entityName: 'totals' },
       },
@@ -284,7 +284,9 @@ describe('migration plan', () => {
 
       expect(await operationIds(result)).toEqual(['unfilled view."public"."totals"']);
       expect(succeeded(result).dataLoss).toEqual([]);
-      expect(migrationTs(result)).toContain("as a table that Prisma doesn't manage");
+      expect(migrationTs(result)).toContain(
+        'also one that the contract declared as a table so far',
+      );
       expect(migrationTs(result)).toContain('CREATE OR REPLACE VIEW');
     },
   );
@@ -300,7 +302,7 @@ describe('migration plan', () => {
     const result = planMigration({ from, to: withView });
 
     expect(await operationIds(result)).toEqual(['unfilled view."public"."totals"']);
-    expect(migrationTs(result)).toContain('is new to the contract');
+    expect(migrationTs(result)).toContain('From this migration on, the database has to have view');
   });
 
   it('says that a schema stays because of an observed view', async () => {
@@ -501,7 +503,7 @@ describe('db init and db update', () => {
       {
         kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary:
-          'Table "public"."totals" cannot be created: the database has a view of that name, which the contract declared before.',
+          'Table "public"."totals" cannot have that name yet: the database has a view under it, which the contract declared before.',
         why: expect.stringMatching(
           /^Prisma never drops a view\. Drop it with `DROP VIEW "public"\."totals"`.*then run this command again\.$/,
         ),

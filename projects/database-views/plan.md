@@ -10,11 +10,11 @@ Spec: [spec.md](spec.md). Coordinator: isabella-33.
 |---|---|---|---|
 | 0 | Type-checking trial, thrown away | – | Done, within the limit |
 | 1 | Contract format version 2 | – | Merged, #31638 |
-| 2a | The stored view | 0, 1 | In review, #31654 |
-| 2b | The client reads a view | 2a | In review, #31661 |
-| 3a | PostgreSQL verifies a view | 2a | In review, #31662 |
-| 3b | PostgreSQL plans around a view | 3a | In review, #31667 |
-| 3c | TypeScript declares a view | 2b, 3b | In progress |
+| 2a | The stored view | 0, 1 | Merged, #31654 |
+| 2b | The client reads a view | 2a | Merged, #31661 |
+| 3a | PostgreSQL verifies a view | 2a | Merged, #31662 |
+| 3b | PostgreSQL plans around a view | 3a | Merged, #31667 |
+| 3c | TypeScript declares a view | 2b, 3b | Merged, #31669 |
 | 4 | `@@view` in a Prisma 8 schema, and `contract print` | 3c | Not started |
 | 5 | The Prisma 7 reader reads `view` blocks | 4, TML-4404 | Not started |
 | 6a | SQLite | 2b, 3b | Not started |
@@ -105,7 +105,7 @@ From the final review of 3a, about the filter that leaves alone a table with the
 
 **Outcome.** `.sql({ view: '…' })` works, with its refusals. This opens the feature, when everything behind it works.
 
-**Work.** The builder and its inferred types, which are a second implementation beside the emitter's; `hasMany` and `hasOne` on a view, which look for a field called `id` today (`contract-ts/src/contract-lowering.ts:371-386`); the docs on declaring a view, which also say that `contract infer` doesn't write views yet, and on migrations, the `prisma-8` skill, and upgrade notes. The fixtures of 2a change their source to this, and their output must stay the same.
+**Work.** The builder and its inferred types, which are a second implementation beside the emitter's; `hasMany` and `hasOne` on a view, which look for a field called `id` today (`contract-ts/src/contract-lowering.ts:371-386`); the docs on declaring a view, which also say that `contract infer` doesn't write views yet, and on migrations, the `prisma-8` skill, and upgrade notes. The two fixtures of 2a stay definitions: one has a value object, which TypeScript can't declare (TML-4137), and one a model of one name in two namespaces. A third fixture states in TypeScript everything a view may state, and a test holds its output to the first one's.
 
 The TypeScript project in the stored samples, which 2a adds for optional relations, gets a view.
 
@@ -134,6 +134,8 @@ The stored form sorts a view's unique keys and the columns within each, so a man
 - The sentence in ADR 342 comes with this slice, and its pull request names it as something to accept, because it narrows a promise.
 - The error for a configuration composed by hand names both packages and says what to do. Today it comes from the framework (`assembleAttributeSpecs`) and names neither. If the family can't raise its own first, ask the coordinator.
 - The docs say that an application whose extension has its own `@@view` can't declare a view in a Prisma schema, and a test shows that a schema that tries gets an error that makes sense.
+
+The two view fixtures of 2a change their source to a Prisma schema, and their output must stay the same.
 
 **Criteria.** 10 in PSL.
 

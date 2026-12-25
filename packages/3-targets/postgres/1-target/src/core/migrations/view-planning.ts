@@ -20,6 +20,8 @@ import {
   CreateTableCall,
   DropTableCall,
   type PostgresOpFactoryCall,
+  RenameTableCall,
+  SetTableSchemaCall,
   ViewSqlCall,
 } from './op-factory-call';
 import { ddlSchemaOfCallSchema } from './resolve-ddl-schema';
@@ -189,10 +191,9 @@ function reasonForNew(
   name: string,
 ): ViewStepReason {
   const originSchemaName = input.originSchemaName(ddlSchemaName);
-  if (!declaresTableAt(input.fromContract, originSchemaName, name)) return { kind: 'new' };
   return declaresManagedTableAt(input.fromContract, originSchemaName, name)
     ? { kind: 'replacesTable', tableDropped: dropsTable(input.calls, ddlSchemaName, name) }
-    : { kind: 'wasUnmanagedTable' };
+    : { kind: 'new' };
 }
 
 function dropStep({ view }: ViewInTheWay): ViewSqlCall {
@@ -312,7 +313,7 @@ function removedViews(
     }));
 }
 
-/** A view that has the name of a table this plan creates; `view` has the names of the origin contract. */
+/** A view whose name this plan gives to a table; `view` has the names of the origin contract. */
 interface ViewInTheWay {
   readonly view: DeclaredView;
   readonly ddlSchemaName: string;
@@ -323,12 +324,19 @@ function viewsInTheWay(
   differences: readonly ViewDifference[],
 ): readonly ViewInTheWay[] {
   return leftViews(input, differences).filter(({ view, ddlSchemaName }) =>
-    input.calls.some(
-      (call) =>
-        call instanceof CreateTableCall &&
-        call.tableName === view.name &&
-        ddlSchemaOfCallSchema(call.schemaName) === ddlSchemaName,
-    ),
+    input.calls.some((call) => givesTableName(call, ddlSchemaName, view.name)),
+  );
+}
+
+/** Whether a call gives a table this name: it creates, renames or moves one. */
+function givesTableName(call: PostgresOpFactoryCall, ddlSchemaName: string, name: string): boolean {
+  if (call instanceof SetTableSchemaCall) {
+    return call.toSchemaName === ddlSchemaName && call.tableName === name;
+  }
+  return (
+    (call instanceof CreateTableCall || call instanceof RenameTableCall) &&
+    call.tableName === name &&
+    ddlSchemaOfCallSchema(call.schemaName) === ddlSchemaName
   );
 }
 
@@ -352,7 +360,7 @@ function removedViewWarning(input: ViewPlanningInput, view: RemovedView): SqlPla
   return {
     kind: 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
     summary: `View ${sqlName} is no longer in the contract, and this plan leaves it in the database${schemaStays ? ', with its schema' : ''}.`,
-    why: `Prisma never drops a view. To drop it, run ${dropViewsText([view])} yourself, or add that SQL to the migration as a \`rawSql\` step. If the migration drops or changes a table, a column or an enum type that the view uses, that step is needed, and has to come before the change.`,
+    why: `Prisma never drops a view. To drop it, run ${dropViewsText([view])} yourself. If this plan drops or changes a table, a column or an enum type that the view uses, the view has to be dropped before that: for a migration, in a \`rawSql\` step before the change.`,
     location: viewLocation(view),
   };
 }
@@ -382,7 +390,7 @@ function viewInTheWayOfTable({ view, ddlSchemaName }: ViewInTheWay): SqlPlannerC
   );
   return {
     kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
-    summary: `Table ${sqlName} cannot be created: the database has a view of that name, which the contract declared before.`,
+    summary: `Table ${sqlName} cannot have that name yet: the database has a view under it, which the contract declared before.`,
     why: `Prisma never drops a view. Drop it with ${dropViewsText([{ sqlName }])}; then run this command again.`,
     location: { namespaceId: view.namespaceId, entityKind: 'table', entityName: view.name },
   };

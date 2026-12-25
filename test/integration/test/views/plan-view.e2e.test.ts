@@ -422,7 +422,7 @@ withTempDir(({ createTempDir }) => {
         await project.emit(asTable);
 
         const refused = failureText(await project.run('db', 'update'));
-        expect(refused).toContain('Table "public"."totals" cannot be created');
+        expect(refused).toContain('Table "public"."totals" cannot have that name yet');
         await execute(connectionString, 'DROP VIEW totals');
         await project.succeed('db', 'update');
         await project.succeed('db', 'verify');
@@ -430,6 +430,119 @@ withTempDir(({ createTempDir }) => {
       timeouts.spinUpPpgDev,
     );
   });
+
+  describe('a table that is renamed to the name of a view that leaves the contract', () => {
+    const renamed: ContractSpec = {
+      tables: { totals: { customer: 'int4' } },
+      modelNames: { tables: { totals: 'Orders' } },
+    };
+
+    it(
+      'gets its name in a migration, after a step that drops the view',
+      onProject(async ({ project, connectionString }) => {
+        await project.emit(withView);
+        const init = await project.plan('init');
+        await project.editMigration(init.migrationTs, fillView('totals', CREATE_VIEW));
+        await project.succeed('db', 'migrate');
+        await project.emit(renamed);
+
+        const { migrationTs } = await project.plan('rename_orders');
+        await project.editMigration(
+          migrationTs,
+          fillView('totals', sqlOfComment(readFileSync(migrationTs, 'utf-8'), 'view', '')),
+        );
+        await project.succeed('db', 'migrate');
+
+        expect(await stateOf(connectionString)).toMatchObject({ relations: { totals: 'r' } });
+        await project.succeed('db', 'verify');
+      }),
+      timeouts.spinUpPpgDev,
+    );
+
+    it(
+      'is refused by db update until the view is dropped',
+      onProject(async ({ project, connectionString }) => {
+        await project.emit(withoutView);
+        await project.succeed('db', 'update');
+        await execute(connectionString, CREATE_VIEW);
+        await project.emit(withView);
+        await project.succeed('db', 'update');
+        await project.emit(renamed);
+
+        for (const dryRun of [['--dry-run'], []]) {
+          expect(failureText(await project.run('db', 'update', ...dryRun))).toContain(
+            'Table "public"."totals" cannot have that name yet',
+          );
+        }
+        await execute(connectionString, 'DROP VIEW totals');
+        await project.succeed('db', 'update');
+
+        expect(await stateOf(connectionString)).toMatchObject({ relations: { totals: 'r' } });
+        await project.succeed('db', 'verify');
+      }),
+      timeouts.spinUpPpgDev,
+    );
+  });
+
+  it(
+    'a table that moves to the schema of a view with its name gets a step that drops the view first',
+    onProject(async ({ project }) => {
+      await project.emit({
+        tables,
+        views: { orders: { customer: 'int4' } },
+        viewSchema: 'billing',
+        modelNames: { views: { orders: 'Sums' } },
+      });
+      const init = await project.plan('init');
+      await project.editMigration(
+        init.migrationTs,
+        fillView(
+          'orders',
+          'CREATE VIEW billing.orders AS SELECT customer FROM public.orders',
+          'billing',
+        ),
+      );
+      await project.succeed('db', 'migrate');
+      await project.emit({ tables, tableSchema: 'billing' });
+
+      const { migrationTs } = await project.plan(
+        'move_orders',
+        '--rename',
+        'public.Orders:billing.Orders',
+      );
+      await project.editMigration(
+        migrationTs,
+        fillView('orders', sqlOfComment(readFileSync(migrationTs, 'utf-8'), 'view', ''), 'billing'),
+      );
+      await project.succeed('db', 'migrate');
+      await project.succeed('db', 'verify');
+    }),
+    timeouts.spinUpPpgDev,
+  );
+
+  it(
+    'a view that takes the name a renamed table had is created after the rename',
+    onProject(async ({ project }) => {
+      await project.emit({
+        tables: { totals: { customer: 'int4' } },
+        modelNames: { tables: { totals: 'Orders' } },
+      });
+      const init = await project.plan('init');
+      await project.succeed('db', 'migrate');
+      await project.emit(withView);
+
+      const { migrationTs } = await project.plan('free_totals', '--from', init.directory);
+      const source = readFileSync(migrationTs, 'utf-8');
+      expect(source).not.toContain('control policy');
+      await project.editMigration(
+        migrationTs,
+        fillView('totals', sqlOfComment(source, 'view', SELECT)),
+      );
+      await project.succeed('db', 'migrate');
+      await project.succeed('db', 'verify');
+    }),
+    timeouts.spinUpPpgDev,
+  );
 
   it(
     'a view the contract no longer declares stays, and the plan says so',
@@ -724,7 +837,7 @@ withTempDir(({ createTempDir }) => {
         '--delete',
         'Invoices',
       );
-      expect(textOf(planned)).toContain('that step is needed, and has to come before the change');
+      expect(textOf(planned)).toContain('for a migration, in a `rawSql` step before the change');
 
       const failed = failureText(await project.run('db', 'migrate'));
       expect(failed).toMatch(

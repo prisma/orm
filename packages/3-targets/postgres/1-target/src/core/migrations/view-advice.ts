@@ -12,7 +12,7 @@ const FILL_AND_APPLY =
   'write the SQL that creates the view into that step, run the file with `node`, and apply the migration with `prisma db migrate`.';
 
 const WHAT_A_VIEW_NEEDS =
-  'Before the view, create what it needs and the database lacks: its schema, and the enum types it returns.';
+  "Before the view, create what it needs and the database lacks: its schema, and the enum types it returns. If something else has the view's name, drop or rename that first.";
 
 /** How to build an empty database, where no view can exist before the tables it reads. */
 export const EMPTY_DATABASE_ADVICE = `Prisma never creates a view, and a view can't exist before the tables it reads, so build an empty database with migrations. Run \`prisma migration plan\`, with \`--from @empty\` if the project has no migrations yet: a migration it writes has a step for each view in its migration.ts. Then ${FILL_AND_APPLY} If the migrations on disk already lead to this contract, run only \`prisma db migrate\`.`;
@@ -78,11 +78,9 @@ export function declaredViewsBlockAdvice(input: {
 /** How to go on when only views differ. */
 export const ONLY_VIEWS_DIFFER_ADVICE = `Prisma never creates or changes a view. Create or change each view with your own SQL so that it matches the contract, or correct its declaration in the contract source and run \`prisma contract emit\`; then run this command again. ${WHAT_A_VIEW_NEEDS}`;
 
-/** Why a view's step is in the migration. */
+/** Why a view's step is in the migration: `new` when no migration made the view, though a database may have it. */
 export type ViewStepReason =
   | { readonly kind: 'new' }
-  /** The contract declared a table there that Prisma doesn't manage, which is how a model was read from a view before a contract could declare one. */
-  | { readonly kind: 'wasUnmanagedTable' }
   | { readonly kind: 'replacesTable'; readonly tableDropped: boolean }
   | { readonly kind: 'changed'; readonly differences: readonly string[] }
   | { readonly kind: 'becomesTable' };
@@ -105,19 +103,10 @@ export function viewStepComment(sqlName: string, reason: ViewStepReason): string
   switch (reason.kind) {
     case 'new':
       return [
-        `View ${sqlName} is new to the contract. Prisma doesn't create views, so replace placeholder(...) with a string that holds your SQL.`,
-        'This also works on a database that has the view already, with these columns:',
+        `From this migration on, the database has to have view ${sqlName}. Prisma doesn't create views, so replace placeholder(...) with a string that holds your SQL.`,
+        'This keeps a view that a database has already, with these columns, also one that the contract declared as a table so far. It creates the view in a database without it:',
         ...keepOrCreate,
-        DELETE_WHEN_CREATED_ELSEWHERE,
-        ORDER,
-        RUN_THE_FILE,
-      ].join('\n');
-    case 'wasUnmanagedTable':
-      return [
-        `The contract declared ${sqlName} as a table that Prisma doesn't manage, and now declares it as a view. Prisma doesn't create views, so replace placeholder(...) with a string that holds your SQL.`,
-        'This keeps a view that the database has already, and creates it in a database without it:',
-        ...keepOrCreate,
-        'If a database has a table under this name, drop or rename that table first.',
+        'If a database has a table or something else under this name, drop or rename that first.',
         DELETE_WHEN_CREATED_ELSEWHERE,
         ORDER,
         RUN_THE_FILE,
@@ -126,7 +115,7 @@ export function viewStepComment(sqlName: string, reason: ViewStepReason): string
       return [
         reason.tableDropped
           ? `View ${sqlName} takes the place of the table of that name, which an earlier step of this migration drops.`
-          : `View ${sqlName} takes the place of the table of that name. This migration doesn't drop that table, because its control policy doesn't let Prisma change it: drop or rename it before this step.`,
+          : `View ${sqlName} takes the name that a table had so far. If the table still has it when this step runs, drop or rename the table before.`,
         "Prisma doesn't create views, so replace placeholder(...) with a string that holds your SQL:",
         ...create('CREATE VIEW'),
         'or, for a materialized view:',
@@ -152,12 +141,12 @@ export function viewStepComment(sqlName: string, reason: ViewStepReason): string
       ].join('\n');
     case 'becomesTable':
       return [
-        `The contract declares ${sqlName} as a table now, and as a view before. The table can't be created while the view has its name. Prisma doesn't drop views, so replace placeholder(...) with a string that holds your SQL:`,
+        `The contract declares ${sqlName} as a table now, and as a view before. The table can't have the name while the view has it. Prisma doesn't drop views, so replace placeholder(...) with a string that holds your SQL:`,
         `  DROP VIEW IF EXISTS ${sqlName};`,
         'or, for a materialized view:',
         `  DROP MATERIALIZED VIEW IF EXISTS ${sqlName};`,
-        'If other views read this one, drop them with it, as in DROP VIEW a, b, and create them again after the step that creates the table.',
-        "Don't delete or move this step: it has to come before the table is created.",
+        'If other views read this one, drop them with it, as in DROP VIEW a, b, and create them again after the table has its name.',
+        "Don't delete or move this step: it has to come before the table gets its name.",
         RUN_THE_FILE,
       ].join('\n');
   }
