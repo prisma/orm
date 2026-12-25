@@ -2,6 +2,7 @@ import type { ControlPolicy } from '@internal/contract/types';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type {
   OperationContext,
+  SchemaDiffIssue,
   VerifyDatabaseSchemaResult,
 } from '@internal/framework-components/control';
 import { VERIFY_CODE_SCHEMA_FAILURE } from '@internal/framework-components/control';
@@ -27,6 +28,8 @@ export interface VerifyMongoSchemaOptions {
    * for parity with the SQL family verify so callers can pass the same envelope.
    */
   readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'mongo', string>>;
+  /** Explains a declared collection that is missing from `schema` only because it was not read. */
+  readonly explainUnreadCollection?: ((collection: string) => string) | undefined;
 }
 
 export function verifyMongoSchema(options: VerifyMongoSchemaOptions): VerifyDatabaseSchemaResult {
@@ -48,6 +51,7 @@ export function verifyMongoSchema(options: VerifyMongoSchemaOptions): VerifyData
     collectionControlPolicy,
   );
 
+  const issues = failures.map((issue) => explained(issue, schema, options.explainUnreadCollection));
   const ok = failures.length === 0;
   const profileHash = typeof contract.profileHash === 'string' ? contract.profileHash : '';
 
@@ -63,7 +67,7 @@ export function verifyMongoSchema(options: VerifyMongoSchemaOptions): VerifyData
     },
     target: { expected: contract.target },
     schema: {
-      issues: failures,
+      issues,
       warnings: { issues: warnings },
     },
     meta: {
@@ -73,6 +77,25 @@ export function verifyMongoSchema(options: VerifyMongoSchemaOptions): VerifyData
     },
     timings: { total: Date.now() - startTime },
   };
+}
+
+/** The issue with an explanation when it reports a collection as missing that the database has. */
+function explained(
+  issue: SchemaDiffIssue,
+  schema: MongoSchemaIR,
+  explain: VerifyMongoSchemaOptions['explainUnreadCollection'],
+): SchemaDiffIssue {
+  const [collection, ...rest] = issue.path;
+  if (
+    explain === undefined ||
+    collection === undefined ||
+    rest.length > 0 ||
+    issue.actual !== undefined ||
+    schema.unreadCollections?.includes(collection) !== true
+  ) {
+    return issue;
+  }
+  return { ...issue, explanation: { cause: 'differs', text: explain(collection) } };
 }
 
 function resolveMongoCollectionControlPolicy(

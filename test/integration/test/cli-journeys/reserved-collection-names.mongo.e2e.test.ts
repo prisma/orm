@@ -17,10 +17,14 @@ import {
   parseJsonOutput,
   runContractEmit,
   runDbInit,
+  runDbSign,
   runDbUpdate,
   runDbVerify,
 } from '../utils/journey-test-helpers';
 import { writeMongoPslConfig } from '../utils/journey-workspace-helpers';
+
+const LOCK_IN = (collection: string) =>
+  `// use prisma-8\n\nmodel Lock {\n  id   ObjectId @id @map("_id")\n  name String\n\n  @@map("${collection}")\n}\n`;
 
 function expectSuccess(run: EngineCommandResult, what: string): void {
   expect(run.exitCode, `${what}: ${run.stdout}\n${run.stderr}`).toBe(0);
@@ -72,11 +76,7 @@ describe('Journey: MongoDB collection names that begin with prisma_', {
       outputDir,
     };
     const storeIn = async (name: string) => {
-      writeFileSync(
-        join(testDir, 'contract.prisma'),
-        `// use prisma-8\n\nmodel Lock {\n  id   ObjectId @id @map("_id")\n  name String\n\n  @@map("${name}")\n}\n`,
-        'utf-8',
-      );
+      writeFileSync(join(testDir, 'contract.prisma'), LOCK_IN(name), 'utf-8');
       expectSuccess(await runContractEmit(ctx), `contract emit with ${name}`);
     };
     await storeIn(collection);
@@ -100,6 +100,30 @@ describe('Journey: MongoDB collection names that begin with prisma_', {
     expectSuccess(strict, 'db verify --strict');
     expect(strict.stdout).not.toContain('prisma_later');
     expect(await db.collection('prisma_later').countDocuments()).toBe(1);
+  });
+
+  it('db sign and db verify say that a declared one is there but not read, and to rename it', async () => {
+    const { ctx, db } = await setup('prisma_locks');
+    await db.collection('prisma_locks').insertOne({ name: 'kept' });
+
+    const sign = await runDbSign(ctx, ['--json']);
+    const verify = await runDbVerify(ctx, ['--schema-only', '--json']);
+    const human = await runDbVerify(ctx, ['--schema-only']);
+
+    const command = 'db.getCollection("prisma_locks").renameCollection(<new name>)';
+    for (const run of [sign, verify]) {
+      expect(run.exitCode).not.toBe(0);
+      expect(run.stdout).toContain('Do not create it: its documents are there.');
+      expect(run.stdout).toContain(JSON.stringify(command).slice(1, -1));
+    }
+    expect(human.stderr).toContain('missing: prisma_locks. The database has this collection');
+
+    await db.collection('prisma_locks').rename('app_locks');
+    writeFileSync(join(ctx.testDir, 'contract.prisma'), LOCK_IN('app_locks'), 'utf-8');
+    expectSuccess(await runContractEmit(ctx), 'contract emit with the new name');
+    expectSuccess(await runDbUpdate(ctx, ['--no-interactive']), 'db update after the rename');
+    expectSuccess(await runDbSign(ctx, ['--json']), 'db sign after the rename');
+    expect(await db.collection('app_locks').countDocuments()).toBe(1);
   });
 
   it('refuses a contract that declares one', async () => {

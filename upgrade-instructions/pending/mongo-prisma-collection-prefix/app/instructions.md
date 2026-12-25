@@ -2,7 +2,7 @@
 changes:
   - id: mongo-prisma-collection-prefix
     summary: |
-      On MongoDB, a contract may no longer declare a collection whose name begins with `prisma_`, because those names are Prisma's own. `db init`, `db update`, `db migrate` and `migration plan` refuse it with "takes a name reserved for Prisma's own collections", and `db verify` and `db sign` report the collection as missing. Rename the collection.
+      On MongoDB, a contract may no longer declare a collection whose name begins with `prisma_`, because those names are Prisma's own. `db init`, `db update`, `db migrate` and `migration plan` refuse it with "takes a name reserved for Prisma's own collections", and `db verify` and `db sign` fail on it. Rename the collection.
     detection:
       glob: "**/*.{prisma,ts,mts,cts,json}"
       matches:
@@ -15,7 +15,7 @@ changes:
 
 This applies only to a MongoDB project with a model stored in a collection whose name begins with `prisma_`, such as `@@map("prisma_locks")`. Names that begin with `prisma_swap_` are still allowed. To be sure, look at the emitted `contract.json`: `storage.namespaces.unbound.entries.collection` lists every collection, also one whose name comes from a constant.
 
-`prisma db verify` and `prisma db sign` don't name the reason for such a contract. They say `missing: prisma_locks`, although the collection is there with its documents. Do not create it, and do not look for lost documents.
+`prisma db verify` and `prisma db sign` say `missing: prisma_locks`, although the collection is there with its documents. The text after it gives the reason. Do not create the collection, and do not look for lost documents.
 
 Rename the collection in every database, with its documents. The way depends on how the project changes its databases. First, in the contract source, map the model to another name, and run `prisma contract emit`:
 

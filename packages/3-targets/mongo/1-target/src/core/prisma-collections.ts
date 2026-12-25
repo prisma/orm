@@ -43,3 +43,13 @@ export const PRISMA_COLLECTIONS_LOCATIONS: PrismaCollectionsLocations = {
   releaseCandidateLocation: `the collection \`${RELEASE_CANDIDATE_COLLECTION_NAME}\``,
   location: `\`${PRISMA_COLLECTION_NAMES.signatures}\`, \`${PRISMA_COLLECTION_NAMES.config}\` and \`${PRISMA_COLLECTION_NAMES.ledger}\``,
 };
+
+/** Why a collection a contract declares is not read although the database has it, and what to do. A collection that holds Prisma's records must never be renamed, so only the other names get that advice. */
+export function unreadCollectionWhy(collection: string): string {
+  const map =
+    'map the model to a collection of another name in the contract source, and run `prisma contract emit`';
+  if (holdsPrismaRecords(collection)) {
+    return `Prisma keeps its own records in this collection, so no contract may store a model in it. Leave the collection as it is, ${map}.`;
+  }
+  return `The database has this collection, but it is not read, because names that begin with "${PRISMA_COLLECTION_PREFIX}" are Prisma's. Do not create it: its documents are there. Instead ${map}. Then rename the collection to that name: with \`prisma migration plan\` and \`prisma db migrate\` when Prisma's migrations already change this database, otherwise by hand, with db.getCollection("${collection}").renameCollection(<new name>). If the contract is an extension's, ask its author for a version with another name.`;
+}

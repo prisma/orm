@@ -46,6 +46,7 @@ import {
   PRISMA_COLLECTION_NAMES,
   PRISMA_COLLECTIONS_LOCATIONS,
   PRISMA_CONFIG_DOCUMENT_ID,
+  unreadCollectionWhy,
 } from '@internal/target-mongo/prisma-collections';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
@@ -544,6 +545,10 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
       });
     }
     return entries;
+  }
+
+  explainUnreadCollection(collection: string): string {
+    return unreadCollectionWhy(collection);
   }
 
   async introspectSchema(driver: ControlDriverInstance<'mongo', 'mongo'>): Promise<MongoSchemaIR> {

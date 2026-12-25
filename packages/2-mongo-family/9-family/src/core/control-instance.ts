@@ -453,11 +453,14 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
       readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'mongo', string>>;
     }): VerifyDatabaseSchemaResult {
       const contract = asValidatedMongoContract(options.contract);
+      const unread = options.schema.unreadCollections !== undefined;
+      const controlAdapter = unread ? getControlAdapter() : undefined;
       return verifyMongoSchema({
         contract,
         schema: options.schema,
         strict: options.strict,
         frameworkComponents: options.frameworkComponents,
+        explainUnreadCollection: controlAdapter?.explainUnreadCollection?.bind(controlAdapter),
       });
     },
 

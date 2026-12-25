@@ -106,6 +106,7 @@
 ./adapter/control: class MongoControlAdapterImpl, required method createRunnerDependencies(driver: ControlDriverInstance<'mongo', 'mongo'>): MongoRunnerDependencies
 ./adapter/control: class MongoControlAdapterImpl, required method deleteSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, storageHash: string): Promise<boolean>
 ./adapter/control: class MongoControlAdapterImpl, required method executeDdl(driver: MongoQueryable, command: AnyMongoDdlCommand): Promise<void>
+./adapter/control: class MongoControlAdapterImpl, required method explainUnreadCollection(collection: string): string
 ./adapter/control: class MongoControlAdapterImpl, required method initSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, destination: ContractSignatureInsert): Promise<boolean>
 ./adapter/control: class MongoControlAdapterImpl, required method introspectSchema(driver: ControlDriverInstance<'mongo', 'mongo'>): Promise<MongoSchemaIR>
 ./adapter/control: class MongoControlAdapterImpl, required method missingPrismaCollections(driver: ControlDriverInstance<'mongo', 'mongo'>): Promise<readonly string[]>
@@ -410,6 +411,7 @@
 ./target/prisma-collections: const PRISMA_CONFIG_DOCUMENT_ID = 1
 ./target/prisma-collections: const RELEASE_CANDIDATE_COLLECTION_NAME = "_prisma_migrations"
 ./target/prisma-collections: function isReservedCollectionName(collection: string): boolean
+./target/prisma-collections: function unreadCollectionWhy(collection: string): string
 ./target/prisma6-binding: const prisma6MongoBinding: { readonly target: TargetPackRef<"mongo", "mongo">; readonly providers: readonly ["mongodb"]; readonly scalarCodecIds: { readonly String: "mongo/string@1"; readonly Int: "mongo/int64Number@1"; readonly Float: "mongo/double@1"; readonly Boolean: "mongo/bool@1"; readonly DateTime: "mongo/date@1"; readonly BigInt: "mongo/int64@1"; readonly Decimal: "mongo/decimal128-bignumber@1"; readonly Bytes: "mongo/binary@1"; readonly Json: "mongo/json@1"; }; readonly nativeTypeCodecIds: { readonly String: { readonly 'db.String': "mongo/string@1"; readonly 'db.ObjectId': "mongo/objectId@1"; }; readonly Boolean: { readonly 'db.Bool': "mongo/bool@1"; }; readonly Int: { readonly 'db.Int': "mongo/int32@1"; readonly 'db.Long': "mongo/int64Number@1"; }; readonly BigInt: { readonly 'db.Long': "mongo/int64@1"; }; readonly Float: { readonly 'db.Double': "mongo/double@1"; }; readonly DateTime: { readonly 'db.Date': "mongo/date@1"; }; readonly Bytes: { readonly 'db.BinData': "mongo/binary@1"; readonly 'db.ObjectId': "mongo/objectId@1"; }; readonly Json: { readonly 'db.Json': "mongo/json@1"; }; }; readonly objectIdCodecId: "mongo/objectId@1"; }
 ./target/runtime: const mongoNowGenerators: readonly [{ readonly id: "instantNow"; readonly generate: typeof instantNow; }, { readonly id: "plainDateNow"; readonly generate: typeof plainDateNow; }, { readonly id: "plainTimeNow"; readonly generate: typeof plainTimeNow; }, { readonly id: "instantStringNow"; readonly generate: typeof instantStringNow; }, { readonly id: "dateStringNow"; readonly generate: typeof nowValues.dateStringNow; }, { readonly id: "timeStringNow"; readonly generate: typeof timeStringNow; }]
 ./target/runtime: export default = const mongoRuntimeTargetDescriptor: RuntimeTargetDescriptor<'mongo', 'mongo', MongoRuntimeTargetInstance>
@@ -614,6 +616,7 @@
 ./target: function schemaIndexToCreateIndexOptions(index: MongoSchemaIndex): IndexCallOptions
 ./target: function serializeMongoOps(ops: readonly AnyMongoMigrationOperation[]): string
 ./target: function setValidation(collectionName: string, schema: Record<string, unknown>, options?: { validationLevel?: 'moderate' | 'strict'; validationAction?: 'error' | 'warn'; checkDocuments?: boolean; }): MongoMigrationPlanOperation
+./target: function unreadCollectionWhy(collection: string): string
 ./target: function unsetField(collectionName: string, field: string, options?: FieldRewriteOptions): MongoDmlOperation
 ./target: function validatedCollection(name: string, schema: Record<string, unknown>, indexes: ReadonlyArray<{ keys: MongoIndexKey[]; unique?: boolean; }>): MongoMigrationPlanOperation[]
 ./target: interface CollModMeta

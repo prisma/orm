@@ -183,6 +183,9 @@ export interface MongoControlAdapter<TTarget extends string = string>
    */
   introspectSchema(driver: ControlDriverInstance<'mongo', TTarget>): Promise<MongoSchemaIR>;
 
+  /** Why a collection the contract declares is not in the schema although the database has it, and what to do: its name is Prisma's, so `introspectSchema` left it out and named it in `unreadCollections`. */
+  explainUnreadCollection?(collection: string): string;
+
   /**
    * Builds the migration runner's dependencies bound to `driver`.
    */

@@ -18,6 +18,7 @@ import { createCollection } from '../src/core/migrations/migration-factories';
 import { serializeMongoOps } from '../src/core/migrations/mongo-ops-serializer';
 import { MongoMigrationPlanner } from '../src/core/migrations/mongo-planner';
 import { reservedCollectionUses } from '../src/core/migrations/reserved-collections';
+import { unreadCollectionWhy } from '../src/core/prisma-collections';
 import { contract, renameModel, schemaCollection } from './mongo-statement-fixtures';
 
 function contractWith(collection: string): MongoContract {
@@ -304,4 +305,21 @@ describe('a project whose documents are in a collection whose name is now reserv
       plan: { operations: [{ label: 'Rename collection prisma_locks to app_locks' }] },
     });
   });
+});
+
+describe('why a declared collection is reported as missing though the database has it', () => {
+  it('says that it is there and how to rename it', () => {
+    expect(unreadCollectionWhy('prisma_locks')).toBe(
+      'The database has this collection, but it is not read, because names that begin with "prisma_" are Prisma\'s. Do not create it: its documents are there. Instead map the model to a collection of another name in the contract source, and run `prisma contract emit`. Then rename the collection to that name: with `prisma migration plan` and `prisma db migrate` when Prisma\'s migrations already change this database, otherwise by hand, with db.getCollection("prisma_locks").renameCollection(<new name>). If the contract is an extension\'s, ask its author for a version with another name.',
+    );
+  });
+
+  it.each(['prisma_signatures', 'prisma_config', 'prisma_ledger', '_prisma_migrations'])(
+    'never says to rename %s',
+    (collection) => {
+      expect(unreadCollectionWhy(collection)).toBe(
+        'Prisma keeps its own records in this collection, so no contract may store a model in it. Leave the collection as it is, map the model to a collection of another name in the contract source, and run `prisma contract emit`.',
+      );
+    },
+  );
 });
