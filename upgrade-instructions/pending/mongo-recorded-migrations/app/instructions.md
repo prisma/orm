@@ -13,11 +13,11 @@ changes:
 
 This applies to a project with MongoDB migrations. Below, "8.0.1" stands for that release (`8.0.1-ea.0` for the MongoDB packages) and the release candidates before it.
 
-**Before `prisma db migrate` runs on any database, with 8.0.1 or a later release, ask the user:** has a `prisma db migrate` of 8.0.1 ever stopped on one of the project's databases?
+**Before `prisma db migrate` runs on any database, with 8.0.1 or a later release, ask the user** for each database: has a `prisma db migrate` of 8.0.1 ever stopped on it?
 
 - **No:** there is nothing to do.
-- **Yes, and no run has finished there since:** keep every deploy from running `prisma db migrate` on that database, and correct it as below. Running it again can delete documents, and no message says so.
-- **Yes, but a later run finished:** the database needs no correction, but that run may have deleted documents. If one of the migrations drops a collection and it or a later one uses the name again, compare that collection with a backup.
+- **Yes, and no run has finished there since:** keep every deploy from running `prisma db migrate` on it, and correct it as below. Running it again can delete documents, and no message says so.
+- **Yes, but a later run finished:** the database needs no correction, but that run may have deleted documents. If a migration drops a collection `a`, and it or a later one renames `b` to `a`, compare `a` with `b` in a backup from before the first stop; the backup's `a` is the collection that was to be dropped. If documents are missing, ask the user which to bring back.
 
 ### Free a database that 8.0.1 stopped in a later migration
 
@@ -27,15 +27,28 @@ This applies to a project with MongoDB migrations. Below, "8.0.1" stands for tha
 - **Change data twice,** when a finished migration has a data transform without a `check`.
 - **Stop on every run,** for example with `MIGRATION.PRECHECK_FAILED` and `That document has "b", a field the new validator does not name`.
 
-`prisma migration status` or an error may advise `prisma db sign` for such a database. Don't follow that. `db sign` compares only the schema, so it can record a migration whose data transform never finished, and the rest of the data change then never runs.
+Before you start, stop the application, because its old version still writes to `b`, and make a backup. Keep the older backups. Install the new release: every `prisma db migrate` below is run with it, since a stop of 8.0.1 would bring the same danger back.
+
+Don't use `prisma db sign` or `prisma db update` on such a database, also when `prisma migration status` or an error advises it. Both record the contract without running the data transforms that are left, and no later run makes up for them.
 
 1. **Find the furthest migration in which a run stopped.** Look at the output of every `prisma db migrate` that failed since the last one that finished, for example in the deploy logs: a later run may have stopped earlier or later than the first. Each output names an operation, such as `Operation index.users.create(…) failed`. Look for that operation's `id` in the `ops.json` of the migrations that `prisma migration status --db <url>` lists as pending. An output with `MIGRATION.SCHEMA_VERIFY_FAILED` names none: that run stopped in the last migration it had to apply. Below, "the migration that stopped" is the furthest of all these.
 
    Several pending migrations can have an operation with the same `id`, such as `validator.users.update`. If only one run failed, the database settles it. Compare the validator the collection has now, `db.getCollectionInfos({ name: 'users' })[0].options.validator` in `mongosh`, with the one each of these operations sets in its `ops.json`, under `execute[0].command.validator`. The two print differently, so compare the field names, their types and `required`. If the collection has the validator of one of them, that operation ran, so the run stopped in the next migration that has this `id`. If it has none of theirs, it stopped in the first.
 
    If an output is missing, or this doesn't settle it, stop and ask the user. If you name a migration too early, a finished one runs again, which can delete documents. If you name one too late, an earlier one is never applied.
-2. **If it is the first pending migration, this database needs no correction.** Go on at step 7.
-3. **See whether documents are already gone.** If a second run has deleted them, `b` in the example is missing, or has only documents written since. Then tell the user, and have `b` restored from a backup made before the rename ran. The restored documents lack what the finished migrations changed in `b`, and no run makes those changes again, so make them by hand. If the whole database is restored instead, its signature is too, and it needs no correction.
+2. **See where the documents are,** if a pending migration drops a collection `a` and it or a later one renames `b` to `a`. Look at both collections, and ask the user if you can't tell what they hold:
+
+   | The documents that were in `b` | State | What to do |
+   | --- | --- | --- |
+   | are in `a`, and `b` doesn't exist | The rename ran. Nothing is lost. | Go on. |
+   | are in `a`, and `b` exists too | The old version of the application has written to `b` since. | Ask the user which documents of `b` to keep, and copy them into `a`. Then rename `b` to an unused name. |
+   | are still in `b` | The rename hasn't run. Nothing is lost. | Go on. |
+   | are in neither | A second run has dropped them. | Rename `a` and `b`, if they exist, to unused names. Have `b` restored from a backup made before the rename. What stopped the migration, such as a duplicate, is then back too. |
+
+   Don't leave `a` and `b` both there after the rename ran: `prisma db migrate` then refuses the rename and changes nothing, but its advice to drop `a` would delete the documents. Documents that you copy or restore lack what the finished migrations changed in them, and no run makes those changes again, so make them by hand.
+
+   Restoring the whole database instead loses every write since the backup. Its signature is restored too, so go on at step 7.
+3. **If the migration that stopped is the first pending one, the signature is right.** Go on at step 7.
 4. **Collect three values:**
    - `storageHash`: `from` in the `migration.json` of the migration that stopped. It is the contract the finished migrations led to.
    - `profileHash`: `profileHash` in `migrations/snapshots/<storageHash>/contract.json`.
@@ -78,9 +91,9 @@ This applies to a project with MongoDB migrations. Below, "8.0.1" stands for tha
 
 6. **Check it.** `prisma migration status --db <url>` now lists the migration that stopped as the first pending one. It doesn't show a forgotten invariant, which would make a later deploy ask for that data change a second time, so compare `invariants` in `db.prisma_signatures.findOne({ _id: 'app' })` with your list from step 4. If something differs, correct it before you go on.
 7. **Finish the migration that stopped.** Two kinds of operation in it run again although they had finished, so look for them first:
-   - **`dropCollection`,** when the same migration uses the name again. If it drops `a` and has already renamed `b` to `a`, rename the collection back, with `db.a.renameCollection('b')` in `mongosh`; the run then renames it again. If `b` exists again, or the migration has created `a` anew, stop and ask the user: running it deletes what is in `a`.
-   - **A data transform without a `check`.** If running it twice would change the data twice, first give it a `check` that finds only the documents still to change, and run its `migration.ts` with `node`. If nothing in a document shows whether the transform has changed it, as after `$inc` on a field that was there before, stop and ask the user.
+   - **`dropCollection`,** when the same migration uses the name again. If it drops `a` and has already renamed `b` to `a`, rename the collection back, with `db.a.renameCollection('b')` in `mongosh`; the run then renames it again. If it has created `a` anew, stop and ask the user: running it deletes what is in `a`.
+   - **A data transform without a `check`.** If running it twice would change the data twice, or overwrite newer values, first give it a `check` that finds only the documents still to change, and run its `migration.ts` with `node`. If nothing in a document shows whether the transform has changed it, as after `$inc` on a field that was there before, stop and ask the user.
 
-   Then fix what stopped it: the documents the output names, or the migration itself. After `MIGRATION.SCHEMA_VERIFY_FAILED`, its operations don't lead to the contract it ends at: change them in its `migration.ts`, so that they make what the output lists as missing or different, and run the file with `node`. Then run `prisma db migrate --db <url>`. Operations whose check shows they already ran are skipped.
+   Then fix what stopped it: the documents the output names, or the migration itself. After `MIGRATION.SCHEMA_VERIFY_FAILED`, its operations don't lead to the contract it ends at: change them in its `migration.ts`, so that they make what the output lists as missing or different, and run the file with `node`. Then run `prisma db migrate --db <url>`. Operations whose check shows they already ran, such as a rename, are skipped. At the end, count the documents: neither `prisma migration status` nor `prisma db verify` shows lost ones. Then start the new version of the application.
 
 `prisma migration log` will not list the migrations you recorded this way, and `prisma migration status` shows them without "applied".
