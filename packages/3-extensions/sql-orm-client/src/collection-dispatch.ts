@@ -1,9 +1,8 @@
 /**
  * Collection row dispatch.
  *
- * Top-level per-row decoding is performed upstream in `sql-runtime`'s
- * row-yielding async generator, which awaits a row only when one of its codecs
- * has to wait. Include aggregate aliases arrive as parsed JSON payloads, so this
+ * Top-level per-row decoding is performed upstream in `sql-runtime`, whose
+ * `StatementRows` awaits a row only when one of its codecs has to wait. Include aggregate aliases arrive as parsed JSON payloads, so this
  * file reads embedded child row cells with their codecs' `fromWire` after
  * `JSON.parse` and before mapping storage columns to model fields, as the runtime
  * reads an ordinary row (ADR 254, "Rows the database returns as JSON"). Every

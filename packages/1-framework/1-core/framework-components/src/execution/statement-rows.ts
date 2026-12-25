@@ -49,7 +49,7 @@ export interface StatementRowsBody<
   begin(): StatementOptions<TExec, TMutator, TContext>;
   /** Prepares and sends the statement, once its activity has started. */
   open(run: StatementRowsRun<TExec, TMutator, TContext>): Promise<StatementSteps<Row>>;
-  /** Called when the last row was read, reading failed or the caller stopped, before the activity ends. */
+  /** Called when the last row was read, reading failed or the caller stopped, before the activity ends. When it throws, the activity ends as `failed`. */
   ended?(outcome: StatementEnded['outcome']): void;
   /** Called last, also when `begin` threw. */
   closed?(): void;
@@ -58,7 +58,7 @@ export interface StatementRowsBody<
 /**
  * The rows of one `query()` statement, run as an activity. The first read starts it: `activityStarted`, then the rows, then `activityEnded` and, unless a transaction holds it, `activityFinalized`. Each fires exactly once, whether every row is read (`succeeded`), reading fails (`failed`) or the caller stops (`stopped`). When the parent no longer accepts work, the first read rejects and no hook runs.
  *
- * When reading fails and closing the rows fails too, the caller gets the first error.
+ * When something fails and ending the statement fails too, the caller gets the first error, which is their own when they threw one in.
  */
 export class StatementRows<
   TExec extends ExecutionPlan,
@@ -197,21 +197,30 @@ export class StatementRows<
     this.#run = undefined;
     this.#body = undefined;
     this.#state = 'finished';
-    let closing: { readonly error: unknown } | undefined;
+    let failure: { readonly error: unknown } | undefined;
     if (outcome !== 'succeeded') {
       try {
         await steps?.close(thrown);
       } catch (error) {
-        closing = { error };
+        failure = { error };
       }
     }
-    const final = closing === undefined ? outcome : 'failed';
+    // Everything after the closing runs whatever fails, and the first error is the one reported.
     try {
-      body?.ended?.(final);
-      await run?.end(final);
-    } finally {
-      body?.closed?.();
+      body?.ended?.(failure === undefined ? outcome : 'failed');
+    } catch (error) {
+      failure ??= thrown ?? { error };
     }
-    if (closing !== undefined) throw closing.error;
+    try {
+      await run?.end(failure === undefined ? outcome : 'failed');
+    } catch (error) {
+      failure ??= thrown ?? { error };
+    }
+    try {
+      body?.closed?.();
+    } catch (error) {
+      failure ??= thrown ?? { error };
+    }
+    if (failure !== undefined) throw failure.error;
   }
 }

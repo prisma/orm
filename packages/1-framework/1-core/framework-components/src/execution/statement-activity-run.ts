@@ -136,17 +136,28 @@ export class StatementActivityRunImpl<
       this.#rowCount++;
       return read(row);
     };
-    const supplied = await this.#interceptQuery<Record<string, unknown>>(exec);
-    if (supplied !== undefined) return new SourceSteps(supplied, count);
+    // Statements that start together reach the driver in the order they start only while this waits as often as `runExecute` does before it calls the driver. So each handler is awaited here, and the driver's first row is asked for at once.
+    for (const mw of this.#middleware) {
+      const intercept = mw.intercept;
+      if (intercept?.onQuery === undefined) continue;
+      this.#source = 'middleware';
+      const result = await intercept.onQuery(exec, this.ctx);
+      if (result === undefined) {
+        this.#source = 'driver';
+        continue;
+      }
+      this.ctx.log.debug?.({ event: 'middleware.intercept.onQuery', middleware: mw.name });
+      return new SourceSteps<Record<string, unknown>, Row>(result.rows, count);
+    }
 
     const stepsOf = (rows: AsyncIterable<Raw> | Iterable<Raw>): StatementSteps<Row> => {
       const observers = this.#middleware.filter((mw) => mw.onRow !== undefined);
-      if (observers.length === 0) return new SourceSteps(rows, count);
-      return new SourceSteps(rows, async (raw) => {
+      if (observers.length === 0) return new SourceSteps(rows, count).start();
+      return new SourceSteps(rows, async (raw: Raw) => {
         const record = toRecord(raw);
         for (const mw of observers) await mw.onRow?.(record, exec, this.ctx);
         return count(record);
-      });
+      }).start();
     };
     const answer = runDriver();
     // Not awaited when it is iterable already: a query's own result is both, and awaiting it would read every row.
@@ -169,25 +180,6 @@ export class StatementActivityRunImpl<
     } finally {
       await steps.close();
     }
-  }
-
-  async #interceptQuery<Row>(exec: TExec): Promise<AsyncIterable<Row> | Iterable<Row> | undefined> {
-    for (const mw of this.#middleware) {
-      const intercept = mw.intercept;
-      if (intercept?.onQuery === undefined) continue;
-      this.#source = 'middleware';
-      const result = await intercept.onQuery(exec, this.ctx);
-      if (result === undefined) {
-        this.#source = 'driver';
-        continue;
-      }
-      this.ctx.log.debug?.({ event: 'middleware.intercept.onQuery', middleware: mw.name });
-      return blindCast<
-        AsyncIterable<Row> | Iterable<Row>,
-        'the caller types rows through the plan; intercepted rows are the same opaque records'
-      >(result.rows);
-    }
-    return undefined;
   }
 
   async runExecute(

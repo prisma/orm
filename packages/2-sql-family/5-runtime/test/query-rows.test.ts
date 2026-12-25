@@ -321,19 +321,25 @@ describe.each(ways)('rows of %s', (_name, way) => {
     });
   });
 
-  it('close the driver rows when the caller throws into them', async () => {
-    const setup = queryRowsSetup();
-    const failure = new Error('caller failed');
+  it.each([
+    ['', undefined, 'stopped'],
+    [', whose error stays the one reported when closing fails', new Error('close'), 'failed'],
+  ])(
+    'close the driver rows when the caller throws into them%s',
+    async (_n, closeError, outcome) => {
+      const setup = queryRowsSetup(closeError ? { closeError } : {});
+      const failure = new Error('caller failed');
 
-    await way(setup, async (query) => {
-      const iterator = iteratorOf(query());
-      await iterator.next();
-      await expect(iterator.throw(failure)).rejects.toBe(failure);
-      expect(await iterator.next()).toEqual(done);
-    });
+      await way(setup, async (query) => {
+        const iterator = iteratorOf(query());
+        await iterator.next();
+        await expect(iterator.throw(failure)).rejects.toBe(failure);
+        expect(await iterator.next()).toEqual(done);
+      });
 
-    expect(setup.trace.slice(4)).toEqual(['closed', 'ended stopped 1 driver']);
-  });
+      expect(setup.trace.slice(4)).toEqual(['closed', `ended ${outcome} 1 driver`]);
+    },
+  );
 
   it('send nothing when the caller throws into them before the first read', async () => {
     const setup = queryRowsSetup();
@@ -380,17 +386,6 @@ describe('throwing into the rows of the runtime', () => {
     await iterator.throw(new Error('caller failed')).catch(() => undefined);
 
     expect(setup.runtime.telemetry()?.outcome).toBe('runtime-error');
-  });
-
-  it('reports the error that closing raises instead, as a failed statement', async () => {
-    const closeError = new Error('close failed');
-    const setup = queryRowsSetup({ closeError });
-    const iterator = iteratorOf(setup.runtime.query(setup.plan));
-    await iterator.next();
-
-    await expect(iterator.throw(new Error('caller failed'))).rejects.toBe(closeError);
-
-    expect(setup.trace.slice(4)).toEqual(['closed', 'ended failed 1 driver']);
   });
 });
 

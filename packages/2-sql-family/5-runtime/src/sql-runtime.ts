@@ -19,6 +19,7 @@ import {
   type StartActivity,
   type StatementActivityRun,
   StatementRows,
+  type StatementSteps,
   startClientActivity,
   startTransactionActivity,
   type TransactionActivityRun,
@@ -985,12 +986,18 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     return sqlNativeArrayListDecoder;
   }
 
-  /** The rows of a query, which is sent on the first read. */
+  /**
+   * The rows of a query, which is sent on the first read. `bind` calls `send` instead of returning what it bound, so that a query waits as often as `execute()` does before the driver is called, and statements that start together are sent in the order they start.
+   */
   #statementRows<Row>(
     plan: QueryPlan,
     queryable: SqlQueryable,
     options: ActivityExecuteOptions | undefined,
-    bind: (run: SqlStatementActivityRun, codecCtx: SqlCodecCallContext) => Promise<BoundQuery>,
+    bind: (
+      run: SqlStatementActivityRun,
+      codecCtx: SqlCodecCallContext,
+      send: (bound: BoundQuery) => Promise<StatementSteps<Row>>,
+    ) => Promise<StatementSteps<Row>>,
   ): AsyncIterableResult<Row> {
     this.ensureCodecRegistryValidated();
     const { codecCtx, contextFields } = this.createQueryContexts(options);
@@ -1007,49 +1014,49 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
           const parent = this.parentOf(transaction, options);
           return { middleware: this.middleware, plan, context: contextFields, parent };
         },
-        open: async (run) => {
-          const { exec, request, decodeContext } = await bind(run, codecCtx);
-          const decodeRow = recordDecoder(decodeContext, codecCtx, this.getListDecoder());
-          transaction?.assertOpen();
-          await this.setupDriverExecution(exec);
-          sent = { exec, at: Date.now() };
-          checkAborted(codecCtx, 'stream');
+        open: (run) =>
+          bind(run, codecCtx, async ({ exec, request, decodeContext }) => {
+            const decodeRow = recordDecoder(decodeContext, codecCtx, this.getListDecoder());
+            transaction?.assertOpen();
+            await this.setupDriverExecution(exec);
+            sent = { exec, at: Date.now() };
+            checkAborted(codecCtx, 'stream');
 
-          let fromDriver = false;
-          const steps = await run.openRows(
-            exec,
-            () => {
-              transaction?.assertOpen();
-              fromDriver = true;
-              return queryable.query<Record<string, unknown>>(request);
-            },
-            (row) => {
-              // The first row is here, so close() no longer waits for the statement.
-              endOperation();
-              const decoded = fromDriver
-                ? decodeRow(row)
-                : awaitRowValues(row, decodeContext, codecCtx).then(decodeRow);
-              return blindCast<
-                Row | Promise<Row>,
-                'decoded SQL rows match the query plan result type'
-              >(decoded);
-            },
-          );
+            let fromDriver = false;
+            const steps = await run.openRows(
+              exec,
+              () => {
+                transaction?.assertOpen();
+                fromDriver = true;
+                return queryable.query<Record<string, unknown>>(request);
+              },
+              (row) => {
+                // The first row is here, so close() no longer waits for the statement.
+                endOperation();
+                const decoded = fromDriver
+                  ? decodeRow(row)
+                  : awaitRowValues(row, decodeContext, codecCtx).then(decodeRow);
+                return blindCast<
+                  Row | Promise<Row>,
+                  'decoded SQL rows match the query plan result type'
+                >(decoded);
+              },
+            );
 
-          let readBefore = false;
-          return {
-            // Checked before the driver is asked for another row, so that none is read after an abort.
-            next: () => {
-              if (readBefore) checkAborted(codecCtx, 'stream');
-              readBefore = true;
-              return steps.next();
-            },
-            close: (thrown) => {
-              thrownIn = thrown !== undefined;
-              return steps.close();
-            },
-          };
-        },
+            let readBefore = false;
+            return {
+              // Checked before the driver is asked for another row, so that none is read after an abort.
+              next: () => {
+                if (readBefore) checkAborted(codecCtx, 'stream');
+                readBefore = true;
+                return steps.next();
+              },
+              close: (thrown) => {
+                thrownIn = thrown !== undefined;
+                return steps.close(thrown);
+              },
+            };
+          }),
         ended: (outcome) => {
           if (sent === undefined) return;
           endOperation();
@@ -1117,13 +1124,13 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     queryable: SqlQueryable,
     options?: ActivityExecuteOptions,
   ): AsyncIterableResult<Row> {
-    return this.#statementRows(plan, queryable, options, async (run, codecCtx) => {
+    return this.#statementRows(plan, queryable, options, async (run, codecCtx, send) => {
       const exec = await this.prepareOperation(plan, codecCtx, run);
-      return {
+      return send({
         exec,
         request: { sql: exec.sql, params: exec.params },
         decodeContext: buildDecodeContext(exec.ast, this.contractCodecs),
-      };
+      });
     });
   }
 
@@ -1270,17 +1277,18 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     queryable: SqlQueryable,
     options?: ActivityExecuteOptions,
   ): AsyncIterableResult<Row> {
-    return this.#statementRows(ps, queryable, options, (run, codecCtx) =>
-      this.#bindPrepared(run, ps, userParams, codecCtx),
+    return this.#statementRows(ps, queryable, options, (run, codecCtx, send) =>
+      this.#bindPrepared(run, ps, userParams, codecCtx, send),
     );
   }
 
-  async #bindPrepared<P, Row>(
+  async #bindPrepared<P, Row, Sent>(
     run: SqlStatementActivityRun,
     ps: PreparedStatementImpl<P, Row>,
     userParams: unknown,
     codecCtx: SqlCodecCallContext,
-  ): Promise<BoundQuery> {
+    send: (bound: BoundQuery) => Promise<Sent>,
+  ): Promise<Sent> {
     checkAborted(codecCtx, 'stream');
 
     // Resolve slot order to unencoded values so `beforeEncode`'s
@@ -1322,7 +1330,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       },
     };
 
-    return { exec, request, decodeContext: ps.decodeContext };
+    return send({ exec, request, decodeContext: ps.decodeContext });
   }
 
   /** Execute a prepared statement's statistics against a caller-supplied queryable through the full pipeline. A held connection must come from {@link ea_acquireRawConnection}. */

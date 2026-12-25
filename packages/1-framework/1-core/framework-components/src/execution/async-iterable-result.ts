@@ -1,3 +1,4 @@
+import { invariant } from '@internal/utils/assertions';
 import {
   iteratorConsumedError,
   MappedRows,
@@ -14,7 +15,7 @@ async function* failWith<Row>(error: unknown): AsyncGenerator<Row, void, unknown
 let takeRows: <Row>(result: AsyncIterableResult<Row>) => AsyncGenerator<Row, void, unknown>;
 
 export class AsyncIterableResult<Row> implements AsyncIterable<Row>, PromiseLike<Row[]> {
-  private readonly generator: AsyncGenerator<Row, void, unknown>;
+  private generator: AsyncGenerator<Row, void, unknown> | undefined;
   private consumedBy: RowConsumer | undefined;
   private bufferedArrayPromise: Promise<Row[]> | undefined;
 
@@ -33,9 +34,13 @@ export class AsyncIterableResult<Row> implements AsyncIterable<Row>, PromiseLike
   }
 
   private take(consumer: RowConsumer): AsyncGenerator<Row, void, unknown> {
+    const { generator } = this;
     if (this.consumedBy !== undefined) throw iteratorConsumedError(this.consumedBy);
+    invariant(generator !== undefined, 'A result that was not read has its rows');
     this.consumedBy = consumer;
-    return this.generator;
+    // A caller may keep the result, which must not keep the call, its transaction or its handle in memory.
+    this.generator = undefined;
+    return generator;
   }
 
   [Symbol.asyncIterator](): AsyncIterator<Row> {

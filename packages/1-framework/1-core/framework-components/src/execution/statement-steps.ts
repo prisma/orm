@@ -4,7 +4,7 @@ import { noMoreRows, type RowResult } from './row-source';
 /** The rows of a statement that was sent, one step at a time. A step that needs no waiting returns no promise. */
 export interface StatementSteps<Row> {
   next(): IteratorResult<Row, void> | Promise<IteratorResult<Row, void>>;
-  /** Ends the reading. Does nothing once the rows have ended or were closed. `thrown` holds the error when the caller threw one in. */
+  /** Ends the reading. Does nothing once the rows have ended or were closed. `thrown` holds the error when the caller threw one in; when closing fails too, it rejects with that error. */
   close(thrown?: { readonly error: unknown }): Promise<void>;
 }
 
@@ -23,17 +23,35 @@ export class SourceSteps<Raw, Row> implements StatementSteps<Row> {
   readonly #source: Source<Raw>;
   readonly #read: (raw: Raw) => Row | Promise<Row>;
   #open = true;
+  #first: Promise<IteratorResult<Raw>> | undefined;
 
   constructor(rows: AsyncIterable<Raw> | Iterable<Raw>, read: (raw: Raw) => Row | Promise<Row>) {
     this.#source = sourceOf(rows);
     this.#read = read;
   }
 
+  /** Asks for the first row now, not at the first `next()`. */
+  start(): this {
+    const { waits, iterator } = this.#source;
+    if (!waits) return this;
+    try {
+      this.#first = Promise.resolve(iterator.next());
+    } catch (error) {
+      this.#first = Promise.reject(error);
+    }
+    this.#first.catch(() => undefined);
+    return this;
+  }
+
   next(): RowResult<Row> | Promise<RowResult<Row>> {
     const { waits, iterator } = this.#source;
     let result: IteratorResult<Raw>;
     try {
-      if (waits) return Promise.resolve(iterator.next()).then(this.#step, this.#sourceFailed);
+      if (waits) {
+        const row = this.#first ?? Promise.resolve(iterator.next());
+        this.#first = undefined;
+        return row.then(this.#step, this.#sourceFailed);
+      }
       result = iterator.next();
     } catch (error) {
       return this.#sourceFailed(error);
@@ -45,10 +63,14 @@ export class SourceSteps<Raw, Row> implements StatementSteps<Row> {
     return this.#step(result);
   }
 
-  async close(): Promise<void> {
+  async close(thrown?: { readonly error: unknown }): Promise<void> {
     if (!this.#open) return;
     this.#open = false;
-    await this.#source.iterator.return?.();
+    try {
+      await this.#source.iterator.return?.();
+    } catch (error) {
+      throw thrown === undefined ? error : thrown.error;
+    }
   }
 
   readonly #step = (result: IteratorResult<Raw>): RowResult<Row> | Promise<RowResult<Row>> => {
