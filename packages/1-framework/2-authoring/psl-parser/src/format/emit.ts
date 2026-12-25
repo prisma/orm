@@ -449,14 +449,16 @@ function emitBlockBody(
   const openIndex = children.findIndex((el) => !(el instanceof SyntaxNode) && el.kind === 'LBrace');
 
   const headerComments = streamHeader(writer, node);
-  headerComments.push(...sameLineCommentsAfter(children, openIndex));
+  for (const comment of sameLineCommentsAfter(children, openIndex)) {
+    headerComments.push(comment);
+  }
   const [firstComment, ...otherComments] = headerComments;
   if (firstComment !== undefined) writer.comment(firstComment);
   else writer.newline();
 
   writer.indent();
   for (const comment of otherComments) writer.comment(comment);
-  walkRegion(writer, children, 'RBrace', classify);
+  walkRegion(writer, children, 'RBrace', classify, otherComments.length > 0);
   writer.unindent();
 
   writer.writeRaw('}');
@@ -499,6 +501,7 @@ function walkRegion(
   elements: readonly SyntaxElement[],
   closeKind: 'RBrace' | undefined,
   classify: MemberClassifier,
+  hasLeadingComments = false,
 ): void {
   let sawOpenBrace = closeKind === undefined;
   let sawContent = false;
@@ -518,11 +521,17 @@ function walkRegion(
           `Formatter has no rule for a ${element.kind} node at offset ${element.offset}; formatting would drop its text`,
         );
       }
-      if (!ledByComment) {
-        if (newlines >= 2 && sawContent && !writer.lastIsBlank()) writer.blank();
-        else if (separationBlankWanted(writer, member.category, sawContent, lastWasRegular)) {
-          writer.blank();
-        }
+      if (
+        newlines >= 2 &&
+        (hasLeadingComments || (sawContent && (!ledByComment || closeKind === 'RBrace'))) &&
+        !writer.lastIsBlank()
+      ) {
+        writer.blank();
+      } else if (
+        !ledByComment &&
+        separationBlankWanted(writer, member.category, sawContent, lastWasRegular)
+      ) {
+        writer.blank();
       }
 
       const trailing = sameLineTrailingComment(elements, i);
@@ -552,8 +561,9 @@ function walkRegion(
         // Same-line comment trailing the opening `{`: owned by the block header.
         continue;
       }
-      if (newlines >= 2 && sawContent && !writer.lastIsBlank()) writer.blank();
-      else if (!ledByComment) {
+      if (newlines >= 2 && (sawContent || hasLeadingComments) && !writer.lastIsBlank()) {
+        writer.blank();
+      } else if (!ledByComment) {
         const led = leadingMemberAfter(elements, i, classify);
         if (led && separationBlankWanted(writer, led, sawContent, lastWasRegular)) writer.blank();
       }
