@@ -18,7 +18,7 @@ Spec: [spec.md](spec.md). Coordinator: isabella-33.
 | 4 | `@@view` in a Prisma 8 schema, and `contract print` | 3c | In progress |
 | 5 | The Prisma 7 reader reads `view` blocks | 4, TML-4404 | Not started |
 | 6a | SQLite | 3c | Merged, #31671 |
-| 6b | Includes match by the relation's columns | 6a | Not started |
+| 6b | Includes match by the relation's columns | 6a | Merged, #31676 |
 | 6c | MySQL and MariaDB | 6b | Not started |
 
 Every slice tests first, and proves itself with the test files it touches, `pnpm typecheck` and lint for its packages, and `pnpm lint:deps`. CI runs the whole suites. Each slice updates the docs its own change makes wrong. "Criteria" are the spec's acceptance criteria.
