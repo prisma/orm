@@ -394,7 +394,7 @@ function emitTypesBlock(
 }
 
 function emitTopLevel(writer: LineWriter, document: DocumentAst): void {
-  walkRegion(writer, Array.from(document.syntax.children()), undefined, (node) => {
+  walkRegion(writer, Array.from(document.syntax.children()), 0, (node) => {
     const declaration = castTopLevelDeclaration(node);
     if (declaration) return nestedBlockMember(writer, declaration);
     return undefined;
@@ -449,15 +449,15 @@ function emitBlockBody(
   const openIndex = children.findIndex((el) => !(el instanceof SyntaxNode) && el.kind === 'LBrace');
 
   const headerComments = streamHeader(writer, node);
-  const openingComment = sameLineCommentAfter(children, openIndex);
-  if (openingComment !== undefined) headerComments.push(openingComment);
+  const openingComment = sameLineTrailingComment(children, openIndex);
+  if (openingComment.text !== undefined) headerComments.push(openingComment.text);
   const [firstComment, ...otherComments] = headerComments;
   if (firstComment !== undefined) writer.comment(firstComment);
   else writer.newline();
 
   writer.indent();
   for (const comment of otherComments) writer.comment(comment);
-  walkRegion(writer, children, 'RBrace', classify);
+  walkRegion(writer, children, (openingComment.index ?? openIndex) + 1, classify);
   writer.unindent();
 
   writer.writeRaw('}');
@@ -498,21 +498,19 @@ function streamHeader(writer: LineWriter, node: SyntaxNode): string[] {
 function walkRegion(
   writer: LineWriter,
   elements: readonly SyntaxElement[],
-  closeKind: 'RBrace' | undefined,
+  startIndex: number,
   classify: MemberClassifier,
 ): void {
-  let sawOpenBrace = closeKind === undefined;
   let sawContent = false;
   let lastWasRegular = false;
   let ledByComment = false;
   let newlines = 0;
 
-  for (let i = 0; i < elements.length; i++) {
+  for (let i = startIndex; i < elements.length; i++) {
     const element = elements[i];
     if (element === undefined) continue;
 
     if (element instanceof SyntaxNode) {
-      if (!sawOpenBrace) continue;
       const member = classify(element);
       if (member === undefined) {
         throw new InvariantError(
@@ -536,23 +534,13 @@ function walkRegion(
       continue;
     }
 
-    if (element.kind === 'LBrace' && closeKind === 'RBrace' && !sawOpenBrace) {
-      sawOpenBrace = true;
-      newlines = 0;
-      continue;
-    }
-    if (!sawOpenBrace) continue;
-    if (closeKind === 'RBrace' && element.kind === 'RBrace') break;
+    if (element.kind === 'RBrace') break;
     if (element.kind === 'Whitespace') continue;
     if (element.kind === 'Newline') {
       newlines += 1;
       continue;
     }
     if (element.kind === 'Comment') {
-      if (closeKind === 'RBrace' && newlines === 0 && !sawContent) {
-        // Same-line comment trailing the opening `{`: owned by the block header.
-        continue;
-      }
       if (newlines >= 2 && sawContent && !writer.lastIsBlank()) writer.blank();
       else if (!ledByComment) {
         const led = leadingMemberAfter(elements, i, classify);
@@ -594,9 +582,9 @@ function leadingMemberAfter(
 
 function sameLineTrailingComment(
   elements: readonly SyntaxElement[],
-  memberIndex: number,
+  index: number,
 ): { text: string | undefined; index: number | undefined } {
-  for (let i = memberIndex + 1; i < elements.length; i++) {
+  for (let i = index + 1; i < elements.length; i++) {
     const element = elements[i];
     if (element === undefined) continue;
     if (element instanceof SyntaxNode) break;
@@ -605,21 +593,6 @@ function sameLineTrailingComment(
     break;
   }
   return { text: undefined, index: undefined };
-}
-
-function sameLineCommentAfter(
-  children: readonly SyntaxElement[],
-  openIndex: number,
-): string | undefined {
-  for (let i = openIndex + 1; i < children.length; i++) {
-    const child = children[i];
-    if (child === undefined) continue;
-    if (child instanceof SyntaxNode) return undefined;
-    if (child.kind === 'Whitespace') continue;
-    if (child.kind === 'Comment') return child.text;
-    return undefined;
-  }
-  return undefined;
 }
 
 interface AlignmentColumns {

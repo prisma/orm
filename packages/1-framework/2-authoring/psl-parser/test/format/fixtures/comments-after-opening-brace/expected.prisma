@@ -1,0 +1,10 @@
+model X { /* mark1 */
+  // mark2
+  id Int @id
+}
+
+enum Role { /* first */
+  /* second */
+  /* third */
+  USER
+}
