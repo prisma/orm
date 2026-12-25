@@ -61,12 +61,17 @@ const contributions: AuthoringContributions = {
   },
 };
 
-function interpret(schema: string, authoringContributions = contributions) {
+function interpret(
+  schema: string,
+  authoringContributions = contributions,
+  spaces: Readonly<Record<string, Contract>> = {},
+) {
   return interpretSqlContract(schema, {
     target: postgresTarget,
     scalarColumnDescriptors: postgresNativeScalarTypeDescriptors,
     authoringContributions,
-    composedExtensionContracts: new Map(),
+    composedExtensions: Object.keys(spaces),
+    composedExtensionContracts: new Map(Object.entries(spaces)),
     createNamespace: createTestSqlNamespace,
     ...fixtureInterpreterTypes,
     requiredCapabilities: ['db.checkConstraint', 'db.scalarList'],
@@ -222,6 +227,43 @@ model Totals {
       'model mixin Computed {\n  total Int\n  @@view\n}\n\nmodel Totals {\n  +Computed\n}\n',
     );
     expect(Object.keys(entriesOf(contract).view)).toEqual(['Totals']);
+  });
+});
+
+describe("a relation into an extension's contract", () => {
+  const spaces = { acme: contractOf(CUSTOMER + TOTALS) };
+  const relationTo = (target: string, attributes: string, argument = '') => `model Local {
+  id     Int @id
+  ref    Int
+  target acme:public.${target}? @relation(fields: [ref], references: [${target === 'Totals' ? 'customerId' : 'id'}]${argument})
+${attributes}
+}
+`;
+
+  it.each([
+    ['to a view', relationTo('Totals', ''), 'table'],
+    ['from a view', relationTo('Customer', '  @@view').replace(' @id', ''), 'view'],
+  ])('has no foreign key %s, and may be optional over a required field', (_, schema, kind) => {
+    const result = interpret(schema, contributions, spaces);
+    expect(result.ok ? [] : result.failure.diagnostics).toEqual([]);
+    if (!result.ok) return;
+    const { entries } = JSON.parse(JSON.stringify(result.value.storage.namespaces['public']));
+    expect(entries[kind].Local.foreignKeys ?? []).toEqual([]);
+    expect(
+      result.value.domain.namespaces['public']?.models['Local']?.relations['target'],
+    ).toMatchObject({ nullable: true, to: { space: 'acme' } });
+  });
+
+  it('refuses the arguments of a foreign key on one to a view', () => {
+    const result = interpret(
+      relationTo('Totals', '', ', onDelete: Cascade'),
+      contributions,
+      spaces,
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      failure: { diagnostics: [{ code: 'PSL_NOT_ALLOWED_ON_VIEW' }] },
+    });
   });
 });
 
