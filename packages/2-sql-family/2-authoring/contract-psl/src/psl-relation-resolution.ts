@@ -511,7 +511,7 @@ export function applyBackrelationCandidates<K extends ModelKey = string>(input: 
       }
       input.diagnostics.push({
         code: 'PSL_ORPHANED_BACKRELATION',
-        message: `Backrelation field "${modelName(candidate.modelName)}.${candidate.field.name}" has no matching FK-side relation on model "${modelName(candidate.targetModelName)}". Add @relation(fields: [...], references: [...]) on the FK-side relation${candidate.isList ? ' or use an explicit join model for many-to-many' : ''}.${candidate.relationName === undefined ? '' : ` This field has the name "${candidate.relationName}", so the other side needs @relation("${candidate.relationName}") too${candidate.isList ? `: for many-to-many, the relation from the join model to "${modelName(candidate.modelName)}"` : ''}.`}`,
+        message: `Backrelation field "${modelName(candidate.modelName)}.${candidate.field.name}" has no matching FK-side relation on model "${modelName(candidate.targetModelName)}". Add @relation(fields: [...], references: [...]) on the FK-side relation${candidate.isList ? ' or use an explicit join model for many-to-many' : ''}.${candidate.relationName === undefined || getAttribute(candidate.field.attributes, 'relation') === undefined ? '' : ` This field has the name "${candidate.relationName}", so the other side needs @relation("${candidate.relationName}") too${candidate.isList ? `: for many-to-many, the relation from the join model to "${modelName(candidate.modelName)}"` : ''}.`}`,
         ...source.at(candidate.field.span),
       });
       continue;
