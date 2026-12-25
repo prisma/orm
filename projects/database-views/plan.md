@@ -17,9 +17,9 @@ Spec: [spec.md](spec.md). Coordinator: isabella-33.
 | 3c | TypeScript declares a view | 2b, 3b | Merged, #31669 |
 | 4 | `@@view` in a Prisma 8 schema, and `contract print` | 3c | Merged, #31674 |
 | 5 | The Prisma 7 reader reads `view` blocks | 4, TML-4404 | In progress |
-| 6a | SQLite | 3c | Merged, #31671 |
+| 6a | SQLite | 4 | Merged, #31671 |
 | 6b | Includes match by the relation's columns | 6a | Merged, #31676 |
-| 6c | MySQL and MariaDB | 6b | In progress |
+| 6c | MySQL and MariaDB | 6b | Merged, #31678 |
 
 Every slice tests first, and proves itself with the test files it touches, `pnpm typecheck` and lint for its packages, and `pnpm lint:deps`. CI runs the whole suites. Each slice updates the docs its own change makes wrong. "Criteria" are the spec's acceptance criteria.
 
@@ -154,7 +154,7 @@ The upgrade guide says what to do for people who read a view through a model wit
 
 **Outcome.** The same reading, verification and planning. MySQL's planner has no step left to fill in at all yet, so 6c builds that. A plain `String` on a MySQL view arrives with length 191 from its type constructor and has to ask for the real length, in TypeScript and PSL. Its DDL commits as it runs, so the state after a failed migration needs a test.
 
-**The error codes.** Two refusals go away in this project: `PSL.PRISMA7_RELATION_MODE_UNSUPPORTED` in slice 5, and `PSL.PRISMA7_VIEW_UNSUPPORTED` in the last of 5, 6a and 6c to merge. For each, that slice checks whether every input that raised the code in 8.0.1 is now accepted. If some are still refused, the code stays for them. If none are, the slice proves it, removes the code and records it in `packages/9-public/removed-error-codes.json`, starts its entry in the error reference with "Retired.", and adds a line for the release notes to TML-4382. The first slice to do so also adds this case to "Public API Compatibility" and ADR 239: a code may go when every input that raised it in the last release is now accepted, and no other code is raised for it.
+**The error codes.** One refusal goes away in this project: `PSL.PRISMA7_RELATION_MODE_UNSUPPORTED`, in slice 5. `PSL.PRISMA7_VIEW_UNSUPPORTED` stays, for a view that states what a view can't have and for a target that refuses views. Slice 5 checks whether every input that raised the code in 8.0.1 is now accepted. If some are still refused, the code stays for them. If none are, the slice proves it, removes the code and records it in `packages/9-public/removed-error-codes.json`, starts its entry in the error reference with "Retired.", and adds a line for the release notes to TML-4382. The first slice to do so also adds this case to "Public API Compatibility" and ADR 239: a code may go when every input that raised it in the last release is now accepted, and no other code is raised for it.
 
 From the review of 2a: the `SqliteDatabase` and `MysqlDatabase` classes turn only tables into class instances, and MySQL's filling of type parameters turns a `StorageView` into a plain object. Both must construct views once the refusal goes.
 
@@ -165,6 +165,8 @@ From the review of 3a: `resolveControlPolicy` in the SQLite and MySQL targets lo
 `contractToSchemaIR` fills `SqlSchemaIR.views` since 3a, so each planner leaves view issues out, as PostgreSQL's does. SQLite also rebuilds its tree in two places that copy only tables: `mapTables` in `working-schema.ts` and `withRecordKeyNames` in `diff-database-schema.ts`.
 
 The decisions in PostgreSQL's `view-planning.ts` and most texts in `view-advice.ts` hold for every SQL database. 6a moves them to the SQL family, and publishes as little as it can.
+
+**`@@view` on the other databases.** The schema reader has no list of databases; the refusal in a target is the only switch. #31671 is stacked on #31674 and takes SQLite out of `view-in-schema.unsupported-targets.test.ts`, out of the entry of `PSL_VIEW_UNSUPPORTED_TARGET` and out of the docs page and the skill, and adds a test that a SQLite schema with `@@view` stores what TypeScript stores, and one that reads the view. 6c does the same for MySQL and MariaDB and deletes that test file.
 
 **6c, from the reviews of 6a.** On MySQL and MariaDB the operations before a failure are already committed. So a `DROP VIEW` step may run a second time and needs `IF EXISTS`, and the advice says what is already applied; the family's `declaredViewsBlockAdvice` assumes that a failed run changed nothing. MySQL lets a table be dropped or changed under a view, as SQLite does for a drop, so the runner checks at the end that each declared view that could be read before can still be read. A warning or an error never names a cast that can change a value: on SQLite `cast(sum(price) as text)` hid the rounding of a total.
 

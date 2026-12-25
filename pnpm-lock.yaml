@@ -4989,6 +4989,9 @@ importers:
       '@internal/sql-contract':
         specifier: workspace:8.0.1
         version: link:../../../../2-sql-family/1-core/contract
+      '@internal/sql-errors':
+        specifier: workspace:8.0.1
+        version: link:../../../../2-sql-family/1-core/errors
       '@internal/sql-relational-core':
         specifier: workspace:8.0.1
         version: link:../../../../2-sql-family/4-lanes/relational-core
@@ -5434,6 +5437,9 @@ importers:
       '@internal/adapter-mysql':
         specifier: workspace:8.0.1
         version: link:../1-mysql/2-adapter
+      '@internal/cli':
+        specifier: workspace:8.0.1
+        version: link:../../../1-framework/3-tooling/cli
       '@internal/contract':
         specifier: workspace:8.0.1
         version: link:../../../1-framework/0-foundation/contract

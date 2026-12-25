@@ -14,6 +14,7 @@ import type {
   SqlIndexIRInput,
   SqlReferentialAction,
   SqlUniqueIRInput,
+  SqlViewIR,
 } from '@internal/sql-schema-ir/types';
 import { RelationalSchemaNodeKind, SqlSchemaIR, SqlTableIR } from '@internal/sql-schema-ir/types';
 import { readMysqlDefault } from '@internal/target-mysql/default-normalizer';
@@ -101,7 +102,7 @@ const REFERENTIAL_ACTIONS: Readonly<Record<string, SqlReferentialAction>> = {
 };
 
 /** Stores `value` as an own key of `target`, so a name the database returns, such as `__proto__`, is a key rather than the prototype. */
-function defineOwn<Value>(target: Record<string, Value>, key: string, value: Value): void {
+export function defineOwn<Value>(target: Record<string, Value>, key: string, value: Value): void {
   Object.defineProperty(target, key, {
     value,
     enumerable: true,
@@ -372,6 +373,7 @@ export async function buildMysqlSchemaIR(
   dataTypes: readonly DataType[],
   readLiteralDefault: ReadLiteralDefault,
   declared: DeclaredIndexes = NOTHING_DECLARED,
+  views: Readonly<Record<string, SqlViewIR>> = {},
 ): Promise<SqlSchemaIR> {
   const columnsByTable = groupBy(rows.columns, (row) => row.table_name);
   const indexesByTable = groupBy(rows.indexes, (row) => row.table_name);
@@ -396,5 +398,5 @@ export async function buildMysqlSchemaIR(
       ),
     );
   }
-  return new SqlSchemaIR({ tables, databaseVersionText: rows.databaseVersionText });
+  return new SqlSchemaIR({ tables, views, databaseVersionText: rows.databaseVersionText });
 }

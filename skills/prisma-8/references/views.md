@@ -7,12 +7,12 @@ A model can be read from a database view, plain or materialized. The contract ho
 ## When to Use
 
 - The user wants a model over a view or a materialized view, or computed values such as totals per customer.
-- `migration plan` left a `placeholder('the SQL of view …')`, or on SQLite `placeholder('the SQL that creates view …')`, or `db init`, `db update` or `db migrate` names a view.
+- `migration plan` left a `placeholder('the SQL of view …')`, or on SQLite, MySQL and MariaDB `placeholder('the SQL that creates view …')`, or `db init`, `db update` or `db migrate` names a view.
 - The user wants to change a view's SQL or columns, or remove it.
 
 ## What works where
 
-- **PostgreSQL and SQLite.** MySQL and MariaDB refuse a contract with a view. The statements below are PostgreSQL's; on SQLite read [On SQLite](#on-sqlite) too before you write any.
+- **PostgreSQL, SQLite, MySQL and MariaDB.** The statements below are PostgreSQL's. Before you write any for another database, read [On SQLite](#on-sqlite) or [On MySQL and MariaDB](#on-mysql-and-mariadb) too.
 - **A TypeScript contract only.** A Prisma schema (`contract.prisma`) can't declare a view yet: there is no `@@view` attribute and no `view` block. Don't move a project to a TypeScript contract for this without asking. In a Prisma schema, read a view through a model with `@@map` and `@@control(observed)`, whose differences `db verify` only warns about, or with raw SQL (`references/queries-postgres.md`).
 - `contract infer` and `db schema` don't show views. Read the columns from the database, for example with `\d+ customer_totals`, or `select attname, format_type(atttypid, atttypmod) from pg_attribute where attrelid = 'customer_totals'::regclass and attnum > 0`.
 
@@ -36,7 +36,7 @@ const CustomerTotals = model('CustomerTotals', {
 - **Types have to match what the view returns.** `count(*)` is a `bigint`: declare `type.BigInt()`, or cast in the SQL (`count(*)::int`) and declare `type.Int()`. `sum()` of a `numeric` is a `numeric` without precision: declare a bare `type.Decimal()`. `db verify` names the type the view returns.
 - **Nullability and uniqueness are not checked.** The database doesn't record them for a view. A wrong statement gives wrong results without an error, so derive them from the SQL: `sum` and `max` over a nullable column, and outer joins, can give null; `GROUP BY customer_id` makes `customer_id` unique. When unsure, write `.optional()` and leave `.unique()` out: reading the view and including its relations need no unique key, only `whereUnique()` and a `rel.hasOne` to the view do.
 - **Refused on a view:** `.id()` (write `.unique()`), `.default()`, `.onCreate()`, `.onUpdate()` and types that carry them such as `type.temporal.UpdatedAt()`, a name for a unique key, `indexes`, `checks`, `foreignKeys`, `.sql({ fk })` on a relation, row policies, and any `control` but `'external'` (the default) and `'observed'`. The error says what to write instead.
-- `control: 'observed'` is for a view that someone else owns and may change: a difference is only a warning, and migrations leave no step for it.
+- `control: 'observed'` is for a view that someone else owns and may change: `db verify`, `db init` and `db update` only warn about a difference, `db migrate` says nothing, and migrations leave no step for it.
 
 **Relations.** There is no foreign key, so write `optional: true` on `rel.belongsTo` unless the row is always there. `rel.hasMany`, `rel.hasOne` and `rel.manyToMany` on a view join on its unique key when it has exactly one, on one field. Otherwise, and when `by` refers to another field of the view than that key, name the fields, because `by` alone would join it with the key and give wrong rows: `rel.hasMany(Order, { by: ['year', 'region'], localFields: ['year', 'region'] })`. A table that a view refers to by another field than its primary key needs it too: `rel.hasOne(CustomerTotals, { by: 'customerEmail', localFields: 'email' })`. For `rel.hasOne` the field in `by` has to be `.unique()`. In `rel.manyToMany`, `targetFields` names the fields of the target. A view can't be the junction (`through`). Don't join on a `json` column in PostgreSQL (`jsonb` works) or on an array: where includes load with a query for each relation, the include fails with `ORM.ROW_IDENTITY_MISSING`.
 
@@ -143,6 +143,20 @@ Everything above holds, with `@prisma/orm-sqlite`, `requiredCapabilities: [...sq
 - **SQLite doesn't refuse every change that breaks a view,** such as a dropped table, or a new column whose name a join in the view uses without its table. Prisma fails the run when a view of the contract breaks: drop the view before the change, and create it after with SQL that fits. When the view leaves the contract with the table, put a step with `DROP VIEW` first, and keep the step at the end that reads the view: it passes when the view is gone. Prisma doesn't look at a view that nobody declared, so look for one in `sqlite_master` first.
 - **Changing only the view's SQL:** a data transform can't carry an `invariantId` on SQLite. Use a `rawSql` with `operationClass: 'data'` and `invariantId`. The current SQL is in `select sql from sqlite_master where name = '…'`.
 
+## On MySQL and MariaDB
+
+Everything above holds, with `@prisma/orm-mysql` or `@prisma/orm-mariadb`, `target: { id: 'mysql' }` or `{ id: 'mariadb' }` in a `rawSql`, names without a schema, and no materialized views, except:
+
+- **State the size.** A bare `type.String()` is `varchar(191)` and a bare `type.Decimal()` is `decimal(65,30)`, and `db verify` compares both. `count(*)` is `type.BigInt()`, `sum()` of an `Int` is `type.Decimal({ precision: 32, scale: 0 })`, and `sum()` of a `decimal(10,2)` is `type.Decimal({ precision: 32, scale: 2 })`. For the rest, take the type that `db verify` names, or read `show columns from customer_totals`. `type.NumericBigNumber()` matches a decimal of any size. A comparison or `EXISTS` is a `type.Boolean()`.
+- **Don't add a cast to make `db verify` pass** unless you know that every value fits. `cast(… as signed)` rounds and clamps, `char(n)` cuts, `decimal(p,s)` clamps and `double` rounds, all without an error. Change the field's type instead.
+- **Write `CREATE OR REPLACE VIEW`,** also when columns change. It resets `DEFINER`, `SQL SECURITY` and `WITH CHECK OPTION`, so copy them from `show create view customer_totals`. Grants stay.
+- **One statement in each string.** Add an entry to `execute` for each further one.
+- **A step can run twice.** What ran before a failure stays, and the next `db migrate` runs every `rawSql` step again. So write `CREATE OR REPLACE VIEW` and `DROP VIEW IF EXISTS`, never a bare `CREATE VIEW` or `DROP VIEW`.
+- **Dropping a table or a column under a view succeeds and breaks the view.** `db migrate` and `db update` then fail with `The run leaves a view that can't be read`, and the change stays. Before a migration that drops something, look for views that read it, and add a `rawSql` step after the drop with `CREATE OR REPLACE VIEW` and SQL that fits. After such a failure, do the same and run `db migrate` again; for `db update`, run the SQL and then the command. For an `observed` view the second run passes without a repair, so repair it or tell the user.
+- **`Unknown column …` in a view step of an earlier migration,** after a run that stopped: a later migration has already dropped the column. Add an empty one back by hand and run `db migrate` again. A database that was empty before can be created again instead.
+- **When the view leaves the contract** in a migration that drops a table or a column, put a step with `DROP VIEW IF EXISTS` first, and keep the check at the end.
+- **Changing only the view's SQL:** use a `rawSql` with `operationClass: 'data'` and `invariantId`, as on SQLite.
+
 ## Workflow — Read the view
 
 Reading is as on a table, includes and filters through relations too. Methods that write don't compile and fail with `ORM.OPERATION_UNSUPPORTED` (`reason: 'view'`). Write to the tables the view reads. A materialized view holds old rows until someone refreshes it: `` db.execute(db.raw.sql`REFRESH MATERIALIZED VIEW "public"."customer_totals"`.affectedCount().build()) ``.
@@ -151,12 +165,12 @@ Reading is as on a table, includes and filters through relations too. Methods th
 
 1. **Declaring the view as a table with `control: 'external'` in a TypeScript contract.** That was the way on 8.0. `db verify` finds no such table and reports it as missing, with its columns and keys. To move, change `table` to `view`, write `.unique()` in place of `.id()`, remove foreign keys, and plan a migration: it drops nothing, and its step keeps the existing view.
 2. **Deploying the contract before every application is upgraded.** 8.0 can't read a contract with a view, and says that a newer release wrote it.
-3. **`CREATE OR REPLACE VIEW` for changed columns.** PostgreSQL can only add columns at the end that way. Drop and create.
+3. **`CREATE OR REPLACE VIEW` for changed columns on PostgreSQL.** It can only add columns at the end that way. Drop and create.
 
 ## Checklist
 
 - [ ] Each field's type is the type the view returns, and `db verify` passes.
 - [ ] Every `.unique()` and every field without `.optional()` follows from the view's SQL.
 - [ ] The migrations hold the view's SQL, so that an empty database can be built from them.
-- [ ] After a change of only the SQL: `pg_get_viewdef` shows the new SQL in the database, the ref the deploy uses requires the id, and the user knows which databases need `--to <ref>`. `db verify` doesn't compare a view's SQL.
-- [ ] A step that drops a view also creates again its grants and, for a materialized view, its indexes.
+- [ ] After a change of only the SQL: `pg_get_viewdef`, or `show create view` on MySQL and MariaDB, shows the new SQL in the database, the ref the deploy uses requires the id, and the user knows which databases need `--to <ref>`. `db verify` doesn't compare a view's SQL.
+- [ ] On PostgreSQL, a step that drops a view also creates again its grants and, for a materialized view, its indexes.

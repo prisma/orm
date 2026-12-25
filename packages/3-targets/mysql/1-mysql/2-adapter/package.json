@@ -22,6 +22,7 @@
     "@internal/framework-components": "workspace:8.0.1",
     "@internal/migration-tools": "workspace:8.0.1",
     "@internal/sql-contract": "workspace:8.0.1",
+    "@internal/sql-errors": "workspace:8.0.1",
     "@internal/sql-relational-core": "workspace:8.0.1",
     "@internal/sql-runtime": "workspace:8.0.1",
     "@internal/sql-schema-ir": "workspace:8.0.1",

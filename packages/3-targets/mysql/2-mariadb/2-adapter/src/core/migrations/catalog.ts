@@ -3,9 +3,11 @@ import {
   type MysqlCatalogQueries,
   type MysqlCatalogRows,
   type MysqlColumnRow,
+  type MysqlViewColumnType,
   readMysqlCatalog,
 } from '@internal/adapter-mysql/control';
 import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
+import { mysqlJson } from '@internal/target-mysql/data-types';
 import {
   isMysqlBlobColumnType,
   isMysqlBytesColumnType,
@@ -157,3 +159,12 @@ export async function readMariadbCatalog(
     columns: catalog.columns.map((row) => asJsonColumn(asMysqlColumnRow(row), jsonColumns)),
   };
 }
+
+const COMPUTED_DATE_COMMENT = /\s*\/\* mariadb-5\.3 \*\/$/;
+const TEXT = /^(?:(?:var)?char\(\d+\)|(?:tiny|medium|long)?text)$/i;
+
+/** The type of a view's column as MySQL 8.4 would report it. MariaDB adds a comment to the type of a computed date or time. A view's column has no `json_valid` check, and what `json_object` returns is a `varchar`, so nothing tells a document from text: any text matches a declared `json`, whose codec refuses what is no JSON. */
+export const mariadbViewColumnType: MysqlViewColumnType = (reported, declaredDataType) => {
+  const type = reported.replace(COMPUTED_DATE_COMMENT, '');
+  return declaredDataType === mysqlJson.id && TEXT.test(type) ? 'json' : type;
+};

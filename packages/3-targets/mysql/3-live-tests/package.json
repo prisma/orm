@@ -17,6 +17,7 @@
   "devDependencies": {
     "@internal/adapter-mariadb": "workspace:8.0.1",
     "@internal/adapter-mysql": "workspace:8.0.1",
+    "@internal/cli": "workspace:8.0.1",
     "@internal/contract": "workspace:8.0.1",
     "@internal/driver-mariadb": "workspace:8.0.1",
     "@internal/driver-mysql": "workspace:8.0.1",

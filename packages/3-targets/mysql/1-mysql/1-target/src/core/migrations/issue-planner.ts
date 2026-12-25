@@ -45,6 +45,7 @@ import {
   DropUniqueCall,
   foreignKeySpecOf,
   type MysqlOpFactoryCall,
+  type ViewSqlCall,
 } from './op-factory-call';
 
 /**
@@ -286,7 +287,9 @@ const CALL_ORDER: readonly MysqlOpFactoryCall['factoryName'][] = [
   'rawSql',
 ];
 
-function locationOfCall(call: MysqlOpFactoryCall): SqlPlannerConflictLocation | undefined {
+function locationOfCall(
+  call: MysqlOpFactoryCall | ViewSqlCall,
+): SqlPlannerConflictLocation | undefined {
   return 'tableName' in call
     ? {
         entityKind: 'table',
@@ -298,7 +301,7 @@ function locationOfCall(call: MysqlOpFactoryCall): SqlPlannerConflictLocation | 
 }
 
 export function conflictForDisallowedCall(
-  call: MysqlOpFactoryCall,
+  call: MysqlOpFactoryCall | ViewSqlCall,
   allowed: readonly string[],
 ): SqlPlannerConflict {
   const callLocation = locationOfCall(call);

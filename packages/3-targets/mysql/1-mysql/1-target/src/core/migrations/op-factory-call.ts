@@ -1,3 +1,5 @@
+import { CliStructuredError } from '@internal/errors/control';
+import { errorUnfilledPlaceholder } from '@internal/errors/migration';
 import { createSqlTextSources, type SqlTextSources } from '@internal/family-sql/control';
 import type { ExecuteRequestLowerer } from '@internal/family-sql/control-adapter';
 import type {
@@ -28,6 +30,8 @@ import {
   type Op,
   step,
   tableChecks,
+  tableNotViewAbsentCheck,
+  viewAbsentCheck,
 } from './operations';
 import { buildTargetDetails } from './planner-target-details';
 
@@ -226,6 +230,41 @@ export class DropTableCall extends MysqlOpFactoryCallNode {
 
   renderTypeScript(): string {
     return `this.dropTable({ table: ${jsonToTsSource(this.tableName)} })`;
+  }
+}
+
+/**
+ * The drop of a table whose name a view takes in the same plan. Its check afterwards leaves views out, so that a run repeated after a failure finds the table gone although the view has its name. `this.dropTable` has no such check, so the operation is written out.
+ */
+export class DropTableForViewCall extends MysqlOpFactoryCallNode {
+  readonly factoryName = 'rawSql' as const;
+  readonly operationClass = 'destructive' as const;
+  readonly label: string;
+
+  constructor(
+    readonly tableName: string,
+    readonly targetId: string,
+  ) {
+    super();
+    this.label = new DropTableCall(tableName).label;
+    this.freeze();
+  }
+
+  toOp(): Op {
+    return {
+      ...new DropTableCall(this.tableName).toOp(undefined, this.targetId),
+      postcheck: [
+        tableNotViewAbsentCheck(this.tableName, `verify table "${this.tableName}" is gone`),
+      ],
+    };
+  }
+
+  renderTypeScript(): string {
+    return `rawSql(${jsonToTsSource(this.toOp())})`;
+  }
+
+  override importRequirements(): readonly ImportRequirement[] {
+    return [{ moduleSpecifier: MIGRATION_MODULE, symbol: 'rawSql' }];
   }
 }
 
@@ -634,6 +673,95 @@ export class RawSqlCall extends MysqlOpFactoryCallNode {
 
   override importRequirements(): readonly ImportRequirement[] {
     return [{ moduleSpecifier: MIGRATION_MODULE, symbol: 'rawSql' }];
+  }
+}
+
+const VIEW_CHANGE_VERBS = { create: 'Create', replace: 'Replace', drop: 'Drop' } as const;
+
+/**
+ * The step of one view, whose SQL the user writes: Prisma never writes DDL for a view. It is an ordinary `rawSql` operation with a placeholder. One that creates a view has no postcheck: a check that the view exists would skip the step where it replaces a view.
+ */
+export class ViewSqlCall extends MysqlOpFactoryCallNode {
+  readonly factoryName = 'rawSql' as const;
+  readonly operationClass: 'additive' | 'widening';
+  readonly label: string;
+  readonly viewName: string;
+  readonly change: 'create' | 'replace' | 'drop';
+  /** What the comment above the step says. */
+  readonly comment: string;
+  readonly #targetId: string;
+
+  constructor(input: {
+    readonly viewName: string;
+    readonly change: 'create' | 'replace' | 'drop';
+    readonly comment: string;
+    readonly targetId: string;
+  }) {
+    super();
+    this.viewName = input.viewName;
+    this.change = input.change;
+    this.operationClass = input.change === 'create' ? 'additive' : 'widening';
+    this.label = `${VIEW_CHANGE_VERBS[input.change]} view "${input.viewName}"`;
+    this.comment = input.comment;
+    this.#targetId = input.targetId;
+    this.freeze();
+  }
+
+  get #id(): string {
+    return `view.${this.viewName}`;
+  }
+
+  get #slot(): string {
+    return `the SQL that ${this.change === 'drop' ? 'drops' : 'creates'} view ${quoteIdentifier(this.viewName)}`;
+  }
+
+  toOp(): Promise<Op> {
+    const unfilled = errorUnfilledPlaceholder(this.#slot);
+    const operation = Promise.reject(
+      new CliStructuredError(unfilled.code, unfilled.message, {
+        ...ifDefined('why', unfilled.why),
+        ...ifDefined('fix', unfilled.fix),
+        meta: {
+          ...unfilled.meta,
+          operation: { id: this.#id, label: this.label, operationClass: this.operationClass },
+        },
+      }),
+    );
+    operation.catch(() => undefined);
+    return operation;
+  }
+
+  renderTypeScript(): string {
+    const postcheck =
+      this.change === 'drop'
+        ? [
+            viewAbsentCheck(
+              this.viewName,
+              `verify view ${quoteIdentifier(this.viewName)} is gone, so that a table can have its name`,
+            ),
+          ]
+        : [];
+    return [
+      ...this.comment.split(/\r\n|[\n\r\u2028\u2029]/).map((line) => `// ${line}`.trimEnd()),
+      'rawSql({',
+      `  id: ${jsonToTsSource(this.#id)},`,
+      `  label: ${jsonToTsSource(this.label)},`,
+      `  operationClass: ${jsonToTsSource(this.operationClass)},`,
+      `  target: { id: ${jsonToTsSource(this.#targetId)} },`,
+      '  precheck: [],',
+      '  execute: [',
+      `    { description: ${jsonToTsSource(this.label)}, sql: placeholder(${jsonToTsSource(this.#slot)}) },`,
+      '  ],',
+      `  postcheck: ${jsonToTsSource(postcheck)},`,
+      '})',
+    ].join('\n');
+  }
+
+  override importRequirements(): readonly ImportRequirement[] {
+    return ['rawSql', 'placeholder'].map((symbol) => ({
+      moduleSpecifier: MIGRATION_MODULE,
+      symbol,
+    }));
   }
 }
 

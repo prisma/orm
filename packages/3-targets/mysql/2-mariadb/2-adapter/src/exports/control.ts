@@ -5,7 +5,7 @@ import {
 } from '@internal/family-sql/control';
 import type { SqlControlAdapter } from '@internal/family-sql/control-adapter';
 import { mariadbAdapterDescriptorMeta } from '../core/descriptor-meta';
-import { readMariadbCatalog } from '../core/migrations/catalog';
+import { mariadbViewColumnType, readMariadbCatalog } from '../core/migrations/catalog';
 
 const mariadbAdapterDescriptor: SqlControlAdapterDescriptor<'mariadb'> = {
   ...mariadbAdapterDescriptorMeta,
@@ -14,7 +14,10 @@ const mariadbAdapterDescriptor: SqlControlAdapterDescriptor<'mariadb'> = {
     generatorDescriptors: [],
   },
   create(stack): SqlControlAdapter<'mariadb'> {
-    return createMysqlControlAdapter(stack, { readCatalog: readMariadbCatalog });
+    return createMysqlControlAdapter(stack, {
+      readCatalog: readMariadbCatalog,
+      viewColumnType: mariadbViewColumnType,
+    });
   },
 };
 

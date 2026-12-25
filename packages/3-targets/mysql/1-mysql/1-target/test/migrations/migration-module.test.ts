@@ -12,9 +12,11 @@ import {
   DropForeignKeyCall,
   DropIndexCall,
   DropTableCall,
+  DropTableForViewCall,
   DropUniqueCall,
   RawSqlCall,
   renameTableByHandOp,
+  ViewSqlCall,
 } from '../../src/core/migrations/op-factory-call';
 import { renderCallsToTypeScript } from '../../src/core/migrations/render-typescript';
 import { createMysqlPlanner } from './fixtures';
@@ -67,6 +69,8 @@ describe('the module a rendered MySQL migration imports from', () => {
       new DropForeignKeyCall('Post', 'Post_authorId_fkey'),
       new DropTableCall('User'),
       new RawSqlCall(renameTableByHandOp('Old', 'New', 'mysql')),
+      new DropTableForViewCall('Totals', 'mysql'),
+      new ViewSqlCall({ viewName: 'v', change: 'drop', comment: 'Fill in.', targetId: 'mysql' }),
     ];
     const moduleMembers: unknown[] = Object.values(opFactoryCalls);
     const callClasses = moduleMembers.filter(

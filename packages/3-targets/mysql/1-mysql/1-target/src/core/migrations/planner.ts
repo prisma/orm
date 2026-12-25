@@ -32,18 +32,25 @@ import {
   type SchemaDiffIssue,
   type SchemaOwnership,
 } from '@internal/framework-components/control';
-import { RelationalSchemaNodeKind, SqlSchemaIR } from '@internal/sql-schema-ir/types';
+import { RelationalSchemaNodeKind, SqlSchemaIR, SqlTableIR } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { mysqlError } from '../errors';
 import { quoteIdentifier } from '../sql-utils';
 import { mysqlContractToSchema } from './diff-database-schema';
-import { coalesceSubtreeIssues, issueNode, planIssues } from './issue-planner';
+import {
+  coalesceSubtreeIssues,
+  conflictForDisallowedCall,
+  issueNode,
+  planIssues,
+} from './issue-planner';
 import {
   DropColumnCall,
   DropTableCall,
+  DropTableForViewCall,
   type MysqlOpFactoryCall,
   RawSqlCall,
   renameTableByHandOp,
+  type ViewSqlCall,
 } from './op-factory-call';
 import {
   type MysqlMigrationTarget,
@@ -52,6 +59,8 @@ import {
 import type { MysqlPlanTargetDetails } from './planner-target-details';
 import { MYSQL_RESERVED_TABLES } from './reserved-tables';
 import { requireNoVariantRows } from './variant-rows';
+import { declaredViewNamed, declaresManagedTableNamed, planMysqlViews } from './view-planning';
+import { isViewIssue, withMysqlViewAdvice } from './view-types';
 
 export type MysqlPlanResult<TargetId extends string = 'mysql'> =
   | {
@@ -82,9 +91,9 @@ function tableTarget(table: string, column?: string) {
   };
 }
 
-function callSubjects(call: MysqlOpFactoryCall): CallSubjects {
+function callSubjects(call: MysqlOpFactoryCall | ViewSqlCall | DropTableForViewCall): CallSubjects {
   const dataLoss =
-    call instanceof DropTableCall
+    call instanceof DropTableCall || call instanceof DropTableForViewCall
       ? [{ ...tableTarget(call.tableName), loss: 'drop' as const }]
       : call instanceof DropColumnCall
         ? [{ ...tableTarget(call.tableName, call.columnName), loss: 'drop' as const }]
@@ -108,7 +117,26 @@ function isTableOwnedElsewhere(issue: SchemaDiffIssue, ownership: SchemaOwnershi
 }
 
 /**
- * The MySQL migration planner, for MySQL or a target that extends it. It diffs the contract's schema against the live one and plans creating and dropping tables, columns, indexes, unique constraints and foreign keys. Every other change, and every statement such as a rename, is refused with a conflict that says it is not yet supported on MySQL.
+ * Whether an issue is an extra table that has the name of a view this contract declares and that the origin contract doesn't declare as Prisma's to manage. Someone else put such a table there, and dropping it would lose its rows. On a server that ignores letter case the two names can differ in it: introspection then says that the view's name is taken. A managed table of the origin became a view, and is dropped as any table the contract no longer declares.
+ */
+function isUnmanagedTableUnderViewName(
+  issue: SchemaDiffIssue,
+  { contract, fromContract }: SqlMigrationPlannerPlanOptions,
+  { views = {} }: SqlSchemaIR,
+): boolean {
+  const node = issueNode(issue);
+  if (issueOutcome(issue) !== 'not-expected' || !(node instanceof SqlTableIR)) return false;
+  const hasNameOfView =
+    declaredViewNamed(contract, node.name) !== undefined ||
+    Object.values(views).some(
+      ({ name, occupiedBy }) =>
+        occupiedBy !== undefined && name.toLowerCase() === node.name.toLowerCase(),
+    );
+  return hasNameOfView && !declaresManagedTableNamed(fromContract, node.name);
+}
+
+/**
+ * The MySQL migration planner, for MySQL or a target that extends it. It diffs the contract's schema against the live one and plans creating and dropping tables, columns, indexes, unique constraints and foreign keys. For a view it leaves a step for the user's SQL, or refuses, as `planMysqlViews` says. Every other change, and every statement such as a rename, is refused with a conflict that says it is not yet supported on MySQL.
  */
 export class MysqlMigrationPlanner<TargetId extends string = 'mysql'>
   implements SqlMigrationPlanner<MysqlPlanTargetDetails>, MigrationPlanner<'sql', TargetId>
@@ -182,27 +210,51 @@ export class MysqlMigrationPlanner<TargetId extends string = 'mysql'>
         'The MySQL and MariaDB planner received a schema tree that neither their introspection nor contractToSchema built.',
       );
     }
-    const expected = mysqlContractToSchema(
-      options.contract,
-      sqlTypeLookupsOf(options.frameworkComponents),
-    );
+    const types = sqlTypeLookupsOf(options.frameworkComponents);
+    const expected = mysqlContractToSchema(options.contract, types);
     const actual = options.schema;
     const allowed = options.policy.allowedOperationClasses;
     const strict = allowed.includes('widening') || allowed.includes('destructive');
     const { ownership } = options;
-    const issues = coalesceSubtreeIssues(diffSchemas(expected, actual)).filter(
+    const allIssues = diffSchemas(expected, actual);
+    const issues = coalesceSubtreeIssues(allIssues.filter((issue) => !isViewIssue(issue))).filter(
       (issue) =>
+        !isUnmanagedTableUnderViewName(issue, options, actual) &&
         (strict || issueOutcome(issue) !== 'not-expected') &&
         (ownership === undefined || !isTableOwnedElsewhere(issue, ownership)),
     );
     const planned = planIssues({ issues, expected, actual, policy: options.policy });
     if (!planned.ok) return plannerFailure(planned.failure);
     const variantMoves = planVariantStorageMoves(options);
-    const calls = [
-      ...variantMoves.map(
-        (move) => new RawSqlCall(requireNoVariantRows(move, this.#target.targetId)),
-      ),
-      ...planned.value,
+    const views = planMysqlViews({
+      contract: options.contract,
+      fromContract: options.fromContract,
+      schema: actual,
+      viewIssues: withMysqlViewAdvice(allIssues.filter(isViewIssue), options.frameworkComponents),
+      expected,
+      originTree: () => mysqlContractToSchema(options.fromContract, types),
+      calls: [
+        ...variantMoves.map(
+          (move) => new RawSqlCall(requireNoVariantRows(move, this.#target.targetId)),
+        ),
+        ...planned.value,
+      ],
+      targetId: this.#target.targetId,
+    });
+    const refusedSteps = [...views.drops, ...views.steps].filter(
+      (step) => !allowed.includes(step.operationClass),
+    );
+    if (views.conflicts.length > 0 || refusedSteps.length > 0) {
+      return plannerFailure([
+        ...views.conflicts,
+        ...refusedSteps.map((step) => conflictForDisallowedCall(step, allowed)),
+      ]);
+    }
+    const calls = [...views.drops, ...views.calls, ...views.steps, ...views.checks];
+    const warnings = [
+      ...variantMoves.map(variantStorageMoveNotice),
+      ...views.removedWarnings,
+      ...views.differenceWarnings,
     ];
     return {
       kind: 'success',
@@ -236,7 +288,7 @@ export class MysqlMigrationPlanner<TargetId extends string = 'mysql'>
         removedVariants: [],
         movedVariants: variantMoves.map(({ model }) => model),
       }),
-      ...(variantMoves.length > 0 ? { warnings: variantMoves.map(variantStorageMoveNotice) } : {}),
+      ...(warnings.length > 0 ? { warnings } : {}),
     };
   }
 }
