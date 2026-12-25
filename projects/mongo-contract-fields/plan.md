@@ -112,6 +112,7 @@ One implementer works at a time, because the machine is shared. Order: A1, A2, B
 - **Also:** removing `@ignore` from a field and changing its type at once gives an empty plan without a warning, and the application then reads old values of another type. The plan has to say so.
 - **From the QA of B1:** removing `@ignore` from a required field says nothing about documents without the field. When a Prisma 8 schema leaves an ignored field out, the document check offers `checkDocuments: false`, with which the next update of such a document fails; it should name the three answers of the spec, declaring the field first. Whether the plan asks or stops there depends today on whether the saved contract already lists the field as ignored; it has to be the same in both cases.
 - **Also:** when one model of a collection drops a field that another ignores, the plan is refused with "move the models to separate collections". For a Prisma 6 schema the easiest answer is to mark the field `@ignore` in both, and the message should say so.
+- **Also:** the diagnostic for a field of type `Unsupported` in `contract-prisma6/src/interpreter.ts`, and its entry in `docs/reference/error-reference.md`, advise `@@ignore` on the model. If an earlier contract had the model, the next plan then proposes to drop its collection. The advice has to say so.
 
 ### B6. The upgrade, proved together with the migration-values project
 
