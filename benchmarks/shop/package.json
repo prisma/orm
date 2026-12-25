@@ -9,7 +9,7 @@
     "per-call": "node scripts/per-call.ts",
     "lint": "../../node_modules/.bin/biome check . --error-on-warnings",
     "test": "node --test \"scripts/*.test.ts\"",
-    "typecheck": "tsc && tsc --project .builds/release"
+    "typecheck": "tsc && for build in .builds/*/tsconfig.json; do tsc --project $build || exit 1; done"
   },
   "engines": {
     "node": ">=24"
@@ -17,7 +17,7 @@
   "dependencies": {
     "@prisma/adapter-pg": "7.10.0",
     "@prisma/client": "7.10.0",
-    "pg": "8.23.1"
+    "pg": "8.22.0"
   },
   "devDependencies": {
     "@types/node": "26.1.2",

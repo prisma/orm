@@ -1,13 +1,22 @@
-import { spawn } from 'node:child_process';
 import { loadavg } from 'node:os';
 import { join } from 'node:path';
-import { json } from 'node:stream/consumers';
-import { type Build, prepareBuilds } from './builds.ts';
+import { type Build, differingDependencies, prepareBuilds } from './builds.ts';
 import { differences } from './check.ts';
+import { copyOf, withCopy } from './clients.ts';
 import { readOptions } from './options.ts';
-import { conditions, medianRatio, percent, table } from './report.ts';
-import { main, onCores, requireCores, requireOnlyRun, shuffled } from './tools.ts';
-import { withCopy } from './versions.ts';
+import { outputOf } from './processes.ts';
+import {
+  baseTitle,
+  conditions,
+  meanOf,
+  noiseNote,
+  saveSamples,
+  shareAndSpread,
+  table,
+} from './report.ts';
+import { coreFor, main, requireCores, requireOnlyRun, shuffled } from './tools.ts';
+
+const TIMEOUT_MS = 10 * 60_000;
 
 interface Measurement {
   readonly times: Record<string, number>;
@@ -15,14 +24,8 @@ interface Measurement {
 }
 
 async function measure({ name, folder }: Build, core: number, round: number): Promise<Measurement> {
-  const [command, args] = onCores(
-    [core],
-    [process.execPath, join(folder, 'apps/per-call.ts'), String(round)],
-  );
-  const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'inherit'] });
-  return json(child.stdout).then(Object, () => {
-    throw new Error(`The measurement of ${name} failed`);
-  });
+  const command = [process.execPath, join(folder, 'apps/in-process.ts'), String(round)];
+  return JSON.parse(await outputOf(name, coreFor(core), command, TIMEOUT_MS));
 }
 
 async function measureRound(builds: Build[], round: number): Promise<Record<string, Measurement>> {
@@ -49,8 +52,9 @@ await main(async () => {
   const { builds: names, rounds } = readOptions(false);
   requireCores(names.length + 1);
   await requireOnlyRun();
-  const builds = withCopy(prepareBuilds(names));
-  const about = conditions(load, rounds, builds);
+  const prepared = prepareBuilds(names);
+  const builds = withCopy(prepared);
+  const about = conditions(load, rounds, builds, differingDependencies(prepared));
   const results: Record<string, Measurement>[] = [];
   for (let i = 0; i < rounds; i++) {
     console.error(`Round ${i + 1} of ${rounds}`);
@@ -71,9 +75,19 @@ await main(async () => {
     ),
   );
   console.log(
-    table(`As a share of ${first}, median of the rounds`, cases, columns, (name, column) =>
-      percent(medianRatio(samples(name, column), samples(name, first))),
+    table(`Our own ${baseTitle(first)}`, cases, columns, (name, column) =>
+      shareAndSpread(
+        samples(name, column),
+        meanOf(samples(name, first), samples(name, copyOf(first))),
+      ),
     ),
   );
-  console.log(`"${first} (copy)" is the same build as "${first}", so the difference is noise.`);
+  console.log(noiseNote(first));
+  saveSamples(
+    'per-call',
+    about,
+    results.map((round) =>
+      Object.fromEntries(Object.entries(round).map(([name, { times }]) => [name, times])),
+    ),
+  );
 });

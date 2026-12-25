@@ -1,8 +1,8 @@
 import { isDeepStrictEqual } from 'node:util';
 import type pg from 'pg';
+import { type Client, startServer } from './clients.ts';
 import { changedRows, resetRows } from './database.ts';
 import { READS, WRITES } from './requests.ts';
-import { startServer, type Version } from './versions.ts';
 
 type Answers = Record<string, unknown>;
 
@@ -49,8 +49,8 @@ function whereTheyDiffer(expected: unknown, actual: unknown): [string, string] {
   return [a.slice(start, start + 160), b.slice(start, start + 160)];
 }
 
-async function answersOf(version: Version, database: pg.Client): Promise<Answers> {
-  const server = await startServer(version, []);
+async function answersOf(client: Client, database: pg.Client): Promise<Answers> {
+  const server = await startServer(client, []);
   try {
     const answers: Answers = {};
     await resetRows(database);
@@ -74,18 +74,18 @@ async function answersOf(version: Version, database: pg.Client): Promise<Answers
   }
 }
 
-/** Throws unless every version answers every request, and stores every write, as the first does. */
-export async function requireSameData(versions: Version[], database: pg.Client): Promise<void> {
-  const [reference, ...others] = versions;
+/** Throws unless every client answers every request, and stores every write, as the first does. */
+export async function requireSameData(clients: Client[], database: pg.Client): Promise<void> {
+  const [reference, ...others] = clients;
   if (reference === undefined) return;
   const expected = await answersOf(reference, database);
   const problems: string[] = [];
-  for (const version of others) {
-    const actual = await answersOf(version, database);
+  for (const client of others) {
+    const actual = await answersOf(client, database);
     for (const name of differences(expected, actual)) {
       const [wanted, got] = whereTheyDiffer(expected[name], actual[name]);
       problems.push(
-        `${version.name}: ${name}\n  ${reference.name}: ${wanted}\n  ${version.name}: ${got}`,
+        `${client.name}: ${name}\n  ${reference.name}: ${wanted}\n  ${client.name}: ${got}`,
       );
     }
   }
@@ -93,5 +93,5 @@ export async function requireSameData(versions: Version[], database: pg.Client):
   if (problems.length > 0) {
     throw new Error(`Nothing was measured, because the data differs.\n${problems.join('\n')}`);
   }
-  console.error(`Checked ${Object.keys(expected).length} answers of each version: all equal`);
+  console.error(`Checked ${Object.keys(expected).length} answers of each client: all equal`);
 }

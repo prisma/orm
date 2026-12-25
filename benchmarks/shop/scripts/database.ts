@@ -15,7 +15,11 @@ export async function openDatabase(): Promise<pg.Client> {
       'Set SHOP_DATABASE_URL to an empty PostgreSQL database for this benchmark, such as postgresql://postgres@localhost:5432/shop',
     );
   }
-  const database = new pg.Client({ connectionString: url });
+  const database = new pg.Client({ connectionString: url, statement_timeout: 60_000 });
+  database.on('error', (error) => {
+    console.error(`Lost the connection to SHOP_DATABASE_URL: ${error.message}`);
+    process.exit(1);
+  });
   await database.connect().catch((error) => {
     throw new Error(`Could not connect to SHOP_DATABASE_URL: ${error.message || error.code}`);
   });

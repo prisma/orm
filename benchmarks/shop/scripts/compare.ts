@@ -1,24 +1,34 @@
-import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
-import { availableParallelism, loadavg } from 'node:os';
+import { loadavg } from 'node:os';
 import { join } from 'node:path';
-import { json } from 'node:stream/consumers';
 import type pg from 'pg';
-import { prepareBuilds, shop } from './builds.ts';
+import { differingDependencies, prepareBuilds, shop } from './builds.ts';
 import { requireSameData } from './check.ts';
-import { openDatabase, resetRows } from './database.ts';
-import { readOptions } from './options.ts';
-import { conditions, medianRatio, percent, table } from './report.ts';
-import { largest } from './requests.ts';
-import { main, onCores, requireCores, requireOnlyRun, requireTool, shuffled } from './tools.ts';
 import {
+  type Client,
+  copyOf,
+  prepareReferences,
   prisma8,
-  references,
+  REQUEST_TIMEOUT_MS,
   type Server,
   startServer,
-  type Version,
   withCopy,
-} from './versions.ts';
+} from './clients.ts';
+import { openDatabase, resetRows } from './database.ts';
+import { readOptions } from './options.ts';
+import { outputOf } from './processes.ts';
+import {
+  baseTitle,
+  conditions,
+  meanOf,
+  noiseNote,
+  saveSamples,
+  share,
+  shareAndSpread,
+  table,
+} from './report.ts';
+import { largest } from './requests.ts';
+import { allowedCores, coreFor, main, requireCores, requireOnlyRun, shuffled } from './tools.ts';
 
 const CONNECTIONS = 10;
 const WARM_UP_MS = 1000;
@@ -30,7 +40,7 @@ interface Sample {
   readonly perSecond: number;
 }
 
-/** Samples by request, and then by version. */
+/** Samples by request, and then by client. */
 type Round = Record<string, Record<string, Sample>>;
 
 const randomUrls = (server: Server, request: string) =>
@@ -39,6 +49,23 @@ const randomUrls = (server: Server, request: string) =>
     () => `${server.url}/${request}?n=${1 + Math.floor(Math.random() * largest(request))}`,
   ).join('\n');
 
+const oha = (ms: number, ...target: string[]) => [
+  ...['oha', '--no-tui', '--output-format', 'json', '-c', String(CONNECTIONS)],
+  ...['-z', `${ms}ms`, '--wait-ongoing-requests-after-deadline'],
+  ...['-t', `${REQUEST_TIMEOUT_MS}ms`, ...target],
+];
+
+/** Tries every option before anything is built, on a port where nothing listens. */
+async function requireOha(): Promise<void> {
+  try {
+    JSON.parse(await outputOf('oha', [], oha(1, 'http://127.0.0.1:1/'), REQUEST_TIMEOUT_MS));
+  } catch (error) {
+    throw new Error(
+      `This command needs oha 1.17 or later, from https://github.com/hatoo/oha. ${error instanceof Error ? error.message : error}`,
+    );
+  }
+}
+
 /**
  * Sends one server requests for `ms`, waits for its last answers, because the server's CPU time
  * includes them, and returns how many it answered.
@@ -46,32 +73,23 @@ const randomUrls = (server: Server, request: string) =>
 async function drive(server: Server, request: string, ms: number, cores: number[], id: number) {
   const urls = join(shop, '.builds', `urls-${id}`);
   writeFileSync(urls, randomUrls(server, request));
-  const [command, args] = onCores(cores, [
-    'oha',
-    '--no-tui',
-    '--wait-ongoing-requests-after-deadline',
-    ...['-z', `${ms}ms`, '-c', String(CONNECTIONS), '--output-format', 'json'],
-    ...['--urls-from-file', urls],
-  ]);
-  const load = spawn(command, args, { stdio: ['ignore', 'pipe', 'inherit'] });
-  const result = Object(await json(load.stdout));
+  const command = oha(ms, '--urls-from-file', urls);
+  const result = JSON.parse(await outputOf('oha', cores, command, ms + 3 * REQUEST_TIMEOUT_MS));
   const { statusCodeDistribution: statuses, errorDistribution: errors } = result;
   if (Object.keys(statuses).join() !== '200' || Object.keys(errors).length > 0) {
-    throw new Error(`${request} was answered with ${JSON.stringify({ statuses, errors })}`);
+    throw server.failure(`answered ${request} with ${JSON.stringify({ statuses, errors })}`);
   }
   return { count: Number(statuses['200']), perSecond: Number(result.summary.requestsPerSec) };
 }
 
 /**
- * Runs all versions side by side, and returns a sample for each request and version. The versions
+ * Runs all clients side by side, and returns a sample for each request and client. The clients
  * come in a random order, which decides their cores and who is started and sent requests first.
  */
-async function measureRound(versions: Version[], requests: string[], database: pg.Client) {
-  const inOrder = shuffled(versions);
-  const cores = availableParallelism();
-  const loadCores = Array.from(
-    { length: Math.max(2, Math.floor((cores - versions.length) / 2)) },
-    (_, i) => cores - 1 - i,
+async function measureRound(clients: Client[], requests: string[], database: pg.Client) {
+  const inOrder = shuffled(clients);
+  const loadCores = allowedCores.slice(
+    -Math.max(2, Math.floor((allowedCores.length - clients.length) / 2)),
   );
   const servers: Server[] = [];
   const driveAll = (request: string, ms: number) =>
@@ -79,8 +97,8 @@ async function measureRound(versions: Version[], requests: string[], database: p
   const cpuOfAll = () =>
     Promise.all(servers.map(async (server) => Number(await server.get('cpu'))));
   try {
-    for (const [i, version] of inOrder.entries()) {
-      servers.push(await startServer(version, [i]));
+    for (const [i, client] of inOrder.entries()) {
+      servers.push(await startServer(client, coreFor(i)));
     }
     for (const request of requests) await driveAll(request, WARM_UP_MS);
     await resetRows(database);
@@ -108,46 +126,52 @@ await main(async () => {
   const { builds: names, rounds, requests } = readOptions(true);
   requireCores(names.length + 3 + 2);
   await requireOnlyRun();
-  requireTool('oha', 'Install it from https://github.com/hatoo/oha.');
+  await requireOha();
   const database = await openDatabase();
   try {
-    const builds = prepareBuilds(names).map(prisma8);
-    await requireSameData([...references(), ...builds], database);
+    const references = prepareReferences();
+    const builds = prepareBuilds(names);
+    await requireSameData([...references, ...builds.map(prisma8)], database);
 
-    const versions = [...references(), ...withCopy(builds)];
+    const clients = [...references, ...withCopy(builds.map(prisma8))];
     const { rows } = await database.query('show server_version');
-    const about = `${conditions(load, rounds, versions)}\n- PostgreSQL: ${rows[0].server_version}\n`;
+    const differing = differingDependencies(builds);
+    const about = `${conditions(load, rounds, clients, differing)}\n- PostgreSQL: ${rows[0].server_version}\n`;
     const results: Round[] = [];
     for (let round = 0; round < rounds; round++) {
       console.error(`Round ${round + 1} of ${rounds}`);
       await resetRows(database);
-      results.push(await measureRound(versions, requests, database));
+      results.push(await measureRound(clients, requests, database));
     }
 
-    const columns = versions.map(({ name }) => name);
+    const columns = clients.map(({ name }) => name);
     const samples = (request: string, column: string, value: keyof Sample) =>
       results.map((round) => round[request]?.[column]?.[value] ?? Number.NaN);
-    console.log(about);
-    console.log(
-      table('Node CPU per request in µs, lowest round', requests, columns, (request, column) =>
-        Math.min(...samples(request, column, 'cpu')).toFixed(0),
-      ),
-    );
-    console.log(
-      table('Requests per second, highest round', requests, columns, (request, column) =>
-        Math.max(...samples(request, column, 'perSecond')).toFixed(0),
-      ),
-    );
+    const cpu = (request: string, column: string) => samples(request, column, 'cpu');
+    const show = (title: string, cell: (request: string, column: string) => string) =>
+      console.log(table(title, requests, columns, cell));
     const [first = ''] = names;
-    for (const base of ['pg', 'prisma7', first]) {
-      const title = `Node CPU as a share of ${base}, median of the rounds`;
-      console.log(
-        table(title, requests, columns, (request, column) =>
-          percent(medianRatio(samples(request, column, 'cpu'), samples(request, base, 'cpu'))),
-        ),
+    console.log(about);
+    show('Node CPU per request in µs, lowest round', (request, column) =>
+      Math.min(...cpu(request, column)).toFixed(0),
+    );
+    show(
+      'Requests per second, highest round: each client has one core, and all run at once on one database',
+      (request, column) => Math.max(...samples(request, column, 'perSecond')).toFixed(0),
+    );
+    for (const base of ['pg', 'prisma7']) {
+      show(`Node CPU as a share of ${base}, median of the rounds`, (request, column) =>
+        share(cpu(request, column), cpu(request, base)),
       );
     }
-    console.log(`"${first} (copy)" is the same build as "${first}", so the difference is noise.`);
+    show(`Node ${baseTitle(first)}`, (request, column) =>
+      shareAndSpread(
+        cpu(request, column),
+        meanOf(cpu(request, first), cpu(request, copyOf(first))),
+      ),
+    );
+    console.log(noiseNote(first));
+    saveSamples('compare', about, results);
   } finally {
     await database.end();
   }

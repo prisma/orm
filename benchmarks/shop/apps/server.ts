@@ -47,6 +47,8 @@ export function serve(requests: Requests): void {
       response.end(String(error));
     }
   });
+  // The command that started this app holds its stdin open, so the app ends with it.
+  process.stdin.resume().on('end', () => process.exit());
   server.listen(0, '127.0.0.1', () => {
     const address = server.address();
     if (address !== null && typeof address === 'object') console.log(address.port);

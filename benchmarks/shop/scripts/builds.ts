@@ -1,7 +1,17 @@
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { join, resolve } from 'node:path';
-import { isDeepStrictEqual } from 'node:util';
-import { supplyChainSettings } from '../../../scripts/public-api/compat-install.mjs';
+import {
+  supplyChainSettings,
+  thirdPartyVersions,
+} from '../../../scripts/public-api/compat-install.mjs';
 import { requireTool, run } from './tools.ts';
 
 export interface Build {
@@ -24,7 +34,7 @@ const PACKAGES = [
   'orm-mongo',
 ];
 
-const readManifest = (folder: string) =>
+export const readManifest = (folder: string) =>
   JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'));
 const sourceOf = (name: string) => join(repository, 'packages/9-public/@prisma', name);
 const folderOf = (name: string) => join(shop, '.builds', name);
@@ -74,20 +84,27 @@ function requireKept(name: string): void {
   if (!existsSync(join(folder, 'version'))) {
     throw new Error(`There is no build "${name}". Make one with: pnpm keep ${name}`);
   }
-  if (!isInstalled(name, tarballsOf(name))) {
+  if (!isWritten(join(folder, 'package.json'), manifestFor(tarballsOf(name)))) {
     throw new Error(
-      `The build "${name}" was installed with other dependencies than today's, such as another pg. Delete ${folder} and keep the build again.`,
+      `The build "${name}" was made from another list of our packages than today's. Delete ${folder} and keep the build again.`,
     );
   }
 }
 
 function installRelease(): void {
   const versions = packageMap((name) => readManifest(sourceOf(name)).version);
-  if (isInstalled('release', versions)) return;
+  const folder = folderOf('release');
+  if (
+    existsSync(join(folder, 'version')) &&
+    isWritten(join(folder, 'package.json'), manifestFor(versions)) &&
+    isWritten(join(folder, 'pnpm-workspace.yaml'), workspaceFor(versions))
+  ) {
+    return;
+  }
   const { version } = readManifest(sourceOf('orm-postgres'));
   console.error(`Installing Prisma ${version}`);
-  rmSync(folderOf('release'), { recursive: true, force: true });
-  mkdirSync(folderOf('release'), { recursive: true });
+  rmSync(folder, { recursive: true, force: true });
+  mkdirSync(folder, { recursive: true });
   install('release', versions, version);
 }
 
@@ -96,36 +113,64 @@ const packageMap = (specifierOf: (name: string) => string): Record<string, strin
 const tarballOf = (build: string, name: string) => join(folderOf(build), 'packages', `${name}.tgz`);
 const tarballsOf = (build: string) => packageMap((name) => `file:${tarballOf(build, name)}`);
 
-function manifestFor(packages: Record<string, string>) {
-  const { packageManager, dependencies } = readManifest(shop);
+const manifestFor = (packages: Record<string, string>) => ({
+  private: true,
+  type: 'module',
+  packageManager: readManifest(shop).packageManager,
+  dependencies: packages,
+});
+
+/** The third-party packages our packages in `folderOf` have, directly or not, with their versions. */
+const thirdPartyOf = (folderOf: (name: string) => string): Record<string, string> =>
+  thirdPartyVersions(PACKAGES.map(folderOf), new Set(PACKAGES.map((name) => `@prisma/${name}`)))
+    .versions;
+
+/**
+ * The settings of a build's install. Third-party packages get the versions that the repository has,
+ * so that builds differ only in our code. Without the repository's install, which only a run
+ * without the working tree can do without, they get the newest that fit.
+ */
+function workspaceFor(packages: Record<string, string>) {
+  const isRepositoryInstalled = existsSync(join(repository, 'node_modules'));
   return {
-    private: true,
-    type: 'module',
-    packageManager,
-    dependencies: { ...packages, mongodb: '7.4.0', pg: dependencies.pg },
+    ...supplyChainSettings(readFileSync(join(repository, 'pnpm-workspace.yaml'), 'utf8')),
+    overrides: {
+      ...(isRepositoryInstalled && thirdPartyOf(sourceOf)),
+      ...packages,
+      pg: readManifest(shop).dependencies.pg,
+    },
+    shamefullyHoist: true,
   };
 }
 
-/** Whether the build was installed completely, with exactly the dependencies it would get now. */
-function isInstalled(name: string, packages: Record<string, string>): boolean {
-  const folder = folderOf(name);
-  return (
-    existsSync(join(folder, 'version')) &&
-    isDeepStrictEqual(readManifest(folder), manifestFor(packages))
+/** Lists the third-party packages of which the builds have different versions. */
+export function differingDependencies(builds: Build[]): string {
+  const versions = builds.map(({ folder }) =>
+    thirdPartyOf((name) => join(folder, 'node_modules/@prisma', name)),
   );
+  const names = new Set(versions.flatMap((each) => Object.keys(each)));
+  const differing = [...names].flatMap((name) => {
+    const found = versions.map((each) => each[name] ?? 'none');
+    return new Set(found).size > 1 ? [`${name} ${found.join(' / ')}`] : [];
+  });
+  return differing.length > 0 ? differing.join(', ') : 'none';
 }
 
 function install(name: string, packages: Record<string, string>, version: string): void {
   const folder = folderOf(name);
   writeJson(join(folder, 'package.json'), manifestFor(packages));
-  // JSON is YAML. The overrides make our packages find each other in the same build.
-  writeJson(join(folder, 'pnpm-workspace.yaml'), {
-    ...supplyChainSettings(readFileSync(join(repository, 'pnpm-workspace.yaml'), 'utf8')),
-    overrides: packages,
-    shamefullyHoist: true,
-  });
+  // JSON is YAML.
+  writeJson(join(folder, 'pnpm-workspace.yaml'), workspaceFor(packages));
   writeJson(join(folder, 'tsconfig.json'), { extends: '../../tsconfig.json', include: ['apps'] });
   run('pnpm', ['install', '--ignore-scripts', '--prefer-offline'], folder);
+  const unlisted = readdirSync(join(folder, 'node_modules/@prisma')).filter(
+    (found) => found.startsWith('orm-') && !PACKAGES.includes(found),
+  );
+  if (unlisted.length > 0) {
+    throw new Error(
+      `${unlisted.join()} came from the registry, not from this build. Add it to PACKAGES in scripts/builds.ts.`,
+    );
+  }
   writeFileSync(join(folder, 'version'), version);
 }
 
@@ -147,5 +192,6 @@ function addApps(folder: string): void {
   }
 }
 
-const writeJson = (file: string, value: unknown) =>
-  writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+const asJson = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
+const writeJson = (file: string, value: unknown) => writeFileSync(file, asJson(value));
+const isWritten = (file: string, value: unknown) => readFileSync(file, 'utf8') === asJson(value);

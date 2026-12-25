@@ -10,3 +10,5 @@ trustPolicyExclude:
 allowBuilds:
   '@prisma/engines': false
   prisma: false
+# Tells you to run pnpm install when that is needed.
+verifyDepsBeforeRun: error
