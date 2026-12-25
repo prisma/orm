@@ -2,7 +2,7 @@
 
 Prisma 8 can read a model from a database view, plain or materialized. You declare the view's columns in your contract, and write the SQL that creates it in a migration. Prisma runs that SQL, checks that the database has the view with the columns you declared, and reads it like a table. It never creates, changes or drops a view with SQL of its own, and never writes rows through one.
 
-- **Views work on PostgreSQL and SQLite.** MySQL and MariaDB refuse a contract that has one. The examples on this page are for PostgreSQL; [On SQLite](#on-sqlite) says what differs there.
+- **Views work on PostgreSQL, SQLite, MySQL and MariaDB.** The examples on this page are for PostgreSQL. [On SQLite](#on-sqlite) and [On MySQL and MariaDB](#on-mysql-and-mariadb) say what differs there.
 - **You declare a view in a contract written in TypeScript.** A Prisma schema can't declare one yet. In a Prisma schema you can read a view through a model with `@@map("customer_totals")` and `@@control(observed)`. Prisma then takes it for a table that someone else manages, so it leaves it alone, and `db verify` reports each difference as a warning.
 - **Upgrade every application that reads the contract first.** Prisma 8.0 can't read a contract that has a view; it says that a newer release of Prisma wrote the file. Every application needs a release later than 8.0.
 
@@ -63,6 +63,8 @@ Then run `prisma contract emit`. `prisma contract infer` and `prisma db schema` 
 
 **Give each field the type the view returns.** In PostgreSQL `count(*)` is a `bigint`, so `orders` is a `type.BigInt()`; to get a `number`, cast it in the view's SQL (`count(*)::int`) and declare `type.Int()`. `sum()` over a `numeric` column returns a `numeric` without precision, so `spent` is a bare `type.Decimal()`. If a type is wrong, `prisma db verify` names the type the view returns, and says to change either the field or the view's SQL.
 
+**On MySQL and MariaDB, state the size too.** There a bare `type.String()` means `varchar(191)`, and a bare `type.Decimal()` means `decimal(65,30)`. A view returns the size that its SQL gives: `sum(price)` over a `decimal(10,2)` column is a `decimal(32,2)`, so `spent` is `type.Decimal({ precision: 32, scale: 2 })`. [Types on MySQL and MariaDB](#types-on-mysql-and-mariadb) has more.
+
 **Prisma takes your word for what is optional and what is unique.** PostgreSQL doesn't record either for a view, so Prisma can't check them, and a mistake shows up in your results:
 
 - A field that you declare as required, but that can be null, gives you `null` where the types promise a value. `spent` is optional because `sum()` gives null when every price is null. When you aren't sure, call `.optional()`.
@@ -80,7 +82,7 @@ Then run `prisma contract emit`. `prisma contract infer` and `prisma db schema` 
 `control` has two values. Both mean that Prisma doesn't manage the view:
 
 - `'external'`, the default: `db verify` fails when the view is missing or different, and a migration has a step where you write its SQL.
-- `'observed'`, for a view that someone else owns and may change: a difference is only a warning, and migrations leave its SQL to its owner.
+- `'observed'`, for a view that someone else owns and may change: `db verify`, `db init` and `db update` only warn about a difference, and migrations leave its SQL to its owner. `db migrate` and `db sign` go on without a warning, so run `db verify` to see one.
 
 Say another team owns a view of the totals for each year and region. Two fields identify its rows together:
 
@@ -417,6 +419,82 @@ rawSql({
 ### Includes from a view
 
 A contract that lists the capabilities of `sqlite3_38` or `sqlite3_39` loads an include in one query. Without those capabilities Prisma loads each relation with a query of its own, and gives the same rows, [except for some timestamps](#includes-from-a-view-with-a-query-for-each-relation).
+
+## On MySQL and MariaDB
+
+A view is declared, created, read and removed in the same way, with the packages of `@prisma/orm-mysql` or `@prisma/orm-mariadb`. Names have no schema, a step's `target` is `{ id: 'mysql' }` or `{ id: 'mariadb' }`, and there are no materialized views. The two databases differ only where this section says so. The view of the example is:
+
+```sql
+CREATE OR REPLACE VIEW `customer_totals` AS
+  SELECT customer_id, count(*) AS orders, sum(price) AS spent
+  FROM `order` GROUP BY customer_id
+```
+
+- **`CREATE OR REPLACE VIEW` can change every column,** so a changed view needs no `DROP VIEW`. It resets the view's `DEFINER`, `SQL SECURITY` and `WITH CHECK OPTION`: repeat them if the view has them. `SHOW CREATE VIEW` prints them, and the SQL that the database has now. A view's grants stay, also when it is dropped.
+- **Each string of a step holds one statement.** The database refuses a string with two. Add an entry to `execute` for each further statement.
+- **Only the view's SQL changes:** use `rawSql` from `@prisma/orm-mysql/migration` or `@prisma/orm-mariadb/migration`, with `operationClass: 'data'` and an `invariantId`, as [on SQLite](#only-the-views-sql-changes), with one entry that holds `CREATE OR REPLACE VIEW`.
+- **The user that Prisma connects as needs the right to `SELECT` from each declared view.** Prisma asks the database to prepare a `SELECT` from the view, which reads no rows, because only that finds every view that no longer works. Without the right, `db verify` fails and says so, and nothing is signed.
+
+### Types on MySQL and MariaDB
+
+These databases report a type for every column of a view, and `db verify` compares it. When it differs, the message names the field type to write. These are the usual ones:
+
+| In the view's SQL | The field |
+| --- | --- |
+| `count(*)` | `type.BigInt()` |
+| `sum()` of an `Int` | `type.Decimal({ precision: 32, scale: 0 })` |
+| `sum()` of a `Decimal` with a precision of 10 and a scale of 2 | `type.Decimal({ precision: 32, scale: 2 })` |
+| `concat(first, ' ', last)` of two bare `String` fields | `type.String({ length: 383 })` |
+| `a > b`, `EXISTS (…)`, `coalesce(active, false)` | `type.Boolean()` |
+| `now()` | `type.DateTime({ precision: 0 })` |
+| A `text` column | `type.String({ storage: 'text' })` |
+| Another type of the database, such as `bigint unsigned` | `` type.Raw(sql`bigint unsigned`) `` |
+
+- **To leave the size open,** use a type that has none: `type.NumericBigNumber()` matches a `decimal` of any size, and `type.DatetimeJsDate()` a `datetime` of any precision. A text field always states its length.
+- **A `Boolean`** also matches an `int` or a `bigint`, which is what these databases return for a comparison. A value other than 0 and 1 fails when it is read.
+- **A `Json`** matches any text type on MariaDB, which has no JSON type of its own. Text that isn't JSON fails when it is read. On MySQL the view has to return `json`.
+
+You can also change the view's SQL to return the declared type. **A cast changes a value that doesn't fit, without an error,** so check the condition first:
+
+| Cast | It keeps a value |
+| --- | --- |
+| `cast(… AS signed)`, for a `BigInt` | that is a whole number from -9223372036854775808 to 9223372036854775807. It rounds a fraction, and turns a larger number into the largest one |
+| `cast(… AS decimal(p,s))`, for a `Decimal` | with at most `s` digits after the point and `p - s` before it |
+| `cast(… AS double)`, for a `Float` | that a JavaScript number holds: a whole number up to 9007199254740991, and few decimal fractions exactly. Don't use it for money |
+| `cast(… AS char(n))`, for a `String` | of at most `n` characters. It cuts off the rest |
+| `cast(… AS datetime(p))`, for a `DateTime` | with at most `p` digits after the second |
+| `cast(… AS date)`, for a `Date` | without a time |
+| `cast(… AS json)`, for a `Json` on MySQL | that is text with valid JSON; other text is an error |
+
+No cast gives an `Int` or an enum. Declare a `BigInt`, or a `String` with the length.
+
+### When a table under the view changes
+
+MySQL and MariaDB let you drop a table or a column that a view reads. The view then stays and fails when somebody reads it. So at the end of each run Prisma checks the views of the contract, and fails when it broke one:
+
+```text
+[MIGRATION.EXECUTION_FAILED] The run leaves a view that can't be read. View 'shop.customer_totals' references invalid table(s) or column(s) or function(s) or definer/invoker of view lack rights to use them.
+```
+
+These databases can't undo a change to a table, so **what the run changed stays changed,** and the database isn't signed with the new contract. Give the view SQL that fits the tables as they are now:
+
+- **With `db migrate`,** add a [step of your own](#write-a-step-of-your-own) with `CREATE OR REPLACE VIEW` after the change in that migration, run the file with `node`, and run `db migrate` again. If you know beforehand that a migration drops what a view reads, add the step before you run it.
+- **With `db update`,** run the SQL yourself, then `db update` again.
+
+For an `'observed'` view the run fails once. When you run the command again without repairing the view, it goes on, because a difference in such a view is only a warning. `db migrate` doesn't print that warning; `db verify` does, and `db verify --schema-only` gives the reason.
+
+When a view leaves the contract in a migration that drops a table or a column, the migration ends with a check of the view. Add a step with `DROP VIEW IF EXISTS` before the change, and keep the check: it passes when the view is gone. A view that you never declared isn't checked.
+
+### When a run stops half-way
+
+`db migrate` runs the pending migrations and records them together at the end. If it stops, what it had changed stays, and the next run starts with the first pending migration again. It skips the changes to tables that are there already, but **runs every `rawSql` step a second time.** That is why the comments give `CREATE OR REPLACE VIEW` and `DROP VIEW IF EXISTS`, which work twice.
+
+One case needs your help. Say the first pending migration creates a view that reads `order.region`, the second drops that column, and then something else in the second fails. The next run creates the view of the first migration again, and stops at `Unknown column 'region'`.
+
+- Put back what the step reads. An empty column or table is enough: ``ALTER TABLE `order` ADD COLUMN region varchar(20)``. Then run `db migrate` again. The second migration drops the column once more.
+- If the database was empty before the first run, you can drop it and create it again instead.
+
+[TML-4479](https://linear.app/prisma-company/issue/TML-4479) is about recording each migration when it is done.
 
 ## Move from a table that Prisma doesn't manage
 
