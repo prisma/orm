@@ -78,7 +78,7 @@ First version 2026-12-24, from the PostgreSQL checklist (`planning/rollout-8.0.m
 | 63 | Collection names that begin with `prisma_` are reserved: no command plans to drop one it doesn't know, and a contract that declares one is refused. Otherwise a collection that a later 8.x adds is dropped by `db update` of an older release. The refusal can't be added after GA | 1.2 (TML-4592) | A test with an unknown `prisma_` collection |
 | 64 | When `db init` refuses, its advice to use `db update` names what else that drops, such as undeclared indexes, and points to `--dry-run` first | 1.2 (TML-4595, first part) | The text, on every database |
 | 65 | The upgrade guide says that `db verify` fails after the upgrade until `db migrate`, `db update` or `db sign` has run once, because Prisma's own collections change. It matters to pipelines that run `db verify` before the deploy | 1.2, with prisma/orm#31696 | The published guide |
-| 66 | `db update` names the change and asks before it switches off a collection's change stream images that the contract doesn't declare. Today the plan says "Update mutable options" and doesn't ask, though it asks before it drops an undeclared index | 1.2 (TML-4596) | A test on a real server |
+| 66 | `db update` names the change and warns when it switches off a collection's change stream images that the contract doesn't declare. It doesn't ask, because the recorded design classes the change as `widening` (page "Migration System", ADR 195): it removes no document. Today the plan says only "Update mutable options" | 1.2 (TML-4596) | A test on a real server, with `--dry-run` |
 
 ## 2. The release
 
