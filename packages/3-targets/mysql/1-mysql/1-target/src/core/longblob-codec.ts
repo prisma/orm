@@ -2,15 +2,12 @@
  * `mysql/longblob@1`: bytes stored as `longblob`, read and written as a `Uint8Array`. A row carries the bytes. MySQL writes a blob into JSON as `"base64:type251:…"` and MariaDB as raw bytes, so an include projects the column as `TO_BASE64(v)`, which both servers write as plain base64 with a line break after every 76 characters, and the codec decodes it.
  */
 
-import {
-  CodecImpl,
-  type CodecInstanceContext,
-  type DataTypeValue,
-} from '@internal/framework-components/codec';
+import type { CodecInstanceContext, DataTypeValue } from '@internal/framework-components/codec';
 import {
   FunctionCallExpr,
   type ProjectionExpr,
   type SqlCodecCallContext,
+  SyncCodecImpl,
 } from '@internal/sql-relational-core/ast';
 import { MysqlCodecDescriptor } from './codec-descriptor';
 import { MYSQL_LONGBLOB_CODEC_ID } from './codec-ids';
@@ -59,16 +56,17 @@ function bytesOfBase64(text: string, ctx: SqlCodecCallContext): Uint8Array {
   });
 }
 
-export class MysqlLongblobCodec extends CodecImpl<
+export class MysqlLongblobCodec extends SyncCodecImpl<
   typeof MYSQL_LONGBLOB_CODEC_ID,
   readonly ['equality', 'order'],
-  Uint8Array | string,
-  Uint8Array
+  Uint8Array,
+  Uint8Array,
+  Uint8Array | string
 > {
-  async toWire(value: Uint8Array, ctx: SqlCodecCallContext): Promise<Uint8Array> {
+  toWireSync(value: Uint8Array, ctx: SqlCodecCallContext): Uint8Array {
     return bytesToWrite(value, ctx);
   }
-  async fromWire(wire: Uint8Array | string, ctx: SqlCodecCallContext): Promise<Uint8Array> {
+  fromWireSync(wire: Uint8Array | string, ctx: SqlCodecCallContext): Uint8Array {
     return wire instanceof Uint8Array ? plainBytes(wire) : bytesOfBase64(wire, ctx);
   }
   fromDataTypeValue(value: DataTypeValue<string>): Uint8Array {

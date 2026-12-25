@@ -3212,6 +3212,7 @@
 ./relational-core/aggregate-descriptor-registry: type SqlAggregateLowering = (context: SqlAggregateLoweringContext) => AnyExpression
 ./relational-core/ast: abstract class DdlColumnDefault
 ./relational-core/ast: abstract class DdlNode
+./relational-core/ast: abstract class SyncCodecImpl<Id extends string = string, TTraits extends readonly CodecTrait[] = readonly CodecTrait[], TWire = unknown, TInput = unknown, TRead = TWire> extends CodecImpl<Id, TTraits, TWire, TInput>
 ./relational-core/ast: class AggregateExpr extends Expression_2
 ./relational-core/ast: class AggregateExpr, constructor(fn: AggregateFn, expr?: AnyExpression)
 ./relational-core/ast: class AggregateExpr, readonly required property expr: AnyExpression | undefined
@@ -3626,44 +3627,44 @@
 ./relational-core/ast: class SelectAst, required method withWhere(where: AnyExpression | undefined): SelectAst
 ./relational-core/ast: class SelectAst, static required method from(from: AnyFromSource): SelectAst
 ./relational-core/ast: class SelectAst, static required method noFrom(): SelectAst
-./relational-core/ast: class SqlCharCodec extends CodecImpl<typeof SQL_CHAR_CODEC_ID, readonly ['equality', 'order', 'textual'], string, string>
+./relational-core/ast: class SqlCharCodec extends SyncCodecImpl<typeof SQL_CHAR_CODEC_ID, readonly ['equality', 'order', 'textual'], string, string>
 ./relational-core/ast: class SqlCharCodec, required method fromDataTypeValue(value: DataTypeValue<string>): string
-./relational-core/ast: class SqlCharCodec, required method fromWire(wire: string, _ctx: CodecCallContext): Promise<string>
+./relational-core/ast: class SqlCharCodec, required method fromWireSync(wire: string, _ctx: CodecCallContext): string
 ./relational-core/ast: class SqlCharCodec, required method toDataTypeValue(input: string): DataTypeValue
-./relational-core/ast: class SqlCharCodec, required method toWire(value: string, _ctx: CodecCallContext): Promise<string>
+./relational-core/ast: class SqlCharCodec, required method toWireSync(value: string, _ctx: CodecCallContext): string
 ./relational-core/ast: class SqlCharDescriptor extends CodecDescriptorTemplateImpl<LengthParams>
 ./relational-core/ast: class SqlCharDescriptor, readonly required property codecId: "sql/char@1"
 ./relational-core/ast: class SqlCharDescriptor, readonly required property jsonType: "string"
 ./relational-core/ast: class SqlCharDescriptor, readonly required property paramsSchema: undefined
 ./relational-core/ast: class SqlCharDescriptor, readonly required property traits: readonly ["equality", "order", "textual"]
 ./relational-core/ast: class SqlCharDescriptor, required method factory(_params: LengthParams): (ctx: CodecInstanceContext) => SqlCharCodec
-./relational-core/ast: class SqlFloatCodec extends CodecImpl<typeof SQL_FLOAT_CODEC_ID, readonly ['equality', 'order', 'numeric'], number, number>
 ./relational-core/ast: class SqlFloatCodec, required method fromDataTypeValue(value: DataTypeValue): number
-./relational-core/ast: class SqlFloatCodec, required method fromWire(wire: number, _ctx: CodecCallContext): Promise<number>
+./relational-core/ast: class SqlFloatCodec, required method fromWireSync(wire: number, _ctx: CodecCallContext): number
 ./relational-core/ast: class SqlFloatCodec, required method toDataTypeValue(input: number): DataTypeValue
-./relational-core/ast: class SqlFloatCodec, required method toWire(value: number, _ctx: CodecCallContext): Promise<number>
+./relational-core/ast: class SqlFloatCodec, required method toWireSync(value: number, _ctx: CodecCallContext): number
+./relational-core/ast: class SqlFloatCodec<TRead = number> extends SyncCodecImpl<typeof SQL_FLOAT_CODEC_ID, readonly ['equality', 'order', 'numeric'], number, number, TRead>
 ./relational-core/ast: class SqlFloatDescriptor extends CodecDescriptorTemplateImpl<void>
 ./relational-core/ast: class SqlFloatDescriptor, readonly required property codecId: "sql/float@1"
 ./relational-core/ast: class SqlFloatDescriptor, readonly required property jsonType: "number"
 ./relational-core/ast: class SqlFloatDescriptor, readonly required property paramsSchema: undefined
 ./relational-core/ast: class SqlFloatDescriptor, readonly required property traits: readonly ["equality", "order", "numeric"]
 ./relational-core/ast: class SqlFloatDescriptor, required method factory(): (ctx: CodecInstanceContext) => SqlFloatCodec
-./relational-core/ast: class SqlIntCodec extends CodecImpl<typeof SQL_INT_CODEC_ID, readonly ['equality', 'order', 'numeric'], number, number>
 ./relational-core/ast: class SqlIntCodec, required method fromDataTypeValue(value: DataTypeValue): number
-./relational-core/ast: class SqlIntCodec, required method fromWire(wire: number, _ctx: CodecCallContext): Promise<number>
+./relational-core/ast: class SqlIntCodec, required method fromWireSync(wire: number, _ctx: CodecCallContext): number
 ./relational-core/ast: class SqlIntCodec, required method toDataTypeValue(input: number): DataTypeValue
-./relational-core/ast: class SqlIntCodec, required method toWire(value: number, _ctx: CodecCallContext): Promise<number>
+./relational-core/ast: class SqlIntCodec, required method toWireSync(value: number, _ctx: CodecCallContext): number
+./relational-core/ast: class SqlIntCodec<TRead = number> extends SyncCodecImpl<typeof SQL_INT_CODEC_ID, readonly ['equality', 'order', 'numeric'], number, number, TRead>
 ./relational-core/ast: class SqlIntDescriptor extends CodecDescriptorTemplateImpl<void>
 ./relational-core/ast: class SqlIntDescriptor, readonly required property codecId: "sql/int@1"
 ./relational-core/ast: class SqlIntDescriptor, readonly required property jsonType: "number"
 ./relational-core/ast: class SqlIntDescriptor, readonly required property paramsSchema: undefined
 ./relational-core/ast: class SqlIntDescriptor, readonly required property traits: readonly ["equality", "order", "numeric"]
 ./relational-core/ast: class SqlIntDescriptor, required method factory(): (ctx: CodecInstanceContext) => SqlIntCodec
-./relational-core/ast: class SqlRawCodec extends CodecImpl<typeof SQL_RAW_CODEC_ID, readonly [], unknown, unknown>
+./relational-core/ast: class SqlRawCodec extends SyncCodecImpl<typeof SQL_RAW_CODEC_ID, readonly [], unknown, unknown>
 ./relational-core/ast: class SqlRawCodec, required method fromDataTypeValue(value: DataTypeValue): unknown
-./relational-core/ast: class SqlRawCodec, required method fromWire(wire: unknown, _ctx: CodecCallContext): Promise<unknown>
+./relational-core/ast: class SqlRawCodec, required method fromWireSync(wire: unknown, _ctx: CodecCallContext): unknown
 ./relational-core/ast: class SqlRawCodec, required method toDataTypeValue(input: unknown): DataTypeValue
-./relational-core/ast: class SqlRawCodec, required method toWire(value: unknown, _ctx: CodecCallContext): Promise<unknown>
+./relational-core/ast: class SqlRawCodec, required method toWireSync(value: unknown, _ctx: CodecCallContext): unknown
 ./relational-core/ast: class SqlRawDescriptor extends CodecDescriptorTemplateImpl<RawParams>
 ./relational-core/ast: class SqlRawDescriptor, readonly required property codecId: "sql/raw@1"
 ./relational-core/ast: class SqlRawDescriptor, readonly required property enumRefusal = "A raw column has a type Prisma does not interpret, so no member can be written as one of its values. No enum can use the raw codec; use a text enum instead."
@@ -3671,22 +3672,22 @@
 ./relational-core/ast: class SqlRawDescriptor, readonly required property paramsSchema: undefined
 ./relational-core/ast: class SqlRawDescriptor, readonly required property traits: readonly []
 ./relational-core/ast: class SqlRawDescriptor, required method factory(_params: RawParams): (ctx: CodecInstanceContext) => SqlRawCodec
-./relational-core/ast: class SqlTextCodec extends CodecImpl<typeof SQL_TEXT_CODEC_ID, readonly ['equality', 'order', 'textual'], string, string>
+./relational-core/ast: class SqlTextCodec extends SyncCodecImpl<typeof SQL_TEXT_CODEC_ID, readonly ['equality', 'order', 'textual'], string, string>
 ./relational-core/ast: class SqlTextCodec, required method fromDataTypeValue(value: DataTypeValue<string>): string
-./relational-core/ast: class SqlTextCodec, required method fromWire(wire: string, _ctx: CodecCallContext): Promise<string>
+./relational-core/ast: class SqlTextCodec, required method fromWireSync(wire: string, _ctx: CodecCallContext): string
 ./relational-core/ast: class SqlTextCodec, required method toDataTypeValue(input: string): DataTypeValue
-./relational-core/ast: class SqlTextCodec, required method toWire(value: string, _ctx: CodecCallContext): Promise<string>
+./relational-core/ast: class SqlTextCodec, required method toWireSync(value: string, _ctx: CodecCallContext): string
 ./relational-core/ast: class SqlTextDescriptor extends CodecDescriptorTemplateImpl<void>
 ./relational-core/ast: class SqlTextDescriptor, readonly required property codecId: "sql/text@1"
 ./relational-core/ast: class SqlTextDescriptor, readonly required property jsonType: "string"
 ./relational-core/ast: class SqlTextDescriptor, readonly required property paramsSchema: undefined
 ./relational-core/ast: class SqlTextDescriptor, readonly required property traits: readonly ["equality", "order", "textual"]
 ./relational-core/ast: class SqlTextDescriptor, required method factory(): (ctx: CodecInstanceContext) => SqlTextCodec
-./relational-core/ast: class SqlVarcharCodec extends CodecImpl<typeof SQL_VARCHAR_CODEC_ID, readonly ['equality', 'order', 'textual'], string, string>
+./relational-core/ast: class SqlVarcharCodec extends SyncCodecImpl<typeof SQL_VARCHAR_CODEC_ID, readonly ['equality', 'order', 'textual'], string, string>
 ./relational-core/ast: class SqlVarcharCodec, required method fromDataTypeValue(value: DataTypeValue<string>): string
-./relational-core/ast: class SqlVarcharCodec, required method fromWire(wire: string, _ctx: CodecCallContext): Promise<string>
+./relational-core/ast: class SqlVarcharCodec, required method fromWireSync(wire: string, _ctx: CodecCallContext): string
 ./relational-core/ast: class SqlVarcharCodec, required method toDataTypeValue(input: string): DataTypeValue
-./relational-core/ast: class SqlVarcharCodec, required method toWire(value: string, _ctx: CodecCallContext): Promise<string>
+./relational-core/ast: class SqlVarcharCodec, required method toWireSync(value: string, _ctx: CodecCallContext): string
 ./relational-core/ast: class SqlVarcharDescriptor extends CodecDescriptorTemplateImpl<LengthParams>
 ./relational-core/ast: class SqlVarcharDescriptor, readonly required property codecId: "sql/varchar@1"
 ./relational-core/ast: class SqlVarcharDescriptor, readonly required property jsonType: "string"
@@ -3701,6 +3702,10 @@
 ./relational-core/ast: class SubqueryExpr, required method fold<T>(folder: ExpressionFolder<T>): T
 ./relational-core/ast: class SubqueryExpr, required method rewrite(rewriter: ExpressionRewriter): AnyExpression
 ./relational-core/ast: class SubqueryExpr, static required method of(query: SelectAst): SubqueryExpr
+./relational-core/ast: class SyncCodecImpl, abstract required method fromWireSync(wire: TRead | TWire, ctx: SqlCodecCallContext): TInput
+./relational-core/ast: class SyncCodecImpl, abstract required method toWireSync(input: TInput, ctx: SqlCodecCallContext): TWire
+./relational-core/ast: class SyncCodecImpl, required method fromWire(wire: TRead | TWire, ctx: SqlCodecCallContext): Promise<TInput>
+./relational-core/ast: class SyncCodecImpl, required method toWire(input: TInput, ctx: SqlCodecCallContext): Promise<TWire>
 ./relational-core/ast: class TableSource extends FromSource
 ./relational-core/ast: class TableSource, protected constructor(name: string, alias?: string, namespaceId?: string)
 ./relational-core/ast: class TableSource, readonly required property alias: string | undefined
@@ -4153,6 +4158,7 @@
 ./relational-core/types: type SqlOrmPlan<Row = unknown> = SqlExecutionPlan<Row> | SqlQueryPlan<Row>
 ./relational-core: abstract class DdlColumnDefault
 ./relational-core: abstract class DdlNode
+./relational-core: abstract class SyncCodecImpl<Id extends string = string, TTraits extends readonly CodecTrait[] = readonly CodecTrait[], TWire = unknown, TInput = unknown, TRead = TWire> extends CodecImpl<Id, TTraits, TWire, TInput>
 ./relational-core: class AggregateExpr extends Expression_2
 ./relational-core: class AggregateExpr, constructor(fn: AggregateFn, expr?: AnyExpression)
 ./relational-core: class AggregateExpr, readonly required property expr: AnyExpression | undefined
@@ -4567,44 +4573,44 @@
 ./relational-core: class SelectAst, required method withWhere(where: AnyExpression | undefined): SelectAst
 ./relational-core: class SelectAst, static required method from(from: AnyFromSource): SelectAst
 ./relational-core: class SelectAst, static required method noFrom(): SelectAst
-./relational-core: class SqlCharCodec extends CodecImpl<typeof SQL_CHAR_CODEC_ID, readonly ['equality', 'order', 'textual'], string, string>
+./relational-core: class SqlCharCodec extends SyncCodecImpl<typeof SQL_CHAR_CODEC_ID, readonly ['equality', 'order', 'textual'], string, string>
 ./relational-core: class SqlCharCodec, required method fromDataTypeValue(value: DataTypeValue<string>): string
-./relational-core: class SqlCharCodec, required method fromWire(wire: string, _ctx: CodecCallContext): Promise<string>
+./relational-core: class SqlCharCodec, required method fromWireSync(wire: string, _ctx: CodecCallContext): string
 ./relational-core: class SqlCharCodec, required method toDataTypeValue(input: string): DataTypeValue
-./relational-core: class SqlCharCodec, required method toWire(value: string, _ctx: CodecCallContext): Promise<string>
+./relational-core: class SqlCharCodec, required method toWireSync(value: string, _ctx: CodecCallContext): string
 ./relational-core: class SqlCharDescriptor extends CodecDescriptorTemplateImpl<LengthParams>
 ./relational-core: class SqlCharDescriptor, readonly required property codecId: "sql/char@1"
 ./relational-core: class SqlCharDescriptor, readonly required property jsonType: "string"
 ./relational-core: class SqlCharDescriptor, readonly required property paramsSchema: undefined
 ./relational-core: class SqlCharDescriptor, readonly required property traits: readonly ["equality", "order", "textual"]
 ./relational-core: class SqlCharDescriptor, required method factory(_params: LengthParams): (ctx: CodecInstanceContext) => SqlCharCodec
-./relational-core: class SqlFloatCodec extends CodecImpl<typeof SQL_FLOAT_CODEC_ID, readonly ['equality', 'order', 'numeric'], number, number>
 ./relational-core: class SqlFloatCodec, required method fromDataTypeValue(value: DataTypeValue): number
-./relational-core: class SqlFloatCodec, required method fromWire(wire: number, _ctx: CodecCallContext): Promise<number>
+./relational-core: class SqlFloatCodec, required method fromWireSync(wire: number, _ctx: CodecCallContext): number
 ./relational-core: class SqlFloatCodec, required method toDataTypeValue(input: number): DataTypeValue
-./relational-core: class SqlFloatCodec, required method toWire(value: number, _ctx: CodecCallContext): Promise<number>
+./relational-core: class SqlFloatCodec, required method toWireSync(value: number, _ctx: CodecCallContext): number
+./relational-core: class SqlFloatCodec<TRead = number> extends SyncCodecImpl<typeof SQL_FLOAT_CODEC_ID, readonly ['equality', 'order', 'numeric'], number, number, TRead>
 ./relational-core: class SqlFloatDescriptor extends CodecDescriptorTemplateImpl<void>
 ./relational-core: class SqlFloatDescriptor, readonly required property codecId: "sql/float@1"
 ./relational-core: class SqlFloatDescriptor, readonly required property jsonType: "number"
 ./relational-core: class SqlFloatDescriptor, readonly required property paramsSchema: undefined
 ./relational-core: class SqlFloatDescriptor, readonly required property traits: readonly ["equality", "order", "numeric"]
 ./relational-core: class SqlFloatDescriptor, required method factory(): (ctx: CodecInstanceContext) => SqlFloatCodec
-./relational-core: class SqlIntCodec extends CodecImpl<typeof SQL_INT_CODEC_ID, readonly ['equality', 'order', 'numeric'], number, number>
 ./relational-core: class SqlIntCodec, required method fromDataTypeValue(value: DataTypeValue): number
-./relational-core: class SqlIntCodec, required method fromWire(wire: number, _ctx: CodecCallContext): Promise<number>
+./relational-core: class SqlIntCodec, required method fromWireSync(wire: number, _ctx: CodecCallContext): number
 ./relational-core: class SqlIntCodec, required method toDataTypeValue(input: number): DataTypeValue
-./relational-core: class SqlIntCodec, required method toWire(value: number, _ctx: CodecCallContext): Promise<number>
+./relational-core: class SqlIntCodec, required method toWireSync(value: number, _ctx: CodecCallContext): number
+./relational-core: class SqlIntCodec<TRead = number> extends SyncCodecImpl<typeof SQL_INT_CODEC_ID, readonly ['equality', 'order', 'numeric'], number, number, TRead>
 ./relational-core: class SqlIntDescriptor extends CodecDescriptorTemplateImpl<void>
 ./relational-core: class SqlIntDescriptor, readonly required property codecId: "sql/int@1"
 ./relational-core: class SqlIntDescriptor, readonly required property jsonType: "number"
 ./relational-core: class SqlIntDescriptor, readonly required property paramsSchema: undefined
 ./relational-core: class SqlIntDescriptor, readonly required property traits: readonly ["equality", "order", "numeric"]
 ./relational-core: class SqlIntDescriptor, required method factory(): (ctx: CodecInstanceContext) => SqlIntCodec
-./relational-core: class SqlRawCodec extends CodecImpl<typeof SQL_RAW_CODEC_ID, readonly [], unknown, unknown>
+./relational-core: class SqlRawCodec extends SyncCodecImpl<typeof SQL_RAW_CODEC_ID, readonly [], unknown, unknown>
 ./relational-core: class SqlRawCodec, required method fromDataTypeValue(value: DataTypeValue): unknown
-./relational-core: class SqlRawCodec, required method fromWire(wire: unknown, _ctx: CodecCallContext): Promise<unknown>
+./relational-core: class SqlRawCodec, required method fromWireSync(wire: unknown, _ctx: CodecCallContext): unknown
 ./relational-core: class SqlRawCodec, required method toDataTypeValue(input: unknown): DataTypeValue
-./relational-core: class SqlRawCodec, required method toWire(value: unknown, _ctx: CodecCallContext): Promise<unknown>
+./relational-core: class SqlRawCodec, required method toWireSync(value: unknown, _ctx: CodecCallContext): unknown
 ./relational-core: class SqlRawDescriptor extends CodecDescriptorTemplateImpl<RawParams>
 ./relational-core: class SqlRawDescriptor, readonly required property codecId: "sql/raw@1"
 ./relational-core: class SqlRawDescriptor, readonly required property enumRefusal = "A raw column has a type Prisma does not interpret, so no member can be written as one of its values. No enum can use the raw codec; use a text enum instead."
@@ -4612,22 +4618,22 @@
 ./relational-core: class SqlRawDescriptor, readonly required property paramsSchema: undefined
 ./relational-core: class SqlRawDescriptor, readonly required property traits: readonly []
 ./relational-core: class SqlRawDescriptor, required method factory(_params: RawParams): (ctx: CodecInstanceContext) => SqlRawCodec
-./relational-core: class SqlTextCodec extends CodecImpl<typeof SQL_TEXT_CODEC_ID, readonly ['equality', 'order', 'textual'], string, string>
+./relational-core: class SqlTextCodec extends SyncCodecImpl<typeof SQL_TEXT_CODEC_ID, readonly ['equality', 'order', 'textual'], string, string>
 ./relational-core: class SqlTextCodec, required method fromDataTypeValue(value: DataTypeValue<string>): string
-./relational-core: class SqlTextCodec, required method fromWire(wire: string, _ctx: CodecCallContext): Promise<string>
+./relational-core: class SqlTextCodec, required method fromWireSync(wire: string, _ctx: CodecCallContext): string
 ./relational-core: class SqlTextCodec, required method toDataTypeValue(input: string): DataTypeValue
-./relational-core: class SqlTextCodec, required method toWire(value: string, _ctx: CodecCallContext): Promise<string>
+./relational-core: class SqlTextCodec, required method toWireSync(value: string, _ctx: CodecCallContext): string
 ./relational-core: class SqlTextDescriptor extends CodecDescriptorTemplateImpl<void>
 ./relational-core: class SqlTextDescriptor, readonly required property codecId: "sql/text@1"
 ./relational-core: class SqlTextDescriptor, readonly required property jsonType: "string"
 ./relational-core: class SqlTextDescriptor, readonly required property paramsSchema: undefined
 ./relational-core: class SqlTextDescriptor, readonly required property traits: readonly ["equality", "order", "textual"]
 ./relational-core: class SqlTextDescriptor, required method factory(): (ctx: CodecInstanceContext) => SqlTextCodec
-./relational-core: class SqlVarcharCodec extends CodecImpl<typeof SQL_VARCHAR_CODEC_ID, readonly ['equality', 'order', 'textual'], string, string>
+./relational-core: class SqlVarcharCodec extends SyncCodecImpl<typeof SQL_VARCHAR_CODEC_ID, readonly ['equality', 'order', 'textual'], string, string>
 ./relational-core: class SqlVarcharCodec, required method fromDataTypeValue(value: DataTypeValue<string>): string
-./relational-core: class SqlVarcharCodec, required method fromWire(wire: string, _ctx: CodecCallContext): Promise<string>
+./relational-core: class SqlVarcharCodec, required method fromWireSync(wire: string, _ctx: CodecCallContext): string
 ./relational-core: class SqlVarcharCodec, required method toDataTypeValue(input: string): DataTypeValue
-./relational-core: class SqlVarcharCodec, required method toWire(value: string, _ctx: CodecCallContext): Promise<string>
+./relational-core: class SqlVarcharCodec, required method toWireSync(value: string, _ctx: CodecCallContext): string
 ./relational-core: class SqlVarcharDescriptor extends CodecDescriptorTemplateImpl<LengthParams>
 ./relational-core: class SqlVarcharDescriptor, readonly required property codecId: "sql/varchar@1"
 ./relational-core: class SqlVarcharDescriptor, readonly required property jsonType: "string"
@@ -4642,6 +4648,10 @@
 ./relational-core: class SubqueryExpr, required method fold<T>(folder: ExpressionFolder<T>): T
 ./relational-core: class SubqueryExpr, required method rewrite(rewriter: ExpressionRewriter): AnyExpression
 ./relational-core: class SubqueryExpr, static required method of(query: SelectAst): SubqueryExpr
+./relational-core: class SyncCodecImpl, abstract required method fromWireSync(wire: TRead | TWire, ctx: SqlCodecCallContext): TInput
+./relational-core: class SyncCodecImpl, abstract required method toWireSync(input: TInput, ctx: SqlCodecCallContext): TWire
+./relational-core: class SyncCodecImpl, required method fromWire(wire: TRead | TWire, ctx: SqlCodecCallContext): Promise<TInput>
+./relational-core: class SyncCodecImpl, required method toWire(input: TInput, ctx: SqlCodecCallContext): Promise<TWire>
 ./relational-core: class TableSource extends FromSource
 ./relational-core: class TableSource, protected constructor(name: string, alias?: string, namespaceId?: string)
 ./relational-core: class TableSource, readonly required property alias: string | undefined

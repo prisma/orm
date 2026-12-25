@@ -243,26 +243,26 @@
 (not exported) class SqliteAdapterImpl, readonly required property profile: AdapterProfile<'sqlite'>
 (not exported) class SqliteAdapterImpl, readonly required property targetId: "sqlite"
 (not exported) class SqliteAdapterImpl, required method lower(ast: AnyQueryAst | SqliteDdlNode, context: LowererContext<SqliteContract>): SqliteLoweredStatement
-(not exported) class SqliteBigintCodec extends CodecImpl<typeof SQLITE_BIGINT_CODEC_ID, readonly ['equality', 'order', 'numeric'], bigint | number | string, bigint>
+(not exported) class SqliteBigintCodec extends SyncCodecImpl<typeof SQLITE_BIGINT_CODEC_ID, readonly ['equality', 'order', 'numeric'], bigint, bigint, bigint | number | string>
 (not exported) class SqliteBigintCodec, required method fromDataTypeValue(value: DataTypeValue<string>): bigint
-(not exported) class SqliteBigintCodec, required method fromWire(wire: bigint | number | string, ctx: SqlCodecCallContext): Promise<bigint>
+(not exported) class SqliteBigintCodec, required method fromWireSync(wire: bigint | number | string, ctx: SqlCodecCallContext): bigint
 (not exported) class SqliteBigintCodec, required method toDataTypeValue(input: bigint): DataTypeValue
-(not exported) class SqliteBigintCodec, required method toWire(value: bigint, _ctx: CodecCallContext): Promise<bigint>
-(not exported) class SqliteBigintNumberCodec extends CodecImpl<typeof SQLITE_BIGINT_NUMBER_CODEC_ID, readonly ['equality', 'order', 'numeric'], bigint | number | string, number>
+(not exported) class SqliteBigintCodec, required method toWireSync(value: bigint, _ctx: CodecCallContext): bigint
+(not exported) class SqliteBigintNumberCodec extends SyncCodecImpl<typeof SQLITE_BIGINT_NUMBER_CODEC_ID, readonly ['equality', 'order', 'numeric'], number, number, bigint | number | string>
 (not exported) class SqliteBigintNumberCodec, required method fromDataTypeValue(value: DataTypeValue<string>): number
-(not exported) class SqliteBigintNumberCodec, required method fromWire(wire: bigint | number | string, ctx: SqlCodecCallContext): Promise<number>
+(not exported) class SqliteBigintNumberCodec, required method fromWireSync(wire: bigint | number | string, ctx: SqlCodecCallContext): number
 (not exported) class SqliteBigintNumberCodec, required method toDataTypeValue(input: number): DataTypeValue
-(not exported) class SqliteBigintNumberCodec, required method toWire(value: number, _ctx: CodecCallContext): Promise<number>
-(not exported) class SqliteBlobCodec extends CodecImpl<typeof SQLITE_BLOB_CODEC_ID, readonly ['equality'], Uint8Array | readonly string[], Uint8Array>
+(not exported) class SqliteBigintNumberCodec, required method toWireSync(value: number, _ctx: CodecCallContext): number
+(not exported) class SqliteBlobCodec extends SyncCodecImpl<typeof SQLITE_BLOB_CODEC_ID, readonly ['equality'], Uint8Array, Uint8Array, Uint8Array | readonly string[]>
 (not exported) class SqliteBlobCodec, required method fromDataTypeValue(value: DataTypeValue<string>): Uint8Array
-(not exported) class SqliteBlobCodec, required method fromWire(wire: Uint8Array | readonly string[], ctx: SqlCodecCallContext): Promise<Uint8Array>
+(not exported) class SqliteBlobCodec, required method fromWireSync(wire: Uint8Array | readonly string[], ctx: SqlCodecCallContext): Uint8Array
 (not exported) class SqliteBlobCodec, required method toDataTypeValue(input: Uint8Array): DataTypeValue
-(not exported) class SqliteBlobCodec, required method toWire(value: Uint8Array, _ctx: CodecCallContext): Promise<Uint8Array>
-(not exported) class SqliteBooleanCodec extends CodecImpl<typeof SQLITE_BOOLEAN_CODEC_ID, readonly ['equality', 'boolean'], bigint | number | string, boolean>
+(not exported) class SqliteBlobCodec, required method toWireSync(value: Uint8Array, _ctx: CodecCallContext): Uint8Array
+(not exported) class SqliteBooleanCodec extends SyncCodecImpl<typeof SQLITE_BOOLEAN_CODEC_ID, readonly ['equality', 'boolean'], number, boolean, bigint | number | string>
 (not exported) class SqliteBooleanCodec, required method fromDataTypeValue(value: DataTypeValue<boolean>): boolean
-(not exported) class SqliteBooleanCodec, required method fromWire(wire: bigint | number | string, ctx: SqlCodecCallContext): Promise<boolean>
+(not exported) class SqliteBooleanCodec, required method fromWireSync(wire: bigint | number | string, ctx: SqlCodecCallContext): boolean
 (not exported) class SqliteBooleanCodec, required method toDataTypeValue(input: boolean): DataTypeValue
-(not exported) class SqliteBooleanCodec, required method toWire(value: boolean, _ctx: SqlCodecCallContext): Promise<number>
+(not exported) class SqliteBooleanCodec, required method toWireSync(value: boolean, _ctx: SqlCodecCallContext): number
 (not exported) class SqliteDatabase extends SqlNamespaceBase
 (not exported) class SqliteDatabase, constructor(input: SqliteDatabaseInput)
 (not exported) class SqliteDatabase, readonly required property entries: SqlNamespaceEntries
@@ -271,51 +271,51 @@
 (not exported) class SqliteDatabase, readonly required property kind: string
 (not exported) class SqliteDatabase, required method qualifier(): string
 (not exported) class SqliteDatabase, required method qualifyTable(tableName: string): string
-(not exported) class SqliteDateStringCodec extends CodecImpl<typeof SQLITE_DATE_STRING_CODEC_ID, readonly ['equality', 'order'], string, string>
+(not exported) class SqliteDateStringCodec extends SyncCodecImpl<typeof SQLITE_DATE_STRING_CODEC_ID, readonly ['equality', 'order'], string, string>
 (not exported) class SqliteDateStringCodec, required method fromDataTypeValue(value: DataTypeValue<string>): string
-(not exported) class SqliteDateStringCodec, required method fromWire(wire: string, _ctx: CodecCallContext): Promise<string>
+(not exported) class SqliteDateStringCodec, required method fromWireSync(wire: string, _ctx: CodecCallContext): string
 (not exported) class SqliteDateStringCodec, required method toDataTypeValue(input: string): DataTypeValue
-(not exported) class SqliteDateStringCodec, required method toWire(value: string, _ctx: CodecCallContext): Promise<string>
-(not exported) class SqliteDateTemporalCodec extends CodecImpl<typeof SQLITE_DATE_TEMPORAL_CODEC_ID, readonly ['equality', 'order'], string, Temporal.PlainDate>
+(not exported) class SqliteDateStringCodec, required method toWireSync(value: string, _ctx: CodecCallContext): string
+(not exported) class SqliteDateTemporalCodec extends SyncCodecImpl<typeof SQLITE_DATE_TEMPORAL_CODEC_ID, readonly ['equality', 'order'], string, Temporal.PlainDate>
 (not exported) class SqliteDateTemporalCodec, required method fromDataTypeValue(value: DataTypeValue<string>): Temporal.PlainDate
-(not exported) class SqliteDateTemporalCodec, required method fromWire(wire: string, _ctx: CodecCallContext): Promise<Temporal.PlainDate>
+(not exported) class SqliteDateTemporalCodec, required method fromWireSync(wire: string, _ctx: CodecCallContext): Temporal.PlainDate
 (not exported) class SqliteDateTemporalCodec, required method toDataTypeValue(input: Temporal.PlainDate): DataTypeValue
-(not exported) class SqliteDateTemporalCodec, required method toWire(value: Temporal.PlainDate, _ctx: CodecCallContext): Promise<string>
-(not exported) class SqliteDatetimeCodec extends CodecImpl<typeof SQLITE_DATETIME_CODEC_ID, readonly ['equality', 'order'], string, Date>
+(not exported) class SqliteDateTemporalCodec, required method toWireSync(value: Temporal.PlainDate, _ctx: CodecCallContext): string
+(not exported) class SqliteDatetimeCodec extends SyncCodecImpl<typeof SQLITE_DATETIME_CODEC_ID, readonly ['equality', 'order'], string, Date, bigint | number | string>
 (not exported) class SqliteDatetimeCodec, required method fromDataTypeValue(value: DataTypeValue<string>): Date
-(not exported) class SqliteDatetimeCodec, required method fromWire(wire: bigint | number | string, _ctx: CodecCallContext): Promise<Date>
+(not exported) class SqliteDatetimeCodec, required method fromWireSync(wire: bigint | number | string, _ctx: CodecCallContext): Date
 (not exported) class SqliteDatetimeCodec, required method toDataTypeValue(input: Date): DataTypeValue
-(not exported) class SqliteDatetimeCodec, required method toWire(value: Date, _ctx: CodecCallContext): Promise<string>
-(not exported) class SqliteDatetimeStringCodec extends CodecImpl<typeof SQLITE_DATETIME_STRING_CODEC_ID, readonly ['equality', 'order'], number | string, string>
+(not exported) class SqliteDatetimeCodec, required method toWireSync(value: Date, _ctx: CodecCallContext): string
+(not exported) class SqliteDatetimeStringCodec extends SyncCodecImpl<typeof SQLITE_DATETIME_STRING_CODEC_ID, readonly ['equality', 'order'], string, string, bigint | number | string>
 (not exported) class SqliteDatetimeStringCodec, required method fromDataTypeValue(value: DataTypeValue<string>): string
-(not exported) class SqliteDatetimeStringCodec, required method fromWire(wire: bigint | number | string, _ctx: CodecCallContext): Promise<string>
+(not exported) class SqliteDatetimeStringCodec, required method fromWireSync(wire: bigint | number | string, _ctx: CodecCallContext): string
 (not exported) class SqliteDatetimeStringCodec, required method toDataTypeValue(input: string): DataTypeValue
-(not exported) class SqliteDatetimeStringCodec, required method toWire(value: string, _ctx: CodecCallContext): Promise<string>
-(not exported) class SqliteDatetimeTemporalCodec extends CodecImpl<typeof SQLITE_DATETIME_TEMPORAL_CODEC_ID, readonly ['equality', 'order'], number | string, Temporal.Instant>
+(not exported) class SqliteDatetimeStringCodec, required method toWireSync(value: string, _ctx: CodecCallContext): string
+(not exported) class SqliteDatetimeTemporalCodec extends SyncCodecImpl<typeof SQLITE_DATETIME_TEMPORAL_CODEC_ID, readonly ['equality', 'order'], string, Temporal.Instant, bigint | number | string>
 (not exported) class SqliteDatetimeTemporalCodec, required method fromDataTypeValue(value: DataTypeValue<string>): Temporal.Instant
-(not exported) class SqliteDatetimeTemporalCodec, required method fromWire(wire: bigint | number | string, _ctx: CodecCallContext): Promise<Temporal.Instant>
+(not exported) class SqliteDatetimeTemporalCodec, required method fromWireSync(wire: bigint | number | string, _ctx: CodecCallContext): Temporal.Instant
 (not exported) class SqliteDatetimeTemporalCodec, required method toDataTypeValue(input: Temporal.Instant): DataTypeValue
-(not exported) class SqliteDatetimeTemporalCodec, required method toWire(value: Temporal.Instant, _ctx: CodecCallContext): Promise<string>
-(not exported) class SqliteDecimalCodec extends CodecImpl<typeof SQLITE_DECIMAL_CODEC_ID, readonly ['equality'], string, string>
+(not exported) class SqliteDatetimeTemporalCodec, required method toWireSync(value: Temporal.Instant, _ctx: CodecCallContext): string
+(not exported) class SqliteDecimalCodec extends SyncCodecImpl<typeof SQLITE_DECIMAL_CODEC_ID, readonly ['equality'], string, string>
 (not exported) class SqliteDecimalCodec, required method fromDataTypeValue(value: DataTypeValue<string>): string
-(not exported) class SqliteDecimalCodec, required method fromWire(wire: string, ctx: SqlCodecCallContext): Promise<string>
+(not exported) class SqliteDecimalCodec, required method fromWireSync(wire: string, ctx: SqlCodecCallContext): string
 (not exported) class SqliteDecimalCodec, required method toDataTypeValue(input: string): DataTypeValue
-(not exported) class SqliteDecimalCodec, required method toWire(value: string, _ctx: SqlCodecCallContext): Promise<string>
-(not exported) class SqliteDurationStringCodec extends CodecImpl<typeof SQLITE_DURATION_STRING_CODEC_ID, readonly ['equality'], string, string>
+(not exported) class SqliteDecimalCodec, required method toWireSync(value: string, _ctx: SqlCodecCallContext): string
+(not exported) class SqliteDurationStringCodec extends SyncCodecImpl<typeof SQLITE_DURATION_STRING_CODEC_ID, readonly ['equality'], string, string>
 (not exported) class SqliteDurationStringCodec, required method fromDataTypeValue(value: DataTypeValue<string>): string
-(not exported) class SqliteDurationStringCodec, required method fromWire(wire: string, _ctx: CodecCallContext): Promise<string>
+(not exported) class SqliteDurationStringCodec, required method fromWireSync(wire: string, _ctx: CodecCallContext): string
 (not exported) class SqliteDurationStringCodec, required method toDataTypeValue(input: string): DataTypeValue
-(not exported) class SqliteDurationStringCodec, required method toWire(value: string, _ctx: CodecCallContext): Promise<string>
-(not exported) class SqliteIntegerCodec extends CodecImpl<typeof SQLITE_INTEGER_CODEC_ID, readonly ['equality', 'order', 'numeric'], bigint | number | string, number>
+(not exported) class SqliteDurationStringCodec, required method toWireSync(value: string, _ctx: CodecCallContext): string
+(not exported) class SqliteIntegerCodec extends SyncCodecImpl<typeof SQLITE_INTEGER_CODEC_ID, readonly ['equality', 'order', 'numeric'], number, number, bigint | number | string>
 (not exported) class SqliteIntegerCodec, required method fromDataTypeValue(value: DataTypeValue<string>): number
-(not exported) class SqliteIntegerCodec, required method fromWire(wire: bigint | number | string, ctx: SqlCodecCallContext): Promise<number>
+(not exported) class SqliteIntegerCodec, required method fromWireSync(wire: bigint | number | string, ctx: SqlCodecCallContext): number
 (not exported) class SqliteIntegerCodec, required method toDataTypeValue(input: number): DataTypeValue
-(not exported) class SqliteIntegerCodec, required method toWire(value: number, _ctx: CodecCallContext): Promise<number>
-(not exported) class SqliteJsonCodec extends CodecImpl<typeof SQLITE_JSON_CODEC_ID, readonly ['equality'], @prisma/orm-framework.JsonValue | string, @prisma/orm-framework.JsonValue>
+(not exported) class SqliteIntegerCodec, required method toWireSync(value: number, _ctx: CodecCallContext): number
+(not exported) class SqliteJsonCodec extends SyncCodecImpl<typeof SQLITE_JSON_CODEC_ID, readonly ['equality'], string, @prisma/orm-framework.JsonValue, @prisma/orm-framework.JsonValue | string>
 (not exported) class SqliteJsonCodec, required method fromDataTypeValue(value: DataTypeValue<string>): @prisma/orm-framework.JsonValue
-(not exported) class SqliteJsonCodec, required method fromWire(wire: @prisma/orm-framework.JsonValue | string, ctx: SqlCodecCallContext): Promise<@prisma/orm-framework.JsonValue>
+(not exported) class SqliteJsonCodec, required method fromWireSync(wire: @prisma/orm-framework.JsonValue | string, ctx: SqlCodecCallContext): @prisma/orm-framework.JsonValue
 (not exported) class SqliteJsonCodec, required method toDataTypeValue(input: @prisma/orm-framework.JsonValue): DataTypeValue
-(not exported) class SqliteJsonCodec, required method toWire(value: @prisma/orm-framework.JsonValue, _ctx: CodecCallContext): Promise<string>
+(not exported) class SqliteJsonCodec, required method toWireSync(value: @prisma/orm-framework.JsonValue, _ctx: CodecCallContext): string
 (not exported) class SqliteOpFactoryCallNode, abstract readonly required property factoryName: string
 (not exported) class SqliteOpFactoryCallNode, abstract readonly required property label: string
 (not exported) class SqliteOpFactoryCallNode, abstract readonly required property operationClass: MigrationOperationClass
@@ -323,26 +323,26 @@
 (not exported) class SqliteOpFactoryCallNode, protected required method freeze(): void
 (not exported) class SqliteOpFactoryCallNode, required method importRequirements(): readonly ImportRequirement[]
 (not exported) class SqliteOpFactoryCallNode, required method toOps(lowerer?: ExecuteRequestLowerer): readonly (Op | Promise<Op>)[]
-(not exported) class SqliteRealCodec extends CodecImpl<typeof SQLITE_REAL_CODEC_ID, readonly ['equality', 'order', 'numeric'], bigint | number | string, number>
+(not exported) class SqliteRealCodec extends SyncCodecImpl<typeof SQLITE_REAL_CODEC_ID, readonly ['equality', 'order', 'numeric'], number, number, bigint | number | string>
 (not exported) class SqliteRealCodec, required method fromDataTypeValue(value: DataTypeValue<@prisma/orm-framework.JsonValue>): number
-(not exported) class SqliteRealCodec, required method fromWire(wire: bigint | number | string, ctx: SqlCodecCallContext): Promise<number>
+(not exported) class SqliteRealCodec, required method fromWireSync(wire: bigint | number | string, ctx: SqlCodecCallContext): number
 (not exported) class SqliteRealCodec, required method toDataTypeValue(input: number): DataTypeValue
-(not exported) class SqliteRealCodec, required method toWire(value: number, _ctx: CodecCallContext): Promise<number>
-(not exported) class SqliteTextCodec extends CodecImpl<typeof SQLITE_TEXT_CODEC_ID, readonly ['equality', 'order', 'textual'], string, string>
+(not exported) class SqliteRealCodec, required method toWireSync(value: number, _ctx: CodecCallContext): number
+(not exported) class SqliteTextCodec extends SyncCodecImpl<typeof SQLITE_TEXT_CODEC_ID, readonly ['equality', 'order', 'textual'], string, string>
 (not exported) class SqliteTextCodec, required method fromDataTypeValue(value: DataTypeValue<string>): string
-(not exported) class SqliteTextCodec, required method fromWire(wire: string, _ctx: CodecCallContext): Promise<string>
+(not exported) class SqliteTextCodec, required method fromWireSync(wire: string, _ctx: CodecCallContext): string
 (not exported) class SqliteTextCodec, required method toDataTypeValue(input: string): DataTypeValue
-(not exported) class SqliteTextCodec, required method toWire(value: string, _ctx: CodecCallContext): Promise<string>
-(not exported) class SqliteTimeStringCodec extends CodecImpl<typeof SQLITE_TIME_STRING_CODEC_ID, readonly ['equality', 'order'], string, string>
+(not exported) class SqliteTextCodec, required method toWireSync(value: string, _ctx: CodecCallContext): string
+(not exported) class SqliteTimeStringCodec extends SyncCodecImpl<typeof SQLITE_TIME_STRING_CODEC_ID, readonly ['equality', 'order'], string, string>
 (not exported) class SqliteTimeStringCodec, required method fromDataTypeValue(value: DataTypeValue<string>): string
-(not exported) class SqliteTimeStringCodec, required method fromWire(wire: string, _ctx: CodecCallContext): Promise<string>
+(not exported) class SqliteTimeStringCodec, required method fromWireSync(wire: string, _ctx: CodecCallContext): string
 (not exported) class SqliteTimeStringCodec, required method toDataTypeValue(input: string): DataTypeValue
-(not exported) class SqliteTimeStringCodec, required method toWire(value: string, _ctx: CodecCallContext): Promise<string>
-(not exported) class SqliteTimeTemporalCodec extends CodecImpl<typeof SQLITE_TIME_TEMPORAL_CODEC_ID, readonly ['equality', 'order'], string, Temporal.PlainTime>
+(not exported) class SqliteTimeStringCodec, required method toWireSync(value: string, _ctx: CodecCallContext): string
+(not exported) class SqliteTimeTemporalCodec extends SyncCodecImpl<typeof SQLITE_TIME_TEMPORAL_CODEC_ID, readonly ['equality', 'order'], string, Temporal.PlainTime>
 (not exported) class SqliteTimeTemporalCodec, required method fromDataTypeValue(value: DataTypeValue<string>): Temporal.PlainTime
-(not exported) class SqliteTimeTemporalCodec, required method fromWire(wire: string, _ctx: CodecCallContext): Promise<Temporal.PlainTime>
+(not exported) class SqliteTimeTemporalCodec, required method fromWireSync(wire: string, _ctx: CodecCallContext): Temporal.PlainTime
 (not exported) class SqliteTimeTemporalCodec, required method toDataTypeValue(input: Temporal.PlainTime): DataTypeValue
-(not exported) class SqliteTimeTemporalCodec, required method toWire(value: Temporal.PlainTime, _ctx: CodecCallContext): Promise<string>
+(not exported) class SqliteTimeTemporalCodec, required method toWireSync(value: Temporal.PlainTime, _ctx: CodecCallContext): string
 (not exported) class StringLiteralExprAst implements AstNode
 (not exported) class StringLiteralExprAst, constructor(syntax: SyntaxNode)
 (not exported) class StringLiteralExprAst, readonly required property syntax: SyntaxNode

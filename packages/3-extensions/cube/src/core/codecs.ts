@@ -1,6 +1,5 @@
 import {
   type CodecCallContext,
-  CodecImpl,
   type CodecInstanceContext,
   type ColumnHelperFor,
   type ColumnHelperForStrict,
@@ -11,6 +10,7 @@ import {
   CastExpr,
   type ExtractCodecTypes,
   type ProjectionExpr,
+  SyncCodecImpl,
 } from '@internal/sql-relational-core/ast';
 import {
   definePostgresCodecs,
@@ -22,11 +22,11 @@ import { cubeCube, readCube } from './data-types';
 
 type CubeTraits = readonly ['equality', 'order'];
 
-export class CubeCodec extends CodecImpl<typeof CUBE_CODEC_ID, CubeTraits, string, Cube> {
-  async toWire(value: Cube, _ctx: CodecCallContext): Promise<string> {
+export class CubeCodec extends SyncCodecImpl<typeof CUBE_CODEC_ID, CubeTraits, string, Cube> {
+  toWireSync(value: Cube, _ctx: CodecCallContext): string {
     return formatCube(value);
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<Cube> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): Cube {
     return readCube(wire);
   }
   fromDataTypeValue(value: DataTypeValue<string>): Cube {

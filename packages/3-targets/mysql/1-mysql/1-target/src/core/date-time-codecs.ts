@@ -5,14 +5,13 @@
 import type { JsonValue } from '@internal/contract/types';
 import {
   type CodecCallContext,
-  CodecImpl,
   type CodecInstanceContext,
   type DataTypeValue,
   dateTimeStoredText,
   refuseJsonValue,
   renderTsLiteral,
 } from '@internal/framework-components/codec';
-import type { ProjectionExpr } from '@internal/sql-relational-core/ast';
+import { type ProjectionExpr, SyncCodecImpl } from '@internal/sql-relational-core/ast';
 import { hasDigitsBelowAMillisecond } from '@internal/type-implementations/date';
 import type { Temporal } from 'temporal-spec';
 import { identityJsonProjection, MysqlCodecDescriptor } from './codec-descriptor';
@@ -100,19 +99,19 @@ const instantOf = (identity: TemporalCodecIdentity, stored: string): Temporal.In
   temporalFromStoredText(identity, `${stored}Z`, (temporal, text) => temporal.Instant.from(text));
 
 /** A MySQL `timestamp` as a JavaScript `Date`, read and written in UTC. */
-export class MysqlTimestampDateCodec extends CodecImpl<
+export class MysqlTimestampDateCodec extends SyncCodecImpl<
   typeof MYSQL_TIMESTAMP_DATE_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   Date
 > {
-  async toWire(value: Date, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: Date, _ctx: CodecCallContext): string {
     return roundedDownToPrecision(
       wireTextOfDate(this.id, value, mysqlTimestampText),
       this.dataTypeParams,
     );
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<Date> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): Date {
     return dateOfWireText(this.id, wire);
   }
   fromDataTypeValue(value: DataTypeValue<string>): Date {
@@ -149,16 +148,16 @@ export class MysqlTimestampDateDescriptor extends MysqlCodecDescriptor<Precision
 export const mysqlTimestampDateDescriptor = new MysqlTimestampDateDescriptor();
 
 /** An instant read as `Temporal.Instant` from a `datetime` that holds it in UTC. */
-export class MysqlDatetimeTemporalCodec extends CodecImpl<
+export class MysqlDatetimeTemporalCodec extends SyncCodecImpl<
   typeof MYSQL_DATETIME_TEMPORAL_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   Temporal.Instant
 > {
-  async toWire(value: Temporal.Instant, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: Temporal.Instant, _ctx: CodecCallContext): string {
     return roundedDownToPrecision(mysqlWireText(this.stored(value)), this.dataTypeParams);
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<Temporal.Instant> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): Temporal.Instant {
     return instantOf(DATETIME_TEMPORAL, storedTextFromWire(this.id, wire, datetimeRow));
   }
   fromDataTypeValue(value: DataTypeValue<string>): Temporal.Instant {
@@ -193,16 +192,16 @@ export class MysqlDatetimeTemporalDescriptor extends MysqlCodecDescriptor<Precis
 export const mysqlDatetimeTemporalDescriptor = new MysqlDatetimeTemporalDescriptor();
 
 /** An instant read as `Temporal.Instant` from a `timestamp`. */
-export class MysqlTimestampTemporalCodec extends CodecImpl<
+export class MysqlTimestampTemporalCodec extends SyncCodecImpl<
   typeof MYSQL_TIMESTAMP_TEMPORAL_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   Temporal.Instant
 > {
-  async toWire(value: Temporal.Instant, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: Temporal.Instant, _ctx: CodecCallContext): string {
     return roundedDownToPrecision(mysqlWireText(this.stored(value)), this.dataTypeParams);
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<Temporal.Instant> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): Temporal.Instant {
     return instantOf(TIMESTAMP_TEMPORAL, storedTextFromWire(this.id, wire, timestampRow));
   }
   fromDataTypeValue(value: DataTypeValue<string>): Temporal.Instant {
@@ -242,19 +241,19 @@ function renderInstantTextLiteral(value: JsonValue): string | undefined {
 }
 
 /** An instant read as ISO 8601 text in UTC, `2024-01-01T00:00:00.5Z`, from a `datetime`. A write takes ISO 8601 text with any UTC offset. */
-export class MysqlDatetimeStringCodec extends CodecImpl<
+export class MysqlDatetimeStringCodec extends SyncCodecImpl<
   typeof MYSQL_DATETIME_STRING_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   string
 > {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     return roundedDownToPrecision(
       mysqlWireText(storedTextForWrite(this.id, value, instantIn(this.id, mysqlDatetimeText))),
       this.dataTypeParams,
     );
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): string {
     return `${storedTextFromWire(this.id, wire, datetimeRow)}Z`;
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {
@@ -286,19 +285,19 @@ export class MysqlDatetimeStringDescriptor extends MysqlCodecDescriptor<Precisio
 export const mysqlDatetimeStringDescriptor = new MysqlDatetimeStringDescriptor();
 
 /** An instant read as ISO 8601 text in UTC, `2024-01-01T00:00:00.5Z`, from a `timestamp`. A write takes ISO 8601 text with any UTC offset. */
-export class MysqlTimestampStringCodec extends CodecImpl<
+export class MysqlTimestampStringCodec extends SyncCodecImpl<
   typeof MYSQL_TIMESTAMP_STRING_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   string
 > {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     return roundedDownToPrecision(
       mysqlWireText(storedTextForWrite(this.id, value, instantIn(this.id, mysqlTimestampText))),
       this.dataTypeParams,
     );
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): string {
     return `${storedTextFromWire(this.id, wire, timestampRow)}Z`;
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {
@@ -330,16 +329,16 @@ export class MysqlTimestampStringDescriptor extends MysqlCodecDescriptor<Precisi
 export const mysqlTimestampStringDescriptor = new MysqlTimestampStringDescriptor();
 
 /** A calendar date read as ISO 8601 text, `2024-02-29`. */
-export class MysqlDateStringCodec extends CodecImpl<
+export class MysqlDateStringCodec extends SyncCodecImpl<
   typeof MYSQL_DATE_STRING_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   string
 > {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     return storedTextForWrite(this.id, value, mysqlDateText);
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): string {
     return storedTextFromWire(this.id, wire, dateRow);
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {
@@ -369,16 +368,16 @@ export class MysqlDateStringDescriptor extends MysqlCodecDescriptor<void> {
 export const mysqlDateStringDescriptor = new MysqlDateStringDescriptor();
 
 /** A calendar date read as `Temporal.PlainDate`. */
-export class MysqlDateTemporalCodec extends CodecImpl<
+export class MysqlDateTemporalCodec extends SyncCodecImpl<
   typeof MYSQL_DATE_TEMPORAL_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   Temporal.PlainDate
 > {
-  async toWire(value: Temporal.PlainDate, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: Temporal.PlainDate, _ctx: CodecCallContext): string {
     return storedTextOfTemporal(DATE_TEMPORAL, value, mysqlDateText);
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<Temporal.PlainDate> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): Temporal.PlainDate {
     return this.plainDateOf(storedTextFromWire(this.id, wire, dateRow));
   }
   fromDataTypeValue(value: DataTypeValue<string>): Temporal.PlainDate {
@@ -410,19 +409,19 @@ export class MysqlDateTemporalDescriptor extends MysqlCodecDescriptor<void> {
 export const mysqlDateTemporalDescriptor = new MysqlDateTemporalDescriptor();
 
 /** A time of day read as ISO 8601 text, `09:30:00.5`. A MySQL `time` outside 00:00:00 to 23:59:59.999999 is no time of day, so it is refused on read and on write. */
-export class MysqlTimeStringCodec extends CodecImpl<
+export class MysqlTimeStringCodec extends SyncCodecImpl<
   typeof MYSQL_TIME_STRING_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   string
 > {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     return roundedDownToPrecision(
       storedTextForWrite(this.id, value, mysqlTimeText),
       this.dataTypeParams,
     );
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): string {
     return storedTextFromWire(this.id, wire, mysqlTimeText);
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {
@@ -452,19 +451,19 @@ export class MysqlTimeStringDescriptor extends MysqlCodecDescriptor<PrecisionPar
 export const mysqlTimeStringDescriptor = new MysqlTimeStringDescriptor();
 
 /** A time of day read as `Temporal.PlainTime`. */
-export class MysqlTimeTemporalCodec extends CodecImpl<
+export class MysqlTimeTemporalCodec extends SyncCodecImpl<
   typeof MYSQL_TIME_TEMPORAL_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   Temporal.PlainTime
 > {
-  async toWire(value: Temporal.PlainTime, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: Temporal.PlainTime, _ctx: CodecCallContext): string {
     return roundedDownToPrecision(
       storedTextOfTemporal(TIME_TEMPORAL, value, mysqlTimeText),
       this.dataTypeParams,
     );
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<Temporal.PlainTime> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): Temporal.PlainTime {
     return this.plainTimeOf(storedTextFromWire(this.id, wire, mysqlTimeText));
   }
   fromDataTypeValue(value: DataTypeValue<string>): Temporal.PlainTime {
@@ -496,16 +495,16 @@ export class MysqlTimeTemporalDescriptor extends MysqlCodecDescriptor<PrecisionP
 export const mysqlTimeTemporalDescriptor = new MysqlTimeTemporalDescriptor();
 
 /** A length of time read as the ISO 8601 duration it was written as, `PT1H30M`, stored in a `varchar` column. Its text does not sort in the order of the durations, so it offers no order. */
-export class MysqlDurationStringCodec extends CodecImpl<
+export class MysqlDurationStringCodec extends SyncCodecImpl<
   typeof MYSQL_DURATION_STRING_CODEC_ID,
   readonly ['equality'],
   string,
   string
 > {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     return storedTextForWrite(this.id, value, mysqlDurationText);
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): string {
     return storedTextFromWire(this.id, wire, mysqlDurationText);
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {

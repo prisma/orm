@@ -4,11 +4,10 @@
  * Both servers compare a text parameter with a `decimal` column as a decimal only when the column stands alone beside `=`, `<` or `>`; inside `IN`, beside an expression, and in MariaDB's `BETWEEN`, they compare it as a double. So every parameter of this codec is cast to a `DECIMAL(65, s)` that holds every value of its column, which compares exactly in every form. The cast rounds text with more digits after the point than `s` and clamps text with more before it than `65 - s`, so the codec refuses to write such text.
  */
 
-import {
-  CodecImpl,
-  type CodecInstanceContext,
-  type DataTypeParams,
-  type DataTypeValue,
+import type {
+  CodecInstanceContext,
+  DataTypeParams,
+  DataTypeValue,
 } from '@internal/framework-components/codec';
 import {
   type AnyExpression,
@@ -16,6 +15,7 @@ import {
   CastExpr,
   type ProjectionExpr,
   type SqlCodecCallContext,
+  SyncCodecImpl,
 } from '@internal/sql-relational-core/ast';
 import { isDecimalText, printedDecimalText } from '@internal/type-implementations/decimal';
 import type { StructuredError } from '@internal/utils/structured-error';
@@ -121,16 +121,16 @@ function parameterText(value: unknown, params: DataTypeParams, ctx: SqlCodecCall
   return printed;
 }
 
-export class MysqlDecimalCodec extends CodecImpl<
+export class MysqlDecimalCodec extends SyncCodecImpl<
   typeof MYSQL_DECIMAL_CODEC_ID,
   readonly ['equality', 'order', 'numeric'],
   string,
   string
 > {
-  async toWire(value: string, ctx: SqlCodecCallContext): Promise<string> {
+  toWireSync(value: string, ctx: SqlCodecCallContext): string {
     return parameterText(value, this.dataTypeParams, ctx);
   }
-  async fromWire(wire: string, ctx: SqlCodecCallContext): Promise<string> {
+  fromWireSync(wire: string, ctx: SqlCodecCallContext): string {
     if (typeof wire === 'string' && isDecimalText(wire)) return wire;
     throw errorColumnUnreadable({
       codecId: MYSQL_DECIMAL_CODEC_ID,

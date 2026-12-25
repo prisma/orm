@@ -1,13 +1,12 @@
 import {
   type CodecCallContext,
-  CodecImpl,
   type CodecInstanceContext,
   type ColumnHelperFor,
   type ColumnHelperForStrict,
   column,
   type DataTypeValue,
 } from '@internal/framework-components/codec';
-import { CastExpr, type ProjectionExpr } from '@internal/sql-relational-core/ast';
+import { CastExpr, type ProjectionExpr, SyncCodecImpl } from '@internal/sql-relational-core/ast';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import type { Temporal } from 'temporal-spec';
 import { PostgresCodecDescriptor } from './codec-descriptor';
@@ -37,16 +36,16 @@ import {
   refuseInfinity,
 } from './temporal-codec-helpers';
 
-export class PgDateTemporalCodec extends CodecImpl<
+export class PgDateTemporalCodec extends SyncCodecImpl<
   typeof PG_DATE_TEMPORAL_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   Temporal.PlainDate
 > {
-  async toWire(value: Temporal.PlainDate, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: Temporal.PlainDate, _ctx: CodecCallContext): string {
     return pgDateTemporalEncode(value);
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<Temporal.PlainDate> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): Temporal.PlainDate {
     return pgDateTemporalDecode(wire);
   }
   fromDataTypeValue(value: DataTypeValue<string>): Temporal.PlainDate {
@@ -85,16 +84,16 @@ export const pgDateTemporalColumn = () =>
 pgDateTemporalColumn satisfies ColumnHelperFor<PgDateTemporalDescriptor>;
 pgDateTemporalColumn satisfies ColumnHelperForStrict<PgDateTemporalDescriptor>;
 
-export class PgTimestampTemporalCodec extends CodecImpl<
+export class PgTimestampTemporalCodec extends SyncCodecImpl<
   typeof PG_TIMESTAMP_TEMPORAL_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   Temporal.PlainDateTime
 > {
-  async toWire(value: Temporal.PlainDateTime, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: Temporal.PlainDateTime, _ctx: CodecCallContext): string {
     return pgTimestampTemporalEncode(value);
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<Temporal.PlainDateTime> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): Temporal.PlainDateTime {
     return pgTimestampTemporalDecode(wire);
   }
   fromDataTypeValue(value: DataTypeValue<string>): Temporal.PlainDateTime {
@@ -142,16 +141,16 @@ pgTimestampTemporalColumn satisfies ColumnHelperForStrict<PgTimestampTemporalDes
 /**
  * A `timestamp` column read and written as a `Temporal.Instant`, treating the stored date and time as UTC. A write sends the instant's UTC date and time with no offset. PostgreSQL fills a database default `now()` in the session's time zone, so under a `TimeZone` other than UTC that value reads back shifted; `@onCreate(now())` writes UTC from the client.
  */
-export class PgTimestampInstantCodec extends CodecImpl<
+export class PgTimestampInstantCodec extends SyncCodecImpl<
   typeof PG_TIMESTAMP_INSTANT_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   Temporal.Instant
 > {
-  async toWire(value: Temporal.Instant, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: Temporal.Instant, _ctx: CodecCallContext): string {
     return pgTimestampInstantEncode(value);
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<Temporal.Instant> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): Temporal.Instant {
     return pgTimestampInstantDecode(wire);
   }
   fromDataTypeValue(value: DataTypeValue<string>): Temporal.Instant {
@@ -196,16 +195,16 @@ export const pgTimestampInstantColumn = (params: PrecisionParams = {}) =>
 pgTimestampInstantColumn satisfies ColumnHelperFor<PgTimestampInstantDescriptor>;
 pgTimestampInstantColumn satisfies ColumnHelperForStrict<PgTimestampInstantDescriptor>;
 
-export class PgTimestamptzTemporalCodec extends CodecImpl<
+export class PgTimestamptzTemporalCodec extends SyncCodecImpl<
   typeof PG_TIMESTAMPTZ_TEMPORAL_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   Temporal.Instant
 > {
-  async toWire(value: Temporal.Instant, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: Temporal.Instant, _ctx: CodecCallContext): string {
     return pgTimestamptzTemporalEncode(value);
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<Temporal.Instant> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): Temporal.Instant {
     return pgTimestamptzTemporalDecode(wire);
   }
   fromDataTypeValue(value: DataTypeValue<string>): Temporal.Instant {
@@ -250,16 +249,16 @@ export const pgTimestamptzTemporalColumn = (params: PrecisionParams = {}) =>
 pgTimestamptzTemporalColumn satisfies ColumnHelperFor<PgTimestamptzTemporalDescriptor>;
 pgTimestamptzTemporalColumn satisfies ColumnHelperForStrict<PgTimestamptzTemporalDescriptor>;
 
-export class PgTimeTemporalCodec extends CodecImpl<
+export class PgTimeTemporalCodec extends SyncCodecImpl<
   typeof PG_TIME_TEMPORAL_CODEC_ID,
   readonly ['equality', 'order'],
   string,
   Temporal.PlainTime
 > {
-  async toWire(value: Temporal.PlainTime, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: Temporal.PlainTime, _ctx: CodecCallContext): string {
     return pgTimeTemporalEncode(value);
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<Temporal.PlainTime> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): Temporal.PlainTime {
     return pgTimeTemporalDecode(wire);
   }
   fromDataTypeValue(value: DataTypeValue<string>): Temporal.PlainTime {

@@ -4,6 +4,8 @@
 
 > **Retrospective note — the methods are renamed.** [ADR 254 — Data types and casts](ADR%20254%20-%20Data%20types%20and%20casts.md#codecs) renames the query-time methods this ADR threads the context into: `encode` is `toWire` and `decode` is `fromWire`. Both still take the per-call context as their second argument. The examples' `encodeJson` and `decodeJson` are `toDataTypeValue` and `fromDataTypeValue`, which convert a value of the codec's data type and take no context.
 
+> **Update — a SQL codec that never waits is called without a promise.** [ADR 362](ADR%20362%20-%20A%20SQL%20codec%20that%20never%20waits%20is%20used%20without%20a%20promise.md) adds `toWireSync` and `fromWireSync`, which receive the same call context as the methods described here. The flow and the abort table below describe codecs that wait. A synchronous method cannot be interrupted, so the runtime checks the signal before it reads a row or writes a statement's parameters, and again after the synchronous methods have run. The context that names a column is built once for each column of a statement's own rows, not once for each cell.
+
 ## Status
 
 Accepted. Apr 30, 2026.
@@ -262,12 +264,12 @@ We considered populating `ctx.column` for encode calls too. Rejected: the same e
 
 We considered wiring `signal.aborted` directly into the driver's wire-level cancellation primitive (Postgres `pg_cancel_backend`, Mongo `killCursors`) so that `RUNTIME.ABORTED` cancels the server's in-flight statement too. Out of scope for this ADR — the ctx seam is the prerequisite, not the implementation. A future change wires the driver side; the runtime side is ready.
 
-### Interaction with ADR 204's walk-back constraints
+### Shapes ADR 204 keeps off the codec surface
 
-ADR 204 enumerates seven shapes the public codec surface must not regrow as concurrency / cancellation work lands. We considered each before landing this design:
+ADR 204 names shapes the public codec surface must not grow. We considered four of them, and three more constraints, before landing this design:
 
 
-| ADR 204 walk-back constraint                                                                         | Held?                                                                                |
+| Shape or constraint                                                                                  | Held?                                                                                |
 | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | No `TRuntime` generic on `Codec`                                                                     | Held — `Codec` retains exactly four type parameters.                                 |
 | No `kind` / `runtime` discriminator field on `Codec`                                                 | Held — `ctx` is a method parameter, not an interface field.                          |
@@ -278,7 +280,7 @@ ADR 204 enumerates seven shapes the public codec surface must not regrow as conc
 | `Codec` retains exactly four type parameters                                                         | Held.                                                                                |
 
 
-The required second-arg shape on the `Codec` interface doesn't tie context to async-ness or runtime-shape; it adds a per-call value the dispatch surface threads orthogonally. Single-arg author functions remain legal via bivariance for trailing parameters. The future additive `codecSync()` opt-in ADR 204 framed remains available — `codecSync({ encode: (value, ctx) => … })` is the natural extension if the sync fast-path lands later.
+The required second-arg shape on the `Codec` interface doesn't tie context to async-ness or runtime-shape; it adds a per-call value the dispatch surface threads orthogonally. Single-arg author functions remain legal via bivariance for trailing parameters. The synchronous path ADR 204 left room for takes the same context: `fromWireSync(wire, ctx)` in [ADR 362](ADR%20362%20-%20A%20SQL%20codec%20that%20never%20waits%20is%20used%20without%20a%20promise.md).
 
 ## References and implementation pointers
 
