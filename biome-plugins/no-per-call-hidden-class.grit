@@ -1,0 +1,38 @@
+// Report getters and setters in object literals, and generator functions
+// written inside another function, in the packages every call passes through.
+//
+// V8 gives each object created from such a literal, and each such generator
+// function once it is called, a hidden class of its own. Hidden classes live in
+// long-lived memory and refer to the getter or the function, whose closure
+// holds the whole call: plan, rows and promises. So the finished call stays in
+// memory until a full garbage collection, and young collections take several
+// times longer. A plain property, a getter on a class, one getter function
+// shared by every object, a generator method and a module-level generator
+// function have no such cost.
+//
+// The memory test of the PostgreSQL client
+// (packages/3-targets/postgres/9-facade/test/memory-kept-per-call.test.ts)
+// measures the effect, and catches other causes. This plugin points at the line.
+//
+// An object made once per client or contract may have a getter. Name it with
+// `// biome-ignore lint/plugin/no-per-call-hidden-class: <when it is made>`.
+//
+// `$filename` is biome's built-in current-file path, matched in full.
+language js
+
+or {
+  JsGetterObjectMember() as $member where {
+    $message = "no-per-call-hidden-class: a getter in an object literal keeps the whole call in memory until a full garbage collection; use a plain property, or a getter on a class"
+  },
+  JsSetterObjectMember() as $member where {
+    $message = "no-per-call-hidden-class: a setter in an object literal keeps the whole call in memory until a full garbage collection; use a plain property, or a setter on a class"
+  },
+  or { JsFunctionExpression(), JsFunctionDeclaration(), JsMethodObjectMember() } as $member where {
+    $member <: r"(?s)(?:async\s*)?(?:function\s*)?\*.*",
+    $member <: within or { JsFunctionBody(), JsArrowFunctionExpression() },
+    $message = "no-per-call-hidden-class: a generator function created during a call keeps the whole call in memory until a full garbage collection; use a generator method, or a module-level generator function"
+  }
+} where {
+  $filename <: r".*/packages/(?:1-framework/1-core/framework-components|2-sql-family/4-lanes/[^/]+|2-sql-family/5-runtime|3-extensions/(?:sql-orm-client|supabase|middleware-cache)|3-targets/(?:postgres|sqlite|mysql/[^/]+)/(?:3-driver|9-facade))/src/.*",
+  register_diagnostic(span=$member, message=$message, severity="error")
+}
