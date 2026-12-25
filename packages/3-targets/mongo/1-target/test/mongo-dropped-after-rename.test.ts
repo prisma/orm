@@ -3,6 +3,9 @@ import type {
   ListIndexesCommand,
 } from '@internal/mongo-query-ast/control';
 import {
+  AggregateCommand,
+  MongoMergeStage,
+  MongoOutStage,
   RawFindOneAndUpdateCommand,
   RawInsertOneCommand,
 } from '@internal/mongo-query-ast/execution';
@@ -27,6 +30,13 @@ const copyInto = (collection: string) =>
     run: () => rawAggregate('old', [{ $merge: { into: collection } }]),
   });
 
+const structuredCopy = (stage: MongoOutStage | MongoMergeStage) => {
+  const plan = rawUpdateMany('old', {}, {});
+  return dataTransform('structured copy', {
+    run: () => ({ ...plan, command: new AggregateCommand('old', [stage]) }),
+  });
+};
+
 const upsertInto = (collection: string) =>
   new RawFindOneAndUpdateCommand(collection, { n: 1 }, { $set: { n: 1 } }, true);
 
@@ -40,11 +50,13 @@ async function stopOf(
   migrations: readonly (readonly AnyMongoMigrationOperation[])[],
   collections: readonly string[],
   dirNameOf: (index: number) => string = (index) => `${index + 1}`,
+  space = 'app',
 ) {
   return stopOn(
     migrations,
     Object.fromEntries(collections.map((name) => [name, MANAGED])),
     dirNameOf,
+    space,
   );
 }
 
@@ -78,6 +90,7 @@ async function stopOn(
   migrations: readonly (readonly AnyMongoMigrationOperation[])[],
   live: Readonly<Record<string, Collection>>,
   dirNameOf: (index: number) => string = (index) => `${index + 1}`,
+  space = 'app',
 ) {
   const inspection = new InspectionOf(live);
   let end = 0;
@@ -98,6 +111,7 @@ async function stopOn(
     planned,
     inspection,
     async (collection) => live[collection]?.documents,
+    space,
   );
 }
 
@@ -110,6 +124,15 @@ describe('dropOfRenamedCollection', () => {
     ],
     ['its validator is changed', [setValidation('b', { bsonType: 'object' })]],
     ['a copy goes into another collection', [copyInto('other')]],
+    ['a $out goes into another collection', [structuredCopy(new MongoOutStage('other'))]],
+    [
+      'a $merge goes into another collection',
+      [structuredCopy(new MongoMergeStage({ into: 'other' }))],
+    ],
+    [
+      'a $merge goes into another collection, named with its database',
+      [structuredCopy(new MongoMergeStage({ into: { db: 'app', coll: 'other' } }))],
+    ],
     ['a rename to its name has no source', [renameCollection('c', 'b')]],
   ])('stops when the collection to rename is missing and %s', async (_name, between) => {
     expect(await stopOf([[DROP], [...between, RENAME]], ['a'])).toMatchObject({
@@ -128,6 +151,17 @@ describe('dropOfRenamedCollection', () => {
     ],
     ['a rename makes it', [[DROP], [renameCollection('c', 'b'), RENAME]], ['a', 'c']],
     ['a copy makes it', [[DROP], [copyInto('b'), RENAME]], ['a']],
+    ['a $out makes it', [[DROP], [structuredCopy(new MongoOutStage('b')), RENAME]], ['a']],
+    [
+      'a $merge makes it',
+      [[DROP], [structuredCopy(new MongoMergeStage({ into: 'b' })), RENAME]],
+      ['a'],
+    ],
+    [
+      'a $merge that names the database makes it',
+      [[DROP], [structuredCopy(new MongoMergeStage({ into: { db: 'app', coll: 'b' } })), RENAME]],
+      ['a'],
+    ],
     [
       'an insert makes it',
       [[DROP], [write(new RawInsertOneCommand('b', { n: 1 })), RENAME]],
@@ -303,6 +337,15 @@ describe('dropOfRenamedCollection', () => {
     expect(why).toMatch(
       /give it a check in migration\.ts and run that file with node\. .*from a missing a it empties b: first give it a check that finds the documents of a missing in b, and run migration\.ts with node, .* Then rename it back/,
     );
+  });
+
+  it("names no migration.ts for an extension's migration", async () => {
+    const stop = await stopOf([[DROP, RENAME]], ['a'], undefined, 'geo');
+
+    expect(stop?.why).toContain(
+      'only a new version of the extension can change its operations: stop here until you have a version that adds the check. Then rename it back in mongosh',
+    );
+    expect(stop?.why).not.toContain('migration.ts');
   });
 
   it('leaves out a later match that would drop nothing', async () => {

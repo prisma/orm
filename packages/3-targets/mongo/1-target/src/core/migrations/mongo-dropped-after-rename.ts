@@ -1,4 +1,4 @@
-import { migrationRunnerFailure } from '@internal/framework-components/control';
+import { APP_SPACE_ID, migrationRunnerFailure } from '@internal/framework-components/control';
 import {
   type AnyMongoDdlCommand,
   type AnyMongoMigrationOperation,
@@ -14,6 +14,7 @@ import {
 import type { MongoQueryPlan } from '@internal/mongo-query-ast/execution';
 import type { MongoMigrationRunnerFailure } from './mongo-apply-records';
 import { copyTargetOf } from './mongo-copy-target';
+import { EXTENSION_MIGRATION_TEXT } from './mongo-plan-text';
 import { migrationNameOf, type PlannedMigration } from './mongo-planned-migrations';
 import { UPGRADE_SECTION } from './mongo-recorded-migrations';
 
@@ -56,7 +57,11 @@ function planMayCreate(plan: MongoQueryPlan, collection: string): boolean {
     case 'rawAggregate':
       return copyTargetOf(plan)?.collection === collection;
     case 'aggregate':
-      return command.pipeline.some(({ kind }) => kind === 'out' || kind === 'merge');
+      return command.pipeline.some((stage) => {
+        if (stage.kind === 'out') return stage.collection === collection;
+        if (stage.kind !== 'merge') return false;
+        return (typeof stage.into === 'string' ? stage.into : stage.into.coll) === collection;
+      });
     case 'rawUpdateOne':
     case 'rawUpdateMany':
     case 'deleteOne':
@@ -211,13 +216,14 @@ async function collectionsMadeByWrite(
 /**
  * The failure that stops `db migrate` before it drops a collection that a pending rename has probably filled already, in an earlier run that then stopped. The next run starts at the drop again in two cases: `db migrate` of 8.0.1 did not record the finished migrations of a run that stopped, and with any release one migration written by hand can both drop and rename.
  *
- * `operations` are those still to run. A rename whose source is missing, and whose target the run removes first, is bound to fail. A source that looks as if MongoDB had made it for a write counts as missing too when the collection to drop has a validator: every collection a Prisma 8 contract manages gets one, so the source had one before the rename. This can stop a healthy run, which goes on once the collection to drop has another name. See ADR 190, "A drop whose name an earlier run has filled again", also for the states it does not see.
+ * `operations` are those still to run, of the contract space `space`. A rename whose source is missing, and whose target the run removes first, is bound to fail. A source that looks as if MongoDB had made it for a write counts as missing too when the collection to drop has a validator: every collection a Prisma 8 contract manages gets one, so the source had one before the rename. This can stop a healthy run, which goes on once the collection to drop has another name. See ADR 190, "A drop whose name an earlier run has filled again", also for the states it does not see.
  */
 export async function dropOfRenamedCollection(
   operations: readonly AnyMongoMigrationOperation[],
   migrations: readonly PlannedMigration[],
   inspection: Inspection,
   count: CountDocuments,
+  space: string,
 ): Promise<MongoMigrationRunnerFailure | undefined> {
   if (!renamesToDroppedName(operations)) return undefined;
   const listed: readonly Listed[] = await inspection.listCollections(new ListCollectionsCommand());
@@ -263,6 +269,8 @@ export async function dropOfRenamedCollection(
 
   const stillToRename = `Migration ${JSON.stringify(renaming)} is still to rename collection ${failing.from} to ${failing.to}`;
   const sameMigration = dropping === renaming;
+  const undoText = (madeByWrite?: string) =>
+    sameMigrationText(renames, space === APP_SPACE_ID ? 'application' : 'extension', madeByWrite);
   const mayHold = `Nothing was dropped: migration ${JSON.stringify(dropping)} would drop collection ${name}, which may hold the documents of collection ${from}`;
   const { summary, why } =
     made !== undefined
@@ -275,14 +283,14 @@ export async function dropOfRenamedCollection(
             made,
             counts: { dropped: await count(name), made: await count(made) },
             wayOut: sameMigration
-              ? sameMigrationText(renames, made)
+              ? undoText(made)
               : `${followText(name)} It also says what to do with the documents that ${made} holds now.`,
           }),
         }
       : exists(name)
         ? {
             summary: mayHold,
-            why: `${stillToRename}, but the database has no ${failing.from}, and nothing before that can make one. An earlier db migrate may have done so already and then stopped. Look at what ${name} holds. If it holds the documents that were in ${from}, ${sameMigration ? sameMigrationText(renames) : followText(name)} Only if you have looked at ${name} and it does not hold the documents that were in ${from}: restore ${failing.from}, or create it empty if it held nothing, and run the command again, which then drops ${name}.`,
+            why: `${stillToRename}, but the database has no ${failing.from}, and nothing before that can make one. An earlier db migrate may have done so already and then stopped. Look at what ${name} holds. If it holds the documents that were in ${from}, ${sameMigration ? undoText() : followText(name)} Only if you have looked at ${name} and it does not hold the documents that were in ${from}: restore ${failing.from}, or create it empty if it held nothing, and run the command again, which then drops ${name}.`,
           }
         : {
             summary: `Nothing was dropped: collections ${from} and ${name} are both missing, and their documents may be gone`,
@@ -346,7 +354,11 @@ function followText(name: string): string {
 }
 
 /** How to undo the renames of the one migration that also drops, so that it can run again. `madeByWrite` is the collection that took a freed name since, and is in the way. */
-function sameMigrationText(renames: readonly [Rename, ...Rename[]], madeByWrite?: string): string {
+function sameMigrationText(
+  renames: readonly [Rename, ...Rename[]],
+  owner: 'application' | 'extension',
+  madeByWrite?: string,
+): string {
   const { from, to } = renames[0];
   const back = [...renames]
     .reverse()
@@ -359,5 +371,9 @@ function sameMigrationText(renames: readonly [Rename, ...Rename[]], madeByWrite?
     madeByWrite === undefined
       ? ''
       : `rename ${madeByWrite} to an unused name, and copy the documents of it that you need back at the end; then `;
-  return `first follow ${UPGRADE_SECTION} if db migrate of Prisma 8.0.1 stopped on this database. Otherwise the migration runs again from its first operation, also a data transform without a check: if that has already changed the documents and must not change them twice, give it a check in migration.ts and run that file with node. If the migration also fills ${from} from ${to}, that copy runs again too, and from a missing ${to} it empties ${from}: first give it a check that finds the documents of ${to} missing in ${from}, and run migration.ts with node, because db migrate reads ops.json. Then ${aside}rename it back in mongosh with ${back}, and run the command again.`;
+  const checkFirst =
+    owner === 'application'
+      ? `if that has already changed the documents and must not change them twice, give it a check in migration.ts and run that file with node. If the migration also fills ${from} from ${to}, that copy runs again too, and from a missing ${to} it empties ${from}: first give it a check that finds the documents of ${to} missing in ${from}, and run migration.ts with node, because db migrate reads ops.json.`
+      : `if that has already changed the documents and must not change them twice, or if it fills ${from} from ${to}, which from a missing ${to} empties ${from}, it needs a check first. ${EXTENSION_MIGRATION_TEXT}: stop here until you have a version that adds the check.`;
+  return `first follow ${UPGRADE_SECTION} if db migrate of Prisma 8.0.1 stopped on this database. Otherwise the migration runs again from its first operation, also a data transform without a check: ${checkFirst} Then ${aside}rename it back in mongosh with ${back}, and run the command again.`;
 }

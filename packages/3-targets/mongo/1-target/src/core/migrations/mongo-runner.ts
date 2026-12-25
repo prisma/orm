@@ -136,6 +136,7 @@ import {
 } from './mongo-out-copy-reruns';
 import {
   byHandRenamePlacement,
+  EXTENSION_MIGRATION_TEXT,
   joinedClauses,
   joinedList,
   quotedList,
@@ -676,9 +677,6 @@ function sourceOf(migration: MigrationOfOperation): OperationSource {
   if (migration.dirName === undefined) return 'contract';
   return migration.space === APP_SPACE_ID ? 'appMigration' : 'extensionMigration';
 }
-
-const EXTENSION_MIGRATION_TEXT =
-  'This migration belongs to an extension, so only a new version of the extension can change its operations';
 
 /**
  * For a data operation of an extension's migration, which has no migration.ts in the project, why
@@ -2128,6 +2126,7 @@ export class MongoMigrationRunner {
       migrations,
       this.deps.inspectionExecutor,
       (collection) => this.countDocuments(collection),
+      space,
     );
     if (dropAfterRename !== undefined) return notOk(dropAfterRename);
     progress.startedAt = ledgerOriginFromStored(signature?.storageHash ?? null);
