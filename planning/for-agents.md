@@ -142,7 +142,9 @@ Will asked on 2026-12-25 for one place that shows what needs his attention and s
 | --- | --- |
 | prisma/orm#31632, #31640, #31619, #31621, #31625 | neville-65 (2.1) |
 | prisma/orm#31622, #31655, when approved | parmenides-35 (1.8) |
-| prisma/orm#31637, #31648, #31650 | geronimo-11 (1.11) starts TML-4560 | Every message that asks him for an approval links to it: he had to ask where the list is although it existed.
+| prisma/orm#31637, #31648, #31650 | geronimo-11 (1.11) starts TML-4560 |
+
+Every message that asks him for an approval links to it: he had to ask where the list is although it existed.
 
 GitHub can't tell what Will should weigh, so `items.json` is yours to keep. When a pull request is ready for him, set `asked` and `weigh`. Until then, `next` says what it waits for. Remove an entry from `other` when he has dealt with it. Commit the file; the page takes it from the working tree.
 
