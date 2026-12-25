@@ -56,7 +56,7 @@ A single extra `readFile` adding ~60 µs is well inside any reasonable interpret
 
 - **Synthetic project layout.** The benchmark constructs a tiny pinned-space directory with a stub `refs/head.json`; real extension projects (e.g. pgvector) ship slightly larger pinned `contract.json` files. We don't expect this to change the picture — the IO path measured (`readFile` of a few-hundred-byte JSON file) is the same shape as production.
 - **Framework-only scope.** As described above, we deliberately do not run the full `emit + dbInit` end-to-end through PGlite. The framework is the layer that scales with extension count; the database operations are the same regardless of how the schema arrived (they would be identical whether authored as `databaseDependencies` or as a contract space).
-- **One-shot capture.** The benchmark script and its raw output were not committed. The repository has no convention for permanent performance benchmarks, and no CI check reads one.
+- **One-shot capture.** The benchmark script and its raw output were not committed. The repository's permanent benchmark, [`benchmarks/shop`](../../../benchmarks/shop/README.md), came later and measures queries, not contract spaces. No CI check reads a benchmark.
 
 ## How to re-run
 

@@ -8,6 +8,7 @@ This directory contains the primary documentation for the repository.
 - [Getting Started](./onboarding/Getting-Started.md) — build, test, and run the demo
 - [Testing Guide](./Testing%20Guide.md) — testing philosophy and commands
 - [Public API compatibility checks](./Public%20API%20Compatibility.md) — what CI checks against the last release, and how to record a deliberate break
+- [Shop benchmark](../benchmarks/shop/README.md) — compare the working tree with the last release, Prisma 7 and `pg`, and measure a change
 
 ## Deploying
 
