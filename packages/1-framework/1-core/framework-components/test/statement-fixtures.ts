@@ -132,8 +132,8 @@ export function startedActivities(activities: Activity[]): RuntimeMiddleware<Moc
   };
 }
 
-export function accessorsOf(value: object | undefined): readonly string[] {
-  return Object.entries(Object.getOwnPropertyDescriptors(value ?? {}))
+export function accessorsOf(value: object): readonly string[] {
+  return Object.entries(Object.getOwnPropertyDescriptors(value))
     .filter(([, { get }]) => get !== undefined)
     .map(([name]) => name);
 }

@@ -58,7 +58,7 @@ describe('client activity', () => {
     const activities: Activity[] = [];
     await startCall([startedActivities(activities)]);
 
-    expect(accessorsOf(activities[0])).toEqual([]);
+    expect(activities.map(accessorsOf)).toEqual([[]]);
   });
 
   it('starts with the kind, content hash and annotations the client gave, and its own context', async () => {

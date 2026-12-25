@@ -74,6 +74,36 @@ export const arrow = (value: number) => function* () { yield value; };
     assert.deepEqual(reportedLines(source), [2, 5, 8, 10]);
   });
 
+  it('reports getters written inline in a descriptor inside a function', () => {
+    const source = `export function make(target: object, value: number) {
+  Object.defineProperty(target, 'arrow', { get: () => value });
+  Object.defineProperty(target, 'method', {
+    get() {
+      return value;
+    },
+  });
+  return Object.defineProperties(target, {
+    several: {
+      set: function (_value: number) {},
+    },
+  });
+}
+`;
+    assert.deepEqual(reportedLines(source), [2, 4, 10]);
+  });
+
+  it('accepts a shared getter function, a plain value and a descriptor at module level', () => {
+    const source = `const shared = () => 1;
+export const once = Object.defineProperty({}, 'one', { get: () => 1 });
+export function make(value: number) {
+  const target = Object.defineProperty({}, 'shared', { get: shared });
+  return Object.defineProperty(target, 'plain', { value: () => value });
+}
+export const store = (value: number) => ({ get: () => value });
+`;
+    assert.deepEqual(reportedLines(source), []);
+  });
+
   it('accepts class getters, class generator methods and module-level generator functions', () => {
     const source = `export class Rows {
   get size() {
@@ -111,6 +141,7 @@ export const two = async function* () {
       'packages/2-sql-family/4-lanes/relational-core/src/file.ts',
       'packages/3-extensions/sql-orm-client/src/file.ts',
       'packages/3-extensions/supabase/src/runtime/file.ts',
+      'packages/3-targets/postgres/2-adapter/src/file.ts',
       'packages/3-targets/postgres/3-driver/src/file.ts',
       'packages/3-targets/mysql/1-mysql/9-facade/src/file.ts',
     ];

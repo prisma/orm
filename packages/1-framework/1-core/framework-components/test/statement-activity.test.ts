@@ -192,7 +192,7 @@ describe('statement activity lifecycle', () => {
       const activities: Activity[] = [];
       await collect(queryStatement([startedActivities(activities)], () => yieldRows([{ id: 1 }])));
 
-      expect(accessorsOf(activities[0])).toEqual([]);
+      expect(activities.map(accessorsOf)).toEqual([[]]);
     });
 
     it('passes the same activity and context to every hook', async () => {

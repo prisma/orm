@@ -17,6 +17,7 @@ function median(values: readonly number[]): number {
   return sorted[Math.floor(sorted.length / 2)] ?? Number.NaN;
 }
 
+// The script measures the built packages, so run `pnpm build` after a change to the source.
 it('keeps nothing of a finished call in long-lived memory', {
   timeout: timeouts.repeatedScriptRuns,
 }, async () => {
@@ -33,7 +34,7 @@ it('keeps nothing of a finished call in long-lived memory', {
     ).toBeGreaterThanOrEqual(2);
     expect(
       median(bytesPerCall),
-      `${name}: bytes of long-lived memory each call keeps until a full garbage collection. An object with its own getter, a generator function created during the call, an object used as a prototype, or a WeakMap entry left behind can cause it.`,
+      `${name}: bytes of long-lived memory each call keeps until a full garbage collection. An object with its own getter, a generator function created during the call, an object used as a prototype, or a WeakMap entry left behind can cause it. This measures the built packages: run pnpm build after a change to the source.`,
     ).toBeLessThan(allowedBytesPerCall);
   }
 });

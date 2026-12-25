@@ -1091,13 +1091,13 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
 
     const contexts = this.createQueryContexts(options);
     return new AsyncIterableResult(
-      this.streamStatementOn(
+      this.#streamStatementOn(
         queryable,
         plan,
         contexts.contextFields,
         options,
         (run, transaction, endOperation) =>
-          this.streamPlanRows<Row>(
+          this.#streamPlanRows<Row>(
             run,
             plan,
             queryable,
@@ -1109,7 +1109,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     );
   }
 
-  private async *streamStatementOn<Row>(
+  async *#streamStatementOn<Row>(
     queryable: SqlQueryable,
     plan: QueryPlan,
     context: ActivityContextFields<SqlMiddlewareContext>,
@@ -1137,7 +1137,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     }
   }
 
-  private async *streamPlanRows<Row>(
+  async *#streamPlanRows<Row>(
     run: SqlStatementActivityRun,
     plan: SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>,
     queryable: SqlQueryable,
@@ -1304,7 +1304,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
 
     const contexts = this.createQueryContexts(options);
     return new AsyncIterableResult(
-      this.streamStatementOn(
+      this.#streamStatementOn(
         queryable,
         ps,
         contexts.contextFields,

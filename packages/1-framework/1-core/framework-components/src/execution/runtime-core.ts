@@ -72,26 +72,15 @@ export abstract class RuntimeCore<
         context: this.contextFieldsFor(codecCtx, options),
         parent: undefined,
       },
-      (run) => this.statementRows<Row>(run, plan, codecCtx),
+      (run) =>
+        statementRows<TExec, Row>(
+          run,
+          codecCtx,
+          async () => this.lower(await this.runBeforeCompile(plan), codecCtx),
+          (exec) => this.runDriver(exec),
+        ),
     );
     return new AsyncIterableResult(rowsOf(statement));
-  }
-
-  private async *statementRows<Row>(
-    run: StatementActivityRun<TExec, ParamRefMutator, ActivityContext>,
-    plan: TPlan,
-    codecCtx: CodecCallContext,
-  ): AsyncGenerator<Row, void, unknown> {
-    checkAborted(codecCtx, 'stream');
-    const compiled = await this.runBeforeCompile(plan);
-    const exec = await this.lower(compiled, codecCtx);
-    await run.beforeEncode(exec);
-    yield* run.runQuery(exec, () =>
-      blindCast<
-        AsyncIterable<Row>,
-        'the caller types rows through the plan; the runtime treats them as opaque records'
-      >(this.runDriver(exec)),
-    );
   }
 
   execute(plan: TPlan, options?: RuntimeExecuteOptions): Promise<RuntimeStatementStats> {
@@ -119,6 +108,23 @@ export abstract class RuntimeCore<
   ): ActivityContextFields<ActivityContext> {
     return { ...this.ctx, ...codecCtx, scope: options?.scope ?? this.ctx.scope };
   }
+}
+
+async function* statementRows<TExec extends ExecutionPlan, Row>(
+  run: StatementActivityRun<TExec, ParamRefMutator, ActivityContext>,
+  codecCtx: CodecCallContext,
+  lowerPlan: () => Promise<TExec>,
+  runDriver: (exec: TExec) => AsyncIterable<Record<string, unknown>>,
+): AsyncGenerator<Row, void, unknown> {
+  checkAborted(codecCtx, 'stream');
+  const exec = await lowerPlan();
+  await run.beforeEncode(exec);
+  yield* run.runQuery(exec, () =>
+    blindCast<
+      AsyncIterable<Row>,
+      'the caller types rows through the plan; the runtime treats them as opaque records'
+    >(runDriver(exec)),
+  );
 }
 
 async function* rowsOf<Row>(rows: AsyncIterable<Row>): AsyncGenerator<Row, void, unknown> {
