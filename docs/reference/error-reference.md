@@ -2568,11 +2568,11 @@ MongoDB cannot take `capped`, `timeseries`, `collation` or `clusteredIndex` away
 
 1. Stop every write to `users` until the last step is done.
 2. Write down its indexes, `db.getCollection("users").getIndexes()`, and its options, `db.getCollectionInfos({ name: "users" })[0].options`, which hold the validator and, when it is on, `changeStreamPreAndPostImages`.
-3. Copy the documents: `db.getCollection("users").aggregate([{ $out: "users_new" }])`. If a collection `users_new` exists, choose another name, because `$out` replaces it.
+3. Copy the documents: `db.getCollection("users").aggregate([{ $out: "users_new" }])`. If a collection `users_new` exists, choose another name, because `$out` replaces it. If the copy fails, as it does for a time-series collection in which two documents share an `_id`, stop here: `users` is unchanged.
 4. On `users_new`, create each index you want to keep with `createIndex`, with its name and options, such as `unique`. When the option you remove is `collation`, step 2 lists a `collation` for the indexes, too: leave it out unless you want an index to keep it. Set the validator, if there is one, with `db.runCommand({ collMod: "users_new", validator: …, validationLevel: …, validationAction: … })`. If `changeStreamPreAndPostImages` was on, switch it on in the same way, because another program may read the images.
 5. Check that `users_new` has as many documents as `users`, and the indexes and the validator you want.
 6. Run `db.getCollection("users").drop()`, then `db.getCollection("users_new").renameCollection("users")`.
-7. Run the Prisma command again.
+7. Run the Prisma command again. `db init` leaves alone what the contract does not declare. **`db update` drops it, the indexes and the validator you made again among it,** and switches undeclared change stream images off. So before you run `db update`, declare in the contract what you want to keep, and look at `db update --dry-run`.
 
 #### Moving a model off a collection an extension declares
 
