@@ -538,7 +538,8 @@ describe('db init', () => {
           },
           {
             kind: 'run-command',
-            label: 'Declare in your contract what you want to keep, then apply the rest',
+            label:
+              'Declare in your contract what you want to keep, run `prisma-test contract emit`, then apply the rest',
             command: 'prisma-test db update',
           },
         ],
@@ -573,7 +574,8 @@ describe('db init', () => {
             command: 'prisma-test db update --dry-run',
           },
           {
-            label: 'Declare in your contract what you want to keep, then apply the rest',
+            label:
+              'Declare in your contract what you want to keep, run `prisma-test contract emit`, then apply the rest',
             command: 'prisma-test db update',
           },
         ],

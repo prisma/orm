@@ -32,7 +32,8 @@ describe('dbInitPlanningFailedError', () => {
         },
         {
           kind: 'run-command',
-          label: 'Declare in your contract what you want to keep, then apply the rest',
+          label:
+            'Declare in your contract what you want to keep, run `{bin} contract emit`, then apply the rest',
           command: '{bin} db update',
         },
       ],
@@ -45,7 +46,7 @@ describe('dbInitPlanningFailedError', () => {
       invocation: { cwd: '/work', configPath: undefined, dbGiven: true },
     });
     expect({ fix: error.fix, nextActions: error.nextActions }).toEqual({
-      fix: '`db init` applies only additive changes. `{bin} db update --db <url>` also applies widening and destructive ones, and drops the other objects it finds that no contract declares, such as indexes. It asks before it loses data, which you answer with `--delete` or `--rename`, unless the database permits the loss, but it does not ask before it drops an index. So run `{bin} db update --dry-run --db <url>` first, which lists every change, and declare in your contract what you want to keep.',
+      fix: '`db init` applies only additive changes. `{bin} db update --db <url>` also applies widening and destructive ones, and drops the other objects it finds that no contract declares, such as indexes. It asks before it loses data, which you answer with `--delete` or `--rename`, unless the database permits the loss, but it does not ask before it drops an index. So run `{bin} db update --dry-run --db <url>` first, which lists every change, declare in your contract what you want to keep, and run `{bin} contract emit`.',
       nextActions: [
         {
           kind: 'run-command',
@@ -55,7 +56,8 @@ describe('dbInitPlanningFailedError', () => {
         },
         {
           kind: 'run-command',
-          label: 'Declare in your contract what you want to keep, then apply the rest',
+          label:
+            'Declare in your contract what you want to keep, run `{bin} contract emit`, then apply the rest',
           command: '{bin} db update --db <url>',
         },
       ],
