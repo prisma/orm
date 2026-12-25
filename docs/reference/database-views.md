@@ -352,10 +352,11 @@ With a cast SQLite reports a type, and both commands compare it. A cast also con
 | `Int`, `BigInt`, `Boolean` | `cast(count(*) AS integer)` |
 | `Float`, also for a total of a `Decimal` | `cast(sum(price) AS real)` |
 | `String` | `cast(max(name) AS text)` |
+| `Bytes` | `cast(<expression> AS blob)` |
 | `Decimal` | `cast(<expression> AS text)`, only for a stored `Decimal` that the view passes on unchanged, as in `coalesce(price, '0')`. A cast of a calculation to text would give a rounded number that looks exact |
-| `DateTime`, `Json` and the other date and time types | No cast. Prisma can read values, such as the milliseconds Prisma 7 stored, that a cast to text would make unreadable. So it doesn't check the type of such a column, and doesn't warn |
+| `DateTime`, `Json` and the other date and time types | No cast. Prisma can read values, such as the milliseconds Prisma 7 stored, that a cast to text would make unreadable. So it doesn't check the type of a computed column, and doesn't warn. When the view passes on a table's column of another type, such as `DATETIME`, `db verify` fails. Write `+paid_at` in the view: that is an expression, so SQLite reports no type, and the values stay the same |
 
-There is also no warning for a view marked `'observed'`, because somebody else writes its SQL, and none for a `type.Raw` field.
+There is also no warning for a view marked `'observed'`, because somebody else writes its SQL, and none for a list or a `type.Raw` field.
 
 SQLite reports `BLOB` for a column declared as `blob` and also for some that have no type, such as one that a `UNION` of two types gives. Prisma can't tell them apart. So a view column that returns a `blob` passes as one without a type when you declare another type.
 
@@ -381,7 +382,7 @@ execute: [
 
 ### Only the view's SQL changes
 
-A data transform can't carry an `invariantId` on SQLite. Use `rawSql` from `@prisma/orm-sqlite/migration` in its place, with `operationClass: 'data'` and the id. The other steps under [Only its SQL changes](#only-its-sql-changes) are the same. To see the SQL a database has now, run `SELECT sql FROM sqlite_master WHERE name = 'customer_totals'`.
+A data transform can't carry an `invariantId` on SQLite. Use `rawSql` from `@prisma/orm-sqlite/migration` in its place, with `operationClass: 'data'` and the id. Otherwise follow [Only its SQL changes](#only-its-sql-changes), without the client `db` and its imports, and add the id of your own step to the ref. To see the SQL a database has now, run `SELECT sql FROM sqlite_master WHERE name = 'customer_totals'`.
 
 ```ts
 rawSql({
