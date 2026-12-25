@@ -5,7 +5,8 @@
 // - getters and setters written inline in a descriptor passed to
 //   `Object.defineProperty`, `Object.defineProperties`, `Object.create` or
 //   `Reflect.defineProperty` inside a function;
-// - generator functions written inside a function or as a class field's value.
+// - generator functions written inside a function or as a class field's value,
+//   which get one once they are called.
 //
 // "What a call may leave behind" in docs/architecture docs/subsystems/4. Runtime
 // & Middleware Framework.md explains why this matters, what to write instead,
@@ -23,7 +24,7 @@ language js
 
 or {
   JsGetterObjectMember() as $member where {
-    $message = "no-per-call-hidden-class: If this object is made during a call, its getter keeps the whole call in memory until a full garbage collection. Use a plain property, a getter on a class, or, for an object that is spread, sharedGetter from @internal/sql-relational-core/family-wiring. If the object is made once, name that above the line: // biome-ignore lint/plugin/no-per-call-hidden-class: <when it is made>"
+    $message = "no-per-call-hidden-class: If this object is made during a call, its getter keeps the whole call in memory until a full garbage collection. Use a plain property, a getter on a class, or, for an object that is spread, one getter function shared by every object: sharedGetter from @internal/sql-relational-core/family-wiring in SQL family packages, and elsewhere a module-level function that reads the state under a symbol, as shared-getter.ts there does. If the object is made once, name that above the line: // biome-ignore lint/plugin/no-per-call-hidden-class: <when it is made>"
   },
   JsSetterObjectMember() as $member where {
     $message = "no-per-call-hidden-class: If this object is made during a call, its setter keeps the whole call in memory until a full garbage collection. Use a plain property, a setter on a class, or, for an object that is spread, one setter function shared by every object. If the object is made once, name that above the line: // biome-ignore lint/plugin/no-per-call-hidden-class: <when it is made>"
@@ -35,7 +36,7 @@ or {
     $name <: r"get|set",
     $member <: within JsCallExpression(callee=r"Object\.(?:definePropert(?:y|ies)|create)|Reflect\.defineProperty"),
     $member <: within or { JsFunctionBody(), JsArrowFunctionExpression() },
-    $message = "no-per-call-hidden-class: If this object is made during a call, its getter or setter keeps the whole call in memory until a full garbage collection. Use a plain property, a getter or setter on a class, or, for an object that is spread, sharedGetter from @internal/sql-relational-core/family-wiring. If the object is made once, name that above the line: // biome-ignore lint/plugin/no-per-call-hidden-class: <when it is made>"
+    $message = "no-per-call-hidden-class: If this object is made during a call, its getter or setter keeps the whole call in memory until a full garbage collection. Use a plain property, a getter or setter on a class, or, for an object that is spread, one getter function shared by every object: sharedGetter from @internal/sql-relational-core/family-wiring in SQL family packages, and elsewhere a module-level function that reads the state under a symbol, as shared-getter.ts there does. If the object is made once, name that above the line: // biome-ignore lint/plugin/no-per-call-hidden-class: <when it is made>"
   },
   or { JsFunctionExpression(), JsFunctionDeclaration(), JsMethodObjectMember() } as $member where {
     $member <: r"(?s)(?:async\s*)?(?:function\s*)?\*.*",
