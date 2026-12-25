@@ -279,7 +279,7 @@ CREATE VIEW IF NOT EXISTS "customer_totals" AS
   FROM "order" GROUP BY customer_id
 ```
 
-**A total of a `Decimal` field is a `Float`.** SQLite stores a `Decimal` as text, and `sum()` gives a floating-point number. So declare `spent` as `type.Float()`: as a `type.Decimal()` it passes `db verify`, and fails when it is read. `min()`, `max()` and comparisons take the text character by character, where `9.50` is more than `10.10`. Convert the column first: `max(cast(price AS real))`.
+**A total of a `Decimal` field is a `Float`.** SQLite stores a `Decimal` as text, and `sum()` gives a floating-point number. So declare `spent` as `type.Float()`. Without the cast, a `type.Decimal()` passes `db verify` and fails when it is read. `min()`, `max()` and comparisons take the text character by character, where `9.50` is more than `10.10`. Convert the column first: `max(cast(price AS real))`.
 
 The rest of this section is what else differs.
 
@@ -329,7 +329,8 @@ rawSql({
     {
       description: 'Create the view',
       sql: `CREATE VIEW "customer_totals" AS
-        SELECT customer_id, count(*) AS orders FROM "order" WHERE price > 0 GROUP BY customer_id`,
+        SELECT customer_id, cast(count(*) AS integer) AS orders, cast(sum(price) AS real) AS spent
+        FROM "order" WHERE cast(price AS real) > 0 GROUP BY customer_id`,
     },
   ],
   postcheck: [],

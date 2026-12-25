@@ -1,5 +1,5 @@
 /** The commands that change a SQLite database, around a view the contract declares: the steps `migration plan` leaves, the refusals of `db init` and `db update`, and each way forward a text names, followed to a signed database. */
-import { readFileSync } from 'node:fs';
+import { copyFileSync, readFileSync } from 'node:fs';
 import { timeouts } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { withTempDir } from '../utils/cli-test-helpers';
@@ -24,6 +24,13 @@ const SELECT = 'SELECT customer, cast(count(*) AS integer) AS count FROM orders 
 const CREATE_VIEW = `CREATE VIEW totals AS ${SELECT}`;
 
 type Project = ReturnType<typeof sqliteViewProject>;
+
+/** A copy of the project's database, for a second way forward from the same state. */
+function copyOf({ file }: Project): string {
+  const copy = `${file}.copy`;
+  copyFileSync(file, copy);
+  return copy;
+}
 
 withTempDir(({ createTempDir }) => {
   const onProject = (test: (project: Project) => Promise<void>) => () =>
@@ -474,6 +481,10 @@ withTempDir(({ createTempDir }) => {
         }
         const updated = failureText(await project.run('db', 'update', ...drop));
         expect(updated).toContain('drop the view first');
+        const copy = ['--db', copyOf(project)];
+        execute(copy[1] ?? '', 'DROP VIEW totals');
+        await project.succeed('db', 'update', ...drop, ...copy);
+        await project.succeed('db', 'verify', ...copy);
 
         await project.editMigration(
           migrationTs,
@@ -520,6 +531,11 @@ withTempDir(({ createTempDir }) => {
         expect(failureText(await project.run('db', 'update'))).toContain(
           'A table cannot have the name of view "totals" yet',
         );
+
+        const copy = ['--db', copyOf(project)];
+        execute(copy[1] ?? '', 'DROP VIEW totals');
+        await project.succeed('db', 'update', ...copy);
+        await project.succeed('db', 'verify', ...copy);
 
         const { migrationTs } = await project.plan('totals_table');
         const [drop] = statementsOfComment(readFileSync(migrationTs, 'utf-8'), SELECT);
