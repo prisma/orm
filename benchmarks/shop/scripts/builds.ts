@@ -12,7 +12,8 @@ import {
   supplyChainSettings,
   thirdPartyVersions,
 } from '../../../scripts/public-api/compat-install.mjs';
-import { requireTool, run } from './tools.ts';
+import { run } from './processes.ts';
+import { requireTool } from './tools.ts';
 
 export interface Build {
   readonly name: string;
@@ -43,33 +44,39 @@ const folderOf = (name: string) => join(shop, '.builds', name);
  * Prepares the named builds of Prisma 8. `release` is the last published release, `tree` is the
  * working tree, built now, and any other name is a build that `pnpm keep <name>` kept.
  */
-export function prepareBuilds(names: string[]): Build[] {
+export async function prepareBuilds(names: string[]): Promise<Build[]> {
   requireTool('pnpm', 'Install it as the repository asks: corepack enable pnpm.');
-  return names.map((name) => {
-    if (name === 'release') installRelease();
-    else if (name === 'tree') buildTree(name);
+  const builds: Build[] = [];
+  for (const name of names) {
+    if (name === 'release') await installRelease();
+    else if (name === 'tree') await buildTree(name);
     else requireKept(name);
     const folder = folderOf(name);
-    addApps(folder);
-    return { name, folder, version: readFileSync(join(folder, 'version'), 'utf8') };
-  });
+    await addApps(folder);
+    builds.push({ name, folder, version: readFileSync(join(folder, 'version'), 'utf8') });
+  }
+  return builds;
 }
 
 /** Builds the working tree as users would install it, and keeps the result under `name`. */
-export function buildTree(name: string): void {
+export async function buildTree(name: string): Promise<void> {
   if (!existsSync(join(repository, 'node_modules'))) {
     throw new Error(`Run pnpm install in ${repository} first.`);
   }
   console.error(`Building the working tree as "${name}"`);
   const filters = PACKAGES.map((packageName) => `--filter=@prisma/${packageName}`);
-  run('pnpm', ['turbo', 'run', 'build', ...filters, '--output-logs=errors-only'], repository);
+  await run(['pnpm', 'turbo', 'run', 'build', ...filters, '--output-logs=errors-only'], repository);
 
   rmSync(folderOf(name), { recursive: true, force: true });
   mkdirSync(join(folderOf(name), 'packages'), { recursive: true });
   for (const packageName of PACKAGES) {
-    run('pnpm', ['pack', '--out', tarballOf(name, packageName)], sourceOf(packageName));
+    await run(['pnpm', 'pack', '--out', tarballOf(name, packageName)], sourceOf(packageName));
   }
-  install(name, tarballsOf(name), run('git', ['describe', '--always', '--dirty'], repository));
+  await install(
+    name,
+    tarballsOf(name),
+    await run(['git', 'describe', '--always', '--dirty'], repository),
+  );
 }
 
 /** Refuses to replace a build, because it may be the one that later changes are compared with. */
@@ -91,7 +98,7 @@ function requireKept(name: string): void {
   }
 }
 
-function installRelease(): void {
+async function installRelease(): Promise<void> {
   const versions = packageMap((name) => readManifest(sourceOf(name)).version);
   const folder = folderOf('release');
   if (
@@ -105,7 +112,7 @@ function installRelease(): void {
   console.error(`Installing Prisma ${version}`);
   rmSync(folder, { recursive: true, force: true });
   mkdirSync(folder, { recursive: true });
-  install('release', versions, version);
+  await install('release', versions, version);
 }
 
 const packageMap = (specifierOf: (name: string) => string): Record<string, string> =>
@@ -156,13 +163,17 @@ export function differingDependencies(builds: Build[]): string {
   return differing.length > 0 ? differing.join(', ') : 'none';
 }
 
-function install(name: string, packages: Record<string, string>, version: string): void {
+async function install(
+  name: string,
+  packages: Record<string, string>,
+  version: string,
+): Promise<void> {
   const folder = folderOf(name);
   writeJson(join(folder, 'package.json'), manifestFor(packages));
   // JSON is YAML.
   writeJson(join(folder, 'pnpm-workspace.yaml'), workspaceFor(packages));
   writeJson(join(folder, 'tsconfig.json'), { extends: '../../tsconfig.json', include: ['apps'] });
-  run('pnpm', ['install', '--ignore-scripts', '--prefer-offline'], folder);
+  await run(['pnpm', 'install', '--ignore-scripts', '--prefer-offline'], folder);
   const unlisted = readdirSync(join(folder, 'node_modules/@prisma')).filter(
     (found) => found.startsWith('orm-') && !PACKAGES.includes(found),
   );
@@ -175,7 +186,7 @@ function install(name: string, packages: Record<string, string>, version: string
 }
 
 /** Every build runs today's apps, on contracts that it emitted itself. */
-function addApps(folder: string): void {
+async function addApps(folder: string): Promise<void> {
   const apps = join(folder, 'apps');
   rmSync(apps, { recursive: true, force: true });
   cpSync(join(shop, 'apps'), apps, {
@@ -185,7 +196,7 @@ function addApps(folder: string): void {
   for (const config of ['shop.config.ts', 'article.config.ts']) {
     const emit = "import { runOrmBin } from '@prisma/orm-toolchain/cli'; await runOrmBin();";
     writeFileSync(join(folder, 'prisma.mjs'), emit);
-    run('node', ['prisma.mjs', 'contract', 'emit', '--config', `apps/${config}`], folder, {
+    await run(['node', 'prisma.mjs', 'contract', 'emit', '--config', `apps/${config}`], folder, {
       ...process.env,
       PRISMA_DISABLE_TELEMETRY: '1',
     });

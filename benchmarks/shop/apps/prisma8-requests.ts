@@ -37,7 +37,7 @@ export function requestsOf({ Customer, Order }: Collections) {
             .include('items'),
         )
         .first(),
-    signup: () => Customer.create(newCustomer()),
+    signup: (n) => Customer.create(newCustomer(n)),
     edit: (n) => Customer.where({ id: n }).updateFirst({ city: `City ${n % 7}` }),
     checkout: (n) => {
       const { order, items } = newOrder(n);

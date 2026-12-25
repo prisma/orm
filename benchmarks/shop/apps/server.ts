@@ -4,16 +4,13 @@ export type Requests = Record<string, (n: number) => PromiseLike<unknown>>;
 
 export const databaseUrl = process.env['SHOP_DATABASE_URL'];
 
-let signups = 0;
-
-export function newCustomer() {
-  signups++;
+export function newCustomer(n: number) {
   return {
-    company: `Company ${signups}`,
-    contact: `Contact ${signups}`,
-    city: signups % 3 === 0 ? null : `City ${signups}`,
+    company: `Company ${n}`,
+    contact: `Contact ${n}`,
+    city: n % 3 === 0 ? null : `City ${n}`,
     country: 'NL',
-    phone: `+31 ${signups}`,
+    phone: `+31 ${n}`,
   };
 }
 

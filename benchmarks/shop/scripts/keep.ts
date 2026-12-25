@@ -9,6 +9,6 @@ await main(async () => {
     );
   }
   requireNotKept(name);
-  buildTree(name);
+  await buildTree(name);
   console.error(`Kept. Compare the working tree with it: pnpm compare ${name} tree`);
 });

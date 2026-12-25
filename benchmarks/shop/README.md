@@ -18,7 +18,7 @@ pnpm compare release
 
 This compares `pg`, Prisma 7 and the last release of Prisma 8 in about five minutes. It doesn't need the repository's own install. `release` is the version in the root `package.json`, from the registry.
 
-The database must be empty the first time. The benchmark fills it, and later changes and deletes rows in it. Only one run at a time can measure on a machine, because two would use the same cores. For the same reason, let builds and tests finish first.
+The database must be empty the first time. The benchmark fills it, and later changes and deletes rows in it. It refuses a database whose tables it didn't make. Only one run at a time can measure on a machine, because two would use the same cores. For the same reason, let builds and tests finish first.
 
 The report gives, for every request:
 
@@ -60,7 +60,7 @@ It stands in for a `pg` client, so it can't judge a driver that sends its own qu
 ## How it works
 
 - `apps/` has the ten requests for each client: `pg.ts`, `prisma7.ts` and `prisma8-requests.ts`. The first two and `prisma8.ts` are HTTP servers that answer `/<request>?n=<number>`. `in-process.ts` is what `per-call` runs.
-- **Every client returns the same data, or nothing is measured.** `scripts/check.ts` sends each request to every client and compares the answers, and the rows each write stored, with those of `pg`. A date that a client leaves as a string counts as different.
+- **Every client returns the same data, or there is no report.** `scripts/check.ts` sends each request to every client and compares the answers, and the rows each write stored, with those of `pg`. A date that a client leaves as a string counts as different. It does this before the first round, and again at the end of every round, because a client that starts to answer wrongly after many calls may look fast.
 - `scripts/compare.ts` then starts all clients side by side, each on its own core, and sends them the same request at the same time over 10 connections. Every round has its own random order of clients, new processes, and the rows as they were at first. PostgreSQL may use any core. Where two threads share a physical core, two clients may slow each other down.
 - `scripts/builds.ts` installs each build of Prisma 8 in its own folder and lets it emit its own contract.
 

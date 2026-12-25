@@ -44,8 +44,8 @@ serve({
     for (const order of customer?.orders ?? []) order.placedAt = new Date(order.placedAt);
     return customer;
   },
-  signup: () => {
-    const { company, contact, city, country, phone } = newCustomer();
+  signup: (n) => {
+    const { company, contact, city, country, phone } = newCustomer(n);
     return row(
       `insert into "Customer" (company, contact, city, country, phone)
        values ($1, $2, $3, $4, $5) returning ${CUSTOMER}`,

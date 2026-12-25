@@ -12,7 +12,7 @@ export interface Program {
   stop(): void;
 }
 
-const running = new Set<ChildProcess>();
+const running = new Map<ChildProcess, NodeJS.Signals>();
 let watching = false;
 
 /** Whatever ends this command, a signal or an uncaught error included, its programs end with it. */
@@ -20,19 +20,32 @@ function stopAllAtExit(): void {
   if (watching) return;
   watching = true;
   process.on('exit', () => {
-    for (const child of running) child.kill();
+    for (const [child, signal] of running) child.kill(signal);
   });
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
     process.on(signal, () => process.exit(128 + constants.signals[signal]));
   }
 }
 
-/** Starts a program, which is stopped after `timeout` ms when that is given. */
-export function start(name: string, cores: number[], command: string[], timeout = 0): Program {
+interface Options {
+  /** The ms after which the program is stopped. */
+  readonly timeout?: number;
+  /** SIGKILL, which also ends a frozen program, unless the program has to stop others itself. */
+  readonly killSignal?: NodeJS.Signals;
+  readonly cwd?: string;
+  readonly env?: NodeJS.ProcessEnv;
+}
+
+export function start(
+  name: string,
+  cores: number[],
+  command: string[],
+  { timeout = 0, killSignal = 'SIGKILL', ...options }: Options = {},
+): Program {
   stopAllAtExit();
   const [program, args] = onCores(cores, command);
-  const child = spawn(program, args, { timeout });
-  running.add(child);
+  const child = spawn(program, args, { ...options, timeout, killSignal });
+  running.set(child, killSignal);
   let errors = '';
   child.stderr.on('data', (data) => {
     errors += data;
@@ -50,7 +63,7 @@ export function start(name: string, cores: number[], command: string[], timeout 
     stdout: child.stdout,
     ended,
     failure: (what) => new Error(`${name} ${what}\n${errors}`.trim()),
-    stop: () => child.kill(),
+    stop: () => child.kill(killSignal),
   };
 }
 
@@ -59,14 +72,20 @@ export async function outputOf(
   name: string,
   cores: number[],
   command: string[],
-  timeout: number,
+  options: Options,
 ): Promise<string> {
-  const program = start(name, cores, command, timeout);
+  const program = start(name, cores, command, options);
   let output = '';
   program.stdout.on('data', (data) => {
     output += data;
   });
   const problem = await program.ended;
-  if (problem !== undefined) throw program.failure(problem);
+  if (problem !== undefined) throw program.failure(`${problem}\n${output}`);
   return output;
+}
+
+/** Runs a step of a build. Such programs start others, and stop them when they get SIGTERM. */
+export async function run(command: string[], cwd: string, env = process.env): Promise<string> {
+  const options = { cwd, env, timeout: 30 * 60_000, killSignal: 'SIGTERM' } as const;
+  return (await outputOf(command.join(' '), [], command, options)).trim();
 }

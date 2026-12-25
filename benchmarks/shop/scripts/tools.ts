@@ -4,21 +4,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { availableParallelism } from 'node:os';
 
-export function run(command: string, args: string[], cwd: string, env = process.env): string {
-  const result = spawnSync(command, args, {
-    cwd,
-    env,
-    encoding: 'utf8',
-    maxBuffer: 2 ** 28,
-    timeout: 30 * 60_000,
-  });
-  if (result.error) throw new Error(`Could not start ${command}: ${result.error.message}`);
-  if (result.status !== 0) {
-    throw new Error(`${command} ${args.join(' ')} failed:\n${result.stdout}\n${result.stderr}`);
-  }
-  return result.stdout.trim();
-}
-
 export function requireTool(command: string, advice: string): string {
   try {
     return execFileSync(command, ['--version'], { encoding: 'utf8' }).trim();
@@ -83,11 +68,13 @@ export function shuffled<T>(items: readonly T[]): T[] {
     .map(({ item }) => item);
 }
 
+/** Runs a command and exits, without waiting for a server or a database that may be frozen. */
 export async function main(command: () => Promise<void>): Promise<void> {
   try {
     await command();
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
-    process.exitCode = 1;
+    process.exit(1);
   }
+  process.exit();
 }

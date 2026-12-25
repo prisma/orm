@@ -32,7 +32,7 @@ serve({
       where: { id },
       include: { orders: { orderBy: { id: 'desc' }, take: 10, include: { items: true } } },
     }),
-  signup: () => prisma.customer.create({ data: newCustomer() }),
+  signup: (n) => prisma.customer.create({ data: newCustomer(n) }),
   edit: (id) => prisma.customer.update({ where: { id }, data: { city: `City ${id % 7}` } }),
   checkout: (n) => {
     const { order, items } = newOrder(n);

@@ -2,8 +2,7 @@ import { once } from 'node:events';
 import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import { type Build, readManifest, shop } from './builds.ts';
-import { start } from './processes.ts';
-import { run } from './tools.ts';
+import { run, start } from './processes.ts';
 
 const START_TIMEOUT_MS = 30_000;
 export const REQUEST_TIMEOUT_MS = 10_000;
@@ -17,8 +16,8 @@ export interface Client {
 }
 
 /** `pg` and Prisma 7, whose client this generates. */
-export function prepareReferences(): Client[] {
-  run('pnpm', ['prisma', 'generate', '--schema', 'apps/prisma7.prisma'], shop);
+export async function prepareReferences(): Promise<Client[]> {
+  await run(['pnpm', 'prisma', 'generate', '--schema', 'apps/prisma7.prisma'], shop);
   const { dependencies } = readManifest(shop);
   return [
     { name: 'pg', version: dependencies.pg, folder: shop, app: 'pg.ts' },
@@ -43,6 +42,7 @@ export function withCopy<T extends { readonly name: string }>(builds: T[]): T[] 
 export const prisma8 = (build: Build): Client => ({ ...build, app: 'prisma8.ts' });
 
 export interface Server {
+  readonly name: string;
   readonly url: string;
   get(path: string): Promise<unknown>;
   failure(what: string): Error;
@@ -63,6 +63,7 @@ export async function startServer({ name, folder, app }: Client, cores: number[]
   ]);
   const url = `http://127.0.0.1:${port.trim()}`;
   return {
+    name,
     url,
     failure,
     stop,

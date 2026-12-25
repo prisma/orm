@@ -25,7 +25,7 @@ interface Measurement {
 
 async function measure({ name, folder }: Build, core: number, round: number): Promise<Measurement> {
   const command = [process.execPath, join(folder, 'apps/in-process.ts'), String(round)];
-  return JSON.parse(await outputOf(name, coreFor(core), command, TIMEOUT_MS));
+  return JSON.parse(await outputOf(name, coreFor(core), command, { timeout: TIMEOUT_MS }));
 }
 
 async function measureRound(builds: Build[], round: number): Promise<Record<string, Measurement>> {
@@ -52,7 +52,7 @@ await main(async () => {
   const { builds: names, rounds } = readOptions(false);
   requireCores(names.length + 1);
   await requireOnlyRun();
-  const prepared = prepareBuilds(names);
+  const prepared = await prepareBuilds(names);
   const builds = withCopy(prepared);
   const about = conditions(load, rounds, builds, differingDependencies(prepared));
   const results: Record<string, Measurement>[] = [];

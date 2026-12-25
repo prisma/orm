@@ -5,6 +5,7 @@
 // Prints the µs per call and the first answer of every case, as JSON.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { setImmediate } from 'node:timers/promises';
 import { createCacheMiddleware } from '@prisma/orm-extension-middleware-cache';
 import { blindCast } from '@prisma/orm-framework/utils/casts';
 import mongo from '@prisma/orm-mongo/runtime';
@@ -216,11 +217,16 @@ const inOrder = Object.entries(cases).sort(([a], [b]) => (place(a) < place(b) ? 
 
 /** Calls a case many times, or a tenth as often when it reads hundreds of rows. */
 async function repeat({ answer: table = answer, run }: Case, calls: number): Promise<number> {
+  // The calls never wait, so without this Node wouldn't notice the end of stdin.
+  await setImmediate();
   answer = table;
   const count = table.objects.length > 100 ? calls / 10 : calls;
   for (let i = 0; i < count; i++) await run(i);
   return count;
 }
+
+// The command that started this process holds its stdin open, so the process ends with it.
+process.stdin.resume().on('end', () => process.exit());
 
 const answers: Record<string, unknown> = {};
 for (const [name, { answer: table = answer, run }] of inOrder) {

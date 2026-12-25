@@ -1,10 +1,10 @@
 import { isDeepStrictEqual } from 'node:util';
 import type pg from 'pg';
-import { type Client, startServer } from './clients.ts';
-import { changedRows, resetRows } from './database.ts';
+import { type Client, type Server, startServer } from './clients.ts';
+import { resetRows, storedRows } from './database.ts';
 import { READS, WRITES } from './requests.ts';
 
-type Answers = Record<string, unknown>;
+export type Answers = Record<string, unknown>;
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -49,49 +49,60 @@ function whereTheyDiffer(expected: unknown, actual: unknown): [string, string] {
   return [a.slice(start, start + 160), b.slice(start, start + 160)];
 }
 
-async function answersOf(client: Client, database: pg.Client): Promise<Answers> {
-  const server = await startServer(client, []);
-  try {
-    const answers: Answers = {};
-    await resetRows(database);
-    for (const request of READS) {
-      for (const n of [1, 77, 4242, 8999]) {
-        answers[`${request}?n=${n}`] = await server.get(`${request}?n=${n}&types=1`);
-      }
-    }
-    for (const request of WRITES) {
-      await resetRows(database);
-      for (const attempt of [1, 2, 3]) {
-        const answer = await server.get(`${request}?n=77&types=1`);
-        answers[`${request}, answer ${attempt}`] =
-          request === 'edit' ? answer : withoutNewValues(answer);
-      }
-      answers[`${request}, stored rows`] = await changedRows(database);
-    }
-    return answers;
-  } finally {
-    server.stop();
+/**
+ * The server's answers to every request, and the rows that the writes stored. The requests of a kind
+ * overlap, as they do while measuring.
+ */
+async function answersOf(server: Server, database: pg.Client): Promise<Answers> {
+  const ask = async (requests: string[], numbers: number[]) => {
+    const paths = requests.flatMap((request) => numbers.map((n) => `${request}?n=${n}`));
+    const answers = paths.map(async (path) => [path, await server.get(`${path}&types=1`)] as const);
+    return Object.fromEntries(await Promise.all(answers));
+  };
+  await resetRows(database);
+  const read = await ask(READS, [1, 77, 4242, 8999]);
+  const edited = await ask(['edit'], [77, 78, 79]);
+  const created = await ask(['signup', 'checkout'], [77, 78, 79]);
+  const stored = await storedRows(database);
+  return {
+    ...read,
+    ...edited,
+    ...Object.fromEntries(
+      Object.entries(created).map(([path, answer]) => [path, withoutNewValues(answer)]),
+    ),
+    ...Object.fromEntries(WRITES.map((name) => [`${name}, stored rows`, stored[name]])),
+  };
+}
+
+/** Throws unless the server answers every request, and stores every write, as expected. */
+export async function requireAnswers(
+  expected: Answers,
+  server: Server,
+  database: pg.Client,
+): Promise<void> {
+  const actual = await answersOf(server, database);
+  const problems = differences(expected, actual).map((request) => {
+    const [wanted, got] = whereTheyDiffer(expected[request], actual[request]);
+    return `${request}\n  expected: ${wanted}\n  ${server.name}: ${got}`;
+  });
+  if (problems.length > 0) {
+    throw new Error(
+      `${server.name} answers wrongly, so there is no report.\n${problems.join('\n')}`,
+    );
   }
 }
 
-/** Throws unless every client answers every request, and stores every write, as the first does. */
-export async function requireSameData(clients: Client[], database: pg.Client): Promise<void> {
-  const [reference, ...others] = clients;
-  if (reference === undefined) return;
-  const expected = await answersOf(reference, database);
-  const problems: string[] = [];
-  for (const client of others) {
-    const actual = await answersOf(client, database);
-    for (const name of differences(expected, actual)) {
-      const [wanted, got] = whereTheyDiffer(expected[name], actual[name]);
-      problems.push(
-        `${client.name}: ${name}\n  ${reference.name}: ${wanted}\n  ${client.name}: ${got}`,
-      );
+/** Throws unless every client answers as the first does, and returns those answers. */
+export async function requireSameData(clients: Client[], database: pg.Client): Promise<Answers> {
+  let expected: Answers | undefined;
+  for (const client of clients) {
+    const server = await startServer(client, []);
+    try {
+      expected ??= await answersOf(server, database);
+      await requireAnswers(expected, server, database);
+    } finally {
+      server.stop();
     }
   }
-  await resetRows(database);
-  if (problems.length > 0) {
-    throw new Error(`Nothing was measured, because the data differs.\n${problems.join('\n')}`);
-  }
-  console.error(`Checked ${Object.keys(expected).length} answers of each client: all equal`);
+  return expected ?? {};
 }
