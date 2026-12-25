@@ -186,11 +186,14 @@ describe('withTransaction when the callback returns', () => {
     await expect(run).resolves.toBe(42);
     held.resume.resolve();
 
-    expect(await pending).toMatchObject(transactionClosed);
+    expect(await pending).toMatchObject({
+      ...transactionClosed,
+      message: expect.stringContaining('This operation was not sent to the database.'),
+    });
     expect(sentSql(setup.driver)).not.toContain('insert held');
   });
 
-  it('says that a statement was sent when its row arrives after the COMMIT', async () => {
+  it('says that a statement may have been sent when its row arrives after the COMMIT', async () => {
     const setup = createSetup();
     const asked = deferred();
     const row = deferred();
@@ -210,7 +213,7 @@ describe('withTransaction when the callback returns', () => {
     expect(await pending).toMatchObject({
       ...transactionClosed,
       message: expect.stringContaining(
-        'The statement was sent, so its changes are stored if the transaction was committed.',
+        'The statement may have been sent, so check whether its changes are stored.',
       ),
     });
   });

@@ -1897,7 +1897,7 @@ The SQL runtime callback helper received a timeout outside integer milliseconds 
 
 Transaction work or a lazy result was used after callback completion or deadline invalidation, or a statement started beneath a transaction or savepoint had not reached the driver when its `commit()` or `rollback()` was called, or when the transaction it is in closed. This includes a statement sent on the transaction's connection while the transaction was open. Such a statement is not sent.
 
-A call can also reject with this code after its statement was sent, when the result arrives after the transaction has ended. The statement then takes the outcome of the transaction: a rollback undoes it, and a commit stores it. For example, `create()` that is called in a transaction but not awaited can reject with this code although the transaction committed its row, so do not repeat a write only because of this error. The message says whether the statement was sent.
+A call can also reject with this code when its result arrives after the transaction has ended. Its statement may have been sent, and then takes the outcome of the transaction: a rollback undoes it, and a commit stores it. For example, `create()` that is called in a transaction but not awaited can reject with this code although the transaction committed its row, so do not repeat a write only because of this error. The message says either that the operation was not sent, or that the statement may have been sent. In the second case, check whether its changes are stored.
 
 Await every statement before the callback returns, or before calling `commit()` or `rollback()`. Consume results inside the callback and do not retain its transaction for later work.
 
