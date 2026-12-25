@@ -266,7 +266,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
       signature: SECOND,
       invariants: ['counted-first'],
       ledger: ['001_first', '002_second'],
-      counts: { first: 1, second: 2 },
+      counts: { first: 1, second: 1 },
     });
   });
 
@@ -301,7 +301,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
       signature: THIRD,
       invariants: ['counted-first'],
       ledger: ['001_first', '002_second', '003_third'],
-      counts: { first: 1, second: 1, third: 2 },
+      counts: { first: 1, second: 1, third: 1 },
     });
   });
 
@@ -326,7 +326,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
       signature: SECOND,
       invariants: ['counted-first'],
       ledger: ['001_first', '002_second'],
-      counts: { first: 1, second: 2 },
+      counts: { first: 1, second: 1 },
     });
   });
 
@@ -340,7 +340,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
       'Migration "001_first" is recorded, so the next run starts at migration "002_second". If "002_second" itself has to change, edit its migration.ts, run it with node, and keep the contract it ends at. Only if that cannot work, plan another with migration plan --from 001_first, then delete the directory of "002_second". Do not change a recorded migration. MongoDB now refuses writes to collection users that do not fit the new validator, also from a version of the application that still runs.',
     );
     expect(whyOf(again)).toContain(
-      'The database is recorded at contract first, so the next run starts at migration "002_second" again. This run skipped 2 of the 4 operations of migration "002_second", whose result the database already held. If "002_second" itself has to change, edit its migration.ts, run it with node, and keep the contract it ends at. Only if that cannot work, plan another with migration plan --from first, then delete the directory of "002_second".',
+      'The database is recorded at contract first, so the next run starts at migration "002_second" again. This run skipped 3 of the 4 operations of migration "002_second", whose result the database already held. If "002_second" itself has to change, edit its migration.ts, run it with node, and keep the contract it ends at. Only if that cannot work, plan another with migration plan --from first, then delete the directory of "002_second".',
     );
   });
 

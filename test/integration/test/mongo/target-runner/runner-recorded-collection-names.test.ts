@@ -345,11 +345,22 @@ describe('two pending migrations, the first dropping a collection and the second
     expect((await database()).notes).toEqual(['draft']);
   });
 
-  it('stop before the drop when one migration does both, and finish once it is renamed back', async () => {
+  it('finish when one migration does both and stops, without the drop running again', async () => {
+    const second = [RENAME, UNIQUE_CODE];
+    (await run(second, true)).assertNotOk();
+    await removeDuplicate();
+    await db().collection('memos').insertOne({ text: 'late memo' });
+
+    expect((await run(second, true)).ok).toBe(true);
+    expect(await database()).toMatchObject({ notes: ['memo 1', 'memo 2'], memos: ['late memo'] });
+  });
+
+  it('stop before the drop when one migration does both and nothing records what has finished, and finish once it is renamed back', async () => {
     const second = [RENAME, UNIQUE_CODE];
     const validator = { $jsonSchema: { bsonType: 'object' } };
     await db().command({ collMod: 'memos', validator });
     (await run(second, true)).assertNotOk();
+    await adapter.removeUnfinishedMigration(driver, APP_SPACE_ID);
     await removeDuplicate();
     await db().collection('memos').insertOne({ text: 'late memo' });
     const before = await database();

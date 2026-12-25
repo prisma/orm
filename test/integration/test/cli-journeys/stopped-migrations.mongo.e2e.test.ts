@@ -187,7 +187,7 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
     const finished = await runMigrate(ctx);
 
     expect(finished.exitCode, `db migrate: ${finished.stdout}\n${finished.stderr}`).toBe(0);
-    expect(await counts()).toEqual({ first: 1, second: 2 });
+    expect(await counts()).toEqual({ first: 1, second: 1 });
     expect(await records()).toEqual({
       status: { [initial]: 'applied', [first]: 'applied', [second]: 'applied' },
       log: [initial, first, second],

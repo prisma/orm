@@ -91,6 +91,7 @@ async function stopOn(
   dirNameOf: (index: number) => string = (index) => `${index + 1}`,
   space = 'app',
   database: string | undefined = 'shop',
+  done: ReadonlySet<number> = new Set(),
 ) {
   const inspection = new InspectionOf(live);
   let end = 0;
@@ -115,6 +116,7 @@ async function stopOn(
       databaseOf: async () => database,
     },
     space,
+    done,
   );
 }
 
@@ -384,11 +386,23 @@ describe('dropOfRenamedCollection', () => {
           databaseOf: async () => undefined,
         },
         'app',
+        new Set(),
       ),
     ).toMatchObject({
       code: 'MIGRATION.PRECHECK_FAILED',
       why: expect.stringContaining('Prisma could not read the name of this one'),
     });
+  });
+
+  it('lets the run go on when an earlier run finished the drop, or both, and this one skips them', async () => {
+    const live = { a: MANAGED };
+
+    expect(await stopOn([[DROP, RENAME]], live, undefined, 'app', 'shop', new Set([0, 1]))).toBe(
+      undefined,
+    );
+    expect(await stopOn([[DROP, RENAME]], live, undefined, 'app', 'shop', new Set([0]))).toBe(
+      undefined,
+    );
   });
 
   it('stops when one operation both drops and renames', async () => {

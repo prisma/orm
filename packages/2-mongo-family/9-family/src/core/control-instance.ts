@@ -55,6 +55,7 @@ import { mongoOperationsToPreview } from './operation-preview';
 import { mongoStorageNameOf } from './operation-storage-name';
 import { mongoSchemaToView } from './schema-to-view';
 import { verifyMongoSchema } from './schema-verify/verify-mongo-schema';
+import { errorUnfinishedMigration } from './unfinished-migration-error';
 
 export interface MongoControlFamilyInstance
   extends ControlFamilyInstance<'mongo', MongoSchemaIR>,
@@ -268,7 +269,7 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
       if (stored === null) {
         written = await controlAdapter.initSignature(driver, space, destination);
       } else {
-        const placeholder = { storageHash: stored.storageHash };
+        const placeholder = { storageHash: stored.storageHash, recordOwner: null };
         written = await controlAdapter.updateSignature(driver, space, placeholder, destination);
       }
       if (written) {
@@ -277,10 +278,12 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
     } else if (existing.storageHash === storageHash && existing.profileHash === profileHash) {
       return { ...signed, status: 'unchanged' };
     } else if (
-      await controlAdapter.updateSignature(driver, space, existing, {
-        storageHash,
-        profileHash,
-      })
+      await controlAdapter.updateSignature(
+        driver,
+        space,
+        { ...existing, recordOwner: null },
+        { storageHash, profileHash },
+      )
     ) {
       return { ...signed, status: 'updated', previous: existing };
     }
@@ -483,6 +486,10 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
       if (checked !== undefined) {
         const conflict = await databasePoliciesHeld(mongoDriver, checked);
         if (conflict !== undefined) return { outcomes: [conflict], removedSignatures: [] };
+      }
+      for (const { space } of options.spaces) {
+        const read = await getControlAdapter().readUnfinishedMigration(mongoDriver, space);
+        if (read.kind !== 'none') throw errorUnfinishedMigration(space, read);
       }
       const outcomes: SpaceSignOutcome[] = [];
       for (const space of options.spaces) {

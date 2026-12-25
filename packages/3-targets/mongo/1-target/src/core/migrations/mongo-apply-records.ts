@@ -48,6 +48,10 @@ export interface UnfinishedMigrationState {
   owner: string | null;
   /** Whether this run has written the record of the migration it is applying. */
   written: boolean;
+  /** The operations of that migration, by their position in it, that have finished in this run or an earlier one. */
+  finished: Set<number>;
+  /** Those of them that an earlier run finished and that do not run again, whatever their checks say. */
+  skipped: ReadonlySet<number>;
 }
 
 const PLANNED_ELSEWHERE_WHY =
@@ -448,6 +452,8 @@ export async function recordMigrations(
   run.foundDone = [];
   unfinished.owner = null;
   unfinished.written = false;
+  unfinished.finished = new Set();
+  unfinished.skipped = new Set();
   return undefined;
 }
 

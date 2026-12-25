@@ -81,11 +81,11 @@ class PendingCollections {
   readonly #mayExist = new Map<string, boolean>();
 
   constructor(
-    operations: readonly AnyMongoMigrationOperation[],
+    steps: readonly Step[],
     exists: (collection: string) => boolean,
     database: string | undefined,
   ) {
-    this.#steps = stepsOf(operations);
+    this.#steps = steps;
     this.#exists = exists;
     this.#database = database;
   }
@@ -162,11 +162,16 @@ class PendingCollections {
   }
 }
 
-function stepsOf(operations: readonly AnyMongoMigrationOperation[]): readonly Step[] {
+function stepsOf(
+  operations: readonly AnyMongoMigrationOperation[],
+  done: ReadonlySet<number>,
+): readonly Step[] {
   return operations.flatMap((operation, index): readonly Step[] =>
-    isMongoDmlOperation(operation)
-      ? operation.run.map((command) => ({ operation: index, command }))
-      : operation.execute.map(({ command }) => ({ operation: index, command })),
+    done.has(index)
+      ? []
+      : isMongoDmlOperation(operation)
+        ? operation.run.map((command) => ({ operation: index, command }))
+        : operation.execute.map(({ command }) => ({ operation: index, command })),
   );
 }
 
@@ -179,8 +184,7 @@ function renamesOf(steps: readonly Step[]): readonly Rename[] {
 }
 
 /** Whether a pending rename takes a name that an earlier pending operation drops. Only then do the collections have to be listed. */
-function renamesToDroppedName(operations: readonly AnyMongoMigrationOperation[]): boolean {
-  const steps = stepsOf(operations);
+function renamesToDroppedName(steps: readonly Step[]): boolean {
   return renamesOf(steps).some(({ to, step }) =>
     steps
       .slice(0, step)
@@ -198,8 +202,8 @@ export interface DatabaseReads {
 }
 
 /** Whether a pending copy names the database it writes into. Only then does the check need the name of its own. */
-function copiesNameDatabase(operations: readonly AnyMongoMigrationOperation[]): boolean {
-  return stepsOf(operations).some(
+function copiesNameDatabase(steps: readonly Step[]): boolean {
+  return steps.some(
     ({ command }) =>
       'command' in command && copyTargetOfCommand(command.command)?.database !== undefined,
   );
@@ -232,19 +236,21 @@ async function collectionsMadeByWrite(
 /**
  * The failure that stops `db migrate` before it drops a collection that a pending rename has probably filled already, in an earlier run that then stopped. The next run starts at the drop again in two cases: `db migrate` of 8.0.1 did not record the finished migrations of a run that stopped, and with any release one migration written by hand can both drop and rename.
  *
- * `operations` are those still to run, of the contract space `space`. A rename whose source is missing, and whose target the run removes first, is bound to fail. A source that looks as if MongoDB had made it for a write counts as missing too when the collection to drop has a validator: every collection a Prisma 8 contract manages gets one, so the source had one before the rename. This can stop a healthy run, which goes on once the collection to drop has another name. See ADR 190, "A drop whose name an earlier run has filled again", also for the states it does not see.
+ * `operations` are those of the migrations still to run, of the contract space `space`, and `done` the indexes of those that an earlier run finished and that this one skips. A rename whose source is missing, and whose target the run removes first, is bound to fail. A source that looks as if MongoDB had made it for a write counts as missing too when the collection to drop has a validator: every collection a Prisma 8 contract manages gets one, so the source had one before the rename. This can stop a healthy run, which goes on once the collection to drop has another name. See ADR 190, "A drop whose name an earlier run has filled again", also for the states it does not see.
  */
 export async function dropOfRenamedCollection(
   operations: readonly AnyMongoMigrationOperation[],
   migrations: readonly PlannedMigration[],
   { inspection, countDocuments, databaseOf }: DatabaseReads,
   space: string,
+  done: ReadonlySet<number>,
 ): Promise<MongoMigrationRunnerFailure | undefined> {
-  if (!renamesToDroppedName(operations)) return undefined;
+  const steps = stepsOf(operations, done);
+  if (!renamesToDroppedName(steps)) return undefined;
   const listed: readonly Listed[] = await inspection.listCollections(new ListCollectionsCommand());
   const listing = (name: string) => listed.find((entry) => entry['name'] === name);
   const exists = (name: string) => listing(name) !== undefined;
-  const pendingRenames = renamesOf(stepsOf(operations));
+  const pendingRenames = renamesOf(steps);
   const madeByWrite = await collectionsMadeByWrite(
     pendingRenames.map(({ from }) => from),
     listed,
@@ -253,16 +259,16 @@ export async function dropOfRenamedCollection(
   const collection = listed.find(({ type }) => type === undefined || type === 'collection')?.[
     'name'
   ];
-  const namesDatabase = copiesNameDatabase(operations);
+  const namesDatabase = copiesNameDatabase(steps);
   const database =
     namesDatabase && typeof collection === 'string' ? await databaseOf(collection) : undefined;
-  const boundToFail = new PendingCollections(operations, exists, database).endangeredDrop(
+  const boundToFail = new PendingCollections(steps, exists, database).endangeredDrop(
     ({ renames, failing }) => exists(renames[0].to) || failing === renames[0],
   );
   const found =
     boundToFail ??
     new PendingCollections(
-      operations,
+      steps,
       (name) => exists(name) && !madeByWrite.has(name),
       database,
     ).endangeredDrop(({ renames }) => {

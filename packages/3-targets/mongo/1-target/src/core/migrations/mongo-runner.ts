@@ -66,6 +66,7 @@ import {
   CollModCommand,
   CreateCollectionCommand,
   CreateIndexCommand,
+  DropIndexCommand,
   isInspectionCheckSource,
   isMongoDmlOperation,
   ListCollectionsCommand,
@@ -74,6 +75,7 @@ import {
 } from '@internal/mongo-query-ast/control';
 import {
   AggregateCommand,
+  type AnyMongoCommand,
   type MongoQueryPlan,
   RawAggregateCommand,
   RawDeleteManyCommand,
@@ -104,7 +106,6 @@ import {
 } from './migration-factories';
 import {
   type ApplyProgress,
-  beforeChange,
   type CopyCounts,
   newApplyProgress,
   noteOperationChange,
@@ -150,7 +151,11 @@ import {
 import { adviceBeforeRepair, recordedMigrationsText } from './mongo-recorded-migrations';
 import { type RewriteCollection, rewriteRefusals } from './mongo-rewrite-refusals';
 import { storedKeyFieldAt } from './mongo-stored-key-fills';
-import { noteFinishedOperation, openUnfinishedMigration } from './mongo-unfinished-migration';
+import {
+  beforeOperationRuns,
+  noteFinishedOperation,
+  openUnfinishedMigration,
+} from './mongo-unfinished-migration';
 import { callInSentence, RemoveStoredValueCall, ReplaceStoredValueCall } from './op-factory-call';
 import {
   documentsWithObject,
@@ -1973,6 +1978,11 @@ function joinedSentences(texts: readonly (string | undefined)[]): string | undef
  * Calls `onOperationComplete`. An error it throws is the outcome only when the operation finished:
  * when the operation failed, its own failure, which the user acts on, stays the outcome.
  */
+/** Whether an operation only drops indexes. When an earlier run finished it and its precheck fails now, there is no index left to drop. */
+function dropsIndexesOnly({ execute }: MongoMigrationPlanOperation): boolean {
+  return execute.length > 0 && execute.every(({ command }) => command instanceof DropIndexCommand);
+}
+
 function reportCompleted(
   options: MongoMigrationRunnerExecuteOptions,
   operation: AnyMongoMigrationOperation,
@@ -2133,6 +2143,27 @@ export class MongoMigrationRunner {
 
     const planStart = signatureNotAtPlanStart(signature, options.plan, progress);
     if (planStart !== undefined) return notOk(planStart);
+
+    const run: SpaceRun = {
+      options,
+      space,
+      progress,
+      signature,
+      foundDone: [],
+      unfinished: {
+        runId: globalThis.crypto.randomUUID(),
+        owner: null,
+        written: false,
+        finished: new Set(),
+        skipped: new Set(),
+      },
+    };
+    const cannotGoOn = await openUnfinishedMigration(
+      this.unfinishedMigrationDependencies(),
+      run,
+      migrations[0],
+    );
+    if (cannotGoOn !== undefined) return notOk(cannotGoOn);
     const dropAfterRename = await dropOfRenamedCollection(
       operations,
       migrations,
@@ -2142,24 +2173,10 @@ export class MongoMigrationRunner {
         databaseOf: (collection) => this.databaseOf(collection),
       },
       space,
+      run.unfinished.skipped,
     );
     if (dropAfterRename !== undefined) return notOk(dropAfterRename);
     progress.startedAt = ledgerOriginFromStored(signature?.storageHash ?? null);
-
-    const run: SpaceRun = {
-      options,
-      space,
-      progress,
-      signature,
-      foundDone: [],
-      unfinished: { runId: globalThis.crypto.randomUUID(), owner: null, written: false },
-    };
-    const unreadable = await openUnfinishedMigration(
-      this.unfinishedMigrationDependencies(),
-      run,
-      migrations[0],
-    );
-    if (unreadable !== undefined) return notOk(unreadable);
     let operationsExecuted = 0;
     for (const migration of migrations) {
       const applied = await this.applyMigration(run, migration, migration === migrations.at(-1));
@@ -2259,13 +2276,18 @@ export class MongoMigrationRunner {
       );
       if (signatureMoved !== undefined) return notOk(signatureMoved);
       progress.copyCounts = undefined;
-      progress.copyCounts = await this.copyCountsBefore(operation);
+      const skipped = run.unfinished.skipped.has(position);
+      if (!skipped) progress.copyCounts = await this.copyCountsBefore(operation);
       progress.inFlightMayHaveWritten = false;
+      let executed = false;
       options.callbacks?.onOperationStart?.(operation);
       try {
-        const result = isMongoDmlOperation(operation)
-          ? await this.runDmlOperation(run, migration, operation, operationIndex)
-          : await this.executeDdlOperation(run, migration, operation, operationIndex);
+        const result = skipped
+          ? { executed: false, failure: undefined }
+          : isMongoDmlOperation(operation)
+            ? await this.runDmlOperation(run, migration, operation, operationIndex)
+            : await this.executeDdlOperation(run, migration, operation, operationIndex);
+        executed = result.executed;
         if (result.failure) {
           await this.recordFoundDoneAfterStop(run);
           return result.failure;
@@ -2289,6 +2311,7 @@ export class MongoMigrationRunner {
         run,
         migration,
         operationIndex,
+        executed,
       );
       if (failure !== undefined) return notOk(failure);
     }
@@ -2327,6 +2350,8 @@ export class MongoMigrationRunner {
       checks?.prechecks !== false,
       checks?.postchecks !== false,
       progress,
+      () =>
+        beforeOperationRuns(this.unfinishedMigrationDependencies(), run, migration, operationIndex),
       {
         operationIndex,
         migrationStart: migration.start,
@@ -2370,6 +2395,13 @@ export class MongoMigrationRunner {
         inspectionExecutor,
         filterEvaluator,
       );
+      if (
+        failing !== undefined &&
+        dropsIndexesOnly(operation) &&
+        run.unfinished.finished.has(operationIndex - migration.start)
+      ) {
+        return { executed: false };
+      }
       if (failing !== undefined) {
         const failedCheck = failedCheckOf(operation.id, 'precheck', failing);
         const source: MigrationOfOperation = { space, dirName: migrationNameOf(migration) };
@@ -2394,7 +2426,12 @@ export class MongoMigrationRunner {
       }
     }
 
-    const stopped = await beforeChange(progress);
+    const stopped = await beforeOperationRuns(
+      this.unfinishedMigrationDependencies(),
+      run,
+      migration,
+      operationIndex,
+    );
     if (stopped !== undefined) return { executed: false, failure: notOk(stopped) };
     for (const [stepIndex, step] of operation.execute.entries()) {
       progress.inFlightMayHaveWritten = stepIndex > 0;
@@ -2496,6 +2533,7 @@ export class MongoMigrationRunner {
     runPrechecks: boolean,
     runPostchecks: boolean,
     progress: ApplyProgress,
+    beforeRun: () => Promise<MongoMigrationRunnerFailure | undefined>,
     position: DmlPosition,
   ): Promise<{ executed: boolean; failure?: MongoMigrationRunnerResult }> {
     if (runPostchecks && runIdempotency && op.postcheck.length > 0) {
@@ -2524,7 +2562,7 @@ export class MongoMigrationRunner {
       }
     }
 
-    const stopped = await beforeChange(progress);
+    const stopped = await beforeRun();
     if (stopped !== undefined) return { executed: false, failure: notOk(stopped) };
     for (const plan of op.run) {
       const wireCommand = await adapter.lower(plan, {});
@@ -3070,6 +3108,8 @@ export class MongoMigrationRunner {
       prismaCollectionOps: this.deps.prismaCollectionOps,
       inspectionExecutor: this.deps.inspectionExecutor,
       databaseOf: (collection: string) => this.databaseOf(collection),
+      finds: async (command: AnyMongoCommand) =>
+        (await this.firstRow({ ...rawAggregate(command.collection, []), command })) !== undefined,
     };
   }
 

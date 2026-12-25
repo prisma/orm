@@ -36,14 +36,8 @@ function finishedCommandOf(command: unknown): FinishedCommand {
 /** The operation of `ops.json` as the record of an unfinished migration holds it. The hash is of the commands alone, so an operation keeps it when its id, its label or its checks change. */
 export function finishedOperationOf(operation: unknown): FinishedOperation {
   const run = fieldOf(operation, 'run');
-  const execute = fieldOf(operation, 'execute');
   const postcheck = fieldOf(operation, 'postcheck');
-  const steps: readonly unknown[] = Array.isArray(run)
-    ? run
-    : Array.isArray(execute)
-      ? execute
-      : [];
-  const commands = steps.map((step) => fieldOf(step, 'command'));
+  const commands = commandsOf(operation);
   return {
     id: textOf(operation, 'id') ?? '',
     hash: createHash('sha256').update(JSON.stringify(commands)).digest('hex'),
@@ -53,7 +47,7 @@ export function finishedOperationOf(operation: unknown): FinishedOperation {
 }
 
 /** The name of the run's own database, or `undefined` when it isn't known. Only a copy that names a database needs it. */
-type OwnDatabase = string | undefined;
+export type OwnDatabase = string | undefined;
 
 type CopiesInto = NonNullable<FinishedCommand['copiesInto']>;
 
@@ -66,6 +60,18 @@ function copyTargetIn(
     copiesInto({ ...target, database: target.database }, target.collection, database)
     ? [target]
     : [];
+}
+
+/** The steps of an operation of `ops.json`, whole. */
+export function commandsOf(operation: unknown): readonly unknown[] {
+  const run = fieldOf(operation, 'run');
+  const execute = fieldOf(operation, 'execute');
+  const steps: readonly unknown[] = Array.isArray(run)
+    ? run
+    : Array.isArray(execute)
+      ? execute
+      : [];
+  return steps.map((step) => fieldOf(step, 'command'));
 }
 
 /** Whether a copy of `operations` names the database it writes into. */
@@ -113,38 +119,16 @@ export function namesReplacedBy(
   ]);
 }
 
-/**
- * The finished operations that only the record can tell have run, because the checks can't: a drop, a rename or a create of a collection, a data transform without a check, and every operation on a name that a later finished one dropped, renamed or made anew. For any other operation its checks say more than the record, since they also see what was written after it.
- */
-export function operationsKnownByRecord(
-  finished: readonly FinishedOperation[],
+/** Whether only the record can tell that `operation` has run, because its checks can't: a drop, a rename or a create of a collection, a data transform without a check, and any operation on a name that one of the finished operations after it, `later`, dropped, renamed or made anew. For any other operation its checks say more than the record, since they also see what was written after it. */
+export function decidedByRecord(
+  operation: FinishedOperation,
+  later: readonly FinishedOperation[],
   database: OwnDatabase,
-): readonly FinishedOperation[] {
-  return finished.filter((operation, index) => {
-    if (operation.unchecked) return true;
-    if (operation.commands.some(({ kind }) => NAME_COMMANDS.has(kind))) return true;
-    const replacedLater = new Set(
-      finished.slice(index + 1).flatMap((later) => namesReplacedBy(later, database)),
-    );
-    return collectionsNamedBy(operation, database).some((name) => replacedLater.has(name));
-  });
-}
-
-/** The first of the operations {@link operationsKnownByRecord} gives that is no longer in `migration`, in the same order and with the same commands; `undefined` when all are. */
-export function operationMissingFrom(
-  finished: readonly FinishedOperation[],
-  migration: readonly FinishedOperation[],
-  database: OwnDatabase,
-): FinishedOperation | undefined {
-  let from = 0;
-  for (const operation of operationsKnownByRecord(finished, database)) {
-    const found = migration.findIndex(
-      ({ hash }, index) => index >= from && hash === operation.hash,
-    );
-    if (found === -1) return operation;
-    from = found + 1;
-  }
-  return undefined;
+): boolean {
+  if (operation.unchecked) return true;
+  if (operation.commands.some(({ kind }) => NAME_COMMANDS.has(kind))) return true;
+  const replacedLater = new Set(later.flatMap((each) => namesReplacedBy(each, database)));
+  return collectionsNamedBy(operation, database).some((name) => replacedLater.has(name));
 }
 
 /** A collection the database has. A view and a time series have no uuid. */
