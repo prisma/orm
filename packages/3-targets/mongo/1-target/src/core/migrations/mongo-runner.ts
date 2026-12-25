@@ -1,5 +1,9 @@
 import { asNamespaceId } from '@internal/contract/types';
-import { fieldRewriteOf, prismaCollectionsMissingFailure } from '@internal/family-mongo/control';
+import {
+  contractToMongoSchemaIR,
+  fieldRewriteOf,
+  prismaCollectionsMissingFailure,
+} from '@internal/family-mongo/control';
 import type {
   MongoRunnerDependencies,
   PrismaCollectionOperations,
@@ -41,6 +45,7 @@ import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggreg
 import {
   canonicalize,
   defaultMongoIndexName,
+  indexLookupKey,
   type MongoContract,
   modelFieldStoredAs,
   propertyBsonTypesOf,
@@ -53,6 +58,7 @@ import {
 } from '@internal/mongo-contract';
 import type { MongoAdapter, MongoQueryable } from '@internal/mongo-lowering';
 import type {
+  AnyMongoDdlCommand,
   AnyMongoMigrationOperation,
   MongoDmlCheck,
   MongoDmlOperation,
@@ -65,9 +71,11 @@ import {
   CollModCommand,
   CreateCollectionCommand,
   CreateIndexCommand,
+  DropIndexCommand,
   isInspectionCheckSource,
   isMongoDmlOperation,
   ListCollectionsCommand,
+  ListIndexesCommand,
   MongoExistsExpr,
   RenameCollectionCommand,
 } from '@internal/mongo-query-ast/control';
@@ -78,6 +86,7 @@ import {
   RawDeleteManyCommand,
   RawUpdateManyCommand,
 } from '@internal/mongo-query-ast/execution';
+import type { MongoSchemaIndex } from '@internal/mongo-schema-ir';
 import type { MongoCollation } from '@internal/mongo-value';
 import { mongoshText } from '@internal/mongo-value/extended-json';
 import { blindCast } from '@internal/utils/casts';
@@ -96,6 +105,7 @@ import {
 } from '../prisma-collections';
 import { FilterEvaluator } from './filter-evaluator';
 import {
+  createIndex,
   type RemoveStoredValueOptions,
   unrewritableFieldNameReason,
   unrewritableKeyReason,
@@ -133,6 +143,7 @@ import {
   byHandRenamePlacement,
   joinedClauses,
   joinedList,
+  planAgainText,
   quotedList,
   thenEmit,
 } from './mongo-plan-text';
@@ -144,7 +155,12 @@ import {
 import { adviceBeforeRepair, recordedMigrationsText } from './mongo-recorded-migrations';
 import { type RewriteCollection, rewriteRefusals } from './mongo-rewrite-refusals';
 import { storedKeyFieldAt } from './mongo-stored-key-fills';
-import { callInSentence, RemoveStoredValueCall, ReplaceStoredValueCall } from './op-factory-call';
+import {
+  callInSentence,
+  RemoveStoredValueCall,
+  ReplaceStoredValueCall,
+  schemaIndexToCreateIndexOptions,
+} from './op-factory-call';
 import {
   documentsWithObject,
   type JsonPathStep,
@@ -548,6 +564,127 @@ function renameTargetExistsRefusal(
     {
       why,
       meta: { operationId: op.id },
+    },
+  );
+}
+
+/** The name of the index on `_id` that MongoDB gives every collection. */
+const ID_INDEX_NAME = '_id_';
+
+/** What a refusal of an index the collection already has needs to know, beside the operation. */
+interface ExistingIndex {
+  readonly migration: PlannedMigration;
+  readonly source: OperationSource;
+  readonly before: Ran;
+  /** Whether the contract the run leads to has an index of the name the database holds it under, or, for the index on only `_id`, that index under any name. */
+  readonly inContract: boolean;
+  /** Whether only the name in the `createIndex` call is wrong: with the contract's name for the index, its check would hold, and no later operation of the run creates the index under that name. */
+  readonly wrongName: boolean;
+  /** Whether a later operation of the run drops the index the database holds. */
+  readonly droppedLater: boolean;
+}
+
+/** The failure when a createIndex creates the index on only `_id`, which MongoDB makes itself. */
+function idIndexRefusal(
+  op: MongoMigrationPlanOperation,
+  create: CreateIndexCommand,
+  { migration, source, before, inContract }: ExistingIndex,
+): MongoMigrationRunnerResult {
+  const wayOut = {
+    appMigration: rerunText(
+      inContract
+        ? `To go on without it, ${planAgainText(migration, 'remove this index from the contract source')}`
+        : "The contract does not have this index, so only the createIndex call in this migration's migration.ts asks for it. Remove that call and run the file with node; then run the command again",
+      before,
+    ),
+    extensionMigration: `${EXTENSION_MIGRATION_TEXT}.`,
+    contract: rerunText(
+      `${thenEmit('Remove this index from the contract source')}; then run the command again`,
+      before,
+    ),
+  }[source];
+  return runnerFailure(
+    'MIGRATION.PRECHECK_FAILED',
+    `Operation ${op.id} stopped: collection ${create.collection} already has this index, under the name ${ID_INDEX_NAME}`,
+    {
+      why: `MongoDB creates the index on _id itself, always under this name, and does not let anyone drop it. ${wayOut}`,
+      meta: { operationId: op.id, collection: create.collection, index: ID_INDEX_NAME },
+    },
+  );
+}
+
+/** What the operations after the one that stopped do to `collection`: the name it has after them, and whether one creates or drops an index named `index` on it. */
+function laterOnCollection(
+  { operations, finished }: Readonly<ApplyProgress>,
+  collection: string,
+  index: string,
+): {
+  readonly collection: string;
+  readonly createsIndex: boolean;
+  readonly dropsIndex: boolean;
+} {
+  let name = collection;
+  let createsIndex = false;
+  let dropsIndex = false;
+  for (const operation of operations.slice(finished + 1)) {
+    if (isMongoDmlOperation(operation)) continue;
+    for (const { command } of operation.execute) {
+      if (command.collection !== name) continue;
+      if (command instanceof RenameCollectionCommand) name = command.to;
+      if (command instanceof CreateIndexCommand && indexNameOf(command) === index) {
+        createsIndex = true;
+      }
+      if (command instanceof DropIndexCommand && command.name === index) dropsIndex = true;
+    }
+  }
+  return { collection: name, createsIndex, dropsIndex };
+}
+
+/** The ways on from an index that exists under another name: give the call the right name, give the index the new name, or keep the old one. */
+function otherNameWayOut(
+  create: CreateIndexCommand,
+  found: string,
+  { migration, source, before, inContract, wrongName, droppedLater }: ExistingIndex,
+): string {
+  if (wrongName && source === 'extensionMigration') return `${EXTENSION_MIGRATION_TEXT}.`;
+  if (wrongName && source === 'appMigration') {
+    const correction = droppedLater
+      ? `A later dropIndex call of this run would then drop ${found}. Give the createIndex call the name ${found}, remove that dropIndex call from its migration.ts, and run each file you changed with node`
+      : `Give it the name ${found} and run the file with node`;
+    return rerunText(
+      `The contract names this index ${found}, and nothing later in this run creates it under that name, so the createIndex call in this migration's migration.ts has the wrong name. ${correction}; then run the command again`,
+      before,
+    );
+  }
+  const name = indexNameOf(create);
+  const dropped = `${rerunText(
+    `Drop ${found}, then run the command again, which creates the index as ${name}`,
+    before,
+  )}${create.unique ? ` Until the run has built ${name}, nothing refuses repeated values.` : ''}`;
+  if (inContract) {
+    return `The contract already has an index named ${found} on this collection, so leave the contract as it is. ${dropped}`;
+  }
+  const written = `give the index the name ${found} in the contract source, with map: ${JSON.stringify(found)} in a Prisma schema or name: ${JSON.stringify(found)} in TypeScript`;
+  return {
+    appMigration: `${dropped} To keep ${found} instead, ${planAgainText(migration, written)}.`,
+    extensionMigration: `${EXTENSION_MIGRATION_TEXT}. ${dropped}`,
+    contract: `${dropped} To keep ${found} instead, ${thenEmit(written)}; then run the command again.`,
+  }[source];
+}
+
+/** The failure when a createIndex's before-check finds the same index under another name. */
+function indexUnderOtherNameRefusal(
+  op: MongoMigrationPlanOperation,
+  create: CreateIndexCommand,
+  found: string,
+  existing: ExistingIndex,
+): MongoMigrationRunnerResult {
+  return runnerFailure(
+    'MIGRATION.PRECHECK_FAILED',
+    `Operation ${op.id} stopped: collection ${create.collection} already has this index, under the name ${found}`,
+    {
+      why: `MongoDB cannot hold two indexes with the same keys and options, and cannot rename one. ${otherNameWayOut(create, found, existing)}`,
+      meta: { operationId: op.id, collection: create.collection, index: found },
     },
   );
 }
@@ -1461,6 +1598,8 @@ function fieldStoredAt(
 }
 
 const MONGO_DUPLICATE_KEY = 11000;
+const INDEX_OPTIONS_CONFLICT = 85;
+const INDEX_KEY_SPECS_CONFLICT = 86;
 const NAMESPACE_NOT_FOUND = 26;
 const NAMESPACE_EXISTS = 48;
 const QUERY_PLAN_KILLED = 175;
@@ -1506,6 +1645,108 @@ function isDuplicateKeyError(error: unknown): error is object {
   );
 }
 
+/**
+ * The failure when an after-check found an index in the list, the index is not finished, and MongoDB refuses the command that would finish it: `refusal` is a missing right or a conflict, and `found` the index as the schema has it now, if it still does.
+ */
+function unfinishedIndexFailure(
+  op: MongoMigrationPlanOperation,
+  command: CreateIndexCommand,
+  refusal: object,
+  found: MongoSchemaIndex | undefined,
+  before: Ran,
+): MongoMigrationRunnerResult {
+  const index = `index ${indexNameOf(command)} on collection ${command.collection}`;
+  const missingOnShards = found?.missingOnShards;
+  const lacksRight = isUnauthorizedError(refusal)
+    ? `The user lacks the createIndex right on ${refusedDatabase(refusal)}, which the built-in role readWrite includes.`
+    : undefined;
+  const reason =
+    lacksRight ?? 'MongoDB has the index with other options than this operation gives it.';
+  const stopped = (state: string, why: string) =>
+    runnerFailure('MIGRATION.EXECUTION_FAILED', `Operation ${op.id} stopped: ${state}`, {
+      why,
+      meta: {
+        operationId: op.id,
+        mongoCode: Reflect.get(refusal, 'code'),
+        index: indexNameOf(command),
+        collection: command.collection,
+        ...ifDefined('missingOnShards', missingOnShards),
+      },
+    });
+  if (found === undefined) {
+    const again =
+      lacksRight === undefined
+        ? 'Then run the command again, which creates the index'
+        : `${lacksRight} So have somebody else create the index again, then run the command again`;
+    return stopped(
+      `${index} is no longer listed`,
+      `Its build failed, or somebody dropped it. If the build failed because documents hold the same value, repair them first. ${rerunText(again, before)}`,
+    );
+  }
+  if (missingOnShards !== undefined) {
+    return stopped(
+      `${index} is missing on ${missingOnShards.length === 1 ? 'shard' : 'shards'} ${missingOnShards.join(', ')}`,
+      `${reason} So the run cannot create it there. ${rerunText('Create the index there in mongosh, connected to mongos, with the options it has on the other shards, then run the command again', before)}`,
+    );
+  }
+  return stopped(
+    `MongoDB has not finished building ${index}`,
+    `The build can still fail, and MongoDB then removes the index. ${reason} So the run cannot wait for the build. ${rerunText('Run the command again when the build has ended', before)}`,
+  );
+}
+
+function createsIndex(operation: MongoMigrationPlanOperation): boolean {
+  return operation.execute.some(({ command }) => command instanceof CreateIndexCommand);
+}
+
+function isUnauthorizedError(error: unknown): error is object {
+  return (
+    typeof error === 'object' && error !== null && Reflect.get(error, 'code') === MONGO_UNAUTHORIZED
+  );
+}
+
+/** The failure when the database user may not create an index the database does not have. */
+function createIndexUnauthorizedFailure(
+  op: MongoMigrationPlanOperation,
+  command: CreateIndexCommand,
+  error: object,
+  before: Ran,
+): MongoMigrationRunnerResult {
+  const index = indexNameOf(command);
+  return runnerFailure(
+    'MIGRATION.EXECUTION_FAILED',
+    `Operation ${op.id} failed: the database user may not create index ${index} on collection ${command.collection}`,
+    {
+      why: `The user lacks the createIndex right on ${refusedDatabase(error)}. The built-in role readWrite includes it; add it to a custom role, or have somebody else build the index. ${rerunText('Then run the command again', before)}`,
+      meta: {
+        operationId: op.id,
+        mongoCode: MONGO_UNAUTHORIZED,
+        index,
+        collection: command.collection,
+      },
+    },
+  );
+}
+
+/** The server's refusal of an index because it holds one with that name or those keys that it calls different. */
+function isIndexConflictError(error: unknown): error is object {
+  if (typeof error !== 'object' || error === null) return false;
+  const code = Reflect.get(error, 'code');
+  return code === INDEX_OPTIONS_CONFLICT || code === INDEX_KEY_SPECS_CONFLICT;
+}
+
+function indexNameOf(command: CreateIndexCommand): string {
+  return command.name ?? defaultMongoIndexName(command.keys);
+}
+
+/** The database MongoDB names in its refusal of a command the user lacks the right for. */
+function refusedDatabase(error: object): string {
+  const named = /not authorized on (\S+) to execute/.exec(
+    String(Reflect.get(error, 'message')),
+  )?.[1];
+  return named === undefined ? 'the database' : `database ${named}`;
+}
+
 function indexBuildFailure(
   op: MongoMigrationPlanOperation,
   command: CreateIndexCommand,
@@ -1515,7 +1756,7 @@ function indexBuildFailure(
 ): MongoMigrationRunnerResult {
   const reason = mongoErrorText(error);
   const duplicate = /dup key: (\{.*\})/.exec(reason)?.[1];
-  const index = command.name ?? defaultMongoIndexName(command.keys);
+  const index = indexNameOf(command);
   const lacking = nullKeyFields(error);
   const statements = backfill(lacking);
   const why = [
@@ -2148,6 +2389,10 @@ export class MongoMigrationRunner {
     if (planStart !== undefined) return notOk(planStart);
     progress.startedAt = signature?.storageHash ?? null;
 
+    if (!isPrismaContractSpace(space) && operations.length > 0) {
+      await this.deps.assertIndexBuildsReadable?.();
+    }
+
     const run: SpaceRun = { options, space, progress, signature, foundDone: [] };
     let operationsExecuted = 0;
     for (const migration of migrations) {
@@ -2332,13 +2577,6 @@ export class MongoMigrationRunner {
     const checks = options.executionChecks;
     const skips = runSkips(checks);
     const filterEvaluator = new FilterEvaluator();
-    if (
-      skips &&
-      (await this.allChecksSatisfied(operation.postcheck, inspectionExecutor, filterEvaluator))
-    ) {
-      return { executed: false };
-    }
-
     const position = {
       operationIndex,
       migrationStart: migration.start,
@@ -2346,6 +2584,49 @@ export class MongoMigrationRunner {
       skips,
     };
     const before = ranBefore(position);
+
+    const runStep = async (
+      command: AnyMongoDdlCommand,
+      repeated = false,
+    ): Promise<MongoMigrationRunnerResult | undefined> => {
+      try {
+        await executeDdl(command);
+        return undefined;
+      } catch (error) {
+        if (!refusedByServer(error)) progress.inFlightMayHaveWritten = true;
+        if (!(command instanceof CreateIndexCommand)) throw error;
+        if (isUnauthorizedError(error) && !repeated) {
+          return createIndexUnauthorizedFailure(operation, command, error, before);
+        }
+        if (!isDuplicateKeyError(error)) throw error;
+        const inPlace = await this.collectionInPlace(command.collection);
+        return indexBuildFailure(
+          operation,
+          command,
+          error,
+          (fields) =>
+            backfillStatements(
+              options.destinationContract,
+              command.collection,
+              fields,
+              new Map(),
+              inPlace.rewrite,
+            ).map(({ statement }) => `--backfill ${statement}`),
+          before,
+        );
+      }
+    };
+
+    const isDone = () =>
+      this.allChecksSatisfied(operation.postcheck, inspectionExecutor, filterEvaluator);
+    if (skips && (await isDone())) {
+      const failure = await this.waitForIndexBuilds(operation, before, (command) =>
+        runStep(command, true),
+      );
+      if (failure !== undefined) return { executed: false, failure };
+      if (!createsIndex(operation) || (await isDone())) return { executed: false };
+    }
+
     if (checks?.prechecks !== false) {
       const failing = await this.firstFailingCheck(
         operation.precheck,
@@ -2361,6 +2642,14 @@ export class MongoMigrationRunner {
             renameTargetExistsRefusal(operation, failing, before, source) ??
             createTargetExistsRefusal(operation, failing, before, source) ??
             uncheckedCreateRefusal(operation, failing, before, options.policiesInForce, source) ??
+            (await this.sameIndexRefusal(
+              run,
+              migration,
+              operation,
+              failing,
+              filterEvaluator,
+              before,
+            )) ??
             (await this.documentsFailingValidatorRefusal(
               operation,
               failing,
@@ -2378,31 +2667,8 @@ export class MongoMigrationRunner {
 
     for (const [stepIndex, step] of operation.execute.entries()) {
       progress.inFlightMayHaveWritten = stepIndex > 0;
-      try {
-        await executeDdl(step.command);
-      } catch (error) {
-        if (!refusedByServer(error)) progress.inFlightMayHaveWritten = true;
-        const { command } = step;
-        if (!(command instanceof CreateIndexCommand) || !isDuplicateKeyError(error)) throw error;
-        const inPlace = await this.collectionInPlace(command.collection);
-        return {
-          executed: false,
-          failure: indexBuildFailure(
-            operation,
-            command,
-            error,
-            (fields) =>
-              backfillStatements(
-                options.destinationContract,
-                command.collection,
-                fields,
-                new Map(),
-                inPlace.rewrite,
-              ).map(({ statement }) => `--backfill ${statement}`),
-            before,
-          ),
-        };
-      }
+      const failure = await runStep(step.command);
+      if (failure !== undefined) return { executed: false, failure };
       noteOperationChange(progress);
     }
 
@@ -2428,6 +2694,106 @@ export class MongoMigrationRunner {
       }
     }
     return { executed: true };
+  }
+
+  /**
+   * Repeats the `createIndex` steps, and no other, of an operation whose after-checks already hold, for each index that is in the list now, because the list also has an index whose build has not ended. An index that is not in the list is left alone: the operation may have dropped it again. The same `createIndexes` waits for the build and reports its failure; for a finished index it changes nothing. The index on `_id` is left out: every collection has it from its creation, and introspection does not list it. See ADR 188, "An index that is still being built". MongoDB refuses the command when the user may not create indexes, or when it calls the listed index a different one though the check accepts it, such as a hidden one. The schema read from the database then says whether the index is finished.
+   */
+  private async waitForIndexBuilds(
+    operation: MongoMigrationPlanOperation,
+    before: Ran,
+    repeatStep: (command: CreateIndexCommand) => Promise<MongoMigrationRunnerResult | undefined>,
+  ): Promise<MongoMigrationRunnerResult | undefined> {
+    for (const { command } of operation.execute) {
+      if (!(command instanceof CreateIndexCommand)) continue;
+      if (indexNameOf(command) === ID_INDEX_NAME) continue;
+      if (!(await this.isListed(command))) continue;
+      try {
+        const failed = await repeatStep(command);
+        if (failed !== undefined) return failed;
+      } catch (error) {
+        if (!isIndexConflictError(error) && !isUnauthorizedError(error)) throw error;
+        const index = await this.indexAsRead(command);
+        if (index === undefined || index.building || index.missingOnShards) {
+          return unfinishedIndexFailure(operation, command, error, index, before);
+        }
+      }
+    }
+    return undefined;
+  }
+
+  /** Whether the list of the collection's indexes has the one `command` creates, finished or not. */
+  private async isListed(command: CreateIndexCommand): Promise<boolean> {
+    const indexes = await this.deps.inspectionExecutor.listIndexes(
+      new ListIndexesCommand(command.collection),
+    );
+    return indexes.some(({ name }) => name === indexNameOf(command));
+  }
+
+  /** The index as introspection reads it, or `undefined` when the database does not have it. */
+  private async indexAsRead(command: CreateIndexCommand): Promise<MongoSchemaIndex | undefined> {
+    const schema = await this.deps.introspectSchema();
+    return schema
+      .collection(command.collection)
+      ?.indexes.find(({ name }) => name === indexNameOf(command));
+  }
+
+  /** {@link indexUnderOtherNameRefusal} or {@link idIndexRefusal}, when `failed` is a createIndex's check that found the same index under another name. */
+  private async sameIndexRefusal(
+    { options, space, progress }: SpaceRun,
+    migration: PlannedMigration,
+    operation: MongoMigrationPlanOperation,
+    failed: MongoMigrationCheck,
+    filterEvaluator: FilterEvaluator,
+    before: Ran,
+  ): Promise<MongoMigrationRunnerResult | undefined> {
+    const create = operation.execute.find(
+      ({ command }) => command instanceof CreateIndexCommand,
+    )?.command;
+    if (
+      !(create instanceof CreateIndexCommand) ||
+      !(failed.source instanceof ListIndexesCommand) ||
+      failed.source.collection !== create.collection ||
+      failed.expect !== 'notExists'
+    ) {
+      return undefined;
+    }
+    const indexes = await this.deps.inspectionExecutor.listIndexes(failed.source);
+    const live = indexes.find((index) => filterEvaluator.evaluate(failed.filter, index));
+    const found: unknown = live?.['name'];
+    if (live === undefined || typeof found !== 'string' || found === indexNameOf(create)) {
+      return undefined;
+    }
+    const onId = found === ID_INDEX_NAME;
+    const later = laterOnCollection(progress, create.collection, found);
+    const contractIndex = contractToMongoSchemaIR(options.destinationContract)
+      .collection(later.collection)
+      ?.indexes.find(({ name, keys }) =>
+        onId ? keys.length === 1 && keys[0]?.field === '_id' : name === found,
+      );
+    const inContract = contractIndex !== undefined;
+    const wrongName =
+      contractIndex !== undefined &&
+      !later.createsIndex &&
+      (indexLookupKey(create) === indexLookupKey(contractIndex) ||
+        createIndex(
+          create.collection,
+          contractIndex.keys,
+          schemaIndexToCreateIndexOptions(contractIndex),
+        ).postcheck.every(({ filter }) => filterEvaluator.evaluate(filter, live)));
+    progress.repairChangesContract = onId ? inContract : !inContract;
+    const source = sourceOf({ space, dirName: migrationNameOf(migration) });
+    const existing: ExistingIndex = {
+      migration,
+      source,
+      before,
+      inContract,
+      wrongName,
+      droppedLater: later.dropsIndex,
+    };
+    return onId
+      ? idIndexRefusal(operation, create, existing)
+      : indexUnderOtherNameRefusal(operation, create, found, existing);
   }
 
   /**

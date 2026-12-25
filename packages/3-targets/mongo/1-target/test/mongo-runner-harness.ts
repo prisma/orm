@@ -324,6 +324,8 @@ export function makeHarness(
   options: {
     readonly ddlError?: unknown;
     readonly prismaCollectionOps?: PrismaCollectionOperations;
+    readonly liveSchema?: MongoSchemaIR;
+    readonly assertIndexBuildsReadable?: () => Promise<void>;
   } = {},
 ): Harness {
   const log = new EventLog();
@@ -341,7 +343,9 @@ export function makeHarness(
       if (options.ddlError !== undefined) throw options.ddlError;
     },
     prismaCollectionOps: options.prismaCollectionOps ?? rememberingSignatureOps(),
-    introspectSchema: async () => new MongoSchemaIR([], { fromDatabase: false }),
+    introspectSchema: async () =>
+      options.liveSchema ?? new MongoSchemaIR([], { fromDatabase: false }),
+    ...ifDefined('assertIndexBuildsReadable', options.assertIndexBuildsReadable),
   };
   return {
     runner: new MongoMigrationRunner(deps),

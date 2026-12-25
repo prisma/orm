@@ -1,0 +1,132 @@
+---
+changes:
+  - id: mongo-missing-indexes
+    summary: |
+      For every project with a MongoDB database that Prisma 8.0.1 or a release candidate has changed, also when every deploy succeeded: check each database once with `prisma db verify`, before you emit the contract again or plan a migration. 8.0.1 could record a database as up to date although an index was missing, a unique one for example, and `prisma db migrate` doesn't notice it as long as no migration is pending.
+    detection:
+      glob: "**/prisma.config.{ts,mts,js,mjs}"
+      matches:
+        - '@prisma/orm-mongo'
+  - id: mongo-collstats-right
+    summary: |
+      Only for MongoDB, and only when Prisma's commands run as a database user with a custom role: every command that reads the schema, such as `prisma db verify` and `prisma db migrate`, now needs the `collStats` right. The built-in roles `read`, `readWrite`, `dbAdmin`, `dbOwner` and `root` include it.
+    detection:
+      glob: "**/prisma.config.{ts,mts,js,mjs}"
+      matches:
+        - '@prisma/orm-mongo'
+  - id: mongo-precheck-failed-check
+    summary: |
+      On MongoDB, `MIGRATION.PRECHECK_FAILED` no longer has `failedCheck` in its `meta` when the index to create exists under another name. `index` and `collection` are there instead.
+    detection:
+      glob: "**/*.{ts,mts,cts,js,mjs,cjs}"
+      matches:
+        - '\bfailedCheck\b'
+---
+
+## `mongo-missing-indexes`
+
+MongoDB lists an index from the moment its build starts, and removes it if the build fails, for example because two documents hold the same value of a unique index. 8.0.1 took a listed index as finished. So after an interrupted command, or two deploys at the same time, it could record the database as up to date, and the index was gone a moment later. The deploy logs don't show it. While a unique index is missing, nothing refuses repeated values.
+
+Below, "8.0.1" stands for that release (`8.0.1-ea.0` for the MongoDB packages) and the release candidates before it.
+
+**When.** Do this after you have installed the new release, and before you run `prisma contract emit` or plan a migration. `prisma db verify` compares the database with the emitted contract, so it needs the one 8.0.1 emitted. Don't run the check with 8.0.1 itself: it doesn't see that an index is still being built.
+
+If a `prisma db migrate` of 8.0.1 stopped on a database and none has finished there since, follow `mongo-recorded-migrations` in this upgrade for that database. Its last step says when to come back to this check.
+
+### Check each database
+
+Run this for every database of the project, production above all. It changes nothing:
+
+```sh
+prisma db verify --db <url>
+```
+
+While an index is missing, don't follow the advice the commands print: `prisma db update` changes more than the index, changing the contract source to describe the database would give up the unique rule, and `prisma db migrate` stops.
+
+- **It says that the signature and schema match.** This database is fine.
+- **`missing: users/index:email_1`.** The index `email_1` is missing on the collection `users`. Repair it as below. Until then, let no deploy run `prisma db migrate` on this database: a pending migration would stop with `MIGRATION.SCHEMA_VERIFY_FAILED` after its operations have run.
+- **It says that MongoDB is still building an index.** Wait and run it again.
+- **It says that an index is missing on a shard.** Repair it in the same way, connected to `mongos`.
+- **`CONTRACT.SIGNATURE_MISMATCH`.** The database is at another contract, for example because a migration is pending, and the command has not looked at the indexes. Run `prisma db verify --schema-only --db <url>`, which also lists what pending migrations still have to change, and `prisma migration status --db <url>`. An index is missing only if a migration marked `applied` creates it and no later applied one drops it.
+- **`CONTRACT.INDEX_BUILDS_READ_FAILED`.** The user lacks a right. Follow `mongo-collstats-right` in this upgrade, then come back.
+- **`extra:`** is something the contract doesn't have, such as an index made by hand. Leave it alone.
+- **Any other difference** is a change of a pending migration, such as its validator, or doesn't come from this mistake. Tell the user about the second kind.
+
+While you wait for the user's answer about one database, go on with the others.
+
+### Repair a missing index
+
+Create the index in `mongosh`. `prisma db update` would also drop an index that somebody added by hand, for example.
+
+1. **Get the command.** `prisma db update --dry-run --db <url>` changes nothing and prints it under "Operation preview", such as:
+
+   ```js
+   db.getCollection("users").createIndex({ "email": 1 }, { unique: true, name: "email_1" })
+   ```
+
+   Take only the line of the missing index. If the command is refused with `MIGRATION.CHANGE_POLICY_FORBIDS`, or a migration is pending, write it from the `createIndex` operation in the `ops.json` of the migration that creates the index. This one becomes the command above:
+
+   ```json
+   { "kind": "createIndex", "collection": "users", "keys": [{ "field": "email", "direction": 1 }], "unique": true, "name": "email_1" }
+   ```
+2. **For a unique index, look for repeated values,** in `mongosh`, with a line for each field of the index:
+
+   ```js
+   db.users.aggregate(
+     [
+       { $group: { _id: { email: { $ifNull: ['$email', null] } }, ids: { $push: '$_id' }, count: { $sum: 1 } } },
+       { $match: { count: { $gt: 1 } } },
+     ],
+     { allowDiskUse: true },
+   );
+   ```
+
+   If the index has a `collation`, put it beside `allowDiskUse`, or the query misses values that differ only in case, for example. Documents without the field count as holding `null`, so two of them repeat a value, unless the index is `sparse`. If the index has a `partialFilterExpression`, put `{ $match: <that expression> }` first: only those documents matter.
+3. **If there are any, let the user decide** which documents to change, and how. Show them the whole documents, and name the `_id` of each one that would change and its new value, after you have checked that no other document has that value. Never delete or change one on your own. The `_id`s of two documents made in the same second don't show which is older. The application should stop writing repeated values too, or new ones appear until the index is there.
+4. **Create the index** with the command from step 1. If documents still repeat a value, it fails with `DuplicateKey`, names the value and changes no document. Go back to step 2.
+5. **Run `prisma db verify --db <url>` again,** or, if a migration is pending, the command with `--schema-only`. The index must no longer be reported. With a pending migration the command still fails, but lists only that migration's changes. That is right: `prisma db migrate` can now run as usual, and the full `prisma db verify` passes after it.
+
+**If you can't reach a database, or have no credentials for it,** you can still finish and commit the upgrade. Write in your report which databases are unchecked, and give the user this section, to follow before `prisma db migrate` runs there again.
+
+## `mongo-precheck-failed-check`
+
+If your code reads `meta.failedCheck` of a `MIGRATION.PRECHECK_FAILED` error, don't expect it when the index to create exists under another name: read `meta.index`, the name of the existing index, and `meta.collection` instead.
+
+## `mongo-collstats-right`
+
+This applies only to MongoDB, and only when Prisma's commands run as a database user with a **custom role**. With a built-in role such as `read`, `readWrite`, `dbAdmin`, `dbOwner` or `root`, there is nothing to do. If you don't know the role, step 1 shows it. The running application is not affected, only Prisma's commands.
+
+MongoDB lists an index from the moment its build starts, and the build can still fail. Prisma now checks that an index is finished before it treats it as existing. For that the user needs the `collStats` right on the application's database. Without it `prisma db verify`, `db sign`, `db schema`, `db init`, `db update` and `db migrate` stop with `CONTRACT.INDEX_BUILDS_READ_FAILED`. `db migrate` stops before it applies any of your migrations.
+
+**1. Check the right** on every database Prisma's commands run against, production above all, because a restricted role is most likely there. Connect with `mongosh` to each as the user that runs the commands there, with the application's database in the URL, and run:
+
+```js
+const { authInfo } = db.runCommand({ connectionStatus: 1, showPrivileges: true });
+({
+  users: authInfo.authenticatedUsers,
+  roles: authInfo.authenticatedUserRoles,
+  collStats: authInfo.authenticatedUserPrivileges
+    .filter(({ actions }) => actions.includes('collStats'))
+    .map(({ resource }) => resource),
+});
+```
+
+- `users` is empty: you are not signed in. Run `db.getCollectionNames()`. If it answers, the server runs without access control, and there is nothing to do. If it fails, connect as the user that runs the commands.
+- `collStats` lists the application's database with an empty `collection`, as in `{ db: 'shop', collection: '' }`, or every database, `{ db: '', collection: '' }`: there is nothing to do.
+- It lists neither, or only single collections, as in `{ db: 'shop', collection: 'users' }`: go on with step 2. Prisma reads every collection of the database.
+
+**2. Add the right.** Ask the person you work for before anyone changes a role on a database people use. An administrator of the database has to make the change, because the user that runs the commands usually can't. In the output of step 1, `roles` lists each role with the database it was created in (`db`). Pick the custom role, not a built-in one.
+
+On a server you run yourself, with a role `migrator` that was created in `admin` and an application database `shop` (replace all three):
+
+```js
+db.getSiblingDB('admin').grantPrivilegesToRole('migrator', [
+  { resource: { db: 'shop', collection: '' }, actions: ['collStats'] },
+]);
+```
+
+On MongoDB Atlas, add the action `collStats` (`COLL_STATS` in the Atlas API) for the application's database, with no collection named, to the custom role. Use the Atlas interface, its command-line tool or its API. Atlas undoes changes that are made another way.
+
+Then run step 1 again, as the user that runs the commands.
+
+**If you can't reach a database, or have no credentials for it,** you can still finish and commit the upgrade. Write in your report: which databases are unchecked, that a user with a custom role needs `collStats` there before the next of Prisma's commands runs against them, and steps 1 and 2.

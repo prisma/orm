@@ -360,7 +360,6 @@ describe('Journeys (MongoDB): BSON values in a migration', {
         ns: { $in: [`${db.databaseName}.events`, `${db.databaseName}.checked`] },
         $or: [
           { op: 'update' },
-          { 'command.createIndexes': { $exists: true } },
           { 'command.collMod': { $exists: true } },
           { 'command.create': { $exists: true } },
         ],

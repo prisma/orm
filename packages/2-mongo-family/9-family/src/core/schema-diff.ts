@@ -1,5 +1,9 @@
 import type { ControlPolicy } from '@internal/contract/types';
-import type { SchemaDiffIssue, VerifierOutcome } from '@internal/framework-components/control';
+import type {
+  NodeMismatchExplanation,
+  SchemaDiffIssue,
+  VerifierOutcome,
+} from '@internal/framework-components/control';
 import { canonicalize, indexLookupKey } from '@internal/mongo-contract';
 import {
   deepEqual,
@@ -9,6 +13,7 @@ import {
 } from '@internal/mongo-schema-ir';
 import { ifDefined } from '@internal/utils/defined';
 import { verifierDisposition } from './schema-verify/verifier-disposition';
+import { shardsText } from './shards-text';
 
 /**
  * The Mongo schema diff, issue-only: `failures` carry the verdict (a verify
@@ -120,6 +125,43 @@ export function diffMongoSchemas(
   return { failures, warnings };
 }
 
+const UNFINISHED_BUILD: NodeMismatchExplanation = {
+  text: 'MongoDB is still building this index, and the build can still fail. Nothing has to change: run the command again when the build has ended.',
+  cause: 'differs',
+};
+
+/** Why an index that only some shards have is not enough, and how to create it on the others: `db update` changes only a collection Prisma manages. */
+function missingOnShardsText(
+  shards: readonly string[],
+  controlPolicy: ControlPolicy,
+): NodeMismatchExplanation {
+  const [hold, do_] = shards.length === 1 ? ['holds', 'does'] : ['hold', 'do'];
+  const update =
+    controlPolicy === 'managed' ? 'run db update, or, in a project that uses migrations, ' : '';
+  return {
+    text: `In the sharded cluster, ${shardsText(shards)} ${hold} part of this collection and ${do_} not have this index, so it has no effect there. If its build failed because documents hold the same value, repair them first. Then ${update}create the same index in mongosh, connected to mongos.`,
+    cause: 'differs',
+  };
+}
+
+/** Why an index the contract lacks is there: `db update` drops one only from a collection Prisma manages. */
+function unfinishedExtra(controlPolicy: ControlPolicy): NodeMismatchExplanation {
+  const drop =
+    controlPolicy === 'managed'
+      ? ' The contract does not have it, so db update drops it, which ends the build.'
+      : '';
+  return { text: `MongoDB is still building this index.${drop}`, cause: 'differs' };
+}
+
+/** Why an index the contract has does not count as there yet, or `undefined` when it does. */
+function unfinishedExplanation(
+  live: MongoSchemaIndex,
+  controlPolicy: ControlPolicy,
+): NodeMismatchExplanation | undefined {
+  if (live.building) return UNFINISHED_BUILD;
+  return live.missingOnShards && missingOnShardsText(live.missingOnShards, controlPolicy);
+}
+
 function diffIndexes(
   collName: string,
   live: MongoSchemaCollection,
@@ -137,13 +179,18 @@ function diffIndexes(
 
   for (const [key, idx] of expectedLookup) {
     const liveIdx = liveLookup.get(key);
-    if (liveIdx === undefined || liveIdx.name !== idx.name) {
+    const unfinished =
+      liveIdx?.name === idx.name
+        ? unfinishedExplanation(liveIdx, collectionControlPolicy)
+        : undefined;
+    if (liveIdx?.name !== idx.name || unfinished !== undefined) {
       emitMongoIssueUnderControlPolicy(
         collectionControlPolicy,
         {
           path: [collName, `index:${idx.name}`],
           expected: idx,
           ...ifDefined('actual', liveIdx),
+          ...ifDefined('explanation', unfinished),
         },
         'fail',
         failures,
@@ -159,6 +206,10 @@ function diffIndexes(
         {
           path: [collName, `index:${idx.name}`],
           actual: idx,
+          ...ifDefined(
+            'explanation',
+            idx.building ? unfinishedExtra(collectionControlPolicy) : undefined,
+          ),
         },
         strict ? 'fail' : 'warn',
         failures,

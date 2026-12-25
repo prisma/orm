@@ -6,10 +6,15 @@ import {
   MongoSchemaIR,
   MongoSchemaValidator,
 } from '@internal/mongo-schema-ir';
-import { type Db, MongoClient } from 'mongodb';
+import { ifDefined } from '@internal/utils/defined';
+import { type Db, MongoClient, MongoServerError } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { introspectSchema, isDefaultIdIndex } from '../src/core/introspect-schema';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  assertIndexBuildsReadable,
+  introspectSchema,
+  isDefaultIdIndex,
+} from '../src/core/introspect-schema';
 
 let replSet: MongoMemoryReplSet;
 let client: MongoClient;
@@ -40,6 +45,12 @@ beforeEach(async () => {
 });
 
 describe('introspectSchema', () => {
+  it('may read which indexes are being built', async () => {
+    await db.createCollection('prisma_signatures');
+
+    await expect(assertIndexBuildsReadable(db)).resolves.toBeUndefined();
+  });
+
   it('returns empty IR for empty database', async () => {
     const ir = await introspectSchema(db);
 
@@ -296,26 +307,40 @@ describe('introspectSchema', () => {
   describe('defensive parsing paths (synthesized inputs)', () => {
     type IndexDoc = Record<string, unknown>;
     type CollectionInfo = Record<string, unknown>;
+    interface ShardStatistics {
+      readonly shard?: string;
+      readonly building?: readonly string[];
+      readonly finished?: readonly string[];
+    }
 
     function makeDb(
       collections: ReadonlyArray<{
         readonly info: CollectionInfo;
         readonly indexes: readonly IndexDoc[];
+        /** What each shard's statistics say; one that has built every index when not given. */
+        readonly shards?: readonly ShardStatistics[] | Error;
       }>,
     ): Db {
+      const named = (name: string) => collections.find((c) => c.info['name'] === name);
+      const statisticsOf = (name: string) => {
+        const collection = named(name);
+        const shards = collection?.shards;
+        if (shards instanceof Error) throw shards;
+        const finished = collection?.indexes.map((index) => String(index['name'])) ?? [];
+        return (shards ?? [{ finished }]).map(({ shard, building = [], finished = [] }) => ({
+          ...ifDefined('shard', shard),
+          indexBuilds: building,
+          indexSizes: Object.fromEntries([...building, ...finished].map((index) => [index, 4096])),
+        }));
+      };
       const fake = {
+        databaseName: 'shop',
         listCollections: () => ({
           toArray: async () => collections.map((c) => c.info),
         }),
         collection: (name: string) => ({
-          listIndexes: () => ({
-            toArray: async () => {
-              const found = collections.find(
-                (c) => (c.info['name'] as string | undefined) === name,
-              );
-              return found ? [...found.indexes] : [];
-            },
-          }),
+          listIndexes: () => ({ toArray: async () => named(name)?.indexes ?? [] }),
+          aggregate: () => ({ toArray: async () => statisticsOf(name) }),
         }),
       };
       return fake as unknown as Db;
@@ -327,6 +352,129 @@ describe('introspectSchema', () => {
 
     it('isDefaultIdIndex returns true for the canonical _id_ index spec', () => {
       expect(isDefaultIdIndex({ key: { _id: 1 } })).toBe(true);
+    });
+
+    describe('an index whose build has not ended', () => {
+      const introspected = async (shards: readonly ShardStatistics[] | Error) => {
+        const ir = await introspectSchema(
+          makeDb([
+            {
+              info: { name: 'users' },
+              indexes: [
+                { name: '_id_', key: { _id: 1 } },
+                { name: 'ready', key: { a: 1 } },
+                { name: 'new', key: { b: 1 } },
+              ],
+              shards,
+            },
+          ]),
+        );
+        return ir.collection('users')?.indexes.map(({ name, building }) => ({ name, building }));
+      };
+      const finished = ['_id_', 'ready', 'new'];
+      const unfinished = [
+        { name: 'ready', building: undefined },
+        { name: 'new', building: true },
+      ];
+
+      it('is marked when one of several shards is still building it', async () => {
+        expect(
+          await introspected([{ finished }, { building: ['new'], finished: ['_id_', 'ready'] }]),
+        ).toEqual(unfinished);
+      });
+
+      it('is marked with the shards that lack it when its build failed only there', async () => {
+        const ir = await introspectSchema(
+          makeDb([
+            {
+              info: { name: 'users' },
+              indexes: [{ name: 'new', key: { b: 1 } }],
+              shards: [
+                { shard: 's3', finished: ['_id_'] },
+                { shard: 's1', finished: ['_id_', 'new'] },
+                { shard: 's2', finished: ['_id_'] },
+              ],
+            },
+          ]),
+        );
+
+        expect(
+          ir.collection('users')?.indexes.map(({ name, building, missingOnShards }) => ({
+            name,
+            building,
+            missingOnShards,
+          })),
+        ).toEqual([{ name: 'new', building: undefined, missingOnShards: ['s2', 's3'] }]);
+      });
+
+      it('is left out when its build failed after the list of indexes was read, so that no shard has it', async () => {
+        expect(await introspected([{ finished: ['_id_', 'ready'] }])).toEqual([
+          { name: 'ready', building: undefined },
+        ]);
+      });
+
+      it('names the right the user lacks when the server refuses the statistics', async () => {
+        const cause = new MongoServerError({ ok: 0, code: 13, errmsg: 'not authorized on shop' });
+
+        await expect(introspected(cause)).rejects.toMatchObject({
+          code: 'CONTRACT.INDEX_BUILDS_READ_FAILED',
+          message: 'Could not read which indexes MongoDB is still building',
+          why: 'The database user lacks the collStats right on database shop. Prisma needs it to see whether an index is still being built: such an index is listed, but its build can still fail.',
+          fix: 'Give the user a role that includes collStats on database shop. The built-in roles read and readWrite include it; add it to a custom role.',
+          meta: { database: 'shop', collection: 'users', right: 'collStats' },
+          cause,
+        });
+      });
+
+      it('passes on any other error of the statistics', async () => {
+        const gone = new MongoServerError({ ok: 0, code: 26, errmsg: 'ns does not exist' });
+
+        await expect(introspected(gone)).rejects.toBe(gone);
+      });
+    });
+
+    it('reads the statistics of each shard from its primary as they are now, a missing field as empty', async () => {
+      const aggregate = vi.fn((_pipeline: unknown, _options: unknown) => ({
+        toArray: async () => [{ indexBuilds: [], indexSizes: { email_1: 4096 } }],
+      }));
+      await introspectSchema({
+        listCollections: () => ({ toArray: async () => [{ name: 'users' }] }),
+        collection: () => ({
+          listIndexes: () => ({ toArray: async () => [{ name: 'email_1', key: { email: 1 } }] }),
+          aggregate,
+        }),
+      } as unknown as Db);
+
+      expect(aggregate.mock.calls).toEqual([
+        [
+          [
+            { $collStats: { storageStats: {} } },
+            {
+              $project: {
+                _id: 0,
+                shard: 1,
+                indexBuilds: { $ifNull: ['$storageStats.indexBuilds', []] },
+                indexSizes: { $ifNull: ['$storageStats.indexSizes', {}] },
+              },
+            },
+          ],
+          { readPreference: 'primary', readConcern: { level: 'local' } },
+        ],
+      ]);
+    });
+
+    it('reads no statistics of a collection that has only the index on _id', async () => {
+      const ir = await introspectSchema(
+        makeDb([
+          {
+            info: { name: 'logs' },
+            indexes: [{ name: '_id_', key: { _id: 1 } }],
+            shards: new Error('the statistics were read'),
+          },
+        ]),
+      );
+
+      expect(ir.collection('logs')?.indexes).toEqual([]);
     });
 
     it('treats a non-jsonSchema validator as no validator', async () => {
