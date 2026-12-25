@@ -147,7 +147,7 @@ But for most operations the check is better than a record, because it also sees 
 1. The finished operations for which the record decides are still in the migration, in the same order. Their commands are compared, not their texts. All others may be changed, moved or planned again.
 2. Each collection that the finished operations left still has its uuid. MongoDB keeps the uuid through renames, `collMod`, index changes and writes, and gives a new one after a drop, `$out` and `mongorestore --drop` (tried on MongoDB 8). So it shows that somebody renamed, replaced or restored a collection. It says nothing about the documents in it. Collections that the interrupted operation itself drops, renames or replaces are left out.
 
-**The record.** An optional field `progress` in the space's document in `prisma_signatures`: the id of the run, the `updatedAt` the signature had, the finished operations, and the name and uuid of the collections they left.
+**The record.** An optional field `progress` in the space's document in `prisma_signatures`: a number for its form, the id of the run, the `updatedAt` the signature had, the finished operations, and the name and uuid of the collections they left. Of an operation it holds what it is, the names it works on and a hash of its command, and no documents or values.
 
 - It is written after each operation, and only while the signature and the run's id are as this run left them. It doesn't change `updatedAt`.
 - The update that moves the signature removes it, so a migration is never recorded with its progress left over. That update also requires the run's id.
