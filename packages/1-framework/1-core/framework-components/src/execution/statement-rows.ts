@@ -92,19 +92,19 @@ export class StatementRows<
     return read;
   }
 
-  next(): Promise<RowResult<Row>> {
+  next(): Promise<IteratorResult<Row, void>> {
     if (this.#readWhole) return Promise.reject(iteratorConsumedError('bufferedArray'));
     return this.#queue.run(this.#read);
   }
 
-  return(): Promise<RowResult<Row>> {
+  return(): Promise<IteratorResult<Row, void>> {
     return this.#queue.run(async () => {
       await this.#stop();
       return noMoreRows;
     });
   }
 
-  throw(error: unknown): Promise<RowResult<Row>> {
+  throw(error: unknown): Promise<IteratorResult<Row, void>> {
     return this.#queue.run(async () => {
       await this.#stop({ error });
       throw error;
