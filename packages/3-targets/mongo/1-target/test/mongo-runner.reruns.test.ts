@@ -65,7 +65,7 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
     const result = await execute(harness, [copy, renameCollection('events', 'occasions')]);
 
     expect(failureFields(result.assertNotOk()).why).toContain(
-      'Look at occasions. After an earlier run that stopped, it may hold the documents that were in events: then copy what you need of events into occasions, and rename events to an unused name. Otherwise rename occasions to an unused name. A collection you rename to an unused name stays until you drop it, but db update would drop it, so do not run that before you have what you need of it. Then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again.',
+      'Look at occasions. After an earlier run that stopped, it may hold the documents that were in events: then copy what you need of events into occasions, and rename events to an unused name. But first look at the operations without a check that this migration ran before the rename: they run again. If one of them reads events, as a copy with $out does, give it a check before you rename events, because from a missing events it would empty what it filled. Otherwise rename occasions to an unused name. A collection you rename to an unused name stays until you drop it, but db update would drop it, so do not run that before you have what you need of it. Then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again.',
     );
   });
 
