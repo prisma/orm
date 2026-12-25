@@ -57,18 +57,23 @@ function modelText(name: string, fields: readonly string[]): string {
 
 type Models = Readonly<Record<string, readonly string[]>>;
 
-async function contractOf(models: Models, more = ''): Promise<MongoContract> {
+async function load(models: string) {
   const path = join(dir, `${++count}.prisma`);
   writeFileSync(
     path,
     [
       'datasource db {\n  provider = "mongodb"\n  url      = env("DATABASE_URL")\n}',
       TYPES,
-      ...Object.entries(models).map(([name, fields]) => modelText(name, fields)),
-      more,
+      models,
     ].join('\n\n'),
   );
-  const loaded = await loadPrisma6Schema(path);
+  return loadPrisma6Schema(path);
+}
+
+async function contractOf(models: Models, more = ''): Promise<MongoContract> {
+  const loaded = await load(
+    [...Object.entries(models).map(([name, fields]) => modelText(name, fields)), more].join('\n\n'),
+  );
   if (!loaded.ok) throw new Error(JSON.stringify(loaded.failure.diagnostics));
   return read(serializeMongoContract(loaded.value));
 }
@@ -215,6 +220,70 @@ describe('a field a Prisma 6 schema marks @ignore', () => {
 }`,
     );
     expect(Object.keys(shapesOf(contract)?.[0]?.fields ?? {})).toEqual(['_id']);
+  });
+});
+
+describe('a refused schema with an @ignore field', () => {
+  const MISSING_ID = 'PSL_MISSING_ID_FIELD';
+
+  it.each([
+    ['no @id', ['legacy String[] @map("_id") @ignore'], [MISSING_ID]],
+    ['@ignore on its list @id', ['id String[] @id @map("_id") @ignore'], [MISSING_ID]],
+    [
+      '@@id',
+      ['a String', 'legacy String[] @map("_id") @ignore', '@@id([a])'],
+      ['PSL.PRISMA6_MONGO_COMPOSITE_ID_UNSUPPORTED'],
+    ],
+    [
+      'an @id stored under another name',
+      ['id String @id @db.ObjectId', 'legacy String[] @map("_id") @ignore'],
+      ['PSL.PRISMA6_MONGO_ID_NOT_OBJECTID'],
+    ],
+    [
+      'an empty @@map',
+      ['id String @id @default(auto()) @map("_id") @db.ObjectId', 'views Int @ignore', '@@map("")'],
+      ['PSL_INVALID_ATTRIBUTE_ARGUMENT'],
+    ],
+  ])('gives diagnostics for a model with %s', async (_label, lines, codes) => {
+    const loaded = await load(`model Post {\n  ${lines.join('\n  ')}\n}`);
+    expect(loaded.ok ? [] : loaded.failure.diagnostics.map(({ code }) => code)).toEqual(codes);
+  });
+
+  it('refuses an empty @@map on a model without @ignore fields too', async () => {
+    const loaded = await load(
+      'model Post {\n  id String @id @default(auto()) @map("_id") @db.ObjectId\n  @@map("")\n}',
+    );
+    expect(loaded.ok ? [] : loaded.failure.diagnostics).toEqual([
+      expect.objectContaining({
+        code: 'PSL_INVALID_ATTRIBUTE_ARGUMENT',
+        message: expect.stringContaining('names no collection'),
+      }),
+    ]);
+  });
+
+  it('keeps the mapped _id when an ignored list has the same stored name', async () => {
+    const contract = await post('legacy String[] @map("_id") @ignore');
+    expect(shapesOf(contract)).toEqual(shapesOf(await post()));
+  });
+});
+
+describe('a plan for a model with @@ignore', () => {
+  const NOTE = `model Note {
+  id   String @id @default(auto()) @map("_id") @db.ObjectId
+  text String
+`;
+
+  it('drops the collection when the last contract had it, and leaves it alone when neither has', async () => {
+    const mapped = await contractOf({ Post: [] }, `${NOTE}}`);
+    const ignored = await contractOf({ Post: [] }, `${NOTE}\n  @@ignore\n}`);
+
+    expect(await plan(mapped, ignored)).toEqual({
+      operations: ['Drop collection Note'],
+      warnings: [],
+    });
+    expect(await plan(ignored, await contractOf({ Post: [] }, `${NOTE}\n  @@ignore\n}`))).toEqual(
+      NOTHING,
+    );
   });
 });
 

@@ -117,7 +117,7 @@ The checks stay inside one contract. A relation that joins on fields may refer t
 
 The cost is the message. 8.0.1 says "documentShapes must be removed", where a new version would have made it say that a newer release wrote the file. The fix is to upgrade Prisma, not to remove the key.
 
-Once MongoDB is Generally Available, the exception ends, and a key added to this format needs a new format version.
+Once MongoDB is Generally Available, the exception ends, and any change to this format needs a new format version, also one that only accepts more.
 
 ## What may be added later
 

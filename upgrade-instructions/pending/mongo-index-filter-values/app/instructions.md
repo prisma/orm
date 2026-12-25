@@ -61,7 +61,7 @@ If the query returns documents, show them to the user and agree on which to keep
 Between the drop and the create, a unique index refuses nothing. If the application relies on one, ask the user to stop the writes to its collection until the command has succeeded.
 
 - **With migrations:** run `prisma migration plan`. The plan drops each such index and creates it again, and `migration.ts` shows the value as `new ObjectId('…')` or `new Date('…')`. Apply it with `prisma db migrate`.
-- **With `prisma db update` only:** run it. It does the same.
+- **With `prisma db update` only:** run it. It does the same. If the project uses an extension with collections of its own, first read step 3 of `mongo-document-shapes`: `db update` can drop those collections.
 
 If a create fails, the error names the index and the repeated value. Correct the documents as in step 2, and run the same command again until it succeeds: it creates the indexes that are still missing.
 
