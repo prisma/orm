@@ -52,6 +52,7 @@ interface Collection {
   readonly type?: string;
   readonly options?: Readonly<Record<string, unknown>>;
   readonly indexes?: readonly string[];
+  readonly documents?: number;
 }
 
 /** As Prisma makes a collection for a model, and as MongoDB makes one for a write. */
@@ -92,7 +93,12 @@ async function stopOn(
     };
     return { edge, start, end };
   });
-  return dropOfRenamedCollection(migrations.flat(), planned, inspection);
+  return dropOfRenamedCollection(
+    migrations.flat(),
+    planned,
+    inspection,
+    async (collection) => live[collection]?.documents,
+  );
 }
 
 describe('dropOfRenamedCollection', () => {
@@ -208,9 +214,19 @@ describe('dropOfRenamedCollection', () => {
       const stop = await stopOn(migrations, { a: MANAGED, b: BARE });
 
       expect(stop?.message).toContain('which may hold the documents of collection b');
-      expect(stop?.why).toMatch(
-        /Either a migration or a script filled b on purpose\. .*about as many documents as a\. .*rename a to an unused name and run the command again, which then drops nothing\. Or an earlier db migrate renamed the real b and then stopped, .* a holds those that were in b: .* If you cannot tell which it is, change nothing in the database\. .*db update would drop it/,
-      );
+      const lines = (stop?.why ?? '').split('\n');
+      expect(lines).toEqual([
+        expect.stringMatching(/^Count the documents of both .* one of two causes:$/),
+        expect.stringMatching(/^1\. A migration or a script filled b on purpose\. .*as a\.$/),
+        expect.stringMatching(
+          /^2\. An earlier db migrate renamed the real b .* a holds those that were in b\.$/,
+        ),
+        expect.stringMatching(
+          /^If it is 1, keep b\. .*Otherwise rename a to an unused name .*compare/,
+        ),
+        expect.stringMatching(/^If it is 2, /),
+        expect.stringMatching(/^If you cannot tell, change nothing .*db update would drop it/),
+      ]);
     });
 
     it.each<[string, Readonly<Record<string, Collection>>]>([
@@ -222,6 +238,27 @@ describe('dropOfRenamedCollection', () => {
       ['is all there is, as after the one to drop was renamed', { aside: MANAGED, b: BARE }],
     ])('lets the run go on when it %s', async (_name, live) => {
       expect(await stopOn([[DROP], [RENAME]], live)).toBeUndefined();
+    });
+
+    it('opens with the number of documents of each', async () => {
+      const stop = await stopOn([[DROP], [RENAME]], {
+        a: { ...MANAGED, documents: 50 },
+        b: { documents: 1 },
+      });
+
+      expect(stop?.why).toMatch(/^a holds 50 documents, and b holds 1 document\. /);
+      expect(stop?.why).not.toContain('neither fits');
+    });
+
+    it('says that neither cause fits a collection that is empty', async () => {
+      const stop = await stopOn([[DROP], [RENAME]], {
+        a: { ...MANAGED, documents: 50 },
+        b: { documents: 0 },
+      });
+
+      expect(stop?.why).toContain(
+        'b is empty, so neither fits. If somebody created it after a stop, drop it and look at what a holds.',
+      );
     });
 
     it('says to move the new collection aside before the rename back in one migration', async () => {
@@ -240,7 +277,7 @@ describe('dropOfRenamedCollection', () => {
     });
 
     expect(stop?.why).toMatch(
-      /rename collection b to a, which the pending migrations first make from x\. But x has no validator .* rename a to an unused name and run the command again/,
+      /rename collection b to a, which the pending migrations make from x\. But x has no validator [\s\S]* rename a to an unused name and run the command again/,
     );
     expect(stop?.why).not.toContain('the database has no b');
   });
@@ -260,9 +297,10 @@ describe('dropOfRenamedCollection', () => {
   });
 
   it('warns of a data transform that runs again when one migration drops and renames', async () => {
-    expect((await stopOf([[DROP, RENAME]], ['a']))?.why).toContain(
-      'also a data transform without a check',
-    );
+    const why = (await stopOf([[DROP, RENAME]], ['a']))?.why;
+
+    expect(why).toContain('also a data transform without a check');
+    expect(why).toContain('that copy runs again too, and from a missing a it empties b');
   });
 
   it('leaves out a later match that would drop nothing', async () => {

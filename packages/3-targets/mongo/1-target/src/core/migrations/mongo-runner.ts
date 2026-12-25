@@ -97,6 +97,7 @@ import {
 import { FilterEvaluator } from './filter-evaluator';
 import {
   type RemoveStoredValueOptions,
+  rawAggregate,
   unrewritableFieldNameReason,
   unrewritableKeyReason,
 } from './migration-factories';
@@ -2122,6 +2123,7 @@ export class MongoMigrationRunner {
       operations,
       migrations,
       this.deps.inspectionExecutor,
+      (collection) => this.countDocuments(collection),
     );
     if (dropAfterRename !== undefined) return notOk(dropAfterRename);
     progress.startedAt = signature?.storageHash ?? null;
@@ -3001,6 +3003,16 @@ export class MongoMigrationRunner {
       !Number.isSafeInteger(target + selected)
       ? undefined
       : { target, selected };
+  }
+
+  /** The number of documents in `collection`, for a message: `undefined` when it cannot be read. */
+  private async countDocuments(collection: string): Promise<number | undefined> {
+    try {
+      const row = await this.firstRow(rawAggregate(collection, [{ $count: 'documents' }]));
+      return exactCount(row?.['documents'] ?? 0);
+    } catch {
+      return undefined;
+    }
   }
 
   private async firstRow(plan: MongoQueryPlan): Promise<Record<string, unknown> | undefined> {

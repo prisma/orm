@@ -181,6 +181,9 @@ function renamesToDroppedName(operations: readonly AnyMongoMigrationOperation[])
   );
 }
 
+/** The number of documents in a collection, or `undefined` when it could not be read. */
+export type CountDocuments = (collection: string) => Promise<number | undefined>;
+
 type Listed = Readonly<Record<string, unknown>>;
 
 function optionsOf(collection: Listed): object {
@@ -214,6 +217,7 @@ export async function dropOfRenamedCollection(
   operations: readonly AnyMongoMigrationOperation[],
   migrations: readonly PlannedMigration[],
   inspection: Inspection,
+  count: CountDocuments,
 ): Promise<MongoMigrationRunnerFailure | undefined> {
   if (!renamesToDroppedName(operations)) return undefined;
   const listed: readonly Listed[] = await inspection.listCollections(new ListCollectionsCommand());
@@ -264,7 +268,16 @@ export async function dropOfRenamedCollection(
     made !== undefined
       ? {
           summary: mayHold,
-          why: `${stillToRename}${made === failing.from ? '' : `, which the pending migrations first make from ${made}`}. But ${made} has no validator and no index, while ${name} has a validator. That has one of two causes. Either a migration or a script filled ${made} on purpose. Then an applied migration or one of your scripts writes to it, and it holds about as many documents as ${name}. Nothing is lost, and ${made} is the one to keep. If a pending migration reads or changes ${name} before the drop, follow MIGRATION.PRECHECK_FAILED in the error reference. Otherwise rename ${name} to an unused name and run the command again, which then drops nothing. Or an earlier db migrate renamed the real ${made} and then stopped, and MongoDB made ${made} again for a write. Then it holds only a few documents, all recent, and ${name} holds those that were in ${from}: ${sameMigration ? sameMigrationText(renames, made) : `${followText(name)} It also says what to do with the documents that ${made} holds now.`} If you cannot tell which it is, change nothing in the database. ${ASIDE_TEXT}`,
+          why: madeByWriteText({
+            stillToRename: `${stillToRename}${made === failing.from ? '' : `, which the pending migrations make from ${made}`}.`,
+            name,
+            from,
+            made,
+            counts: { dropped: await count(name), made: await count(made) },
+            wayOut: sameMigration
+              ? sameMigrationText(renames, made)
+              : `${followText(name)} It also says what to do with the documents that ${made} holds now.`,
+          }),
         }
       : exists(name)
         ? {
@@ -291,13 +304,50 @@ export async function dropOfRenamedCollection(
 export const ASIDE_TEXT =
   'A collection you rename to an unused name stays until you drop it, but db update would drop it, so do not run that before you have what you need of it.';
 
+function holdsText(collection: string, documents: number): string {
+  return `${collection} holds ${documents} ${documents === 1 ? 'document' : 'documents'}`;
+}
+
+/** The cause of a stop at a collection that exists but looks made for a write: the numbers, the two causes, and only then what to do about each. */
+function madeByWriteText(stop: {
+  readonly stillToRename: string;
+  readonly name: string;
+  readonly from: string;
+  readonly made: string;
+  readonly counts: {
+    readonly dropped: number | undefined;
+    readonly made: number | undefined;
+  };
+  readonly wayOut: string;
+}): string {
+  const { stillToRename, name, from, made, counts, wayOut } = stop;
+  const numbers =
+    counts.dropped === undefined || counts.made === undefined
+      ? `Count the documents of both in mongosh, with db.getCollection(${JSON.stringify(name)}).countDocuments() and db.getCollection(${JSON.stringify(made)}).countDocuments().`
+      : `${holdsText(name, counts.dropped)}, and ${holdsText(made, counts.made)}.`;
+  return [
+    `${numbers} ${stillToRename} But ${made} has no validator and no index, while ${name} has a validator. That has one of two causes:`,
+    `1. A migration or a script filled ${made} on purpose. Then an applied migration or one of your scripts writes to it, and it holds about as many documents as ${name}.`,
+    `2. An earlier db migrate renamed the real ${made} and then stopped, and MongoDB made ${made} again for a write. Then it holds only a few documents, all recent, and ${name} holds those that were in ${from}.`,
+    ...(counts.made === 0
+      ? [
+          `${made} is empty, so neither fits. If somebody created it after a stop, drop it and look at what ${name} holds.`,
+        ]
+      : []),
+    `If it is 1, keep ${made}. If a pending migration reads or changes ${name} before the drop, follow MIGRATION.PRECHECK_FAILED in the error reference. Otherwise rename ${name} to an unused name and run the command again, which then drops nothing. ${name} may hold documents written after the copy, so compare the two before you drop it.`,
+    `If it is 2, ${wayOut}`,
+    `If you cannot tell, change nothing in the database. ${ASIDE_TEXT}`,
+  ].join('\n');
+}
+
 /** What to do when the migrations before the rename had finished, but are not recorded. */
 function followText(name: string): string {
   return `do not drop ${name}, and do not run db sign or db update. The migrations that had finished are not recorded, as after a stop of Prisma 8.0.1. Follow ${UPGRADE_SECTION}: it says how to see where the documents are, and how to correct the contract signature.`;
 }
 
 /** How to undo the renames of the one migration that also drops, so that it can run again. `madeByWrite` is the collection that took a freed name since, and is in the way. */
-function sameMigrationText(renames: readonly Rename[], madeByWrite?: string): string {
+function sameMigrationText(renames: readonly [Rename, ...Rename[]], madeByWrite?: string): string {
+  const { from, to } = renames[0];
   const back = [...renames]
     .reverse()
     .map(
@@ -309,5 +359,5 @@ function sameMigrationText(renames: readonly Rename[], madeByWrite?: string): st
     madeByWrite === undefined
       ? ''
       : `rename ${madeByWrite} to an unused name, and copy the documents of it that you need back at the end; then `;
-  return `first follow ${UPGRADE_SECTION} if db migrate of Prisma 8.0.1 stopped on this database. Otherwise the migration runs again from its first operation, also a data transform without a check: if that has already changed the documents and must not change them twice, give it a check. Then ${aside}rename it back in mongosh with ${back}, and run the command again.`;
+  return `first follow ${UPGRADE_SECTION} if db migrate of Prisma 8.0.1 stopped on this database. Otherwise the migration runs again from its first operation, also a data transform without a check: if that has already changed the documents and must not change them twice, give it a check. If the migration also fills ${from} from ${to}, that copy runs again too, and from a missing ${to} it empties ${from}: first give it a check that finds the documents of ${to} missing in ${from}. Then ${aside}rename it back in mongosh with ${back}, and run the command again.`;
 }

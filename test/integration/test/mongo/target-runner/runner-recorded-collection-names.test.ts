@@ -247,6 +247,7 @@ describe('two pending migrations, the first dropping a collection and the second
         const { message, why } = (await run(operations)).assertNotOk();
 
         expect(message).toMatch(/^Nothing was dropped: /);
+        expect(why).toMatch(/^notes holds 2 documents, and memos holds 1 document\. /);
         expect(why).toContain('MongoDB made memos again for a write');
         expect(await database()).toEqual(before);
 
@@ -372,7 +373,7 @@ describe('two pending migrations, the first dropping a collection and the second
         const { message, why } = (await run(takeCopy)).assertNotOk();
 
         expect(message).toMatch(/^Nothing was dropped: /);
-        expect(why).toContain('Either a migration or a script filled notes_new on purpose.');
+        expect(why).toContain('notes holds 1 document, and notes_new holds 1 document.');
         expect((await database()).notes).toEqual(['old note']);
 
         await db().collection('notes').rename('set_aside');
