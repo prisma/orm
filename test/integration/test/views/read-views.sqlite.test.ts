@@ -43,6 +43,12 @@ const PriceOfOrder = model('PriceOfOrder', {
   },
 }).sql({ view: 'price_of_order' });
 
+const totalFields = { total: field.column(type.Decimal()) };
+const DecimalTotal = model('DecimalTotal', { fields: totalFields }).sql({ view: 'decimal_total' });
+const FloatTotal = model('FloatTotal', { fields: { total: field.column(type.Float()) } }).sql({
+  view: 'float_total',
+});
+
 const contractRequiring = (...without: readonly string[]) =>
   defineContract({
     requiredCapabilities: [...sqlite3_39, ...sqliteDriver].filter(
@@ -55,6 +61,8 @@ const contractRequiring = (...without: readonly string[]) =>
       Order,
       Totals,
       PriceOfOrder,
+      DecimalTotal,
+      FloatTotal,
     },
   });
 const contract = contractRequiring();
@@ -91,6 +99,8 @@ withTempDir(({ createTempDir }) => {
         (1, 1, 2.5, '2026-01-01T00:00:00.000Z'), (2, 1, 1, '2026-02-01T00:00:00.000Z'), (3, 9, 4, '2026-03-01T00:00:00.000Z');
       CREATE VIEW totals AS
         SELECT customerId, count(*) AS orders, sum(price) AS spent, max(paidAt) AS lastPaidAt FROM "order" GROUP BY customerId;
+      CREATE VIEW decimal_total AS SELECT sum(price) AS total FROM (SELECT '9.50' AS price UNION ALL SELECT '10.10');
+      CREATE VIEW float_total AS SELECT cast(total AS real) AS total FROM decimal_total;
       CREATE VIEW price_of_order AS SELECT customerId, price FROM "order";
     `);
     db.close();
@@ -159,6 +169,15 @@ withTempDir(({ createTempDir }) => {
       await expect(prices(db)).rejects.toMatchObject({
         code: 'ORM.ROW_IDENTITY_MISSING',
         meta: { model: 'PriceOfOrder', view: 'price_of_order', include: 'customer' },
+      });
+    });
+  });
+
+  it('reads the sum of a decimal column as a Float, and not as a Decimal', async () => {
+    await using(contract, async (db) => {
+      expect(await db.orm.FloatTotal.all()).toEqual([{ total: 19.6 }]);
+      await expect(db.orm.DecimalTotal.all()).rejects.toMatchObject({
+        code: 'RUNTIME.DECODE_FAILED',
       });
     });
   });

@@ -1,4 +1,4 @@
-import type { ViewStepReason, ViewTexts } from '@internal/family-sql/control';
+import type { ViewTexts } from '@internal/family-sql/control';
 import { jsonToTsSource } from '@internal/ts-render';
 
 /** SQLite has no statement that drops several views. */
@@ -20,6 +20,13 @@ export const SQLITE_DROPPED_TABLE_TEXTS: ViewTexts = {
   whenAViewReadsAChange:
     'SQLite drops a table that a view reads, and the view then fails when it is read',
 };
+
+/** Why a view's step is in the migration: `new` when no migration made the view, though a database may have it. */
+export type ViewStepReason =
+  | { readonly kind: 'new' }
+  | { readonly kind: 'replacesTable'; readonly tableDropped: boolean }
+  | { readonly kind: 'changed'; readonly differences: readonly string[] }
+  | { readonly kind: 'becomesTable' };
 
 const RUN_THE_FILE = 'Then run this file with `node`.';
 const ONE_STATEMENT =

@@ -12,7 +12,7 @@ import {
   RenameTableCall,
   ViewSqlCall,
 } from './op-factory-call';
-import { SQLITE_VIEW_TEXTS, viewStepComment } from './view-advice';
+import { SQLITE_VIEW_TEXTS, type ViewStepReason, viewStepComment } from './view-advice';
 
 interface Named<Entity> {
   readonly namespaceId: string;
@@ -88,7 +88,7 @@ export function planSqliteViews(input: {
   const planned = planViews<DeclaredView, ViewSqlCall>({
     contract,
     fromContract,
-    startsFrom: schema.derivedFrom ?? 'database',
+    startsFromContract: schema.derivedFrom === 'contract',
     viewIssues: input.viewIssues,
     expected: Object.entries(expected.views ?? {}).map(([name, view]) => ({
       place: { schema: '', name },
@@ -116,12 +116,14 @@ export function planSqliteViews(input: {
       calls.some(
         (call) => call instanceof DropTableCall && sqliteIdentifiersCollide(call.tableName, name),
       ),
-    step: (view, change, reason) =>
-      new ViewSqlCall({
-        viewName: view.name,
-        change,
-        comment: viewStepComment(view.sqlName, reason),
-      }),
+    steps: {
+      forNewView: (view) => viewStep(view, 'create', { kind: 'new' }),
+      forViewInPlaceOfTable: (view, tableDropped) =>
+        viewStep(view, 'create', { kind: 'replacesTable', tableDropped }),
+      forChangedView: (view, differences) =>
+        viewStep(view, 'replace', { kind: 'changed', differences }),
+      forViewThatBecomesTable: (view) => viewStep(view, 'drop', { kind: 'becomesTable' }),
+    },
     texts: SQLITE_VIEW_TEXTS,
   });
   const dropsTables = calls.some((call) => call instanceof DropTableCall);
@@ -146,5 +148,17 @@ function readsRemovedView({ name, sqlName }: DeclaredView): RawSqlCall {
       },
     ],
     postcheck: [],
+  });
+}
+
+function viewStep(
+  view: DeclaredView,
+  change: 'create' | 'replace' | 'drop',
+  reason: ViewStepReason,
+): ViewSqlCall {
+  return new ViewSqlCall({
+    viewName: view.name,
+    change,
+    comment: viewStepComment(view.sqlName, reason),
   });
 }

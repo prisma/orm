@@ -29,18 +29,23 @@ export interface DeclaredView {
   readonly sqlName: string;
 }
 
-/** Why a view's step is in the migration: `new` when no migration made the view, though a database may have it. */
-export type ViewStepReason =
-  | { readonly kind: 'new' }
-  | { readonly kind: 'replacesTable'; readonly tableDropped: boolean }
-  | { readonly kind: 'changed'; readonly differences: readonly string[] }
-  | { readonly kind: 'becomesTable' };
+/** The step in which the user writes a view's SQL, for each reason to have one. */
+export interface ViewSteps<View extends DeclaredView, Step> {
+  /** No migration made the view, though a database may have it. */
+  readonly forNewView: (view: View) => Step;
+  /** The view has the name that a table Prisma manages had; `tableDropped` says whether the plan drops that table. */
+  readonly forViewInPlaceOfTable: (view: View, tableDropped: boolean) => Step;
+  /** The declared columns changed, as `differences` says in words. */
+  readonly forChangedView: (view: View, differences: readonly string[]) => Step;
+  /** A table takes the view's name, so the view has to be dropped before every other operation. */
+  readonly forViewThatBecomesTable: (view: View) => Step;
+}
 
 export interface ViewPlanningInput<View extends DeclaredView, Step> {
   readonly contract: Contract<SqlStorage>;
   readonly fromContract: Contract<SqlStorage> | null;
-  /** Whether the plan starts from a contract, as `migration plan` does, or from a database, as `db init` and `db update` do. */
-  readonly startsFrom: 'contract' | 'database';
+  /** Whether the plan starts from a contract, as `migration plan` does, and not from a database, as `db init` and `db update` do. */
+  readonly startsFromContract: boolean;
   /** What differs in the views and their columns. */
   readonly viewIssues: readonly SchemaDiffIssue[];
   /** The views the end tree has, in the order their steps get. */
@@ -64,16 +69,9 @@ export interface ViewPlanningInput<View extends DeclaredView, Step> {
   /** Whether the plan creates, renames or moves a table to this name. */
   readonly givesTableName: (place: ViewPlace) => boolean;
   readonly dropsTable: (place: ViewPlace) => boolean;
-  /** The step in which the user writes a view's SQL. */
-  readonly step: (
-    view: View,
-    change: 'create' | 'replace' | 'drop',
-    reason: ViewStepReason,
-  ) => Step;
+  readonly steps: ViewSteps<View, Step>;
   /** What else stays with a view that left the contract, as a clause after "leaves it in the database". */
   readonly staysWith?: (place: ViewPlace) => string;
-  /** The target's own warnings about what stays because of the views that left the contract. */
-  readonly furtherWarnings?: (removed: readonly RemovedView[]) => readonly SqlPlannerConflict[];
   readonly texts: ViewTexts;
 }
 
@@ -83,6 +81,7 @@ export interface PlannedViews<Step, View extends DeclaredView = DeclaredView> {
   /** The steps in which the user creates or changes a view, which come after every other call. */
   readonly steps: readonly Step[];
   readonly conflicts: readonly SqlPlannerConflict[];
+  /** One for each `external` view in `removed`, and then one for each `observed` view that differs. */
   readonly warnings: readonly SqlPlannerConflict[];
   /** The views that left the contract and stay in the database. */
   readonly removed: readonly RemovedView<View>[];
@@ -114,15 +113,12 @@ export function planViews<View extends DeclaredView, Step>(
   const removed = left.filter(
     ({ view, place }) => !dropped.has(view.sqlName) && !input.declaresTable(input.contract, place),
   );
-  const removedWarnings = [
-    ...removed
-      .filter(({ view }) => view.control === 'external')
-      .map((view) => removedViewWarning(input, view)),
-    ...(input.furtherWarnings?.(removed) ?? []),
-  ];
-  if (input.startsFrom === 'contract') {
+  const removedWarnings = removed
+    .filter(({ view }) => view.control === 'external')
+    .map((view) => removedViewWarning(input, view));
+  if (input.startsFromContract) {
     return {
-      drops: inTheWay.map(({ view }) => input.step(view, 'drop', { kind: 'becomesTable' })),
+      drops: inTheWay.map(({ view }) => input.steps.forViewThatBecomesTable(view)),
       steps: createSteps(input, differences),
       conflicts: [],
       warnings: removedWarnings,
@@ -215,17 +211,14 @@ function createSteps<View extends DeclaredView, Step>(
     const view = input.declaredView(input.contract, place);
     if (view === undefined || view.control === 'observed') return [];
     if (isNewToMigrations(input, place)) {
-      return [input.step(view, 'create', reasonForNew(input, place))];
+      return input.originDeclaresManagedTable(input.originPlace(place))
+        ? [input.steps.forViewInPlaceOfTable(view, input.dropsTable(place))]
+        : [input.steps.forNewView(view)];
     }
     const issues = differences.find((difference) => samePlace(difference.place, place))?.issues;
     return issues === undefined
       ? []
-      : [
-          input.step(view, 'replace', {
-            kind: 'changed',
-            differences: issues.map(declarationChange),
-          }),
-        ];
+      : [input.steps.forChangedView(view, issues.map(declarationChange))];
   });
 }
 
@@ -235,15 +228,6 @@ type OriginInput = Pick<AnyInput, 'fromContract' | 'originPlace' | 'declaredView
 function isNewToMigrations(input: OriginInput, place: ViewPlace): boolean {
   const origin = input.declaredView(input.fromContract, input.originPlace(place));
   return origin === undefined || origin.control === 'observed';
-}
-
-function reasonForNew(
-  input: Pick<AnyInput, 'originPlace' | 'originDeclaresManagedTable' | 'dropsTable'>,
-  place: ViewPlace,
-): ViewStepReason {
-  return input.originDeclaresManagedTable(input.originPlace(place))
-    ? { kind: 'replacesTable', tableDropped: input.dropsTable(place) }
-    : { kind: 'new' };
 }
 
 /** How the declaration of one column changed. */

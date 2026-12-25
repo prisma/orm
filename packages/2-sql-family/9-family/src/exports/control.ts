@@ -264,7 +264,7 @@ export {
   type RemovedView,
   type ViewPlace,
   type ViewPlanningInput,
-  type ViewStepReason,
+  type ViewSteps,
 } from '../core/migrations/view-planning';
 export {
   contractTableNames,

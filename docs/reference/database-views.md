@@ -271,7 +271,17 @@ To replace a view with a table, change `view` to `table` and give the model a pr
 
 ## On SQLite
 
-A view is declared, created, read and removed in the same way, with the packages of `@prisma/orm-sqlite`, and names have no schema, as in `CREATE VIEW "customer_totals" AS …`. SQLite has no materialized views. The rest of this section is what else differs.
+A view is declared, created, read and removed in the same way, with the packages of `@prisma/orm-sqlite`. The contract requires `[...sqlite3_39, ...sqliteDriver]`, from `@prisma/orm-sqlite/contract-builder`. Names have no schema, a step's `target` is `{ id: 'sqlite' }`, and there are no materialized views. The view of the example is:
+
+```sql
+CREATE VIEW IF NOT EXISTS "customer_totals" AS
+  SELECT customer_id, cast(count(*) AS integer) AS orders, cast(sum(price) AS real) AS spent
+  FROM "order" GROUP BY customer_id
+```
+
+**A total of a `Decimal` field is a `Float`.** SQLite stores a `Decimal` as text, and `sum()` gives a floating-point number. So declare `spent` as `type.Float()`: as a `type.Decimal()` it passes `db verify`, and fails when it is read. `min()`, `max()` and comparisons take the text character by character, where `9.50` is more than `10.10`. Convert the column first: `max(cast(price AS real))`.
+
+The rest of this section is what else differs.
 
 ### Types that SQLite doesn't report
 
@@ -281,7 +291,7 @@ SQLite knows the type of a view's column only when the view passes on a column o
 SQLite reports no type for "orders", so Prisma checked only that it exists. To have its type checked, write a cast in the view's SQL: cast(<expression> as integer) for "orders".
 ```
 
-`prisma db sign` prints no warnings, so it signs such a database without saying what it couldn't check. With a cast, SQLite reports a type and both commands compare it. Cast to `integer`, `real`, `text` or `blob`, the type that stores the field: a `DateTime`, a `Decimal` and a `Json` are stored as `text`, and a `Boolean` as `integer`. No other cast gives a type that Prisma can compare, and for a field that is stored as another type, such as ``type.Raw(sql`varchar(20)`)``, there is no warning, because no cast would settle it.
+`prisma db sign` prints no warnings, so it signs such a database without saying what it couldn't check. With a cast, SQLite reports a type and both commands compare it. Cast to the type that stores the field: `integer` for `Int`, `BigInt` and `Boolean`, `real` for `Float`, `text` for `String`, `DateTime` and `Json`, and `blob` for `Bytes`. For a field that is stored as another type, such as ``type.Raw(sql`varchar(20)`)``, there is no warning, because no cast would settle it.
 
 ### One statement in each string
 
@@ -289,7 +299,7 @@ Prisma runs only the first statement of a string on SQLite. So the step for a ch
 
 ### A table under the view changes
 
-SQLite can add, rename or drop a column in place. For most other changes, such as another default, type or foreign key, Prisma recreates the table, and SQLite refuses that while a view reads the table, whatever columns the view reads. It also refuses to drop a column that a view reads. `db migrate` then fails, changes nothing, and names the views. In that migration, drop them in a [step of your own](#write-a-step-of-your-own) before the change, each in an entry of its own, and create them again in a step after it. Drop every view that reads the table, also through another view:
+SQLite can rename or drop a column in place, and add one that is optional or has a default. For most other changes, such as a new required column or another default, type or foreign key, Prisma recreates the table, and SQLite refuses that while a view reads the table, whatever columns the view reads. It also refuses to drop a column that a view reads. `db migrate` then fails, changes nothing, and names the views in the way, or for a dropped column the first of them. In that migration, drop them in a [step of your own](#write-a-step-of-your-own) before the change, each in an entry of its own, and create them again in a step after it. Drop every view that reads the table, also through another view:
 
 ```ts
 execute: [
@@ -298,12 +308,13 @@ execute: [
 ],
 ```
 
-- **A dropped table.** SQLite drops a table under a view without an error, and the view then fails when somebody reads it. Prisma checks for that at the end of the run and rolls back when a view that the contract declares can no longer be read. For a view that leaves the contract with the table, the migration ends with a step that reads the view and fails if it can't. A view that you never declared isn't checked.
+- **The view changes in the same migration.** The plan's own step for the view comes after the change to the table, which is too late for its `DROP VIEW`. Move that entry into your step before the change, and leave `CREATE VIEW` where it is.
+- **A dropped table.** SQLite drops a table under a view without an error, and the view then fails when somebody reads it. Prisma checks for that at the end of the run and rolls back when a view that the contract declares can no longer be read. For a view that leaves the contract with the table, the migration ends with a step that reads the view and fails if it can't. Add a step with `DROP VIEW` before the table is dropped, and keep the step that reads: it passes when the view is gone. A view that you never declared isn't checked.
 - **A renamed column.** The view follows, but a column that the view selects without an `AS` gets the new name too, so the view no longer has the column you declared and `db migrate` rolls back. Drop the view before the rename and create it after, with the declared name: `SELECT client_id AS customer_id`. A column that already has an `AS` keeps its name.
 
 ### Only the view's SQL changes
 
-`this.dataTransform` doesn't take an `invariantId` on SQLite. Use `rawSql` from `@prisma/orm-sqlite/migration` in its place, with `operationClass: 'data'` and the id. The other steps under [Only its SQL changes](#only-its-sql-changes) are the same. To see the SQL a database has now, run `SELECT sql FROM sqlite_master WHERE name = 'customer_totals'`.
+A data transform can't carry an `invariantId` on SQLite. Use `rawSql` from `@prisma/orm-sqlite/migration` in its place, with `operationClass: 'data'` and the id. The other steps under [Only its SQL changes](#only-its-sql-changes) are the same. To see the SQL a database has now, run `SELECT sql FROM sqlite_master WHERE name = 'customer_totals'`.
 
 ```ts
 rawSql({

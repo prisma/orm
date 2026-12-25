@@ -1,4 +1,4 @@
-import type { ViewStepReason, ViewTexts } from '@internal/family-sql/control';
+import type { ViewTexts } from '@internal/family-sql/control';
 
 /** Prisma doesn't record whether a view is materialized, so the advice gives both. One statement drops views that read each other, in any order. */
 export const POSTGRES_VIEW_TEXTS: ViewTexts = {
@@ -10,6 +10,13 @@ export const POSTGRES_VIEW_TEXTS: ViewTexts = {
   whatAViewUses: 'a table, a column or an enum type',
   whenAViewReadsAChange: 'PostgreSQL keeps what a view reads from changing',
 };
+
+/** Why a view's step is in the migration: `new` when no migration made the view, though a database may have it. */
+export type ViewStepReason =
+  | { readonly kind: 'new' }
+  | { readonly kind: 'replacesTable'; readonly tableDropped: boolean }
+  | { readonly kind: 'changed'; readonly differences: readonly string[] }
+  | { readonly kind: 'becomesTable' };
 
 const RUN_THE_FILE = 'Then run this file with `node`.';
 const ORDER = 'Steps can be moved: a view has to come after the views it reads.';

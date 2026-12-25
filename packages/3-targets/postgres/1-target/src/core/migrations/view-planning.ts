@@ -27,7 +27,7 @@ import {
   ViewSqlCall,
 } from './op-factory-call';
 import { ddlSchemaOfCallSchema } from './resolve-ddl-schema';
-import { POSTGRES_VIEW_TEXTS, viewStepComment } from './view-advice';
+import { POSTGRES_VIEW_TEXTS, type ViewStepReason, viewStepComment } from './view-advice';
 
 export interface PostgresViewPlanningInput {
   readonly contract: Contract<SqlStorage>;
@@ -50,10 +50,10 @@ export interface PostgresViewPlanningInput {
 export function planPostgresViews(input: PostgresViewPlanningInput): PlannedViews<ViewSqlCall> {
   const { contract, fromContract, schema, expected, calls } = input;
   let origin: PostgresDatabaseSchemaNode | undefined;
-  return planViews<DeclaredView, ViewSqlCall>({
+  const planned = planViews<DeclaredView, ViewSqlCall>({
     contract,
     fromContract,
-    startsFrom: schema.derivedFrom ?? 'database',
+    startsFromContract: schema.derivedFrom === 'contract',
     viewIssues: input.viewIssues,
     expected: Object.values(expected.namespaces).flatMap(({ schemaName, views }) =>
       Object.entries(views ?? {}).map(([name, view]) => ({
@@ -84,18 +84,28 @@ export function planPostgresViews(input: PostgresViewPlanningInput): PlannedView
           call.tableName === place.name &&
           ddlSchemaOfCallSchema(call.schemaName) === place.schema,
       ),
-    step: (view, change, reason) =>
-      new ViewSqlCall({
-        schemaName: view.schemaName,
-        viewName: view.name,
-        change,
-        comment: viewStepComment(view.sqlName, reason),
-      }),
+    steps: {
+      forNewView: (view) => viewStep(view, 'create', { kind: 'new' }),
+      forViewInPlaceOfTable: (view, tableDropped) =>
+        viewStep(view, 'create', { kind: 'replacesTable', tableDropped }),
+      forChangedView: (view, differences) =>
+        viewStep(view, 'replace', { kind: 'changed', differences }),
+      forViewThatBecomesTable: (view) => viewStep(view, 'drop', { kind: 'becomesTable' }),
+    },
     staysWith: (place) =>
       entriesInSchema(contract, place.schema).length === 0 ? ', with its schema' : '',
-    furtherWarnings: (removed) => keptSchemaWarnings(input.schemasKeptForViews, removed),
     texts: POSTGRES_VIEW_TEXTS,
   });
+  const { removed, warnings } = planned;
+  const aboutRemoved = removed.filter(({ view }) => view.control === 'external').length;
+  return {
+    ...planned,
+    warnings: [
+      ...warnings.slice(0, aboutRemoved),
+      ...keptSchemaWarnings(input.schemasKeptForViews, removed),
+      ...warnings.slice(aboutRemoved),
+    ],
+  };
 }
 
 /** Whether a call gives a table this name: it creates, renames or moves one. */
@@ -128,4 +138,17 @@ function keptSchemaWarnings(
       why: 'A view is in it, and Prisma never drops a view.',
       location: { namespaceId: schemaName },
     }));
+}
+
+function viewStep(
+  view: DeclaredView,
+  change: 'create' | 'replace' | 'drop',
+  reason: ViewStepReason,
+): ViewSqlCall {
+  return new ViewSqlCall({
+    schemaName: view.schemaName,
+    viewName: view.name,
+    change,
+    comment: viewStepComment(view.sqlName, reason),
+  });
 }
