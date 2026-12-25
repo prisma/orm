@@ -29,7 +29,7 @@ export interface ReadOfWrittenRows {
  *
  * With `RETURNING` the write reports those rows itself, so the read-back is not needed. A read-back that loads includes stays, since `RETURNING` cannot load related rows.
  *
- * Builders ask `writeReporting` first and leave such a read-back out, so this rule folds only one that is added in another way.
+ * No builder reaches this rule: each asks `writeReporting` first and leaves such a read-back out. The rule is for a builder that adds one without asking, and for `skipped-steps.test.ts`, which plans every write with its read-back built and compares.
  */
 export function readBackRule(contract: Contract<SqlStorage>): Rule {
   return (graph, node, inputs) => {
