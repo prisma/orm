@@ -113,7 +113,7 @@ TypeScript reports most of these where you pass the model to `defineContract`. `
 
 A relation to or from a view never has a foreign key, so nothing guarantees the related row. Declare a `belongsTo` with `optional: true` unless you know that the row is always there. An include of one row gives `null` when the row is missing, and never leaves out the row you asked for: a customer without orders is there, with `totals: null`.
 
-`rel.hasMany`, `rel.hasOne` and `rel.manyToMany` join on the primary key of the model that has them. Name other fields in `localFields`. You need it in two cases.
+`rel.hasMany`, `rel.hasOne` and `rel.manyToMany` join on the primary key of the model that has them. Name other fields in `localFields`. You need it in three cases.
 
 **The model is read from a view, and the view doesn't have exactly one unique key, on one field.** With exactly one such key, the relation joins on it. Say `Order` has the fields `year` and `region` too. Then this relation of `RegionTotals` gives the orders of each row:
 
@@ -123,15 +123,17 @@ orders: rel.hasMany(Order, { by: ['year', 'region'], localFields: ['year', 'regi
 
 `by` names fields of the other model, and `localFields` those of this one, in the same order. A single field needs no list.
 
+**The model is read from a view, and the other model refers to it by another field than its unique key.** Say `CustomerTotals` also had a `region`, and `Order` one too. Then `rel.hasMany(Order, { by: 'region' })` alone would compare the region with `customerId` and give wrong rows. Write `localFields: 'region'` beside it.
+
 **The model is a table, and the view refers to it by another field than its primary key.** Say `Customer` had a unique `email`, and `CustomerTotals` had it instead of the id, as the unique field `customerEmail`, with `rel.belongsTo(Customer, { from: 'customerEmail', to: 'email', optional: true })`. The other side, in `Customer`, is then:
 
 ```ts
 totals: rel.hasOne(CustomerTotals, { by: 'customerEmail', localFields: 'email' })
 ```
 
-When you declare both sides of a relation, they have to join on the same fields. Without `localFields` in this example, `Customer` would join on its `id` while the view refers to `email`. Such a contract is refused, with the fields to write.
+When you declare both sides of a relation, they have to join on the same fields. Two relations are the two sides of one when they name the same fields of the model that holds the reference, in `by` and `from`. Without `localFields` in this example, `Customer` would join on its `id` while the view refers to `email`. Such a contract is refused, with the fields to write.
 
-A many-to-many relation goes through a junction, a model whose rows link the two others. The junction has to be a table. If it states foreign keys, the relation has to agree with them.
+A many-to-many relation goes through a junction, a model whose rows link the two others. The junction has to be a table. If it has relations or foreign keys to the two models, this relation has to agree with them.
 
 | Option | Fields of | Without it |
 | --- | --- | --- |
@@ -213,7 +215,7 @@ sql: `DROP VIEW "public"."customer_totals";
 
 - Dropping a view also drops its grants, and the indexes of a materialized view. `db verify` checks neither, so create them again in the same string.
 - If another view reads this one, drop that view in the same string first, and create it again last.
-- If every database has the view with these columns already, delete the step.
+- Delete the step only if the SQL in your earlier migrations already gives the view these columns. A new database is built from them.
 
 Then run the file with `node`, and `prisma db migrate`.
 
@@ -315,7 +317,7 @@ rawSql({
 
 ## Remove the view
 
-Take the model out of the contract, and the relations of other models to it. The view stays in the database, because Prisma never drops one, and `migration plan` says so. To drop it, add a [step of your own](#write-a-step-of-your-own) to the migration, with `DROP VIEW`, or `DROP MATERIALIZED VIEW` for a materialized one. Then run the file with `node`, and `prisma db migrate`.
+Take the model out of the contract, and the relations of other models to it. The view stays in the database, because Prisma never drops one. For a view that isn't `'observed'`, `migration plan` says so. To drop it, add a [step of your own](#write-a-step-of-your-own) to the migration, with `DROP VIEW`, or `DROP MATERIALIZED VIEW` for a materialized one. Then run the file with `node`, and `prisma db migrate`.
 
 To replace a view with a table, change `view` to `table` and give the model a primary key. The migration then has a first step in which you drop the view.
 
