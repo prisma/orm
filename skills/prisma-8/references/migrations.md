@@ -759,14 +759,15 @@ The run goes on after the operations that have finished. It has recorded them, a
 
 - **Don't undo a finished operation by hand,** such as a rename: the next run stops then, with an error that starts with `Nothing was changed:`, and says what to put back.
 - **Keep the finished drops, renames, `$out` copies and unchecked transforms in `migration.ts`,** in their order and with the same commands, also when you plan the migration again. You can change the operations that have not run.
-- **When a copy has finished and an operation still to come removes documents or values of its source,** the run may stop, because the application may have written there since. Follow the message to its end: stop the writes, make a backup, copy by hand what is missing or newer, do by hand what the pending operation would do to the source, and run the command again. Ask the user which documents to keep. Don't give the copy a check for this: a finished `$out` isn't asked.
+- **When a copy has finished and an operation still to come removes documents or values of its source,** the run may stop, because the application may have written there since. Follow the message to its end: stop the writes, make a backup, copy by hand what is missing or newer, do by hand what the pending operation would do to the source, and run the command again. Ask the user which documents to keep. An update needs a filter for what it still has to change before you make its change by hand, and you make it only once: a second `$mul` leaves wrong values. Don't give the copy a check for this: a finished `$out` isn't asked.
 
-**Write a rebuild of a collection in this order:** create the new collection with its validator and indexes, fill it with `$merge`, drop the old one, rename the new one. A duplicate then stops the copy itself, which simply runs again. With `$out` first and the indexes after it, the same duplicate stops the run behind a finished copy, and the user has to compare the collections by hand.
+**Write a rebuild of a collection in this order:** create the new collection with its validator and indexes, fill it with `$merge`, drop the old one, rename the new one. In the pipeline, compute fields with `$set` and remove them with `$unset`, not with `$project`: only then can a finished copy be made again. A duplicate then stops the copy itself, which simply runs again. With `$out` first and the indexes after it, the same duplicate stops the run behind a finished copy, and the user has to compare the collections by hand.
 
-**Stop the old application's writes from the copy until the source is gone,** also when the copy and the drop are in two migrations. Two things aren't protected otherwise:
+**Stop the old application's writes from the copy until the source is gone,** also when the copy and the drop are in two migrations. Three things aren't protected otherwise:
 
 - A copy whose migration is recorded isn't looked at again. If the run stops in the next migration before it drops the source, documents written in between go with it.
 - If the process dies right after it dropped a collection that no finished copy has read, and the application makes the collection again, the next run drops it again.
+- A finished `$out` with a check isn't made again when its check finds documents written since. When the source stays, nothing is lost, but the target lacks them, and no message says so.
 
 Only a migration that stopped with Prisma 8.0.1 has no such record. It runs again from its first operation, so follow the upgrade instructions named above first.
 

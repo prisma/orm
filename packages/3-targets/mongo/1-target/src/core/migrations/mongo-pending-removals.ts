@@ -1,3 +1,4 @@
+import { fieldRewriteOf } from '@internal/family-mongo/control';
 import {
   type AnyMongoMigrationOperation,
   DropCollectionCommand,
@@ -28,6 +29,7 @@ import { documentsMissingOrNull } from './migration-factories';
 import {
   copyTargetOfCommand,
   endsCollection,
+  type Selection,
   sourcesOfCopy,
   writesDocumentsOf,
 } from './mongo-copy-target';
@@ -40,13 +42,7 @@ export interface RemovalToCome {
   /** Its index in the plan of the run. */
   readonly index: number;
   readonly kind: 'drop' | 'replace' | 'delete' | 'update';
-  /**
-   * Whether the database can show, once the user has done it by hand, that nothing is left of it. `noFilter`: it changes every document each time it runs. `changedFirst`: the operation at `by` may write to the collection before it.
-   */
-  readonly ends:
-    | { readonly kind: 'yes' | 'noFilter' }
-    | { readonly kind: 'changedFirst'; readonly by: number };
-  /** Whether an operation of the run still renames or reads the collection, so that it has to stay. */
+  /** Whether an operation of the run other than its drop still names the collection, so that it has to stay. */
   readonly keepsCollection: boolean;
 }
 
@@ -55,22 +51,14 @@ export interface RemovalQuestions {
   readonly database: string | undefined;
   /** Runs a read, and says whether it returned a document. */
   readonly finds: (command: AnyMongoCommand) => Promise<boolean>;
+  /** Whether the operation at `index` of the plan has a check, and it holds. */
+  readonly checkHolds: (index: number) => Promise<boolean>;
 }
 
 export function commandsRunBy(operation: AnyMongoMigrationOperation): readonly unknown[] {
   return isMongoDmlOperation(operation)
     ? operation.run.map(({ command }) => command)
     : operation.execute.map(({ command }) => command);
-}
-
-function rawMatch(
-  collection: string,
-  filter: Record<string, unknown>,
-  command?: RawDeleteManyCommand,
-) {
-  return new RawAggregateCommand(collection, [{ $match: filter }, { $limit: 1 }], {
-    ...ifDefined('collation', command?.collation),
-  });
 }
 
 const isDelete = (command: unknown) =>
@@ -91,15 +79,46 @@ const isTypedUpdate = (command: unknown): command is TypedUpdate =>
   command instanceof UpdateOneCommand ||
   command instanceof FindOneAndUpdateCommand;
 
-/** A read that finds a document in `source` that `command`, a delete or an update, selects. */
-function findSelected(command: unknown, source: string): AnyMongoCommand {
-  if (command instanceof RawDeleteManyCommand) return rawMatch(source, command.filter, command);
+/** A finished copy, and the documents of one of its sources that it selects. */
+export interface CopiedSource {
+  /** The position of the copy in the plan. */
+  readonly position: number;
+  readonly source: string;
+  readonly selection: Selection;
+}
+
+type Collation = RawAggregateCommand['collation'];
+
+/** A read that finds a document in `source` that all of `filters` select. */
+function findMatching(
+  source: string,
+  filters: readonly Record<string, unknown>[],
+  collation: Collation,
+): AnyMongoCommand {
+  const [first, ...more] = filters;
+  const match =
+    first === undefined ? [] : [{ $match: more.length === 0 ? first : { $and: filters } }];
+  return new RawAggregateCommand(source, [...match, { $limit: 1 }], {
+    ...ifDefined('collation', collation),
+  });
+}
+
+/** A read that finds a document that the copy selects and that `command` would drop, delete or change. */
+function findAffected(command: unknown, { source, selection }: CopiedSource): AnyMongoCommand {
+  const selected = selection.filter === undefined ? [] : [selection.filter];
   if (
+    command instanceof RawDeleteManyCommand ||
     command instanceof RawDeleteOneCommand ||
     command instanceof RawFindOneAndDeleteCommand ||
     isRawUpdate(command)
   ) {
-    return rawMatch(source, command.filter);
+    const collation = command instanceof RawDeleteManyCommand ? command.collation : undefined;
+    const sameCollation = JSON.stringify(collation) === JSON.stringify(selection.collation);
+    return findMatching(
+      source,
+      sameCollation ? [...selected, command.filter] : [command.filter],
+      collation,
+    );
   }
   if (
     command instanceof DeleteManyCommand ||
@@ -112,21 +131,23 @@ function findSelected(command: unknown, source: string): AnyMongoCommand {
       new MongoLimitStage(1),
     ]);
   }
-  return anyDocument(source);
+  return findMatching(source, selected, selection.collation);
 }
 
-const anyDocument = (source: string) => new RawAggregateCommand(source, [{ $limit: 1 }]);
-
-/** Update operators that leave every value a document has, or move it under another name. */
-const KEEPS_VALUES: ReadonlySet<string> = new Set(['$setOnInsert', '$addToSet', '$rename']);
+/** Update operators that leave every value a document has. */
+const KEEPS_VALUES: ReadonlySet<string> = new Set(['$setOnInsert', '$addToSet']);
 const SETS_FIELDS: ReadonlySet<string> = new Set(['$set', '$addFields']);
 
-/** The fields that a raw update may remove or overwrite, or `undefined` when that can't be read from it. */
+/** The fields whose values a raw update may remove or overwrite, or `undefined` when that can't be read from it. A `$rename` keeps the value it moves, but overwrites one under the new name. */
 function fieldsChangedBy(update: RawUpdate['update']): readonly string[] | undefined {
   const stages: readonly Record<string, unknown>[] = Array.isArray(update) ? update : [update];
   const fields: string[] = [];
   for (const [operator, argument] of stages.flatMap((stage) => Object.entries(stage))) {
     if (KEEPS_VALUES.has(operator)) continue;
+    if (operator === '$rename') {
+      fields.push(...Object.values(Object(argument)).map(String));
+      continue;
+    }
     if (Array.isArray(update) && !SETS_FIELDS.has(operator) && operator !== '$unset') {
       return undefined;
     }
@@ -155,46 +176,57 @@ function onlySelectsMissing(filter: Record<string, unknown>, field: string): boo
   );
 }
 
-/** Whether an update may remove or overwrite a value that a document has. A fill of a field that is missing doesn't. */
-function mayRemoveValues(command: RawUpdate | TypedUpdate): boolean {
+/** Whether an update may remove or overwrite a value that a document has. A fill of a field that is missing doesn't, nor does a `renameField`, whose precheck refuses documents that have the new name already. */
+function mayRemoveValues(
+  operation: AnyMongoMigrationOperation,
+  command: RawUpdate | TypedUpdate,
+): boolean {
   if (!isRawUpdate(command)) return true;
+  if (isRenameField(operation, command)) return false;
   const fields = fieldsChangedBy(command.update);
   return (
     fields === undefined || !fields.every((field) => onlySelectsMissing(command.filter, field))
   );
 }
 
-/** Whether the filter of an update names a field that the update changes, so that a document it has changed can fall out of it. */
-function selectsWhatIsLeft(command: RawUpdate | TypedUpdate): boolean {
-  if (!isRawUpdate(command)) return true;
-  const fields = fieldsChangedBy(command.update);
-  const filter = JSON.stringify(command.filter);
-  return fields === undefined
-    ? filter !== '{}'
-    : fields.some((field) => filter.includes(`"${field}"`) || filter.includes(`"$${field}`));
+function isRenameField(operation: AnyMongoMigrationOperation, command: RawUpdate): boolean {
+  return (
+    isMongoDmlOperation(operation) &&
+    operation.operationClass !== 'data' &&
+    operation.precheck.length > 0 &&
+    fieldRewriteOf(operation) !== undefined &&
+    Object.hasOwn(command.update, '$rename')
+  );
 }
 
 const mayInsert = (command: unknown) =>
   (isRawUpdate(command) || isTypedUpdate(command)) && 'upsert' in command && command.upsert;
 
-/** Whether an operation of the run renames the collection or reads it for a copy. */
+/** Whether an operation of the run, other than its drop, names the collection. A finished one whose checks decide counts too: it may run again, and then needs the collection. */
 function neededBy(
   operations: readonly AnyMongoMigrationOperation[],
   executed: (index: number) => boolean,
-  source: string,
+  collection: string,
 ): boolean {
   return operations.some(
     (operation, index) =>
       executed(index) &&
       commandsRunBy(operation).some(
         (command) =>
-          (command instanceof RenameCollectionCommand && command.collection === source) ||
-          (copyTargetOfCommand(command) !== undefined && sourcesOfCopy(command).includes(source)),
+          !(command instanceof DropCollectionCommand) && namesOf(command).includes(collection),
       ),
   );
 }
 
-/** Whether the run still drops a collection, and neither renames it nor copies from it first. The user may have dropped it already, as a message of an earlier run says. */
+function namesOf(command: unknown): readonly string[] {
+  const target = copyTargetOfCommand(command);
+  if (target !== undefined) return [...sourcesOfCopy(command), target.collection];
+  const named = (field: string): unknown =>
+    typeof command === 'object' && command !== null ? Reflect.get(command, field) : undefined;
+  return [named('collection'), named('to')].filter((name) => typeof name === 'string');
+}
+
+/** Whether the run still drops a collection, and no other operation of it needs the collection. The user may have dropped it already, as a message of an earlier run says. */
 export function isOnlyDropped(
   operations: readonly AnyMongoMigrationOperation[],
   skipped: ReadonlySet<number>,
@@ -214,24 +246,32 @@ export function isOnlyDropped(
   );
 }
 
+/** What an earlier run has finished: all of it, and what doesn't run again. */
+interface Finished {
+  readonly finished: ReadonlySet<number>;
+  readonly skipped: ReadonlySet<number>;
+}
+
 /**
- * The first of `operations` that this run executes and that still removes documents of the collection `source`, or values in them; `undefined` when none does. `skipped` holds the indexes of those it doesn't execute. The collection is followed through the renames that are still to come. The database says whether a removal would remove anything now. When it can't, or when another operation of the run may write to the collection first, the answer is that it does.
+ * The first of `operations` that this run executes and that still removes documents that a finished copy selects from its source, or values in them; `undefined` when none does. The collection is followed through the renames that are still to come. The database says whether a removal would remove anything now. When another operation of the run may write to the collection first, the answer is that it does. A finished operation before the copy is no removal: in a run that isn't interrupted it comes first, too.
  */
 export async function removalToCome(
   operations: readonly AnyMongoMigrationOperation[],
-  skipped: ReadonlySet<number>,
-  source: string,
-  { database, finds }: RemovalQuestions,
+  { finished, skipped }: Finished,
+  copied: CopiedSource,
+  { database, finds, checkHolds }: RemovalQuestions,
 ): Promise<RemovalToCome | undefined> {
   const executed = (index: number) => !skipped.has(index);
-  const found = (command: AnyMongoCommand) => finds(command).catch(() => true);
-  const keepsCollection = neededBy(operations, executed, source);
-  let name = source;
-  /** The operations that may add a document, and that may change one, before the removal. */
-  let addedBy: number | undefined;
-  let changedBy: number | undefined;
+  const affects = (command: unknown, all = false) =>
+    finds(findAffected(command, all ? { ...copied, selection: {} } : copied)).catch(() => true);
+  const keepsCollection = neededBy(operations, executed, copied.source);
+  let name = copied.source;
+  /** Whether an operation may have added a document by then, or changed one. */
+  let added = false;
+  let changed = false;
   for (const [index, operation] of operations.entries()) {
     if (!executed(index)) continue;
+    const beforeCopy = index < copied.position && finished.has(index);
     for (const command of commandsRunBy(operation)) {
       if (command instanceof RenameCollectionCommand && command.collection === name) {
         name = command.to;
@@ -239,35 +279,21 @@ export async function removalToCome(
       }
       if (endsCollection(command, name, database)) {
         const kind = copyTargetOfCommand(command) === undefined ? 'drop' : 'replace';
-        if (addedBy !== undefined) {
-          return { index, kind, ends: { kind: 'changedFirst', by: addedBy }, keepsCollection };
-        }
-        return (await found(anyDocument(source)))
-          ? { index, kind, ends: { kind: 'yes' }, keepsCollection }
-          : undefined;
+        return added || (await affects(command)) ? { index, kind, keepsCollection } : undefined;
       }
       if (!writesDocumentsOf(command, name, database)) continue;
+      const written = added || changed;
+      if (finished.has(index) && !written && (await checkHolds(index))) continue;
       const update = isRawUpdate(command) || isTypedUpdate(command) ? command : undefined;
-      if (!isDelete(command) && update === undefined) {
-        addedBy ??= index;
-        continue;
+      if ((!isDelete(command) && update === undefined) || mayInsert(command)) {
+        added = true;
+        if (update === undefined) continue;
       }
-      if (mayInsert(command)) addedBy ??= index;
-      const writtenBy = addedBy ?? changedBy;
-      if (update !== undefined && !mayRemoveValues(update)) {
-        if (writtenBy !== undefined || (await found(findSelected(command, source)))) {
-          changedBy ??= index;
-        }
-        continue;
+      const removes = update === undefined || mayRemoveValues(operation, update);
+      if (removes && !beforeCopy && (written || (await affects(command)))) {
+        return { index, kind: update === undefined ? 'delete' : 'update', keepsCollection };
       }
-      const kind = update === undefined ? 'delete' : 'update';
-      if (writtenBy !== undefined && writtenBy !== index) {
-        return { index, kind, ends: { kind: 'changedFirst', by: writtenBy }, keepsCollection };
-      }
-      if (await found(findSelected(command, source))) {
-        const ends = update === undefined || selectsWhatIsLeft(update) ? 'yes' : 'noFilter';
-        return { index, kind, ends: { kind: ends }, keepsCollection };
-      }
+      if (update !== undefined && !changed) changed = await affects(command, true);
     }
   }
   return undefined;

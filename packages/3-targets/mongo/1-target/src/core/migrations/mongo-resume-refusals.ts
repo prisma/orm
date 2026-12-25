@@ -35,9 +35,9 @@ function removalStatement(space: string): string {
   return `db.prisma_signatures.updateOne({ _id: ${JSON.stringify(space)} }, { $unset: { unfinishedMigration: "" } })`;
 }
 
-/** The statement that takes collections out of the record, so that the run takes those of these names as they are. */
-function acceptStatement(space: string, names: readonly string[]): string {
-  return `db.prisma_signatures.updateOne({ _id: ${JSON.stringify(space)} }, { $pull: { "unfinishedMigration.collections": { name: { $in: ${JSON.stringify(names)} } } } })`;
+/** The way on for a collection that somebody replaced on purpose: the statement takes it out of the record, so that the run uses the one of that name as it is. */
+function acceptText(space: string, name: string): string {
+  return `If you replaced ${name} on purpose, and it holds what the finished operations had made of it, make a backup, tell the command so in mongosh with db.prisma_signatures.updateOne({ _id: ${JSON.stringify(space)} }, { $pull: { "unfinishedMigration.collections": { name: ${JSON.stringify(name)} } } }), and run it again. `;
 }
 
 function fromTheStartText(space: string): string {
@@ -74,60 +74,45 @@ function changesText(changedBy: readonly FinishedOperation[]): string {
     : ` Operations ${names} have changed the copied documents since: make their changes to each document you copy.`;
 }
 
-/** How to do by hand what the pending operation would do to the source, so that the next run finds nothing left of it. */
+/** How to do by hand what the pending operation would do to the source, so that the next run finds nothing left of it. An update comes last, and only once: some changes, such as a `$mul`, are wrong the second time, and without a filter for what is left the next run could not see that it was made. */
 function removeByHandText(run: RefusedRun, { source, removal }: CopyBehind): string {
   const operation = planned(run, removal.index);
+  const again = 'Then run the command again: it goes on when nothing is left to remove.';
+  const inMigration = (change: string) =>
+    run.space === APP_SPACE_ID
+      ? `${change} in its migration.ts, and run that file with node`
+      : `${change}, which needs a new version of the extension`;
   const keep = removal.keepsCollection
     ? ` Keep collection ${source} itself, and its name: the run still needs it.`
     : '';
+  const moved = ` If it stops here again although nothing is left, ${inMigration(`move ${operation} before the other changes of ${source}`)}.`;
   switch (removal.kind) {
-    case 'replace':
-      return `Then delete every document of ${source}, which ${operation} would replace.${keep}`;
-    case 'drop':
-      return removal.keepsCollection
-        ? `Then delete every document of ${source}, which ${operation} would remove.${keep}`
-        : `Then drop ${source} yourself, as ${operation} would.`;
-    case 'delete':
-      return `Then delete from ${source} the documents that ${operation} would delete.${keep}`;
     case 'update':
-      return `Then make the change of ${operation} to ${source} yourself.${keep}`;
-  }
-}
-
-/** How to make the run see that nothing is left, where the database alone can't show it. */
-function endText(run: RefusedRun, { source, removal }: CopyBehind): string {
-  const operation = planned(run, removal.index);
-  const edited = (change: string) =>
-    run.space === APP_SPACE_ID
-      ? ` ${change}, in its migration.ts, and run that file with node.`
-      : ` ${EXTENSION_MIGRATION_TEXT}, and this one needs a change: ${change.charAt(0).toLowerCase()}${change.slice(1)}.`;
-  switch (removal.ends.kind) {
-    case 'yes':
-      return '';
-    case 'noFilter':
-      return edited(
-        `${operation} changes every document each time it runs, so give it a filter that selects only the documents it still has to change, such as { field: { $exists: true } } for one that removes a field`,
-      );
-    case 'changedFirst':
-      return edited(
-        `${planned(run, removal.ends.by)} may write to ${source} before ${operation} runs, so this command can't see whether anything will be left. Move ${operation} before it`,
-      );
+      return `Then see that ${operation} selects only the documents it still has to change. If it has no such filter, ${inMigration('give it one')}. Only then make its change to ${source} by hand, once.${keep} ${again}${moved}`;
+    case 'delete':
+      return `Then delete from ${source} the documents that ${operation} would delete.${keep} ${again}${moved}`;
+    case 'replace':
+      return `Then delete every document of ${source}, which ${operation} would replace.${keep} ${again}${moved}`;
+    case 'drop':
+      return `${
+        removal.keepsCollection
+          ? `Then delete every document of ${source}, which ${operation} would drop.${keep}`
+          : `Then drop ${source} yourself, as ${operation} would.`
+      } ${again}${moved}`;
   }
 }
 
 function copyBehindWhy(run: RefusedRun, resume: CopyBehind): string {
-  const { copy, source, heldBy = 'the collection that holds the copy now', summary } = resume;
-  const operation = planned(run, resume.removal.index);
-  const removes = resume.removal.kind === 'update' ? 'remove or overwrite values in' : 'delete';
-  const asked =
-    resume.removal.ends.kind === 'yes'
-      ? 'Then run the command again: it goes on when nothing is left to remove.'
-      : 'Then run the command again.';
-  const copied = summary
-    ? `The copy is a summary of ${source}, so decide whether it has to be made again from all of its documents before they go.`
-    : `Compare ${source} with ${heldBy}, and copy into ${heldBy} by hand what is missing or newer.${changesText(resume.changedBy)}`;
-  return `Operation ${named(copy)} finished in an earlier run, which then stopped. ${operation} would ${removes} ${resume.removal.kind === 'update' ? source : `documents of ${source}`}, and the application may have written there since. Stop the writes to ${source}, and make a backup. ${copied} ${removeByHandText(run, resume)}${endText(run, resume)} ${asked}`;
+  const { copy, source, heldBy = HOLDER, removal } = resume;
+  const removes =
+    removal.kind === 'update'
+      ? `remove or overwrite values in ${source}`
+      : `delete documents of ${source}`;
+  return `Operation ${named(copy)} finished in an earlier run, which then stopped. ${planned(run, removal.index)} would ${removes}, and the application may have written there since. Stop the writes to ${source}, and make a backup. Compare ${source} with ${heldBy}, and copy into ${heldBy} by hand what is missing or newer.${changesText(resume.changedBy)} If the copy is a summary, decide whether it has to be made again before the documents go. ${removeByHandText(run, resume)}`;
 }
+
+/** The collection a copy went into, when a later operation has dropped it. */
+const HOLDER = 'the collection that holds the copy now';
 
 function reasonOf(resume: ResumeRefusal, name: string, run: RefusedRun) {
   const { space } = run;
@@ -146,10 +131,11 @@ function reasonOf(resume: ResumeRefusal, name: string, run: RefusedRun) {
       };
     case 'collectionsReplaced': {
       const names = resume.collections.map((collection) => collection.name);
+      const replaced = resume.present.map((name) => acceptText(space, name)).join('');
       const one = names.length === 1;
       return {
         summary: `${one ? 'collection' : 'collections'} ${joinedList(names)} ${one ? 'is' : 'are'} missing or ${one ? 'is not the one' : 'are not those'} that the finished operations left`,
-        why: `Somebody renamed, dropped, replaced or restored ${one ? 'it' : 'them'} since an earlier run stopped, so the finished operations no longer describe the database. If ${one ? 'it was' : 'one was'} renamed, for example back to its old name, undo that rename and run the command again. If you replaced ${one ? 'it' : 'one'} on purpose, and it holds what the finished operations had made of it, tell the command so in mongosh with ${acceptStatement(space, names)}, and run it again. ${fromTheStartText(space)} If none of these fits, change nothing, and compare the database with a backup.`,
+        why: `Somebody renamed, dropped, replaced or restored ${one ? 'it' : 'them'} since an earlier run stopped, so the finished operations no longer describe the database. If ${one ? 'it was' : 'one was'} renamed, for example back to its old name, undo that rename and run the command again. ${replaced}${fromTheStartText(space)} If none of these fits, change nothing, and compare the database with a backup.`,
         meta: { collections: names },
       };
     }
@@ -167,12 +153,7 @@ function reasonOf(resume: ResumeRefusal, name: string, run: RefusedRun) {
       };
     }
     case 'copyLeftUndone': {
-      const {
-        copy,
-        sources,
-        heldBy = 'the collection that holds the copy now',
-        changedBy,
-      } = resume;
+      const { copy, sources, heldBy = HOLDER, changedBy } = resume;
       return {
         summary: `the check of operation ${named(copy)} finds documents left to copy, but the copy cannot run again`,
         why: `It finished in an earlier run, which then stopped. Run again, it could write old values over what has changed in ${heldBy} since. Stop the writes to ${joinedList(sources)}, make a backup, and copy the missing documents into ${heldBy} by hand.${changesText(changedBy)} Then run the command again: it goes on when the check finds nothing.`,

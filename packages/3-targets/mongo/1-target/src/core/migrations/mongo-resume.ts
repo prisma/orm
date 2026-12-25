@@ -10,8 +10,8 @@ import {
   copiesInto,
   copyTargetOfCommand,
   keepsIdAndSourceWins,
+  selectionOf,
   sourcesOfCopy,
-  summarises,
   writesDocumentsOf,
 } from './mongo-copy-target';
 import {
@@ -53,7 +53,12 @@ export type Resume =
       readonly before: FinishedOperation;
     }
   /** Collections the finished operations left are gone or are other ones now. */
-  | { readonly kind: 'collectionsReplaced'; readonly collections: readonly CollectionIdentity[] }
+  | {
+      readonly kind: 'collectionsReplaced';
+      readonly collections: readonly CollectionIdentity[];
+      /** Those of them whose names the database has, as other collections. */
+      readonly present: readonly string[];
+    }
   | CopyBehind
   | CopyLeftUndone;
 
@@ -62,10 +67,9 @@ export interface CopyBehind {
   readonly kind: 'copyBehind';
   readonly copy: FinishedOperation;
   readonly source: string;
-  /** Where the copy went, and the name that collection has now; `undefined` when a later operation removed it. */
+  /** Where the copy went, and the name that collection has now; `undefined` when a later operation dropped it. */
   readonly target: CopyTarget;
   readonly heldBy: string | undefined;
-  readonly summary: boolean;
   /** The finished operations that have changed the copied documents since. */
   readonly changedBy: readonly FinishedOperation[];
   readonly removal: RemovalToCome;
@@ -156,24 +160,18 @@ function copiesAt({ commands, database }: Migration, position: number): readonly
 const after = (finished: ReadonlySet<number>, position: number) =>
   [...finished].filter((later) => later > position).sort((a, b) => a - b);
 
-/** The name that the collection a copy went into has now, after the finished operations since. When one of them removed it, but another had copied it on first, that copy's target. */
+/** The name that the collection a copy went into has now, after the finished operations since, or `undefined` when one of them dropped it. */
 function heldBy(migration: Migration, finished: ReadonlySet<number>, copy: Copy) {
   const { commands, database } = migration;
   if (!copiesInto(copy.target, copy.target.collection, database)) {
     return `${copy.target.database}.${copy.target.collection}`;
   }
   let name: string | undefined = copy.target.collection;
-  let copiedOn: string | undefined;
   for (const command of after(finished, copy.position).flatMap((each) => commands[each] ?? [])) {
     if (name === undefined) return undefined;
-    const target = copyTargetOfCommand(command);
-    if (target !== undefined && sourcesOfCopy(command).includes(name)) {
-      copiedOn = target.collection;
-    }
     const { kind, collection, to } = named(command);
     if (kind === 'renameCollection' && collection === name) name = to;
-    else if (kind === 'renameCollection' && collection === copiedOn) copiedOn = to;
-    else if (kind === 'dropCollection' && collection === name) name = copiedOn;
+    else if (kind === 'dropCollection' && collection === name) name = undefined;
   }
   return name;
 }
@@ -191,7 +189,7 @@ function named(command: unknown): { kind?: unknown; collection?: string; to?: st
   };
 }
 
-/** The finished operations after a copy that have changed the documents of the collection it went into, under whatever name that had. */
+/** The finished operations after a copy that have changed the documents of the collection it went into, under whatever name that had, other than by copying more into it. */
 function changedSince(
   { commands, database }: Migration,
   finished: ReadonlySet<number>,
@@ -202,7 +200,12 @@ function changedSince(
     let changed = false;
     for (const command of commands[later] ?? []) {
       if (name === undefined) break;
-      if (writesDocumentsOf(command, name, database)) changed = true;
+      if (
+        copyTargetOfCommand(command) === undefined &&
+        writesDocumentsOf(command, name, database)
+      ) {
+        changed = true;
+      }
       const { kind, collection, to } = named(command);
       if (kind === 'renameCollection' && collection === name) name = to;
     }
@@ -211,11 +214,12 @@ function changedSince(
 }
 
 /**
- * Whether a finished `$merge` may be made again: it keeps each document's `_id` and lets the source's values win, it writes into the very collection it wrote into before, and no finished operation has changed that collection's documents since, apart from other copies of this kind into it, or copied them on into another collection. That adds what is missing or newer, and doubles nothing.
+ * Whether a finished `$merge` may be made again: it keeps each document's `_id` and lets the source's values win, it writes into the very collection it wrote into before, and no finished operation has changed that collection's documents since, or copied them on into another collection. A later copy into it is no obstacle when it is made again too, after this one: `repeated` holds those that are. That adds what is missing or newer, and doubles nothing.
  */
 function mayRunAgain(
   migration: Migration,
   finished: ReadonlySet<number>,
+  repeated: ReadonlySet<number>,
   copy: Copy,
   sameCollection: (name: string) => boolean,
 ): boolean {
@@ -238,7 +242,7 @@ function mayRunAgain(
       (command) =>
         (copyTargetOfCommand(command) === undefined ||
           !sourcesOfCopy(command).includes(collection)) &&
-        (!writesDocumentsOf(command, collection, database) || keepsIdAndSourceWins(command)),
+        (!writesDocumentsOf(command, collection, database) || repeated.has(later)),
     );
   });
 }
@@ -246,8 +250,6 @@ function mayRunAgain(
 /** What a run asks the database about, to decide where it goes on. */
 export interface ResumeQuestions extends RemovalQuestions {
   readonly live: readonly LiveCollection[];
-  /** Whether the check of the operation at `index` of the plan holds. */
-  readonly checkHolds: (index: number) => Promise<boolean>;
 }
 
 /** The plan of the run: its operations, of which the first `length` are those of the migration that stopped. `stored` has these as `ops.json` holds them. */
@@ -296,7 +298,12 @@ export async function resumeOf(
     ({ name }) =>
       live.some((each) => each.name === name) || !isOnlyDropped(plan.operations, skipped, name),
   );
-  if (replaced.length > 0) return { kind: 'collectionsReplaced', collections: replaced };
+  if (replaced.length > 0) {
+    const present = replaced
+      .map(({ name }) => name)
+      .filter((name) => live.some((each) => each.name === name));
+    return { kind: 'collectionsReplaced', collections: replaced, present };
+  }
 
   const sameCollection = (name: string) =>
     live.find((each) => each.name === name)?.uuid ===
@@ -304,19 +311,25 @@ export async function resumeOf(
 
   const at = (positions: readonly number[]) => positions.flatMap((each) => operations[each] ?? []);
   const repeated = new Set<number>();
-  for (const position of [...finished].sort((a, b) => a - b)) {
+  // From the last to the first, because whether a copy may be made again depends on the later ones.
+  for (const position of [...finished].sort((a, b) => b - a)) {
     const operation = operations[position];
     if (operation === undefined) continue;
     const replacedSince = new Set(
       at(after(finished, position)).flatMap((later) => namesReplacedBy(later, database)),
     );
     for (const copy of copiesAt(migration, position)) {
-      const mayRepeat = mayRunAgain(migration, finished, copy, sameCollection);
+      const mayRepeat = mayRunAgain(migration, finished, repeated, copy, sameCollection);
       const holder = heldBy(migration, finished, copy);
       const changedBy = at(changedSince(migration, finished, copy));
       for (const source of copy.sources) {
         if (replacedSince.has(source)) continue;
-        const removal = await removalToCome(plan.operations, skipped, source, questions);
+        const removal = await removalToCome(
+          plan.operations,
+          { finished, skipped },
+          { position, source, selection: selectionOf(copy.command, source) },
+          questions,
+        );
         if (removal === undefined) continue;
         if (mayRepeat) {
           repeated.add(position);
@@ -328,7 +341,6 @@ export async function resumeOf(
           source,
           target: copy.target,
           heldBy: holder,
-          summary: summarises(copy.command),
           changedBy,
           removal,
         };

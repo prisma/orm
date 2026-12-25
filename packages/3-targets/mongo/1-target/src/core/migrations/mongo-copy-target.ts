@@ -178,23 +178,36 @@ export function keepsIdAndSourceWins(command: unknown): boolean {
   );
 }
 
-const SUMMARIES = ['$group', '$bucket', '$bucketAuto', '$sortByCount', '$count'];
-const TYPED_SUMMARIES: ReadonlySet<unknown> = new Set([
-  'group',
-  'bucket',
-  'bucketAuto',
-  'sortByCount',
-  'count',
-]);
+/** The documents of a source that a copy selects: those `filter` matches, compared by `collation`, or all when it is `undefined`. */
+export interface Selection {
+  readonly filter?: Record<string, unknown> | undefined;
+  readonly collation?: RawAggregateCommand['collation'];
+}
 
-/** Whether a copy writes a summary of the documents it reads, and not the documents. */
-export function summarises(command: unknown): boolean {
-  const pipeline = fieldOf(command, 'pipeline');
-  if (!Array.isArray(pipeline)) return false;
-  const stages: readonly unknown[] = pipeline;
-  return stages.some(
-    (stage) =>
-      TYPED_SUMMARIES.has(fieldOf(stage, 'kind')) ||
-      SUMMARIES.some((operator) => fieldOf(stage, operator) !== undefined),
+/** What a raw copy selects of `source`, by the `$match` at the start of the pipeline that reads it. Where the pipeline reads it in another way too, it may select every document. */
+export function selectionOf(command: unknown, source: string): Selection {
+  if (!(command instanceof RawAggregateCommand)) return {};
+  const [first, ...rest] = command.pipeline;
+  const filters: unknown[] = command.collection === source ? [fieldOf(first, '$match')] : [];
+  const stages = command.collection === source ? rest : command.pipeline;
+  for (const stage of stages) {
+    const union = fieldOf(stage, '$unionWith');
+    if (union !== undefined && fieldOf(union, 'coll') === source) {
+      const pipeline = fieldOf(union, 'pipeline');
+      const [start, ...inner]: unknown[] = Array.isArray(pipeline) ? pipeline : [];
+      filters.push(
+        collectionsReadBy(inner).includes(source) ? undefined : fieldOf(start, '$match'),
+      );
+    } else if (collectionsReadBy([stage]).includes(source)) {
+      return {};
+    }
+  }
+  const matches = filters.flatMap((filter) =>
+    typeof filter === 'object' && filter !== null ? [{ ...filter }] : [],
   );
+  if (matches.length === 0 || matches.length < filters.length) return {};
+  return {
+    filter: matches.length === 1 ? matches[0] : { $or: matches },
+    collation: command.collation,
+  };
 }

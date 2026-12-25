@@ -2346,14 +2346,15 @@ export class MongoMigrationRunner {
   ): Promise<{ executed: boolean; failure?: MongoMigrationRunnerResult }> {
     const { options, space, progress } = run;
     const checks = options.executionChecks;
+    // The check of a repeated copy may find nothing missing. It must neither skip the copy nor, as its precheck, refuse it.
+    const repeated = run.unfinished.repeated.has(operationIndex - migration.start);
     return this.executeDmlOperation(
       operation,
       this.deps.adapter,
       this.deps.driver,
       new FilterEvaluator(),
-      checks?.idempotencyChecks !== false &&
-        !run.unfinished.repeated.has(operationIndex - migration.start),
-      checks?.prechecks !== false,
+      checks?.idempotencyChecks !== false && !repeated,
+      checks?.prechecks !== false && !repeated,
       checks?.postchecks !== false,
       progress,
       {

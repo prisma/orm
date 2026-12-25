@@ -311,7 +311,9 @@ describe('a run of a migration that an earlier one left unfinished', {
 
       const stopped = await run(operations);
       expect(stopped).toMatchObject(refusal('collectionsReplaced'));
-      expect(stopped?.why).toContain('$pull: { "unfinishedMigration.collections": ');
+      expect(stopped?.why).toContain(
+        'make a backup, tell the command so in mongosh with db.prisma_signatures.updateOne({ _id: "app" }, { $pull: { "unfinishedMigration.collections": { name: "a" } } })',
+      );
 
       await db()
         .collection<{ _id: string; unfinishedMigration: { collections: { name: string }[] } }>(
@@ -323,6 +325,37 @@ describe('a run of a migration that an earlier one left unfinished', {
         );
       expect(await run(operations)).toBeUndefined();
       expect(await documents('a')).toEqual([{ n: 5 }]);
+    });
+
+    it('when one collection was replaced and another is missing, and offers to accept only the first', async () => {
+      await insert('a', { n: 0 });
+      await insert('b', { n: 0 });
+      const operations = [increment('a'), increment('b'), UNIQUE_N];
+      await stop(operations);
+      await db().dropCollection('a');
+      await insert('a', { n: 5 });
+      await db().collection('b').rename('b_old');
+
+      const stopped = await run(operations);
+      expect(stopped).toMatchObject(refusal('collectionsReplaced'));
+      expect(stopped?.why).toContain('{ name: "a" }');
+      expect(stopped?.why).not.toContain('{ name: "b" }');
+
+      await db()
+        .collection<{ _id: string; unfinishedMigration: { collections: { name: string }[] } }>(
+          'prisma_signatures',
+        )
+        .updateOne(
+          { _id: APP_SPACE_ID },
+          { $pull: { 'unfinishedMigration.collections': { name: 'a' } } },
+        );
+      expect(await run(operations)).toMatchObject(refusal('collectionsReplaced'));
+      await db().collection('b_old').rename('b');
+      expect(await run(operations)).toBeUndefined();
+      expect({ a: await documents('a'), b: await documents('b') }).toEqual({
+        a: [{ n: 5 }],
+        b: [{ n: 1 }],
+      });
     });
 
     it('when a collection was renamed back, though the run stopped at an index on it, and goes on once that is undone', async () => {
@@ -558,6 +591,100 @@ describe('a run of a migration that an earlier one left unfinished', {
       expect(await codes('orders')).toEqual(['a', 'b']);
     });
 
+    it.each([
+      ['nobody wrote in between', []],
+      ['a document was written in between', ['late']],
+    ])('makes a $merge with a check again when %s', async (_name, written) => {
+      const operations = [checked({ $merge: 'copies' }), UNIQUE_N, drop];
+      await stop(operations);
+      for (const code of written) await late(code);
+
+      expect(await run(operations)).toBeUndefined();
+
+      expect(await codes('copies')).toEqual(['a', 'b', ...written]);
+    });
+
+    it('stops at a $merge that would write over what a later one had brought, and keeps that', async () => {
+      const users = await db().collection('orders').find().toArray();
+      await db()
+        .collection('profiles')
+        .insertMany(users.map(({ _id }) => ({ _id, bio: 'x' })));
+      const operations = [
+        dataTransform('merge orders', {
+          run: () =>
+            rawAggregate('orders', [{ $merge: { into: 'copies', whenMatched: 'replace' } }]),
+        }),
+        dataTransform('merge profiles', {
+          run: () => rawAggregate('profiles', [{ $merge: 'copies' }]),
+        }),
+        dropCollection('profiles'),
+        UNIQUE_N,
+        drop,
+      ];
+      await stop(operations);
+
+      expect(await run(operations)).toMatchObject(BEHIND);
+
+      await db().dropCollection('orders');
+      expect(await run(operations)).toBeUndefined();
+      expect(await documents('copies')).toEqual([
+        { code: 'a', bio: 'x' },
+        { code: 'b', bio: 'x' },
+      ]);
+    });
+
+    it('goes on when a later change of the source touches no document that the copy took', async () => {
+      await insert('orders', { kind: 'x' }, { kind: 'y', n: '1' });
+      const operations = [
+        dataTransform('move x', {
+          run: () => rawAggregate('orders', [{ $match: { kind: 'x' } }, { $merge: 'copies' }]),
+        }),
+        deleteDocuments({ collection: 'orders', filter: { kind: 'x' } }),
+        increment('copies'),
+        UNIQUE_N,
+        dataTransform('set n', {
+          run: () => rawUpdateMany('orders', { kind: 'y' }, { $set: { n: 1 } }),
+        }),
+      ];
+      await stop(operations);
+
+      expect(await run(operations)).toBeUndefined();
+
+      expect(await documents('copies')).toEqual([{ kind: 'x', n: 1 }]);
+    });
+
+    it('goes on after a finished delete before the copy, which would have removed the document anyway', async () => {
+      const operations = [
+        deleteDocuments({ collection: 'orders', filter: { test: true } }),
+        OUT,
+        UNIQUE_N,
+      ];
+      await stop(operations);
+      await insert('orders', { code: 'late', test: true });
+
+      expect(await run(operations)).toBeUndefined();
+
+      expect(await codes('orders')).toEqual(['a', 'b']);
+    });
+
+    it('says to keep a source that the run still gives a validator, and goes on when it is empty', async () => {
+      const operations = [
+        OUT,
+        collMod('orders', { validator: { $jsonSchema: { bsonType: 'object' } } }),
+        UNIQUE_N,
+        drop,
+      ];
+      await stop(operations);
+
+      const stopped = await run(operations);
+      expect(stopped).toMatchObject(BEHIND);
+      expect(stopped?.why).toContain('Keep collection orders itself');
+
+      await db().collection('orders').deleteMany({});
+      expect(await run(operations)).toBeUndefined();
+      expect(await codes('copies')).toEqual(['a', 'b']);
+    });
+
     it('goes on after a rebuild when the next migration cleans up under the same name', async () => {
       const operations = [OUT, drop, renameCollection('copies', 'orders'), UNIQUE_N];
       const later = [deletes(true)];
@@ -642,26 +769,6 @@ describe('a run of a migration that an earlier one left unfinished', {
       expect(await items()).toEqual([['a'], ['late']]);
     });
 
-    it('goes on after an update without a filter once it has one, as the message says', async () => {
-      const unset = (filter: Record<string, unknown>) =>
-        dataTransform('unset items', {
-          run: () => rawUpdateMany('orders', filter, { $unset: { items: '' } }),
-        });
-      await stop([COPY_ITEMS, UNIQUE_N, unset({})]);
-      await lateOrder();
-      await copyByHand();
-      await removeByHand();
-
-      const stopped = await run([COPY_ITEMS, UNIQUE_N, unset({})]);
-      expect(stopped).toMatchObject({ meta: { reason: 'copyBehind' } });
-      expect(stopped?.why).toContain('give it a filter');
-
-      expect(
-        await run([COPY_ITEMS, UNIQUE_N, unset({ items: { $exists: true } })]),
-      ).toBeUndefined();
-      expect(await items()).toEqual([['a'], ['late']]);
-    });
-
     it('goes on after a removal behind another change of the collection once it was moved before it', async () => {
       const change = fillField({ collection: 'orders', field: 'n', value: 1 });
       const removal = unsetField('orders', 'items');
@@ -672,11 +779,67 @@ describe('a run of a migration that an earlier one left unfinished', {
 
       const stopped = await run([COPY_ITEMS, UNIQUE_N, change, removal]);
       expect(stopped).toMatchObject({ meta: { reason: 'copyBehind' } });
-      expect(stopped?.why).toContain(`Move ${removal.id} before`);
+      expect(stopped?.why).toContain(`move ${removal.id} before the other changes of orders`);
 
       expect(await run([COPY_ITEMS, UNIQUE_N, removal, change])).toBeUndefined();
       expect(await items()).toEqual([['a'], ['late']]);
     });
+
+    it('stops before a $rename written by hand that would overwrite a copied value', async () => {
+      const rename = (filter: Record<string, unknown>) =>
+        dataTransform('rename lines', {
+          run: () => rawUpdateMany('orders', filter, { $rename: { lines: 'items' } }),
+        });
+      await stop([COPY_ITEMS, UNIQUE_N, rename({ lines: { $exists: true } })]);
+      await insert('orders', { items: ['late'], lines: ['new'] });
+
+      expect(await run([COPY_ITEMS, UNIQUE_N, rename({ lines: { $exists: true } })])).toMatchObject(
+        {
+          meta: { reason: 'copyBehind' },
+        },
+      );
+
+      await copyByHand();
+      await db()
+        .collection('orders')
+        .updateMany({ lines: { $exists: true } }, { $rename: { lines: 'items' } });
+      expect(
+        await run([COPY_ITEMS, UNIQUE_N, rename({ lines: { $exists: true } })]),
+      ).toBeUndefined();
+      expect(await items()).toEqual([['a'], ['late']]);
+    });
+  });
+
+  it('multiplies every price exactly once when the user follows the message', async () => {
+    await insert('prices', { price: 1 }, { price: 2 });
+    const COPY_PRICES = copyOut('prices', 'prices_before');
+    const toCents = (filter: Record<string, unknown>, update: Record<string, unknown>) =>
+      dataTransform('to cents', { run: () => rawUpdateMany('prices', filter, update) });
+    const everyTime = toCents({ price: { $exists: true } }, { $mul: { price: 100 } });
+    await stop([COPY_PRICES, UNIQUE_N, everyTime]);
+    await insert('prices', { price: 3 });
+
+    const stopped = await run([COPY_PRICES, UNIQUE_N, everyTime]);
+
+    expect(stopped).toMatchObject({ meta: { reason: 'copyBehind', databaseUnchanged: true } });
+    const why = stopped?.why ?? '';
+    expect(why.indexOf('give it one in its migration.ts')).toBeGreaterThan(-1);
+    expect(why.indexOf('by hand, once')).toBeGreaterThan(
+      why.indexOf('give it one in its migration.ts'),
+    );
+
+    const late = await db().collection('prices').findOne({ price: 3 });
+    await db()
+      .collection('prices_before')
+      .insertOne({ ...late });
+    const left = { cents: { $exists: false } };
+    const change = { $mul: { price: 100 }, $set: { cents: true } };
+    const withFilter = [COPY_PRICES, UNIQUE_N, toCents(left, change)];
+    await db().collection('prices').updateMany(left, change);
+    expect(await run(withFilter)).toBeUndefined();
+
+    expect((await documents('prices')).map(({ price }) => price)).toEqual([100, 200, 300]);
+    expect((await documents('prices_before')).map(({ price }) => price)).toEqual([1, 2, 3]);
   });
 
   it('finishes a rebuild in the order the skill recommends when a duplicate stops the copy itself', async () => {

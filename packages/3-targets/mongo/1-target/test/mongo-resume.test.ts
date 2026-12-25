@@ -21,6 +21,7 @@ import {
   rawAggregate,
   rawUpdateMany,
   renameCollection,
+  renameField,
   setValidation,
   unsetField,
 } from '../src/core/migrations/migration-factories';
@@ -256,6 +257,20 @@ describe('resumeOf', () => {
         }),
       ).toMatchObject({ kind: 'collectionsReplaced' });
     });
+
+    it('tells a replaced collection from a missing one', async () => {
+      const done = [increment('a'), increment('b')];
+
+      expect(
+        await resume(done, [...done, STOP], [{ name: 'a', uuid: 'other' }], {
+          before: live('a', 'b'),
+        }),
+      ).toMatchObject({
+        kind: 'collectionsReplaced',
+        collections: [{ name: 'a' }, { name: 'b' }],
+        present: ['a'],
+      });
+    });
   });
 
   describe('when an operation of the run removes documents of a source', () => {
@@ -286,7 +301,7 @@ describe('resumeOf', () => {
     describe.each(REMOVALS)('with %s', (_name, rest, later) => {
       const finishedToo = rest[0] === CHECKED_DELETE ? [CHECKED_DELETE] : [];
       const after = (done: Operations) =>
-        resume([...done, ...finishedToo], [...done, ...rest], now, { later });
+        resume([...done, ...finishedToo], [...done, ...rest], now, { later, checkHolds: false });
 
       it('makes a $merge that keeps the _id again', async () => {
         const resumed = await after([MERGE]);
@@ -359,7 +374,7 @@ describe('resumeOf', () => {
       [
         'a copy of its target into another collection, and a drop of it',
         [copy('b', { $merge: 'c' }), dropCollection('b')],
-        'c',
+        undefined,
         0,
       ],
     ])(
@@ -370,7 +385,8 @@ describe('resumeOf', () => {
 
         const resumed = await resume(done, [...done, STOP, drop], names);
 
-        expect(resumed).toMatchObject({ kind: 'copyBehind', copy: { id: MERGE.id }, heldBy });
+        expect(resumed).toMatchObject({ kind: 'copyBehind', copy: { id: MERGE.id } });
+        expect('heldBy' in resumed && resumed.heldBy).toBe(heldBy);
         expect('changedBy' in resumed && resumed.changedBy).toHaveLength(changes);
       },
     );
@@ -451,39 +467,114 @@ describe('resumeOf', () => {
       });
     });
 
-    it('says whether the copy is a summary', async () => {
-      const summary = copy('a', { $group: { _id: '$kind' } }, { $out: 'b' });
+    it('stops at a $merge when a later one into the same collection is not made again', async () => {
+      const other = copy('c', { $merge: 'b' });
+      const done = [MERGE, other];
 
-      expect(await resume([summary], [summary, STOP, drop], now)).toMatchObject({ summary: true });
-      expect(await resume([OUT], [OUT, STOP, drop], now)).toMatchObject({ summary: false });
+      expect(await resume(done, [...done, STOP, drop], now)).toMatchObject({
+        kind: 'copyBehind',
+        copy: { id: MERGE.id },
+        changedBy: [],
+      });
+      expect(await resume(done, [...done, STOP, drop, dropCollection('c')], now)).toMatchObject({
+        repeated: new Set([0, 1]),
+      });
     });
 
-    const setAll = (filter: Record<string, unknown>) =>
-      dataTransform('unset', { run: () => rawUpdateMany('a', filter, { $unset: { items: '' } }) });
     it.each([
-      ['by dropping it', [drop], { kind: 'drop', ends: { kind: 'yes' }, keepsCollection: false }],
       [
-        'but has to keep it for a rename',
-        [renameCollection('a', 'old'), dropCollection('old')],
-        { kind: 'drop', ends: { kind: 'yes' }, keepsCollection: true },
+        'a drop by the filter of the copy',
+        copy('a', { $match: { kind: 'x' } }, { $out: 'b' }),
+        drop,
+        [{ $match: { kind: 'x' } }, { $limit: 1 }],
       ],
       [
-        'but not see that from an update without a filter',
-        [setAll({})],
-        { kind: 'update', ends: { kind: 'noFilter' } },
+        'a delete by both filters',
+        copy('a', { $match: { kind: 'x' } }, { $out: 'b' }),
+        remove('a'),
+        [{ $match: { $and: [{ kind: 'x' }, { n: 1 }] } }, { $limit: 1 }],
       ],
       [
-        'and see it from an update with one',
-        [setAll({ items: { $exists: true } })],
-        { kind: 'update', ends: { kind: 'yes' } },
+        'the filters of a $unionWith',
+        copy(
+          'c',
+          { $unionWith: { coll: 'a', pipeline: [{ $match: { kind: 'x' } }] } },
+          { $unionWith: { coll: 'a', pipeline: [{ $match: { kind: 'y' } }] } },
+          { $merge: 'b' },
+        ),
+        drop,
+        [{ $match: { $or: [{ kind: 'x' }, { kind: 'y' }] } }, { $limit: 1 }],
+      ],
+      ['every document without a filter', OUT, drop, [{ $limit: 1 }]],
+      [
+        'every document when the copy reads the source in another way too',
+        copy('a', { $match: { kind: 'x' } }, { $lookup: { from: 'a', as: 'x' } }, { $out: 'b' }),
+        drop,
+        [{ $limit: 1 }],
+      ],
+    ])('asks the database about %s', async (_name, copied, removal, pipeline) => {
+      const asked: unknown[] = [];
+      await resume([copied], [copied, STOP, removal], now, {
+        finds: (command) => {
+          asked.push('pipeline' in command && command.pipeline);
+          return false;
+        },
+      });
+
+      expect(asked).toEqual([pipeline]);
+    });
+
+    it('does not count a finished operation before the copy, but one that has not run', async () => {
+      expect(
+        await resume([CHECKED_DELETE, OUT], [CHECKED_DELETE, OUT, STOP], now, {
+          checkHolds: false,
+        }),
+      ).toMatchObject({ kind: 'resume' });
+      expect(await resume([OUT], [CHECKED_DELETE, OUT, STOP], now)).toMatchObject({
+        kind: 'copyBehind',
+      });
+    });
+
+    it('does not count a finished update whose check holds', async () => {
+      const update = dataTransform('set', {
+        ...CHECK,
+        run: () => rawUpdateMany('a', {}, { $set: { n: 2 } }),
+      });
+      const done = [OUT, update];
+
+      expect(await resume(done, [...done, STOP], now)).toMatchObject({ kind: 'resume' });
+      expect(await resume(done, [...done, STOP], now, { checkHolds: false })).toMatchObject({
+        kind: 'copyBehind',
+      });
+    });
+
+    const rename = (filter: Record<string, unknown>) =>
+      dataTransform('rename', { run: () => rawUpdateMany('a', filter, { $rename: { x: 'y' } }) });
+    it.each([
+      ['counts a $rename that can overwrite a value', rename({}), 'copyBehind'],
+      [
+        'leaves out one that selects no document with the new name',
+        rename({ y: { $exists: false } }),
+        'resume',
       ],
       [
-        'but not see it behind another change of the source',
-        [fillField({ collection: 'a', field: 'n', value: 1 }), remove('a')],
-        { kind: 'delete', ends: { kind: 'changedFirst', by: 2 } },
+        'leaves out renameField, whose precheck refuses such documents',
+        renameField('a', 'x', 'y'),
+        'resume',
       ],
-    ])('says that the user can do the removal by hand, %s', async (_name, rest, removal) => {
-      expect(await resume([OUT], [OUT, STOP, ...rest], now)).toMatchObject({ removal });
+    ])('%s', async (_name, operation, kind) => {
+      expect(await resume([OUT], [OUT, STOP, operation], now)).toMatchObject({ kind });
+    });
+
+    it.each([
+      ['may be dropped by hand', [drop], false],
+      ['has to stay for a rename', [renameCollection('a', 'old'), dropCollection('old')], true],
+      ['has to stay for a validator', [validate('a'), drop], true],
+      ['has to stay for an update', [unsetField('a', 'items'), drop], true],
+    ])('says whether the source %s', async (_name, rest, keepsCollection) => {
+      expect(await resume([OUT], [OUT, STOP, ...rest], now)).toMatchObject({
+        removal: { keepsCollection },
+      });
     });
   });
 });
