@@ -112,6 +112,9 @@ Read its evidence critically; the verdict is yours. Write each verdict beside wh
 | prisma/orm#31633 names on the client | Send, after two corrections of text. The strongest argument against: an update used as a claim lets every caller through, with no compile error | |
 | prisma/orm#31652 two validators are compared by the fields they hold | Send, after small corrections, one of them an error that could make an agent delete documents too soon | |
 | prisma/orm#31647 the contract format | Send, after corrections of text. It departed from the rule on format versions without saying so | |
+| prisma/orm#31650 dates and ids in index filters | Send, after corrections of text: the page claimed that every filter giving a wrong index is refused, and an id written as text is not | |
+| prisma/orm#31657 transforms with the typed builder | Send, after corrections of text: a change that reaches ordinary client queries was presented as one for migrations | |
+| prisma/orm#31660 rules added by hand to a validator | Send back once: the option that accepts a removal goes by name, so a different rule of the same name in production is deleted in silence | |
  Problems go back to the session. When it passes, the session marks it ready, and you give Will the link, what changes for a user, the trade-offs and what can't be undone. Will approves on GitHub, and the session merges. Don't approve, push or merge for a session.
 
 If you notice that you pass things on without judging them, start a separate review coordinator.
