@@ -76,7 +76,6 @@ First version 2026-12-24, from the PostgreSQL checklist (`planning/rollout-8.0.m
 | 61 | After an extension is removed, `db update` no longer says that its collections stay while it drops them. The sentence changes and the drop stays, for every database | prisma/orm#31695 (TML-4587). A text in `packages/1-framework`, no concept | A test of the output |
 | 62 | A migration that copies a collection with `$out`, drops the original and renames the copy can be run again after a stop without losing documents. Today the second run empties the copy and reports success (run on a real server, 8.0.1-ea.0 too) | 1.2 (TML-4591). The runner records the finished operations of the running migration in the signature document. That ends 54 and 56 too. The first migration of a database without a signature needs its own answer | A test for each |
 | 63 | Collection names that begin with `prisma_` are reserved: no command plans to drop one it doesn't know, and a contract that declares one is refused. Otherwise a collection that a later 8.x adds is dropped by `db update` of an older release. The refusal can't be added after GA | 1.2 (TML-4592) | A test with an unknown `prisma_` collection |
-| 64 | The warnings of `contract emit` are not shown when `prisma orm init` runs it, and `--json` drops a warning's `data`. The Prisma 6 reader relies on warnings to say what it leaves out. It lies in `packages/1-framework` and concerns every database, so tell Will before anything is built | Nobody yet. The product manager says whether GA needs it | Decided |
 
 ## 2. The release
 

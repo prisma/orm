@@ -93,6 +93,7 @@ Decided by the coordinator and the product manager on 2026-12-24. None of these 
 | `whereUnique` (TML-4100), query fragments | Nothing |
 | Cache support (TML-4213, TML-4216) | MongoDB refuses the cache middleware. Today it accepts it and caches nothing, and the package's README says it works (1.9) |
 | An application whose old migrations use a name that an extension declares now (TML-4586) | The error reference documents the way on (prisma/orm#31683). It concerns every database and lies in the framework's order of contract spaces |
+| `orm init --from-prisma7-schema` hides the warnings of `contract emit`, and `--json` drops a warning's `data` | A reader's warning names everything in its text, never only in `data`. A Prisma 6 user runs `contract emit` themselves, so they see it |
 | `contract infer` | The error stops advising a SQL database and names the page on describing an existing one |
 | Pushing several values in one `push`, which Prisma 6 had (`push: ['a', 'b']`); full-text search with `$text`; literal and generated values on a field that only one variant has; bulk writes with different values for each document; relations from inside embedded documents; typed maps and lists of lists; collation, read preference and write concern for one query; updating the matching elements of a list; generated values inside embedded documents; where nulls sort | Nothing. From the older GitHub issues |
 
