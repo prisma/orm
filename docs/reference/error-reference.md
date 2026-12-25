@@ -511,7 +511,7 @@ A model declares an empty unique constraint (a unique with no fields), raised du
   - a value-object member uses a codec that names a native type only from type parameters the member does not carry (meta: `coordinate`, `codecId`);
   - a model stores a column under a field name the model does not declare (meta: `namespaceId`, `modelName`, `field`);
   - a column has its own control policy (meta: `coordinate`, `control`);
-  - a table has no model stored in it (meta: `namespaceId`, `table`), or a column is stored by no field, other than the primary key columns that link a multi-table variant to its base (meta: `namespaceId`, `table`, `column`).
+  - a table has no model stored in it, or a view has no model read from it (meta: `namespaceId`, and `table` or `view`), or a column is stored by no field, other than the primary key columns that link a multi-table variant to its base (meta: `namespaceId`, `table` or `view`, `column`).
 - Models:
   - a model has an owner (meta: `namespaceId`, `modelName`, `owner`);
   - a multi-table variant is linked to its base other than through the base's primary key columns as its unnamed primary key and an unnamed foreign key that cascades on delete (meta: `namespaceId`, `modelName`);
@@ -525,12 +525,13 @@ A model declares an empty unique constraint (a unique with no fields), raised du
   - an index has options but no type (meta: `namespaceId`, `table`, `index`), or an option whose value is not a string (meta: `namespaceId`, `table`, `index`, `key`);
   - an index's `expression` or `where`, a check's `expression` other than a derived check's, a policy's `using` or `withCheck`, or a column's function default holds SQL that a `sql` literal cannot write back unchanged, because reading the literal removes indentation shared by every line, blank lines at the start or end, a carriage return or a whitespace-only line. Write the SQL in that canonical form in the contract's source (meta: `namespaceId`, `table`, `name`; for a policy `namespaceId`, `table`, `policy`; for a default `coordinate`). `contract infer` prints such a default with a note instead; [ADR 268](../architecture%20docs/adrs/ADR%20268%20-%20Raw%20SQL%20is%20a%20value%20of%20the%20data%20type%20sql-expression.md#column-defaults-that-do-not-read-back) explains why the two commands differ.
 - Relations:
-  - a to-one relation has no foreign key behind it (meta: `model`, `field`);
+  - a to-one relation between two tables has no foreign key behind it (meta: `model`, `field`);
   - a relation's foreign key is backed by a primary key or unique constraint that has more columns than the foreign key and no name, so its `@relation` cannot name it with `index:` (meta: `model`, `field`);
   - a foreign key has no relation that travels it (meta: `namespaceId`, `table`, `columns`);
   - a relation targets a model in another contract space, which the printer does not write yet (meta: `model`, `field`, `spaceId`);
   - a many-to-many relation goes through a table whose model has no relation back to the relation's model (meta: `model`, `field`);
-  - a one-to-many or one-to-one relation has no foreign key of its own, and the model it targets has no relation back that holds the foreign key (meta: `model`, `field`);
+  - a many-to-many relation doesn't join the fields that the relations of its junction model name. The Prisma 8 PSL source reads the join from those relations: the primary key of a table, or the columns of a view in the order the relation names them (meta: `model`, `field`);
+  - a one-to-many or one-to-one relation has no foreign key of its own, and the model it targets has no relation back that holds the foreign key, or that names the same fields of both models when one of them is read from a view (meta: `model`, `field`);
   - a relation names no fields to join on (meta: `model`, `field`).
 - Enums and value sets:
   - a value set is not the value set of an enum or native enum of that name holding exactly its values, or an enum has no value set holding its members (meta: `namespaceId`, `name`);
@@ -542,7 +543,7 @@ A model declares an empty unique constraint (a unique with no fields), raised du
 - Namespaces, meta and roots:
   - a storage or domain namespace holds nothing PSL writes, or the contract lacks a namespace the PSL source would create, such as the default namespace (meta: `plane`, `namespaceId`);
   - the contract has top-level `meta` entries (meta: `keys`);
-  - the contract has roots other than one per model that is not a variant, keyed by its table name (meta: `root`);
+  - the contract has roots other than one per model that is not a variant, keyed by the name of its table or view (meta: `root`);
   - the contract registers database types in `storage.types`, which PSL cannot declare: `This contract registers the database types <names>, which PSL cannot declare. It is an extension's contract space, written in TypeScript.` Only the pgvector and PostGIS contract spaces do (meta: `types`).
 - Row-level security:
   - a table has row-level security enabled but no model (meta: `namespaceId`, `table`);
@@ -553,9 +554,9 @@ A model declares an empty unique constraint (a unique with no fields), raised du
   - a row-level security setting, role or extension is filed under a key the PSL source would not file it under (meta: `namespaceId`, `kind`, `name`);
   - a row-level security setting, role or policy records a namespace other than the one it is stored in (meta: `namespaceId`, `kind`, `name`).
 - Names and storage entries:
-  - a table or column is named `__proto__`, which the PSL source loses when it reads the name from `@@map` or `@map` (meta: `kind`, `name`);
+  - a table, view or column is named `__proto__`, which the PSL source loses when it reads the name from `@@map` or `@map` (meta: `kind`, `name`);
   - a name PSL writes as an identifier is not one, or is `__proto__`: a namespace, model, field, value object, enum, enum member, native enum, policy, role or index option key. `NaN` and `Infinity` are number words, not identifiers (meta: `kind`, `name`);
-  - a namespace holds a storage entity kind other than tables, value sets, native enums, row-level security settings, policies and roles (meta: `namespaceId`, `kind`, `names`).
+  - a namespace holds a storage entity kind other than tables, views, value sets, native enums, row-level security settings, policies and roles (meta: `namespaceId`, `kind`, `names`).
 
 ### CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED
 

@@ -3,6 +3,7 @@ import type { PslBlockSpecDescriptor } from '@internal/psl-parser';
 import { modelAttribute, structBlock } from '@internal/psl-parser';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../../1-core/contract/test/test-support';
+import { sqlAttributeSpecs } from '../src/sql-attribute-specs';
 import { fixtureInterpreterTypes } from './fixture-codec-descriptors';
 import { interpretSqlContract, postgresScalarTypeDescriptors, postgresTarget } from './fixtures';
 
@@ -38,7 +39,10 @@ const blockStoringUnder = (discriminator: string, factory = nameOnly): Authoring
   },
 });
 
+const { view: _view, ...modelAttributesBeside } = sqlAttributeSpecs.model;
+
 const attributeStoringUnder = (attribute: string): AuthoringContributions => ({
+  attributeSpecs: { ...sqlAttributeSpecs, model: modelAttributesBeside },
   modelAttributes: {
     acmeThing: {
       kind: 'modelAttribute',

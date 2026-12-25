@@ -60,6 +60,12 @@ model Post {
   @@index([authorId])
   @@check(expression: sql\`post_id > 0\`, name: "post_id_positive")
 }
+
+model PostTotals {
+  posts Int
+
+  @@view
+}
 `;
 
 describe('unknown attribute diagnostics derive from the registered SQL namespace', () => {
