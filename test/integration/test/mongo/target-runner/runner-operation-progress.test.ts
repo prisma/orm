@@ -300,6 +300,33 @@ describe('the record of the operations that have finished', {
       expect(await progress()).toMatchObject({ run: 'other-run', operations: [{}] });
     });
 
+    it('keeps an operation the first run adds just before the other takes the record over', async () => {
+      await sign();
+      await run([COUNT, COPY, UNIQUE_CODE]);
+      const all = (await progress())?.operations ?? [];
+      const setOperations = (operations: readonly unknown[]) =>
+        db()
+          .collection<{ _id: string }>('prisma_signatures')
+          .updateOne({ _id: APP_SPACE_ID }, { $set: { 'progress.operations': operations } });
+      await setOperations(all.slice(0, 1));
+      const written: unknown[] = [];
+
+      await run([COUNT, COPY, UNIQUE_CODE], {
+        override: ({ takeOverProgress, writeProgress }) => ({
+          takeOverProgress: async (...args) => {
+            await setOperations(all);
+            return takeOverProgress(...args);
+          },
+          writeProgress: async (...args) => {
+            written.push(args[2].operations);
+            return writeProgress(...args);
+          },
+        }),
+      });
+
+      expect(written).toEqual([all]);
+    });
+
     it('does not let a run that lost the record move the signature', async () => {
       await sign();
       await removeDuplicate();

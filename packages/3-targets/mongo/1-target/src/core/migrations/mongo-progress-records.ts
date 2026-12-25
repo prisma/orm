@@ -80,16 +80,19 @@ export async function openRecord(
   run.record = { ...run.record, state: 'none', covered: 0 };
   if (isPrismaContractSpace(run.space) || run.signature === null) return undefined;
   const { prismaCollectionOps } = dependencies;
-  const stored = await prismaCollectionOps.readProgress(run.space);
-  if (stored === undefined) return undefined;
+  const found = await prismaCollectionOps.readProgress(run.space);
+  if (found === undefined) return undefined;
   const { edge } = migration;
   if (edge === undefined || migrationNameOf(migration) === undefined) {
     run.progress.beforeFirstChange = () => prismaCollectionOps.removeProgress(run.space);
     return undefined;
   }
-  if (!(await prismaCollectionOps.takeOverProgress(run.space, stored.run, run.record.id))) {
+  if (!(await prismaCollectionOps.takeOverProgress(run.space, found.run, run.record.id))) {
     return recordTakenOverFailure(run);
   }
+  // Read again: until the takeover, the other run could still add an operation.
+  const stored = await prismaCollectionOps.readProgress(run.space);
+  if (stored?.run !== run.record.id) return recordTakenOverFailure(run);
   const operations = finishedOperationsOf(run, migration);
   const covered = lengthCoveredBy(stored.operations, operations);
   const live = await liveCollections(dependencies);
