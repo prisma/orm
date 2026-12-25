@@ -1,6 +1,6 @@
 # MongoDB GA: what needs you
 
-**23 pull requests to approve, and 3 other things.** Updated 2026-12-25 22:16 UTC.
+**24 pull requests to approve, and 3 other things.** Updated 2026-12-25 22:52 UTC.
 
 ## Pull requests to approve
 
@@ -31,6 +31,7 @@ Best from the top: those hold up the most other work. You can approve one before
 | 21 | [#31657](https://github.com/prisma/orm/pull/31657) | Data changes in migrations can use the typed query builder | `dataTransform` returns a promise from now on, final at GA. One aggregation workaround in ordinary queries gives another result, without an error | ✅ Ready | Merges after [#31624](https://github.com/prisma/orm/pull/31624) |
 | 22 | [#31650](https://github.com/prisma/orm/pull/31650) | An index filter can hold dates and ids | The stored form is final at GA. After the upgrade a unique index can be missing until repeated values are repaired | ✅ Ready | Merges after [#31624](https://github.com/prisma/orm/pull/31624) |
 | 23 | [#31660](https://github.com/prisma/orm/pull/31660) | Rules added by hand to a validator are reported, and `db migrate` stops before it removes one | A deploy can stop where 8.0.1 deleted the rule. The new option `removeConditions` is stored with a migration and is final at GA. `db update` still removes the rule, and prints it | ✅ Ready | Merges after [#31646](https://github.com/prisma/orm/pull/31646) |
+| 24 | [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | Only texts, but on every database, and in the framework folder. `db update` still drops an index without asking | ✅ Ready |  |
 
 ## Other things that need you
 
@@ -46,7 +47,6 @@ Best from the top: those hold up the most other work. You can approve one before
 | --- | --- | --- |
 | [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Passed my check. Waits for [#31624](https://github.com/prisma/orm/pull/31624) to merge |
 | [#31696](https://github.com/prisma/orm/pull/31696) | `db migrate` records which steps of a migration have finished, so that a second run repeats none | In work, in two parts that merge together |
-| [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, on every database | Passed my check. One more hint in an error message, then the review bot |
 | [#31625](https://github.com/prisma/orm/pull/31625) | Each relation gets an index | Waits for [#31619](https://github.com/prisma/orm/pull/31619), [#31637](https://github.com/prisma/orm/pull/31637) and your permission above |
 | [#31643](https://github.com/prisma/orm/pull/31643) | `db.transaction()` with the ORM | Passed my check. Waits for [#31621](https://github.com/prisma/orm/pull/31621), [#31627](https://github.com/prisma/orm/pull/31627) and [#31633](https://github.com/prisma/orm/pull/31633) |
 | [#31629](https://github.com/prisma/orm/pull/31629) | The Prisma 6 reader accepts ids of any type | In work. Waits for [#31632](https://github.com/prisma/orm/pull/31632) |
