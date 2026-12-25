@@ -459,3 +459,23 @@ describe('transaction() for a contract that does not list interactive transactio
     expect(recorded.statements).toEqual([]);
   });
 });
+
+describe('tx.invalidated', () => {
+  it('changes when the transaction or the savepoint it belongs to ends', async () => {
+    const db = postgres({ contract, url, verifyContractSignature: false });
+    const seen: boolean[] = [];
+
+    const outer = await db.transaction(async (tx) => {
+      const savepoint = await tx.transaction(async (nested) => {
+        seen.push(nested.invalidated);
+        return nested;
+      });
+      seen.push(savepoint.invalidated, tx.invalidated);
+      return tx;
+    });
+    seen.push(outer.invalidated);
+    await db.close();
+
+    expect(seen).toEqual([false, true, false, true]);
+  });
+});

@@ -3,6 +3,7 @@ import type { ActivityParent } from '../src/execution/activity-lifecycle';
 import type { ExecutionPlan } from '../src/execution/query-plan';
 import { executeStatement, streamStatement } from '../src/execution/run-with-middleware';
 import type {
+  Activity,
   ActivityContextFields,
   ParamRefMutator,
   RuntimeMiddleware,
@@ -120,4 +121,19 @@ export function recorder(label: string, events: string[]): RuntimeMiddleware<Moc
       events.push(`${label}:finalized:${activity.kind}:${result.outcome}`);
     },
   };
+}
+
+export function startedActivities(activities: Activity[]): RuntimeMiddleware<MockExec> {
+  return {
+    name: 'started-activities',
+    async activityStarted(activity) {
+      activities.push(activity);
+    },
+  };
+}
+
+export function accessorsOf(value: object | undefined): readonly string[] {
+  return Object.entries(Object.getOwnPropertyDescriptors(value ?? {}))
+    .filter(([, { get }]) => get !== undefined)
+    .map(([name]) => name);
 }

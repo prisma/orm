@@ -9,6 +9,7 @@ import {
 } from '@internal/framework-components/runtime';
 import type {
   SqlConnection,
+  SqlExecuteRequest,
   SqlQueryable,
   SqlStatementStats,
   SqlTransaction,
@@ -51,6 +52,25 @@ export interface OpenTransaction {
   readonly transactionBeneath: (parent: ActivityParent) => Promise<RuntimeTransaction>;
 }
 
+/** A driver transaction together with the transaction the runtime began on it, whose children its statements are. */
+export class TransactionQueryable implements SqlQueryable {
+  readonly transaction: OpenTransaction;
+  readonly #driverTx: SqlTransaction;
+
+  constructor(driverTx: SqlTransaction, transaction: OpenTransaction) {
+    this.#driverTx = driverTx;
+    this.transaction = transaction;
+  }
+
+  query<Row = Record<string, unknown>>(request: SqlExecuteRequest): AsyncIterable<Row> {
+    return this.#driverTx.query<Row>(request);
+  }
+
+  execute(request: SqlExecuteRequest): Promise<SqlStatementStats> {
+    return this.#driverTx.execute(request);
+  }
+}
+
 export interface TransactionRuntime {
   route(driverTx: SqlTransaction, transaction: OpenTransaction): ActivityRoute;
   startActivity<K extends ClientActivityKind>(
@@ -60,9 +80,40 @@ export interface TransactionRuntime {
   planContentHash(plan: HashablePlan, parent: ActivityParent): Promise<string>;
   startTransactionActivity(parent: ActivityParent): Promise<TransactionRun>;
   trackInFlight<T>(operation: () => Promise<T>): Promise<T>;
-  register(queryable: SqlQueryable, transaction: OpenTransaction): void;
-  unregister(queryable: SqlQueryable, transaction: OpenTransaction): void;
+  register(connection: SqlConnection, transaction: OpenTransaction): void;
+  unregister(connection: SqlConnection, transaction: OpenTransaction): void;
   onConnectionReleased(connection: SqlConnection, teardown: () => Promise<void>): void;
+}
+
+class LiveSettlement implements TransactionSettlementState {
+  readonly logDroppedError: TransactionSettlementState['logDroppedError'];
+  readonly abandon: TransactionSettlementState['abandon'];
+  readonly #entry: StackEntry;
+  readonly #isClosed: () => boolean;
+
+  constructor(
+    entry: StackEntry,
+    transaction: Pick<TransactionSettlementState, 'logDroppedError' | 'abandon'> & {
+      isClosed(): boolean;
+    },
+  ) {
+    this.#entry = entry;
+    this.#isClosed = transaction.isClosed;
+    this.logDroppedError = transaction.logDroppedError;
+    this.abandon = transaction.abandon;
+  }
+
+  get closed(): boolean {
+    return this.#isClosed();
+  }
+
+  get committed(): boolean {
+    return this.#entry.state === 'committed';
+  }
+
+  get rolledBack(): boolean {
+    return this.#entry.state === 'rolled-back';
+  }
 }
 
 abstract class TransactionBase
@@ -103,28 +154,18 @@ abstract class TransactionBase
       transactionBeneath: (parent) => this.transactionBeneath(parent),
     };
     this.route = runtime.route(driverTx, this.openTransaction);
-    runtime.register(driverTx, this.openTransaction);
     this[activitySource] = {
       startActivity: (clientActivity) => runtime.startActivity(this.route, clientActivity),
       planContentHash: (plan) => runtime.planContentHash(plan, activity),
     };
-    const isClosed = () => this.isClosed;
-    this[transactionSettlement] = {
-      get closed() {
-        return isClosed();
-      },
-      get committed() {
-        return entry.state === 'committed';
-      },
-      get rolledBack() {
-        return entry.state === 'rolled-back';
-      },
+    this[transactionSettlement] = new LiveSettlement(entry, {
+      isClosed: () => this.isClosed,
       logDroppedError: (error) => this.logDroppedError(error),
       abandon: async () => {
         stack.invalidate();
         await this.rollback().catch(() => undefined);
       },
-    };
+    });
   }
 
   abstract get isClosed(): boolean;

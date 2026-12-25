@@ -150,16 +150,40 @@ export function createIndexReferences(
   for (const [authoredName, [reference, ...others]] of byName) {
     Object.defineProperty(references, authoredName, {
       enumerable: true,
-      get: () => {
-        if (others.length > 0) throw ambiguousIndexName(input, authoredName);
-        return reference;
-      },
+      ...(others.length > 0
+        ? { get: refuseAmbiguousName(input, authoredName) }
+        : { value: reference }),
     });
   }
   return Object.freeze(references);
 }
 
-function ambiguousIndexName(input: IndexReferencesInput, authoredName: string) {
+const ambiguousNameGetters = new WeakMap<IndexReferencesInput['table'], Map<string, () => never>>();
+
+/** One getter per table and name: V8 gives an object with a getter of its own a hidden class of its own, which keeps the whole query until a full garbage collection. */
+function refuseAmbiguousName(
+  { namespaceId, tableName, table }: IndexReferencesInput,
+  authoredName: string,
+): () => never {
+  let getters = ambiguousNameGetters.get(table);
+  if (getters === undefined) {
+    getters = new Map();
+    ambiguousNameGetters.set(table, getters);
+  }
+  let getter = getters.get(authoredName);
+  if (getter === undefined) {
+    getter = () => {
+      throw ambiguousIndexName({ namespaceId, tableName }, authoredName);
+    };
+    getters.set(authoredName, getter);
+  }
+  return getter;
+}
+
+function ambiguousIndexName(
+  input: Pick<IndexReferencesInput, 'namespaceId' | 'tableName'>,
+  authoredName: string,
+) {
   return structuredError(
     'ORM.ARGUMENT_INVALID',
     `Table "${input.tableName}" has more than one index named "${authoredName}".`,

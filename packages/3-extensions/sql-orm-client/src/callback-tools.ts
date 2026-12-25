@@ -182,6 +182,23 @@ function createOrmFunctions<TContract extends Contract<SqlStorage>>(
   );
 }
 
+const lazyIndexes = Symbol('lazyIndexes');
+
+interface LazyIndexes {
+  readonly read: () => Readonly<Record<string, IndexReference>>;
+  value: Readonly<Record<string, IndexReference>> | undefined;
+}
+
+// One getter function serves every call, because V8 gives an object with a getter of its own a hidden class of its own, which keeps the whole call until a full garbage collection.
+const indexesProperty: PropertyDescriptor & ThisType<{ readonly [lazyIndexes]: LazyIndexes }> = {
+  enumerable: true,
+  get() {
+    const indexes = this[lazyIndexes];
+    indexes.value ??= indexes.read();
+    return indexes.value;
+  },
+};
+
 /**
  * The second argument of a `where` or `orderBy` callback. `indexes` is read lazily, once.
  */
@@ -195,15 +212,16 @@ export function createCallbackTools<
   indexes: () => Readonly<Record<string, IndexReference>>,
   place: ComparisonPlace = {},
 ): ModelCallbackTools<TContract, ModelName, NsId, VariantValue> {
-  let resolved: Readonly<Record<string, IndexReference>> | undefined;
-  return Object.freeze({
-    fns: createOrmFunctions(context, place),
-    get indexes() {
-      resolved ??= indexes();
-      return blindCast<
-        ModelCallbackTools<TContract, ModelName, NsId, VariantValue>['indexes'],
-        "the storage table states each index's name, columns, type and options at runtime; the declared type is the contract's own statement about the same indexes"
-      >(resolved);
-    },
-  });
+  const lazy: LazyIndexes = { read: indexes, value: undefined };
+  return Object.freeze(
+    blindCast<
+      ModelCallbackTools<TContract, ModelName, NsId, VariantValue>,
+      "the storage table states each index's name, columns, type and options at runtime; the declared type is the contract's own statement about the same indexes"
+    >(
+      Object.defineProperties(
+        { fns: createOrmFunctions(context, place) },
+        { [lazyIndexes]: { value: lazy }, indexes: indexesProperty },
+      ),
+    ),
+  );
 }

@@ -7,6 +7,7 @@ import type {
   RuntimeMiddleware,
 } from '../src/execution/runtime-middleware';
 import {
+  accessorsOf,
   collect,
   contextFields,
   exec,
@@ -14,6 +15,7 @@ import {
   type MockExec,
   queryStatement,
   recorder,
+  startedActivities,
   yieldRows,
 } from './statement-fixtures';
 
@@ -186,28 +188,11 @@ describe('statement activity lifecycle', () => {
       expect(query?.id).not.toBe(execute?.id);
     });
 
-    it('reads the plan annotations only when a hook reads the activity annotations', async () => {
-      const ownKeys = vi.fn((target: object) => Reflect.ownKeys(target));
-      const annotations = new Proxy<Record<string, unknown>>({ codecs: {} }, { ownKeys });
-      const plan = { ...exec, meta: { ...exec.meta, annotations } };
-      const run = (middleware: RuntimeMiddleware<MockExec>[]) =>
-        executeStatement(
-          { middleware, plan, context: contextFields(), parent: undefined },
-          async () => ({ affectedRows: 0 }),
-        );
+    it('has only plain properties, so V8 frees it with the call', async () => {
+      const activities: Activity[] = [];
+      await collect(queryStatement([startedActivities(activities)], () => yieldRows([{ id: 1 }])));
 
-      await run([]);
-      expect(ownKeys).not.toHaveBeenCalled();
-
-      await run([
-        {
-          name: 'reader',
-          async activityStarted(activity) {
-            void activity.annotations.size;
-          },
-        },
-      ]);
-      expect(ownKeys).toHaveBeenCalled();
+      expect(accessorsOf(activities[0])).toEqual([]);
     });
 
     it('passes the same activity and context to every hook', async () => {
