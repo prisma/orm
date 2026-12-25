@@ -1068,6 +1068,17 @@ export function resolveRowIdentityColumns(
   return identity?.columns ?? [];
 }
 
+/** The columns the database guarantees to identify a row: a table's {@link resolveRowIdentityColumns}, and none for a view, whose unique keys are only its author's word. */
+export function resolveEnforcedIdentityColumns(
+  contract: Contract<SqlStorage>,
+  namespaceId: string,
+  tableName: string,
+): readonly string[] {
+  return modelSourceNamed(contract.storage, namespaceId, tableName)?.entityKind === 'view'
+    ? []
+    : resolveRowIdentityColumns(contract, namespaceId, tableName);
+}
+
 function uniqueKeysOf(source: ModelSource): readonly { readonly columns: readonly string[] }[] {
   return source.entityKind === 'table' ? source.table.uniques : (source.view.uniqueKeys ?? []);
 }

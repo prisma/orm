@@ -26,7 +26,12 @@ const posts = await db.Post
 ```
 
 - **The one-query include.** Where the contract requires `db.jsonAgg`, `db.outerReferencesInDerivedTables` and `db.jsonAggWithoutTruncation`, each include is a correlated subquery in the parent's `SELECT` that aggregates the related rows into JSON, so the read above is one statement.
-- **One query per relation.** Where any of the three is missing, the client reads the parent rows, then for each include one statement that reads the related rows of all those parents by the parents' identity, and attaches each related row to its parent. The read above is three statements. `limit`, `offset`, `distinct`, `distinctOn` and aggregates still run in SQL, per parent. The key lists are split into statements of at most 10 000 bound parameters and an estimated 1 MiB of key values. A read of several statements opens no transaction; a write that returns rows with includes reads them inside its own transaction. Every parent table needs a primary key or a unique key whose columns are all `NOT NULL`, or the read fails with `ORM.ROW_IDENTITY_MISSING`, and a prepared read with includes fails with `ORM.CAPABILITY_MISSING`, because a prepared read is one statement.
+- **One query per relation.** Where any of the three is missing, the client reads the parent rows, then the related rows of all those parents, with one statement for each include. The read above is three statements; a very large set of parents takes more. `limit`, `offset`, `distinct`, `distinctOn` and aggregates still run in SQL, per parent.
+  - **How rows are matched.** By the table's primary key, or a unique key whose columns are all `NOT NULL`. For a view, or a table with neither, by the values of the relation's columns, which the database compares. A relation on a type without equality, such as JSON on MySQL and MariaDB, is then refused with `ORM.ROW_IDENTITY_MISSING`.
+  - **What needs a key.** A write that returns its rows with includes, which otherwise fails with `ORM.ROW_IDENTITY_MISSING`.
+  - **What it can't do.** A prepared read with includes fails with `ORM.CAPABILITY_MISSING`, because a prepared read is one statement.
+
+  [ADR 164](../../../docs/architecture%20docs/adrs/ADR%20164%20-%20Repository%20Layer.md#10-matching-related-rows-to-their-parents) has the limits of a statement, and the SQL.
 
 There is no switch between the two: the contract's required capabilities decide ([ADR 164](../../../docs/architecture%20docs/adrs/ADR%20164%20-%20Repository%20Layer.md), [ADR 296](../../../docs/architecture%20docs/adrs/ADR%20296%20-%20Prisma%208%20has%20no%20relationLoadStrategy.md)).
 
@@ -281,7 +286,7 @@ A model whose contract storage names a view is queried like any other: filters, 
 - **No writes.** `create`, `updateFirst`, `deleteAll` and the other write methods don't compile on it, on any collection of the model: after `select()`, in a fragment's body, and on `this` in a custom class. The error says that the model is read from a database view. That doesn't depend on the data, so an empty list and data of type `any` are refused too. A write forced past the types throws `ORM.OPERATION_UNSUPPORTED`, naming the view, and sends nothing. Code that is generic over the model or the contract compiles, because the types can't tell there, and is refused at run time. The same goes for a custom class over a model name that one namespace reads from a view and another stores in a table, because the class serves both.
 - **No nested writes.** A relation to such a model takes no callback in the data of `create` or `updateFirst`, also when the relation's columns are on the written row; set those fields instead. A value of type `any` does compile there, and is refused at run time.
 - **A missing related row.** No foreign key guarantees the related row, so a to-one include gives `null` where it is missing, and a to-many include gives an empty array.
-- **Includes from the view that load with one query per relation** match the related rows to the view's rows by the view's unique key, so they need one whose fields are all required, and throw `ORM.ROW_IDENTITY_MISSING` without it. An include from a table to the view needs no key, nor does one that loads in one query.
+- **Includes from the view need no unique key.** With one query per relation they are matched by the values of the relation's columns, never by a unique key the view states, because the database doesn't enforce it.
 
 ## Optional filters
 

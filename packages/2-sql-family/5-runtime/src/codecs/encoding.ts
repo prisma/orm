@@ -11,6 +11,7 @@ import {
   collectOrderedParamRefs,
   type SqlCodecCallContext,
 } from '@internal/sql-relational-core/ast';
+import { isEncodedValue } from '@internal/sql-relational-core/family-wiring';
 import type { SqlExecutionPlan } from '@internal/sql-relational-core/plan';
 import { isInvariantError } from '@internal/utils/invariant-error';
 import { isStructuredError } from '@internal/utils/structured-error';
@@ -45,6 +46,25 @@ function resolveParamCodec(
 
 function paramLabel(metadata: ParamMetadata, paramIndex: number): string {
   return metadata.name ?? `param[${paramIndex}]`;
+}
+
+/** Refuses a value no driver returns, such as a `Date` that middleware put in place of an encoded value, which the driver might write in a form of its own. */
+function requireDriverForm(value: unknown, metadata: ParamMetadata, paramIndex: number): unknown {
+  if (
+    typeof value === 'string' ||
+    typeof value === 'number' ||
+    typeof value === 'bigint' ||
+    typeof value === 'boolean' ||
+    value instanceof Uint8Array
+  ) {
+    return value;
+  }
+  const label = paramLabel(metadata, paramIndex);
+  throw runtimeError(
+    'RUNTIME.ENCODE_FAILED',
+    `Failed to send parameter ${label}: it is marked as already encoded, so it has to be text, a number, a bigint, a boolean or bytes, as the driver returns them`,
+    { label, paramIndex },
+  );
 }
 
 function wrapEncodeFailure(
@@ -98,6 +118,10 @@ async function encodeParamValue(
 ): Promise<unknown> {
   if (value === null || value === undefined) {
     return null;
+  }
+
+  if (isEncodedValue(value)) {
+    return requireDriverForm(value.wire, metadata, paramIndex);
   }
 
   const codec = resolveParamCodec(metadata, contractCodecs);

@@ -157,36 +157,26 @@ describe.each([
   });
 });
 
-describe('including relations of a view that states no unique key', () => {
-  const totals = (db: Db) =>
-    db.orm.public.StockTotal.select('stockId', 'place')
-      .include('stock')
-      .orderBy([(total) => total.stockId.asc(), (total) => total.place.asc()])
-      .all();
-
-  it('works in one query', async () => {
-    await using(contract, async (db) => {
-      expect(await totals(db)).toEqual([
+it.each([
+  ['one query', contract],
+  ['one query per relation', perRelation],
+] as const)(
+  'includes a relation of a view that states no unique key in %s',
+  async (_name, used) => {
+    await using(used, async (db) => {
+      const totals = await db.orm.public.StockTotal.select('stockId', 'place')
+        .include('stock')
+        .orderBy([(total) => total.stockId.asc(), (total) => total.place.asc()])
+        .all();
+      expect(totals).toEqual([
         { stockId: 'a', place: 'north', stock: { id: 'a', name: 'Apples' } },
         { stockId: 'a', place: 'south', stock: { id: 'a', name: 'Apples' } },
         { stockId: 'b', place: 'north', stock: { id: 'b', name: 'Beans' } },
         { stockId: 'gone', place: 'south', stock: null },
       ]);
     });
-  });
-
-  it('is refused, naming the view, where includes load with one query per relation', async () => {
-    await using(perRelation, async (db) => {
-      await expect(totals(db)).rejects.toMatchObject({
-        code: 'ORM.ROW_IDENTITY_MISSING',
-        message:
-          'Cannot load include "stock" of model "StockTotal": view "stock_total" states no unique key whose fields are all required, to match the included rows to their parent rows by.',
-        fix: "State a unique key on the view's model whose fields are all required, or query the related model separately.",
-        meta: { model: 'StockTotal', view: 'stock_total', include: 'stock' },
-      });
-    });
-  });
-});
+  },
+);
 
 describe('querying a view', () => {
   it('filters a table through a view, and a view through a table', async () => {

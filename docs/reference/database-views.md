@@ -114,13 +114,13 @@ If a type is wrong, `prisma db verify` names the type the view returns, and says
 **Prisma takes your word for what is optional and what is unique.** PostgreSQL doesn't record either for a view, so Prisma can't check them, and a mistake shows up in your results:
 
 - A field that you declare as required, but that can be null, gives you `null` where the types promise a value. `spent` is optional because `sum()` gives null when every price is null. When you aren't sure, make the field optional.
-- A unique key that isn't unique gives you one of several rows, and can attach the rows of an include to the wrong parent. State a key only when the view's SQL guarantees it. `customerId` is unique because the view groups by exactly that column.
+- A unique key that isn't unique gives you one of several rows, from `whereUnique()` and through a one-to-one relation to the view. State a key only when the view's SQL guarantees it. `customerId` is unique because the view groups by exactly that column. A view needs no unique key to be read, or to include its relations.
 
 ### What a view can state
 
 | | In a Prisma schema | In TypeScript |
 | --- | --- | --- |
-| A row's identity | `@unique` on a field, or `@@unique([…])` for several fields together | `.unique()` on a field, or `uniques` in `.attributes()` |
+| That rows are unique, for `whereUnique()` and for a one-to-one relation to the view | `@unique` on a field, or `@@unique([…])` for several fields together | `.unique()` on a field, or `uniques` in `.attributes()` |
 | A field | Every type a table's field can have, with `?`, `[]` and `@map` | Every type a table's field can have, with `.optional()`, `.many()` and `.column()` |
 | Relations | `@relation` with `fields`, `references` and a name, and the list or single field on the other side | `rel.belongsTo`, `rel.hasMany`, `rel.hasOne` and `rel.manyToMany` |
 | How a difference is treated | `@@control`, as below | `control` in `.sql()`, as below |
@@ -255,6 +255,8 @@ totals: rel.hasOne(CustomerTotals, { by: 'customerEmail', localFields: 'email' }
 ```
 
 When you declare both sides of a relation, they have to join on the same fields. Here `by` in `Customer` and `from` in `CustomerTotals` both name `customerEmail`, so Prisma takes them for two sides of one relation. Without `localFields`, `Customer` would join on its `id` while the view refers to `email`. Such a contract is refused, with the fields to write.
+
+A view can always include its relations, with one exception. Where [the capabilities your contract lists](capabilities.md) don't allow an include in one query, Prisma loads it with a second query, and a relation can't join on a column whose values the database doesn't compare for equality, such as `json` in PostgreSQL. The include then fails with [`ORM.ROW_IDENTITY_MISSING`](error-reference.md). `jsonb` works.
 
 For a many-to-many relation, `through` is the junction, which has to be a table. If it has relations or foreign keys to the two models, this relation has to agree with them.
 
@@ -569,7 +571,7 @@ rawSql({
 
 ### Includes from a view
 
-A contract that lists the capabilities of `sqlite3_38` or `sqlite3_39` loads an include in one query, and a view then needs no unique key. Without those capabilities Prisma loads each relation with a query of its own. An include *from* a view then fails unless the view states a unique key whose fields are all required, and the error says so.
+A contract that lists the capabilities of `sqlite3_38` or `sqlite3_39` loads an include in one query. Without those capabilities Prisma loads each relation with a query of its own, and gives the same rows.
 
 ## Move from a table that Prisma doesn't manage
 

@@ -36,12 +36,6 @@ const Totals = model('Totals', {
     customer: rel.belongsTo(Customer, { from: 'customerId', to: 'id', optional: true }),
   },
 }).sql({ view: 'totals' });
-const PriceOfOrder = model('PriceOfOrder', {
-  fields: { customerId: field.column(type.Int()), price: field.column(type.Float()) },
-  relations: {
-    customer: rel.belongsTo(Customer, { from: 'customerId', to: 'id', optional: true }),
-  },
-}).sql({ view: 'price_of_order' });
 
 const Advised = model('Advised', {
   fields: {
@@ -75,7 +69,6 @@ const contractRequiring = (...without: readonly string[]) =>
       }).sql({ table: 'customer' }),
       Order,
       Totals,
-      PriceOfOrder,
       Advised,
       NumberInDecimalColumn,
       DecimalTotal,
@@ -131,7 +124,6 @@ withTempDir(({ createTempDir }) => {
         SELECT cast(price AS real) AS asFloat, cast(price AS text) AS asDecimal FROM prisma7;
       CREATE VIEW decimal_total AS SELECT sum(price) AS total FROM (SELECT '9.50' AS price UNION ALL SELECT '10.10');
       CREATE VIEW float_total AS SELECT cast(total AS real) AS total FROM decimal_total;
-      CREATE VIEW price_of_order AS SELECT customerId, price FROM "order";
     `);
     db.close();
   });
@@ -177,28 +169,6 @@ withTempDir(({ createTempDir }) => {
           { customerId: 1, customer: { id: 1, name: 'Ada' } },
           { customerId: 9, customer: null },
         ]);
-      });
-    });
-  });
-
-  it('includes from a view without a unique key in one query, and refuses one per relation', async () => {
-    const prices = (db: Db) =>
-      db.orm.PriceOfOrder.select('price')
-        .include('customer')
-        .orderBy((p) => p.price.asc())
-        .all();
-    const ada = { id: 1, name: 'Ada' };
-    await using(contract, async (db) => {
-      expect(await prices(db)).toEqual([
-        { price: 1, customer: ada },
-        { price: 2.5, customer: ada },
-        { price: 4, customer: null },
-      ]);
-    });
-    await using(perRelation, async (db) => {
-      await expect(prices(db)).rejects.toMatchObject({
-        code: 'ORM.ROW_IDENTITY_MISSING',
-        meta: { model: 'PriceOfOrder', view: 'price_of_order', include: 'customer' },
       });
     });
   });

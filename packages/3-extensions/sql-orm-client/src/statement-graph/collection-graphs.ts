@@ -23,7 +23,11 @@ import {
   type UniqueStructure,
   uniqueStructuresOf,
 } from '../collection-contract';
-import type { DescribeCollectionRowsOptions } from '../collection-dispatch';
+import {
+  type DescribeCollectionRowsOptions,
+  readsNoRows,
+  relatedReadsOf,
+} from '../collection-dispatch';
 import { requireVariantTable } from '../collection-tables';
 import { loadsIncludesPerRelation } from '../include-strategy';
 import {
@@ -322,6 +326,12 @@ export function deleteAllGraph(collection: DescribeCollectionRowsOptions, return
   if (returns === 'count') {
     b.graph.setResult(addDeleteAll(b, collection, { filters: [], links: [] }, whereOf(collection)));
     return b.graph;
+  }
+  if (
+    loadsIncludesPerRelation(collection.context.contract, state.includes) &&
+    state.includes.flatMap(relatedReadsOf).some((read) => !readsNoRows(read))
+  ) {
+    requireIdentityColumnsForIncludes(collection);
   }
   const where = whereOf(collection);
   const find = findRows(b, selectRowsAst(collection, state).withWhere(where), noInputs);
@@ -1299,7 +1309,7 @@ export function requireOnlyCollidingKey(
 export function requireIdentityColumnsForIncludes(collection: DescribeCollectionRowsOptions): void {
   const [include] = collection.state.includes;
   if (include !== undefined && identityColumnsOf(collection).length === 0) {
-    throw identityMissing(collection.context.contract, modelOf(collection), include.relationName);
+    throw identityMissing(modelOf(collection), include.relationName);
   }
 }
 

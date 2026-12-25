@@ -5,6 +5,7 @@ import { readGraph } from '../../src/statement-graph/read-graph';
 import type { CollectionState } from '../../src/types';
 import { defineContract, field, model, rel } from '../contract-builder';
 import { buildTestContextFromContract, createMockRuntime, perRelation } from '../helpers';
+import { printGraph } from './print-graph';
 
 const UserBase = model('User', {
   fields: {
@@ -39,34 +40,41 @@ function readGraphOf(modelName: 'User' | 'Log', state: CollectionState) {
   return readGraph({ context, state, modelName, namespaceId: 'public' });
 }
 
-function refusal(meta: { model: string; table: string; include: string }) {
-  return expect.objectContaining({
-    code: 'ORM.ROW_IDENTITY_MISSING',
-    message: `Cannot load include "${meta.include}" of model "${meta.model}": table "${meta.table}" has no primary key, and no unique constraint whose columns are all NOT NULL, to match the included rows to their parent rows by.`,
-    meta,
-  });
+function statementsOf(modelName: 'User' | 'Log', state: CollectionState) {
+  return printGraph(readGraphOf(modelName, state));
 }
 
 describe('a read with includes, one query per relation, from a table with no identity', () => {
-  it('refuses an include of the top level', () => {
+  it('matches an include of the top level by the columns of the relation', () => {
     const state = collectionOf('Log').include('author').state;
 
-    expect(() => readGraphOf('Log', state)).toThrow(
-      refusal({ model: 'Log', table: 'logs', include: 'author' }),
-    );
+    expect(statementsOf('Log', state)).toMatchInlineSnapshot(`
+      "n1 Find logs
+      n2 FindRelated users by (user_id, __prisma_raw_1) <- Rows n1
+      n3 NestJoin author <- WholeRows n1, WholeRows n2
+      result: n3"
+    `);
   });
 
-  it('refuses an include of a nested level', () => {
+  it('matches each level by its own rule, the table with a primary key by that key', () => {
     const state = collectionOf('User').include('logs', (logs) => logs.include('author')).state;
 
-    expect(() => readGraphOf('User', state)).toThrow(
-      refusal({ model: 'Log', table: 'logs', include: 'author' }),
-    );
+    expect(statementsOf('User', state)).toMatchInlineSnapshot(`
+      "n1 Find users
+      n2 FindRelated logs by (id) <- Rows n1
+      n3 FindRelated users by (user_id, __prisma_raw_1) <- Rows n2
+      n4 NestJoin author <- WholeRows n2, WholeRows n3
+      n5 NestJoin logs <- WholeRows n1, WholeRows n4
+      result: n5"
+    `);
   });
 
-  it('reads an include limited to no rows, which needs no identity', () => {
+  it('sends no statement for an include limited to no rows', () => {
     const state = collectionOf('Log').include('author', (author) => author.limit(0)).state;
 
-    expect(() => readGraphOf('Log', state)).not.toThrow();
+    expect(statementsOf('Log', state)).toMatchInlineSnapshot(`
+      "n1 Find logs
+      result: n1"
+    `);
   });
 });

@@ -1,24 +1,25 @@
-import type { Contract } from '@internal/contract/types';
 import { modelSourceNamed } from '@internal/sql-contract/family-wiring';
-import type { SqlStorage } from '@internal/sql-contract/types';
+import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { InvariantError } from '@internal/utils/invariant-error';
-import { resolveRowIdentityColumns } from '../collection-contract';
 import { type HiddenColumns, readsNoRows, relatedReadsOf } from '../collection-dispatch';
-import { projectTableColumn } from '../mutation-statements';
+import { hasTrait } from '../column-codec';
+import type { KeyList } from '../key-list';
+import { projectTableColumns } from '../mutation-statements';
 import { ormError } from '../orm-errors';
 import { relatedRowsSelect } from '../query-plan-select';
 import type { CollectionState, IncludeExpr } from '../types';
 import type { ColumnMapping, NodeId } from './edge';
-import { FindRelated, RELATED_KEY_LIMITS } from './find-related';
+import { FindRelated } from './find-related';
 import type { Graph } from './graph';
 import type { Builder, Model } from './model-statements';
 import { type Nest, NestJoin } from './nest-join';
+import { IdentityMatch, ListMatch } from './parent-match';
 import { Rows } from './rows';
 import { WholeRows } from './whole-rows';
 
 type ParentModel = Pick<Model, 'modelName' | 'tables'>;
 
-/** Reads the rows of each include one query per relation, matched to the parent rows by the parent table's identity, which every level must have. */
+/** Reads the rows of each include one query per relation, matched to the parent rows by the identity the database enforces, or without one by the values of the relation's columns. */
 export function addIncludeNodes(
   b: Builder,
   parent: NodeId,
@@ -26,36 +27,40 @@ export function addIncludeNodes(
   includes: readonly IncludeExpr[],
 ): NodeId {
   const reads = includes.flatMap(relatedReadsOf).filter((read) => !readsNoRows(read));
-  const [first] = reads;
-  if (first === undefined) {
+  if (reads.length === 0) {
     return parent;
   }
   const { graph, context } = b;
   const { contract } = context;
-  const parentTables = parentModel.tables;
-  const { namespaceId, tableName } = parentTables.root.storage;
-  const identity = resolveRowIdentityColumns(contract, namespaceId, tableName);
-  if (identity.length === 0) {
-    throw identityMissing(contract, parentModel, first.include.relationName);
-  }
-  const { root } = parentTables;
-  const keyColumns = identity.map((column): ColumnMapping => {
-    const item = projectTableColumn(contract, root, column);
-    return [item, item];
-  });
+  const { tables } = parentModel;
   const children = reads.map(({ name, include }) => {
-    const { ast, parentKey } = relatedRowsSelect(
+    const { ast, parentKey, keyList, identity } = relatedRowsSelect(
       contract,
       context.aggregateDescriptors,
-      parentTables,
+      tables,
       include,
     );
-    const found = new FindRelated(ast, keyColumns, RELATED_KEY_LIMITS);
+    if (keyList !== undefined) {
+      requireComparable(context, parentModel, include.relationName, keyList);
+    }
+    const match =
+      keyList === undefined
+        ? new IdentityMatch(
+            projectTableColumns(contract, tables.root, identity).map(
+              (item): ColumnMapping => [item, item],
+            ),
+          )
+        : new ListMatch(keyList);
+    const found = new FindRelated(ast, match);
     const read = graph.add(found, {
-      keys: new Rows(parent, keyColumns),
+      keys: new Rows(parent, match.keyColumns),
       state: graph.stateEdgesFor(found),
     });
-    const nest: Nest = { name, identity, parentKey };
+    const nest: Nest = {
+      name,
+      by: keyList === undefined ? { identity } : { numbered: keyList.columns },
+      parentKey,
+    };
     const rows =
       include.scalar === undefined
         ? addIncludeNodes(
@@ -73,29 +78,41 @@ export function addIncludeNodes(
   });
 }
 
-export function identityMissing(
-  contract: Contract<SqlStorage>,
+/** Refuses a relation on a column whose type the database can't compare, or not with a value Prisma sends, because its rows could go missing without an error. */
+function requireComparable(
+  context: ExecutionContext,
   { modelName, tables }: ParentModel,
   include: string,
-) {
+  keyList: KeyList,
+): void {
+  const column = keyList.columns.find(
+    ({ decoded: { codec } }) =>
+      codec !== undefined && (codec.many === true || !hasTrait(context, codec.codecId, 'equality')),
+  )?.decoded.alias;
+  if (column === undefined) return;
   const { namespaceId, tableName } = tables.root.storage;
-  const entityKind =
-    modelSourceNamed(contract.storage, namespaceId, tableName)?.entityKind ?? 'table';
-  const missing =
-    entityKind === 'table'
-      ? `table "${tableName}" has no primary key, and no unique constraint whose columns are all NOT NULL`
-      : `view "${tableName}" states no unique key whose fields are all required`;
+  const isView =
+    modelSourceNamed(context.contract.storage, namespaceId, tableName)?.entityKind === 'view';
+  const reason = isView
+    ? `"${tableName}" is a view`
+    : `table "${tableName}" has no primary key, and no unique constraint whose columns are all NOT NULL`;
+  throw ormError(
+    'ORM.ROW_IDENTITY_MISSING',
+    `Cannot load include "${include}" of model "${modelName}": ${reason}, so the included rows are matched by the relation's columns, and values of column "${column}" can't be compared for equality.`,
+    {
+      fix: `${isView ? 'Relate' : 'Add a primary key to the table, relate'} the models by a column of another type, or query the related model separately.`,
+      meta: { model: modelName, [isView ? 'view' : 'table']: tableName, include, column },
+    },
+  );
+}
+
+/** A write needs the identity of its rows to return them with includes. */
+export function identityMissing({ modelName, tables }: ParentModel, include: string) {
+  const { tableName } = tables.root.storage;
   return ormError(
     'ORM.ROW_IDENTITY_MISSING',
-    `Cannot load include "${include}" of model "${modelName}": ${missing}, to match the included rows to their parent rows by.`,
-    {
-      ...(entityKind === 'view'
-        ? {
-            fix: "State a unique key on the view's model whose fields are all required, or query the related model separately.",
-          }
-        : {}),
-      meta: { model: modelName, [entityKind]: tableName, include },
-    },
+    `Cannot load include "${include}" of model "${modelName}": table "${tableName}" has no primary key, and no unique constraint whose columns are all NOT NULL, to match the included rows to their parent rows by.`,
+    { meta: { model: modelName, table: tableName, include } },
   );
 }
 

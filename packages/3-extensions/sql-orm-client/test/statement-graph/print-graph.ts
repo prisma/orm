@@ -121,7 +121,7 @@ function printWrittenRowCheck(node: WrittenRowCheck): string {
 }
 
 function printFindRelated(node: FindRelated): string {
-  const keys = node.keyColumns.map(([, target]) => target.alias).join(', ');
+  const keys = node.match.keyColumns.map(([, target]) => target.alias).join(', ');
   return `FindRelated ${sourceName(innermost(node.ast))} by (${keys})`;
 }
 
