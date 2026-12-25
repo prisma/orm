@@ -104,7 +104,7 @@ describe('MongoMigrationPlanner, collections of other contract spaces', () => {
       ),
     ).toEqual({
       applied: [],
-      classes: ['destructive', 'destructive'],
+      classes: ['widening', 'destructive'],
       dataLoss: [
         {
           operationIndex: 1,
@@ -113,7 +113,7 @@ describe('MongoMigrationPlanner, collections of other contract spaces', () => {
           subject: { kind: 'storage', name: 'orphans' },
         },
       ],
-      labels: ['Drop index on orphans (name:1)', 'Drop collection orphans'],
+      labels: ['Drop index name_1 on orphans (name:1)', 'Drop collection orphans'],
     });
   });
 
@@ -127,7 +127,7 @@ describe('MongoMigrationPlanner, collections of other contract spaces', () => {
           ownership: ownershipOf('users', 'events'),
         }),
       ).labels,
-    ).toEqual(['Drop index on users (email:1)']);
+    ).toEqual(['Drop index email_1 on users (email:1)']);
   });
 
   it('refuses a rename statement out of a collection another space declares', () => {
@@ -163,7 +163,7 @@ describe('MongoMigrationPlanner, collections of other contract spaces', () => {
       ),
     ).toMatchObject({
       dataLoss: [],
-      labels: ['Create collection app_events', 'Create index on app_events (name:1)'],
+      labels: ['Create collection app_events', 'Create index name_1 on app_events (name:1)'],
     });
   });
 

@@ -179,21 +179,21 @@ describe('Journey: MongoDB collections an extension declares', {
     return { ctx, db, state, before };
   }
 
-  it.each([
-    'data-loss-with-consent',
-    'data-loss-permitted',
-  ])('db update again changes nothing, under %s', async (dataLoss) => {
-    const { ctx, db, state, before } = await setupApplied();
-    const recorded = await db
-      .collection('prisma_config')
-      .updateMany({}, { $set: { 'policies.dataProtection.dataLoss': dataLoss } });
-    expect(recorded.matchedCount).toBe(1);
+  it.each(['data-loss-with-consent', 'data-loss-permitted'])(
+    'db update again changes nothing, under %s',
+    async (dataLoss) => {
+      const { ctx, db, state, before } = await setupApplied();
+      const recorded = await db
+        .collection('prisma_config')
+        .updateMany({}, { $set: { 'policies.dataProtection.dataLoss': dataLoss } });
+      expect(recorded.matchedCount).toBe(1);
 
-    const again = await runDbUpdate(ctx, ['--no-interactive', '--json']);
+      const again = await runDbUpdate(ctx, ['--no-interactive', '--json']);
 
-    expectSuccess(again, 'second db update');
-    expect(await state()).toEqual(before);
-  });
+      expectSuccess(again, 'second db update');
+      expect(await state()).toEqual(before);
+    },
+  );
 
   it('db update still asks before it drops a collection no contract declares', async () => {
     const { ctx, db, state, before } = await setupApplied();

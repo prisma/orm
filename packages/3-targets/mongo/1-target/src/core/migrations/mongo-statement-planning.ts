@@ -287,7 +287,9 @@ export function planStatements(input: {
   );
   if (takingOver.length > 0) {
     return notOk(
-      takingOver.flatMap((change) => anotherSpaceOwnsRefusals(change, fromContract, input.contract)),
+      takingOver.flatMap((change) =>
+        anotherSpaceOwnsRefusals(change, fromContract, input.contract),
+      ),
     );
   }
   const sharedRoute = sharedRouteOf({
