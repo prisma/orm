@@ -43,6 +43,8 @@ pnpm compare before tree --requests customer,signup --rounds 10
 
 **One run can't show a difference of 5%.** On a shared machine with 16 cores, a build and its copy differed by up to 10% on one request in a run of 5 rounds, and by up to 6% in a run of 8. Use more rounds, and believe a small difference only when two runs show it and it is larger than the one between the copies. Every round's samples are kept as JSON in `.builds/results/`, so runs can be combined.
 
+**Judge results against Prisma 7 only from runs with all ten requests.** A request measured alone gives another share: `customer` took 118% of Prisma 7's CPU time alone, and 124 to 127% in runs with all ten. `--requests` is for comparing builds of Prisma 8 with each other.
+
 - The same apps run on every build, so they can only use API that the oldest one has.
 - Other packages get the versions that the repository has when a build is made. The report lists those that differ between the builds.
 - Kept builds are folders in `.builds/`. To keep a new build under the same name, delete the old folder first.
