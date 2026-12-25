@@ -17,6 +17,7 @@ import { mongoTargetDescriptor } from '../src/core/migrations/control-target';
 import { createCollection } from '../src/core/migrations/migration-factories';
 import { serializeMongoOps } from '../src/core/migrations/mongo-ops-serializer';
 import { MongoMigrationPlanner } from '../src/core/migrations/mongo-planner';
+import { reservedCollectionUses } from '../src/core/migrations/reserved-collections';
 import { contract, renameModel, schemaCollection } from './mongo-statement-fixtures';
 
 function contractWith(collection: string): MongoContract {
@@ -98,7 +99,7 @@ describe("collections of Prisma's names in a contract", () => {
     const whyOf = (result: ReturnType<typeof plan>) =>
       result.kind === 'failure' ? result.conflicts.map(({ why }) => why) : undefined;
     const reserved =
-      'Collection names that begin with "prisma_" are Prisma\'s, so that a later release can add a collection of its own without meeting one of a project. This command has changed none of the project\'s collections.';
+      'Collection names that begin with "prisma_" are Prisma\'s, so that a later release can add a collection of its own. This command has changed none of the project\'s collections.';
 
     it('is refused in the application, with how its documents move', () => {
       expect(whyOf(plan('prisma_locks', 'app', contractWith('prisma_locks')))).toEqual([
@@ -158,14 +159,47 @@ describe("collections of Prisma's names in a contract", () => {
   });
 });
 
+it('an enum or a value object whose name begins with prisma_ is no collection', () => {
+  const base = contractWith('users');
+  const { entries } = base.storage.namespaces['unbound'] ?? { entries: {} };
+  const named = {
+    ...base,
+    storage: {
+      ...base.storage,
+      namespaces: {
+        unbound: {
+          id: 'unbound',
+          entries: {
+            ...entries,
+            valueSet: { prisma_role: {} },
+            valueObject: { prisma_address: {} },
+          },
+        },
+      },
+    },
+  } as unknown as MongoContract;
+
+  expect(reservedCollectionUses('app', named)).toEqual([]);
+});
+
 describe('a project whose documents are in a collection whose name is now reserved', () => {
   const FIELDS = ['_id', 'name'];
-  const lockIn = (collection: string, model = 'Lock') =>
-    contract(collection, { [model]: { collection, fields: FIELDS } }, { [collection]: {} });
+  const lockIn = (
+    collection: string,
+    { model = 'Lock', control }: { readonly model?: string; readonly control?: 'external' } = {},
+  ) =>
+    contract(
+      `${model} in ${collection}`,
+      { [model]: { collection, fields: FIELDS } },
+      { [collection]: control === undefined ? {} : { control } },
+    );
   const planMove = (options: {
+    readonly from?: MongoContract | null;
     readonly to?: MongoContract;
     readonly live?: readonly string[];
+    readonly unread?: readonly string[];
     readonly fromDatabase?: boolean;
+    readonly additive?: boolean;
     readonly statements?: Parameters<MongoMigrationPlanner['plan']>[0]['statements'];
   }) =>
     new MongoMigrationPlanner().plan({
@@ -173,10 +207,16 @@ describe('a project whose documents are in a collection whose name is now reserv
       contract: options.to ?? lockIn('app_locks'),
       schema: new MongoSchemaIR(
         (options.live ?? []).map((name) => schemaCollection(name)),
-        { fromDatabase: options.fromDatabase ?? true },
+        {
+          fromDatabase: options.fromDatabase ?? true,
+          unreadCollections: options.unread ?? ['prisma_locks'],
+        },
       ),
-      policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
-      fromContract: lockIn('prisma_locks'),
+      policy: {
+        allowedOperationClasses:
+          options.additive === true ? ['additive'] : ['additive', 'widening', 'destructive'],
+      },
+      fromContract: options.from === undefined ? lockIn('prisma_locks') : options.from,
       origin: null,
       statements: options.statements ?? [],
       frameworkComponents: [mongoTargetDescriptor],
@@ -193,28 +233,68 @@ describe('a project whose documents are in a collection whose name is now reserv
       },
     ],
   };
+  const warned = {
+    kind: 'success',
+    warnings: expect.arrayContaining([
+      {
+        kind: 'MIGRATION.COLLECTION_NOT_READ',
+        summary:
+          'Collection "prisma_locks" is not read, because names that begin with "prisma_" are Prisma\'s',
+        why: expect.stringMatching(
+          /^A later release of Prisma may have made it .* leave it alone\. But if an earlier version of this project's contract stored a model in "prisma_locks", its documents are still there and no model reads them now\. The upgrade instructions at https:/,
+        ),
+      },
+    ]),
+  };
 
   it('a plan from the database refuses to leave the documents behind', () => {
     expect(planMove({})).toEqual(refused);
   });
 
-  it('it does so too when the model is renamed with the collection', () => {
+  it('it does so too when the model is renamed with the collection by a statement', () => {
     expect(
       planMove({
-        to: lockIn('app_locks', 'AppLock'),
+        to: lockIn('app_locks', { model: 'AppLock' }),
         statements: [renameModel('Lock', 'AppLock')],
       }),
     ).toEqual(refused);
   });
 
-  it('a plan from the database goes on once the collection is renamed by hand', () => {
-    const result = planMove({ live: ['app_locks'] });
+  it.each([
+    { when: 'the signed contract is not known', options: { from: null } },
+    { when: 'db init adds the collection', options: { from: null, additive: true } },
+    {
+      when: 'the model is renamed with no statement',
+      options: { to: lockIn('app_locks', { model: 'AppLock' }) },
+    },
+    { when: 'the new collection exists', options: { live: ['app_locks'] } },
+    {
+      when: 'the new collection is managed outside Prisma',
+      options: { to: lockIn('app_locks', { control: 'external' }) },
+    },
+  ])('a plan from the database warns when $when', ({ options }) => {
+    expect(planMove(options)).toMatchObject(warned);
+  });
 
-    expect(result).toMatchObject({ kind: 'success', plan: { operations: [] } });
+  it.each([
+    { when: 'the database no longer has the old collection', options: { unread: [] } },
+    {
+      when: 'the plan creates nothing and the contract is the signed one',
+      options: { from: lockIn('app_locks'), live: ['app_locks'] },
+    },
+    {
+      when: "the starting contract stored a model under a name of Prisma's records",
+      options: { from: lockIn('prisma_config'), unread: [] },
+    },
+  ])('it neither refuses nor warns when $when', ({ options }) => {
+    const result = planMove(options);
+
+    expect(result).toMatchObject({ kind: 'success' });
+    expect(result).not.toHaveProperty('warnings');
   });
 
   it('a plan from the contracts renames the collection', () => {
-    const result = planMove({ live: ['prisma_locks'], fromDatabase: false });
+    const result = planMove({ live: ['prisma_locks'], unread: [], fromDatabase: false });
 
     expect(result).toMatchObject({
       kind: 'success',

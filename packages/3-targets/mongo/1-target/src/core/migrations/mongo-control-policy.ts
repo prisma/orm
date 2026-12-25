@@ -69,3 +69,15 @@ export function collectionControlOf(
     declared: original.control,
   };
 }
+
+/** Whether a plan changes a collection under `policy`, which depends on whether the database has the collection yet. */
+export function plansChangesTo(policy: ControlPolicy, collectionExists: boolean): boolean {
+  switch (policy) {
+    case 'managed':
+      return true;
+    case 'tolerated':
+      return !collectionExists;
+    default:
+      return false;
+  }
+}

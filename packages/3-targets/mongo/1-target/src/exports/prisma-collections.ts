@@ -1,4 +1,5 @@
 export {
+  holdsPrismaRecords,
   isReservedCollectionName,
   PRISMA_COLLECTION_NAMES,
   PRISMA_COLLECTIONS_LOCATIONS,

@@ -11,15 +11,21 @@ export class MongoSchemaIR extends MongoSchemaIRNode {
   readonly collectionNames: ReadonlyArray<string>;
   /** Whether the schema was read from a database, which reports some index options with server defaults filled in. */
   readonly fromDatabase: boolean;
+  /** The collections of the database that were left out because their names are reserved for Prisma, and that this release does not know as its own. */
+  readonly unreadCollections: ReadonlyArray<string>;
 
   private readonly _byName: Map<string, MongoSchemaCollection>;
 
   constructor(
     collections: ReadonlyArray<MongoSchemaCollection>,
-    options: { readonly fromDatabase: boolean },
+    options: {
+      readonly fromDatabase: boolean;
+      readonly unreadCollections?: ReadonlyArray<string>;
+    },
   ) {
     super();
     this.fromDatabase = options.fromDatabase;
+    this.unreadCollections = [...(options.unreadCollections ?? [])].sort();
     const sorted = [...collections].sort((a, b) => a.name.localeCompare(b.name));
     this.collections = sorted;
     this._byName = new Map(sorted.map((c) => [c.name, c]));

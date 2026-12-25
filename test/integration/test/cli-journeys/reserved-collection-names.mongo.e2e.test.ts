@@ -2,7 +2,7 @@
  * Collection names that begin with `prisma_` are Prisma's (ADR 338): a MongoDB project leaves alone one it does not know, which a later release may have added, and may not declare one.
  */
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { timeouts } from '@repo/test-utils';
@@ -16,6 +16,7 @@ import {
   type JourneyContext,
   parseJsonOutput,
   runContractEmit,
+  runDbInit,
   runDbUpdate,
   runDbVerify,
 } from '../utils/journey-test-helpers';
@@ -119,4 +120,58 @@ describe('Journey: MongoDB collection names that begin with prisma_', {
       },
     });
   });
+
+  /** A database the published release signed for `Lock` in `prisma_locks`, with a document in it, and the contract that now stores `Lock` in `app_locks`. This release refuses such a contract, so its signature and snapshot are written by hand. */
+  async function setupOldName({ snapshot }: { readonly snapshot: boolean }) {
+    const { ctx, db, storeIn } = await setup('locks');
+    expectSuccess(await runDbUpdate(ctx, ['--no-interactive']), 'first db update');
+    await db.collection('locks').rename('prisma_locks');
+    await db.collection('prisma_locks').insertOne({ name: 'kept' });
+
+    await storeIn('prisma_locks');
+    const contractPath = join(ctx.outputDir, 'contract.json');
+    const { storage } = JSON.parse(readFileSync(contractPath, 'utf-8'));
+    await db
+      .collection<{ _id: string }>('prisma_signatures')
+      .updateOne({ _id: 'app' }, { $set: { storageHash: storage.storageHash } });
+    if (snapshot) {
+      const entry = join(ctx.testDir, 'migrations/snapshots', storage.storageHash);
+      mkdirSync(entry, { recursive: true });
+      copyFileSync(contractPath, join(entry, 'contract.json'));
+      copyFileSync(join(ctx.outputDir, 'contract.d.ts'), join(entry, 'contract.d.ts'));
+    }
+    await storeIn('app_locks');
+    return { ctx, db };
+  }
+
+  it('db update refuses to leave the documents behind, and its command moves them', async () => {
+    const { ctx, db } = await setupOldName({ snapshot: true });
+
+    const refused = await runDbUpdate(ctx, ['--no-interactive', '--json']);
+
+    expect(engineError(refused)).toMatchObject({ code: 'MIGRATION.PLANNING_FAILED' });
+    const command = 'db.getCollection("prisma_locks").renameCollection("app_locks")';
+    expect(refused.stdout).toContain(JSON.stringify(command).slice(1, -1));
+    await db.collection('prisma_locks').rename('app_locks');
+
+    expectSuccess(await runDbUpdate(ctx, ['--no-interactive']), 'db update after the rename');
+    expect(await db.collection('app_locks').find().toArray()).toMatchObject([{ name: 'kept' }]);
+    expectSuccess(await runDbVerify(ctx, ['--strict']), 'db verify --strict');
+  });
+
+  it.each([
+    { command: 'db update', run: runDbUpdate },
+    { command: 'db init', run: runDbInit },
+  ])(
+    '$command warns that it does not read the old collection when it cannot tell',
+    async ({ run }) => {
+      const { ctx, db } = await setupOldName({ snapshot: false });
+
+      const ran = await run(ctx, ['--no-interactive', '--json']);
+
+      expectSuccess(ran, 'the run');
+      expect(ran.stdout).toContain('MIGRATION.COLLECTION_NOT_READ');
+      expect(await db.collection('prisma_locks').countDocuments()).toBe(1);
+    },
+  );
 });
