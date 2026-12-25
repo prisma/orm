@@ -420,6 +420,46 @@ describe("applying the MongoDB target's _prisma contract space", {
     },
   );
 
+  it.each([1, 2, 3])(
+    'two commands at once on a database 8.0.1 set up each finish or report a concurrent change, and a third leaves one upgrade (round %i)',
+    async () => {
+      const [first, ...later] = contractSpace.migrations;
+      const applied = await applyInstalledContractSpace({
+        spaceId: PRISMA_CONTRACT_SPACE_ID,
+        contractSpace: {
+          ...contractSpace,
+          migrations: [first!],
+          headRef: { ...contractSpace.headRef, hash: firstMigration.metadata.to },
+        },
+        driver,
+        familyInstance,
+        migrations: mongoTargetDescriptor.migrations,
+        frameworkComponents: [],
+      });
+      expect(applied.ok).toBe(true);
+      expect(await documents('prisma_ledger')).toEqual(prismaContractSpaceLedger.slice(0, 1));
+      expect(later).toHaveLength(1);
+
+      const results = await Promise.allSettled([apply(), apply()]);
+
+      for (const settled of results) {
+        const outcome =
+          settled.status === 'rejected'
+            ? Reflect.get(Object(settled.reason), 'code')
+            : settled.value.ok
+              ? 'ok'
+              : settled.value.failure.code;
+        expect(['ok', 'MIGRATION.CONCURRENT_CHANGE']).toContain(outcome);
+      }
+      expect((await apply()).ok).toBe(true);
+      expect(await contents()).toEqual({
+        prisma_config: [],
+        prisma_ledger: prismaContractSpaceLedger,
+        prisma_signatures: [prismaContractSpaceSignature],
+      });
+    },
+  );
+
   it("runs on a prisma_signatures a later release of Prisma 8 widened, taking it as Prisma's", async () => {
     await apply();
     await db.command({

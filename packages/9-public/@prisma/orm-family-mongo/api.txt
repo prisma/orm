@@ -1060,9 +1060,15 @@
 ./emitter: const mongoEmission: { id: string; generateStorageType(contract: Contract, storageHashTypeName: string): string; generateModelStorageType(_modelName: string, model: ContractModelBase): string; resolveStorageValueSet(_modelName: string, fieldName: string, model: ContractModelBase, contract: Contract): undefined | { readonly encodedValues: readonly JsonValue[]; readonly codecId: string; }; getFamilyImports(typesModule: string): ReadonlyArray<ImportRequirement>; getFamilyTypeAliases(): string; getTypeMapsExpression(): string; getContractWrapper(contractBaseName: string, typeMapsName: string): string; }
 ./family/control-adapter: interface CollectionIdentity
 ./family/control-adapter: interface CollectionIdentity, readonly required property name: string
-./family/control-adapter: interface CollectionIdentity, readonly required property uuid: string
+./family/control-adapter: interface CollectionIdentity, readonly required property uuid: null | string
+./family/control-adapter: interface FinishedCommand
+./family/control-adapter: interface FinishedCommand, readonly optional property collection?: string
+./family/control-adapter: interface FinishedCommand, readonly optional property copiesInto?: { readonly stage: '$merge' | '$out'; readonly collection: string; readonly database?: string; }
+./family/control-adapter: interface FinishedCommand, readonly optional property to?: string
+./family/control-adapter: interface FinishedCommand, readonly required property kind: string
 ./family/control-adapter: interface FinishedOperation
-./family/control-adapter: interface FinishedOperation, readonly required property commands: readonly unknown[]
+./family/control-adapter: interface FinishedOperation, readonly required property commands: readonly FinishedCommand[]
+./family/control-adapter: interface FinishedOperation, readonly required property hash: string
 ./family/control-adapter: interface FinishedOperation, readonly required property id: string
 ./family/control-adapter: interface FinishedOperation, readonly required property unchecked: boolean
 ./family/control-adapter: interface LedgerEntryInsert
@@ -1073,22 +1079,25 @@
 ./family/control-adapter: interface LedgerEntryInsert, readonly required property to: string
 ./family/control-adapter: interface MongoControlAdapter, readonly required property databaseConfigLocation: string
 ./family/control-adapter: interface MongoControlAdapter, readonly required property signatureLocation: string
+./family/control-adapter: interface MongoControlAdapter, required method addFinishedOperation(driver: ControlDriverInstance<'mongo', TTarget>, space: string, expected: { readonly storageHash: string; readonly recordOwner: string; }, operation: FinishedOperation, collections: readonly CollectionIdentity[]): Promise<boolean>
 ./family/control-adapter: interface MongoControlAdapter, required method createRunnerDependencies(driver: ControlDriverInstance<'mongo', TTarget>): MongoRunnerDependencies
 ./family/control-adapter: interface MongoControlAdapter, required method deleteSignature(driver: ControlDriverInstance<'mongo', TTarget>, space: string, storageHash: string): Promise<boolean>
 ./family/control-adapter: interface MongoControlAdapter, required method initSignature(driver: ControlDriverInstance<'mongo', TTarget>, space: string, destination: ContractSignatureInsert): Promise<boolean>
+./family/control-adapter: interface MongoControlAdapter, required method initUnfinishedMigration(driver: ControlDriverInstance<'mongo', TTarget>, space: string, unfinished: UnfinishedMigration, profileHash: string): Promise<boolean>
 ./family/control-adapter: interface MongoControlAdapter, required method introspectSchema(driver: ControlDriverInstance<'mongo', TTarget>): Promise<MongoSchemaIR>
 ./family/control-adapter: interface MongoControlAdapter, required method missingPrismaCollections(driver: ControlDriverInstance<'mongo', TTarget>): Promise<readonly string[]>
 ./family/control-adapter: interface MongoControlAdapter, required method readAllSignatures(driver: ControlDriverInstance<'mongo', TTarget>): Promise<ReadonlyMap<string, ContractSignatureRecord>>
 ./family/control-adapter: interface MongoControlAdapter, required method readDatabaseConfig(driver: ControlDriverInstance<'mongo', TTarget>): Promise<DatabaseConfigRecord>
 ./family/control-adapter: interface MongoControlAdapter, required method readLedger(driver: ControlDriverInstance<'mongo', TTarget>, space?: string): Promise<readonly LedgerEntryRecord[]>
-./family/control-adapter: interface MongoControlAdapter, required method readProgress(driver: ControlDriverInstance<'mongo', TTarget>, space: string): Promise<OperationProgress | undefined>
 ./family/control-adapter: interface MongoControlAdapter, required method readSignature(driver: ControlDriverInstance<'mongo', TTarget>, space: string): Promise<ContractSignatureRecord | null>
+./family/control-adapter: interface MongoControlAdapter, required method readSignatureWithRecordOwner(driver: ControlDriverInstance<'mongo', TTarget>, space: string): Promise<SignatureWithRecordOwner>
+./family/control-adapter: interface MongoControlAdapter, required method readUnfinishedMigration(driver: ControlDriverInstance<'mongo', TTarget>, space: string): Promise<UnfinishedMigrationRead>
 ./family/control-adapter: interface MongoControlAdapter, required method recordDatabasePolicies(driver: ControlDriverInstance<'mongo', TTarget>, policies: DatabasePolicies, checkedPolicies: DatabasePolicies | undefined): Promise<boolean>
-./family/control-adapter: interface MongoControlAdapter, required method removeProgress(driver: ControlDriverInstance<'mongo', TTarget>, space: string): Promise<void>
-./family/control-adapter: interface MongoControlAdapter, required method takeOverProgress(driver: ControlDriverInstance<'mongo', TTarget>, space: string, from: string, run: string): Promise<boolean>
+./family/control-adapter: interface MongoControlAdapter, required method removeUnfinishedMigration(driver: ControlDriverInstance<'mongo', TTarget>, space: string): Promise<void>
+./family/control-adapter: interface MongoControlAdapter, required method takeOverUnfinishedMigration(driver: ControlDriverInstance<'mongo', TTarget>, space: string, from: string, run: string): Promise<UnfinishedMigrationRead>
 ./family/control-adapter: interface MongoControlAdapter, required method updateSignature(driver: ControlDriverInstance<'mongo', TTarget>, space: string, expected: SignatureExpectation, destination: ContractSignatureInsert): Promise<boolean>
 ./family/control-adapter: interface MongoControlAdapter, required method writeLedgerEntries(driver: ControlDriverInstance<'mongo', TTarget>, space: string, startedFrom: null | string, entries: readonly LedgerEntryInsert[]): Promise<void>
-./family/control-adapter: interface MongoControlAdapter, required method writeProgress(driver: ControlDriverInstance<'mongo', TTarget>, space: string, signature: null | { readonly storageHash: string; }, progress: OperationProgress, profileHash: string): Promise<boolean>
+./family/control-adapter: interface MongoControlAdapter, required method writeUnfinishedMigration(driver: ControlDriverInstance<'mongo', TTarget>, space: string, expected: { readonly storageHash: string; readonly recordOwner: null | string; }, unfinished: UnfinishedMigration): Promise<boolean>
 ./family/control-adapter: interface MongoControlAdapter<TTarget extends string = string> extends ControlAdapterInstance<'mongo', TTarget>
 ./family/control-adapter: interface MongoControlAdapterDescriptor<TTarget extends string = string> extends ControlAdapterDescriptor<'mongo', TTarget, MongoControlAdapter<TTarget>>
 ./family/control-adapter: interface MongoRunnerDependencies
@@ -1098,30 +1107,37 @@
 ./family/control-adapter: interface MongoRunnerDependencies, readonly required property inspectionExecutor: MongoInspectionCommandVisitor<Promise<Record<string, unknown>[]>>
 ./family/control-adapter: interface MongoRunnerDependencies, readonly required property introspectSchema: () => Promise<MongoSchemaIR>
 ./family/control-adapter: interface MongoRunnerDependencies, readonly required property prismaCollectionOps: PrismaCollectionOperations
-./family/control-adapter: interface OperationProgress
-./family/control-adapter: interface OperationProgress, readonly required property collections: readonly CollectionIdentity[]
-./family/control-adapter: interface OperationProgress, readonly required property migration: { readonly name: string; readonly from: string; readonly to: string; }
-./family/control-adapter: interface OperationProgress, readonly required property operations: readonly FinishedOperation[]
-./family/control-adapter: interface OperationProgress, readonly required property run: string
 ./family/control-adapter: interface PrismaCollectionOperations
 ./family/control-adapter: interface PrismaCollectionOperations, readonly required property databaseConfigLocation: string
 ./family/control-adapter: interface PrismaCollectionOperations, readonly required property signatureLocation: string
+./family/control-adapter: interface PrismaCollectionOperations, required method addFinishedOperation(space: string, expected: { readonly storageHash: string; readonly recordOwner: string; }, operation: FinishedOperation, collections: readonly CollectionIdentity[]): Promise<boolean>
 ./family/control-adapter: interface PrismaCollectionOperations, required method deleteSignature(space: string, storageHash: string): Promise<boolean>
 ./family/control-adapter: interface PrismaCollectionOperations, required method initSignature(space: string, destination: ContractSignatureInsert): Promise<boolean>
+./family/control-adapter: interface PrismaCollectionOperations, required method initUnfinishedMigration(space: string, unfinished: UnfinishedMigration, profileHash: string): Promise<boolean>
 ./family/control-adapter: interface PrismaCollectionOperations, required method missingPrismaCollections(): Promise<readonly string[]>
 ./family/control-adapter: interface PrismaCollectionOperations, required method readDatabaseConfig(): Promise<DatabaseConfigRecord>
-./family/control-adapter: interface PrismaCollectionOperations, required method readProgress(space: string): Promise<OperationProgress | undefined>
 ./family/control-adapter: interface PrismaCollectionOperations, required method readSignature(space: string): Promise<ContractSignatureRecord | null>
+./family/control-adapter: interface PrismaCollectionOperations, required method readSignatureWithRecordOwner(space: string): Promise<SignatureWithRecordOwner>
+./family/control-adapter: interface PrismaCollectionOperations, required method readUnfinishedMigration(space: string): Promise<UnfinishedMigrationRead>
 ./family/control-adapter: interface PrismaCollectionOperations, required method recordDatabasePolicies(policies: DatabasePolicies, checkedPolicies: DatabasePolicies | undefined): Promise<boolean>
-./family/control-adapter: interface PrismaCollectionOperations, required method removeProgress(space: string): Promise<void>
-./family/control-adapter: interface PrismaCollectionOperations, required method takeOverProgress(space: string, from: string, run: string): Promise<boolean>
+./family/control-adapter: interface PrismaCollectionOperations, required method removeUnfinishedMigration(space: string): Promise<void>
+./family/control-adapter: interface PrismaCollectionOperations, required method takeOverUnfinishedMigration(space: string, from: string, run: string): Promise<UnfinishedMigrationRead>
 ./family/control-adapter: interface PrismaCollectionOperations, required method updateSignature(space: string, expected: SignatureExpectation, destination: ContractSignatureInsert): Promise<boolean>
 ./family/control-adapter: interface PrismaCollectionOperations, required method writeLedgerEntries(space: string, startedFrom: null | string, entries: readonly LedgerEntryInsert[]): Promise<void>
-./family/control-adapter: interface PrismaCollectionOperations, required method writeProgress(space: string, signature: null | { readonly storageHash: string; }, progress: OperationProgress, profileHash: string): Promise<boolean>
+./family/control-adapter: interface PrismaCollectionOperations, required method writeUnfinishedMigration(space: string, expected: { readonly storageHash: string; readonly recordOwner: null | string; }, unfinished: UnfinishedMigration): Promise<boolean>
 ./family/control-adapter: interface SignatureExpectation
 ./family/control-adapter: interface SignatureExpectation, readonly optional property profileHash?: string
-./family/control-adapter: interface SignatureExpectation, readonly optional property run?: string
+./family/control-adapter: interface SignatureExpectation, readonly optional property recordOwner?: null | string
 ./family/control-adapter: interface SignatureExpectation, readonly required property storageHash: string
+./family/control-adapter: interface SignatureWithRecordOwner
+./family/control-adapter: interface SignatureWithRecordOwner, readonly required property recordOwner: null | string
+./family/control-adapter: interface SignatureWithRecordOwner, readonly required property signature: ContractSignatureRecord | null
+./family/control-adapter: interface UnfinishedMigration
+./family/control-adapter: interface UnfinishedMigration, readonly required property collections: readonly CollectionIdentity[]
+./family/control-adapter: interface UnfinishedMigration, readonly required property migration: { readonly name: string; readonly from: string; readonly to: string; }
+./family/control-adapter: interface UnfinishedMigration, readonly required property operations: readonly FinishedOperation[]
+./family/control-adapter: interface UnfinishedMigration, readonly required property run: string
+./family/control-adapter: type UnfinishedMigrationRead = { readonly kind: 'found'; readonly unfinished: UnfinishedMigration; } | { readonly kind: 'laterForm'; } | { readonly kind: 'none'; }
 ./family/control: const mongoFamilyDescriptor: ControlFamilyDescriptor<'mongo', MongoControlFamilyInstance>
 ./family/control: function canonicalizeSchemasForVerification(live: MongoSchemaIR, expected: MongoSchemaIR): CanonicalizedSchemas
 ./family/control: function contractToMongoSchemaIR(contract: MongoContract | null): MongoSchemaIR
@@ -1264,7 +1280,7 @@
 ./family: function verifyMongoSchema(options: VerifyMongoSchemaOptions): VerifyDatabaseSchemaResult
 ./family: interface CollectionIdentity
 ./family: interface CollectionIdentity, readonly required property name: string
-./family: interface CollectionIdentity, readonly required property uuid: string
+./family: interface CollectionIdentity, readonly required property uuid: null | string
 ./family: interface DocumentEncoder
 ./family: interface DocumentEncoder, required method encode<T>(place: string, document: T): T
 ./family: interface DocumentEncoder, required method finish<T extends AnyMongoMigrationOperation>(operation: T): T
@@ -1272,8 +1288,14 @@
 ./family: interface FieldRewrite, readonly required property collection: string
 ./family: interface FieldRewrite, readonly required property command: RawUpdateManyCommand
 ./family: interface FieldRewrite, readonly required property field: string
+./family: interface FinishedCommand
+./family: interface FinishedCommand, readonly optional property collection?: string
+./family: interface FinishedCommand, readonly optional property copiesInto?: { readonly stage: '$merge' | '$out'; readonly collection: string; readonly database?: string; }
+./family: interface FinishedCommand, readonly optional property to?: string
+./family: interface FinishedCommand, readonly required property kind: string
 ./family: interface FinishedOperation
-./family: interface FinishedOperation, readonly required property commands: readonly unknown[]
+./family: interface FinishedOperation, readonly required property commands: readonly FinishedCommand[]
+./family: interface FinishedOperation, readonly required property hash: string
 ./family: interface FinishedOperation, readonly required property id: string
 ./family: interface FinishedOperation, readonly required property unchecked: boolean
 ./family: interface LedgerEntryInsert
@@ -1284,22 +1306,25 @@
 ./family: interface LedgerEntryInsert, readonly required property to: string
 ./family: interface MongoControlAdapter, readonly required property databaseConfigLocation: string
 ./family: interface MongoControlAdapter, readonly required property signatureLocation: string
+./family: interface MongoControlAdapter, required method addFinishedOperation(driver: ControlDriverInstance<'mongo', TTarget>, space: string, expected: { readonly storageHash: string; readonly recordOwner: string; }, operation: FinishedOperation, collections: readonly CollectionIdentity[]): Promise<boolean>
 ./family: interface MongoControlAdapter, required method createRunnerDependencies(driver: ControlDriverInstance<'mongo', TTarget>): MongoRunnerDependencies
 ./family: interface MongoControlAdapter, required method deleteSignature(driver: ControlDriverInstance<'mongo', TTarget>, space: string, storageHash: string): Promise<boolean>
 ./family: interface MongoControlAdapter, required method initSignature(driver: ControlDriverInstance<'mongo', TTarget>, space: string, destination: ContractSignatureInsert): Promise<boolean>
+./family: interface MongoControlAdapter, required method initUnfinishedMigration(driver: ControlDriverInstance<'mongo', TTarget>, space: string, unfinished: UnfinishedMigration, profileHash: string): Promise<boolean>
 ./family: interface MongoControlAdapter, required method introspectSchema(driver: ControlDriverInstance<'mongo', TTarget>): Promise<MongoSchemaIR>
 ./family: interface MongoControlAdapter, required method missingPrismaCollections(driver: ControlDriverInstance<'mongo', TTarget>): Promise<readonly string[]>
 ./family: interface MongoControlAdapter, required method readAllSignatures(driver: ControlDriverInstance<'mongo', TTarget>): Promise<ReadonlyMap<string, ContractSignatureRecord>>
 ./family: interface MongoControlAdapter, required method readDatabaseConfig(driver: ControlDriverInstance<'mongo', TTarget>): Promise<DatabaseConfigRecord>
 ./family: interface MongoControlAdapter, required method readLedger(driver: ControlDriverInstance<'mongo', TTarget>, space?: string): Promise<readonly LedgerEntryRecord[]>
-./family: interface MongoControlAdapter, required method readProgress(driver: ControlDriverInstance<'mongo', TTarget>, space: string): Promise<OperationProgress | undefined>
 ./family: interface MongoControlAdapter, required method readSignature(driver: ControlDriverInstance<'mongo', TTarget>, space: string): Promise<ContractSignatureRecord | null>
+./family: interface MongoControlAdapter, required method readSignatureWithRecordOwner(driver: ControlDriverInstance<'mongo', TTarget>, space: string): Promise<SignatureWithRecordOwner>
+./family: interface MongoControlAdapter, required method readUnfinishedMigration(driver: ControlDriverInstance<'mongo', TTarget>, space: string): Promise<UnfinishedMigrationRead>
 ./family: interface MongoControlAdapter, required method recordDatabasePolicies(driver: ControlDriverInstance<'mongo', TTarget>, policies: DatabasePolicies, checkedPolicies: DatabasePolicies | undefined): Promise<boolean>
-./family: interface MongoControlAdapter, required method removeProgress(driver: ControlDriverInstance<'mongo', TTarget>, space: string): Promise<void>
-./family: interface MongoControlAdapter, required method takeOverProgress(driver: ControlDriverInstance<'mongo', TTarget>, space: string, from: string, run: string): Promise<boolean>
+./family: interface MongoControlAdapter, required method removeUnfinishedMigration(driver: ControlDriverInstance<'mongo', TTarget>, space: string): Promise<void>
+./family: interface MongoControlAdapter, required method takeOverUnfinishedMigration(driver: ControlDriverInstance<'mongo', TTarget>, space: string, from: string, run: string): Promise<UnfinishedMigrationRead>
 ./family: interface MongoControlAdapter, required method updateSignature(driver: ControlDriverInstance<'mongo', TTarget>, space: string, expected: SignatureExpectation, destination: ContractSignatureInsert): Promise<boolean>
 ./family: interface MongoControlAdapter, required method writeLedgerEntries(driver: ControlDriverInstance<'mongo', TTarget>, space: string, startedFrom: null | string, entries: readonly LedgerEntryInsert[]): Promise<void>
-./family: interface MongoControlAdapter, required method writeProgress(driver: ControlDriverInstance<'mongo', TTarget>, space: string, signature: null | { readonly storageHash: string; }, progress: OperationProgress, profileHash: string): Promise<boolean>
+./family: interface MongoControlAdapter, required method writeUnfinishedMigration(driver: ControlDriverInstance<'mongo', TTarget>, space: string, expected: { readonly storageHash: string; readonly recordOwner: null | string; }, unfinished: UnfinishedMigration): Promise<boolean>
 ./family: interface MongoControlAdapter<TTarget extends string = string> extends ControlAdapterInstance<'mongo', TTarget>
 ./family: interface MongoControlAdapterDescriptor<TTarget extends string = string> extends ControlAdapterDescriptor<'mongo', TTarget, MongoControlAdapter<TTarget>>
 ./family: interface MongoControlExtensionDescriptor extends ControlExtensionDescriptor<'mongo', 'mongo'>
@@ -1318,26 +1343,24 @@
 ./family: interface MongoRunnerDependencies, readonly required property inspectionExecutor: MongoInspectionCommandVisitor<Promise<Record<string, unknown>[]>>
 ./family: interface MongoRunnerDependencies, readonly required property introspectSchema: () => Promise<MongoSchemaIR>
 ./family: interface MongoRunnerDependencies, readonly required property prismaCollectionOps: PrismaCollectionOperations
-./family: interface OperationProgress
-./family: interface OperationProgress, readonly required property collections: readonly CollectionIdentity[]
-./family: interface OperationProgress, readonly required property migration: { readonly name: string; readonly from: string; readonly to: string; }
-./family: interface OperationProgress, readonly required property operations: readonly FinishedOperation[]
-./family: interface OperationProgress, readonly required property run: string
 ./family: interface PrismaCollectionOperations
 ./family: interface PrismaCollectionOperations, readonly required property databaseConfigLocation: string
 ./family: interface PrismaCollectionOperations, readonly required property signatureLocation: string
+./family: interface PrismaCollectionOperations, required method addFinishedOperation(space: string, expected: { readonly storageHash: string; readonly recordOwner: string; }, operation: FinishedOperation, collections: readonly CollectionIdentity[]): Promise<boolean>
 ./family: interface PrismaCollectionOperations, required method deleteSignature(space: string, storageHash: string): Promise<boolean>
 ./family: interface PrismaCollectionOperations, required method initSignature(space: string, destination: ContractSignatureInsert): Promise<boolean>
+./family: interface PrismaCollectionOperations, required method initUnfinishedMigration(space: string, unfinished: UnfinishedMigration, profileHash: string): Promise<boolean>
 ./family: interface PrismaCollectionOperations, required method missingPrismaCollections(): Promise<readonly string[]>
 ./family: interface PrismaCollectionOperations, required method readDatabaseConfig(): Promise<DatabaseConfigRecord>
-./family: interface PrismaCollectionOperations, required method readProgress(space: string): Promise<OperationProgress | undefined>
 ./family: interface PrismaCollectionOperations, required method readSignature(space: string): Promise<ContractSignatureRecord | null>
+./family: interface PrismaCollectionOperations, required method readSignatureWithRecordOwner(space: string): Promise<SignatureWithRecordOwner>
+./family: interface PrismaCollectionOperations, required method readUnfinishedMigration(space: string): Promise<UnfinishedMigrationRead>
 ./family: interface PrismaCollectionOperations, required method recordDatabasePolicies(policies: DatabasePolicies, checkedPolicies: DatabasePolicies | undefined): Promise<boolean>
-./family: interface PrismaCollectionOperations, required method removeProgress(space: string): Promise<void>
-./family: interface PrismaCollectionOperations, required method takeOverProgress(space: string, from: string, run: string): Promise<boolean>
+./family: interface PrismaCollectionOperations, required method removeUnfinishedMigration(space: string): Promise<void>
+./family: interface PrismaCollectionOperations, required method takeOverUnfinishedMigration(space: string, from: string, run: string): Promise<UnfinishedMigrationRead>
 ./family: interface PrismaCollectionOperations, required method updateSignature(space: string, expected: SignatureExpectation, destination: ContractSignatureInsert): Promise<boolean>
 ./family: interface PrismaCollectionOperations, required method writeLedgerEntries(space: string, startedFrom: null | string, entries: readonly LedgerEntryInsert[]): Promise<void>
-./family: interface PrismaCollectionOperations, required method writeProgress(space: string, signature: null | { readonly storageHash: string; }, progress: OperationProgress, profileHash: string): Promise<boolean>
+./family: interface PrismaCollectionOperations, required method writeUnfinishedMigration(space: string, expected: { readonly storageHash: string; readonly recordOwner: null | string; }, unfinished: UnfinishedMigration): Promise<boolean>
 ./family: interface PrismaCollectionsLocations
 ./family: interface PrismaCollectionsLocations, readonly required property location: string
 ./family: interface PrismaCollectionsLocations, readonly required property releaseCandidateLocation: string
@@ -1347,8 +1370,16 @@
 ./family: interface PrismaCollectionsMissing, readonly required property signatureLocation: string
 ./family: interface SignatureExpectation
 ./family: interface SignatureExpectation, readonly optional property profileHash?: string
-./family: interface SignatureExpectation, readonly optional property run?: string
+./family: interface SignatureExpectation, readonly optional property recordOwner?: null | string
 ./family: interface SignatureExpectation, readonly required property storageHash: string
+./family: interface SignatureWithRecordOwner
+./family: interface SignatureWithRecordOwner, readonly required property recordOwner: null | string
+./family: interface SignatureWithRecordOwner, readonly required property signature: ContractSignatureRecord | null
+./family: interface UnfinishedMigration
+./family: interface UnfinishedMigration, readonly required property collections: readonly CollectionIdentity[]
+./family: interface UnfinishedMigration, readonly required property migration: { readonly name: string; readonly from: string; readonly to: string; }
+./family: interface UnfinishedMigration, readonly required property operations: readonly FinishedOperation[]
+./family: interface UnfinishedMigration, readonly required property run: string
 ./family: interface VerifyMongoSchemaOptions
 ./family: interface VerifyMongoSchemaOptions, readonly optional property context?: OperationContext
 ./family: interface VerifyMongoSchemaOptions, readonly required property contract: MongoContract
@@ -1357,6 +1388,7 @@
 ./family: interface VerifyMongoSchemaOptions, readonly required property strict: boolean
 ./family: type ContractSignatureSwapFailure = NonExhaustive<{ readonly kind: 'signatureChanged'; readonly found: ContractSignatureRecord; } | { readonly kind: 'storageHashMoved'; readonly found: ContractSignatureRecord | null; }, 'kind'>
 ./family: type MongoContractView<TContract extends MongoContract = MongoContract> = MongoContractView<TContract>
+./family: type UnfinishedMigrationRead = { readonly kind: 'found'; readonly unfinished: UnfinishedMigration; } | { readonly kind: 'laterForm'; } | { readonly kind: 'none'; }
 ./lowering: interface MongoAdapter
 ./lowering: interface MongoAdapter, required method lower(plan: MongoDdlPlan | MongoQueryPlan, ctx: CodecCallContext): Promise<AnyMongoWireCommand>
 ./lowering: interface MongoAdapter, required method lower(plan: MongoDdlPlan, ctx: CodecCallContext): Promise<AnyMongoDdlWireCommand>

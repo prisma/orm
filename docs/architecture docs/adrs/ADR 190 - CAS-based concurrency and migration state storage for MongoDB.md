@@ -89,25 +89,31 @@ The runner doesn't see the state when the source has got a validator or an index
 
 ### The operations that have finished
 
-A check describes the database right after its own operation, and a later operation of the same migration may change that on purpose. After "copy `a` into `b`, drop `a`, rename `b` to `a`", the database looks as it did before the first run. So the runner writes down which operations of a migration have finished, for as long as the migration has not. The record is the optional field `progress` of the space's document in `prisma_signatures`:
+A check describes the database right after its own operation, and a later operation of the same migration may change that on purpose. After "copy `a` into `b`, drop `a`, rename `b` to `a`", the database looks as it did before the first run. So the runner writes down which operations of a migration have finished, for as long as the migration has not. The record is the optional field `unfinishedMigration` of the space's document in `prisma_signatures`:
 
 ```
 { _id: "app", storageHash: "v1", profileHash: "p1", invariants: [], updatedAt: T,
-  progress: {
+  unfinishedMigration: {
+    form: 1,
     run: "3f0c…",
     signedAt: T,
     migration: { name: "20261225T1100_rebuild", from: "v1", to: "v2" },
-    operations: [{ id: "data_transform.copy", commands: [...], unchecked: true }, ...],
+    operations: [
+      { id: "data_transform.copy", hash: "5d41…", unchecked: true,
+        commands: [{ kind: "rawAggregate", collection: "items",
+                     copiesInto: { stage: "$out", collection: "items_new" } }] },
+      ...],
     collections: [{ name: "items", uuid: "9b1e…" }, ...] } }
 ```
 
-- **When it is written.** After each operation, once an operation of the run has changed the database. An operation found done counts as finished. If the process dies between an operation and this write, that operation is missing from the record, and its checks decide, as for one that was interrupted.
-- **What it holds.** The commands of the finished operations as `ops.json` has them, so that a later run can tell whether the migration still has them, and the uuid of each collection they left. MongoDB keeps a collection's uuid through renames, writes, index changes and `collMod`, also behind `mongos`, and gives a new one after a drop, `$out` or `mongorestore --drop`. So the uuid shows that somebody replaced a collection. It says nothing about its documents.
-- **Which run owns it.** A write goes through only while the signature holds the storage hash the run left and the record names no other run. A run that finds a record takes it over, so a run that still works on the same migration stops with `MIGRATION.CONCURRENT_CHANGE` at its next write, and can't move the signature.
-- **When it goes away.** The write that moves the signature removes it, so a finished migration never has a record left. `db update` and `db init` change the database in another way than the migration, so they remove it before their first change. A release that doesn't know the field leaves it when it writes the signature. So the record names the `updatedAt` it belongs to, and one whose `signedAt` isn't the document's `updatedAt` is not read. A write of the record doesn't change `updatedAt`.
-- **What a run does with it.** So far nothing: a run repeats a migration that stopped by its checks, as before. The record stays as it is until the run has passed the last operation it holds. If a repeated drop destroys what a later rename had made, the recorded uuid no longer fits, and that shows. A record that no longer fits the migration or the database is left with its content for the same reason.
+- **When it is written.** After each operation, once an operation of the run has changed the database. An operation found done counts as finished. If the process dies between an operation and this write, that operation is missing from the record, and its checks decide, as for one that was interrupted. A write that fails stops the run, also after an operation that would have been the last: a run that went on would leave a record that isn't true.
+- **What it holds of an operation.** What each command did, the names it works on, and a hash of the whole commands, by which a later run can tell whether the migration still has them. No document and no value of a filter or an update gets into the signature: that is the application's data, and every command reads this document. The names are enough to judge an old record by a better rule.
+- **What it holds of the database.** The uuid of each collection the finished operations left, or `null` for one that has to be there and was missing already. MongoDB keeps a collection's uuid through renames, writes, index changes and `collMod`, also behind `mongos`, and gives a new one after a drop, `$out` or `mongorestore --drop`. So the uuid shows that somebody replaced a collection. It says nothing about its documents.
+- **Which run owns it.** A run's first write goes through only while there is no record or the run has taken it over. Every later write, and the one that moves the signature, needs the run's own id in it, so a run can't write back a record that `db update` has removed. A run that finds a record takes it over just before it changes the database for the first time, so a run that stops before that doesn't disturb another. The run that lost it finds the other id when it reads the signature before its next operation, and stops with `MIGRATION.CONCURRENT_CHANGE`.
+- **When it goes away.** The write that moves the signature removes it, so a finished migration never has a record left. `db update` and `db init` change the database in another way than the migration, so they remove it before their first change, and before they write the ledger and the signature when no operation has to run. A release that doesn't know the field leaves it when it writes the signature. So the record names the `updatedAt` it belongs to, and one whose `signedAt` isn't the document's `updatedAt` counts as none. A write of the record doesn't change `updatedAt`.
+- **Its form.** `form`, `run` and `signedAt` stay in every later form. So a release that meets a record in a form it doesn't know can still tell whether it is in force and whose it is. `db migrate` then stops and says to finish the migration with the later release. `db update` and `db init` remove the record like any other.
 
-**A database without a signature** has no document to write into. Then the runner inserts one at the empty contract, where the first migration starts, with the record in it. That document is a place for the record and not a signature: the database has reached no contract. The MongoDB family reports no signature for it, and `db sign` replaces it and reports the signature as created. `8.0.1` reads it as a signature at contract `empty`. It finishes the migration from there, and only its messages differ. For a database whose every operation was found done, nothing is written, so one that is ahead is adopted with `db sign` as before.
+**A database without a signature** has no document to write into. Then the runner inserts one at the empty contract, where the first migration starts, with the record in it. That document is a place for the record and not a signature: the database has reached no contract. The MongoDB family reports no signature for it, and `db sign` replaces it and reports the signature as created. `8.0.1` reads it as a signature at contract `empty`. It finishes the migration from there, and only its messages differ. For a database whose every operation was found done, nothing is written, so one that is ahead is adopted with `db sign` as before. When an extension is removed from the project while its first migration is unfinished, its document stays, because no command sees a signature there. It changes nothing.
 
 The record doesn't have a collection of its own, for two reasons. `8.0.1` knows Prisma's collections by name, so its `db update` would plan to drop a new one, and its `db verify --strict` would fail. And another collection couldn't be changed in the write that moves the signature.
 
