@@ -100,4 +100,34 @@ describe('a TypeScript-authored contract printed as PSL reads back as the same c
       }),
     );
   });
+
+  it('refuses two sides that join on different fields, because a schema names the fields once', () => {
+    const Writer = model('Writer', {
+      fields: {
+        id: field.column(int4Column).id(),
+        number: field.column(int4Column).unique(),
+      },
+    });
+    const Book = model('Book', {
+      fields: { id: field.column(int4Column).id(), writerNumber: field.column(int4Column) },
+      relations: {
+        writer: rel.belongsTo(Writer, { from: 'writerNumber', to: 'number' }).sql({ fk: {} }),
+      },
+    }).sql({ table: 'book' });
+    const contradicting = defineContract({
+      requiredCapabilities: [...postgres18, ...postgresDriver],
+      models: {
+        Writer: Writer.relations({ books: rel.hasMany(Book, { by: 'writerNumber' }) }).sql({
+          table: 'writer',
+        }),
+        Book,
+      },
+    });
+    expect(() => printContract(contradicting)).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PRINT_UNSUPPORTED',
+        meta: { model: 'Writer', field: 'books' },
+      }),
+    );
+  });
 });
