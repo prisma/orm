@@ -290,7 +290,7 @@ describe('the record of the operations that have finished', {
       ]);
     });
 
-    it('is no signature to the family, and db sign replaces it', async () => {
+    it('is no signature to the family, and db sign replaces it only once the record is removed', async () => {
       const family = createMongoFamilyInstance(
         createControlStack({
           family: mongoFamilyDescriptor,
@@ -302,10 +302,20 @@ describe('the record of the operations that have finished', {
 
       expect(await family.readSignature({ driver, space: APP_SPACE_ID })).toBeNull();
       expect((await family.readAllSignatures({ driver })).has(APP_SPACE_ID)).toBe(false);
-      const { outcomes } = await family.signSpaces({
-        driver,
-        spaces: [{ space: APP_SPACE_ID, contract: contract(END, {}, {}), expected: null }],
+      const sign = () =>
+        family.signSpaces({
+          driver,
+          spaces: [{ space: APP_SPACE_ID, contract: contract(END, {}, {}), expected: null }],
+        });
+      const before = await signatureDocument();
+      await expect(sign()).rejects.toMatchObject({
+        code: 'MIGRATION.UNFINISHED',
+        meta: { spaceId: APP_SPACE_ID, finishedOperations: [COUNT.id] },
       });
+      expect(await signatureDocument()).toEqual(before);
+
+      await adapter.removeUnfinishedMigration(driver, APP_SPACE_ID);
+      const { outcomes } = await sign();
 
       expect(outcomes).toMatchObject([{ space: APP_SPACE_ID, status: 'created' }]);
       const document = await signatureDocument();

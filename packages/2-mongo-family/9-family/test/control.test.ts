@@ -164,6 +164,7 @@ describe('createMongoFamilyInstance', () => {
     ];
     const adapter = {
       missingPrismaCollections: async () => [],
+      readUnfinishedMigration: async () => ({ kind: 'none' }),
       readSignature: async () => reads.shift() ?? null,
       updateSignature: async () => false,
     } as unknown as MongoControlAdapter<'mongo'>;
@@ -206,6 +207,7 @@ describe('createMongoFamilyInstance', () => {
     const writes: string[] = [];
     const adapter = {
       missingPrismaCollections: async () => [],
+      readUnfinishedMigration: async () => ({ kind: 'none' }),
       readSignature: async (_driver: unknown, space: string) =>
         space === 'app' ? null : { storageHash: 'old', profileHash: 'old' },
       initSignature: async (_driver: unknown, space: string) => {
@@ -255,6 +257,7 @@ describe('createMongoFamilyInstance', () => {
     const writes: string[] = [];
     const adapter = {
       missingPrismaCollections: async () => [],
+      readUnfinishedMigration: async () => ({ kind: 'none' }),
       readSignature: async () => ({ storageHash: 'moved', profileHash: 'moved-profile' }),
       initSignature: async (_driver: unknown, space: string) => {
         writes.push(`init ${space}`);
@@ -306,6 +309,7 @@ describe('createMongoFamilyInstance', () => {
       let policies: unknown = recorded;
       const adapter = {
         missingPrismaCollections: async () => [],
+        readUnfinishedMigration: async () => ({ kind: 'none' }),
         readSignature: async () => expected,
         readDatabaseConfig: async () => {
           const read = { policies };
@@ -381,7 +385,7 @@ describe('createMongoFamilyInstance', () => {
 
       expect({ status: signature?.status, writes }).toEqual({
         status: 'updated',
-        writes: [['update', 'app', expected, contractHashes]],
+        writes: [['update', 'app', { ...expected, recordOwner: null }, contractHashes]],
       });
     });
 
@@ -410,7 +414,7 @@ describe('createMongoFamilyInstance', () => {
           },
         ],
         writes: [
-          ['update', 'app', expected, contractHashes],
+          ['update', 'app', { ...expected, recordOwner: null }, contractHashes],
           ['update', 'app', contractHashes, expected],
         ],
       });
@@ -429,7 +433,7 @@ describe('createMongoFamilyInstance', () => {
         signatures: [
           { status: 'updated', space: 'audit', contract: contractHashes, previous: expected },
         ],
-        writes: [['update', 'audit', expected, contractHashes]],
+        writes: [['update', 'audit', { ...expected, recordOwner: null }, contractHashes]],
       });
     });
 
@@ -450,7 +454,7 @@ describe('createMongoFamilyInstance', () => {
       expect({ removed: result.removedSignatures, writes }).toEqual({
         removed: [{ space: 'pgvector', storageHash: 'h1' }],
         writes: [
-          ['update', 'app', expected, contractHashes],
+          ['update', 'app', { ...expected, recordOwner: null }, contractHashes],
           ['delete', 'pgvector', 'h1'],
           ['delete', 'gone', 'h2'],
         ],

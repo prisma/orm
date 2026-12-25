@@ -699,7 +699,7 @@ describe('MongoMigrationPlanner and runner - the copy of the time-series rename 
         ...(await state()),
       }).toEqual({
         advice: expect.stringContaining(
-          `Operation data_transform.copy readings to measurements copied the documents of collection readings into collection measurements with an $out stage, and operation ${drop.id}, which drops collection readings, has not run. Writes to collections measurements and readings must still be stopped: deleting the documents of collection readings or dropping it also removes any document written to collection readings since the copy, which the copy did not take. ${UNSURE('readings')}, before you run the command again, delete the documents of collection readings or drop it yourself`,
+          `Operation data_transform.copy readings to measurements copied the documents of collection readings into collection measurements with an $out stage, and operation ${drop.id}, which drops collection readings, has not run. Writes to collections measurements and readings must still be stopped: deleting the documents of collection readings or dropping it also removes any document written to collection readings since the copy, which the copy did not take. ${UNSURE('readings')}, before you run the command again, delete the documents of collection readings yourself`,
         ),
         second: 'applied',
         readings: [],

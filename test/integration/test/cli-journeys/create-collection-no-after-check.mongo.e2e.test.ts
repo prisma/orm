@@ -327,6 +327,10 @@ describe('Journey (MongoDB): a create with no after-check finds its collection',
       legacy: await db.collection('legacy').countDocuments(),
       orders: await db.collection('orders').countDocuments(),
     };
+    // As 8.0.1 left it, which wrote such an ops.json and recorded nothing of an unfinished migration.
+    await db
+      .collection<{ _id: string }>('prisma_signatures')
+      .updateOne({ _id: 'app' }, { $unset: { unfinishedMigration: '' } });
     await db.collection('orders').updateOne({ c: 'a' }, { $set: { c: 'a2' } });
     const stoppedAtCreate = await runMigrate(ctx, ['--json']);
     const advice = engineError(stoppedAtCreate)?.why;

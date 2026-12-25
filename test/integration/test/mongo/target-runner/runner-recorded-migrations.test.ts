@@ -639,7 +639,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
     const signatures = db().collection<{ _id: string; storageHash: string }>('prisma_signatures');
     await signatures.updateOne(
       { _id: APP_SPACE_ID },
-      { $set: { storageHash: START, invariants: [] } },
+      { $set: { storageHash: START, invariants: [] }, $unset: { unfinishedMigration: '' } },
     );
     await db().collection('prisma_ledger').deleteMany({});
     await fixNames();

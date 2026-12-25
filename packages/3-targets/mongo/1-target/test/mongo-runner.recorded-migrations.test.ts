@@ -313,7 +313,7 @@ describe('the advice after a stop', () => {
         current: 1,
       }),
     }).toEqual({
-      inOneMigration: expect.stringContaining('the copy has no check, so it runs again'),
+      inOneMigration: expect.stringContaining('the next run cannot tell whether they were copied'),
       recorded: undefined,
     });
   });
