@@ -61,32 +61,42 @@ export function copiesInto(
   );
 }
 
-const DELETES: ReadonlySet<unknown> = new Set([
-  'deleteOne',
-  'deleteMany',
-  'findOneAndDelete',
-  'rawDeleteOne',
-  'rawDeleteMany',
-  'rawFindOneAndDelete',
+/** Commands that only read, unless they copy into a collection. */
+const AGGREGATES: ReadonlySet<unknown> = new Set(['aggregate', 'rawAggregate']);
+
+/** Commands that make, name, change or drop a collection, and change none of its documents. */
+const STRUCTURE: ReadonlySet<unknown> = new Set([
+  'createCollection',
+  'dropCollection',
+  'renameCollection',
+  'createIndex',
+  'dropIndex',
+  'collMod',
 ]);
 
-/** Whether `command` drops a collection. */
-export function isDrop(command: unknown): boolean {
-  return fieldOf(command, 'kind') === 'dropCollection';
-}
-
-/** Whether `command` removes documents of `collection` in `database`: a drop, a delete, or a `$out` that replaces it. A rename onto an existing collection does not: MongoDB refuses it, since no operation can set `dropTarget`. */
-export function removesDocumentsOf(
+/** Whether `command` leaves nothing of `collection` in `database`: a drop, or a `$out` that replaces it. A rename onto an existing collection does not: MongoDB refuses it, since no operation can set `dropTarget`. */
+export function endsCollection(
   command: unknown,
   collection: string,
   database: string | undefined,
 ): boolean {
-  const kind = fieldOf(command, 'kind');
-  if (isDrop(command) || DELETES.has(kind)) {
+  if (fieldOf(command, 'kind') === 'dropCollection') {
     return fieldOf(command, 'collection') === collection;
   }
   const target = copyTargetOfCommand(command);
   return target?.stage === '$out' && copiesInto(target, collection, database);
+}
+
+/** Whether `command` may write, change or delete documents of `collection` in `database`, other than by dropping it. */
+export function writesDocumentsOf(
+  command: unknown,
+  collection: string,
+  database: string | undefined,
+): boolean {
+  if (copiesInto(copyTargetOfCommand(command), collection, database)) return true;
+  const kind = fieldOf(command, 'kind');
+  if (AGGREGATES.has(kind) || STRUCTURE.has(kind)) return false;
+  return fieldOf(command, 'collection') === collection;
 }
 
 /** The collections a pipeline reads besides the one it runs on, also in the pipelines inside its stages. */
@@ -147,15 +157,11 @@ function keepsId(stage: unknown): boolean {
   });
 }
 
-const REPEATABLE_MATCHES: ReadonlySet<unknown> = new Set([
-  undefined,
-  'merge',
-  'replace',
-  'keepExisting',
-]);
+/** What `$merge` does with a document the target has, so that the source's values win. */
+const SOURCE_WINS: ReadonlySet<unknown> = new Set([undefined, 'merge', 'replace']);
 
-/** Whether a raw `$merge` into another collection writes each document under the `_id` it has in the source, so that running it again adds what is missing and doubles nothing, as the move that the planner prints. */
-export function isRepeatableMerge(command: unknown): boolean {
+/** Whether a raw `$merge` into another collection writes each document under the `_id` it has in the source, with the source's values. Running it again then adds what is missing or newer and doubles nothing, as for the move that the planner prints. */
+export function keepsIdAndSourceWins(command: unknown): boolean {
   const target = copyTargetOfCommand(command);
   const pipeline = fieldOf(command, 'pipeline');
   if (target?.stage !== '$merge' || !Array.isArray(pipeline)) return false;
@@ -165,9 +171,30 @@ export function isRepeatableMerge(command: unknown): boolean {
   return (
     merge !== undefined &&
     (on === undefined || on === '_id') &&
-    REPEATABLE_MATCHES.has(fieldOf(merge, 'whenMatched')) &&
+    SOURCE_WINS.has(fieldOf(merge, 'whenMatched')) &&
     fieldOf(merge, 'whenNotMatched') === undefined &&
     fieldOf(command, 'collection') !== target.collection &&
     stages.slice(0, -1).every(keepsId)
+  );
+}
+
+const SUMMARIES = ['$group', '$bucket', '$bucketAuto', '$sortByCount', '$count'];
+const TYPED_SUMMARIES: ReadonlySet<unknown> = new Set([
+  'group',
+  'bucket',
+  'bucketAuto',
+  'sortByCount',
+  'count',
+]);
+
+/** Whether a copy writes a summary of the documents it reads, and not the documents. */
+export function summarises(command: unknown): boolean {
+  const pipeline = fieldOf(command, 'pipeline');
+  if (!Array.isArray(pipeline)) return false;
+  const stages: readonly unknown[] = pipeline;
+  return stages.some(
+    (stage) =>
+      TYPED_SUMMARIES.has(fieldOf(stage, 'kind')) ||
+      SUMMARIES.some((operator) => fieldOf(stage, operator) !== undefined),
   );
 }

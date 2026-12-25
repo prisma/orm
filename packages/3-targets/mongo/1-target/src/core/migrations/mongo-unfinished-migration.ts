@@ -8,29 +8,26 @@ import {
   migrationRunnerFailure,
 } from '@internal/framework-components/control';
 import {
+  type AnyMongoMigrationOperation,
   ListCollectionsCommand,
   type MongoInspectionCommandVisitor,
 } from '@internal/mongo-query-ast/control';
 import type { AnyMongoCommand } from '@internal/mongo-query-ast/execution';
-import { beforeChange } from './mongo-apply-progress';
 import {
   type MongoMigrationRunnerFailure,
   type SpaceApply,
   signatureMovedSinceRead,
   takenOverFailure,
 } from './mongo-apply-records';
-import { copyTargetOfCommand, sourcesOfCopy } from './mongo-copy-target';
 import {
   collectionsLeftBy,
-  commandsOf,
   copiesNameDatabase,
   finishedOperationOf,
   type LiveCollection,
 } from './mongo-finished-operations';
-import { finishedRemovals } from './mongo-pending-removals';
 import { migrationNameOf, type PlannedMigration } from './mongo-planned-migrations';
-import { afterRepeatedCopy, type FinishedPositions, resumeOf } from './mongo-resume';
-import { repeatedCopyRefusal, resumeRefusal } from './mongo-resume-refusals';
+import { type FinishedPositions, resumeOf } from './mongo-resume';
+import { resumeRefusal } from './mongo-resume-refusals';
 
 export interface UnfinishedMigrationDependencies {
   readonly prismaCollectionOps: PrismaCollectionOperations;
@@ -39,6 +36,8 @@ export interface UnfinishedMigrationDependencies {
   readonly databaseOf: (collection: string) => Promise<string | undefined>;
   /** Whether a read returns a document. */
   readonly finds: (command: AnyMongoCommand) => Promise<boolean>;
+  /** Whether an operation has a check, and it holds. */
+  readonly checkHolds: (operation: AnyMongoMigrationOperation | undefined) => Promise<boolean>;
 }
 
 /** The name of the database the run works on, read only when a copy of `operations` names a database to compare it with. */
@@ -115,17 +114,20 @@ export async function openUnfinishedMigration(
   const live = await liveCollections(dependencies);
   const database = await ownDatabase(
     dependencies,
-    [...found.operations, ...operations.map(finishedOperationOf)],
+    [...found.operations, ...run.options.plan.operations.map(finishedOperationOf)],
     live,
   );
-  const removed = await finishedRemovals(
-    progress.operations.slice(start, end),
-    new Set(operations.flatMap(commandsOf).flatMap(sourcesOfCopies)),
-    database,
-    dependencies.finds,
+  const resume = await resumeOf(
+    found,
+    { operations: progress.operations, stored: operations, length: end - start },
+    {
+      live,
+      database,
+      finds: dependencies.finds,
+      checkHolds: (index) => dependencies.checkHolds(progress.operations[index]),
+    },
   );
-  const resume = resumeOf(found, operations, live, database, removed);
-  if (resume.kind !== 'resume') return resumeRefusal(resume, found, first.edge.dirName, space);
+  if (resume.kind !== 'resume') return resumeRefusal(resume, found, { space, ...progress });
   goOnAt(run, resume);
   progress.resumed = true;
   progress.beforeFirstChange = async () => {
@@ -146,41 +148,13 @@ export async function openUnfinishedMigration(
   return undefined;
 }
 
-/** The collections `command` copies from, when it is a copy. */
-function sourcesOfCopies(command: unknown): readonly string[] {
-  return copyTargetOfCommand(command) === undefined ? [] : sourcesOfCopy(command);
-}
-
-function goOnAt({ unfinished }: SpaceApply, { finished, skipped }: FinishedPositions): void {
+function goOnAt(
+  { unfinished }: SpaceApply,
+  { finished, skipped, repeated }: FinishedPositions,
+): void {
   unfinished.finished = new Set(finished);
   unfinished.skipped = skipped;
-}
-
-/**
- * Before operation `operationIndex` runs its commands: takes over or removes the record, and, when it is a finished copy whose check says that documents are left, decides about the finished operations after it.
- */
-export async function beforeOperationRuns(
-  dependencies: UnfinishedMigrationDependencies,
-  run: SpaceApply,
-  migration: PlannedMigration,
-  operationIndex: number,
-): Promise<MongoMigrationRunnerFailure | undefined> {
-  const { unfinished, space, progress, options } = run;
-  const position = operationIndex - migration.start;
-  if (!unfinished.finished.has(position)) return beforeChange(progress);
-  const operations = options.plan.operations.slice(migration.start, migration.end);
-  const finished = operations.map(finishedOperationOf);
-  const live = await liveCollections(dependencies);
-  const database = await ownDatabase(dependencies, finished, live);
-  const after = afterRepeatedCopy(operations, unfinished, position, database);
-  if (after.kind === 'operationLeftOut') {
-    const copy = finished[position];
-    return copy === undefined ? undefined : repeatedCopyRefusal(copy, after, space);
-  }
-  const stopped = await beforeChange(progress);
-  if (stopped !== undefined || after.finished.size === unfinished.finished.size) return stopped;
-  goOnAt(run, after);
-  return rewriteRecord(dependencies, run, migration);
+  unfinished.repeated = repeated;
 }
 
 /** After operation `operationIndex` of the plan has finished: records it, once an operation of the run has changed the database. `executed` is false for one that was found done or is skipped. */

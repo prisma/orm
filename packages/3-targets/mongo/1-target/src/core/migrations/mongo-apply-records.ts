@@ -52,6 +52,8 @@ export interface UnfinishedMigrationState {
   finished: Set<number>;
   /** Those of them that an earlier run finished and that do not run again, whatever their checks say. */
   skipped: ReadonlySet<number>;
+  /** The copies among them that run again, whatever their checks say. */
+  repeated: ReadonlySet<number>;
 }
 
 const PLANNED_ELSEWHERE_WHY =
@@ -454,6 +456,7 @@ export async function recordMigrations(
   unfinished.written = false;
   unfinished.finished = new Set();
   unfinished.skipped = new Set();
+  unfinished.repeated = new Set();
   return undefined;
 }
 

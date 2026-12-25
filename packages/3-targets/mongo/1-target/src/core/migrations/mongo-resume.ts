@@ -3,27 +3,33 @@ import type {
   FinishedOperation,
   UnfinishedMigration,
 } from '@internal/family-mongo/control-adapter';
+import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
 import { ifDefined } from '@internal/utils/defined';
 import {
   type CopyTarget,
   copiesInto,
   copyTargetOfCommand,
-  isDrop,
-  isRepeatableMerge,
-  removesDocumentsOf,
+  keepsIdAndSourceWins,
   sourcesOfCopy,
+  summarises,
+  writesDocumentsOf,
 } from './mongo-copy-target';
 import {
   collectionsNamedBy,
   collectionsReplacedSince,
-  commandsOf,
   decidedByRecord,
   finishedOperationOf,
   type LiveCollection,
   namesReplacedBy,
   type OwnDatabase,
 } from './mongo-finished-operations';
-import { type FinishedRemovals, removalKey } from './mongo-pending-removals';
+import {
+  commandsRunBy,
+  isOnlyDropped,
+  type RemovalQuestions,
+  type RemovalToCome,
+  removalToCome,
+} from './mongo-pending-removals';
 
 /** The operations of a migration, by their position in it, that an earlier run has finished. */
 export interface FinishedPositions {
@@ -31,6 +37,8 @@ export interface FinishedPositions {
   readonly finished: ReadonlySet<number>;
   /** Those that do not run again, whatever their checks say. */
   readonly skipped: ReadonlySet<number>;
+  /** The copies that run again, whatever their checks say. */
+  readonly repeated: ReadonlySet<number>;
 }
 
 /** Where a run goes on in a migration that an earlier one left unfinished, or why it can't. */
@@ -46,20 +54,33 @@ export type Resume =
     }
   /** Collections the finished operations left are gone or are other ones now. */
   | { readonly kind: 'collectionsReplaced'; readonly collections: readonly CollectionIdentity[] }
-  | CopyBehind;
+  | CopyBehind
+  | CopyLeftUndone;
 
-/** A copy has finished whose source may have got documents since, and a pending operation would remove them. */
+/** A copy has finished whose source may have got documents since, and an operation of this run would remove them. */
 export interface CopyBehind {
   readonly kind: 'copyBehind';
   readonly copy: FinishedOperation;
   readonly source: string;
+  /** Where the copy went, and the name that collection has now; `undefined` when a later operation removed it. */
   readonly target: CopyTarget;
-  readonly removal: FinishedOperation;
-  /** A finished operation that has changed what the copy made, and does not run again for documents copied later. */
-  readonly leftOut?: FinishedOperation;
+  readonly heldBy: string | undefined;
+  readonly summary: boolean;
+  /** The finished operations that have changed the copied documents since. */
+  readonly changedBy: readonly FinishedOperation[];
+  readonly removal: RemovalToCome;
 }
 
-/** The migration as the record sees it, with the whole commands beside it. */
+/** A finished `$merge` whose check finds documents left to copy, but that must not run again. */
+export interface CopyLeftUndone {
+  readonly kind: 'copyLeftUndone';
+  readonly copy: FinishedOperation;
+  readonly sources: readonly string[];
+  readonly heldBy: string | undefined;
+  readonly changedBy: readonly FinishedOperation[];
+}
+
+/** The migration that stopped, as the record sees it, with the whole commands beside it. */
 interface Migration {
   readonly operations: readonly FinishedOperation[];
   readonly commands: readonly (readonly unknown[])[];
@@ -95,9 +116,6 @@ function positionsOf(
   return { finished: positions };
 }
 
-const at = (operations: readonly FinishedOperation[], positions: Iterable<number>) =>
-  [...positions].sort((a, b) => a - b).flatMap((position) => operations[position] ?? []);
-
 function insertedBefore(
   { operations, database }: Migration,
   finished: ReadonlySet<number>,
@@ -116,209 +134,220 @@ function insertedBefore(
   return undefined;
 }
 
-/** The copy in the run's own database that the operation at `position` makes, if it makes one. */
-function copyAt({ commands, database }: Migration, position: number) {
-  for (const command of commands[position] ?? []) {
+interface Copy {
+  readonly position: number;
+  readonly command: unknown;
+  readonly target: CopyTarget;
+  /** The collections it reads, but for its own target. */
+  readonly sources: readonly string[];
+}
+
+function copiesAt({ commands, database }: Migration, position: number): readonly Copy[] {
+  return (commands[position] ?? []).flatMap((command) => {
     const target = copyTargetOfCommand(command);
-    if (target !== undefined) {
-      return {
-        target,
-        sources: sourcesOfCopy(command),
-        intoOwnDatabase: copiesInto(target, target.collection, database),
-      };
-    }
-  }
-  return undefined;
-}
-
-/** The operation after the last finished one, which may have been running when the earlier run stopped. */
-const interruptedPosition = (finished: ReadonlySet<number>) => Math.max(-1, ...finished) + 1;
-
-/**
- * Whether the copy at `position` can run again together with every finished operation after it. A `$out` into another collection makes its target anew, so the operations that worked on that target alone have to run again, and nothing else is touched. It can't when the operation that was interrupted may have removed some of the source's documents already: the target then holds the only copy of them. A drop leaves no such state, since it removes all or nothing.
- */
-function canGoBackTo(
-  migration: Migration,
-  position: number,
-  finished: ReadonlySet<number>,
-): boolean {
-  const copy = copyAt(migration, position);
-  if (copy === undefined || copy.target.stage !== '$out' || !copy.intoOwnDatabase) return false;
-  const { collection } = copy.target;
-  if (copy.sources.includes(collection)) return false;
-  const { operations, commands, database } = migration;
-  const interrupted = commands[interruptedPosition(finished)] ?? [];
-  const sourceMayBeIncomplete = interrupted.some(
-    (command) =>
-      !isDrop(command) &&
-      copy.sources.some((source) => removesDocumentsOf(command, source, database)),
-  );
-  if (sourceMayBeIncomplete) return false;
-  return at(
-    operations,
-    [...finished].filter((later) => later > position),
-  ).every(
-    (later) =>
-      collectionsNamedBy(later, database).every((name) => name === collection) &&
-      !namesReplacedBy(later, database).includes(collection),
-  );
-}
-
-/** A finished copy that the record would skip while its source may have got documents since, which a pending operation then removes. When nothing is left there that the operation would remove, none can be lost. */
-function copyWithLateDocuments(
-  migration: Migration,
-  positions: FinishedPositions,
-  live: readonly LiveCollection[],
-  removed: FinishedRemovals,
-): { readonly position: number; readonly behind: CopyBehind } | undefined {
-  const { operations, commands, database } = migration;
-  const { finished, skipped } = positions;
-  for (const position of [...skipped].sort((a, b) => a - b)) {
-    const copy = operations[position];
-    const made = copyAt(migration, position);
-    if (copy === undefined || made === undefined || !copy.unchecked) continue;
-    const replacedLater = new Set(
-      at(
-        operations,
-        [...finished].filter((later) => later > position),
-      ).flatMap((later) => namesReplacedBy(later, database)),
+    if (target === undefined) return [];
+    const sources = sourcesOfCopy(command).filter(
+      (source) => !copiesInto(target, source, database),
     );
-    for (const source of made.sources) {
-      if (replacedLater.has(source) || !live.some(({ name }) => name === source)) continue;
-      const removal = operations.find(
-        (_, pending) =>
-          !finished.has(pending) &&
-          !removed.has(removalKey(pending, source)) &&
-          (commands[pending] ?? []).some((command) =>
-            removesDocumentsOf(command, source, database),
-          ),
-      );
-      if (removal === undefined) continue;
-      return {
-        position,
-        behind: { kind: 'copyBehind', copy, source, target: made.target, removal },
-      };
-    }
-  }
-  return undefined;
+    return [{ position, command, target, sources }];
+  });
 }
 
-function upTo({ finished, skipped }: FinishedPositions, position: number): FinishedPositions {
+const after = (finished: ReadonlySet<number>, position: number) =>
+  [...finished].filter((later) => later > position).sort((a, b) => a - b);
+
+/** The name that the collection a copy went into has now, after the finished operations since. When one of them removed it, but another had copied it on first, that copy's target. */
+function heldBy(migration: Migration, finished: ReadonlySet<number>, copy: Copy) {
+  const { commands, database } = migration;
+  if (!copiesInto(copy.target, copy.target.collection, database)) {
+    return `${copy.target.database}.${copy.target.collection}`;
+  }
+  let name: string | undefined = copy.target.collection;
+  let copiedOn: string | undefined;
+  for (const command of after(finished, copy.position).flatMap((each) => commands[each] ?? [])) {
+    if (name === undefined) return undefined;
+    const target = copyTargetOfCommand(command);
+    if (target !== undefined && sourcesOfCopy(command).includes(name)) {
+      copiedOn = target.collection;
+    }
+    const { kind, collection, to } = named(command);
+    if (kind === 'renameCollection' && collection === name) name = to;
+    else if (kind === 'renameCollection' && collection === copiedOn) copiedOn = to;
+    else if (kind === 'dropCollection' && collection === name) name = copiedOn;
+  }
+  return name;
+}
+
+function named(command: unknown): { kind?: unknown; collection?: string; to?: string } {
+  const text = (field: string) => {
+    const value: unknown =
+      typeof command === 'object' && command !== null ? Reflect.get(command, field) : undefined;
+    return typeof value === 'string' ? value : undefined;
+  };
   return {
-    finished: new Set([...finished].filter((each) => each < position)),
-    skipped: new Set([...skipped].filter((each) => each < position)),
+    kind: text('kind'),
+    ...ifDefined('collection', text('collection')),
+    ...ifDefined('to', text('to')),
   };
 }
 
-function migrationOf(operations: readonly unknown[], database: OwnDatabase): Migration {
-  return {
-    operations: operations.map(finishedOperationOf),
-    commands: operations.map(commandsOf),
+/** The finished operations after a copy that have changed the documents of the collection it went into, under whatever name that had. */
+function changedSince(
+  { commands, database }: Migration,
+  finished: ReadonlySet<number>,
+  { position, target }: Copy,
+): readonly number[] {
+  let name: string | undefined = target.collection;
+  return after(finished, position).filter((later) => {
+    let changed = false;
+    for (const command of commands[later] ?? []) {
+      if (name === undefined) break;
+      if (writesDocumentsOf(command, name, database)) changed = true;
+      const { kind, collection, to } = named(command);
+      if (kind === 'renameCollection' && collection === name) name = to;
+    }
+    return changed;
+  });
+}
+
+/**
+ * Whether a finished `$merge` may be made again: it keeps each document's `_id` and lets the source's values win, it writes into the very collection it wrote into before, and no finished operation has changed that collection's documents since, apart from other copies of this kind into it, or copied them on into another collection. That adds what is missing or newer, and doubles nothing.
+ */
+function mayRunAgain(
+  migration: Migration,
+  finished: ReadonlySet<number>,
+  copy: Copy,
+  sameCollection: (name: string) => boolean,
+): boolean {
+  const { operations, commands, database } = migration;
+  const { collection } = copy.target;
+  if (
+    commands[copy.position]?.length !== 1 ||
+    !keepsIdAndSourceWins(copy.command) ||
+    !copiesInto(copy.target, collection, database) ||
+    !sameCollection(collection)
+  ) {
+    return false;
+  }
+  return after(finished, copy.position).every((later) => {
+    const operation = operations[later];
+    if (operation === undefined || namesReplacedBy(operation, database).includes(collection)) {
+      return false;
+    }
+    return (commands[later] ?? []).every(
+      (command) =>
+        (copyTargetOfCommand(command) === undefined ||
+          !sourcesOfCopy(command).includes(collection)) &&
+        (!writesDocumentsOf(command, collection, database) || keepsIdAndSourceWins(command)),
+    );
+  });
+}
+
+/** What a run asks the database about, to decide where it goes on. */
+export interface ResumeQuestions extends RemovalQuestions {
+  readonly live: readonly LiveCollection[];
+  /** Whether the check of the operation at `index` of the plan holds. */
+  readonly checkHolds: (index: number) => Promise<boolean>;
+}
+
+/** The plan of the run: its operations, of which the first `length` are those of the migration that stopped. `stored` has these as `ops.json` holds them. */
+export interface ResumedPlan {
+  readonly operations: readonly AnyMongoMigrationOperation[];
+  readonly length: number;
+  readonly stored: readonly unknown[];
+}
+
+/**
+ * Where a run goes on in the migration that an earlier one left unfinished, by what the record says has finished and what the database holds. Nothing has changed yet when it finds that it can't. See ADR 190, "Which operations run again".
+ */
+export async function resumeOf(
+  { operations: recorded, collections }: UnfinishedMigration,
+  plan: ResumedPlan,
+  questions: ResumeQuestions,
+): Promise<Resume> {
+  const { live, database } = questions;
+  const migration: Migration = {
+    operations: plan.stored.slice(0, plan.length).map(finishedOperationOf),
+    commands: plan.operations.slice(0, plan.length).map(commandsRunBy),
     database,
   };
-}
-
-/**
- * Where a run goes on in the migration whose `operations` are those of its `ops.json`, by what the record says has finished and what the database holds. Nothing has changed yet when it finds that it can't. See ADR 190, "Which operations run again".
- */
-export function resumeOf(
-  { operations: recorded, collections }: UnfinishedMigration,
-  operations: readonly unknown[],
-  live: readonly LiveCollection[],
-  database: OwnDatabase,
-  removed: FinishedRemovals = new Set(),
-): Resume {
-  const migration = migrationOf(operations, database);
+  const { operations } = migration;
   const found = positionsOf(recorded, migration);
   if ('gone' in found) return { kind: 'operationGone', operation: found.gone };
   const { finished } = found;
   const inserted = insertedBefore(migration, finished);
   if (inserted !== undefined) return inserted;
 
-  const next = migration.operations[interruptedPosition(finished)];
-  const replaced = collectionsReplacedSince(collections, live, next, database);
-  if (replaced.length > 0) return { kind: 'collectionsReplaced', collections: replaced };
-
   const skipped = new Set(
     [...finished].filter((position) => {
-      const operation = migration.operations[position];
-      const later = at(
-        migration.operations,
-        [...finished].filter((each) => each > position),
-      );
+      const operation = operations[position];
+      const later = after(finished, position).flatMap((each) => operations[each] ?? []);
       return operation !== undefined && decidedByRecord(operation, later, database);
     }),
   );
-  let positions: FinishedPositions = { finished, skipped };
-  for (;;) {
-    const late = copyWithLateDocuments(migration, positions, live, removed);
-    if (late === undefined) return { kind: 'resume', ...positions };
-    const again = copyAgain(migration, positions, late.position);
-    if (again === undefined) {
-      return {
-        ...late.behind,
-        ...ifDefined('leftOut', leftOutBy(migration, positions, late.position)),
-      };
-    }
-    positions = again;
-  }
-}
-
-/** Where a run goes on when it makes the finished copy at `position` again, or `undefined` when it must not. */
-function copyAgain(
-  migration: Migration,
-  positions: FinishedPositions,
-  position: number,
-): FinishedPositions | undefined {
-  const command = migration.commands[position]?.find(
-    (each) => copyTargetOfCommand(each) !== undefined,
+  const interrupted = operations[Math.max(-1, ...finished) + 1];
+  const replaced = collectionsReplacedSince(
+    collections,
+    recorded,
+    live,
+    interrupted,
+    database,
+  ).filter(
+    ({ name }) =>
+      live.some((each) => each.name === name) || !isOnlyDropped(plan.operations, skipped, name),
   );
-  if (
-    migration.commands[position]?.length === 1 &&
-    isRepeatableMerge(command) &&
-    leftOutBy(migration, positions, position) === undefined
-  ) {
-    const { finished, skipped } = positions;
-    return { finished, skipped: new Set([...skipped].filter((each) => each !== position)) };
+  if (replaced.length > 0) return { kind: 'collectionsReplaced', collections: replaced };
+
+  const sameCollection = (name: string) =>
+    live.find((each) => each.name === name)?.uuid ===
+    (collections.find((each) => each.name === name)?.uuid ?? undefined);
+
+  const at = (positions: readonly number[]) => positions.flatMap((each) => operations[each] ?? []);
+  const repeated = new Set<number>();
+  for (const position of [...finished].sort((a, b) => a - b)) {
+    const operation = operations[position];
+    if (operation === undefined) continue;
+    const replacedSince = new Set(
+      at(after(finished, position)).flatMap((later) => namesReplacedBy(later, database)),
+    );
+    for (const copy of copiesAt(migration, position)) {
+      const mayRepeat = mayRunAgain(migration, finished, copy, sameCollection);
+      const holder = heldBy(migration, finished, copy);
+      const changedBy = at(changedSince(migration, finished, copy));
+      for (const source of copy.sources) {
+        if (replacedSince.has(source)) continue;
+        const removal = await removalToCome(plan.operations, skipped, source, questions);
+        if (removal === undefined) continue;
+        if (mayRepeat) {
+          repeated.add(position);
+          continue;
+        }
+        return {
+          kind: 'copyBehind',
+          copy: operation,
+          source,
+          target: copy.target,
+          heldBy: holder,
+          summary: summarises(copy.command),
+          changedBy,
+          removal,
+        };
+      }
+      if (!skipped.has(position) && !mayRepeat && !(await questions.checkHolds(position))) {
+        return {
+          kind: 'copyLeftUndone',
+          copy: operation,
+          sources: copy.sources,
+          heldBy: holder,
+          changedBy,
+        };
+      }
+    }
   }
-  return canGoBackTo(migration, position, positions.finished)
-    ? upTo(positions, position)
-    : undefined;
-}
-
-/** The first finished operation after the copy at `position` that worked on what it had made and does not run again. */
-function leftOutBy(
-  migration: Migration,
-  { skipped }: FinishedPositions,
-  position: number,
-): FinishedOperation | undefined {
-  const copy = copyAt(migration, position);
-  if (copy === undefined || !copy.intoOwnDatabase) return undefined;
-  return at(
-    migration.operations,
-    [...skipped].filter((later) => later > position),
-  ).find((later) => collectionsNamedBy(later, migration.database).includes(copy.target.collection));
-}
-
-/** What to do with the finished operations after a copy that runs again because its check says so. */
-export type AfterRepeatedCopy =
-  | ({ readonly kind: 'resume' } & FinishedPositions)
-  /** `operation` worked on what the copy had made, and would be left out for the documents copied now. */
-  | { readonly kind: 'operationLeftOut'; readonly operation: FinishedOperation };
-
-/**
- * A finished copy at `position` is about to run again. Finished operations with a check decide for themselves. One about which the record decides would be left out for the documents copied now. So those run again too when the copy makes its target anew and nothing else has happened since; otherwise the run has to stop.
- */
-export function afterRepeatedCopy(
-  operations: readonly unknown[],
-  positions: FinishedPositions,
-  position: number,
-  database: OwnDatabase,
-): AfterRepeatedCopy {
-  const migration = migrationOf(operations, database);
-  const leftOut = leftOutBy(migration, positions, position);
-  if (leftOut === undefined) return { kind: 'resume', ...positions };
-  return canGoBackTo(migration, position, positions.finished)
-    ? { kind: 'resume', ...upTo(positions, position) }
-    : { kind: 'operationLeftOut', operation: leftOut };
+  return {
+    kind: 'resume',
+    finished,
+    skipped: new Set([...skipped].filter((position) => !repeated.has(position))),
+    repeated,
+  };
 }

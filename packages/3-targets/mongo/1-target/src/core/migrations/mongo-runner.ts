@@ -106,6 +106,7 @@ import {
 } from './migration-factories';
 import {
   type ApplyProgress,
+  beforeChange,
   type CopyCounts,
   newApplyProgress,
   noteOperationChange,
@@ -151,11 +152,7 @@ import {
 import { adviceBeforeRepair, recordedMigrationsText } from './mongo-recorded-migrations';
 import { type RewriteCollection, rewriteRefusals } from './mongo-rewrite-refusals';
 import { storedKeyFieldAt } from './mongo-stored-key-fills';
-import {
-  beforeOperationRuns,
-  noteFinishedOperation,
-  openUnfinishedMigration,
-} from './mongo-unfinished-migration';
+import { noteFinishedOperation, openUnfinishedMigration } from './mongo-unfinished-migration';
 import { callInSentence, RemoveStoredValueCall, ReplaceStoredValueCall } from './op-factory-call';
 import {
   documentsWithObject,
@@ -2163,6 +2160,7 @@ export class MongoMigrationRunner {
         written: false,
         finished: new Set(),
         skipped: new Set(),
+        repeated: new Set(),
       },
     };
     const cannotGoOn = await openUnfinishedMigration(
@@ -2353,12 +2351,11 @@ export class MongoMigrationRunner {
       this.deps.adapter,
       this.deps.driver,
       new FilterEvaluator(),
-      checks?.idempotencyChecks !== false,
+      checks?.idempotencyChecks !== false &&
+        !run.unfinished.repeated.has(operationIndex - migration.start),
       checks?.prechecks !== false,
       checks?.postchecks !== false,
       progress,
-      () =>
-        beforeOperationRuns(this.unfinishedMigrationDependencies(), run, migration, operationIndex),
       {
         operationIndex,
         migrationStart: migration.start,
@@ -2433,12 +2430,7 @@ export class MongoMigrationRunner {
       }
     }
 
-    const stopped = await beforeOperationRuns(
-      this.unfinishedMigrationDependencies(),
-      run,
-      migration,
-      operationIndex,
-    );
+    const stopped = await beforeChange(progress);
     if (stopped !== undefined) return { executed: false, failure: notOk(stopped) };
     for (const [stepIndex, step] of operation.execute.entries()) {
       progress.inFlightMayHaveWritten = stepIndex > 0;
@@ -2540,7 +2532,6 @@ export class MongoMigrationRunner {
     runPrechecks: boolean,
     runPostchecks: boolean,
     progress: ApplyProgress,
-    beforeRun: () => Promise<MongoMigrationRunnerFailure | undefined>,
     position: DmlPosition,
   ): Promise<{ executed: boolean; failure?: MongoMigrationRunnerResult }> {
     if (runPostchecks && runIdempotency && op.postcheck.length > 0) {
@@ -2569,7 +2560,7 @@ export class MongoMigrationRunner {
       }
     }
 
-    const stopped = await beforeRun();
+    const stopped = await beforeChange(progress);
     if (stopped !== undefined) return { executed: false, failure: notOk(stopped) };
     for (const plan of op.run) {
       const wireCommand = await adapter.lower(plan, {});
@@ -3117,6 +3108,11 @@ export class MongoMigrationRunner {
       databaseOf: (collection: string) => this.databaseOf(collection),
       finds: async (command: AnyMongoCommand) =>
         (await this.firstRow({ ...rawAggregate(command.collection, []), command })) !== undefined,
+      checkHolds: async (operation: AnyMongoMigrationOperation | undefined) =>
+        operation !== undefined &&
+        isMongoDmlOperation(operation) &&
+        operation.postcheck.length > 0 &&
+        this.evaluateDmlChecks(operation.postcheck, new FilterEvaluator()),
     };
   }
 

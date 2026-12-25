@@ -11,6 +11,7 @@ import {
   dataTransform,
   dropCollection,
   rawAggregate,
+  rawUpdateMany,
   renameCollection,
   setValidation,
 } from '../src/core/migrations/migration-factories';
@@ -71,6 +72,10 @@ describe('the collections of a record', () => {
     { name: 'copies', uuid: 'c1' },
     { name: 'other', uuid: 'o1' },
   ];
+  /** The record decides about it, and it has written into `accounts`. */
+  const WRITTEN = recorded(
+    dataTransform('increment', { run: () => rawUpdateMany('accounts', {}, { $inc: { n: 1 } }) }),
+  );
 
   it.each([
     ['raw', copy({ $out: 'copies' }), copy({ $out: { db: 'archive', coll: 'other' } })],
@@ -93,16 +98,26 @@ describe('the collections of a record', () => {
 
   it.each([
     ['created', createCollection('gone')],
-    ['got an index', createIndex('gone', [{ field: 'n', direction: 1 }])],
     ['was renamed to', renameCollection('people', 'gone')],
     ['was made by $out', copy({ $out: 'gone' })],
   ])('hold one as missing that an operation %s', (_name, operation) => {
     const left = collectionsLeftBy(recorded(operation), live, DATABASE);
 
     expect(left).toContainEqual({ name: 'gone', uuid: null });
-    expect(collectionsReplacedSince(left, live, undefined, DATABASE)).toEqual([
+    expect(collectionsReplacedSince(left, recorded(operation), live, undefined, DATABASE)).toEqual([
       { name: 'gone', uuid: null },
     ]);
+  });
+
+  it.each([
+    ['were only read', copy({ $merge: 'copies' })],
+    ['only checks decide about', createIndex('accounts', [{ field: 'n', direction: 1 }])],
+  ])('are not compared when they %s', (_name, operation) => {
+    const finished = recorded(operation);
+
+    expect(collectionsReplacedSince(live, finished, live.slice(1), undefined, DATABASE)).toEqual(
+      [],
+    );
   });
 
   it('leave out one that never had to exist, and one without a uuid', () => {
@@ -118,7 +133,7 @@ describe('the collections of a record', () => {
     ['is gone', live.slice(1)],
     ['is another one', [{ name: 'accounts', uuid: 'a2' }, ...live.slice(1)]],
   ])('show that one %s', (_name, now) => {
-    expect(collectionsReplacedSince(live, now, undefined, DATABASE)).toEqual([live[0]]);
+    expect(collectionsReplacedSince(live, WRITTEN, now, undefined, DATABASE)).toEqual([live[0]]);
   });
 
   it.each([
@@ -127,12 +142,16 @@ describe('the collections of a record', () => {
   ])('show that one is gone when the run stopped at %s on it', (_name, stopped) => {
     const [interrupted] = recorded(stopped);
 
-    expect(collectionsReplacedSince(live, live.slice(1), interrupted, DATABASE)).toEqual([live[0]]);
+    expect(collectionsReplacedSince(live, WRITTEN, live.slice(1), interrupted, DATABASE)).toEqual([
+      live[0],
+    ]);
   });
 
   it('leave out what the interrupted operation renames', () => {
     const [interrupted] = recorded(renameCollection('accounts', 'people'));
 
-    expect(collectionsReplacedSince(live, live.slice(1), interrupted, DATABASE)).toEqual([]);
+    expect(collectionsReplacedSince(live, WRITTEN, live.slice(1), interrupted, DATABASE)).toEqual(
+      [],
+    );
   });
 });

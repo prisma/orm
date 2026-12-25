@@ -119,14 +119,20 @@ export function namesReplacedBy(
   ]);
 }
 
-/** Whether only the record can tell that `operation` has run, because its checks can't: a drop, a rename or a create of a collection, a data transform without a check, and any operation on a name that one of the finished operations after it, `later`, dropped, renamed or made anew. For any other operation its checks say more than the record, since they also see what was written after it. */
+/** Whether only the record can tell that `operation` has run, because its checks can't: a drop, a rename or a create of a collection, a data transform without a check, a `$out`, and any operation on a name that one of the finished operations after it, `later`, dropped, renamed or made anew. For any other operation its checks say more than the record, since they also see what was written after it. */
 export function decidedByRecord(
   operation: FinishedOperation,
   later: readonly FinishedOperation[],
   database: OwnDatabase,
 ): boolean {
   if (operation.unchecked) return true;
-  if (operation.commands.some(({ kind }) => NAME_COMMANDS.has(kind))) return true;
+  if (
+    operation.commands.some(
+      ({ kind, copiesInto: target }) => NAME_COMMANDS.has(kind) || target?.stage === '$out',
+    )
+  ) {
+    return true;
+  }
   const replacedLater = new Set(later.flatMap((each) => namesReplacedBy(each, database)));
   return collectionsNamedBy(operation, database).some((name) => replacedLater.has(name));
 }
@@ -170,16 +176,40 @@ export function collectionsLeftBy(
   });
 }
 
-/** The recorded collections that the database no longer has under their name, or has as another collection. Those that `interrupted` drops, renames or replaces are left out: it may have done so before it stopped. */
+/** The collections that the operations of `finished` about which the record decides have written or left. One that they only read, or where only checks decide, does no harm when somebody replaces it. */
+function collectionsHeldByRecord(
+  finished: readonly FinishedOperation[],
+  database: OwnDatabase,
+): ReadonlySet<string> {
+  const names = new Set<string>();
+  for (const [index, operation] of finished.entries()) {
+    if (!decidedByRecord(operation, finished.slice(index + 1), database)) continue;
+    for (const command of operation.commands) {
+      const { collection, to, copiesInto: target } = command;
+      if (to !== undefined) names.add(to);
+      for (const { collection: into } of copyTargetIn(database, command)) names.add(into);
+      if (to === undefined && target === undefined && collection !== undefined) {
+        names.add(collection);
+      }
+    }
+  }
+  return names;
+}
+
+/** The recorded collections that the record decides about and that the database no longer has under their name, or has as another collection. Those that `interrupted` drops, renames or replaces are left out: it may have done so before it stopped. */
 export function collectionsReplacedSince(
   recorded: readonly CollectionIdentity[],
+  finished: readonly FinishedOperation[],
   live: readonly LiveCollection[],
   interrupted: FinishedOperation | undefined,
   database: OwnDatabase,
 ): readonly CollectionIdentity[] {
+  const held = collectionsHeldByRecord(finished, database);
   const inDoubt = new Set(interrupted === undefined ? [] : namesReplacedBy(interrupted, database));
   return recorded.filter(
     ({ name, uuid }) =>
-      !inDoubt.has(name) && !live.some((each) => each.name === name && each.uuid === uuid),
+      held.has(name) &&
+      !inDoubt.has(name) &&
+      !live.some((each) => each.name === name && each.uuid === uuid),
   );
 }
