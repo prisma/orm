@@ -658,7 +658,7 @@ describe("applying the MongoDB target's _prisma contract space", {
               targetId: 'mongo',
               spaceId: PRISMA_CONTRACT_SPACE_ID,
               origin: null,
-              destination: { storageHash: headHash },
+              destination: { storageHash: firstMigration.metadata.to },
               operations: [...operations, lateWrite, drop] as never,
             },
             driver,
@@ -667,10 +667,10 @@ describe("applying the MongoDB target's _prisma contract space", {
             frameworkComponents: [],
             migrationEdges: [
               {
-                dirName: firstMigration,
+                dirName: firstMigration.dirName,
                 migrationHash: 'late',
                 from: EMPTY_CONTRACT_HASH,
-                to: headHash,
+                to: firstMigration.metadata.to,
                 operationCount: operations.length + 2,
               },
             ],
