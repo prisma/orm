@@ -82,6 +82,8 @@ Will asked on 2026-12-24 that you and the product manager both approve each proj
 
 Each pull request stays a draft until it has passed. The review bot CodeRabbit skips drafts, so the session asks it for a review on the draft; on the first day it found defects in two pull requests just after they were marked ready, one of them already approved. The session first gets both passes of `drive-review` clean, manual QA done and checks green on the pushed commit, and tells you. Then a reviewer who didn't build it (Opus, medium effort) answers:
 
+When a slice reworks existing reading or writing and should change nothing for users, also ask for the section "Run the old version against the new" of `drive-review`: a third reviewer runs both versions side by side. In another project this found a query that could hang, after three rounds of reading had passed it. To tell whether a value is a promise, use `isThenable` from `@internal/utils/promise`: `instanceof Promise` is wrong when an application replaces the global one, and MongoDB rows then came back empty without an error.
+
 1. What is the feature for, and does it still have a place?
 2. Is it in line with the project's direction, design and architecture?
 3. Did it solve the problem it was given, or drift, or change a layer the problem isn't about?
@@ -132,7 +134,7 @@ If you notice that you pass things on without judging them, start a separate rev
 
 ## The page of what needs Will
 
-Will asked on 2026-12-25 for one place that shows what needs his attention and stays current, because he can't keep track of it in the chat. It is [the README of the branch `planning/mongodb-ga-status`](https://github.com/prisma/orm/blob/planning/mongodb-ga-status/README.md). [update.py](status/update.py) writes it from GitHub's live state and from [items.json](status/items.json). The Orca automation "MongoDB GA status page" runs it every five minutes through `status/refresh.sh`, which always fails on purpose, so that no agent starts. Errors and new approvals are in `wip/drive/mongodb-ga/status-news.log` of the coordinator's workspace.
+Will asked on 2026-12-25 for one place that shows what needs his attention and stays current, because he can't keep track of it in the chat. It is [the README of the branch `planning/mongodb-ga-status`](https://github.com/prisma/orm/blob/planning/mongodb-ga-status/README.md). [update.py](status/update.py) writes it from GitHub's live state and from [items.json](status/items.json). The Orca automation "MongoDB GA status page" runs it every five minutes through `status/refresh.sh`, which always fails on purpose, so that no agent starts. Errors and new approvals are in `wip/drive/mongodb-ga/status-news.log` of the coordinator's workspace. Every message that asks him for an approval links to it: he had to ask where the list is although it existed.
 
 GitHub can't tell what Will should weigh, so `items.json` is yours to keep. When a pull request is ready for him, set `asked` and `weigh`. Until then, `next` says what it waits for. Remove an entry from `other` when he has dealt with it. Commit the file; the page takes it from the working tree.
 
