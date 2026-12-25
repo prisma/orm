@@ -2579,23 +2579,25 @@ After this, the application's migrations still create `events` and rename it, so
 
 So check that no database is left out before step 4. For a database that has not run the move:
 
-- **A new database:** if `db migrate` already stopped on it, start again from an empty one. Then create it with `prisma db init`, which plans from the contracts and not from the migrations. Later migrations then apply with `db migrate`. A job that builds its database with `db migrate` alone has to change to this, or do steps 1 to 4 each time.
-- **A new database that needs the data changes of your migrations:** do steps 1 to 4 on it, from empty, with `prisma db migrate`. `db init` runs none of the migrations' `dataTransform` operations, and does not say so. If you deploy with `db migrate --to <ref>` and that ref requires invariants, the next such run after `db init` stops with [`MIGRATION.NO_INVARIANT_PATH`](#migrationno_invariant_path). Use `--to <ref>` in steps 3 and 4 as well, so that the invariants are recorded.
+- **A new database:** create it with `prisma db init`, which plans from the contracts and not from the migrations. Later migrations then apply with `db migrate`.
+- **A new database that needs the data changes of your migrations:** do steps 1 to 4 on it, with `prisma db migrate`. `db init` runs none of the migrations' `dataTransform` operations, and does not say so. If you deploy with `db migrate --to <ref>`, use `--to <ref>` in steps 3 and 4 as well: when the ref requires invariants, such a run stops after `db init` with [`MIGRATION.NO_INVARIANT_PATH`](#migrationno_invariant_path).
 - **A database that was left out:** do steps 1 to 4 for it, with `prisma db migrate`. Nothing has to be planned again.
+
+If `db migrate` already stopped at the application's create, the extension has been applied, and these ways no longer work on the database as it is. When the database is new and holds only what that run made, empty it first. **Never empty any other database.** Restore the backup from before the run, which loses what was written since, and then do steps 1 to 4.
 
 **If the documents belong to the extension,** leave out the rename statement, or remove the model in one change and add it back in a second, as the message says. `events` stays as it is, and `app_events` starts without documents.
 
-If the extension has not been applied to the database yet, `db update` or `db migrate` can stop with the same `MIGRATION.PRECHECK_FAILED`, because `events` still has your model's options. Here, do give it the options of the extension's `createCollection`, with `collMod`, and run the command again: it continues, and the documents stay. Dropping `events`, the other way that message offers, deletes them. Indexes of your model stay on `events`; drop those the extension doesn't declare, or `db verify --strict` fails.
+If the extension has not been applied to the database yet, `db update` or `db migrate` can stop with the same `MIGRATION.PRECHECK_FAILED`, because `events` still has your model's options. Don't drop `events`, as that message offers: that deletes the documents. Make a backup of the database, and look in the extension's migrations for the options and indexes it gives `events`. **If an index has `expireAfterSeconds`, or the collection has that option, MongoDB deletes the documents that are past it, soon after the extension is applied.** If you need those, don't go on, and ask the extension's author.
 
-`collMod` cannot change `capped`, `timeseries`, `collation` or `clusteredIndex`. When one of those differs, keep the documents in a file outside the database. Don't rename `events` to keep them: no contract declares the new name, so `db update` can drop that collection, without a question under `data-loss-permitted`.
+Then give `events` the options of the extension's `createCollection`, with `collMod`, and run the command again: it continues, and the documents stay. Indexes of your model stay, too; drop those the extension doesn't declare, or `db verify --strict` fails.
+
+`collMod` cannot change `capped`, `timeseries`, `collation` or `clusteredIndex`. When one of those differs, take the documents out and put them back:
 
 1. Stop every write to `events` until the last step is done.
-2. Export the documents: `mongoexport --uri <url> --collection events --jsonFormat canonical --out events.json`. Check that the number of documents it reports is that of `db.getCollection("events").countDocuments()`.
+2. Export the documents: `mongoexport --uri <url> --collection events --jsonFormat canonical --out events.json`. Check that the number it reports is that of `db.getCollection("events").countDocuments()`. Don't rename `events` in place of this: no contract declares the new name, so `db update` can drop it.
 3. Drop `events`, and run the command that stopped again, with the same options. The extension creates the collection.
-4. Read the operations that follow the create of `events` in the extension's migrations. They ran on the empty collection and don't run again, so make the changes they make to documents in `events.json` yourself.
-5. Import the documents: `mongoimport --uri <url> --collection events --file events.json`. Keep the export until you have checked, with `countDocuments()`, that `events` holds all of them. A document that does not fit the extension's validator is not imported, and a capped collection that is full deletes its oldest documents, which `mongoimport` does not report.
-
-Create a new database as described above here, too.
+4. Copy `events.json` to `import.json`, and change only the copy. The operations that follow the create of `events` in the extension's migrations ran on the empty collection and don't run again, so make their changes to documents in the copy. Values keep the form of the export, such as `{"$date": …}` and `{"$numberLong": …}`.
+5. Import the copy: `mongoimport --uri <url> --collection events --file import.json`. A document that does not fit the extension's validator is not imported, and a full capped collection deletes its oldest documents without a word. So keep `events.json` and the backup until you have checked the number of documents in `events` and what they contain.
 
 ### MIGRATION.PLAN_ANSWER_INVALID
 
@@ -2650,13 +2652,10 @@ The `why` names the operation and the check. When the check states the object it
 - an operation with no migration directory: the summary says "the options this run creates it with", and the advice names the options the contract gives the collection;
 - an extension's migration: the advice names the options that the migration's `createCollection` operation sets in the extension's package.
 
-**Don't follow that advice when an extension of the project declares the collection and the stopped migration is one of the application's.** The application once stored a model in a collection of that name, and on a new database the extension creates its own first, because extensions are applied first.
+**Don't follow that advice when an extension of the project declares the collection and the stopped migration is one of the application's.** The application once stored a model in a collection of that name. The database has not run that migration, and the extension, which is applied first, has created its own.
 
-- **A later application migration renames the collection,** because the model moved to another one. With the options changed, the run would go on to that rename and take the extension's collection away. Follow [Moving a model off a collection an extension declares](#moving-a-model-off-a-collection-an-extension-declares) instead, which says how to build that database.
-- **No later migration renames it,** because the application left the collection to the extension. With the options changed, the extension's collection would have your model's options. Start again from an empty database, and create it with `prisma db init`. When it needs the data changes of your migrations, which `db init` does not run, build it with `prisma db migrate` instead, again from empty:
-  1. Take the extension out of `extensions` in `prisma.config.ts`, or install the version you used before the hand-over. Run `prisma contract emit` and `prisma db migrate`.
-  2. Put the extension back, and run both commands again. `db migrate` stops at the extension's create, because the collection has your model's options.
-  3. If the collection is empty, drop it. If your migrations wrote documents into it, keep them as in the last part of [Moving a model off a collection an extension declares](#moving-a-model-off-a-collection-an-extension-declares). Then run `prisma db migrate` again.
+- **A later application migration renames the collection,** because the model moved to another one. With the options changed, the run would go on to that rename and take the extension's collection away. Follow [Moving a model off a collection an extension declares](#moving-a-model-off-a-collection-an-extension-declares) instead, which says what to do with a new database and with any other.
+- **No later migration renames it,** because the application left the collection to the extension. With the options changed, the extension's collection would have your model's options. When the database is new and holds only what this run made, empty it and create it with `prisma db init`. **Never empty any other database:** restore the backup from before the run, which loses what was written since. For that database, and for a new one that needs the data changes of your migrations, which `db init` does not run, run `prisma contract emit` and `prisma db migrate` first without the extension, or with the version you used before, and then with it. The second run stops at the extension's create. If the collection is empty, drop it and run again; otherwise follow the last part of the section linked above.
 
 A create in a migration emitted before creates had an after-check has none, so no run skips it. The summary says the collection already exists and the migration's create has no after-check that lets a run skip it, and the `why` says the runner cannot tell whether an earlier run of the migration made the collection. It gives these ways on:
 
