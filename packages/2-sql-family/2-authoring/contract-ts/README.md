@@ -334,7 +334,7 @@ author: rel.belongsTo(User, { from: 'authorId', to: 'id', optional: true })
 
 Write `true` itself here. When you pass a `boolean` variable, TypeScript doesn't know its value, so the `from` fields alone decide the type, and over required fields the related row is typed as always present. An emitted `contract.d.ts` has the actual value.
 
-`rel.hasMany`, `rel.hasOne` and `rel.manyToMany` join on the primary key of the model that has them. To join on other fields, name them in `localFields`, in the order of `by` (or of `from`, for `manyToMany`). `targetFields` of `manyToMany` does the same for the other model, in the order of `to`. Without it, a target table that has no primary key is joined on its first unique key:
+`rel.hasMany`, `rel.hasOne` and `rel.manyToMany` join on the primary key of the model that has them. To join on other fields, name them in `localFields`, in the order of `by` (or of `from`, for `manyToMany`). `targetFields` of `manyToMany` does the same for the other model, in the order of `to`. Without it, a target table that has no primary key but a field `id` is joined on its first unique key, and one without a field `id` is refused, so name the fields:
 
 ```ts
 posts: rel.hasMany(Post, { by: 'authorEmail', localFields: 'email' }),
