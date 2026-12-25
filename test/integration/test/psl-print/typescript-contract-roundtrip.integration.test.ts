@@ -100,4 +100,198 @@ describe('a TypeScript-authored contract printed as PSL reads back as the same c
       }),
     );
   });
+
+  it('refuses two sides that join on different fields, because a schema names the fields once', () => {
+    const Writer = model('Writer', {
+      fields: {
+        id: field.column(int4Column).id(),
+        number: field.column(int4Column).unique(),
+      },
+    });
+    const Book = model('Book', {
+      fields: { id: field.column(int4Column).id(), writerNumber: field.column(int4Column) },
+      relations: {
+        writer: rel.belongsTo(Writer, { from: 'writerNumber', to: 'number' }).sql({ fk: {} }),
+      },
+    }).sql({ table: 'book' });
+    const contradicting = defineContract({
+      requiredCapabilities: [...postgres18, ...postgresDriver],
+      models: {
+        Writer: Writer.relations({ books: rel.hasMany(Book, { by: 'writerNumber' }) }).sql({
+          table: 'writer',
+        }),
+        Book,
+      },
+    });
+    expect(() => printContract(contradicting)).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PRINT_UNSUPPORTED',
+        message:
+          'contract print: relation "Writer.books" joins on "id", but its other side, "Book.writer", joins on "number", so the two cannot be written in Prisma 8 PSL.',
+        fix: expect.stringContaining(`Write localFields: 'number' in "Writer.books"`),
+        meta: { model: 'Writer', field: 'books' },
+      }),
+    );
+  });
+});
+
+describe('a many-to-many relation between two tables, printed as PSL', () => {
+  function postsAndTags(
+    options: {
+      readonly toTag?: 'none' | 'two';
+      readonly ownId?: boolean;
+      readonly tagKey?: boolean;
+      readonly tagBy?: 'id' | 'number';
+      readonly pinned?: boolean;
+    } = {},
+  ) {
+    const Post = model('Post', { fields: { id: field.column(int4Column).id() } });
+    const tagBy = options.tagBy ?? 'id';
+    const tagId = field.column(int4Column);
+    const Tag = model('Tag', {
+      fields: {
+        id: options.tagKey === false ? tagId.unique() : tagId.id(),
+        number: field.column(int4Column).unique(),
+        pinnedToId: field.column(int4Column),
+      },
+      relations: options.pinned
+        ? { pinnedTo: rel.belongsTo(Post, { from: 'pinnedToId', to: 'id' }).sql({ fk: {} }) }
+        : {},
+    }).sql({ table: 'tag' });
+    const toPost = rel.belongsTo(Post, { from: 'postId', to: 'id' }).sql({ fk: {} });
+    const toTag = rel.belongsTo(Tag, { from: 'tagId', to: tagBy }).sql({ fk: {} });
+    const PostTag = model('PostTag', {
+      fields: {
+        id: field.column(int4Column),
+        postId: field.column(int4Column),
+        tagId: field.column(int4Column),
+      },
+      relations: {
+        post: toPost,
+        ...(options.toTag === 'none' ? {} : { tag: toTag }),
+        ...(options.toTag === 'two'
+          ? { tagAgain: rel.belongsTo(Tag, { from: 'tagId', to: 'id' }) }
+          : {}),
+      },
+    })
+      .attributes(({ fields, constraints }) => ({
+        id: options.ownId
+          ? constraints.id([fields.id])
+          : constraints.id([fields.postId, fields.tagId]),
+      }))
+      .sql({ table: 'post_tag' });
+    return defineContract({
+      requiredCapabilities: [...postgres18, ...postgresDriver],
+      models: {
+        Post: Post.relations({
+          tags: rel.manyToMany(Tag, {
+            through: PostTag,
+            from: 'postId',
+            to: 'tagId',
+            targetFields: tagBy,
+          }),
+        }).sql({ table: 'post' }),
+        Tag,
+        PostTag,
+      },
+    });
+  }
+
+  it('has a name when the other model has a relation back of its own', async () => {
+    const contract = postsAndTags({ pinned: true });
+    expect(printContract(contract).text).toMatch(/tags +Tag\[\] +@relation\(name: "/);
+    expect(serializedWithoutCapabilities(await printAndReadBack(contract))).toEqual(
+      serializedWithoutCapabilities(contract),
+    );
+  });
+
+  it('has no name when nothing else could be meant', () => {
+    expect(printContract(postsAndTags()).text).not.toContain('@relation(name:');
+  });
+
+  it.each([
+    [
+      'no-relation-to-target',
+      { toTag: 'none' },
+      'its junction model "PostTag" has no relation to "Tag"',
+    ],
+    [
+      'several-relations-to-target',
+      { toTag: 'two' },
+      'its junction model "PostTag" has several relations to "Tag" that could each be the other side',
+    ],
+    [
+      'target-without-key',
+      { tagKey: false },
+      'model "Tag" has no primary key, which its junction model "PostTag" has to refer to',
+    ],
+    [
+      'target-not-by-key',
+      { tagBy: 'number' },
+      'its junction model "PostTag" refers to other fields of "Tag" than its primary key',
+    ],
+    [
+      'junction-key',
+      { ownId: true },
+      'the primary key of its junction model "PostTag" is not exactly the fields of the two relations to "Post" and "Tag"',
+    ],
+  ] as const)('is refused with the reason %s', (reason, options, problem) => {
+    expect(() => printContract(postsAndTags(options))).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PRINT_UNSUPPORTED',
+        message: `contract print: many-to-many relation "Post.tags" cannot be written in Prisma 8 PSL, because ${problem}.`,
+        meta: { model: 'Post', field: 'tags', reason },
+      }),
+    );
+  });
+
+  it('is refused when it names the fields of the junction in another order than the junction does', () => {
+    const Post = model('Post', {
+      fields: { site: field.column(int4Column), number: field.column(int4Column) },
+    }).attributes(({ fields, constraints }) => ({
+      id: constraints.id([fields.site, fields.number]),
+    }));
+    const Tag = model('Tag', { fields: { id: field.column(int4Column).id() } }).sql({
+      table: 'tag',
+    });
+    const PostTag = model('PostTag', {
+      fields: {
+        site: field.column(int4Column),
+        number: field.column(int4Column),
+        tagId: field.column(int4Column),
+      },
+      relations: {
+        post: rel
+          .belongsTo(Post, { from: ['site', 'number'], to: ['site', 'number'] })
+          .sql({ fk: {} }),
+        tag: rel.belongsTo(Tag, { from: 'tagId', to: 'id' }).sql({ fk: {} }),
+      },
+    })
+      .attributes(({ fields, constraints }) => ({
+        id: constraints.id([fields.site, fields.number, fields.tagId]),
+      }))
+      .sql({ table: 'post_tag' });
+    const contract = defineContract({
+      requiredCapabilities: [...postgres18, ...postgresDriver],
+      models: {
+        Post: Post.relations({
+          tags: rel.manyToMany(Tag, {
+            through: PostTag,
+            from: ['number', 'site'],
+            to: 'tagId',
+            localFields: ['number', 'site'],
+          }),
+        }).sql({ table: 'post' }),
+        Tag,
+        PostTag,
+      },
+    });
+    expect(() => printContract(contract)).toThrow(
+      expect.objectContaining({
+        code: 'CONTRACT.PRINT_UNSUPPORTED',
+        message: expect.stringContaining('or names them in another order'),
+        meta: { model: 'Post', field: 'tags', reason: 'join' },
+      }),
+    );
+  });
 });

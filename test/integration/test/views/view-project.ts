@@ -26,7 +26,28 @@ export function failureText(run: EngineRunResult): string {
   return textOf(run);
 }
 
-export function viewProject(createTempDir: () => string, connectionString: string) {
+/** A config whose contract is a Prisma schema. */
+const schemaConfig = (connectionString: string) => `
+import { defineConfig as ormConfig, postgres18, postgresDriver } from '@internal/postgres/config';
+import { definePrismaConfig } from '@prisma/cli-engine';
+
+export default definePrismaConfig({
+  orm: ormConfig({
+    contract: {
+      path: './contract.prisma',
+      requiredCapabilities: [...postgres18, ...postgresDriver],
+    },
+    output: 'src/prisma',
+    db: { connection: ${JSON.stringify(connectionString)} },
+  }),
+});
+`;
+
+export function viewProject(
+  createTempDir: () => string,
+  connectionString: string,
+  language: 'typescript' | 'schema' = 'typescript',
+) {
   const project = setupTestDirectoryFromFixtures(
     createTempDir,
     'db-sign',
@@ -38,6 +59,10 @@ export function viewProject(createTempDir: () => string, connectionString: strin
     },
   );
 
+  if (language === 'schema') writeFileSync(project.configPath, schemaConfig(connectionString));
+  const contractPath =
+    language === 'schema' ? join(project.testDir, 'contract.prisma') : project.contractPath;
+
   const run = (...argv: readonly string[]) => runOnEngine(project, argv);
   const succeed = async (...argv: readonly string[]): Promise<EngineRunResult> => {
     const result = await run(...argv);
@@ -46,7 +71,7 @@ export function viewProject(createTempDir: () => string, connectionString: strin
   };
 
   const emitSource = async (source: string): Promise<void> => {
-    writeFileSync(project.contractPath, source);
+    writeFileSync(contractPath, source);
     await succeed('contract', 'emit');
   };
 

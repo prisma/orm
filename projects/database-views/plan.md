@@ -15,10 +15,10 @@ Spec: [spec.md](spec.md). Coordinator: isabella-33.
 | 3a | PostgreSQL verifies a view | 2a | Merged, #31662 |
 | 3b | PostgreSQL plans around a view | 3a | Merged, #31667 |
 | 3c | TypeScript declares a view | 2b, 3b | Merged, #31669 |
-| 4 | `@@view` in a Prisma 8 schema, and `contract print` | 3c | In progress |
+| 4 | `@@view` in a Prisma 8 schema, and `contract print` | 3c | Merged, #31674 |
 | 5 | The Prisma 7 reader reads `view` blocks | 4, TML-4404 | Not started |
-| 6a | SQLite | 3c | In progress |
-| 6b | Includes match by the relation's columns | 6a | Not started |
+| 6a | SQLite | 3c | Merged, #31671 |
+| 6b | Includes match by the relation's columns | 6a | In progress |
 | 6c | MySQL and MariaDB | 6b | Not started |
 
 Every slice tests first, and proves itself with the test files it touches, `pnpm typecheck` and lint for its packages, and `pnpm lint:deps`. CI runs the whole suites. Each slice updates the docs its own change makes wrong. "Criteria" are the spec's acceptance criteria.
@@ -130,15 +130,11 @@ The docs show how to change a view's SQL when its columns stay the same, as the 
 
 The stored form sorts a view's unique keys and the columns within each, so a many-to-many relation to a view states its columns, and `contract print` writes them. A test prints and emits again such a relation to a view with a compound key.
 
-**An extension's own `@@view` keeps working.** ADR 342 promises that a name we add gives way to one an extension already has. An extension's `@@view` that stores an entry falls under the exception for kinds of storage entry and is refused since 2a. One that adds an index has to win over ours. Today two attributes with one name stop every command (`assembleAttributeSpecs` in the framework). The SQL family can meet this without a change to the framework: `defineConfig` knows the extensions, and passes a family descriptor without our `view` when one of them claims it, and the interpreter looks for a contributed attribute before its own. The control client of each database package composes the same components and makes the same choice. Tests cover both. This misses only a configuration composed by hand from the family package, and one sentence in ADR 342 allows that gap. The alternative was an optional member on a public framework type, which would stay for the whole major version for this one case. If a second name needs the same, the registries get a general solution. Three conditions:
-
-- The sentence in ADR 342 comes with this slice, and its pull request names it as something to accept, because it narrows a promise.
-- The error for a configuration composed by hand names both packages and says what to do. Today it comes from the framework (`assembleAttributeSpecs`) and names neither. If the family can't raise its own first, ask the coordinator.
-- The docs say that an application whose extension has its own `@@view` can't declare a view in a Prisma schema, and a test shows that a schema that tries gets an error that makes sense.
-
-The two view fixtures of 2a change their source to a Prisma schema, and their output must stay the same.
+**An extension's own `@@view` keeps working.** ADR 342 promises that a name we add gives way to one an extension already has. An extension's `@@view` that stores an entry falls under the exception for kinds of storage entry and is refused since 2a. One that adds an index has to win over ours. Today two attributes with one name stop every command (`assembleAttributeSpecs` in the framework). `prismaContract(...).load()` in the SQL family leaves our `view` out when an extension has one, so every command reads the schema as 8.0.1 did, however the configuration is composed. For the editor, `defineConfig` passes a family descriptor without it (`sqlFamilyFor`). What is left is the editor with a configuration composed by hand, which gets the framework's error; one sentence in ADR 342 allows that, and the pull request names it with the way out. The docs say that an application with such an extension can't declare a view in a Prisma schema, and a test shows that a schema that tries gets an error that makes sense. Two extensions with one attribute name are still refused. Tests hold every command that reads the schema to the same choice, for both ways to compose a configuration. If a second name needs the same, the registries get a general solution.
 
 A many-to-many relation to a view needs work in the Prisma schema reader: it accepts a junction only when its key refers to the target's `@id` (`PSL_JUNCTION_TARGET_FK_NOT_ID`), which a view doesn't have. The junction's own `@relation(references: …)` names the view's columns, and the stored relation gets them as `through.targetColumns`. For a table the reader stays as it is; TML-2933 has that.
+
+The two view fixtures of 2a change their source to a Prisma schema, and their output must stay the same.
 
 **Criteria.** 10 in PSL.
 
@@ -162,13 +158,15 @@ The upgrade guide says what to do for people who read a view through a model wit
 
 From the review of 2a: the `SqliteDatabase` and `MysqlDatabase` classes turn only tables into class instances, and MySQL's filling of type parameters turns a `StorageView` into a plain object. Both must construct views once the refusal goes.
 
-**6b, from the review of 2b:** a database that loads includes with one query per relation matches the rows by the parent's identity, which for a view is its stated unique key. A stated key that isn't unique attaches children to the wrong parent without an error, and one that is null fails with an error that doesn't mention the view. Matching by the relation's own columns needs no key. It isn't a local change: the second query joins the parent again and pages, orders and aggregates by the parent's key, and two parents with equal relation columns must both get the rows, also through a junction. MariaDB always loads that way, SQLite only when the contract leaves out the capabilities.
+**6b. Includes without a key.** A database that loads includes with one query per relation matches the rows by the parent's identity, which for a view is its stated unique key. A stated key that isn't unique attaches children to the wrong parent without an error. Instead, the second query joins the related rows to a numbered list of the values that the parent rows hold in the relation's columns, and rows are attached by the number. The database does every comparison, because one in JavaScript is wrong under a case-insensitive collation (ADR 164). The syntax tree has no node for a list, so it is raw SQL with bound parameters (ADR 341). A table keeps its primary key or required unique key; one without gets the list too, for reads. A value that the codec can't reproduce matches nothing, which the docs say. MariaDB always loads that way, SQLite only when the contract leaves out the capabilities.
 
 From the review of 3a: `resolveControlPolicy` in the SQLite and MySQL targets looks up only tables, so under an `observed` default a missing `external` view would only warn and the database would be signed. Both read the view's own policy. SQLite reports no type for a computed column, so the family needs a rule for comparing one.
 
 `contractToSchemaIR` fills `SqlSchemaIR.views` since 3a, so each planner leaves view issues out, as PostgreSQL's does. SQLite also rebuilds its tree in two places that copy only tables: `mapTables` in `working-schema.ts` and `withRecordKeyNames` in `diff-database-schema.ts`.
 
 The decisions in PostgreSQL's `view-planning.ts` and most texts in `view-advice.ts` hold for every SQL database. 6a moves them to the SQL family, and publishes as little as it can.
+
+**6c, from the reviews of 6a.** On MySQL and MariaDB the operations before a failure are already committed. So a `DROP VIEW` step may run a second time and needs `IF EXISTS`, and the advice says what is already applied; the family's `declaredViewsBlockAdvice` assumes that a failed run changed nothing. MySQL lets a table be dropped or changed under a view, as SQLite does for a drop, so the runner checks at the end that each declared view that could be read before can still be read. A warning or an error never names a cast that can change a value: on SQLite `cast(sum(price) as text)` hid the rounding of a total.
 
 **Criteria.** 13, 6 and 7 on each database.
 

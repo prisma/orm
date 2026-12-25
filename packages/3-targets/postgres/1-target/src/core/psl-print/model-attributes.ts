@@ -24,7 +24,7 @@ import {
   buildModelConstraintAttribute,
 } from '../psl-build/index-attributes';
 import { buildAttribute, buildMapAttribute, positionalArg } from '../psl-build/psl-literals';
-import type { ModelWithTable, VariantInfo } from './contract-model-index';
+import type { ModelWithTable, ModelWithView, VariantInfo } from './contract-model-index';
 import {
   refuseSqlTextThatDoesNotReadBack,
   refuseUnwritableIndexOptions,
@@ -173,7 +173,7 @@ export function buildModelAttributes(input: {
     refuseSqlTextThatDoesNotReadBack({
       kind: 'check',
       namespaceId: entry.namespaceId,
-      table: entry.tableName,
+      table: entry.sourceName,
       name: check.name,
       texts: [check.expression],
     });
@@ -202,7 +202,7 @@ export function buildModelAttributes(input: {
     refuseSqlTextThatDoesNotReadBack({
       kind: 'index',
       namespaceId: entry.namespaceId,
-      table: entry.tableName,
+      table: entry.sourceName,
       name: index.name,
       texts: [index.expression, index.where],
     });
@@ -226,9 +226,29 @@ export function buildModelAttributes(input: {
   if (input.rlsEnabled && variant?.singleTable !== true) {
     attributes.push(buildAttribute('model', 'rls', []));
   }
-  const mapName = pslModelMapName(entry.name, entry.tableName);
+  const mapName = pslModelMapName(entry.name, entry.sourceName);
   if (mapName !== undefined && variant?.singleTable !== true) {
     attributes.push(buildMapAttribute('model', mapName));
   }
   return attributes;
+}
+
+/** The `@@` attributes of a model read from a view: its unique keys, its policy unless that is the default, the name of the view, and `@@view`. */
+export function buildViewModelAttributes(entry: ModelWithView): readonly PslModelAttribute[] {
+  const { view, name, sourceName } = entry;
+  const mapName = pslModelMapName(name, sourceName);
+  return [
+    ...(view.uniqueKeys ?? []).map(({ columns }) =>
+      buildModelConstraintAttribute(
+        'unique',
+        columns.map((column) => entry.fieldNamesByColumn.get(column) ?? column),
+        undefined,
+      ),
+    ),
+    ...(view.control === 'external'
+      ? []
+      : [buildAttribute('model', 'control', [positionalArg(view.control)])]),
+    ...(mapName === undefined ? [] : [buildMapAttribute('model', mapName)]),
+    buildAttribute('model', 'view', []),
+  ];
 }

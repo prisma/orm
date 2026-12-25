@@ -1,4 +1,5 @@
 import type { Contract, ControlPolicy } from '@internal/contract/types';
+import type { AuthoringContributions } from '@internal/framework-components/authoring';
 import type {
   ControlFamilyDescriptor,
   ControlStack,
@@ -6,6 +7,7 @@ import type {
 } from '@internal/framework-components/control';
 import { createControlStack, hasPslContractBuild } from '@internal/framework-components/control';
 import type { PslDocumentAst } from '@internal/framework-components/psl-ast';
+import { modelAttribute } from '@internal/psl-parser';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import { describe, expect, it, vi } from 'vitest';
 import { createSqlFamilyInstance } from '../src/core/control-instance';
@@ -20,8 +22,16 @@ const DOCUMENT: PslDocumentAst = {
   },
 };
 
+const authoring: AuthoringContributions = {
+  attributeSpecs: {
+    model: { view: () => modelAttribute('view', { documentation: 'An attribute of its own.' }) },
+    field: {},
+  },
+};
+
 function stackWithBuilder(
   buildPslContract: ((contract: Contract<SqlStorage>) => PslDocumentAst) | undefined,
+  withViewAttribute?: 'target' | 'adapter',
 ): ControlStack<'sql', 'postgres'> {
   return createControlStack({
     family: {
@@ -39,6 +49,7 @@ function stackWithBuilder(
       targetId: 'postgres',
       create: () => ({ familyId: 'sql', targetId: 'postgres' }),
       ...(buildPslContract === undefined ? {} : { buildPslContract }),
+      ...(withViewAttribute === 'target' ? { authoring } : {}),
     } as ControlTargetDescriptor<'sql', 'postgres'>,
     adapter: {
       kind: 'adapter',
@@ -49,6 +60,7 @@ function stackWithBuilder(
       create: (() => ({ familyId: 'sql', targetId: 'postgres' })) as unknown as (
         stack: unknown,
       ) => never,
+      ...(withViewAttribute === 'adapter' ? { authoring } : {}),
     },
     extensions: [],
   });
@@ -110,4 +122,22 @@ describe('sql family buildPslContract', () => {
       }),
     );
   });
+
+  it.each(['target', 'adapter'] as const)(
+    'refuses a view when the %s has a @@view attribute of its own',
+    (owner) => {
+      const instance = createSqlFamilyInstance(stackWithBuilder(() => DOCUMENT, owner));
+      const contract = {
+        ...contractWith(),
+        storage: { namespaces: { public: { entries: { view: { totals: {} } } } } },
+      } as unknown as Contract<SqlStorage>;
+
+      expect(() => instance.buildPslContract(contract)).toThrow(
+        expect.objectContaining({
+          code: 'CONTRACT.PRINT_UNSUPPORTED',
+          meta: { view: 'totals', component: 'postgres' },
+        }),
+      );
+    },
+  );
 });

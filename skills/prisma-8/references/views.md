@@ -13,12 +13,32 @@ A model can be read from a database view, plain or materialized. The contract ho
 ## What works where
 
 - **PostgreSQL only.** SQLite, MySQL and MariaDB refuse a contract with a view.
-- **A TypeScript contract only.** A Prisma schema (`contract.prisma`) can't declare a view yet: there is no `@@view` attribute and no `view` block. Don't move a project to a TypeScript contract for this without asking. In a Prisma schema, read a view through a model with `@@map` and `@@control(observed)`, whose differences `db verify` only warns about, or with raw SQL (`references/queries-postgres.md`).
+- **In a Prisma schema with `@@view`, in a TypeScript contract with `.sql({ view: '…' })`.** Both store the same contract. Use the language the project has. There is no `view` block, as in Prisma 7: write `model`, add `@@view`, remove `@default` and `@updatedAt`, and keep `@unique` and `@@map`. Prisma 7 couldn't state the indexes of a materialized view, so look them up in the database and put them into the migration's SQL.
+- **An extension may have a `@@view` of its own.** Then `@@view` means the extension's, and only a TypeScript contract can declare a database view. `contract print` refuses to write that one as a Prisma schema. Don't move the project to TypeScript without asking; raw SQL can read the view meanwhile (`references/queries-postgres.md`).
 - `contract infer` and `db schema` don't show views. Read the columns from the database, for example with `\d+ customer_totals`, or `select attname, format_type(atttypid, atttypmod) from pg_attribute where attrelid = 'customer_totals'::regclass and attnum > 0`.
 
 ## Workflow — Declare a view
 
-`view` stands in `.sql()` where `table` stands for a table:
+In a Prisma schema, `@@view` makes a model one that is read from a view, and `@@map` names the view:
+
+```prisma
+model CustomerTotals {
+  customerId Int       @unique @map("customer_id")
+  orders     BigInt
+  spent      Decimal?
+  customer   Customer? @relation(fields: [customerId], references: [id])
+
+  @@map("customer_totals")
+  @@view
+}
+
+model Customer {
+  id     Int             @id
+  totals CustomerTotals?
+}
+```
+
+In TypeScript, `view` stands in `.sql()` where `table` stands for a table:
 
 ```typescript
 const CustomerTotals = model('CustomerTotals', {
@@ -33,12 +53,18 @@ const CustomerTotals = model('CustomerTotals', {
 }).sql({ view: 'customer_totals' });
 ```
 
-- **Types have to match what the view returns.** `count(*)` is a `bigint`: declare `type.BigInt()`, or cast in the SQL (`count(*)::int`) and declare `type.Int()`. `sum()` of a `numeric` is a `numeric` without precision: declare a bare `type.Decimal()`. `db verify` names the type the view returns.
-- **Nullability and uniqueness are not checked.** The database doesn't record them for a view. A wrong statement gives wrong results without an error, so derive them from the SQL: `sum` and `max` over a nullable column, and outer joins, can give null; `GROUP BY customer_id` makes `customer_id` unique. When unsure, write `.optional()` and leave `.unique()` out.
-- **Refused on a view:** `.id()` (write `.unique()`), `.default()`, `.onCreate()`, `.onUpdate()` and types that carry them such as `type.temporal.UpdatedAt()`, a name for a unique key, `indexes`, `checks`, `foreignKeys`, `.sql({ fk })` on a relation, row policies, and any `control` but `'external'` (the default) and `'observed'`. The error says what to write instead.
-- `control: 'observed'` is for a view that someone else owns and may change: a difference is only a warning, and migrations leave no step for it.
+Then `pnpm prisma contract emit`.
 
-**Relations.** There is no foreign key, so write `optional: true` on `rel.belongsTo` unless the row is always there. `rel.hasMany`, `rel.hasOne` and `rel.manyToMany` on a view join on its unique key when it has exactly one, on one field. Otherwise, and when `by` refers to another field of the view than that key, name the fields, because `by` alone would join it with the key and give wrong rows: `rel.hasMany(Order, { by: ['year', 'region'], localFields: ['year', 'region'] })`. A table that a view refers to by another field than its primary key needs it too: `rel.hasOne(CustomerTotals, { by: 'customerEmail', localFields: 'email' })`. For `rel.hasOne` the field in `by` has to be `.unique()`. In `rel.manyToMany`, `targetFields` names the fields of the target. A view can't be the junction (`through`).
+- **Types have to match what the view returns.** `count(*)` is a `bigint`: declare `BigInt`, or cast in the SQL (`count(*)::int`) and declare `Int`. `sum()` of a `numeric` is a `numeric` without precision: declare a bare `Decimal`. A bare `DateTime` is a `timestamptz(3)`: for a column without a precision, such as `date_trunc(…)` or `max(…)` over a `timestamptz`, declare `DateTime(precision: 6)`. `db verify` names the type the view returns.
+- **Nullability and uniqueness are not checked.** The database doesn't record them for a view. A wrong statement gives wrong results without an error, so derive them from the SQL: `sum` and `max` over a nullable column, and outer joins, can give null; `GROUP BY customer_id` makes `customer_id` unique. When unsure, make the field optional and state no unique key.
+- **Refused on a view:** a primary key (state a unique key: `@unique`, `@@unique([…])` or `.unique()`), defaults and generated values (`@default`, `.onCreate()`), also from types that carry them such as `temporal.UpdatedAt`, a name for a unique key, indexes, checks, foreign keys (`onDelete`, `.sql({ fk })`), `@@discriminator`, `@@base`, `@@rls`, row policies, and any control policy but `external` (the default) and `observed`. The error says what to write instead.
+- `@@control(observed)`, or `control: 'observed'` in `.sql()`, is for a view that someone else owns and may change: a difference is only a warning, and migrations leave no step for it.
+
+**Relations.** There is no foreign key, so make a relation to one row optional unless the row is always there: `Customer?`, or `optional: true` on `rel.belongsTo`. A view can't be the junction of a many-to-many relation.
+
+In a Prisma schema, write relations as between tables, without `onDelete`, `onUpdate`, `map` and `index`. `references` can name any fields of a view, several too. For a many-to-many relation, the junction is a table with an `@relation` to each side, and an `@@id` of exactly the fields of both. Make its relation to the view optional, because the view can lose the row; the list then leaves that row out. When the model has another relation to that view already, name this one, or `contract emit` refuses the two lists, which would hold the same rows: the same `@relation("Favourites")` on the list, and `@relation("Favourites", fields: …)` on the junction's relation to the model that has the list. `contract.json` shows `"cardinality": "N:M"` when it is right.
+
+In TypeScript, `rel.hasMany`, `rel.hasOne` and `rel.manyToMany` on a view join on its unique key when it has exactly one, on one field. Otherwise, and when `by` refers to another field of the view than that key, name the fields, because `by` alone would join it with the key and give wrong rows: `rel.hasMany(Order, { by: ['year', 'region'], localFields: ['year', 'region'] })`. A table that a view refers to by another field than its primary key needs it too: `rel.hasOne(CustomerTotals, { by: 'customerEmail', localFields: 'email' })`. For `rel.hasOne` the field in `by` has to be `.unique()`. In `rel.manyToMany`, `targetFields` names the fields of the target.
 
 When both models have a relation to the other, declare the models first and add one side where you return them, so that each relation can use the model itself instead of its name:
 
@@ -52,8 +78,6 @@ return {
   },
 };
 ```
-
-Then `pnpm prisma contract emit`.
 
 ## Workflow — Create the view
 
@@ -123,7 +147,7 @@ rawSql({
 }),
 ```
 
-`widening` is right for creating, changing and dropping a view, whose rows can always be computed again. Leave `postcheck` empty, against the general rule for `rawSql` steps in `references/migrations.md`: a step whose postchecks already hold is skipped, and a check that the view exists would skip its replacement.
+Leave the class of a step that `migration plan` wrote as it is. In your own, `widening` is right for one that changes or drops a view, whose rows can always be computed again. One that only creates a view can be `additive`. Leave `postcheck` empty, against the general rule for `rawSql` steps in `references/migrations.md`: a step whose postchecks already hold is skipped, and a check that the view exists would skip its replacement.
 
 ## Workflow — Remove the view
 
@@ -135,14 +159,14 @@ Reading is as on a table, includes and filters through relations too. Methods th
 
 ## Common Pitfalls
 
-1. **Declaring the view as a table with `control: 'external'` in a TypeScript contract.** That was the way on 8.0. `db verify` finds no such table and reports it as missing, with its columns and keys. To move, change `table` to `view`, write `.unique()` in place of `.id()`, remove foreign keys, and plan a migration: it drops nothing, and its step keeps the existing view.
+1. **Declaring the view as a table that Prisma doesn't manage,** with `@@control(external)` or `@@control(observed)` and no `@@view`. That was the way on 8.0. With `external`, `db verify` finds no such table and reports it as missing. To move, add `@@view`, or change `table` to `view` in `.sql()`, replace the primary key with a unique key, remove what describes a foreign key, and plan a migration. It drops nothing. Unless the view is `observed`, it has a step for the view's SQL: where the view exists, `CREATE OR REPLACE VIEW` gives a plain one this SQL, and `IF NOT EXISTS` leaves a materialized one as it is.
 2. **Deploying the contract before every application is upgraded.** 8.0 can't read a contract with a view, and says that a newer release wrote it.
 3. **`CREATE OR REPLACE VIEW` for changed columns.** PostgreSQL can only add columns at the end that way. Drop and create.
 
 ## Checklist
 
 - [ ] Each field's type is the type the view returns, and `db verify` passes.
-- [ ] Every `.unique()` and every field without `.optional()` follows from the view's SQL.
+- [ ] Every unique key and every required field follows from the view's SQL.
 - [ ] The migrations hold the view's SQL, so that an empty database can be built from them.
 - [ ] After a change of only the SQL: `pg_get_viewdef` shows the new SQL in the database, the ref the deploy uses requires the id, and the user knows which databases need `--to <ref>`. `db verify` doesn't compare a view's SQL.
 - [ ] A step that drops a view also creates again its grants and, for a materialized view, its indexes.

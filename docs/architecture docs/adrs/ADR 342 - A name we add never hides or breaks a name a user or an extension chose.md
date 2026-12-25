@@ -1,5 +1,7 @@
 # ADR 342 — A name we add never hides or breaks a name a user or an extension chose
 
+**Amended 2026-12-25:** `@@view` gives way to an extension's own, except with a configuration that doesn't pass the SQL family through `sqlFamilyFor`, mostly in the editor ([below](#every-other-name-an-extension-adds)).
+
 **Amended 2026-12-24:** a kind of storage entry is a third case outside the two rules ([below](#a-kind-of-storage-entry)), and [a section](#every-other-name-an-extension-adds) says what the rules mean for the names this record left out. [ADR 360](ADR%20360%20-%20A%20database%20view%20is%20an%20entity%20of%20the%20SQL%20family%20that%20Prisma%20verifies%20and%20never%20changes.md) added the first built-in kind after 8.0, `view`.
 
 ## At a glance
@@ -107,15 +109,17 @@ A contract groups its storage entries by kind: tables are under `entries.table`,
 
 Say an extension stores entries of a kind named `view`, and a later release adds a built-in kind of that name. If the extension's kind won wherever the extension is installed, `entries.view` would mean two things in a stored file. The file doesn't say which one. The check of the format version reads it without knowing the extensions, and takes every `entries.view` for a database view, which needs version 2 ([ADR 331](ADR%20331%20-%20Stored%20files%20carry%20a%20format%20version%2C%20and%20a%20reader%20refuses%20one%20it%20does%20not%20know.md)). So our kind wins, and a contract with the extension's entries is refused, because they don't have the shape of ours.
 
-This is an exception to the compatibility policy, so the notes of a release that adds a built-in kind say so. An extension avoids the clash with a prefix, as in `acme-sequence`. Only contracts with such entries are refused, and code of the extension that creates a contract serializer with the kind. Otherwise an application that has the extension installed keeps working, so we don't add a built-in kind to the registry of entity types, or an attribute of its name to the registry of model attributes, while that registry refuses a duplicate.
+This is an exception to the compatibility policy, so the notes of a release that adds a built-in kind say so. An extension avoids the clash with a prefix, as in `acme-sequence`. Only contracts with such entries are refused, and code of the extension that creates a contract serializer with the kind. Otherwise an application that has the extension installed keeps working, so we don't add a built-in kind to the registry of entity types while that registry refuses a duplicate, and our model attribute `@@view` gives way to an extension's ([below](#every-other-name-an-extension-adds)).
 
-A block has two names: the keyword in the schema, for which the rules above hold, and the kind it stores under. A model attribute that stores an entry has one name for both, so it falls under this exception. One that adds an index doesn't.
+A block has two names: the keyword in the schema, for which the rules above hold, and the kind it stores under. A model attribute that stores an entry has one name for both, so it falls under this exception: an extension's `@@view` that stores entries of the kind `view` is refused. One that adds an index doesn't.
 
 ### Every other name an extension adds
 
-The rules above, with their exception for operations and `using` methods, hold for every other name an extension adds, such as a block, a type, a helper, an index type or a generator function. The registries of these names refuse every duplicate, so before we add a name to one of them, the registry has to learn to let an extension's name win.
+The rules above, with their exception for operations and `using` methods, hold for every other name an extension adds, such as a block, a type, a helper, an index type or a generator function. The registries of these names refuse every duplicate, so before we add a name to one of them, the registry has to learn to let an extension's name win. `@@view` below is the one exception so far.
 
 Only a name we add after 8.0 gives way. An extension that takes a name we already have, and two extensions with one name, are refused as before. So the registry has to know which of our names came later, as the fixed lists above do for operations. This amends the refusal of duplicates in [ADR 126](ADR%20126%20-%20PSL%20top-level%20block%20SPI.md), [ADR 169 on default generators](ADR%20169%20-%20Declared%20applicability%20for%20mutation%20default%20generators.md), [ADR 170](ADR%20170%20-%20Pack-provided%20type%20constructors%20and%20field%20presets.md), [ADR 210 on index types](ADR%20210%20-%20Index-type%20registry.md), [ADR 241](ADR%20241%20-%20Scalar%20types%20use%20the%20authoring%20type-constructor%20channel.md), [ADR 249](ADR%20249%20-%20Central%20attribute-spec%20registry.md) and [ADR 254](ADR%20254%20-%20Data%20types%20and%20casts.md), in that one case.
+
+**`@@view` is the first such name.** [ADR 360](ADR%20360%20-%20A%20database%20view%20is%20an%20entity%20of%20the%20SQL%20family%20that%20Prisma%20verifies%20and%20never%20changes.md) adds this model attribute to the SQL family. The registry of model attributes is in the framework and still refuses a duplicate. So the SQL family leaves its own `@@view` out before the registry sees it, where an extension has one: in `prismaContract`, through which every command reads a Prisma schema, and in the function `sqlFamilyFor`, which returns the family for a configuration, for the editor. `defineConfig` of each of Prisma's database packages calls it. That leaves one gap, which we allow: a configuration that doesn't pass the family through `sqlFamilyFor`, because it is composed by hand, or by a database package built outside this repository whose `defineConfig` doesn't call it. In the editor, the language server then assembles the attributes itself and fails at the duplicate: the editor shows no errors, completions, hover texts or colours for the schema, until the configuration has `family: sqlFamilyFor(sql, extensions)`. The commands work without that, unless the extension registers its attribute only in `authoring.attributeSpecs`, where it has no effect on a contract: then they need `sqlFamilyFor` too. The alternative was a member on the framework's public type of attribute contributions that says which names came later. That member would have stayed for the whole major version, for one name. If a second name needs the same, the registry gets the general solution.
 
 Three cases need more than the registry:
 
@@ -140,7 +144,7 @@ A contract source's type names are one: a schema's own `model Ulid` means that m
 - An aggregate operation named like a member every object inherits, which was skipped without an error before, is now refused.
 - An extension whose kind of storage entry has the name of a built-in kind we add later must rename it, and contracts already stored with it are refused.
 - An application with such an extension installed, and no entry of that kind in its contracts, keeps working, unless the extension creates a contract serializer with that kind.
-- Apart from operations and `using` methods, before we add a name to a registry that refuses every duplicate, we change the registry so that an extension's name wins over the added one.
+- Apart from operations, `using` methods and `@@view`, before we add a name to a registry that refuses every duplicate, we change the registry so that an extension's name wins over the added one.
 
 ## Alternatives considered
 

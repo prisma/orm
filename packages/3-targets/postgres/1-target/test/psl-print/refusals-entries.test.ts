@@ -11,11 +11,20 @@ import {
 } from './refusal-support';
 
 describe('a contract with a database view', () => {
-  it('is refused by the name of the view', () => {
-    const contract = new PostgresContractSerializer().deserializeContract(contractWithViewJson());
-    expect(printing(contract)).toThrow(
-      refusal({ namespaceId: 'public', kind: 'view', names: ['customer_totals'] }),
-    );
+  const withView = (change: (json: ReturnType<typeof contractWithViewJson>) => void) => {
+    const json = contractWithViewJson();
+    change(json);
+    return new PostgresContractSerializer().deserializeContract(json);
+  };
+
+  it('is refused when no model is read from the view', () => {
+    const contract = withView((json) => {
+      const { models } = json.domain.namespaces.public;
+      delete models.Totals;
+      delete models.Customer.relations.totals;
+      delete json.roots.customer_totals;
+    });
+    expect(printing(contract)).toThrow(refusal({ namespaceId: 'public', view: 'customer_totals' }));
   });
 });
 

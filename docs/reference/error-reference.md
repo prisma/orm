@@ -511,7 +511,7 @@ A model declares an empty unique constraint (a unique with no fields), raised du
   - a value-object member uses a codec that names a native type only from type parameters the member does not carry (meta: `coordinate`, `codecId`);
   - a model stores a column under a field name the model does not declare (meta: `namespaceId`, `modelName`, `field`);
   - a column has its own control policy (meta: `coordinate`, `control`);
-  - a table has no model stored in it (meta: `namespaceId`, `table`), or a column is stored by no field, other than the primary key columns that link a multi-table variant to its base (meta: `namespaceId`, `table`, `column`).
+  - a table has no model stored in it, or a view has no model read from it (meta: `namespaceId`, and `table` or `view`), or a column is stored by no field, other than the primary key columns that link a multi-table variant to its base (meta: `namespaceId`, `table` or `view`, `column`).
 - Models:
   - a model has an owner (meta: `namespaceId`, `modelName`, `owner`);
   - a multi-table variant is linked to its base other than through the base's primary key columns as its unnamed primary key and an unnamed foreign key that cascades on delete (meta: `namespaceId`, `modelName`);
@@ -525,12 +525,15 @@ A model declares an empty unique constraint (a unique with no fields), raised du
   - an index has options but no type (meta: `namespaceId`, `table`, `index`), or an option whose value is not a string (meta: `namespaceId`, `table`, `index`, `key`);
   - an index's `expression` or `where`, a check's `expression` other than a derived check's, a policy's `using` or `withCheck`, or a column's function default holds SQL that a `sql` literal cannot write back unchanged, because reading the literal removes indentation shared by every line, blank lines at the start or end, a carriage return or a whitespace-only line. Write the SQL in that canonical form in the contract's source (meta: `namespaceId`, `table`, `name`; for a policy `namespaceId`, `table`, `policy`; for a default `coordinate`). `contract infer` prints such a default with a note instead; [ADR 268](../architecture%20docs/adrs/ADR%20268%20-%20Raw%20SQL%20is%20a%20value%20of%20the%20data%20type%20sql-expression.md#column-defaults-that-do-not-read-back) explains why the two commands differ.
 - Relations:
-  - a to-one relation has no foreign key behind it (meta: `model`, `field`);
+  - a to-one relation between two tables has no foreign key behind it (meta: `model`, `field`);
   - a relation's foreign key is backed by a primary key or unique constraint that has more columns than the foreign key and no name, so its `@relation` cannot name it with `index:` (meta: `model`, `field`);
   - a foreign key has no relation that travels it (meta: `namespaceId`, `table`, `columns`);
   - a relation targets a model in another contract space, which the printer does not write yet (meta: `model`, `field`, `spaceId`);
   - a many-to-many relation goes through a table whose model has no relation back to the relation's model (meta: `model`, `field`);
-  - a one-to-many or one-to-one relation has no foreign key of its own, and the model it targets has no relation back that holds the foreign key (meta: `model`, `field`);
+  - a many-to-many relation can't be read from the relations of its junction model, where the Prisma 8 PSL source looks for the fields it joins. `reason` in the meta says why (meta: `model`, `field`, `reason`): the junction has no relation to the target (`no-relation-to-target`) or several that could each be meant (`several-relations-to-target`), the target is a table without a primary key (`target-without-key`), the junction refers to other fields of a target table than its primary key (`target-not-by-key`), the junction's primary key isn't exactly the fields of the two relations (`junction-key`), or the relation joins other fields than the junction's relations name, or the same in another order (`join`). The order is that of the junction's relations, and for a target table that of its primary key;
+  - the two sides of a relation join on different fields, or name the same fields in another order. The message names both sides, and the fix names the `localFields` to write, with `by` when only the order differs (meta: `model`, `field`);
+  - a one-to-many or one-to-one relation has no foreign key of its own, and the model it targets has no relation back that has `fields:` and `references:` and joins the same fields of both models (meta: `model`, `field`);
+  - two relations of a model to or from a view join the same fields, which the Prisma 8 PSL source refuses as `PSL_AMBIGUOUS_BACKRELATION` (meta: `model`, `field`);
   - a relation names no fields to join on (meta: `model`, `field`).
 - Enums and value sets:
   - a value set is not the value set of an enum or native enum of that name holding exactly its values, or an enum has no value set holding its members (meta: `namespaceId`, `name`);
@@ -542,7 +545,7 @@ A model declares an empty unique constraint (a unique with no fields), raised du
 - Namespaces, meta and roots:
   - a storage or domain namespace holds nothing PSL writes, or the contract lacks a namespace the PSL source would create, such as the default namespace (meta: `plane`, `namespaceId`);
   - the contract has top-level `meta` entries (meta: `keys`);
-  - the contract has roots other than one per model that is not a variant, keyed by its table name (meta: `root`);
+  - the contract has roots other than one per model that is not a variant, keyed by the name of its table or view (meta: `root`);
   - the contract registers database types in `storage.types`, which PSL cannot declare: `This contract registers the database types <names>, which PSL cannot declare. It is an extension's contract space, written in TypeScript.` Only the pgvector and PostGIS contract spaces do (meta: `types`).
 - Row-level security:
   - a table has row-level security enabled but no model (meta: `namespaceId`, `table`);
@@ -553,9 +556,11 @@ A model declares an empty unique constraint (a unique with no fields), raised du
   - a row-level security setting, role or extension is filed under a key the PSL source would not file it under (meta: `namespaceId`, `kind`, `name`);
   - a row-level security setting, role or policy records a namespace other than the one it is stored in (meta: `namespaceId`, `kind`, `name`).
 - Names and storage entries:
-  - a table or column is named `__proto__`, which the PSL source loses when it reads the name from `@@map` or `@map` (meta: `kind`, `name`);
+  - a table, view or column is named `__proto__`, which the PSL source loses when it reads the name from `@@map` or `@map` (meta: `kind`, `name`);
   - a name PSL writes as an identifier is not one, or is `__proto__`: a namespace, model, field, value object, enum, enum member, native enum, policy, role or index option key. `NaN` and `Infinity` are number words, not identifiers (meta: `kind`, `name`);
-  - a namespace holds a storage entity kind other than tables, value sets, native enums, row-level security settings, policies and roles (meta: `namespaceId`, `kind`, `names`).
+  - a namespace holds a storage entity kind other than tables, views, value sets, native enums, row-level security settings, policies and roles (meta: `namespaceId`, `kind`, `names`).
+
+It is also raised for a contract with a database view in a project where an extension has a `@@view` attribute of its own, because `@@view` means the extension's there (meta: `view`, and `component` with the extension's id). Keep declaring the view in a TypeScript contract. See [Database views](./database-views.md#an-extension-with-a-view-attribute-of-its-own).
 
 ### CONTRACT.DATABASE_CAPABILITIES_NOT_PROVIDED
 
@@ -1234,7 +1239,7 @@ An unknown field type, or a type constructor other than `Unsupported("...")`, wh
 
 ### PSL.PRISMA7_VIEW_UNSUPPORTED
 
-A `view` block, which this source can't read yet: only a contract written in TypeScript can declare a [database view](./database-views.md). Remove the view, or replace it with a model over the underlying table. Reported by the Prisma 7 contract source (`prisma7Schema`) during `contract emit` or `contract print`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
+A `view` block, which this source can't read yet: a contract written in TypeScript or in a Prisma 8 schema can declare a [database view](./database-views.md). Remove the view, or replace it with a model over the underlying table. Reported by the Prisma 7 contract source (`prisma7Schema`) during `contract emit` or `contract print`, as a finding in the `diagnostics` list of `CONTRACT.SOURCE_LOAD_FAILED`, never on its own. `summary` is `<file>:<line>:<column> <message>`, with only the file when there is no position (the terminal prints the code before it), and `where` carries `path` and, when known, `line`. Payload: none.
 
 ### PSL_BACKTICK_STRING_REQUIRES_TAG
 
@@ -1277,6 +1282,38 @@ A top-level block that the contract source does not read: `Unsupported top-level
 - A MongoDB schema: `A MongoDB contract lists no capabilities, so a MongoDB schema has no capabilities block. Remove it.`
 - A Prisma 6 MongoDB schema (`prisma6Schema`): `A Prisma 6 schema has no capabilities block, and a MongoDB contract lists no capabilities. Remove the block.`
 - A Prisma 7 schema (`prisma7Schema`): `A Prisma 7 schema has no capabilities block. Remove it, and list the capabilities the contract requires in the config, in requiredCapabilities.`
+
+A `view` block, as Prisma 7 writes one, gets the form to write instead in a SQL schema: ``Unsupported top-level block "view". Write the view as a model: `model <Name> { … @@view }`, with the same fields, and with @@map if the view has another name.`` See [Database views](./database-views.md).
+
+### PSL_NOT_ALLOWED_ON_VIEW
+
+A model with `@@view` states something that Prisma would create, enforce or write, which it does for no [database view](./database-views.md). Reported at the attribute, at the argument when only that is refused, at the field for its type, and at the parameter of a block, in SQL schemas. Each message ends with what to do. The cases:
+
+- `Model "<Model>" is read from the view "<view>", so it can't have <attribute>.`, for `@@id` (write `@@unique`), `@@index` (a materialized view gets its index from the SQL in a migration), `@@check`, `@@discriminator`, `@@base` and every attribute of a target or an extension, such as `@@rls` and `@@fullTextIndex`.
+- `… so it can't have the control policy "<policy>".`, for `managed` and `tolerated`. A view is `external` or `observed`.
+- `Field "<Model>.<field>" belongs to a model read from the view "<view>", so it can't have <attribute>.`, for `@id` (write `@unique`), `@default`, `@onCreate` and `@onUpdate`, and `… so it can't have the type "<Type>", which sets a default` (or `generates a value`) for a type alias that brings one, such as `temporal.UpdatedAt`.
+- ``… its @unique can't have `map`.``, on a field or as `@@unique`, because a view has no constraint that could have a name.
+- `… so it can't state a unique key twice.`, for two keys on the same fields, in whatever order.
+- ``Relation field "<Model>.<field>" can't have `<argument>`: model "<Model>" is read from the view "<view>", so the relation has no foreign key.``, for `onDelete`, `onUpdate`, `map` and `index`.
+- `Model "<Variant>" can't have the base "<Model>", which is read from the view "<view>".`, at the variant's `@@base`.
+- `` `<keyword>` block "<name>" names model "<Model>", which is read from the view "<view>".``, for a block that belongs to a table, such as `policy_select`.
+- `@@view on model "<Model>" takes no arguments. Name the view in @@map, as in @@map("customer_totals").`
+
+### PSL_VIEW_NAME_TAKEN
+
+A model with `@@view` has the name of a table or another view of its namespace: `Model "<Model>" is read from the view "<view>", but model "<Other>" is stored in a table of that name in the same namespace.` (or `is read from a view of that name`) `Give one of them another name with @@map.` Reported at the model's `@@map`, or at `@@view` when it has none, in SQL schemas. If both models mean the same view, keep one of them.
+
+### PSL_VIEW_UNSUPPORTED_TARGET
+
+A schema for SQLite, MySQL or MariaDB has a model with `@@view`, which these databases don't support yet: `The SQLite target does not support views yet: the contract declares view "<view>".` (or `The MySQL and MariaDB targets do not support views yet: …`) Reported at `@@view`. See [Database views](./database-views.md).
+
+### PSL_AMBIGUOUS_BACKRELATION
+
+A relation field without `fields:` and `references:` matches more than one relation, or, in a SQL schema, two such fields match the same one. Reported at the field, in SQL and Mongo schemas. Give the relations names, with `@relation("<name>")` on both sides. For a many-to-many relation, that is the list field and the relation from the junction model to the model that has the list. The case that concerns a [database view](./database-views.md): `Relation fields "<Model>.<a>" and "<Model>.<b>" are both the other side of "<Other>.<field>", so they would hold the same rows. If one of them is a many-to-many relation, give that field and the relation from its junction model "<Junction>" to "<Model>" the same name, with @relation("..."). Otherwise remove one of the two.` It names the junction when only one model can be meant. Between two tables such a pair of fields is accepted, and both hold the same rows.
+
+### PSL_JUNCTION_IS_VIEW
+
+A many-to-many list field goes through a model that is read from a [database view](./database-views.md): `Relation field "<Model>.<field>" goes through model "<Junction>", which is read from a view. The junction of a many-to-many relation is a table, because connecting two rows writes to it.` Reported at the list field, in SQL schemas. To read through such a view, relate each side to it with a list of its own.
 
 ### PSL_UNRESOLVED_REFERENCE
 
@@ -1383,6 +1420,7 @@ Two fields are stored under one name, so they would hold one value. Reported at 
 - In a MongoDB schema, a variant field stored under the name a different field of its base model is stored under: `Fields "<Base>.<baseField>" and "<Variant>.<field>" are both stored as "<name>", and a variant's documents hold its base's fields too. Give each field its own stored name with @map.`
 - In a SQL schema, a field of a variant without `@@map`, which shares its base's table, stored in the column of a different base field: `Fields "<Base>.<baseField>" and "<Variant>.<field>" are both stored in column "<column>", and "<Variant>" shares the table of its base model "<Base>" (single-table inheritance), so its rows hold the base's fields too. Give each field its own column with @map.`
 - In a SQL schema, a field of a variant with `@@map`, which has a table of its own, stored in the column of the base's key under another name, whatever its type: `Fields "<Base>.<keyField>" and "<Variant>.<field>" are both stored in column "<column>". "<Variant>" inherits "<keyField>", the key of its base model "<Base>", and its table gets that column to join on. Remove "<field>" from "<Variant>", or give it its own column with @map.` Before, such a schema was accepted, but the variant's table got no foreign key to the base's table, and without `@id` on the field no primary key.
+- In a SQL schema, two fields of a model with `@@view`: `Fields "<Model>.<a>" and "<Model>.<b>" both read the column "<column>" of the view "<view>". Give each field its own column with @map, or remove one of them.` Reported at the second field's `@map`.
 
 ### PSL_VARIANT_COLUMN_TYPE_CONFLICT
 
@@ -1436,7 +1474,7 @@ The same code reports a discriminator the discriminator rule refuses, in SQL and
 
 ### PSL_UNSUPPORTED_FIELD_ATTRIBUTE
 
-A field carries an attribute the schema's family does not take. For `@updatedAt`, which Prisma 8 PSL does not take, the message names the replacement: `Field "<Model>.<field>" uses unsupported attribute "@updatedAt". Use @onCreate(now()) @onUpdate(now()), or type the field temporal.UpdatedAt.` The hint is left out when the field already writes `@onUpdate`. Reported at the attribute, in SQL and Mongo schemas.
+A field carries an attribute the schema's family does not take. For `@updatedAt`, which Prisma 8 PSL does not take, the message names the replacement: `Field "<Model>.<field>" uses unsupported attribute "@updatedAt". Use @onCreate(now()) @onUpdate(now()), or type the field temporal.UpdatedAt.` The hint is left out when the field already writes `@onUpdate`. In a model with `@@view` the hint starts with `Remove it if @@view declares a database view, which is never written. Otherwise:`. Reported at the attribute, in SQL and Mongo schemas.
 
 ## ORM
 

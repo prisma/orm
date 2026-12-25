@@ -23,11 +23,14 @@ An application can import only from packages it depends on directly, which is yo
 ```ts
 // src/config.ts
 import { defineConfig as defineFrameworkConfig } from '@prisma/orm-framework/config/config-types';
+import { sqlFamilyFor } from '@prisma/orm-family-sql/family/control';
 import { adapter, driver, family, migrationModule, target, typesModule } from './components';
 
 export function defineConfig(options: AcmeConfigOptions) {
+  const extensions = options.extensions ?? [];
   return defineFrameworkConfig({
-    family,
+    family: sqlFamilyFor(family, extensions),
+    extensions,
     target,
     adapter,
     driver,
@@ -37,6 +40,7 @@ export function defineConfig(options: AcmeConfigOptions) {
 }
 ```
 
+- **`sqlFamilyFor`** is for a SQL database; another family is passed as it is. An extension may have a `@@view` attribute of its own, which wins over Prisma's. Without this call the editor fails on every Prisma schema of a project with such an extension, and with some of them the commands do too.
 - **`contract.typesModule`** is your `/contract-types` module. It only re-exports: the framework's contract types, the family's, and your target's codec and operation types.
 
   ```ts

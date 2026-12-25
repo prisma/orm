@@ -31,6 +31,7 @@ import {
   type MissingRequiredCapabilities,
   requiredCapabilitiesOfSchema,
 } from './required-capabilities-of-schema';
+import { lettingExtensionViewWin } from './view-attribute-owner';
 
 export interface PrismaContractOptions {
   readonly output?: string;
@@ -227,14 +228,18 @@ export function prismaContract(schemaPath: string, options: PrismaContractOption
         sources,
         defaultNamespaceId: context.defaultNamespaceId,
       });
+      const extensionsFirst = {
+        ...context,
+        authoringContributions: lettingExtensionViewWin(context.authoringContributions),
+      };
       const { binder, diagnostics: binderDiagnostics } = createBinder({
         capabilityMixins,
         symbolTable,
         sources,
-        context,
+        context: extensionsFirst,
       });
       const interpreted = withSeedDiagnostics(
-        this.interpret({ documents, sources, symbolTable, binder }, context),
+        this.interpret({ documents, sources, symbolTable, binder }, extensionsFirst),
         [
           ...seedDiagnostics,
           ...mapPslDiagnostics([...symbolTableDiagnostics, ...binderDiagnostics], sources),
