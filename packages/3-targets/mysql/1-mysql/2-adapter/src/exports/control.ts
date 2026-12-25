@@ -25,6 +25,7 @@ export {
   type MysqlCatalogReader,
   type MysqlControlAdapterOptions,
 } from '../core/migrations/control-adapter';
+export type { MysqlViewColumnType } from '../core/migrations/introspect-views';
 export {
   buildMysqlSchemaIR,
   type MysqlCatalogRows,

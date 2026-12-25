@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { normalizeSqlStorage } from '@internal/sql-contract/normal-form';
+import { StorageView } from '@internal/sql-contract/types';
 import pack from '@internal/target-mariadb/pack';
 import { MysqlContractSerializer } from '@internal/target-mysql/runtime';
-import { mysqlCreateNamespace } from '@internal/target-mysql/types';
 import { describe, expect, it } from 'vitest';
-import { contractWithView, unrefused } from '../../../1-mysql/9-facade/test/stored-view-contract';
+import { contractWithView } from '../../../1-mysql/9-facade/test/stored-view-contract';
 
 const serializer = new MysqlContractSerializer();
 
@@ -27,7 +27,7 @@ describe('a view on MariaDB', () => {
   });
 
   it('is refused when a varchar column states no length', () => {
-    expect(() => contractWithView(pack, unrefused, {})).toThrow(
+    expect(() => contractWithView(pack, {})).toThrow(
       expect.objectContaining({
         code: 'CONTRACT.TYPE_PARAMS_INVALID',
         message: expect.stringContaining('Field "Totals.name"'),
@@ -35,13 +35,13 @@ describe('a view on MariaDB', () => {
     );
   });
 
-  it('is refused by the target, when a contract is built and when one is read', () => {
-    const refusal = expect.objectContaining({
-      code: 'CONTRACT.ARGUMENT_INVALID',
-      message: expect.stringContaining('The MySQL and MariaDB targets do not support views yet'),
-    });
-    expect(() => contractWithView(pack, mysqlCreateNamespace)).toThrow(refusal);
-    const file = serializer.serializeContract(contractWithView(pack));
-    expect(() => serializer.deserializeContract(file)).toThrow(refusal);
+  it('is read back from its file as the contract that was built', () => {
+    const contract = contractWithView(pack);
+    const read = serializer.deserializeContract(serializer.serializeContract(contract));
+
+    expect(read.storage.namespaces['unbound']?.entries.view?.['customer_totals']).toBeInstanceOf(
+      StorageView,
+    );
+    expect(serializer.serializeContract(read)).toEqual(serializer.serializeContract(contract));
   });
 });

@@ -115,6 +115,44 @@ export const constraintChecks = (table: string, name: string, type: 'UNIQUE' | '
   };
 };
 
+const viewQuery = (name: string) =>
+  count('TABLES', "TABLE_NAME = ? AND TABLE_TYPE = 'VIEW'", [name]);
+
+/** Holds when no view has the name. A table may have it. */
+export const viewAbsentCheck = (name: string, description: string) =>
+  check(description, viewQuery(name), 'absent', `view "${name}"`);
+
+/** Holds when no table has the name. The check of an ordinary drop counts views as well, so it would find a table where a view has taken its name. */
+export const tableNotViewAbsentCheck = (name: string, description: string) =>
+  check(
+    description,
+    count('TABLES', "TABLE_NAME = ? AND TABLE_TYPE <> 'VIEW'", [name]),
+    'absent',
+    `table "${name}"`,
+  );
+
+/** The last operation of a plan that drops a table or a column and leaves a view behind that the contract no longer declares, so the runner can't tell that it broke. It fails when the view is there and can't be read, which both databases show by leaving its columns out of the catalog. */
+export function viewReadableOp(name: string, targetId: string): Op {
+  const view = viewQuery(name);
+  const columns = count('COLUMNS', 'TABLE_NAME = ?', [name]);
+  const sqlName = quoteIdentifier(name);
+  return {
+    id: `view.${name}.read`,
+    label: `Check view ${sqlName}, which left the contract`,
+    operationClass: 'additive',
+    target: { id: targetId },
+    precheck: [],
+    execute: [],
+    postcheck: [
+      step(
+        `view ${sqlName} can still be read. If not, it reads a table or a column that this plan drops. Drop the view with DROP VIEW IF EXISTS ${sqlName}, or give it SQL that fits with CREATE OR REPLACE VIEW: in a \`rawSql\` step before this one or, for \`db update\`, yourself. Then run the command again`,
+        `SELECT (${view.sql}) = 0 OR (${columns.sql}) > 0 AS result`,
+        [...view.params, ...columns.params],
+      ),
+    ],
+  };
+}
+
 export function columnList(columns: readonly string[]): string {
   return columns.map(quoteIdentifier).join(', ');
 }

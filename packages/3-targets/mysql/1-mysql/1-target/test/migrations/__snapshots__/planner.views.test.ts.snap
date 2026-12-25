@@ -1,0 +1,261 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`db init and db update > are refused where a view can't be read 1`] = `
+[
+  {
+    "kind": "MIGRATION.CHANGE_CANNOT_BE_PLANNED",
+    "location": {
+      "entityKind": "view",
+      "entityName": "totals",
+      "namespaceId": "unbound",
+    },
+    "summary": "View \`totals\` doesn't match the contract. The database has the view and can't read it: gone.",
+    "why": "Prisma never creates or changes a view. Create or change each view with your own SQL so that it matches the contract, or correct its declaration in the contract source and run \`prisma contract emit\`; then run this command again. If something else has the view's name, drop or rename that first.",
+  },
+]
+`;
+
+exports[`db init and db update > are refused where a view is missing 1`] = `
+[
+  {
+    "kind": "MIGRATION.CHANGE_CANNOT_BE_PLANNED",
+    "location": {
+      "entityKind": "view",
+      "entityName": "totals",
+      "namespaceId": "unbound",
+    },
+    "summary": "View \`totals\` doesn't match the contract. The database has no view "totals".",
+    "why": "Prisma never creates or changes a view. Create or change each view with your own SQL so that it matches the contract, or correct its declaration in the contract source and run \`prisma contract emit\`; then run this command again. If something else has the view's name, drop or rename that first.",
+  },
+]
+`;
+
+exports[`db init and db update > are refused with both ways where tables change too 1`] = `
+[
+  {
+    "kind": "MIGRATION.CHANGE_CANNOT_BE_PLANNED",
+    "location": {
+      "entityKind": "view",
+      "entityName": "totals",
+      "namespaceId": "unbound",
+    },
+    "summary": "View \`totals\` doesn't match the contract. The database has no view "totals".",
+    "why": "Prisma never creates or changes a view, and this run would also change other things, which a view may read. If you change this database with \`prisma db migrate\`: run \`prisma migration plan\`, unless a migration on disk already leads to this contract. Each view has a step in the migration.ts of the migration that adds or changes it: write the SQL that creates the view into that step, run the file with \`node\`, and apply the migration with \`prisma db migrate\`. If you change it with \`prisma db update\`: take the view out of the contract source, run \`prisma contract emit\`, drop it with DROP VIEW IF EXISTS \`totals\` (also name every other view that reads what you drop), if the database has it and what this run changes is read by it, and run this command. Then create or replace the view with your own SQL, put it back into the contract source, run \`prisma contract emit\`, and run this command again. If something else has the view's name, drop or rename that first.",
+  },
+]
+`;
+
+exports[`migration plan > drops a table that becomes a view with a check that a view of its name passes 1`] = `
+"#!/usr/bin/env -S node
+import type { Contract as Start } from '../../snapshots/62326efee43489fd90fecb0fdbaa89e54674d4b41520351f5b194ea8ff4760be/contract';
+import startContract from '../../snapshots/62326efee43489fd90fecb0fdbaa89e54674d4b41520351f5b194ea8ff4760be/contract.json' with { type: "json" };
+import type { Contract as End } from '../../snapshots/a078b4b3905856b325a6edebb4aae535820bfafc68f5f0ebaca4a21add170946/contract';
+import endContract from '../../snapshots/a078b4b3905856b325a6edebb4aae535820bfafc68f5f0ebaca4a21add170946/contract.json' with { type: "json" };
+import { Migration, MigrationCLI, placeholder, rawSql } from '@prisma/orm-mysql/migration';
+
+export default class M extends Migration<Start, End> {
+  override readonly startContractJson = startContract;
+  override readonly endContractJson = endContract;
+
+  override get operations() {
+    return [
+      rawSql({
+        id: "dropTable.totals",
+        label: "Drop table totals",
+        summary: "Drops table totals which is not in the contract",
+        operationClass: "destructive",
+        target: { id: "mysql", details: { objectType: "table", name: "totals" } },
+        precheck: [
+        {
+        description: "ensure table \\"totals\\" exists",
+        sql: "SELECT (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?) > 0 AS result",
+        params: ["totals"],
+        expectation: { expects: "present", object: "table \\"totals\\"" },
+      },
+      ],
+        execute: [{ description: "drop table \\"totals\\"", sql: "DROP TABLE \`totals\`" }],
+        postcheck: [
+        {
+        description: "verify table \\"totals\\" is gone",
+        sql: "SELECT (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE <> 'VIEW') = 0 AS result",
+        params: ["totals"],
+        expectation: { expects: "absent", object: "table \\"totals\\"" },
+      },
+      ],
+      }),
+      // View \`totals\` takes the place of the table of that name, which an earlier step of this migration drops.
+      // Prisma doesn't create views, so replace placeholder(...) with a string that holds your SQL:
+      //   CREATE OR REPLACE VIEW \`totals\` AS
+      //   SELECT ...
+      // MySQL and MariaDB keep what ran before a failure, and the next \`prisma db migrate\` runs this step again, so its SQL has to work a second time, as this does.
+      // Each string holds one statement. Add an entry to \`execute\` for each further one.
+      // Don't delete this step: without the view, the migration fails.
+      // Steps can be moved: a view has to come after the views it reads.
+      // Then run this file with \`node\`.
+      rawSql({
+        id: "view.totals",
+        label: "Create view \\"totals\\"",
+        operationClass: "additive",
+        target: { id: "mysql" },
+        precheck: [],
+        execute: [
+          { description: "Create view \\"totals\\"", sql: placeholder("the SQL that creates view \`totals\`") },
+        ],
+        postcheck: [],
+      })
+    ];
+  }
+}
+
+MigrationCLI.run(import.meta.url, M);
+"
+`;
+
+exports[`migration plan > ends with a step to fill in for a new view, after every table change 1`] = `
+"#!/usr/bin/env -S node
+import type { Contract as Start } from '../../snapshots/731af032cf2a566ed493e661a8ed3eabb6607ddda02a29ff8338deef79c4aba3/contract';
+import startContract from '../../snapshots/731af032cf2a566ed493e661a8ed3eabb6607ddda02a29ff8338deef79c4aba3/contract.json' with { type: "json" };
+import type { Contract as End } from '../../snapshots/a078b4b3905856b325a6edebb4aae535820bfafc68f5f0ebaca4a21add170946/contract';
+import endContract from '../../snapshots/a078b4b3905856b325a6edebb4aae535820bfafc68f5f0ebaca4a21add170946/contract.json' with { type: "json" };
+import { Migration, MigrationCLI, placeholder, rawSql } from '@prisma/orm-mysql/migration';
+
+export default class M extends Migration<Start, End> {
+  override readonly startContractJson = startContract;
+  override readonly endContractJson = endContract;
+
+  override get operations() {
+    return [
+      // From this migration on, the database has to have view \`totals\`. Prisma doesn't create views, so replace placeholder(...) with a string that holds your SQL.
+      // This creates the view, and gives your SQL to one that a database has already, also one that the contract declared as a table so far:
+      //   CREATE OR REPLACE VIEW \`totals\` AS
+      //   SELECT ...
+      // Repeat the DEFINER, SQL SECURITY and WITH CHECK OPTION of a view that has them, because this resets them. SHOW CREATE VIEW prints them.
+      // MySQL and MariaDB keep what ran before a failure, and the next \`prisma db migrate\` runs this step again, so its SQL has to work a second time, as this does.
+      // Each string holds one statement. Add an entry to \`execute\` for each further one.
+      // If a database has a table or something else under this name, drop or rename that first.
+      // Delete this step only if something else creates the view before this migration runs, in a new and empty database too.
+      // Steps can be moved: a view has to come after the views it reads.
+      // Then run this file with \`node\`.
+      rawSql({
+        id: "view.totals",
+        label: "Create view \\"totals\\"",
+        operationClass: "additive",
+        target: { id: "mysql" },
+        precheck: [],
+        execute: [
+          { description: "Create view \\"totals\\"", sql: placeholder("the SQL that creates view \`totals\`") },
+        ],
+        postcheck: [],
+      })
+    ];
+  }
+}
+
+MigrationCLI.run(import.meta.url, M);
+"
+`;
+
+exports[`migration plan > leaves a view that left the contract, and says so 1`] = `
+[
+  {
+    "kind": "MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY",
+    "location": {
+      "entityKind": "view",
+      "entityName": "totals",
+      "namespaceId": "unbound",
+    },
+    "summary": "View \`totals\` is no longer in the contract, and this plan leaves it in the database.",
+    "why": "Prisma never drops a view. To drop it, run DROP VIEW IF EXISTS \`totals\` (also name every other view that reads what you drop) yourself. If this plan drops or changes a table or a column that the view uses, the view has to be dropped before that: for a migration, in a \`rawSql\` step before the change. MySQL and MariaDB drop a table or a column that a view reads without an error. So a plan that drops one ends with a check that the view can still be read, and fails if it can't.",
+  },
+]
+`;
+
+exports[`migration plan > leaves one step for a changed view, and says what changed 1`] = `
+"#!/usr/bin/env -S node
+import type { Contract as End } from '../../snapshots/1931572085880fd57a5c917a7374a1e29279e316bfc2811c4a5af82b6efd9eab/contract';
+import endContract from '../../snapshots/1931572085880fd57a5c917a7374a1e29279e316bfc2811c4a5af82b6efd9eab/contract.json' with { type: "json" };
+import type { Contract as Start } from '../../snapshots/9f112e6805c79a045dd1e10e006f93022f9a6b82fcf572d8c28f223636475500/contract';
+import startContract from '../../snapshots/9f112e6805c79a045dd1e10e006f93022f9a6b82fcf572d8c28f223636475500/contract.json' with { type: "json" };
+import { Migration, MigrationCLI, placeholder, rawSql } from '@prisma/orm-mysql/migration';
+
+export default class M extends Migration<Start, End> {
+  override readonly startContractJson = startContract;
+  override readonly endContractJson = endContract;
+
+  override get operations() {
+    return [
+      // The declaration of view \`totals\` changed: column "orders" changes from int to bigint; column "gone" is gone.
+      // If only the declaration is corrected, and earlier migrations already give the view these columns, in a new and empty database too, delete this step.
+      // Otherwise replace placeholder(...) with a string that holds your SQL, because Prisma doesn't change views:
+      //   CREATE OR REPLACE VIEW \`totals\` AS
+      //   SELECT ...
+      // Repeat the DEFINER, SQL SECURITY and WITH CHECK OPTION of a view that has them, because this resets them. SHOW CREATE VIEW prints them.
+      // MySQL and MariaDB keep what ran before a failure, and the next \`prisma db migrate\` runs this step again, so its SQL has to work a second time, as this does.
+      // Each string holds one statement. Add an entry to \`execute\` for each further one.
+      // If other views read this one, check that they still fit, and change them in steps after it.
+      // Then run this file with \`node\`.
+      rawSql({
+        id: "view.totals",
+        label: "Replace view \\"totals\\"",
+        operationClass: "widening",
+        target: { id: "mysql" },
+        precheck: [],
+        execute: [
+          { description: "Replace view \\"totals\\"", sql: placeholder("the SQL that creates view \`totals\`") },
+        ],
+        postcheck: [],
+      })
+    ];
+  }
+}
+
+MigrationCLI.run(import.meta.url, M);
+"
+`;
+
+exports[`migration plan > starts with a step that drops the view whose name a table takes, and checks that it is gone 1`] = `
+"#!/usr/bin/env -S node
+import type { Contract as End } from '../../snapshots/62326efee43489fd90fecb0fdbaa89e54674d4b41520351f5b194ea8ff4760be/contract';
+import endContract from '../../snapshots/62326efee43489fd90fecb0fdbaa89e54674d4b41520351f5b194ea8ff4760be/contract.json' with { type: "json" };
+import type { Contract as Start } from '../../snapshots/a078b4b3905856b325a6edebb4aae535820bfafc68f5f0ebaca4a21add170946/contract';
+import startContract from '../../snapshots/a078b4b3905856b325a6edebb4aae535820bfafc68f5f0ebaca4a21add170946/contract.json' with { type: "json" };
+import { Migration, MigrationCLI, col, placeholder, primaryKey, rawSql } from '@prisma/orm-mysql/migration';
+
+export default class M extends Migration<Start, End> {
+  override readonly startContractJson = startContract;
+  override readonly endContractJson = endContract;
+
+  override get operations() {
+    return [
+      // The contract declares \`totals\` as a table now, and as a view before. The table can't have the name while the view has it. Prisma doesn't drop views, so replace placeholder(...) with a string that holds your SQL:
+      //   DROP VIEW IF EXISTS \`totals\`
+      // If other views read this one, name them in the same statement, as in DROP VIEW IF EXISTS a, b, and create them again in a step at the end.
+      // MySQL and MariaDB keep what ran before a failure. The next \`prisma db migrate\` then skips this step if the view is gone, and runs it again if not.
+      // Don't delete or move this step: it has to come before the table gets its name.
+      // Then run this file with \`node\`.
+      rawSql({
+        id: "view.totals",
+        label: "Drop view \\"totals\\"",
+        operationClass: "widening",
+        target: { id: "mysql" },
+        precheck: [],
+        execute: [
+          { description: "Drop view \\"totals\\"", sql: placeholder("the SQL that drops view \`totals\`") },
+        ],
+        postcheck: [
+        {
+        description: "verify view \`totals\` is gone, so that a table can have its name",
+        sql: "SELECT (SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND TABLE_TYPE = 'VIEW') = 0 AS result",
+        params: ["totals"],
+        expectation: { expects: "absent", object: "view \\"totals\\"" },
+      },
+      ],
+      }),
+      this.createTable({ table: "totals", columns: [col("id", "int", { notNull: true, codecRef: { codecId: "mysql/int@1" } })], constraints: [primaryKey(["id"])] })
+    ];
+  }
+}
+
+MigrationCLI.run(import.meta.url, M);
+"
+`;

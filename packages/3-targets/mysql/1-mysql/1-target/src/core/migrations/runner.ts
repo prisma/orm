@@ -1,6 +1,7 @@
-import type { ContractSignatureRecord } from '@internal/contract/types';
+import type { Contract, ContractSignatureRecord } from '@internal/contract/types';
 import {
   checkDatabasePoliciesHeld,
+  contractViewNamesByNamespace,
   ensureNoSpaceDeclaresReservedName,
   prismaTablesMissingFailure,
   runnerFailure,
@@ -32,7 +33,8 @@ import {
   withDatabaseUnchanged,
   withFailingSpace,
 } from '@internal/framework-components/control';
-import type { SqlControlDriverInstance } from '@internal/sql-contract/types';
+import type { SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
+import { SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError, isInvariantError } from '@internal/utils/invariant-error';
 import { notOk, ok, okVoid, type Result } from '@internal/utils/result';
@@ -74,6 +76,8 @@ import type { MysqlPlanTargetDetails } from './planner-target-details';
 import { readMysqlOperations } from './read-operations';
 import { MYSQL_RESERVED_TABLES } from './reserved-tables';
 import { variantRowsCondition } from './variant-rows';
+import { brokenViewsAdvice, STEP_RUNS_AGAIN_ADVICE } from './view-advice';
+import { declaredViewNamed } from './view-planning';
 
 type Options = SqlMigrationRunnerExecuteOptions<MysqlPlanTargetDetails>;
 type Driver = SqlControlDriverInstance<string>;
@@ -83,6 +87,38 @@ interface AppliedOperations {
   readonly result: Checked;
   readonly executed: readonly Op[];
   readonly executedCount: number;
+}
+
+/** Declared views that the database has and can't read, by name, with the reason. */
+type UnreadableViews = ReadonlyMap<string, string>;
+
+/** What a run needs to notice the views it breaks. */
+interface ViewsRun {
+  /** The views the database couldn't read before the first operation, with the reason. */
+  readonly unreadableBefore: UnreadableViews;
+  /** Whether `db migrate` runs, and not `db init` or `db update`, whose operations are in no migration of the application. */
+  readonly appliesMigrations: boolean;
+  /** The spaces of the run up to the one that is applied now. */
+  readonly spaces: readonly Options[];
+}
+
+function declaresViews(contract: Contract<SqlStorage>): boolean {
+  return [...contractViewNamesByNamespace(contract).values()].some((names) => names.length > 0);
+}
+
+function migrationDirectories({ migrationEdges }: Options): readonly string[] {
+  return migrationEdges.flatMap(({ dirName, operationCount }) =>
+    dirName === '' || operationCount === 0 ? [] : [dirName],
+  );
+}
+
+/** Whether a later migration of the run follows the one that an operation is in. */
+function hasLaterMigration({ migrationEdges }: Options, operationIndex: number): boolean {
+  const last = migrationEdges.at(-1);
+  const total = migrationEdges.reduce((sum, { operationCount }) => sum + operationCount, 0);
+  return (
+    migrationEdges.length > 1 && last !== undefined && operationIndex < total - last.operationCount
+  );
 }
 
 /** Whether a space's apply has changed the database so far; it stays set however the apply ends, a thrown error included. */
@@ -187,7 +223,11 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
 
   async executeOnConnection(options: Options): Promise<SqlMigrationRunnerResult> {
     ensureNoSpaceDeclaresReservedName([options], MYSQL_RESERVED_TABLES);
-    return this.#applySpace(options, { changedDatabase: false });
+    return this.#applySpace(
+      options,
+      { changedDatabase: false },
+      await this.#viewsBefore(options.driver, [options]),
+    );
   }
 
   async #applySpaces(
@@ -196,12 +236,19 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
   ): Promise<MigrationRunnerResult> {
     const perSpaceResults: { space: string; value: SqlMigrationRunnerSuccessValue }[] = [];
     let changedBefore = false;
-    for (const spaceOptions of perSpaceOptions) {
+    const views = await this.#viewsBefore(driver, perSpaceOptions);
+    for (const [index, spaceOptions] of perSpaceOptions.entries()) {
       const space = spaceOptions.space ?? spaceOptions.plan.spaceId;
       const progress: SpaceProgress = { changedDatabase: false };
       let result: Result<SqlMigrationRunnerSuccessValue, MigrationRunnerFailure>;
       try {
-        result = await this.#applySpace({ ...spaceOptions, driver, space }, progress);
+        result = await this.#applySpace(
+          { ...spaceOptions, driver, space },
+          progress,
+          views === undefined
+            ? undefined
+            : { ...views, spaces: perSpaceOptions.slice(0, index + 1) },
+        );
       } catch (error) {
         if (isInvariantError(error)) throw error;
         const databaseUnchanged = !changedBefore && !progress.changedDatabase;
@@ -222,7 +269,11 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     return ok({ perSpaceResults });
   }
 
-  async #applySpace(options: Options, progress: SpaceProgress): Promise<SqlMigrationRunnerResult> {
+  async #applySpace(
+    options: Options,
+    progress: SpaceProgress,
+    views: ViewsRun | undefined,
+  ): Promise<SqlMigrationRunnerResult> {
     const { driver } = options;
     if (options.space !== undefined && options.space !== options.plan.spaceId) {
       throw mysqlError(
@@ -266,6 +317,11 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       : await this.#applyOperations(driver, options, operations, progress);
     if (!applied.result.ok) return applied.result;
 
+    if (views !== undefined) {
+      const broken = await this.#brokenViewsFailure(driver, views);
+      if (broken !== undefined) return broken;
+    }
+
     if (!isPrismaContractSpace(space)) {
       const verified = await this.#verifySchema(driver, options);
       if (!verified.ok) return verified;
@@ -296,6 +352,67 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
       operationsPlanned: operations.length,
       operationsExecuted: applied.executedCount,
     });
+  }
+
+  async #viewsBefore(driver: Driver, spaces: readonly Options[]): Promise<ViewsRun | undefined> {
+    if (!spaces.some(({ destinationContract }) => declaresViews(destinationContract))) {
+      return undefined;
+    }
+    return {
+      unreadableBefore: await this.#unreadableViews(driver, spaces),
+      appliesMigrations: spaces.every(({ migrationEdges }) =>
+        migrationEdges.every(({ dirName }) => dirName !== ''),
+      ),
+      spaces,
+    };
+  }
+
+  async #unreadableViews(driver: Driver, spaces: readonly Options[]): Promise<UnreadableViews> {
+    const unreadable = new Map<string, string>();
+    for (const { destinationContract: contract } of spaces) {
+      if (!declaresViews(contract)) continue;
+      const schema = await this.family.introspect({ driver, contract });
+      if (!(schema instanceof SqlSchemaIR)) continue;
+      for (const view of Object.values(schema.views ?? {})) {
+        if (view.unreadable !== undefined) unreadable.set(view.name, view.unreadable);
+      }
+    }
+    return unreadable;
+  }
+
+  /** The failure of a run after which a declared view can't be read, unless it couldn't be read before: MySQL drops a table or a column under a view without an error. It looks before each signature, because the signature of a space is final once it is written, and at the views of the spaces before it too, which a later space can break. */
+  async #brokenViewsFailure(
+    driver: Driver,
+    { unreadableBefore, appliesMigrations, spaces }: ViewsRun,
+  ): Promise<Result<never, SqlMigrationRunnerFailure> | undefined> {
+    const broken = [...(await this.#unreadableViews(driver, spaces))].filter(
+      ([name]) => !unreadableBefore.has(name),
+    );
+    if (broken.length === 0) return undefined;
+    const names = broken.map(([name]) => name);
+    const sqlNames = names.map(quoteIdentifier);
+    const directories = spaces.flatMap(migrationDirectories);
+    return runnerFailure(
+      'MIGRATION.EXECUTION_FAILED',
+      `The run leaves ${names.length === 1 ? 'a view' : 'views'} that can't be read. ${broken.map(([, reason]) => reason).join('; ')}.`,
+      {
+        why: brokenViewsAdvice({
+          sqlNames,
+          migration: !appliesMigrations
+            ? undefined
+            : directories.length === 1
+              ? `migration "${directories[0]}"`
+              : 'the migration that breaks it',
+          observed: names.every((name) =>
+            spaces.some(
+              ({ destinationContract }) =>
+                declaredViewNamed(destinationContract, name)?.control === 'observed',
+            ),
+          ),
+        }),
+        meta: { dependentViews: sqlNames },
+      },
+    );
   }
 
   async #verifySchema(driver: Driver, options: Options): Promise<Checked> {
@@ -344,7 +461,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     const executed: Op[] = [];
     let executedCount = 0;
     const stop = (result: Checked): AppliedOperations => ({ result, executed, executedCount });
-    for (const operation of operations) {
+    for (const [index, operation] of operations.entries()) {
       options.callbacks?.onOperationStart?.(operation);
       try {
         if (runPostchecks && runIdempotency && (await this.#allHold(driver, operation.postcheck))) {
@@ -355,7 +472,16 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
           const precheck = await this.#runChecks(driver, operation, 'precheck');
           if (!precheck.ok) return stop(precheck);
         }
-        const execution = await this.#runSteps(driver, operation, progress);
+        const execution = await this.#runSteps(
+          driver,
+          operation,
+          progress,
+          operation.postcheck.length === 0 &&
+            hasLaterMigration(options, index) &&
+            (operation.id.startsWith('view.') || declaresViews(options.destinationContract))
+            ? STEP_RUNS_AGAIN_ADVICE
+            : undefined,
+        );
         if (!execution.ok) return stop(execution);
         executedCount += 1;
         if (runPostchecks) {
@@ -506,7 +632,12 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
   }
 
   /** Runs an operation's steps, and records in `progress` each one that reached the database, which a DDL statement changes for good. */
-  async #runSteps(driver: Driver, operation: Op, progress: SpaceProgress): Promise<Checked> {
+  async #runSteps(
+    driver: Driver,
+    operation: Op,
+    progress: SpaceProgress,
+    advice: string | undefined,
+  ): Promise<Checked> {
     for (const step of operation.execute) {
       try {
         await driver.query(step.sql, step.params ?? []);
@@ -517,7 +648,7 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
           'MIGRATION.EXECUTION_FAILED',
           `Operation ${operation.id} failed during execution: ${step.description}`,
           {
-            why: message,
+            why: advice === undefined ? message : `${message.replace(/\.$/, '')}. ${advice}`,
             meta: { operationId: operation.id, stepDescription: step.description, sql: step.sql },
           },
         );

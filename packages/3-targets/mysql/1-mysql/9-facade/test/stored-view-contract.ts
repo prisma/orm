@@ -5,28 +5,22 @@ import type { SqlStorage } from '@internal/sql-contract/types';
 import { buildSqlContractFromDefinition } from '@internal/sql-contract-ts/contract-builder';
 import { createMysqlBuiltinCodecLookup } from '@internal/target-mysql/codecs';
 import { mysqlDataTypes } from '@internal/target-mysql/data-types';
-import type { mysqlCreateNamespace } from '@internal/target-mysql/types';
-import { fillTypeParams, MysqlDatabase } from '../../1-target/src/core/mysql-database';
+import { mysqlCreateNamespace } from '@internal/target-mysql/types';
 import { enumType, member } from '../src/exports/contract-builder';
 
 const nativeEnum = { codecId: 'mysql/enum@1' } as const;
 const Region = enumType('Region', nativeEnum, member('North', 'north'), member('South', 'south'));
 
-/** The target refuses views until it can verify them, in the factory that makes its namespace. This builds what the target will store, with the filling and the namespace class behind that factory. */
-export const unrefused: typeof mysqlCreateNamespace = (input) =>
-  new MysqlDatabase(fillTypeParams(input));
-
 /** A contract with a view, whose column `name` is a varchar with `nameTypeParams`. */
 export const contractWithView = (
   target: TargetPackRef<'sql', string>,
-  createNamespace: typeof mysqlCreateNamespace = unrefused,
   nameTypeParams: Record<string, unknown> = { length: 100 },
 ): Contract<SqlStorage> =>
   buildSqlContractFromDefinition(
     {
       warnings: undefined,
       target,
-      createNamespace,
+      createNamespace: mysqlCreateNamespace,
       enums: { Region },
       models: [],
       viewModels: [

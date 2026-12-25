@@ -1,6 +1,10 @@
 import { UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
-import { freezeNode, hydrateNamespaceEntities } from '@internal/framework-components/ir';
-import { tableEntityKind } from '@internal/sql-contract/entity-kinds';
+import {
+  type AnyEntityKindDescriptor,
+  freezeNode,
+  hydrateNamespaceEntities,
+} from '@internal/framework-components/ir';
+import { tableEntityKind, viewEntityKind } from '@internal/sql-contract/entity-kinds';
 import {
   SqlNamespaceBase,
   type SqlNamespaceEntries,
@@ -35,13 +39,16 @@ export class MysqlDatabase extends SqlNamespaceBase {
     this.id = input.id;
     const dispatched = hydrateNamespaceEntities(
       input.entries,
-      new Map([['table', tableEntityKind]]),
+      new Map<string, AnyEntityKindDescriptor>([
+        ['table', tableEntityKind],
+        ['view', viewEntityKind],
+      ]),
       'carry',
     );
     this.entries = Object.freeze(
       blindCast<
         SqlNamespaceEntries,
-        'the table-only descriptor map hydrates table entries to StorageTable and carries every other kind as it is, which SqlNamespaceEntries describes'
+        'the descriptor map hydrates tables and views and carries every other kind as it is, which SqlNamespaceEntries describes'
       >(dispatched),
     );
     Object.defineProperty(this, 'kind', {
@@ -242,17 +249,6 @@ export function fillTypeParams(input: SqlNamespaceInput): SqlNamespaceInput {
   };
 }
 
-/** The refusal of views, which the MySQL and MariaDB targets neither introspect nor verify yet: `db sign` would sign a database without looking at the view. */
-function rejectViews(input: SqlNamespaceInput): void {
-  const [viewName] = Object.keys(input.entries['view'] ?? {});
-  if (viewName === undefined) return;
-  throw mysqlError(
-    'CONTRACT.ARGUMENT_INVALID',
-    `The MySQL and MariaDB targets do not support views yet: the contract declares view "${viewName}".`,
-    { meta: { view: viewName } },
-  );
-}
-
 /**
  * The MySQL target's refusal of expression and partial indexes, which it neither writes nor introspects yet.
  */
@@ -284,6 +280,5 @@ export function mysqlCreateNamespace(input: SqlNamespaceInput): MysqlDatabase {
     );
   }
   rejectSqlBodyIndexes(input);
-  rejectViews(input);
   return new MysqlDatabase(fillTypeParams(input));
 }

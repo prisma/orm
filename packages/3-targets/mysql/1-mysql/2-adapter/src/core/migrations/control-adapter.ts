@@ -48,6 +48,7 @@ import {
 } from '../signature-read';
 import { renderMysqlColumnDefault, renderMysqlCreateTable } from './ddl-renderer';
 import { declaredIndexes } from './declared-indexes';
+import { introspectDeclaredViews, type MysqlViewColumnType } from './introspect-views';
 import { buildMysqlSchemaIR, type MysqlCatalogRows } from './introspection';
 import { errorReleaseCandidateTablesLeft } from './release-candidate-tables-error';
 import {
@@ -74,6 +75,8 @@ export type MysqlCatalogReader = (
 /** What a target that extends MySQL gives the MySQL control adapter. */
 export interface MysqlControlAdapterOptions {
   readonly readCatalog: MysqlCatalogReader;
+  /** The type of a view's column in MySQL's form, from the type the catalog reports and the data type the contract declares for the column. Without it the reported type stands. */
+  readonly viewColumnType?: MysqlViewColumnType;
 }
 
 /** A DDL node MySQL does not build, such as one another target's visitor accepts. */
@@ -99,6 +102,7 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
     private readonly declaredDataTypes: readonly DataType[],
     readonly targetId: TargetId,
     private readonly readCatalog: MysqlCatalogReader,
+    private readonly viewColumnType?: MysqlViewColumnType,
   ) {}
 
   lower(ast: AnyQueryAst | DdlNode): LoweredStatement {
@@ -327,6 +331,13 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
     const columns = contractColumns(contract);
     const declaredTables = contractTableNames(contract);
     const catalog = await this.readCatalog(driver);
+    const views = await introspectDeclaredViews(
+      driver,
+      contract,
+      catalog.columns,
+      this.declaredDataTypes,
+      this.viewColumnType,
+    );
     return buildMysqlSchemaIR(
       {
         ...catalog,
@@ -348,6 +359,7 @@ export class MysqlControlAdapter<TargetId extends string> implements SqlControlA
         );
       },
       declaredIndexes(contract),
+      views,
     );
   }
 }
@@ -362,5 +374,6 @@ export function createMysqlControlAdapter<TargetId extends string>(
     stack.declaredDataTypes.map(({ type }) => type),
     stack.target.targetId,
     options.readCatalog,
+    options.viewColumnType,
   );
 }
