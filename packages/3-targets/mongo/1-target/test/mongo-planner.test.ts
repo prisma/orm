@@ -2218,7 +2218,10 @@ describe('MongoMigrationPlanner', () => {
 
       const collModCalls = calls.filter((c): c is CollModCall => c instanceof CollModCall);
       expect(collModCalls).toHaveLength(1);
-      expect(collModCalls[0]!.meta?.id).toBe('options.events.update');
+      expect(collModCalls[0]!.meta).toMatchObject({
+        id: 'options.events.update',
+        label: 'Switch on change stream images on events',
+      });
     });
 
     it('returns empty calls when schemas are identical', () => {

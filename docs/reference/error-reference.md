@@ -1993,6 +1993,15 @@ The database's change policy, recorded as `change` in the `policies` column of `
 
 A `warn` diagnostic of `db init`, `db update` and `migration plan`: something the planner flagged without refusing to plan it. Its `summary` and `why` say what; a failed `db init` or `db update` carries the warnings it collected beside its error. The run still plans. A change the plan would make falls under a namespace, table, policy or collection whose control policy does not let Prisma make it, so the plan leaves it out; the summary names the object and its effective control policy. Payload: none.
 
+### MIGRATION.CHANGE_STREAM_IMAGES_SWITCHED_OFF
+
+A `warn` diagnostic of `db update` on MongoDB: the option `changeStreamPreAndPostImages` is on for a collection, the contract does not declare it, and the plan switches it off. The run still plans and applies it, without a question, because it changes no stored document. Later changes get no images. A change stream that asks for them with `whenAvailable` then gets `null` in `fullDocumentBeforeChange` or `fullDocument`, and one that asks with `required` fails with `NoMatchingDocument`, also one that was open already. There is no warning when the contract declares the option itself, also as `enabled: false`, and none from `migration plan`, which switches the images off only when the option was removed from the contract or set to `enabled: false` there. `db init` leaves the option on. Payload: none.
+
+To keep the images:
+
+- **With a TypeScript contract:** declare `changeStreamPreAndPostImages: { enabled: true }` in the `collectionOptions` of a model stored in the collection, and run `prisma contract emit` before you run `db update`.
+- **With a Prisma schema,** which cannot declare the option: change the database with `prisma migration plan` and `prisma db migrate`. They compare two contracts, neither of which has the option, so they leave the images on. `db sign` and `db verify` pass; `db verify --strict` fails with `extra: users/options`. If you have to use `db update`, switch the images on again afterwards, in `mongosh`: `db.runCommand({ collMod: "users", changeStreamPreAndPostImages: { enabled: true } })`. The changes in between have no images.
+
 ### MIGRATION.CHECK_CONTRACT_UNREADABLE
 
 A `migration check` finding, carried as an `error` diagnostic on a completed run that exits `4`: the contract snapshot at the head of an extension space, `migrations/snapshots/<head hash>/contract.json`, cannot be read or validated; `where` names it. A file edited by hand is restored from version control. `contract emit` writes that snapshot only when it is absent, so the snapshot can also be deleted and `prisma contract emit` run, which emits `contract.json` from the contract source and writes the snapshot again from the installed extension. The application's upgrade instructions do not cover it: an extension's files come from the extension. Commands that act on the extension refuse the same snapshot with `MIGRATION.CONTRACT_SPACE_VIOLATION` and the same advice.
