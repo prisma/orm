@@ -78,6 +78,7 @@ Then apply the contract, in this order:
 
 - **It drops the collection you copied documents from,** such as `comments`. Agree, with `--delete comments`, only after you have checked the copy, and only if nothing else uses that collection.
 - **It drops the collection named after the model,** `Comment`. The name in the contract is then wrong. Do not agree and do not apply it; correct the `collection`.
+- **It drops a collection that belongs to an extension.** Do not agree and do not run `db update`. Set the options by hand, as described below.
 
 Do not run `db migrate` first on a database that has the collection. Unless the collection already has exactly the validator and options of the contract, it stops with `MIGRATION.PRECHECK_FAILED`, and the first thing the error offers is to drop the collection. **Do not drop it: it holds your documents.** Run `db update` instead. But if the error says that the apply stopped in a contract space other than `app`, the collection belongs to an extension: follow that extension's release notes, and do not run `db update`, which proposes to drop it.
 

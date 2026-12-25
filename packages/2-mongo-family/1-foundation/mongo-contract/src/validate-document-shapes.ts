@@ -286,11 +286,11 @@ function entryErrors(
 /** Each way the entries of the collections of namespace `namespaceId` do not match its models. */
 function modelErrors(contract: MongoContract, namespaceId: string): readonly string[] {
   const models = mongoModelsOf(contract.domain, namespaceId);
-  const { [namespaceId]: own, ...others } = contract.storage.namespaces;
+  const own = entryIn(contract.storage.namespaces, namespaceId);
   const rootModels = collectionRootModelsOf(models);
   const elsewhere = Object.entries(rootModels).flatMap(([collection, names]) => {
     if (entryIn(own?.entries.collection, collection) !== undefined) return [];
-    const other = Object.entries(others).find(
+    const other = Object.entries(contract.storage.namespaces).find(
       ([, { entries }]) => entryIn(entries.collection, collection) !== undefined,
     )?.[0];
     return other === undefined

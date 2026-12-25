@@ -57,7 +57,7 @@ So if a stored name (`@map`) or a type in the schema changed since the database 
 4. Run `prisma migration plan --from <folder name of the document-shapes migration> --name <name>`, and put the code you kept into the new `migration.ts`. Always give `--from`. Without it the plan starts where the `db` ref points: it stops with `MIGRATION.HASH_NOT_IN_GRAPH` if that is the end of the deleted migration, and goes around the document-shapes migration if that is an older contract.
 5. Bring your development database to the new contract:
    - **It has not run the deleted migration:** run `prisma db migrate`.
-   - **It has run it:** `prisma db migrate` stops with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`. Run `prisma db update --dry-run` and read the plan, which normally has no operations. Then run `prisma db update --advance-ref db`. The database keeps its documents, and `prisma db migrate` works again.
+   - **It has run it:** `prisma db migrate` stops with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`. Run `prisma db update --dry-run` and read the plan, which normally has no operations. Then run `prisma db update --advance-ref db`. The database keeps its documents, and `prisma db migrate` works again. If the plan drops a collection of an extension, do not run `db update`: run `prisma db migrate` on a new development database, and leave the old one as it is until the user has decided what to do with it.
 
 A shared database that has run the deleted migration stops in the same way at its next deployment. Do not change it yourself: tell the user, and follow the advice in the error, which depends on what the database allows.
 

@@ -510,15 +510,22 @@ describe('validateMongoStorage() on documentShapes', () => {
       expect(errorsOf(joined(here, there))).toEqual([]);
       const swapped = { ...joined(here, there), domain: joined(there, here).domain };
       expect(errorsOf(swapped)).toHaveLength(2);
+    });
+
+    it.each(['other', 'toString'])('refuses a model alone in namespace %s', (namespaceId) => {
+      const Item = model({ _id: objectId() }, { storage: { collection: 'posts' } });
+      const contract = contractOf({ Item });
       expect(
         errorsOf({
-          ...here,
+          ...contract,
           domain: {
-            namespaces: { other: here.domain.namespaces[UNBOUND_NAMESPACE_ID] ?? { models: {} } },
+            namespaces: {
+              [namespaceId]: contract.domain.namespaces[UNBOUND_NAMESPACE_ID] ?? { models: {} },
+            },
           },
         }),
       ).toEqual([
-        'Model "Item" is in namespace "other", but its collection "posts" is in namespace "unbound"',
+        `Model "Item" is in namespace "${namespaceId}", but its collection "posts" is in namespace "unbound"`,
         'Collection "posts" documentShapes[0] is the documents of no model',
       ]);
     });
