@@ -90,6 +90,11 @@ interface UnreadCollectionsInput {
   readonly statements: readonly ResolvedMigrationStatement[];
 }
 
+/** The unread collections that are not Prisma's own of today, so a project or a later release made them. */
+function unknownCollections(schema: MongoSchemaIR): readonly string[] {
+  return (schema.unreadCollections ?? []).filter((name) => !holdsPrismaRecords(name));
+}
+
 /**
  * The unread collections of the database that certainly hold documents of the project which the plan would leave behind: the starting contract stores a model there, and the plan would create the collection the destination stores that model in. It would create it empty instead of renaming the old one, which it does not see.
  */
@@ -99,7 +104,8 @@ function collectionsLeftBehind({
   schema,
   statements,
 }: UnreadCollectionsInput): readonly LeftBehindCollection[] {
-  if (from === null || schema.unreadCollections === undefined) return [];
+  const unknown = unknownCollections(schema);
+  if (from === null || unknown.length === 0) return [];
   const renamed = new Map(
     statements.flatMap((statement) =>
       statement.kind === 'rename' && statement.entity === 'model'
@@ -110,7 +116,7 @@ function collectionsLeftBehind({
   const models = Object.keys(mongoModelsOf(from.domain, UNBOUND_NAMESPACE_ID));
   const collectionIn = (contract: Contract, model: string) =>
     collectionOfModel(contract.domain, { namespaceId: UNBOUND_NAMESPACE_ID, model });
-  return schema.unreadCollections.flatMap((collection) => {
+  return unknown.flatMap((collection) => {
     const targets = models
       .filter((model) => collectionIn(from, model) === collection)
       .flatMap((model) => collectionIn(to, renamed.get(model) ?? model) ?? []);
@@ -138,13 +144,14 @@ export function unreadCollectionWarnings(
   input: UnreadCollectionsInput,
 ): readonly MongoPlannerConflict[] {
   const { spaceId, from, to, schema } = input;
-  if (spaceId !== APP_SPACE_ID || schema.unreadCollections === undefined) return [];
+  const unknown = unknownCollections(schema);
+  if (spaceId !== APP_SPACE_ID || unknown.length === 0) return [];
   const createsCollection = Object.values(to.storage.namespaces)
     .flatMap(({ entries }) => Object.keys(entries.collection ?? {}))
     .some((collection) => schema.collection(collection) === undefined);
   const contractChanged = from !== null && from.storage.storageHash !== to.storage.storageHash;
   if (!createsCollection && !contractChanged) return [];
-  return schema.unreadCollections.map((collection) => ({
+  return unknown.map((collection) => ({
     kind: 'MIGRATION.COLLECTION_NOT_READ',
     summary: `Collection "${collection}" is not read, because names that begin with "${PRISMA_COLLECTION_PREFIX}" are Prisma's`,
     why: `A later release of Prisma may have made it for its own records: then leave it alone. But if an earlier version of this project's contract stored a model in "${collection}", its documents are still there and no model reads them now. The upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say how to move them.`,

@@ -33,19 +33,22 @@ For each database, stop the application's writes to the collection until the app
 
 **With migrations** (`db migrate`): run `prisma migration plan --name rename-locks`. The plan has one operation, `Rename collection prisma_locks to app_locks`. Apply it to each database with `prisma db migrate`. The documents and indexes move with the collection. Keep the earlier migrations: a new database runs them all. `prisma db migrate --to` a contract from before the rename is refused from now on, because that contract still declares the old name.
 
-**With `db update`:** rename the collection by hand before you run it. For each database:
+**With `db update`:** rename the collection by hand before you run it, unless two models that were stored in it now have different collections (see the end). For each database:
 
 1. In `mongosh`, run `db.getCollection("prisma_locks").renameCollection("app_locks")`. Documents, indexes and the validator stay as they are.
 2. Run `prisma db update`. It has nothing to change and records the new contract.
 
-Do this in the order given. `db update` does not read a collection whose name begins with `prisma_`. If you run it first, it refuses with `Cannot rename collection "prisma_locks" to "app_locks"` only when it can tell that documents would stay behind. When it can't, as after an update with `--db <url>` or in CI, it creates `app_locks` empty and only warns, `MIGRATION.COLLECTION_NOT_READ`. Do not create `app_locks` yourself before step 1 either: the rename then fails.
+Do this in the order given. `db update` does not read a collection whose name begins with `prisma_`. If you run it first, it refuses with `Cannot rename collection "prisma_locks" to "app_locks"` only when it can tell that documents would stay behind. When it can't, as after an update with `--db <url>` or in CI, it creates `app_locks` empty and only warns, `MIGRATION.COLLECTION_NOT_READ`, once. If `app_locks` exists already, because the new application was deployed first, it may say nothing at all. Do not create `app_locks` yourself before step 1 either: the rename then fails.
 
-**Do not run `prisma db init`** on a database that has the old collection. It never notices that the documents are yours, creates the new collection empty, and gives the same warning.
+**Do not run `prisma db init`** on a database that has the old collection. It never notices that the documents are yours. It creates the new collection empty and gives the same warning, or says nothing when that collection exists already.
 
 If `app_locks` exists already and documents are still in `prisma_locks`, copy them, with the application's writes stopped:
 
-1. Look for documents that are in both: `db.getCollection("prisma_locks").aggregate([{ $lookup: { from: "app_locks", localField: "_id", foreignField: "_id", as: "other" } }, { $match: { "other.0": { $exists: true } } }])`. If it finds any, ask the user which version to keep before you go on.
-2. Copy the others: `db.getCollection("prisma_locks").aggregate([{ $merge: { into: "app_locks", whenMatched: "keepExisting" } }])`. It can be run again. If it stops because of a unique index or the validator, ask the user what to do with that document.
-3. Check that `app_locks` has every document, and only then drop `prisma_locks`.
+1. Look for documents that are in both: `db.getCollection("prisma_locks").aggregate([{ $lookup: { from: "app_locks", localField: "_id", foreignField: "_id", as: "other" } }, { $match: { "other.0": { $exists: true } } }])`. If it finds any, ask the user which version of each to keep, and write down the `_id` of those whose old version is to be kept.
+2. Put those old versions into `app_locks`, and only those: `db.getCollection("prisma_locks").aggregate([{ $match: { _id: { $in: [ /* their _id values */ ] } } }, { $merge: { into: "app_locks", whenMatched: "replace" } }])`. Skip this step when there are none.
+3. Copy the documents that are only in `prisma_locks`: `db.getCollection("prisma_locks").aggregate([{ $merge: { into: "app_locks", whenMatched: "keepExisting" } }])`. It leaves every document that is in `app_locks` as it is, and can be run again. If it stops because of a unique index or the validator, ask the user what to do with that document.
+4. Check that `app_locks` has every document, and that each one from step 2 has its old version. Only then drop `prisma_locks`.
+
+**If two models were stored in `prisma_locks` and now have different collections,** a rename moves the documents of both into one of them, also the rename that `db update` prints. Don't rename then. With the application's writes stopped, copy each model's documents into its own collection, with `{ $match: … }` for what tells them apart, such as a discriminator field, and `{ $merge: { into: "<its collection>", whenMatched: "keepExisting" } }`. Check both, and only then drop `prisma_locks`.
 
 Prisma now leaves alone every collection whose name begins with `prisma_`. If a database still has one that no model uses, `db update` no longer offers to drop it, and `db verify --strict` no longer reports it. Drop it yourself if it is yours and you do not need it. Do not drop `prisma_signatures`, `prisma_config` or `prisma_ledger`, or one that a later release of Prisma made.

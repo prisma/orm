@@ -7,10 +7,7 @@ import {
   MongoSchemaValidator,
 } from '@internal/mongo-schema-ir';
 import type { MongoCollation } from '@internal/mongo-value';
-import {
-  holdsPrismaRecords,
-  isReservedCollectionName,
-} from '@internal/target-mongo/prisma-collections';
+import { isReservedCollectionName } from '@internal/target-mongo/prisma-collections';
 import { blindCast } from '@internal/utils/casts';
 import type { Db, Document } from 'mongodb';
 
@@ -113,7 +110,7 @@ export async function introspectSchema(db: Db): Promise<MongoSchemaIR> {
     const type = info['type'] as string | undefined;
 
     if (isReservedCollectionName(name)) {
-      if (!holdsPrismaRecords(name) && type !== 'view') unreadCollections.push(name);
+      if (type !== 'view') unreadCollections.push(name);
       continue;
     }
     if (name.startsWith('system.')) continue;

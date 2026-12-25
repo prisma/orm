@@ -11,7 +11,7 @@ export class MongoSchemaIR extends MongoSchemaIRNode {
   readonly collectionNames: ReadonlyArray<string>;
   /** Whether the schema was read from a database, which reports some index options with server defaults filled in. */
   readonly fromDatabase: boolean;
-  /** The collections of the database that were left out because their names are reserved for Prisma, and that this release does not know as its own. Absent when there are none. */
+  /** The collections of the database that were left out because their names are Prisma's. Absent when there are none, and also when nobody looked, as in a schema made from a contract. */
   readonly unreadCollections?: ReadonlyArray<string> | undefined;
 
   private readonly _byName: Map<string, MongoSchemaCollection>;

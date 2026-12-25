@@ -284,7 +284,10 @@ describe('a project whose documents are in a collection whose name is now reserv
     },
     {
       when: "the starting contract stored a model under a name of Prisma's records",
-      options: { from: lockIn('prisma_config'), unread: [] },
+      options: {
+        from: lockIn('prisma_config'),
+        unread: ['_prisma_migrations', 'prisma_config', 'prisma_ledger', 'prisma_signatures'],
+      },
     },
   ])('it neither refuses nor warns when $when', ({ options }) => {
     const result = planMove(options);
