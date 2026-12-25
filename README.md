@@ -1,6 +1,6 @@
 # MongoDB GA: what needs you
 
-**14 pull requests to approve, and 2 other things.** Updated 2026-12-25 06:30 UTC.
+**14 pull requests to approve, and 2 other things.** Updated 2026-12-25 06:35 UTC.
 
 ## Pull requests to approve
 
@@ -35,9 +35,9 @@ Best from the top: those hold up the most other work. You can approve one before
 | Pull request | What changes | State |
 | --- | --- | --- |
 | [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Passed my check. Waits for [#31624](https://github.com/prisma/orm/pull/31624) to merge |
-| [#31657](https://github.com/prisma/orm/pull/31657) | Migrations can use the typed query builder | Finished. I am checking it now |
-| [#31660](https://github.com/prisma/orm/pull/31660) | Rules added by hand to a validator are reported, and `db migrate` stops before it removes one | Finished. I am checking it now |
-| [#31650](https://github.com/prisma/orm/pull/31650) | An index filter can hold dates and ids | Finished. I am checking it now |
+| [#31657](https://github.com/prisma/orm/pull/31657) | Migrations can use the typed query builder | Passed my check. Last corrections of its text |
+| [#31660](https://github.com/prisma/orm/pull/31660) | Rules added by hand to a validator are reported, and `db migrate` stops before it removes one | Back in work: one option could still lose a rule |
+| [#31650](https://github.com/prisma/orm/pull/31650) | An index filter can hold dates and ids | Passed my check. Last corrections of its text |
 | [#31646](https://github.com/prisma/orm/pull/31646) | `db migrate` goes on at the migration that stopped | Finished. Waits for [#31648](https://github.com/prisma/orm/pull/31648) |
 | [#31648](https://github.com/prisma/orm/pull/31648) | `db migrate` waits for an unfinished index build | Finished. Waits for [#31637](https://github.com/prisma/orm/pull/31637) |
 | [#31625](https://github.com/prisma/orm/pull/31625) | Each relation gets an index | Waits for [#31619](https://github.com/prisma/orm/pull/31619), [#31637](https://github.com/prisma/orm/pull/31637) and your permission above |
