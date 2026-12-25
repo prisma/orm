@@ -139,16 +139,18 @@ export class StatementActivityRunImpl<
     const supplied = await this.#interceptQuery<Record<string, unknown>>(exec);
     if (supplied !== undefined) return new SourceSteps(supplied, count);
 
+    const stepsOf = (rows: AsyncIterable<Raw> | Iterable<Raw>): StatementSteps<Row> => {
+      const observers = this.#middleware.filter((mw) => mw.onRow !== undefined);
+      if (observers.length === 0) return new SourceSteps(rows, count);
+      return new SourceSteps(rows, async (raw) => {
+        const record = toRecord(raw);
+        for (const mw of observers) await mw.onRow?.(record, exec, this.ctx);
+        return count(record);
+      });
+    };
     const answer = runDriver();
     // Not awaited when it is iterable already: a query's own result is both, and awaiting it would read every row.
-    const rows = isIterable(answer) ? answer : await answer;
-    const observers = this.#middleware.filter((mw) => mw.onRow !== undefined);
-    if (observers.length === 0) return new SourceSteps(rows, count);
-    return new SourceSteps(rows, async (raw) => {
-      const record = toRecord(raw);
-      for (const mw of observers) await mw.onRow?.(record, exec, this.ctx);
-      return count(record);
-    });
+    return isIterable(answer) ? stepsOf(answer) : answer.then(stepsOf);
   }
 
   async *runQuery<Row>(exec: TExec, runDriver: () => AsyncIterable<Row>): AsyncGenerator<Row> {
