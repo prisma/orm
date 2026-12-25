@@ -9,6 +9,7 @@ import {
   MongoExprFilter,
   MongoFieldFilter,
   MongoMatchStage,
+  MongoProjectStage,
 } from '@internal/mongo-query-ast/execution';
 import { expect, it } from 'vitest';
 import { describeWithMongoDB } from './setup';
@@ -24,6 +25,25 @@ function plan(collection: string, command: MongoQueryPlan['command']): MongoQuer
 }
 
 // describeWithMongoDB drops the database before each test (see setup.ts beforeEach).
+describeWithMongoDB('an array literal that is the only operand of an operator', (ctx) => {
+  it('is one operand for MongoDB', async () => {
+    await ctx.client.db(ctx.dbName).collection('one').insertOne({});
+    const apply = (op: string, value: unknown) =>
+      MongoAggOperator.of(op, MongoAggLiteral.of(value));
+    const command = new AggregateCommand('one', [
+      new MongoProjectStage({
+        size: apply('$size', [1, 2]),
+        nested: apply('$size', [[1, 2]]),
+        isArray: apply('$isArray', [1]),
+        constant: apply('$literal', [1, 2]),
+      }),
+    ]);
+    expect(await ctx.runtime.query(plan('one', command))).toEqual([
+      { _id: expect.anything(), size: 2, nested: 1, isArray: true, constant: [1, 2] },
+    ]);
+  });
+});
+
 describeWithMongoDB('MongoExprFilter integration ($expr)', (ctx) => {
   const col = 'inventory';
 

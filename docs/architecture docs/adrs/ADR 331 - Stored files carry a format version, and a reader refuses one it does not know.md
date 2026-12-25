@@ -217,7 +217,7 @@ Generally available (GA) is the highest of the four [maturity levels](ADR%20330%
 
 So the version does not tell everything about such a file: one in format version 1 that holds such a change may not be readable by every release that reads version 1.
 
-**The change that uses it.** The release after `8.0.1` changes what a MongoDB migration stores and how it is read, in three ways.
+**The change that uses it.** The release after `8.0.1` changes what a MongoDB migration stores and how it is read, in four ways.
 
 The first is a value an earlier release cannot read, so it refuses the file. `8.0.1` had no way to store a BSON value in a MongoDB migration. It stored a date or an ObjectId as a string, a `Long` as an object with the fields of its class, and a regular expression as `{}`. The later release stores them as Extended JSON and adds the field `valueFormat` to the operation ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#bson-values)). `migration.json` stays at format version 1. `8.0.1` refuses the operation, because it does not know the field:
 
@@ -234,6 +234,8 @@ The third is the correction of a defect, and the only one so far. A check that s
 
 The upgrade instructions say how to find such a check, what to compare, and to upgrade everyone before writing one. No check that Prisma writes is affected.
 
+The fourth is how a query of the typed query builder is stored ([ADR 188](ADR%20188%20-%20MongoDB%20migration%20operation%20model.md#queries-of-the-query-builder)). `8.0.1` stored the builder's syntax tree, and could read back only some pipelines. The later release stores the raw command the query stands for. `8.0.1` reads those raw commands with the same meaning, with one exception that it refuses: a raw update can now have the field `upsert`, and `8.0.1` answers `upsert must be removed`. The later release still reads the syntax trees that `8.0.1` could read.
+
 **What it costs.** The message of the refusal is worse than the one a higher format version gives: it does not say to upgrade, and its advice ends with reporting a bug in Prisma. The upgrade instructions have to say it. Raising the version would need a way for the framework's migration writer to ask the family which version an operation needs, which is a new framework interface. That is not worth it for a family below GA, whose users pin its packages to one minor release and so seldom mix releases.
 
 **What it means for a migration on disk.** The stored file keeps its content and its hash. Running its `migration.ts` again can give another result:
@@ -243,7 +245,7 @@ The upgrade instructions say how to find such a check, what to compare, and to u
 | For example a date or an ObjectId | Refuses it. `8.0.1` took the hash from the value in memory and then stored a string, so the file does not match its hash | Repairs it. No database has applied it |
 | For example a regular expression or a `Long` | Applies it, with the wrong value | Writes another hash, so do not do it for a migration a database has applied |
 | `undefined`, such as `{ _id: undefined }` | Applies it without the key; a filter that loses its only key selects every document | Is refused, and writes nothing until the author writes the missing value. That gives another hash, so do not do it for a migration a database has applied |
-| A check that reads with the typed query builder, and holds only values JSON holds | Applies it correctly | Writes another hash once, because the query's `resultShape` is no longer stored. Do not do it for a migration a database has applied |
+| A check that reads with the typed query builder, and holds only values JSON holds | Applies it correctly | Writes another hash once, because `ops.json` now holds the query as the raw command it stands for, and no `resultShape`. Do not do it for a migration a database has applied |
 | `{ $date: '…' }` written by hand in an update | Applies it, and stores a subdocument | Is refused, and writes nothing |
 
 ### Rule 5: a file a pre-release wrote was version 0 until shortly before `8.0.0`

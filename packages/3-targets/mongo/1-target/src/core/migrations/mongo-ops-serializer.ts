@@ -214,6 +214,7 @@ const RawUpdateOneJson = type({
   collection: 'string',
   filter: 'Record<string, unknown>',
   update: 'Record<string, unknown> | Record<string, unknown>[]',
+  'upsert?': 'boolean',
 });
 
 const RawUpdateManyJson = type({
@@ -222,6 +223,7 @@ const RawUpdateManyJson = type({
   collection: 'string',
   filter: 'Record<string, unknown>',
   update: 'Record<string, unknown> | Record<string, unknown>[]',
+  'upsert?': 'boolean',
   'bypassDocumentValidation?': 'boolean',
 });
 
@@ -268,6 +270,7 @@ const RawFindOneAndDeleteJson = type({
   'sort?': 'Record<string, 1 | -1>',
 });
 
+/** An `aggregate` of the typed query builder, which 8.0.1 stored as its syntax tree. This release stores a `rawAggregate`. */
 const TypedAggregateJson = type({
   '+': 'reject',
   kind: '"aggregate"',
@@ -705,16 +708,19 @@ export function deserializeDmlCommand(json: unknown): AnyMongoCommand {
     }
     case 'rawUpdateOne': {
       const data = validate(RawUpdateOneJson, json, 'rawUpdateOne command');
-      return new RawUpdateOneCommand(data.collection, data.filter, data.update);
-    }
-    case 'rawUpdateMany': {
-      const data = validate(RawUpdateManyJson, json, 'rawUpdateMany command');
-      return new RawUpdateManyCommand(
+      return new RawUpdateOneCommand(
         data.collection,
         data.filter,
         data.update,
-        ifDefined('bypassDocumentValidation', data.bypassDocumentValidation),
+        ifDefined('upsert', data.upsert),
       );
+    }
+    case 'rawUpdateMany': {
+      const data = validate(RawUpdateManyJson, json, 'rawUpdateMany command');
+      return new RawUpdateManyCommand(data.collection, data.filter, data.update, {
+        ...ifDefined('upsert', data.upsert),
+        ...ifDefined('bypassDocumentValidation', data.bypassDocumentValidation),
+      });
     }
     case 'rawDeleteOne': {
       const data = validate(RawDeleteOneJson, json, 'rawDeleteOne command');
@@ -970,6 +976,33 @@ function operationIdOf(operation: unknown): string | undefined {
   return typeof id === 'string' ? id : undefined;
 }
 
+/** The commands of the query builder. Releases up to 8.0.1 stored them as syntax trees, of which only some pipelines can be read. */
+const BUILDER_COMMAND_KINDS: ReadonlySet<unknown> = new Set<AnyMongoCommand['kind']>([
+  'aggregate',
+  'deleteMany',
+  'deleteOne',
+  'findOneAndDelete',
+  'findOneAndUpdate',
+  'insertMany',
+  'insertOne',
+  'updateMany',
+  'updateOne',
+]);
+
+/** Whether the refused part of an operation, at `path`, is in a command of the query builder. */
+function isInBuilderCommand(operation: unknown, path: readonly string[]): boolean {
+  const [phase, position] =
+    /^(run|precheck|postcheck)\[(\d+)\]$/.exec(path[0] ?? '')?.slice(1) ?? [];
+  if (phase === undefined) return false;
+  const places = [phase, position, ...(phase === 'run' ? [] : ['source']), 'command', 'kind'];
+  const kind = places.reduce<unknown>(
+    (value, key) =>
+      typeof value === 'object' && value !== null ? Reflect.get(value, key ?? '') : undefined,
+    operation,
+  );
+  return path.includes('command') && BUILDER_COMMAND_KINDS.has(kind);
+}
+
 function refusalOfOperation(
   error: StructuredError,
   operation: unknown,
@@ -987,7 +1020,9 @@ function refusalOfOperation(
   const { at: _place, ...innerMeta } = error.meta ?? {};
   return mongoTargetError('MIGRATION.INVALID_OPERATION_ENTRY', error.message, {
     why: `${inMigration}Operation ${position}${named} is not in a format this release of Prisma reads: ${path === '' ? '' : `at ${path}: `}${error.message}.`,
-    fix: "If the migration's migration.ts builds this operation, change it so the operation holds only the fields the format defines, and emit the migration again. If ops.json was edited by hand, restore it from version control. Otherwise Prisma wrote an operation it cannot read, which is a bug in Prisma: please report it with the operation.",
+    fix: isInBuilderCommand(operation, pathOfRefusal(error))
+      ? "Prisma 8.0.1 or earlier wrote this query of the query builder in a form that no release can apply. Run the migration's migration.ts with node to write the migration again, then run this command again. No database has applied the migration."
+      : "If the migration's migration.ts builds this operation, change it so the operation holds only the fields the format defines, and emit the migration again. If ops.json was edited by hand, restore it from version control. Otherwise Prisma wrote an operation it cannot read, which is a bug in Prisma: please report it with the operation.",
     meta: {
       ...innerMeta,
       index: position,

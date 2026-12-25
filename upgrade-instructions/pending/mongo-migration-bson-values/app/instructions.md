@@ -57,7 +57,7 @@ Do this first, because `db migrate`, `migration status`, `migration plan` and `m
 
 ### Repair group 2
 
-Ask the user which databases the project has. For each, run `prisma migration status --db <url>`, which marks each migration as applied or pending. One marked `pending, runs again` has been applied there before, so treat it as applied.
+Ask the user which databases the project has. For each, run `prisma migration status --db <url>`, which marks each migration as applied or pending. One marked `pending, runs again` has been applied there before, so treat it as applied. One without a mark is not recorded there with its present files. Treat it as pending, unless `prisma migration log --db <url>` lists its name: then a database applied it before someone ran its `migration.ts` again, so treat it as applied.
 
 - **Every database shows the migration as pending.** Repair it as in group 1. First ask the user whether `db migrate` ever stopped part way in this migration: on MongoDB, the operations before the failure then stay applied, with the wrong value. If it did, look at that database's data as in steps 1 and 2 below, and correct it before `db migrate` runs the repaired migration there.
 - **A database has applied it.** Leave its files as they are, unless the user decides otherwise in step 3. Running its `migration.ts` again writes another hash, and `prisma migration status` then no longer shows the migration as applied. Then:
@@ -68,12 +68,6 @@ Ask the user which databases the project has. For each, run `prisma migration st
      - **Run it unchanged.** It then has the wrong effect here too. With `undefined` as the only key of a filter, it changes or deletes every document in the collection.
 
 If the `migration.json` or `ops.json` of an applied group 2 migration is damaged, restore it from version control, also where an error message offers to run `migration.ts`.
-
-### Queries made with the typed query builder
-
-A data transform whose `check` reads with the typed query builder, such as `query.from('users').match(…).build()`, works as before and needs no change, when the query holds only values JSON holds. (With a date or an ObjectId it belongs to group 1.) But running its unchanged `migration.ts` with the new release writes a different hash once, because `ops.json` no longer stores the query's `resultShape`. So do not run the `migration.ts` of such a migration again when a database has applied it. If its `migration.json` or `ops.json` is damaged, restore it from version control.
-
-A write made with that builder, such as `updateMany`, is still refused by `db migrate`. Use `rawUpdateMany` for the `run`.
 
 ### Code that now stops
 

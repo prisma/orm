@@ -57,6 +57,16 @@ function refuseAmbiguousReferences(value: unknown): void {
   }
 }
 
+/** Whether a value is `wanted`, or holds it at any depth. */
+function holdsAtAnyDepth(value: unknown, wanted: null | undefined): boolean {
+  if (value === wanted) return true;
+  if (Array.isArray(value)) return value.some((entry) => holdsAtAnyDepth(entry, wanted));
+  return (
+    (isPlainDocument(value) || isReference(value)) &&
+    documentEntries(value).some(([, entry]) => holdsAtAnyDepth(entry, wanted))
+  );
+}
+
 function isPlainDocument(value: unknown): value is object {
   return isRecord(value) && isPlainObject(value);
 }
@@ -160,7 +170,7 @@ function evaluateFieldOp(op: string, found: unknown, expected: MongoValue): bool
     refuseAmbiguousReferences(actual);
   }
   if (ORDERING_OPERATORS.has(op) && expected instanceof Date) refuseDateOutOfRange(op, actual);
-  if (actual === undefined && compared.includes(null)) {
+  if (holdsAtAnyDepth(actual, undefined) && compared.some((v) => holdsAtAnyDepth(v, null))) {
     throw unsupported(
       `Unsupported value in migration check: a document holds the deprecated BSON type Undefined, which MongoDB 8 does not take for null and earlier versions do, so ${op} cannot compare it with null`,
       op,
@@ -191,7 +201,7 @@ function evaluateFieldOp(op: string, found: unknown, expected: MongoValue): bool
  *
  * - A path that meets an array before its end continues into the array's elements, as MongoDB does. A comparison then holds when any value the path reaches satisfies it, and `$ne` when every value does; `$exists` holds when the path reaches any value.
  * - The value at the end of the path is compared whole, even when it is an array: `{ tags: 'a' }` does not match `tags: ['a', 'b']`, where MongoDB would match. Checks compare validator types such as `bsonType: ['string', 'null']`, and matching an element there would take a nullable field for a field that cannot be null.
- * - A missing field equals `null`, as in MongoDB. Comparing a stored BSON Undefined with `null` is refused, because MongoDB's versions differ.
+ * - A missing field equals `null`, as in MongoDB. Comparing a stored BSON Undefined with `null`, also inside a document or an array, is refused, because MongoDB's versions differ.
  * - `$gt`, `$gte`, `$lt` and `$lte` hold only between two values of the same type, as in MongoDB. Comparing with a value `compareBsonScalars` gives no order, such as a document, `MinKey` or `NaN`, is not supported.
  * - `$expr`, and `$in` with a regular expression, are not supported.
  * - Ordering a stored date outside the range of a JavaScript `Date` is refused.

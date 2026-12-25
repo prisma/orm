@@ -34,7 +34,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
     harness.driver.failAggregateWith(rejected());
 
     const result = await execute(harness, [
-      dataTransform('move User to members', {
+      await dataTransform('move User to members', {
         run: () =>
           rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'members' } }]),
       }),
@@ -59,7 +59,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
     harness.driver.failAggregateWith(rejected());
 
     const result = await execute(harness, [
-      dataTransform('move User to members', {
+      await dataTransform('move User to members', {
         run: () =>
           rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'members' } }]),
       }),
@@ -67,17 +67,17 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
     ]);
 
     expect(failureFields(result.assertNotOk()).why).toBe(
-      "MongoDB error 121 (DocumentValidationFailure): Document failed validation. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. A later operation of this migration updates the validator of collection members: in the migration's migration.ts, add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call, so that update checks the moved documents. Then run that migration.ts with node; then run the command again. The operations that ran before the failure stay applied.",
+      "MongoDB error 121 (DocumentValidationFailure): Document failed validation. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. A later operation of this migration updates the validator of collection members: in the migration's migration.ts, write the copy with rawAggregate(collection, pipeline, { bypassDocumentValidation: true }), so that update checks the moved documents. Then run that migration.ts with node; then run the command again. The operations that ran before the failure stay applied.",
     );
   });
 
-  describe('when a later validator update does not check the documents, says to make it check them and the copy skip validation, or make the copy fit', () => {
-    const copy = dataTransform('move User to members', {
+  describe('when a later validator update does not check the documents, says to make it check them and the copy skip validation, or make the copy fit', async () => {
+    const copy = await dataTransform('move User to members', {
       run: () =>
         rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'members' } }]),
     });
     const advice = (collection: string) =>
-      `MongoDB error 121 (DocumentValidationFailure): Document failed validation. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. A later operation of this migration updates the validator of collection ${collection} without checking the documents already in it. In the migration's migration.ts, set checkDocuments to true on that update and in the migration's migration.ts, add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call, so the copy writes under the old validator and that update checks every document, the moved ones too: run that migration.ts with node; then run the command again. Or change the pipeline in the migration's migration.ts so the documents it writes fit the validator; then run that migration.ts with node; then run the command again. The operations that ran before the failure stay applied.`;
+      `MongoDB error 121 (DocumentValidationFailure): Document failed validation. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. A later operation of this migration updates the validator of collection ${collection} without checking the documents already in it. In the migration's migration.ts, set checkDocuments to true on that update and in the migration's migration.ts, write the copy with rawAggregate(collection, pipeline, { bypassDocumentValidation: true }), so the copy writes under the old validator and that update checks every document, the moved ones too: run that migration.ts with node; then run the command again. Or change the pipeline in the migration's migration.ts so the documents it writes fit the validator; then run that migration.ts with node; then run the command again. The operations that ran before the failure stay applied.`;
 
     it.each([
       [
@@ -141,7 +141,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
       harness.driver.failAggregateWith(rejected());
 
       const result = await execute(harness, [
-        dataTransform('move User to members', {
+        await dataTransform('move User to members', {
           run: () =>
             rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'members' } }]),
         }),
@@ -159,7 +159,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
     harness.driver.failAggregateWith(rejected());
 
     const result = await execute(harness, [
-      dataTransform('move User to members', {
+      await dataTransform('move User to members', {
         run: () =>
           rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'members' } }]),
       }),
@@ -167,7 +167,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
     ]);
 
     expect(failureFields(result.assertNotOk()).why).toContain(
-      "MongoDB error 121 (DocumentValidationFailure): Document failed validation. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. A later operation of this migration removes the validator of collection members: in the migration's migration.ts, add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call, so the copy does not have to fit the validator that is then removed. Then run that migration.ts with node; then run the command again. The operations that ran before the failure stay applied.",
+      "MongoDB error 121 (DocumentValidationFailure): Document failed validation. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. A later operation of this migration removes the validator of collection members: in the migration's migration.ts, write the copy with rawAggregate(collection, pipeline, { bypassDocumentValidation: true }), so the copy does not have to fit the validator that is then removed. Then run that migration.ts with node; then run the command again. The operations that ran before the failure stay applied.",
     );
   });
 
@@ -176,7 +176,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
     harness.driver.failAggregateWith(rejected());
 
     const result = await execute(harness, [
-      dataTransform('move User to members', {
+      await dataTransform('move User to members', {
         run: () =>
           rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'members' } }]),
       }),
@@ -203,7 +203,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
     );
 
     const result = await execute(harness, [
-      dataTransform('move User to members', {
+      await dataTransform('move User to members', {
         run: () =>
           rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'members' } }]),
       }),
@@ -238,7 +238,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
       failWithId(harness);
 
       const result = await execute(harness, [
-        dataTransform('move User to members', {
+        await dataTransform('move User to members', {
           run: () =>
             rawAggregate('users', [
               { $match: { kind: 'user' } },
@@ -264,7 +264,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
       failWithId(harness);
 
       const result = await execute(harness, [
-        dataTransform('move User to members', {
+        await dataTransform('move User to members', {
           run: () => rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: merge }]),
         }),
       ]);
@@ -284,7 +284,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
       failWithId(harness);
 
       const result = await execute(harness, [
-        dataTransform('move User to members', {
+        await dataTransform('move User to members', {
           run: () => rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: merge }]),
         }),
       ]);
@@ -299,7 +299,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
       failWithId(harness);
 
       const result = await execute(harness, [
-        dataTransform('move User to members', {
+        await dataTransform('move User to members', {
           run: () =>
             rawAggregate('users', [
               { $match: { kind: 'user' } },
@@ -321,7 +321,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
     harness.driver.failAggregateWith(rejected());
 
     const result = await execute(harness, [
-      dataTransform('move User to members', {
+      await dataTransform('move User to members', {
         run: () =>
           rawAggregate('users', [
             { $match: { kind: 'user' } },
@@ -334,7 +334,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
       message:
         'Operation data_transform.move User to members failed: the validator of collection archive.members rejected a document the copy wrote',
       why: expect.stringContaining(
-        "If a later validator update checks the documents of collection archive.members against a new validator, in the migration's migration.ts, add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call, so that update checks the moved documents; then run that migration.ts with node; then run the command again. Otherwise change the pipeline",
+        "If a later validator update checks the documents of collection archive.members against a new validator, in the migration's migration.ts, write the copy with rawAggregate(collection, pipeline, { bypassDocumentValidation: true }), so that update checks the moved documents; then run that migration.ts with node; then run the command again. Otherwise change the pipeline",
       ),
     });
   });
@@ -344,7 +344,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
     harness.driver.failAggregateWith(rejected());
 
     const result = await execute(harness, [
-      dataTransform('rebuild members', {
+      await dataTransform('rebuild members', {
         run: () => rawAggregate('users', [{ $match: { kind: 'user' } }, { $out: 'members' }]),
       }),
     ]);
@@ -370,7 +370,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
     );
 
     const result = await execute(harness, [
-      dataTransform('move User to members', {
+      await dataTransform('move User to members', {
         run: () =>
           rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'members' } }]),
       }),
@@ -400,7 +400,7 @@ describe("MongoMigrationRunner, a copy that fails in the Prisma contract space's
     const result = await executeFromMigrationDirectory(
       harness,
       [
-        dataTransform('move the ledger', {
+        await dataTransform('move the ledger', {
           run: () =>
             rawAggregate('_prisma_migrations', [
               { $match: { type: 'ledger' } },
@@ -415,7 +415,7 @@ describe("MongoMigrationRunner, a copy that fails in the Prisma contract space's
   });
 });
 
-describe("MongoMigrationRunner, a copy that fails in an extension's migration", () => {
+describe("MongoMigrationRunner, a copy that fails in an extension's migration", async () => {
   const fail = (extra: Record<string, unknown>) =>
     new MongoServerError({
       ok: 0,
@@ -424,7 +424,7 @@ describe("MongoMigrationRunner, a copy that fails in an extension's migration", 
       errmsg: 'PlanExecutor error during aggregation :: caused by :: Document failed validation',
       ...extra,
     });
-  const copy = dataTransform('move User to members', {
+  const copy = await dataTransform('move User to members', {
     run: () =>
       rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'members' } }]),
   });

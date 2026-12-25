@@ -54,22 +54,35 @@ export class RawInsertManyCommand extends MongoAstNode {
   }
 }
 
+export interface RawUpdateOneOptions {
+  readonly upsert?: boolean;
+}
+
 export class RawUpdateOneCommand extends MongoAstNode {
   readonly kind = 'rawUpdateOne' as const;
   readonly collection: string;
   readonly filter: Document;
   readonly update: Document | ReadonlyArray<Document>;
+  /** Set only when true, so that a command has one form in a migration's `ops.json`. */
+  declare readonly upsert?: true;
 
-  constructor(collection: string, filter: Document, update: Document | ReadonlyArray<Document>) {
+  constructor(
+    collection: string,
+    filter: Document,
+    update: Document | ReadonlyArray<Document>,
+    options?: RawUpdateOneOptions,
+  ) {
     super();
     this.collection = collection;
     this.filter = filter;
     this.update = update;
+    if (options?.upsert === true) this.upsert = true;
     this.freeze();
   }
 }
 
 export interface RawUpdateManyOptions {
+  readonly upsert?: boolean;
   readonly bypassDocumentValidation?: boolean;
 }
 
@@ -78,6 +91,8 @@ export class RawUpdateManyCommand extends MongoAstNode {
   readonly collection: string;
   readonly filter: Document;
   readonly update: Document | ReadonlyArray<Document>;
+  /** Set only when true, so that a command has one form in a migration's `ops.json`. */
+  declare readonly upsert?: true;
   declare readonly bypassDocumentValidation?: boolean;
 
   constructor(
@@ -90,6 +105,7 @@ export class RawUpdateManyCommand extends MongoAstNode {
     this.collection = collection;
     this.filter = filter;
     this.update = update;
+    if (options?.upsert === true) this.upsert = true;
     if (options?.bypassDocumentValidation !== undefined)
       this.bypassDocumentValidation = options.bypassDocumentValidation;
     this.freeze();

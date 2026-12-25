@@ -11,6 +11,7 @@ import {
   reportsValidator,
 } from '@internal/family-mongo/schema-verify';
 import {
+  canonicalize,
   defaultMongoIndexName,
   MONGO_INDEX_OPTION_KEYS,
   type MongoIndexOptionKey,
@@ -45,6 +46,8 @@ import {
   type MongoQueryPlan,
   RawAggregateCommand,
   RawDeleteManyCommand,
+  RawInsertManyCommand,
+  RawInsertOneCommand,
   RawUpdateManyCommand,
 } from '@internal/mongo-query-ast/execution';
 import { createFieldAccessor } from '@internal/mongo-query-builder';
@@ -53,6 +56,7 @@ import type { BsonInputValue, Document, MongoCollation, MongoValue } from '@inte
 import { mongoshText } from '@internal/mongo-value/extended-json';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
+import { isThenable } from '@internal/utils/promise';
 import { mongoTargetError } from '../mongo-target-errors';
 import { convertKeepsEveryValue, isConvertTarget } from './bson-convert';
 import type { CollModMeta } from './op-factory-call';
@@ -89,8 +93,45 @@ function isBuildable(value: unknown): value is Buildable {
   return typeof Reflect.get(value, 'build') === 'function';
 }
 
-function resolveQuery(value: MongoQueryPlan | Buildable): MongoQueryPlan {
-  return isBuildable(value) ? value.build() : value;
+/** The query that a function of a data transform returns. A migration file runs without a type check, so anything else is refused here, where the message can name the function. */
+function queryOf(
+  name: string,
+  place: 'run' | 'check.source',
+  owner: object,
+  give: () => MongoQueryPlan | Buildable,
+): MongoQueryPlan {
+  const refused = (found: string, fix: string) =>
+    mongoTargetError(
+      'MIGRATION.INVALID_OPERATION_ENTRY',
+      `The ${place} of data transform "${name}" ${found}.`,
+      {
+        fix: `In migration.ts, ${fix}. Then run the file again.`,
+        meta: { context: 'dataTransform', operationId: `data_transform.${name}`, path: place },
+      },
+    );
+  if (typeof give !== 'function') {
+    throw refused(
+      give === undefined ? 'is missing' : 'is not a function',
+      `write ${place} as a function that returns the query, such as () => query.from('orders').…`,
+    );
+  }
+  const given: unknown = give.call(owner);
+  if (isThenable(given)) {
+    Promise.resolve(given).catch(() => undefined);
+    throw refused('returns a promise', 'write the function without async, and return the query');
+  }
+  const query: unknown = isBuildable(given) ? given.build() : given;
+  if (!isQueryPlan(query)) {
+    throw refused(
+      query === undefined ? 'returns nothing' : 'returns something that is not a query',
+      'return the query: one of the query builder, rawUpdateMany(…) or rawAggregate(…)',
+    );
+  }
+  return query;
+}
+
+function isQueryPlan(value: unknown): value is MongoQueryPlan {
+  return typeof value === 'object' && value !== null && 'command' in value && 'collection' in value;
 }
 
 // Every MongoDB document carries `_id`, so `exists('_id')` is equivalent to
@@ -116,7 +157,7 @@ function storedAt<Options extends object>(
       );
 }
 
-/** Every option of the factories that rewrite documents, apart from their `filter`. */
+/** Every option of the factories that rewrite documents, apart from their `filter`. A factory whose options have another one does not compile until it is here. */
 const REWRITE_OPTIONS = [
   'collection',
   'field',
@@ -129,12 +170,14 @@ const REWRITE_OPTIONS = [
   'enumValue',
 ] as const;
 
+type UnlistedOption<Options> = Exclude<keyof Options, (typeof REWRITE_OPTIONS)[number] | 'filter'>;
+
 /**
  * The options of a factory that rewrites documents, with `filter` and the values at `encoded` in stored form. Each is read by name, so that one the object inherits, such as a getter of its class, counts too: without its filter an operation would act on every document. For the same reason a filter that is there and `undefined` is refused.
  */
 function rewriteOptions<Options extends { readonly filter?: Document }>(
   documents: DocumentEncoder,
-  options: Options,
+  options: Options & Record<UnlistedOption<Options>, never>,
   ...encoded: readonly ('value' | 'to')[]
 ): Options {
   const read: Record<string, unknown> = Object.fromEntries(
@@ -153,29 +196,47 @@ function storedText(stored: unknown): string {
   return mongoshText(stored, { stored: true });
 }
 
+interface DataTransformOptions {
+  /**
+   * Optional opt-in routing identity. Presence opts the transform into
+   * invariant-aware routing; absence means it is path-dependent and
+   * not referenceable from refs.
+   */
+  invariantId?: string;
+  check?: {
+    source: () => MongoQueryPlan | Buildable;
+    filter?: MongoFilterExpr;
+    /**
+     * What `source` finds while there is work to do. `'exists'`, the default, is for changing documents: it finds one still to change. `'notExists'` is for inserting one, with `upsertOne`: it finds nothing yet. For several documents, write one transform with an `upsertOne` for each. An `insertMany` has one check for all of them, so a check that finds the first would skip the rest after a run that stopped half way: let it find the last one, and give each document a fixed `_id`. The transform is skipped when `source` finds the opposite, and fails when it does not find the opposite after `run`.
+     */
+    expect?: 'exists' | 'notExists';
+    description?: string;
+  };
+  run: () => MongoQueryPlan | Buildable;
+}
+
+/**
+ * An operation that changes documents. `run` returns the query that changes them, and `check` one that finds a document still to change. A `run` that inserts needs a check with `expect: 'notExists'`; see `expect`. Each is a query of the query builder, or `rawAggregate(…)` or `rawUpdateMany(…)`. The result is a promise, which `operations` takes as it is. To change the operation, write `dataTransform(…).then((operation) => …)`.
+ */
 export function dataTransform(
   name: string,
-  options: {
-    /**
-     * Optional opt-in routing identity. Presence opts the transform into
-     * invariant-aware routing; absence means it is path-dependent and
-     * not referenceable from refs.
-     */
-    invariantId?: string;
-    check?: {
-      source: () => MongoQueryPlan | Buildable;
-      filter?: MongoFilterExpr;
-      expect?: 'exists' | 'notExists';
-      description?: string;
-    };
-    run: () => MongoQueryPlan | Buildable;
-  },
-): MongoDmlOperation {
+  options: DataTransformOptions,
+): Promise<MongoDmlOperation> {
+  const operation = buildDataTransform(name, options);
+  // As for encodeBsonValues: another operation can throw before anything awaits this one.
+  operation.catch(() => undefined);
+  return operation;
+}
+
+async function buildDataTransform(
+  name: string,
+  options: DataTransformOptions,
+): Promise<MongoDmlOperation> {
   let precheck: readonly MongoDmlCheck[] = [];
   let postcheck: readonly MongoDmlCheck[] = [];
 
   if (options.check) {
-    const source = resolveQuery(options.check.source());
+    const source = queryOf(name, 'check.source', options.check, options.check.source);
     const filter = options.check.filter ?? MATCH_ALL_FILTER;
     const description = options.check.description ?? `Check for data transform: ${name}`;
     const precheckExpect = options.check.expect ?? 'exists';
@@ -186,9 +247,9 @@ export function dataTransform(
     postcheck = [{ description, source, filter, expect: postcheckExpect }];
   }
 
-  const run: MongoQueryPlan[] = [resolveQuery(options.run())];
+  const run: MongoQueryPlan[] = [queryOf(name, 'run', options, options.run)];
 
-  return encodeBsonValues({
+  const operation = await encodeBsonValues<MongoDmlOperation>({
     id: `data_transform.${name}`,
     label: `Data transform: ${name}`,
     operationClass: 'data',
@@ -198,6 +259,41 @@ export function dataTransform(
     run,
     postcheck,
   });
+  refuseCheckAnInsertCannotMeet(operation);
+  return operation;
+}
+
+/**
+ * Refuses a check that expects to find a document, for a `run` that inserts into the collection the check reads. While nothing matches, the transform would be skipped, so it never inserts. That is certain only when the check does no more than match, and, for an upsert, matches with the upsert's own filter.
+ */
+function refuseCheckAnInsertCannotMeet(operation: MongoDmlOperation): void {
+  const [check] = operation.precheck;
+  const command = operation.run[0]?.command;
+  if (check?.expect !== 'exists' || check.filter !== MATCH_ALL_FILTER) return;
+  const source = check.source.command;
+  if (!(source instanceof RawAggregateCommand) || source.collection !== command?.collection) return;
+  const onlyMatches = source.pipeline.every((stage) =>
+    Object.keys(stage).every((key) => key === '$match' || key === '$limit'),
+  );
+  if (!onlyMatches) return;
+  const inserts = command instanceof RawInsertManyCommand || command instanceof RawInsertOneCommand;
+  const upserts =
+    'upsert' in command &&
+    command.upsert === true &&
+    canonicalize(matchesOf(source)) === canonicalize([command.filter]);
+  if (!inserts && !upserts) return;
+  throw mongoTargetError(
+    'MIGRATION.INVALID_OPERATION_ENTRY',
+    `The check of operation "${operation.id}" expects to find a document while there is work to do, but its run ${inserts ? 'only inserts into the collection the check reads, so the transform would be skipped or fail' : 'is an upsert with the filter of the check, so the transform would be skipped whenever there is something to insert'}.`,
+    {
+      fix: `In migration.ts, ${inserts ? 'let the check find the document that run inserts, and add' : 'add'} expect: 'notExists' to the check${inserts ? '' : '. If you only want to change documents that exist, use updateOne instead'}. Then run the file again.`,
+      meta: { context: 'dataTransform', operationId: operation.id },
+    },
+  );
+}
+
+function matchesOf(command: RawAggregateCommand): readonly unknown[] {
+  return command.pipeline.flatMap((stage) => ('$match' in stage ? [stage['$match']] : []));
 }
 
 /**

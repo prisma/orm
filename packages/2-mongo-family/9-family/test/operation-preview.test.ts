@@ -46,8 +46,8 @@ describe('MongoControlFamilyInstance OperationPreviewCapable', () => {
     ]);
   });
 
-  it('prints the BSON values of a stored operation as mongosh takes them', () => {
-    const op = encodeBsonValues<MongoMigrationPlanOperation>({
+  it('prints the BSON values of a stored operation as mongosh takes them', async () => {
+    const op = await encodeBsonValues<MongoMigrationPlanOperation>({
       id: 'index.users.create(email:1)',
       label: 'Create index',
       operationClass: 'additive',

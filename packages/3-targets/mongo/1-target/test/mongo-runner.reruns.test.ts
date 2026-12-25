@@ -37,8 +37,8 @@ const execute = (
 ) =>
   executeFromMigrationDirectory(harness, ops, { dirName: '20261201T0000_change' }, executionChecks);
 
-describe('MongoMigrationRunner, a stop after a copy, which has no check', () => {
-  const copy = dataTransform('move User to posts', {
+describe('MongoMigrationRunner, a stop after a copy, which has no check', async () => {
+  const copy = await dataTransform('move User to posts', {
     run: () => rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'posts' } }]),
   });
 
@@ -186,7 +186,7 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
     {
       stop: "documents a data transform's update did not change",
       responses: [[{ _id: 1 }], ...stillMatching],
-      operation: dataTransform('fix status', {
+      operation: await dataTransform('fix status', {
         check: { source: () => rawAggregate('users', [{ $match: { status: 'old' } }]) },
         run: () => makeRunPlan(),
       }),
@@ -210,13 +210,13 @@ describe('MongoMigrationRunner, a stop after a copy, which has no check', () => 
     {
       stop: "a data transform's update that meets a value it cannot convert",
       setUp: (harness) => harness.driver.failUpdateManyWith(mongoError(241, 'ConversionFailure')),
-      operation: dataTransform('backfill-status', { run: () => makeRunPlan() }),
+      operation: await dataTransform('backfill-status', { run: () => makeRunPlan() }),
       says: "Fix the update in the migration's migration.ts; then run that migration.ts with node; then run the command again.",
     },
     {
       stop: "any other failure of a data transform's update",
       setUp: (harness) => harness.driver.failUpdateManyWith(mongoError(2, 'BadValue')),
-      operation: dataTransform('backfill-status', { run: () => makeRunPlan() }),
+      operation: await dataTransform('backfill-status', { run: () => makeRunPlan() }),
       says: 'Then run the command again.',
     },
   ])(
@@ -257,12 +257,12 @@ describe("MongoMigrationRunner, a data transform's failure in an extension's mig
       [{ documents: 1, documentId: 3 }],
     ])
       stillMatching.driver.queueResponse(rows);
-    const update = dataTransform('backfill-status', { run: () => makeRunPlan() });
-    const copy = dataTransform('move User to posts', {
+    const update = await dataTransform('backfill-status', { run: () => makeRunPlan() });
+    const copy = await dataTransform('move User to posts', {
       run: () =>
         rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'posts' } }]),
     });
-    const checked = dataTransform('fix status', {
+    const checked = await dataTransform('fix status', {
       check: { source: () => rawAggregate('users', [{ $match: { status: 'old' } }]) },
       run: () => makeRunPlan(),
     });
@@ -326,7 +326,7 @@ describe("MongoMigrationRunner, a data transform's update that stops part way", 
       harness.driver.queueResponse([]);
 
       const result = await execute(harness, [
-        dataTransform('backfill-status', { run: () => makeRunPlan() }),
+        await dataTransform('backfill-status', { run: () => makeRunPlan() }),
       ]);
 
       expect(failureFields(result.assertNotOk()).why).toBe(why);
@@ -348,7 +348,7 @@ describe("MongoMigrationRunner, a data transform's update that stops part way", 
       harness.driver.queueResponse([{ _id: 1 }]);
       harness.driver.queueResponse([{ _id: 1 }]);
 
-      const result = await execute(harness, [withCheck({ status: { $exists: false } })]);
+      const result = await execute(harness, [await withCheck({ status: { $exists: false } })]);
 
       expect(failureFields(result.assertNotOk()).why).toBe(why);
     },
@@ -362,7 +362,7 @@ describe("MongoMigrationRunner, a data transform's update that stops part way", 
     const runFilter = { status: { $exists: false } };
 
     const result = await execute(harness, [
-      dataTransform('count-attempts', {
+      await dataTransform('count-attempts', {
         check: {
           source: () => rawAggregate(RUN_COLLECTION, [{ $match: runFilter }, { $limit: 1 }]),
         },
@@ -381,7 +381,7 @@ describe("MongoMigrationRunner, a data transform's update that stops part way", 
     harness.driver.queueResponse([{ _id: 1 }]);
     harness.driver.queueResponse([{ _id: 1 }]);
 
-    const result = await execute(harness, [withCheck({ status: null })]);
+    const result = await execute(harness, [await withCheck({ status: null })]);
 
     expect(failureFields(result.assertNotOk()).why).toBe(otherWhy(mayRunOverChanged, skipped));
   });
@@ -438,7 +438,7 @@ describe("MongoMigrationRunner, a data transform's update that stops part way", 
       harness.driver.queueResponse(rows);
 
       const result = await execute(harness, [
-        dataTransform('backfill-status', { check, run: () => makeRunPlan() }),
+        await dataTransform('backfill-status', { check, run: () => makeRunPlan() }),
       ]);
 
       expect(failureFields(result.assertNotOk()).why).toBe(otherWhy(mayRunOverChanged, skipped));
@@ -449,7 +449,7 @@ describe("MongoMigrationRunner, a data transform's update that stops part way", 
 it('names the operation whose check compares in a way the evaluator does not support', async () => {
   const harness = makeHarness();
   harness.driver.queueResponse([{ _id: 1, at: null }]);
-  const operation = dataTransform('fill at', {
+  const operation = await dataTransform('fill at', {
     check: {
       source: () => rawAggregate('posts', []),
       filter: MongoFieldFilter.of('at', '$gt', new MinKey() as never),

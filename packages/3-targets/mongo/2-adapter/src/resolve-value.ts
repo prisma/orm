@@ -110,14 +110,8 @@ export async function resolveValue(
   const entries = Object.entries(value);
   const all = Promise.all(entries.map(([, val]) => resolveValue(val, codecs, ctx)));
   const resolved = await raceAgainstAbort(all, signal, 'encode');
-  const result: Record<string, unknown> = {};
-  for (let i = 0; i < entries.length; i++) {
-    const entry = entries[i];
-    if (entry) {
-      result[entry[0]] = resolved[i];
-    }
-  }
-  return result;
+  // Not assigned one by one: an assigned `__proto__` key would set the prototype.
+  return Object.fromEntries(entries.map(([key], index) => [key, resolved[index]]));
 }
 
 /**
@@ -167,14 +161,8 @@ export async function resolveDraftDoc(
   const entries = Object.entries(doc);
   const all = Promise.all(entries.map(([, val]) => resolveDraftSlot(val, codecs, ctx)));
   const resolved = await raceAgainstAbort(all, ctx.signal, 'encode');
-  const result: Record<string, unknown> = {};
-  for (let i = 0; i < entries.length; i++) {
-    const entry = entries[i];
-    if (entry) {
-      result[entry[0]] = resolved[i];
-    }
-  }
-  return result;
+  // Not assigned one by one: an assigned `__proto__` key would set the prototype.
+  return Object.fromEntries(entries.map(([key], index) => [key, resolved[index]]));
 }
 
 function bindOnAdhocError(placeholder: MongoPreparedParamRef): Error {

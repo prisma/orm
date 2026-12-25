@@ -176,13 +176,16 @@ The `dataTransform` factory takes a single `check` configuration and produces bo
 ```ts
 dataTransform('backfill-status', {
   check: {
-    source: () => agg.from('users').match((f) => f.status.exists(false)).limit(1),
+    source: () => query.from('users').match((f) => f.status.exists(false)).limit(1),
     expect: 'exists',
   },
-  run: () => raw.collection('users')
-    .updateMany({ status: { $exists: false } }, { $set: { status: 'active' } }),
+  run: () => query.from('users')
+    .match((f) => f.status.exists(false))
+    .updateMany((f) => [f.status.set('active')]),
 })
 ```
+
+Each query can come from the typed query builder, or be a raw command from `rawAggregate` or `rawUpdateMany`. `dataTransform` stores both as raw commands, as [Queries of the query builder](#queries-of-the-query-builder) says, and returns a promise.
 
 The factory resolves this into a precheck with `expect: 'exists'` (violations found — run the transform) and a postcheck with `expect: 'notExists'` (no violations remain — transform succeeded). This gives idempotency and verification from a single check specification. Omitting `check` entirely produces empty arrays — always run, no idempotency guard.
 
@@ -272,6 +275,28 @@ The execute and postcheck phases follow the same pattern — each AST node seria
 
 On the deserialization side, the runner walks the JSON, matches `kind` discriminants, validates structure with Arktype schemas, and reconstructs live class instances. A `CreateIndexCommand` deserialized from JSON has the same `accept(visitor)` method and frozen properties as one constructed in code. This means the command executor, CLI formatter, or any future consumer can work with rehydrated operations identically to planner-produced ones.
 
+### Queries of the query builder
+
+A command of the query builder is a syntax tree: an `updateMany` holds a filter expression, and an `aggregate` holds a list of stages, with expressions in them. `ops.json` does not store that tree. It stores the raw command the tree stands for. The `updateMany` in the example [above](#one-factory-derives-both-precheck-and-postcheck) is stored as:
+
+```json
+{
+  "kind": "rawUpdateMany",
+  "collection": "users",
+  "filter": { "status": { "$exists": false } },
+  "update": { "$set": { "status": "active" } }
+}
+```
+
+- **Why.** `ops.json` carries what the database runs, and applying it compiles nothing ([ADR 192](ADR%20192%20-%20ops.json%20is%20the%20migration%20contract.md)). It also keeps the format small. A reader for each command, stage and expression would put some 45 classes of the syntax tree into a stored format, and each new stage would change that format.
+- **Where.** `dataTransform`, `encodeBsonValues` and the check the MongoDB `Migration` class makes of every operation share one step. It turns the commands of an operation into raw ones with `rawCommandOf` from `@internal/mongo-lowering`, and then stores or checks their BSON values. The other factories write raw commands themselves. A copy of a command's members, such as `{ ...plan.command }`, has lost the class that lowers it, so it is refused there. The MongoDB adapter turns a query that the client runs into documents with the same code, so a query does the same in a migration as in the application.
+- **`upsert`.** `rawUpdateOne` and `rawUpdateMany` have the optional field `upsert`, written only when it is `true`, so that one command has one text and one hash. (`rawFindOneAndUpdate` always stores its `upsert`, as in 8.0.1.) 8.0.1 refuses a file with that field, instead of leaving out the insert.
+- **`dataTransform` and `encodeBsonValues` return a promise.** Nothing in them waits today. Encoding a value with a codec is asynchronous ([ADR 204](ADR%20204%20-%20Single-Path%20Async%20Codec%20Runtime.md)), so a builder that encodes its values by field will need the promise, and changing the return type after MongoDB is generally available would break users. `dataTransform` of PostgreSQL returns one too. Its codecs come from the adapter of the migration's stack, which is why it is a method of the `Migration` class. Here they come with the query, so the parameters can stay as they are: `mongoStatic({ contract, extensions })` builds the query builder with a context that holds every codec, those of extensions too, and the plan a builder makes can carry what encodes its values. The other factories take values as MongoDB stores them, and return the operation itself.
+- **A value that waits for a codec is refused.** That is a `MongoParamRef`, or a placeholder of a prepared statement. The builder puts neither into a query by itself.
+- **The `filter` of a check stays a filter expression,** because the runner evaluates it. One that the reader does not know, such as an aggregation expression, is refused when `migration.ts` runs.
+- **A `run` that inserts needs a check that expects to find nothing.** With the default, `expect: 'exists'`, a transform is skipped while its check finds nothing, and for an insert that is when there is work to do. `dataTransform` refuses such a check when it is certain that no insert can meet it: the query only matches documents of the collection `run` inserts into. It refuses an upsert whose filter is the check's own, since that one can never insert. With another filter an upsert can't be judged, because it also updates.
+- **The reader still takes an `aggregate` with a syntax tree,** because 8.0.1 wrote one for a check of the query builder. This release writes none.
+
 A query plan is stored without its `resultShape`. That field tells a client how to decode rows ([ADR 209](ADR%20209%20-%20Mongo%20result-shape%20as%20a%20structural%20plan%20field.md)), and no migration reads it. An existing file that holds one is still read, and keeps its hash.
 
 ### BSON values
@@ -345,6 +370,7 @@ Why the operation has to say so: MongoDB accepts `{ $set: { at: { $date: '…' }
 | An invalid date, a `bigint` outside 64 bits, a circular reference, a key with a NUL character | No BSON value stands for it |
 | Text with half of a surrogate pair, a `Decimal128` in an unusual encoding | It would have the same stored form, or the same bytes, as another value |
 | A JavaScript regular expression with a flag other than `i`, `m` and `s` | Only these mean the same in MongoDB |
+| `f.state.eq(/^op/)` or `ne` in a query of the query builder | MongoDB takes `$eq` with a regular expression for that very value, so the query would match no text and the migration would succeed without a change. `$ne` would match every text. The message says to write `f.state.in([/^op/])`, or `nin` for `ne`. A raw command is taken as it is |
 | A document with the key `_bsontype` | The driver takes it for a value of its own library, and refuses to store it |
 | A document or an array with a `toJSON` method | `JSON.stringify` would write what the method returns, and not the members |
 | A `DBRef` | MongoDB stores it as the document `{ $ref, $id }`, so the message says to write that |
@@ -352,7 +378,7 @@ Why the operation has to say so: MongoDB accepts `{ $set: { at: { $date: '…' }
 
 A collection cannot have a field with one of these 14 names, because the field would be such a key in the `properties` of the collection's validator. `migration plan`, `db init` and `db update` build that validator, so they stop on such a field too. The error says to give the field another stored name in the contract. Allowing it would need a way to write such a key literally in the stored form.
 
-A stage of the typed query builder holds BSON values in its literals and field filters. A value elsewhere, such as a date in the boundaries of a `$bucket`, is refused, because the reader does not look for one there. So is a value JSON cannot hold anywhere else in an operation, such as a date in the `meta.annotations` of a query plan, and Extended JSON written by hand there.
+A value JSON cannot hold is also refused outside the documents of an operation, such as a date in the `meta.annotations` of a query plan, and so is Extended JSON written by hand there. The reader does not look for one in those places.
 
 **Operations no factory made.** An operation can be assembled by hand, or changed after a factory returned it: `{ ...createIndex(…), postcheck: [mine] }`. `encodeBsonValues(operation)`, exported beside the factories, converts one. In an operation that has the field `valueFormat`, it takes `{ $oid: '…' }` for a value that is stored already and leaves it alone; it cannot tell one written by hand apart there. The MongoDB `Migration` base class checks every operation of a `migration.ts`, and refuses two kinds:
 

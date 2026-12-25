@@ -299,7 +299,7 @@ describe('MongoMigrationRunner, a data transform filled in by the user', () => {
       const properties = { name: { bsonType: 'string' }, age: { bsonType: 'int' } };
       const notInt = { age: { $ne: null, $not: { $type: ['int'] } } };
       const operations = [
-        dataTransform('User.age', {
+        await dataTransform('User.age', {
           check: { source: () => rawAggregate('users', [{ $match: notInt }, { $limit: 1 }]) },
           run: () =>
             rawUpdateMany(
@@ -350,7 +350,7 @@ describe('MongoMigrationRunner, a data transform filled in by the user', () => {
       };
       const notInt = { age: { $ne: null, $not: { $type: ['int'] } } };
       const operations = [
-        dataTransform('User.age', {
+        await dataTransform('User.age', {
           check: { source: () => rawAggregate('users', [{ $match: notInt }, { $limit: 1 }]) },
           run: () =>
             rawUpdateMany(
@@ -429,7 +429,7 @@ describe('MongoMigrationRunner, a data transform whose update MongoDB cannot con
 
       expect(
         await failureOf(
-          dataTransform('User.age', {
+          await dataTransform('User.age', {
             check: { source: () => rawAggregate('users', [{ $match: notInt }, { $limit: 1 }]) },
             run: () =>
               rawUpdateMany(
@@ -463,7 +463,7 @@ describe('MongoMigrationRunner, a data transform whose update MongoDB cannot con
 
       expect(
         await failureOf(
-          dataTransform('User.plan', {
+          await dataTransform('User.plan', {
             check: { source: () => rawAggregate('users', [{ $match: missing }, { $limit: 1 }]) },
             run: () =>
               rawUpdateMany(
@@ -537,7 +537,7 @@ describe('MongoMigrationRunner, a data transform whose update MongoDB refuses fo
 
       const result = await run(
         [
-          dataTransform('User.code', {
+          await dataTransform('User.code', {
             check: { source: () => rawAggregate('users', [{ $match: missing }, { $limit: 1 }]) },
             run: () =>
               rawUpdateMany('users', missing, [{ $set: { code: 'same' } }], {

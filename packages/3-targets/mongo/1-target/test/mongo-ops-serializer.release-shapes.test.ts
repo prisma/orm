@@ -148,3 +148,44 @@ describe('a $merge stage', () => {
     expect(() => deserializePipelineStage(json)).toThrow(/into/);
   });
 });
+
+describe('a query of the query builder that 8.0.1 stored and no release can read', () => {
+  const operation = (part: object) => ({
+    id: 'data_transform.t',
+    label: 't',
+    operationClass: 'data',
+    name: 't',
+    precheck: [],
+    run: [],
+    postcheck: [],
+    ...part,
+  });
+  const builderPlan = (command: object) => ({ collection: 'users', command, meta });
+  const update = { kind: 'updateMany', collection: 'users', filter: {}, update: {}, upsert: false };
+  const unwind = { kind: 'aggregate', collection: 'users', pipeline: [{ kind: 'unwind' }] };
+
+  it.each([
+    ['a write', { run: [builderPlan(update)] }],
+    [
+      'a stage of a check',
+      {
+        precheck: [{ description: 'c', source: builderPlan(unwind), filter: {}, expect: 'exists' }],
+      },
+    ],
+  ])('says for %s to run its migration.ts again', (_name, part) => {
+    expect(() => deserializeMongoOps([operation(part)])).toThrow(
+      expect.objectContaining({
+        fix: expect.stringContaining(
+          "Run the migration's migration.ts with node to write the migration again",
+        ),
+      }),
+    );
+  });
+
+  it('does not say so for a raw command', () => {
+    const raw = { kind: 'rawUpdateMany', collection: 'users', filter: {}, update: {}, other: 1 };
+    expect(() => deserializeMongoOps([operation({ run: [builderPlan(raw)] })])).toThrow(
+      expect.objectContaining({ fix: expect.stringContaining('report it with the operation') }),
+    );
+  });
+});

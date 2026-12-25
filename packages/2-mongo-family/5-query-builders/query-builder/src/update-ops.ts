@@ -199,6 +199,12 @@ export type UpdaterResult = ReadonlyArray<TypedUpdateOp> | ReadonlyArray<MongoUp
  * - Mixed → throw (also a type error at the call site via the union shape)
  */
 export function resolveUpdaterResult(items: ReadonlyArray<UpdaterItem>): MongoUpdateSpec {
+  if (!Array.isArray(items)) {
+    throw ormError(
+      'ORM.ARGUMENT_INVALID',
+      `The update callback must return a list of updates, and returned ${items === undefined ? 'nothing' : 'something else'}. Write (f) => [f.amount.set(0)], with the brackets.`,
+    );
+  }
   if (items.length === 0) {
     throw ormError(
       'ORM.MUTATION_DATA_MISSING',

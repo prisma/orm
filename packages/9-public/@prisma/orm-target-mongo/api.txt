@@ -48,6 +48,10 @@
 (not exported) interface CastFieldOptions, readonly required property field: string
 (not exported) interface CastFieldOptions, readonly required property from: readonly string[]
 (not exported) interface CastFieldOptions, readonly required property to: string
+(not exported) interface DataTransformOptions
+(not exported) interface DataTransformOptions, optional property check?: { source: () => Buildable | MongoQueryPlan; filter?: MongoFilterExpr; expect?: 'exists' | 'notExists'; description?: string; }
+(not exported) interface DataTransformOptions, optional property invariantId?: string
+(not exported) interface DataTransformOptions, required property run: () => Buildable | MongoQueryPlan
 (not exported) interface DeleteDocumentsOptions
 (not exported) interface DeleteDocumentsOptions, readonly optional property collation?: MongoCollation
 (not exported) interface DeleteDocumentsOptions, readonly required property collection: string
@@ -132,7 +136,6 @@
 ./adapter: const mongoVectorNearOperation: OperationDescriptor
 ./adapter: const mongoVectorOperationDescriptors: OperationDescriptors
 ./adapter: function createMongoAdapter(codecs?: MongoCodecRegistry): MongoAdapter
-./adapter: function lowerAggExpr(expr: MongoAggExpr): unknown
 ./adapter: function lowerFilter(filter: MongoFilterExpr, codecs: MongoCodecRegistry, ctx: CodecCallContext): Promise<Document>
 ./adapter: function lowerPipeline(stages: ReadonlyArray<MongoPipelineStage>, codecs: MongoCodecRegistry, ctx: CodecCallContext): Promise<Array<Record<string, unknown>>>
 ./adapter: function lowerStage(stage: MongoPipelineStage, codecs: MongoCodecRegistry, ctx: CodecCallContext): Promise<Record<string, unknown>>
@@ -370,7 +373,7 @@
 ./target/migration: function collMod(collectionName: string, options: CollModOptions, meta?: CollModMeta): MongoMigrationPlanOperation
 ./target/migration: function createCollection(collectionName: string, options?: CreateCollectionOptions): MongoMigrationPlanOperation
 ./target/migration: function createIndex(collectionName: string, keys: ReadonlyArray<MongoIndexKey>, options?: CreateIndexOptions): MongoMigrationPlanOperation
-./target/migration: function dataTransform(name: string, options: { invariantId?: string; check?: { source: () => Buildable | MongoQueryPlan; filter?: MongoFilterExpr; expect?: 'exists' | 'notExists'; description?: string; }; run: () => Buildable | MongoQueryPlan; }): MongoDmlOperation
+./target/migration: function dataTransform(name: string, options: DataTransformOptions): Promise<MongoDmlOperation>
 ./target/migration: function deleteDocuments(options: DeleteDocumentsOptions): MongoDmlOperation
 ./target/migration: function dropCollection(collectionName: string): MongoMigrationPlanOperation
 ./target/migration: function dropIndex(collectionName: string, keys: ReadonlyArray<MongoIndexKey>, options?: CreateIndexOptions): MongoMigrationPlanOperation
@@ -588,7 +591,7 @@
 ./target: function collMod(collectionName: string, options: CollModOptions, meta?: CollModMeta): MongoMigrationPlanOperation
 ./target: function createCollection(collectionName: string, options?: CreateCollectionOptions): MongoMigrationPlanOperation
 ./target: function createIndex(collectionName: string, keys: ReadonlyArray<MongoIndexKey>, options?: CreateIndexOptions): MongoMigrationPlanOperation
-./target: function dataTransform(name: string, options: { invariantId?: string; check?: { source: () => Buildable | MongoQueryPlan; filter?: MongoFilterExpr; expect?: 'exists' | 'notExists'; description?: string; }; run: () => Buildable | MongoQueryPlan; }): MongoDmlOperation
+./target: function dataTransform(name: string, options: DataTransformOptions): Promise<MongoDmlOperation>
 ./target: function deleteDocuments(options: DeleteDocumentsOptions): MongoDmlOperation
 ./target: function deserializeMongoOp(json: unknown): AnyMongoMigrationOperation
 ./target: function deserializeMongoOps(json: readonly unknown[], location?: MongoOperationsLocation): AnyMongoMigrationOperation[]

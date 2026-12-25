@@ -1,1 +1,22 @@
-[]
+[
+  {
+    "app": "retail-store",
+    "file": "test/manual-migration.test.ts",
+    "line": 61,
+    "code": "TS2339",
+    "message": "Property 'id' does not exist on type 'MongoMigrationPlanOperation | Promise<MongoDmlOperation>'. Property 'id' does not exist on type 'Promise<MongoDmlOperation>'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "The test reads `operations` of a migration, where `dataTransform` now returns a promise, so it awaits them with `Promise.all`. See upgrade-instructions/pending/mongo-typed-transforms."
+  },
+  {
+    "app": "retail-store",
+    "file": "test/manual-migration.test.ts",
+    "line": 62,
+    "code": "TS2339",
+    "message": "Property 'id' does not exist on type 'MongoMigrationPlanOperation | Promise<MongoDmlOperation>'. Property 'id' does not exist on type 'Promise<MongoDmlOperation>'.",
+    "kind": "break",
+    "lastRelease": "8.0.1",
+    "reason": "The test reads `operations` of a migration, where `dataTransform` now returns a promise, so it awaits them with `Promise.all`. See upgrade-instructions/pending/mongo-typed-transforms."
+  }
+]

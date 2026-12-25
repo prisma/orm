@@ -13,7 +13,20 @@ import {
   CollModCommand,
   MongoExistsExpr,
 } from '@internal/mongo-query-ast/control';
-import { RawAggregateCommand } from '@internal/mongo-query-ast/execution';
+import {
+  AggregateCommand,
+  type AnyMongoCommand,
+  DeleteManyCommand,
+  DeleteOneCommand,
+  FindOneAndDeleteCommand,
+  InsertManyCommand,
+  InsertOneCommand,
+  MongoFieldFilter,
+  MongoMatchStage,
+  type MongoQueryPlan,
+  RawAggregateCommand,
+  UpdateOneCommand,
+} from '@internal/mongo-query-ast/execution';
 import { MongoSchemaCollection, MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { ObjectId, UUID } from 'bson';
@@ -55,7 +68,7 @@ import {
 describe('MongoMigrationRunner.executeDmlOperation', () => {
   it('runs the DML wire command once when there are no checks to gate it', async () => {
     const harness = makeHarness();
-    const op = dataTransform('backfill-status', { run: () => makeRunPlan() });
+    const op = await dataTransform('backfill-status', { run: () => makeRunPlan() });
 
     const result = await execute(harness, [op]);
 
@@ -73,7 +86,7 @@ describe('MongoMigrationRunner.executeDmlOperation', () => {
 
   it('skips run when the postcheck probe reports the transform is already satisfied', async () => {
     const harness = makeHarness();
-    const op = dataTransform('backfill-status', {
+    const op = await dataTransform('backfill-status', {
       check: { source: () => makeCheckPlan() },
       run: () => makeRunPlan(),
     });
@@ -95,7 +108,7 @@ describe('MongoMigrationRunner.executeDmlOperation', () => {
 
   it('fails with PRECHECK_FAILED and does not run the transform when the precheck is violated', async () => {
     const harness = makeHarness();
-    const op = dataTransform('backfill-status', {
+    const op = await dataTransform('backfill-status', {
       check: { source: () => makeCheckPlan() },
       run: () => makeRunPlan(),
     });
@@ -118,7 +131,7 @@ describe('MongoMigrationRunner.executeDmlOperation', () => {
 
   it('fails with POSTCHECK_FAILED after the run when the postcheck is violated', async () => {
     const harness = makeHarness();
-    const op = dataTransform('backfill-status', {
+    const op = await dataTransform('backfill-status', {
       check: { source: () => makeCheckPlan() },
       run: () => makeRunPlan(),
     });
@@ -141,6 +154,8 @@ describe('MongoMigrationRunner.executeDmlOperation', () => {
       'aggregate',
       'updateMany',
       'aggregate',
+      // The failure counts the documents the check still finds; here the driver answers with none.
+      'aggregate',
     ]);
   });
 
@@ -151,7 +166,7 @@ describe('MongoMigrationRunner.executeDmlOperation', () => {
     'says whether the database changed when a run that %s fails its postcheck',
     async (_, runResult, databaseUnchanged) => {
       const harness = makeHarness();
-      const op = dataTransform('backfill-status', {
+      const op = await dataTransform('backfill-status', {
         check: { source: () => makeCheckPlan() },
         run: () => makeRunPlan(),
       });
@@ -170,7 +185,7 @@ describe('MongoMigrationRunner.executeDmlOperation', () => {
 
   it('rejects a check whose source is not an aggregate command before invoking driver.execute', async () => {
     const harness = makeHarness();
-    const op = dataTransform('backfill-status', {
+    const op = await dataTransform('backfill-status', {
       check: { source: () => makeWriteCheckPlan() },
       run: () => makeRunPlan(),
     });
@@ -198,7 +213,7 @@ describe('MongoMigrationRunner.executeDmlOperation', () => {
     'rejects a check whose aggregate writes with %s before invoking driver.execute',
     async (stage) => {
       const harness = makeHarness();
-      const op = dataTransform('backfill-status', {
+      const op = await dataTransform('backfill-status', {
         check: {
           source: () => ({
             collection: RUN_COLLECTION,
@@ -221,7 +236,7 @@ describe('MongoMigrationRunner.executeDmlOperation', () => {
   it('dispatches DDL ops through executeDdl seam and data ops through adapter.lower + driver.execute, in plan order', async () => {
     const harness = makeHarness();
     const ddlOp = createCollection('orders');
-    const dataOp = dataTransform('seed-orders', { run: () => makeRunPlan() });
+    const dataOp = await dataTransform('seed-orders', { run: () => makeRunPlan() });
 
     const result = await execute(harness, [ddlOp, dataOp], {
       prechecks: false,
@@ -749,7 +764,7 @@ describe('MongoMigrationRunner, a document rewrite without the privilege to skip
     harness.driver.failUpdateManyWith(unauthorized());
 
     const result = await execute(harness, [
-      dataTransform('User.age', {
+      await dataTransform('User.age', {
         run: () =>
           rawUpdateMany('users', { age: null }, [{ $set: { age: 0 } }], {
             bypassDocumentValidation: true,
@@ -767,7 +782,7 @@ describe('MongoMigrationRunner, a document rewrite without the privilege to skip
     harness.driver.failAggregateWith(unauthorized());
 
     const result = await execute(harness, [
-      dataTransform('move User to members', {
+      await dataTransform('move User to members', {
         run: () =>
           rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'members' } }], {
             bypassDocumentValidation: true,
@@ -788,7 +803,7 @@ describe('MongoMigrationRunner, a document rewrite without the privilege to skip
 
     const result = await executeFromMigrationDirectory(
       harness,
-      [dataTransform('backfill-status', { run: () => makeRunPlan() })],
+      [await dataTransform('backfill-status', { run: () => makeRunPlan() })],
       { dirName: '20261201T0000_backfill' },
     );
 
@@ -1129,5 +1144,72 @@ describe('MongoMigrationRunner, a DDL command that fails for a reason other than
         executionChecks: { prechecks: false, postchecks: false, idempotencyChecks: false },
       }),
     ).rejects.toBe(ddlError);
+  });
+});
+
+describe('MongoMigrationRunner, a write of a data transform that MongoDB refuses', () => {
+  const query = (command: AnyMongoCommand): MongoQueryPlan => ({
+    collection: 'depots',
+    command,
+    meta: { target: 'mongo', storageHash: 'test', lane: 'mongo-query' },
+  });
+  const berlin = MongoFieldFilter.eq('_id', 'berlin');
+  const insert = new InsertManyCommand('depots', [{ _id: 'berlin' }, { _id: 'bonn' }]);
+  const error = Object.assign(new Error('E11000 duplicate key'), {
+    code: 11000,
+    codeName: 'DuplicateKey',
+  });
+
+  async function whyOf(
+    command: AnyMongoCommand,
+    options: { readonly check?: boolean; readonly error?: unknown } = {},
+  ): Promise<unknown> {
+    const harness = makeHarness();
+    harness.driver.failUpdateManyWith(options.error ?? error);
+    const source = () => query(new AggregateCommand('depots', [new MongoMatchStage(berlin)]));
+    const operation = await dataTransform('change-depots', {
+      ...(options.check === true ? { check: { source, expect: 'notExists' } } : {}),
+      run: () => query(command),
+    });
+    const result = await executeFromMigrationDirectory(harness, [operation], {
+      dirName: '20261201T0000_change',
+    });
+    return failureFields(result.assertNotOk()).why;
+  }
+
+  it('says that inserted documents stay, and what a re-run does with and without a check', async () => {
+    expect(await whyOf(insert)).toMatch(
+      /^Documents inserted before the error stay\. Delete them before you run the command again\. Without a check, a re-run inserts every document again/,
+    );
+    expect(await whyOf(insert, { check: true })).toMatch(
+      /^Documents inserted before the error stay\..* A re-run skips the whole insert when its check finds one of them/,
+    );
+  });
+
+  it('says that deleted documents stay removed', async () => {
+    expect(await whyOf(new DeleteManyCommand('depots', berlin))).toMatch(
+      /^Documents the delete removed before the error stay removed\. Fix what MongoDB names/,
+    );
+  });
+
+  it.each<readonly [kind: string, command: AnyMongoCommand]>([
+    ['insertOne', new InsertOneCommand('depots', { _id: 'berlin' })],
+    ['updateOne', new UpdateOneCommand('depots', berlin, { $set: { a: 1 } }, true)],
+    ['deleteOne', new DeleteOneCommand('depots', berlin)],
+    ['findOneAndDelete', new FindOneAndDeleteCommand('depots', berlin)],
+  ])('says that a failed %s changed no document', async (_kind, command) => {
+    expect(await whyOf(command)).toMatch(
+      /^The query changed no document\. Fix what MongoDB names; when it comes from the transform's query, /,
+    );
+  });
+
+  it.each<readonly [name: string, error: object]>([
+    ['could not confirm the write', { code: 64, result: { writeConcernError: { code: 64 } } }],
+    ['was sent the write twice', { code: 10107, errorLabels: ['RetryableWriteError'] }],
+  ])('does not say so when MongoDB %s', async (_name, fields) => {
+    const failure = Object.assign(new Error('failed'), fields);
+    expect(await whyOf(new DeleteOneCommand('depots', berlin), { error: failure })).toMatch(
+      /^MongoDB may have made the change/,
+    );
   });
 });
