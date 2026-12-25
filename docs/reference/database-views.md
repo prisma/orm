@@ -204,7 +204,7 @@ Prisma doesn't refresh a materialized view. Do it with raw SQL when you need to:
 
 This is for a column that is added, removed or renamed, or gets another type. A change to `.optional()` or `.unique()` alone needs nothing from the view. Plan and run its migration all the same: it has no steps, and records the new contract in the database.
 
-Change the declaration, then run `prisma contract emit` and `prisma migration plan`. The migration has a step with a `placeholder(...)` for a view that isn't `'observed'`. Replace it with the statements from the comment above it, completed with your `SELECT`. They drop the view and create it again, because `CREATE OR REPLACE VIEW` can change a view's columns only by adding some at the end. When that is all you do, you can use it here and keep the grants. Here `orders` becomes an `int`:
+Change the declaration, then run `prisma contract emit` and `prisma migration plan`. For a view that is `'observed'` the migration has no step: whoever owns the view changes it. For another view it has a step with a `placeholder(...)`. Replace the placeholder with the statements from the comment above it, completed with your `SELECT`. They drop the view and create it again, because `CREATE OR REPLACE VIEW` can change a view's columns only by adding some at the end. When that is all you do, you can use it here and keep the grants. Here `orders` becomes an `int`:
 
 ```ts
 sql: `DROP VIEW "public"."customer_totals";
@@ -270,8 +270,8 @@ A plain `db migrate` skips a migration that starts and ends at one contract, and
    ],
    ```
 3. Run the file with `node`.
-4. Run `prisma migration ref set production <migration>`, again with your newest migration from step 1. It makes the ref, or moves the one you have.
-5. Run `prisma migration ref invariant add production skip-refunds`, and commit the ref with the migration.
+4. Run `prisma migration ref set production <migration>`, again with your newest migration from step 1. It makes the ref, or moves the one you have. If the ref was at an older migration, the next deploy applies every migration up to the newest one too, so move it only when they may all go out.
+5. Run `prisma migration ref invariant add production skip-refunds`, and commit the ref with the migration. If you deploy to other refs as well, such as one for staging, do steps 4 and 5 for each: a database whose ref doesn't require the invariant keeps the old SQL.
 6. Run `prisma db migrate --to production`, on your own database too. `--to` names the ref; it doesn't decide which database is changed.
 
 From then on:

@@ -72,7 +72,7 @@ For a materialized view use `CREATE MATERIALIZED VIEW IF NOT EXISTS`, and put it
 
 ## Workflow — Change the view
 
-**A column is added, removed, renamed or gets another type:** change the declaration, emit, `migration plan`. The step's comment gives `DROP VIEW …; CREATE VIEW …` in one string. Dropping also drops grants and a materialized view's indexes, which nothing checks: create them again in the same step. Delete the step only if the SQL in the earlier migrations already gives these columns, because a new database is built from them.
+**A column is added, removed, renamed or gets another type:** change the declaration, emit, `migration plan`. For an `observed` view the plan has no step: whoever owns the view changes its SQL, so tell the user. For an `external` view the step's comment gives `DROP VIEW …; CREATE VIEW …` in one string. Dropping also drops grants and a materialized view's indexes, which nothing checks: create them again in the same step. Delete the step only if the SQL in the earlier migrations already gives these columns, because a new database is built from them.
 
 **Only its SQL changes:** the contract doesn't change, so nothing is planned. Start from the SQL the database has now (`select pg_get_viewdef('customer_totals'::regclass, true)`): a rename since then has changed it, and the last migration has not. Then:
 
@@ -92,7 +92,7 @@ For the second way:
    ```
 
    Above the class: `import postgres from '@prisma/orm-postgres/runtime'`, `import { contractFromJson } from '@prisma/orm-postgres/static'`, and `const db = postgres({ contract: contractFromJson<End>(endContract) })`. For a materialized view give `run` a list with one function for each statement: drop, create, indexes. This is DDL, so the rule against raw SQL in a transform, which is about rows (`references/migrations.md` § *Data changes go in a data transform*), doesn't apply. This is also the exception to always writing a `check`: no query can tell whether the view has the new SQL.
-3. Self-emit, then `pnpm prisma migration ref invariant add <ref> paid-orders-only` for the ref the deploy goes to, and `db migrate --to <ref>`. Use the ref the deploy already uses, not a new one. Before you add the id, move it to the newest contract with `pnpm prisma migration ref set <ref> <directory name of the newest migration>`, which also makes the ref if the project has none: at an older contract it can't be reached with the id. Commit the ref file with the migration.
+3. Self-emit, then `pnpm prisma migration ref invariant add <ref> paid-orders-only` for the ref the deploy goes to, and `db migrate --to <ref>`. Use the ref the deploy already uses, not a new one. Before you add the id, move it to the newest contract with `pnpm prisma migration ref set <ref> <directory name of the newest migration>`, which also makes the ref if the project has none: at an older contract it can't be reached with the id. Moving it also releases every migration up to the newest one to that deploy, so if the ref is behind, ask the user first. Do this for each ref that deploys use, such as staging and production: a database whose ref lacks the id keeps the old SQL, and the deploy reports no problem. Commit the ref file with the migration.
 
 Tell the user what this means for every database, because no command does. `migration status` without `--to`, and `db verify`, call a database with the old SQL up to date:
 
