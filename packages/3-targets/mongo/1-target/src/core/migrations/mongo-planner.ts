@@ -73,6 +73,7 @@ import {
 } from './mongo-type-changes';
 import { mongoTypeLookupsOf } from './mongo-type-lookups';
 import type { UnansweredChange } from './mongo-unanswered-changes';
+import { onlyAdds, withoutUndeclaredObjects } from './mongo-undeclared-objects';
 import { planVariantDocumentRewrites, VARIANT_TWO_STEPS } from './mongo-variant-planning';
 import type { OpFactoryCall } from './op-factory-call';
 import { DropCollectionCall, ReplaceStoredValueCall } from './op-factory-call';
@@ -210,7 +211,8 @@ function planMongoCalls(
 ): MongoPlanCallsResult {
   const contract = mongoContractOf(options.contract);
   const schema = mongoSchemaOf(options.schema);
-  const schemas = collectionPlanSchemasOf(options.statementCalls?.schema ?? schema, contract);
+  const compared = collectionPlanSchemasOf(options.statementCalls?.schema ?? schema, contract);
+  const schemas = onlyAdds(options.policy) ? withoutUndeclaredObjects(compared) : compared;
 
   const collCreates: OpFactoryCall[] = [];
   const drops: OpFactoryCall[] = [];

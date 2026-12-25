@@ -1,0 +1,168 @@
+/**
+ * `db init` on a MongoDB database that has collections and indexes no contract declares: it only adds, so it leaves them as they are.
+ */
+
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { timeouts } from '@repo/test-utils';
+import { MongoClient } from 'mongodb';
+import { MongoMemoryReplSet } from 'mongodb-memory-server';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { fixtureAppDir, writeProjectManifest } from '../utils/cli-test-helpers';
+import {
+  type EngineCommandResult,
+  engineError,
+  type JourneyContext,
+  parseJsonOutput,
+  runContractEmit,
+  runDbInit,
+  runDbUpdate,
+  runDbVerify,
+} from '../utils/journey-test-helpers';
+import { writeMongoPslConfig } from '../utils/journey-workspace-helpers';
+
+const USER = `// use prisma-8
+
+model User {
+  id    ObjectId @id @map("_id")
+  email String
+  name  String
+
+  @@index([email])
+  @@map("users")
+}
+`;
+
+function expectSuccess(run: EngineCommandResult, what: string): void {
+  expect(run.exitCode, `${what}: ${run.stdout}\n${run.stderr}`).toBe(0);
+}
+
+describe('Journey: db init on a MongoDB database with undeclared objects', {
+  timeout: timeouts.spinUpMongoMemoryServer,
+}, () => {
+  let replSet: MongoMemoryReplSet;
+  let client: MongoClient;
+  let databases = 0;
+  const created = new Set<string>();
+
+  beforeAll(async () => {
+    replSet = await MongoMemoryReplSet.create({
+      instanceOpts: [
+        { launchTimeout: timeouts.spinUpMongoMemoryServer, storageEngine: 'wiredTiger' },
+      ],
+      replSet: { count: 1, storageEngine: 'wiredTiger' },
+    });
+    client = new MongoClient(replSet.getUri());
+    await client.connect();
+  }, timeouts.spinUpMongoMemoryServer);
+
+  afterEach(async () => {
+    for (const dir of created) await rm(dir, { recursive: true, force: true }).catch(() => {});
+    created.clear();
+  });
+
+  afterAll(async () => {
+    await client?.close().catch(() => {});
+    await replSet?.stop().catch(() => {});
+  }, timeouts.spinUpMongoMemoryServer);
+
+  /** A project whose database already has a collection of someone else's, with a document and an index. */
+  async function setup() {
+    databases += 1;
+    const dbName = `undeclared_objects_${databases}`;
+    const url = new URL(replSet.getUri());
+    url.pathname = `/${dbName}`;
+    const testDir = join(fixtureAppDir, `test-mongo-undeclared-${Date.now()}-${databases}`);
+    created.add(testDir);
+    const outputDir = join(testDir, 'output');
+    mkdirSync(outputDir, { recursive: true });
+    writeProjectManifest(testDir);
+    writeFileSync(join(testDir, 'contract.prisma'), USER, 'utf-8');
+    const ctx: JourneyContext = {
+      testDir,
+      configPath: writeMongoPslConfig(testDir, url.toString()),
+      outputDir,
+    };
+    const db = client.db(dbName);
+    await db.collection('reports').insertOne({ title: 'left by another program' });
+    await db.collection('reports').createIndex({ title: 1 });
+    expectSuccess(await runContractEmit(ctx), 'contract emit');
+    const reports = async () => ({
+      documents: await db.collection('reports').find().toArray(),
+      indexes: await db.collection('reports').indexes(),
+    });
+    return { ctx, db, reports };
+  }
+
+  const indexNames = async (indexes: Promise<readonly { readonly name?: string }[]>) =>
+    (await indexes).map(({ name }) => name);
+
+  it('creates what the contract declares and leaves an undeclared collection', async () => {
+    const { ctx, db, reports } = await setup();
+    const before = await reports();
+
+    const dryRun = await runDbInit(ctx, ['--no-interactive', '--dry-run', '--json']);
+    const init = await runDbInit(ctx, ['--no-interactive', '--json']);
+
+    expectSuccess(dryRun, 'db init --dry-run');
+    expectSuccess(init, 'db init');
+    const labels = [
+      { label: 'Create collection users' },
+      { label: 'Create index email_1 on users (email:1)' },
+    ];
+    expect(parseJsonOutput(dryRun)).toMatchObject({ operations: labels });
+    expect(parseJsonOutput(init)).toMatchObject({ operations: labels });
+    expect(await reports()).toEqual(before);
+    expect(await indexNames(db.collection('users').indexes())).toEqual(['_id_', 'email_1']);
+    expectSuccess(await runDbVerify(ctx, ['--json']), 'db verify');
+  });
+
+  it('leaves an index made by hand on a declared collection', async () => {
+    const { ctx, db } = await setup();
+    expectSuccess(await runDbInit(ctx, ['--no-interactive']), 'first db init');
+    await db.collection('users').createIndex({ name: 1 }, { name: 'by_hand' });
+
+    const init = await runDbInit(ctx, ['--no-interactive', '--json']);
+
+    expectSuccess(init, 'second db init');
+    expect(parseJsonOutput(init)).toMatchObject({ operations: [] });
+    expect(await indexNames(db.collection('users').indexes())).toEqual([
+      '_id_',
+      'email_1',
+      'by_hand',
+    ]);
+  });
+
+  it('still refuses to replace an index the contract declares with other options', async () => {
+    const { ctx, db } = await setup();
+    expectSuccess(await runDbInit(ctx, ['--no-interactive']), 'first db init');
+    await db.collection('users').dropIndex('email_1');
+    await db.collection('users').createIndex({ email: 1 }, { unique: true });
+
+    const init = await runDbInit(ctx, ['--no-interactive', '--json']);
+
+    expect(engineError(init)).toMatchObject({
+      code: 'MIGRATION.PLANNING_FAILED',
+      meta: {
+        conflicts: [
+          { kind: 'MIGRATION.POLICY_VIOLATION', summary: expect.stringContaining('Drop index') },
+        ],
+      },
+    });
+    expect(await db.collection('users').indexes()).toMatchObject([{}, { unique: true }]);
+  });
+
+  it('db update still asks before it drops the undeclared collection', async () => {
+    const { ctx, reports } = await setup();
+    const before = await reports();
+
+    const update = await runDbUpdate(ctx, ['--no-interactive', '--json']);
+
+    expect(engineError(update)).toMatchObject({
+      code: 'CLI.CONSENT_REQUIRED',
+      meta: { unanswered: [{ subject: 'reports' }] },
+    });
+    expect(await reports()).toEqual(before);
+  });
+});
