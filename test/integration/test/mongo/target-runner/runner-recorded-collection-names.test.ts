@@ -180,6 +180,9 @@ describe('two pending migrations, the first dropping a collection and the second
       });
       expect(why).toContain('"mongo-recorded-migrations" in the upgrade instructions');
       expect(why).not.toContain('edit its migration.ts');
+      expect(why).toContain(
+        'Only if you have looked at notes and it does not hold the documents that were in memos:',
+      );
       expect(await database()).toEqual(before);
 
       await moveSignature(START, DROPPED);
@@ -190,6 +193,19 @@ describe('two pending migrations, the first dropping a collection and the second
         memos: [],
         orderIndexes: ['_id_', 'code_unique'],
       });
+    });
+
+    it('stop before the drop when a third collection has taken the freed name', async () => {
+      const chain = [RENAME, renameCollection('drafts', 'memos'), UNIQUE_CODE];
+      await db().collection('drafts').insertOne({ text: 'draft' });
+      await stopAs801Did(chain);
+      const before = await database();
+      expect(before).toMatchObject({ notes: ['memo 1', 'memo 2'], memos: ['draft'] });
+
+      const { message } = (await run(chain)).assertNotOk();
+
+      expect(message).toMatch(/^Nothing was dropped: /);
+      expect(await database()).toEqual(before);
     });
 
     it('stop and point to a backup when a second run has dropped the documents', async () => {

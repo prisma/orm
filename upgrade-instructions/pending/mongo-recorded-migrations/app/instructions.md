@@ -19,7 +19,7 @@ This applies to a project with MongoDB migrations. Below, "8.0.1" stands for tha
 - **Yes, and no run has finished there since:** keep every deploy from running `prisma db migrate` on it, and correct it as below. Running it again can delete documents, and no message says so.
 - **Yes, but a later run finished:** the database needs no correction, but that run may have deleted documents. If a migration drops a collection `a`, and it or a later one renames `b` to `a`, compare `a` with `b` in a backup from before the first stop; the backup's `a` is the collection that was to be dropped. If documents are missing, ask the user which to bring back.
 
-The new release stops by itself, with an error that starts with `Nothing was dropped:`, when a rename has already run and `b` is missing. Ask anyway, because it can't see two other states and deletes the documents there: the application has written to `b` again since, or a later migration has created `a` anew instead of renaming `b` to it. 8.0.1 never stops by itself.
+The new release stops by itself, with an error that starts with `Nothing was dropped:`, when a rename has already run and `b` is missing. Ask anyway, because a first run can look the same, and then it goes on and deletes the documents: when `b` exists again, when a pending migration makes `b` before the rename, for which adding an index to it is enough, or when a later migration has created `a` anew instead of renaming `b` to it. 8.0.1 never stops by itself.
 
 ### Free a database that 8.0.1 stopped in a later migration
 
@@ -43,7 +43,7 @@ Don't use `prisma db sign` or `prisma db update` on such a database, also when `
    | The documents that were in `b` | State | What to do |
    | --- | --- | --- |
    | are in `a`, and `b` doesn't exist | The rename ran. Nothing is lost. | Go on. |
-   | are in `a`, and `b` exists too | The old version of the application has written to `b` since. | Ask the user which documents of `b` to keep, and copy them into `a`. Then rename `b` to an unused name. |
+   | are in `a`, and `b` exists too | Something has made `b` again since: a write of the old version of the application, or a pending migration. | If a pending migration names `b` after the rename, stop and ask the user. Otherwise ask which documents of `b` to keep, and copy them into `a`. Then rename `b` to an unused name. |
    | are still in `b` | The rename hasn't run. Nothing is lost. | Go on. |
    | are in neither | A second run has dropped them. | Rename `a` and `b`, if they exist, to unused names. Have `b` restored from a backup made before the rename. What stopped the migration, such as a duplicate, is then back too. |
 
