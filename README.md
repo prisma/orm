@@ -1,6 +1,6 @@
 # MongoDB GA: what needs you
 
-**16 pull requests to approve, and 2 other things.** Updated 2026-12-25 10:25 UTC.
+**16 pull requests to approve, and 2 other things.** Updated 2026-12-25 10:32 UTC.
 
 ## Pull requests to approve
 
@@ -8,8 +8,8 @@ Best from the top: those hold up the most other work. You can approve one before
 
 |  | Pull request | What changes | What to weigh | State | Order |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [#31619](https://github.com/prisma/orm/pull/31619) | `include` no longer repeats documents, and an update no longer loses operations | Two operations on one field in one update are now refused with an error | ✅ Ready |  |
-| 2 | [#31624](https://github.com/prisma/orm/pull/31624) | Migrations keep dates, ids and other special values | How they are stored is final at GA. A database below GA may change its part of a file format without a new version number | ✅ Ready |  |
+| 1 | [#31624](https://github.com/prisma/orm/pull/31624) | Migrations keep dates, ids and other special values | **Urgent:** [#31646](https://github.com/prisma/orm/pull/31646), which stops a loss of data in 8.0.1, waits for it. How they are stored is final at GA. A database below GA may change its part of a file format without a new version number | ✅ Ready |  |
+| 2 | [#31619](https://github.com/prisma/orm/pull/31619) | `include` no longer repeats documents, and an update no longer loses operations | Two operations on one field in one update are now refused with an error | ✅ Ready |  |
 | 3 | [#31621](https://github.com/prisma/orm/pull/31621) | `upsert` stores the `create` values when it inserts | Existing code still compiles but stores different data | ✅ Ready | Merges after [#31619](https://github.com/prisma/orm/pull/31619) |
 | 4 | [#31628](https://github.com/prisma/orm/pull/31628) | Each model is stored in exactly one place | Some TypeScript contracts that worked are refused until they are changed | ✅ Ready |  |
 | 5 | [#31633](https://github.com/prisma/orm/pull/31633) | The agreed client names: `db.orm.User`, `db.mql`, `db.query(plan)` | Everyone on MongoDB changes code. A few calls still compile but mean something else | ✅ Ready | Merges after [#31621](https://github.com/prisma/orm/pull/31621) |
@@ -38,8 +38,8 @@ Best from the top: those hold up the most other work. You can approve one before
 | --- | --- | --- |
 | [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Passed my check. Waits for [#31624](https://github.com/prisma/orm/pull/31624) to merge |
 | [#31660](https://github.com/prisma/orm/pull/31660) | Rules added by hand to a validator are reported, and `db migrate` stops before it removes one | Corrected, and passed my check. One last test by a fresh agent |
-| [#31646](https://github.com/prisma/orm/pull/31646) | `db migrate` goes on at the migration that stopped | Finished. Waits for [#31648](https://github.com/prisma/orm/pull/31648) |
-| [#31648](https://github.com/prisma/orm/pull/31648) | `db migrate` waits for an unfinished index build | Finished. Waits for [#31637](https://github.com/prisma/orm/pull/31637) |
+| [#31646](https://github.com/prisma/orm/pull/31646) | `db migrate` goes on at the migration that stopped | Urgent: stops a loss of data in 8.0.1. I am checking it now |
+| [#31648](https://github.com/prisma/orm/pull/31648) | `db migrate` waits for an unfinished index build | Being finished now. Merges after [#31646](https://github.com/prisma/orm/pull/31646) |
 | [#31625](https://github.com/prisma/orm/pull/31625) | Each relation gets an index | Waits for [#31619](https://github.com/prisma/orm/pull/31619), [#31637](https://github.com/prisma/orm/pull/31637) and your permission above |
 | [#31643](https://github.com/prisma/orm/pull/31643) | `db.transaction()` with the ORM | Passed my check. Waits for [#31621](https://github.com/prisma/orm/pull/31621), [#31627](https://github.com/prisma/orm/pull/31627) and [#31633](https://github.com/prisma/orm/pull/31633) |
 | [#31629](https://github.com/prisma/orm/pull/31629) | The Prisma 6 reader accepts ids of any type | In work. Waits for [#31632](https://github.com/prisma/orm/pull/31632) |
