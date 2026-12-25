@@ -403,3 +403,7 @@ export function twoContractChangesText(
 ): string {
   return `Make the change as two changes to the contract source. First, ${thenEmit(first)}; then apply that, ${firstApplied}. Second, ${thenEmit(then)}; then apply that.`;
 }
+
+/** Why advice about an operation of an extension's migration names no `migration.ts`: the project has none for it. */
+export const EXTENSION_MIGRATION_TEXT =
+  'This migration belongs to an extension, so only a new version of the extension can change its operations';
