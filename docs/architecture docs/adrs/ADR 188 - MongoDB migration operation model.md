@@ -53,7 +53,7 @@ const op: MongoMigrationPlanOperation = {
 };
 ```
 
-Every piece — `CreateIndexCommand`, `ListIndexesCommand`, `MongoFieldFilter`, `MongoAndExpr` — is a frozen AST node with plain-property fields. The runner runs the same three-phase loop for every operation, whatever its commands do: evaluate prechecks, dispatch execute commands, evaluate postchecks. When an operation's postchecks already hold before the loop starts, the operation ran earlier, and the runner skips it. There is one exception: before it skips an operation whose postcheck found an index in the list, it sends the `createIndex` step of that index again, as [An index that is still being built](#an-index-that-is-still-being-built) describes.
+Every piece — `CreateIndexCommand`, `ListIndexesCommand`, `MongoFieldFilter`, `MongoAndExpr` — is a frozen AST node with plain-property fields. The runner runs the same three-phase loop for every operation, whatever its commands do: evaluate prechecks, dispatch execute commands, evaluate postchecks. When an operation's postchecks already hold before the loop starts, the operation ran earlier, and the runner skips it. There is one exception: before it skips an operation, it sends the `createIndex` steps again whose index is in the list of indexes, as [An index that is still being built](#an-index-that-is-still-being-built) describes.
 
 ## Decision
 
@@ -144,8 +144,8 @@ Say a run of `db migrate` creates a unique index on a large collection and is ki
 So `createIndex` steps are an exception to the runner's generic loop:
 
 1. The runner evaluates an operation's postchecks. When they do not hold, the loop runs as usual.
-2. When they hold and one of them found an index with `listIndexes`, the runner sends the `createIndex` step of that index again, and no other step. An operation can also create an index and drop it again, and that one must not come back. In the grounding example, the postcheck finds `email_1`, so its `CreateIndexCommand` is sent again. A step for the index named `_id_` is not sent again: every collection has that index from its creation.
-3. Then it skips the operation, as it skips every operation whose postchecks hold. So the migration is recorded ([ADR 190](ADR%20190%20-%20CAS-based%20concurrency%20and%20migration%20state%20storage%20for%20MongoDB.md#one-signature-write-for-each-migration)) only after the wait.
+2. When they hold, the runner looks at `listIndexes` for each `createIndex` step of the operation. If the index is in the list, whether or not a postcheck names it, the runner sends the step again, and no other step. An index that is not in the list is left alone, because an operation can create an index and drop it again, and that one must not come back. In the grounding example, `email_1` is in the list, so its `CreateIndexCommand` is sent again. A step for the index named `_id_` is not sent again: every collection has that index from its creation.
+3. Then it evaluates the postchecks of an operation with a `createIndex` step once more. When they still hold, it skips the operation, as it skips every operation whose postchecks hold. When they do not, an index is gone, because its build failed or somebody dropped it, and the loop runs as usual. So the migration is recorded ([ADR 190](ADR%20190%20-%20CAS-based%20concurrency%20and%20migration%20state%20storage%20for%20MongoDB.md#one-signature-write-for-each-migration)) only after the wait.
 
 A `createIndex` step is MongoDB's command `createIndexes`, and the server decides what it means:
 
