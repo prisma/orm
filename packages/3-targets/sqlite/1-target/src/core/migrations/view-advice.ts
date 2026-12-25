@@ -1,34 +1,34 @@
-import type { ViewTexts } from '@internal/family-sql/control';
+import type { ViewStepReason, ViewTexts } from '@internal/family-sql/control';
 import { jsonToTsSource } from '@internal/ts-render';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 
 /** SQLite has no statement that drops several views. */
 export const SQLITE_VIEW_TEXTS: ViewTexts = {
   dropViews: (sqlNames) =>
-    `${sqlNames.map((sqlName) => `\`DROP VIEW ${sqlName}\``).join(' and ')} (also drop every other view that reads the same table or ${sqlNames.length === 1 ? 'this view' : 'one of these views'}, and give each statement an entry of its own in a migration's \`execute\`)`,
+    `${sqlNames.map((sqlName) => `\`DROP VIEW ${sqlName}\``).join(' and ')} (also drop every other view that reads what you drop)`,
   tablesComeFirst: "a view can't be read before the tables it reads exist",
   beforeTheView: "If something else has the view's name, drop or rename that first.",
   whatAViewUses: 'a table or a column',
   whenAViewReadsAChange:
-    "SQLite can't rebuild a table that a view reads, which most changes of a column need, nor drop a column that a view reads",
+    "SQLite can't recreate a table while any view reads it, which most changes of a column need, nor drop or rename a column that a view needs as it is",
+  viewsBlockOtherChanges: true,
   whenARemovedViewIsBroken:
     "SQLite itself drops a table that a view reads without an error. So a plan that drops a table ends with a step that reads the view, and fails if the view can't be read.",
 };
 
-/** The texts for a view that a dropped table leaves unreadable: SQLite itself refuses nothing there. */
-export const SQLITE_DROPPED_TABLE_TEXTS: ViewTexts = {
+/** The texts for a view that can't be read after the operations, none of which SQLite refused. */
+export const SQLITE_BROKEN_VIEW_TEXTS: ViewTexts = {
   ...SQLITE_VIEW_TEXTS,
   whenAViewReadsAChange:
-    'SQLite drops a table that a view reads, and the view then fails when it is read',
+    'SQLite makes some changes that a view cannot follow without an error, such as dropping a table that it reads or adding a column with a name that it uses',
 };
 
-/** Why a view's step is in the migration: `new` when no migration made the view, though a database may have it. */
-export type ViewStepReason =
-  | { readonly kind: 'new' }
-  | { readonly kind: 'replacesTable'; readonly tableDropped: boolean }
-  | { readonly kind: 'changed'; readonly differences: readonly string[] }
-  | { readonly kind: 'becomesTable' };
-
 const RUN_THE_FILE = 'Then run this file with `node`.';
+/** What to add where a user writes the steps of a migration by hand. */
+export const STATEMENTS_IN_ENTRIES =
+  'Give each statement an entry of its own in `execute`, because Prisma runs only the first statement of a string on SQLite.';
+
 const ONE_STATEMENT =
   'Each string holds one statement, because Prisma runs only the first one of a string on SQLite. Add an entry to `execute` for each further statement.';
 const ORDER =
@@ -89,5 +89,9 @@ export function viewStepComment(sqlName: string, reason: ViewStepReason): string
         "Don't delete or move this step: it has to come before the table gets its name.",
         RUN_THE_FILE,
       ].join('\n');
+    default: {
+      const later: FutureCase = reason.kind;
+      throw new InvariantError(`The step of a view has the reason "${later}".`);
+    }
   }
 }

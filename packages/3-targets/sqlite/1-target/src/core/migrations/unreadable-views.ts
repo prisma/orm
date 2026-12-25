@@ -7,7 +7,7 @@ import {
 import type { SqlControlDriverInstance, SqlStorage } from '@internal/sql-contract/types';
 import { SqlQueryError } from '@internal/sql-errors';
 import { quoteIdentifier } from '../sql-utils';
-import { sqliteIdentifiersCollide } from './identifier-case';
+import { STATEMENTS_IN_ENTRIES } from './view-advice';
 import { declaredViewNamed } from './view-planning';
 
 type Driver = Pick<SqlControlDriverInstance<string>, 'query'>;
@@ -44,45 +44,56 @@ export function unreadableOf(
   return [...views].flatMap(([name, reason]) => (reason === undefined ? [] : [{ name, reason }]));
 }
 
-/** Whether a contract declares a view. Without one, a run asks the database nothing about views. */
-export function declaresViews(contract: Contract<SqlStorage>): boolean {
-  return [...contractViewNamesByNamespace(contract).values()].some((names) => names.length > 0);
+/** Whether a run has to know the database's views: the contract it goes to declares one, or its own operations create one. Any other run asks the database nothing about views. */
+export function concernsViews(
+  contract: Contract<SqlStorage>,
+  operations: readonly { readonly execute: readonly { readonly sql: string }[] }[],
+): boolean {
+  return (
+    [...contractViewNamesByNamespace(contract).values()].some((names) => names.length > 0) ||
+    operations.some(({ execute }) =>
+      execute.some(({ sql }) => /\bcreate\s+(?:temp(?:orary)?\s+)?view\b/i.test(sql)),
+    )
+  );
 }
 
-/** The view that an error of SQLite names, as in `error in view totals: no such table: main.order` and `error in view totals after drop column: no such column: price`, or `undefined` for an error about something else. A name can hold any text, so it is looked for among `names`, the longest first. */
+/** The view that an error of SQLite names, as in `error in view totals: no such table: main.order` and `error in view totals after rename: ambiguous column name: price`, or `undefined` for an error about something else. A name can hold any text, so it is looked for among `names`, the longest first. */
 export function viewInError(message: string, names: Iterable<string>): UnreadableView | undefined {
   for (const name of [...names].sort((left, right) => right.length - left.length)) {
-    for (const start of [`error in view ${name}: `, `error in view ${name} after drop column: `]) {
-      if (message.startsWith(start)) return { name, reason: message.slice(start.length) };
-    }
+    const start = `error in view ${name}`;
+    const reason = message.startsWith(start)
+      ? /^(?: after [a-z ]+)?: (.*)$/s.exec(message.slice(start.length))?.[1]
+      : undefined;
+    if (reason !== undefined) return { name, reason };
   }
   return undefined;
 }
 
-export interface BlockingViewsFailure {
+export interface ViewsFailure {
   readonly why: string;
   readonly meta:
     | { readonly dependentViews: readonly string[] }
     | { readonly blockingObjects: readonly { readonly kind: 'view'; readonly name: string }[] };
 }
 
-/** What a failure says about the views in its way. An `external` view that the contract declares gets the way through the contract or a migration, and any other the ordinary advice, because the command goes on without it. */
-export function blockingViewsFailure(input: {
+/** What a failure says about the views in its way, or that it leaves unreadable. A view that the contract declares `external`, or that the run itself created, gets the way through the contract or a migration: the database lacks it after the rollback, or the command needs it. Any other gets the ordinary advice, to drop or change it by hand, because the command goes on without it. */
+export function viewsFailure(input: {
   readonly names: readonly string[];
   readonly contract: Contract<SqlStorage>;
+  /** The views the database had before the run. */
+  readonly viewsBefore: ReadonlyMap<string, string | undefined>;
   readonly migration: string | undefined;
   readonly offerMigration: boolean;
   readonly step: string;
   readonly texts: ViewTexts;
   readonly reason: string;
-}): BlockingViewsFailure {
-  const views = input.names.flatMap((name) => {
-    const view = declaredViewNamed(input.contract, name);
-    return view?.control === 'external' ? [view] : [];
-  });
-  const others = input.names.filter(
-    (name) => !views.some((view) => sqliteIdentifiersCollide(view.name, name)),
+}): ViewsFailure {
+  const views = input.names.filter(
+    (name) =>
+      !input.viewsBefore.has(name) ||
+      declaredViewNamed(input.contract, name)?.control === 'external',
   );
+  const others = input.names.filter((name) => !views.includes(name));
   if (views.length === 0) {
     return {
       why: input.reason,
@@ -91,19 +102,21 @@ export function blockingViewsFailure(input: {
       },
     };
   }
+  const sqlNames = views.map(quoteIdentifier);
+  const advice = declaredViewsBlockAdvice({
+    views: sqlNames.map((sqlName) => ({ sqlName })),
+    others:
+      others.length === 0
+        ? undefined
+        : `${others.length === 1 ? 'view' : 'views'} ${listed(others.map(quoteIdentifier))}`,
+    migration: input.migration,
+    offerMigration: input.offerMigration,
+    step: input.step,
+    texts: input.texts,
+  });
   return {
-    why: declaredViewsBlockAdvice({
-      views,
-      others:
-        others.length === 0
-          ? undefined
-          : `${others.length === 1 ? 'view' : 'views'} ${listed(others.map(quoteIdentifier))}`,
-      migration: input.migration,
-      offerMigration: input.offerMigration,
-      step: input.step,
-      texts: input.texts,
-    }),
-    meta: { dependentViews: views.map(({ sqlName }) => sqlName) },
+    why: input.migration === undefined ? advice : `${advice} ${STATEMENTS_IN_ENTRIES}`,
+    meta: { dependentViews: sqlNames },
   };
 }
 

@@ -344,7 +344,11 @@ export class SqliteMigrationPlanner
       ]);
     }
     const calls = [...views.drops, ...callsWithoutViews, ...views.steps, ...views.checks];
-    const warnings = [...variantMoves.map(variantStorageMoveNotice), ...views.warnings];
+    const warnings = [
+      ...variantMoves.map(variantStorageMoveNotice),
+      ...views.removedWarnings,
+      ...views.differenceWarnings,
+    ];
 
     const destination: SqliteMigrationDestinationInfo = {
       storageHash: options.contract.storage.storageHash,

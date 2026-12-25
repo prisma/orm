@@ -2644,10 +2644,11 @@
 ./family/control: interface PlannedStoredRewrites, required method operationIndexes(planCalls: readonly OpFactoryCall[], statement: ResolvedMigrationStatement): readonly number[]
 ./family/control: interface PlannedStoredRewrites<TCall extends OpFactoryCall>
 ./family/control: interface PlannedViews, readonly required property conflicts: readonly SqlPlannerConflict[]
+./family/control: interface PlannedViews, readonly required property differenceWarnings: readonly SqlPlannerConflict[]
 ./family/control: interface PlannedViews, readonly required property drops: readonly Step[]
 ./family/control: interface PlannedViews, readonly required property removed: readonly RemovedView<View>[]
+./family/control: interface PlannedViews, readonly required property removedWarnings: readonly SqlPlannerConflict[]
 ./family/control: interface PlannedViews, readonly required property steps: readonly Step[]
-./family/control: interface PlannedViews, readonly required property warnings: readonly SqlPlannerConflict[]
 ./family/control: interface PlannedViews<Step, View extends DeclaredView = DeclaredView>
 ./family/control: interface PrismaReservedNames
 ./family/control: interface PrismaReservedNames, readonly required property usesIn: (storage: SqlStorage, from: ReservedNamesFrom) => readonly ReservedNameUse[]
@@ -2994,16 +2995,12 @@
 ./family/control: interface ViewPlanningInput, readonly required property originView: (origin: ViewPlace) => SqlViewIR | undefined
 ./family/control: interface ViewPlanningInput, readonly required property placeOf: (path: readonly string[]) => ViewPlace | undefined
 ./family/control: interface ViewPlanningInput, readonly required property startsFromContract: boolean
-./family/control: interface ViewPlanningInput, readonly required property steps: ViewSteps<View, Step>
+./family/control: interface ViewPlanningInput, readonly required property step: (view: View, reason: ViewStepReason) => Step
 ./family/control: interface ViewPlanningInput, readonly required property texts: ViewTexts
 ./family/control: interface ViewPlanningInput, readonly required property viewIssues: readonly SchemaDiffIssue[]
 ./family/control: interface ViewPlanningInput<View extends DeclaredView, Step>
-./family/control: interface ViewSteps, readonly required property forChangedView: (view: View, differences: readonly string[]) => Step
-./family/control: interface ViewSteps, readonly required property forNewView: (view: View) => Step
-./family/control: interface ViewSteps, readonly required property forViewInPlaceOfTable: (view: View, tableDropped: boolean) => Step
-./family/control: interface ViewSteps, readonly required property forViewThatBecomesTable: (view: View) => Step
-./family/control: interface ViewSteps<View extends DeclaredView, Step>
 ./family/control: interface ViewTexts
+./family/control: interface ViewTexts, readonly optional property viewsBlockOtherChanges?: boolean
 ./family/control: interface ViewTexts, readonly optional property whenARemovedViewIsBroken?: string
 ./family/control: interface ViewTexts, readonly required property beforeTheView: string
 ./family/control: interface ViewTexts, readonly required property dropViews: (sqlNames: readonly string[]) => string
@@ -3034,6 +3031,7 @@
 ./family/control: type SqlSlot = { readonly kind: 'placeholder'; readonly slot: string; } | { readonly kind: 'sql'; readonly sql: string; }
 ./family/control: type StatementOperations = { readonly kind: 'planned'; readonly operationIndexes: readonly number[]; } | { readonly kind: 'plannedWithDiff'; }
 ./family/control: type StoredEnumValue = number | string
+./family/control: type ViewStepReason = NonExhaustive< /** No migration made the view, though a database may have it. */ { readonly kind: 'becomesTable'; } | { readonly kind: 'changed'; readonly differences: readonly string[]; } | { readonly kind: 'new'; } | { readonly kind: 'replacesTable'; readonly tableDropped: boolean; }, 'kind'>
 ./family/diff: function classifyDiffSubjectGranularity(issue: SchemaDiffIssue, granularityOf: (nodeKind: string) => DiffSubjectGranularity): DiffSubjectGranularity | undefined
 ./family/diff: function verifySqlSchemaByDiff(input: VerifySqlSchemaByDiffInput): VerifyDatabaseSchemaResult
 ./family/diff: interface VerifySqlSchemaByDiffInput

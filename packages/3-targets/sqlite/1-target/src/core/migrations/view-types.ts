@@ -1,4 +1,5 @@
 import type { SchemaDiffIssue } from '@internal/framework-components/control';
+import { sqlRawDataType } from '@internal/sql-contract/data-type';
 import { printSqlExpressionLiteral } from '@internal/sql-contract/sql-expression';
 import {
   SqlSchemaIR,
@@ -8,7 +9,15 @@ import {
 } from '@internal/sql-schema-ir/types';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { sqliteBlob, sqliteInteger, sqliteReal, sqliteText } from '../data-types';
+import {
+  sqliteBlob,
+  sqliteBoolean,
+  sqliteDecimal,
+  sqliteInteger,
+  sqliteReal,
+  sqliteText,
+} from '../data-types';
+import { sqliteCodecDescriptorRegistry } from '../registry';
 
 function schemaNode(node: SchemaDiffIssue['expected']): SqlSchemaIRNode | undefined {
   return node === undefined
@@ -26,13 +35,23 @@ function viewColumnOf(node: SchemaDiffIssue['expected']): SqlViewColumnIR | unde
   return found !== undefined && SqlViewColumnIR.is(found) ? found : undefined;
 }
 
-/** The types a cast in a view's SQL makes SQLite report, by their data type. */
-const CAST_TYPES: ReadonlyMap<string, string> = new Map([
+/** The cast that makes SQLite report the declared type and keeps every value the field can read, by the data type of the field. A date, a time or a document has none: its codec also reads values that a cast to text would change, such as the milliseconds Prisma 7 stored. */
+const CASTS: ReadonlyMap<string, string> = new Map([
   [sqliteInteger.id, 'integer'],
+  [sqliteBoolean.id, 'integer'],
   [sqliteReal.id, 'real'],
   [sqliteText.id, 'text'],
   [sqliteBlob.id, 'blob'],
 ]);
+
+const DECIMAL_ADVICE =
+  'SQLite calculates with floating-point numbers, so a total or another calculation has to be a Float, with cast(<expression> as real). Only where the view passes on a stored Decimal unchanged, write cast(<expression> as text)';
+
+function dataTypeOf({ codecRef }: SqlViewColumnIR): string | undefined {
+  return codecRef === undefined || codecRef.many === true
+    ? undefined
+    : sqliteCodecDescriptorRegistry.descriptorFor(codecRef.codecId)?.dataType;
+}
 
 /** A field type that a schema can give a column of each type. SQLite stores several in one type, such as `DateTime` and `Decimal` as text. */
 const FIELD_TYPES: ReadonlyMap<string, string> = new Map([
@@ -43,16 +62,17 @@ const FIELD_TYPES: ReadonlyMap<string, string> = new Map([
 ]);
 
 function castTo(column: SqlViewColumnIR): string | undefined {
-  const type = column.storedType && CAST_TYPES.get(column.storedType.id);
+  const type = CASTS.get(dataTypeOf(column) ?? '');
   return type === undefined ? undefined : `cast(<expression> as ${type})`;
 }
 
 /**
- * The live tree with the types of view columns that SQLite really reports, and a notice for each view with a column that has none and whose type a cast would settle. SQLite reports `BLOB` for a column declared as one, and also for a view's column that has no type, such as one that a `UNION` of two types gives. So `BLOB` counts as a type only against a declared one.
+ * The live tree with the types of view columns that SQLite really reports, and a notice for each view with a column that has none, where the author can settle that. The SQL of an `observed` view is somebody else's. SQLite reports `BLOB` for a column declared as one, and also for a view's column that has no type, such as one that a `UNION` of two types gives. So `BLOB` counts as a type only against a declared one.
  */
 export function sqliteViewTypes(
   expected: SqlSchemaIR,
   actual: SqlSchemaIR,
+  isObserved: (view: string) => boolean = () => false,
 ): { readonly actual: SqlSchemaIR; readonly notices: readonly SchemaDiffIssue[] } {
   if (expected.views === undefined || actual.views === undefined) return { actual, notices: [] };
   const declaredViews = expected.views;
@@ -72,7 +92,7 @@ export function sqliteViewTypes(
     }),
     notices: Object.entries(declaredViews).flatMap(([name, declared]) => {
       const live = Object.hasOwn(views, name) ? views[name] : undefined;
-      return live === undefined ? [] : untypedColumnsNotice(declared, live);
+      return live === undefined || isObserved(name) ? [] : untypedColumnsNotice(declared, live);
     }),
   };
 }
@@ -99,24 +119,35 @@ function withKnownTypes(declared: SqlViewIR, live: SqlViewIR): SqlViewIR {
 }
 
 function untypedColumnsNotice(declared: SqlViewIR, live: SqlViewIR): readonly SchemaDiffIssue[] {
-  const casts = Object.values(declared.columns).flatMap((column) => {
+  const untyped = Object.values(declared.columns).filter(
+    ({ name }) => Object.hasOwn(live.columns, name) && live.columns[name]?.typeText === '',
+  );
+  const casts = untyped.flatMap((column) => {
     const cast = castTo(column);
-    const reported = Object.hasOwn(live.columns, column.name)
-      ? live.columns[column.name]
-      : undefined;
-    return cast === undefined || reported?.typeText !== ''
-      ? []
-      : [{ column: `"${column.name}"`, cast }];
+    return cast === undefined ? [] : [{ name: column.name, cast }];
   });
-  if (casts.length === 0) return [];
-  const [it, them] = casts.length === 1 ? ['it exists', 'its type'] : ['they exist', 'their types'];
+  const decimals = untyped.filter((column) => dataTypeOf(column) === sqliteDecimal.id);
+  const names = [...casts, ...decimals].map(({ name }) => `"${name}"`);
+  if (names.length === 0) return [];
+  const [exist, their] =
+    names.length === 1 ? ['it exists', 'its type'] : ['they exist', 'their types'];
+  const advice = [
+    ...(casts.length === 0
+      ? []
+      : [
+          `To have ${their} checked, cast in the view's SQL what already gives such values, because a cast converts others: ${casts.map(({ name, cast }) => `${cast} for "${name}"`).join(', ')}.`,
+        ]),
+    ...(decimals.length === 0
+      ? []
+      : [`For ${decimals.map(({ name }) => `"${name}"`).join(', ')}: ${DECIMAL_ADVICE}.`]),
+  ];
   return [
     {
       path: ['database', live.id],
       expected: declared,
       actual: live,
       explanation: {
-        text: `SQLite reports no type for ${casts.map(({ column }) => column).join(', ')}, so Prisma checked only that ${it}. To have ${them} checked, write a cast in the view's SQL: ${casts.map(({ column, cast }) => `${cast} for ${column}`).join(', ')}.`,
+        text: `SQLite reports no type for ${names.join(', ')}, so Prisma checked only that ${exist}. ${advice.join(' ')}`,
         cause: 'differs',
       },
     },
@@ -151,10 +182,19 @@ function adviceFor(issue: SchemaDiffIssue): string | undefined {
 }
 
 function typeAdvice(declared: SqlViewColumnIR, actual: SqlViewColumnIR, reported: string): string {
-  const cast = castTo(declared);
-  const example = cast === undefined ? '' : `, for example with a cast: ${cast}`;
   const fieldType =
     (actual.storedType && FIELD_TYPES.get(actual.storedType.id)) ??
     `Raw(${printSqlExpressionLiteral(reported)})`;
-  return `Either give the field a type that matches what the view returns, such as ${fieldType}, which can change the values your code gets, or change the view's SQL to return the declared type${example}. \`db update\` doesn't change views.`;
+  return `Either give the field a type that matches what the view returns, such as ${fieldType}, which can change the values your code gets, or change the view's SQL to return the declared type${waysToReturn(declared)}. \`db update\` doesn't change views.`;
+}
+
+/** How the SQL of a view returns the type of a field, as the end of a sentence. */
+function waysToReturn(declared: SqlViewColumnIR): string {
+  const cast = castTo(declared);
+  if (cast !== undefined) return `, for example with a cast: ${cast}`;
+  const dataType = dataTypeOf(declared);
+  if (dataType === sqliteDecimal.id) return `. ${DECIMAL_ADVICE}`;
+  return dataType === undefined || dataType === sqlRawDataType.id
+    ? ''
+    : '. If the field can read the values as they are, write +<column> in the view: SQLite reports no type for an expression, and the values stay the same';
 }

@@ -146,7 +146,7 @@ export class SqlViewIR extends SqlSchemaIRNode implements DiffableNode {
     const { occupiedBy, unreadable } = viewNode(other);
     if (unreadable !== undefined) {
       return {
-        text: `The database has view "${this.name}" and can't read it: ${unreadable}. Drop the view and create it again with your own SQL. \`db update\` doesn't change views.`,
+        text: `The database has view "${this.name}" and can't read it: ${unreadable}. Put back what it reads, or drop the view and create it again with other SQL. \`db update\` doesn't change views.`,
         cause: 'differs',
       };
     }

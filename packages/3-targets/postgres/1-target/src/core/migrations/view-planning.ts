@@ -4,19 +4,22 @@ import {
   planViews,
   type RemovedView,
   type SqlPlannerConflict,
+  type ViewStepReason,
 } from '@internal/family-sql/control';
 import type { SchemaDiffIssue } from '@internal/framework-components/control';
 import type { SqlStorage } from '@internal/sql-contract/types';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import { ownEntry } from '../own-entry';
 import type { PostgresDatabaseSchemaNode } from '../schema-ir/postgres-database-schema-node';
 import type { SqlSchemaDiffNode } from '../schema-ir/schema-node-kinds';
 import { quoteIdentifier } from '../sql-utils';
 import {
-  type DeclaredView,
   declaredViewAt,
   declaresManagedTableAt,
   declaresTableAt,
   entriesInSchema,
+  type PostgresDeclaredView,
 } from './declared-view';
 import {
   CreateTableCall,
@@ -27,7 +30,7 @@ import {
   ViewSqlCall,
 } from './op-factory-call';
 import { ddlSchemaOfCallSchema } from './resolve-ddl-schema';
-import { POSTGRES_VIEW_TEXTS, type ViewStepReason, viewStepComment } from './view-advice';
+import { POSTGRES_VIEW_TEXTS, viewStepComment } from './view-advice';
 
 export interface PostgresViewPlanningInput {
   readonly contract: Contract<SqlStorage>;
@@ -50,7 +53,7 @@ export interface PostgresViewPlanningInput {
 export function planPostgresViews(input: PostgresViewPlanningInput): PlannedViews<ViewSqlCall> {
   const { contract, fromContract, schema, expected, calls } = input;
   let origin: PostgresDatabaseSchemaNode | undefined;
-  const planned = planViews<DeclaredView, ViewSqlCall>({
+  const planned = planViews<PostgresDeclaredView, ViewSqlCall>({
     contract,
     fromContract,
     startsFromContract: schema.derivedFrom === 'contract',
@@ -84,26 +87,16 @@ export function planPostgresViews(input: PostgresViewPlanningInput): PlannedView
           call.tableName === place.name &&
           ddlSchemaOfCallSchema(call.schemaName) === place.schema,
       ),
-    steps: {
-      forNewView: (view) => viewStep(view, 'create', { kind: 'new' }),
-      forViewInPlaceOfTable: (view, tableDropped) =>
-        viewStep(view, 'create', { kind: 'replacesTable', tableDropped }),
-      forChangedView: (view, differences) =>
-        viewStep(view, 'replace', { kind: 'changed', differences }),
-      forViewThatBecomesTable: (view) => viewStep(view, 'drop', { kind: 'becomesTable' }),
-    },
+    step: viewStep,
     staysWith: (place) =>
       entriesInSchema(contract, place.schema).length === 0 ? ', with its schema' : '',
     texts: POSTGRES_VIEW_TEXTS,
   });
-  const { removed, warnings } = planned;
-  const aboutRemoved = removed.filter(({ view }) => view.control === 'external').length;
   return {
     ...planned,
-    warnings: [
-      ...warnings.slice(0, aboutRemoved),
-      ...keptSchemaWarnings(input.schemasKeptForViews, removed),
-      ...warnings.slice(aboutRemoved),
+    removedWarnings: [
+      ...planned.removedWarnings,
+      ...keptSchemaWarnings(input.schemasKeptForViews, planned.removed),
     ],
   };
 }
@@ -140,15 +133,27 @@ function keptSchemaWarnings(
     }));
 }
 
-function viewStep(
-  view: DeclaredView,
-  change: 'create' | 'replace' | 'drop',
-  reason: ViewStepReason,
-): ViewSqlCall {
+function changeOf(reason: ViewStepReason): 'create' | 'replace' | 'drop' {
+  switch (reason.kind) {
+    case 'new':
+    case 'replacesTable':
+      return 'create';
+    case 'changed':
+      return 'replace';
+    case 'becomesTable':
+      return 'drop';
+    default: {
+      const later: FutureCase = reason.kind;
+      throw new InvariantError(`The step of a view has the reason "${later}".`);
+    }
+  }
+}
+
+function viewStep(view: PostgresDeclaredView, reason: ViewStepReason): ViewSqlCall {
   return new ViewSqlCall({
     schemaName: view.schemaName,
     viewName: view.name,
-    change,
+    change: changeOf(reason),
     comment: viewStepComment(view.sqlName, reason),
   });
 }

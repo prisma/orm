@@ -1,8 +1,15 @@
 import { type Contract, governingControlPolicy } from '@internal/contract/types';
-import { type DeclaredView, type PlannedViews, planViews } from '@internal/family-sql/control';
+import {
+  type DeclaredView,
+  type PlannedViews,
+  planViews,
+  type ViewStepReason,
+} from '@internal/family-sql/control';
 import type { OpFactoryCall, SchemaDiffIssue } from '@internal/framework-components/control';
 import type { SqlStorage, StorageTable, StorageView } from '@internal/sql-contract/types';
 import type { SqlSchemaIR } from '@internal/sql-schema-ir/types';
+import { InvariantError } from '@internal/utils/invariant-error';
+import type { FutureCase } from '@internal/utils/types';
 import { escapeLiteral, quoteIdentifier } from '../sql-utils';
 import { sqliteIdentifiersCollide } from './identifier-case';
 import {
@@ -12,7 +19,7 @@ import {
   RenameTableCall,
   ViewSqlCall,
 } from './op-factory-call';
-import { SQLITE_VIEW_TEXTS, type ViewStepReason, viewStepComment } from './view-advice';
+import { SQLITE_VIEW_TEXTS, viewStepComment } from './view-advice';
 
 interface Named<Entity> {
   readonly namespaceId: string;
@@ -96,7 +103,7 @@ export function planSqliteViews(input: {
     })),
     originView: ({ name }) => {
       const { views = {} } = input.originTree();
-      return Object.hasOwn(views, name) ? views[name] : undefined;
+      return Object.values(views).find((view) => sqliteIdentifiersCollide(view.name, name));
     },
     hasOtherChanges: calls.length > 0,
     databaseHasTables: Object.keys(schema.tables).length > 0,
@@ -116,14 +123,7 @@ export function planSqliteViews(input: {
       calls.some(
         (call) => call instanceof DropTableCall && sqliteIdentifiersCollide(call.tableName, name),
       ),
-    steps: {
-      forNewView: (view) => viewStep(view, 'create', { kind: 'new' }),
-      forViewInPlaceOfTable: (view, tableDropped) =>
-        viewStep(view, 'create', { kind: 'replacesTable', tableDropped }),
-      forChangedView: (view, differences) =>
-        viewStep(view, 'replace', { kind: 'changed', differences }),
-      forViewThatBecomesTable: (view) => viewStep(view, 'drop', { kind: 'becomesTable' }),
-    },
+    step: viewStep,
     texts: SQLITE_VIEW_TEXTS,
   });
   const dropsTables = calls.some((call) => call instanceof DropTableCall);
@@ -151,14 +151,26 @@ function readsRemovedView({ name, sqlName }: DeclaredView): RawSqlCall {
   });
 }
 
-function viewStep(
-  view: DeclaredView,
-  change: 'create' | 'replace' | 'drop',
-  reason: ViewStepReason,
-): ViewSqlCall {
+function changeOf(reason: ViewStepReason): 'create' | 'replace' | 'drop' {
+  switch (reason.kind) {
+    case 'new':
+    case 'replacesTable':
+      return 'create';
+    case 'changed':
+      return 'replace';
+    case 'becomesTable':
+      return 'drop';
+    default: {
+      const later: FutureCase = reason.kind;
+      throw new InvariantError(`The step of a view has the reason "${later}".`);
+    }
+  }
+}
+
+function viewStep(view: DeclaredView, reason: ViewStepReason): ViewSqlCall {
   return new ViewSqlCall({
     viewName: view.name,
-    change,
+    change: changeOf(reason),
     comment: viewStepComment(view.sqlName, reason),
   });
 }

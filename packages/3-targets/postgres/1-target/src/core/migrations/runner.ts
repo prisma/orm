@@ -188,6 +188,11 @@ function contractsWithViews({
   return destination === undefined ? ofEdges : [destinationContract, ...ofEdges];
 }
 
+function migrationInWords(plan: PlanPosition): string | undefined {
+  const directory = directoryOf(plan);
+  return directory === undefined ? undefined : `migration "${directory}"`;
+}
+
 /** The directory of the migration that the failing operation is in; `undefined` for an operation `db init` or `db update` planned. */
 function directoryOf({ edges, operationIndex }: PlanPosition): string | undefined {
   let end = 0;
@@ -860,7 +865,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
                     others.length === 0
                       ? undefined
                       : listed(others.map(({ kind, name }) => `${kind} ${name}`)),
-                  migration: directoryOf(plan),
+                  migration: migrationInWords(plan),
                   offerMigration: plan.signedWithOther,
                   step: 'the one that fails',
                   texts: POSTGRES_VIEW_TEXTS,

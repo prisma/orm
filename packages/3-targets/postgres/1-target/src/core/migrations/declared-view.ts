@@ -1,5 +1,6 @@
 import { type Contract, governingControlPolicy } from '@internal/contract/types';
-import type { SqlStorage, StorageView } from '@internal/sql-contract/types';
+import type { DeclaredView } from '@internal/family-sql/control';
+import type { SqlStorage } from '@internal/sql-contract/types';
 import { ownEntry } from '../own-entry';
 import { sqlNameOf } from './bound-schema';
 import {
@@ -17,13 +18,9 @@ export function entriesInSchema(contract: Contract<SqlStorage> | null, ddlSchema
 }
 
 /** A view a contract declares, with the names a plan and SQL use for it. */
-export interface DeclaredView {
-  readonly namespaceId: string;
-  readonly name: string;
-  readonly control: StorageView['control'];
+export interface PostgresDeclaredView extends DeclaredView {
   /** The schema name a planned call carries. */
   readonly schemaName: string;
-  readonly sqlName: string;
 }
 
 /** The view a contract declares under a name in a live schema. */
@@ -31,7 +28,7 @@ export function declaredViewAt(
   contract: Contract<SqlStorage> | null,
   ddlSchemaName: string,
   name: string,
-): DeclaredView | undefined {
+): PostgresDeclaredView | undefined {
   if (contract === null) return undefined;
   for (const { namespaceId, entries } of entriesInSchema(contract, ddlSchemaName)) {
     const view = ownEntry(entries.view, name);

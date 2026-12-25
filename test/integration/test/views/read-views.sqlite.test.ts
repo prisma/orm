@@ -43,6 +43,18 @@ const PriceOfOrder = model('PriceOfOrder', {
   },
 }).sql({ view: 'price_of_order' });
 
+const Advised = model('Advised', {
+  fields: {
+    int: field.column(type.Int()),
+    bigInt: field.column(type.BigInt()),
+    float: field.column(type.Float()),
+    string: field.column(type.String()),
+    boolean: field.column(type.Boolean()),
+    decimal: field.column(type.Decimal()),
+    fromMilliseconds: field.column(type.DateTime()),
+    json: field.column(type.Json()),
+  },
+}).sql({ view: 'advised' });
 const totalFields = { total: field.column(type.Decimal()) };
 const DecimalTotal = model('DecimalTotal', { fields: totalFields }).sql({ view: 'decimal_total' });
 const FloatTotal = model('FloatTotal', { fields: { total: field.column(type.Float()) } }).sql({
@@ -61,6 +73,7 @@ const contractRequiring = (...without: readonly string[]) =>
       Order,
       Totals,
       PriceOfOrder,
+      Advised,
       DecimalTotal,
       FloatTotal,
     },
@@ -99,6 +112,15 @@ withTempDir(({ createTempDir }) => {
         (1, 1, 2.5, '2026-01-01T00:00:00.000Z'), (2, 1, 1, '2026-02-01T00:00:00.000Z'), (3, 9, 4, '2026-03-01T00:00:00.000Z');
       CREATE VIEW totals AS
         SELECT customerId, count(*) AS orders, sum(price) AS spent, max(paidAt) AS lastPaidAt FROM "order" GROUP BY customerId;
+      CREATE TABLE stored (price text, milliseconds DATETIME, doc text);
+      INSERT INTO stored VALUES ('12345678901234567.89', 1735689600000, '{"a":1}');
+      CREATE VIEW advised AS SELECT
+        cast(count(*) AS integer) AS int, cast(sum(9007199254740993) AS integer) AS bigInt,
+        cast(sum(1.5) AS real) AS float, cast(max(name) AS text) AS string,
+        cast(count(*) > 1 AS integer) AS boolean,
+        (SELECT cast(coalesce(price, '0') AS text) FROM stored) AS decimal,
+        (SELECT +milliseconds FROM stored) AS fromMilliseconds, (SELECT max(doc) FROM stored) AS json
+        FROM customer WHERE id = 1;
       CREATE VIEW decimal_total AS SELECT sum(price) AS total FROM (SELECT '9.50' AS price UNION ALL SELECT '10.10');
       CREATE VIEW float_total AS SELECT cast(total AS real) AS total FROM decimal_total;
       CREATE VIEW price_of_order AS SELECT customerId, price FROM "order";
@@ -170,6 +192,23 @@ withTempDir(({ createTempDir }) => {
         code: 'ORM.ROW_IDENTITY_MISSING',
         meta: { model: 'PriceOfOrder', view: 'price_of_order', include: 'customer' },
       });
+    });
+  });
+
+  it('reads every value unchanged through the SQL that db verify advises', async () => {
+    await using(contract, async (db) => {
+      expect(await db.orm.Advised.all()).toEqual([
+        {
+          int: 1,
+          bigInt: 9007199254740993n,
+          float: 1.5,
+          string: 'Ada',
+          boolean: false,
+          decimal: '12345678901234567.89',
+          fromMilliseconds: new Date(1735689600000),
+          json: { a: 1 },
+        },
+      ]);
     });
   });
 

@@ -104,6 +104,19 @@ describe('a change of a table that a view reads', () => {
     db.exec('ALTER TABLE other RENAME TO moved');
   });
 
+  it('is refused when it renames a column to a name that becomes ambiguous in the view', () => {
+    db.exec('CREATE VIEW joined AS SELECT size, note FROM item JOIN other ON other.id = item.id');
+    expect(() => db.exec('ALTER TABLE item RENAME COLUMN data TO note')).toThrow(
+      'error in view joined after rename: ambiguous column name: note',
+    );
+  });
+
+  it('goes through when it adds a column whose name becomes ambiguous in the view', () => {
+    db.exec('CREATE VIEW joined AS SELECT size, note FROM item JOIN other ON other.id = item.id');
+    db.exec('ALTER TABLE item ADD COLUMN note TEXT');
+    expect(() => columnsOf('joined')).toThrow('ambiguous column name: note');
+  });
+
   it('renames in the view what it renames in the table, and the view column that has no name of its own', () => {
     db.exec('CREATE VIEW named AS SELECT name AS label FROM item');
     db.exec('ALTER TABLE item RENAME COLUMN name TO title');

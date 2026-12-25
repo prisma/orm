@@ -18,7 +18,7 @@ Spec: [spec.md](spec.md). Coordinator: isabella-33.
 | 4 | `@@view` in a Prisma 8 schema, and `contract print` | 3c | In progress |
 | 5 | The Prisma 7 reader reads `view` blocks | 4, TML-4404 | Not started |
 | 6a | SQLite | 3c | Merged, #31671 |
-| 6b | Includes match by the relation's columns | 6a | Not started |
+| 6b | Includes match by the relation's columns | 6a | In progress |
 | 6c | MySQL and MariaDB | 6b | Not started |
 
 Every slice tests first, and proves itself with the test files it touches, `pnpm typecheck` and lint for its packages, and `pnpm lint:deps`. CI runs the whole suites. Each slice updates the docs its own change makes wrong. "Criteria" are the spec's acceptance criteria.
@@ -158,13 +158,15 @@ The upgrade guide says what to do for people who read a view through a model wit
 
 From the review of 2a: the `SqliteDatabase` and `MysqlDatabase` classes turn only tables into class instances, and MySQL's filling of type parameters turns a `StorageView` into a plain object. Both must construct views once the refusal goes.
 
-**6b, from the review of 2b:** a database that loads includes with one query per relation matches the rows by the parent's identity, which for a view is its stated unique key. A stated key that isn't unique attaches children to the wrong parent without an error, and one that is null fails with an error that doesn't mention the view. Matching by the relation's own columns needs no key. It isn't a local change: the second query joins the parent again and pages, orders and aggregates by the parent's key, and two parents with equal relation columns must both get the rows, also through a junction. MariaDB always loads that way, SQLite only when the contract leaves out the capabilities.
+**6b. Includes without a key.** A database that loads includes with one query per relation matches the rows by the parent's identity, which for a view is its stated unique key. A stated key that isn't unique attaches children to the wrong parent without an error. Instead, the second query joins the related rows to a numbered list of the values that the parent rows hold in the relation's columns, and rows are attached by the number. The database does every comparison, because one in JavaScript is wrong under a case-insensitive collation (ADR 164). The syntax tree has no node for a list, so it is raw SQL with bound parameters (ADR 341). A table keeps its primary key or required unique key; one without gets the list too, for reads. A value that the codec can't reproduce matches nothing, which the docs say. MariaDB always loads that way, SQLite only when the contract leaves out the capabilities.
 
 From the review of 3a: `resolveControlPolicy` in the SQLite and MySQL targets looks up only tables, so under an `observed` default a missing `external` view would only warn and the database would be signed. Both read the view's own policy. SQLite reports no type for a computed column, so the family needs a rule for comparing one.
 
 `contractToSchemaIR` fills `SqlSchemaIR.views` since 3a, so each planner leaves view issues out, as PostgreSQL's does. SQLite also rebuilds its tree in two places that copy only tables: `mapTables` in `working-schema.ts` and `withRecordKeyNames` in `diff-database-schema.ts`.
 
 The decisions in PostgreSQL's `view-planning.ts` and most texts in `view-advice.ts` hold for every SQL database. 6a moves them to the SQL family, and publishes as little as it can.
+
+**6c, from the reviews of 6a.** On MySQL and MariaDB the operations before a failure are already committed. So a `DROP VIEW` step may run a second time and needs `IF EXISTS`, and the advice says what is already applied; the family's `declaredViewsBlockAdvice` assumes that a failed run changed nothing. MySQL lets a table be dropped or changed under a view, as SQLite does for a drop, so the runner checks at the end that each declared view that could be read before can still be read. A warning or an error never names a cast that can change a value: on SQLite `cast(sum(price) as text)` hid the rounding of a total.
 
 **Criteria.** 13, 6 and 7 on each database.
 

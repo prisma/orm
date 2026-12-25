@@ -268,7 +268,7 @@ withTempDir(({ createTempDir }) => {
   });
 
   it(
-    'a mistake in the SQL of a new view is reported as that view being unreadable, and changes nothing',
+    'a mistake in the SQL of a new view fails the run, which says so and changes nothing',
     onProject(async (project) => {
       await project.emit(withView);
       const { migrationTs } = await project.plan('init');
@@ -276,9 +276,8 @@ withTempDir(({ createTempDir }) => {
       await project.editMigration(migrationTs, fillSqliteView('totals', { create: wrong }));
 
       const failed = failureText(await project.run('db', 'migrate'));
-      expect(failed).toContain(
-        'The database has view "totals" and can\'t read it: no such table: main.order_lines. Drop the view and create it again',
-      );
+      expect(failed).toContain('"totals": no such table: main.order_lines');
+      expect(failed).toContain('If the SQL of the view itself is wrong, correct that instead.');
       expect(stateOf(project.file).relations).toEqual({});
 
       await project.editMigration(migrationTs, (source) => source.replace('order_lines', 'orders'));
@@ -472,7 +471,7 @@ withTempDir(({ createTempDir }) => {
 
         const failed = failureText(await project.run('db', 'migrate'));
         expect(failed).toContain(`has applied migration "${directory}"`);
-        expect(failed).toContain('add a `rawSql` step before the step that drops the table');
+        expect(failed).toContain('add a `rawSql` step before the change that breaks it');
 
         await project.editMigration(
           migrationTs,
@@ -549,6 +548,200 @@ withTempDir(({ createTempDir }) => {
           await project.succeed('db', 'migrate', ...database);
           await project.succeed('db', 'verify', ...database);
         }
+      }),
+      timeout,
+    );
+  });
+
+  describe('a view that an earlier migration of the same run created, on an empty database', () => {
+    const wide: SqliteSpec = { tables: wideTables, defaults: { 'orders.region': 'north' } };
+    const keep = { region: 'String' } as const;
+    const KEEP = 'CREATE VIEW keep AS SELECT region FROM orders';
+    const other = (project: Project) => ['--db', project.otherFile];
+
+    it.each([
+      ['beside one that stays', { keep }],
+      ['with the last view', {}],
+    ] as const)(
+      'and that left the contract %s gets a step in the migration it blocks',
+      (_what, kept) =>
+        onProject(async (project) => {
+          const stays = 'keep' in kept;
+          await project.emit({ ...wide, views: { totals, ...kept } });
+          const first = await project.plan('init');
+          await project.editMigration(first.migrationTs, (source) => {
+            const filled = fillSqliteView('totals', { create: CREATE_VIEW })(source);
+            return stays ? fillSqliteView('keep', { create: KEEP })(filled) : filled;
+          });
+          await project.succeed('db', 'migrate');
+          await project.emit({ ...wide, defaults: { 'orders.region': 'south' }, views: kept });
+          const { migrationTs, directory } = await project.plan('other_default');
+
+          const failed = failureText(await project.run('db', 'migrate', ...other(project)));
+          expect(failed).toContain(`has applied migration "${directory}", change its migration.ts`);
+          expect(failed).not.toMatch(/Drop or change view/);
+
+          await project.editMigration(
+            migrationTs,
+            withSteps(
+              {
+                before: ['DROP VIEW "totals"', ...(stays ? ['DROP VIEW "keep"'] : [])],
+                ...(stays ? { after: KEEP } : {}),
+              },
+              'sqlite',
+            ),
+          );
+          for (const database of [[], other(project)]) {
+            await project.succeed('db', 'migrate', ...database);
+            await project.succeed('db', 'verify', ...database);
+          }
+        })(),
+      timeout,
+    );
+
+    it(
+      'and whose table a later one drops gets the steps that make it work',
+      onProject(async (project) => {
+        const spec: SqliteSpec = {
+          tables: { ...tables, other: { note: 'String' } },
+          views: { totals },
+        };
+        await migrated(project, spec);
+        await project.emit({ ...spec, tables: { other: { note: 'String' } } });
+        const { migrationTs } = await project.plan('drop_orders', '--delete', 'Orders');
+
+        const failed = failureText(await project.run('db', 'migrate', ...other(project)));
+        expect(failed).toContain('"totals": no such table: main.orders');
+        expect(failed).toContain('has applied the migration that breaks it, change its');
+
+        await project.editMigration(
+          migrationTs,
+          withSteps(
+            {
+              before: 'DROP VIEW "totals"',
+              after:
+                'CREATE VIEW totals AS SELECT id AS customer, cast(1 AS integer) AS count FROM other',
+            },
+            'sqlite',
+          ),
+        );
+        for (const database of [[], other(project)]) {
+          await project.succeed('db', 'migrate', ...database);
+          await project.succeed('db', 'verify', ...database);
+        }
+      }),
+      timeout,
+    );
+  });
+
+  describe('a view that breaks although SQLite refuses nothing', () => {
+    const joined = { customer: 'Int', region: 'String' } as const;
+    const both: SqliteSpec = {
+      tables: { orders: { customer: 'Int', region: 'String' }, other: { note: 'String' } },
+      views: { joined },
+    };
+    const added: SqliteSpec = {
+      ...both,
+      tables: { ...both.tables, other: { note: 'String', region: 'String' } },
+      defaults: { 'other.region': 'north' },
+    };
+    const JOINED =
+      'CREATE VIEW joined AS SELECT customer, region FROM orders JOIN other ON other.id = orders.id';
+    const QUALIFIED = JOINED.replace('region FROM', 'orders.region AS region FROM');
+
+    it.each([
+      ['external', undefined],
+      ['observed', ['joined']],
+    ] as const)(
+      'by a new column that makes a name ambiguous fails a db update, for an %s view',
+      (control, observed) =>
+        onProject(async (project) => {
+          const policy = observed === undefined ? {} : { observed };
+          await moveByDbUpdate(project, { ...both, ...policy }, JOINED);
+          await project.emit({ ...added, ...policy });
+
+          const failed = failureText(await project.run('db', 'update'));
+          expect(failed).toContain('"joined": ambiguous column name: region');
+          expect(rowsOf(project.file, 'SELECT * FROM joined')).toEqual([]);
+
+          if (control === 'observed') {
+            expect(failed).toContain('Drop or change view "joined"');
+            execute(project.file, 'DROP VIEW joined', QUALIFIED);
+          } else {
+            expect(failed).toContain('take the view out of the contract source');
+            await project.emit({ ...added, views: {} });
+            execute(project.file, 'DROP VIEW joined');
+            await project.succeed('db', 'update');
+            execute(project.file, QUALIFIED);
+            await project.emit(added);
+          }
+          await project.succeed('db', 'update');
+          await project.succeed('db', 'verify');
+        })(),
+      timeout,
+    );
+
+    it(
+      'because a step drops the view it reads fails a migration, also for an observed view',
+      onProject(async (project) => {
+        const reader: SqliteSpec = {
+          tables,
+          views: { reader: { count: 'BigInt' } },
+          observed: ['reader'],
+        };
+        await project.emit(reader);
+        await project.plan('init');
+        await project.succeed('db', 'migrate');
+        execute(project.file, CREATE_VIEW, 'CREATE VIEW reader AS SELECT count FROM totals');
+        await project.emit({
+          ...reader,
+          tables: wideTables,
+          defaults: { 'orders.region': 'north' },
+        });
+        const { migrationTs } = await project.plan('add_region');
+        await project.editMigration(
+          migrationTs,
+          withSteps({ before: 'DROP VIEW totals' }, 'sqlite'),
+        );
+
+        const failed = failureText(await project.run('db', 'migrate'));
+        expect(failed).toContain('"reader": no such table: main.totals');
+        expect(failed).toContain('Drop or change view "reader"');
+
+        execute(project.file, 'DROP VIEW reader');
+        await project.succeed('db', 'migrate');
+        await project.succeed('db', 'verify');
+      }),
+      timeout,
+    );
+
+    it(
+      'or that a rename would break, which SQLite refuses, gives the steps that make it work',
+      onProject(async (project) => {
+        await project.emit(both);
+        const first = await project.plan('init');
+        await project.editMigration(
+          first.migrationTs,
+          fillSqliteView('joined', { create: JOINED }),
+        );
+        await project.succeed('db', 'migrate');
+        await project.emit({ ...both, tables: { ...both.tables, other: { region: 'String' } } });
+        const { migrationTs } = await project.plan(
+          'rename_note',
+          '--rename',
+          'Other.note:Other.region',
+        );
+
+        const failed = failureText(await project.run('db', 'migrate'));
+        expect(failed).toContain('because of view "joined": ambiguous column name: region.');
+        expect(failed).toContain('add a `rawSql` step before the one that fails');
+
+        await project.editMigration(
+          migrationTs,
+          withSteps({ before: 'DROP VIEW "joined"', after: QUALIFIED }, 'sqlite'),
+        );
+        await project.succeed('db', 'migrate');
+        await project.succeed('db', 'verify');
       }),
       timeout,
     );
@@ -637,9 +830,20 @@ withTempDir(({ createTempDir }) => {
 
       await project.emit({ ...both, tables: { ...tables, other: { text: 'String' } } });
       const rename = ['--rename', 'Other.note:Other.text'];
-      expect(failureText(await project.run('db', 'update', ...rename))).toContain(
+      const refused = failureText(await project.run('db', 'update', ...rename));
+      expect(refused).toContain(
         "The database has the view and can't read it: no such table: main.gone.",
       );
+      expect(refused).toContain('if the database has it, and run this command.');
+      const byUpdate = ['--db', copyOf(project)];
+      await project.emit({ tables: { ...tables, other: { text: 'String' } } });
+      execute(byUpdate[1] ?? '', 'DROP VIEW totals');
+      await project.succeed('db', 'update', ...rename, ...byUpdate);
+      execute(byUpdate[1] ?? '', CREATE_VIEW);
+      await project.emit({ ...both, tables: { ...tables, other: { text: 'String' } } });
+      await project.succeed('db', 'update', ...byUpdate);
+      await project.succeed('db', 'verify', ...byUpdate);
+
       const { migrationTs } = await project.plan('rename_note', ...rename);
       const failed = failureText(await project.run('db', 'migrate'));
       expect(failed).toContain('because of view "totals": no such table: main.gone.');
