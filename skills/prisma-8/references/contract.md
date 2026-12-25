@@ -22,6 +22,7 @@ Both files are **emitted artefacts**. Edit the source; never the JSON or `.d.ts`
 - User wants to add an index (including a descending column or a nulls placement), unique constraint, check constraint, enum, or value object (composite type).
 - User wants to add a namespace block (Postgres schema) or a cross-contract foreign key.
 - User wants to set `@@control` on a model or configure `defaultControlPolicy`.
+- User wants a model over a database view → `references/views.md`.
 - User wants to use a custom type from an extension (`pgvector.Vector(1536)`, `postgis.Geometry(...)`).
 - User needs a column of a database type no Prisma column type covers (`tsvector`, `circle`, a domain): a raw column, ``Raw(sql`...`)``.
 - User wants to install or configure an extension via `extensions: [...]` in `prisma.config.ts`, including `@prisma/orm-extension-supabase`.
@@ -293,6 +294,8 @@ export const contract = defineContract(
   }),
 );
 ```
+
+`rel.hasMany`, `rel.hasOne` and `rel.manyToMany` join on the primary key of the model that has them. To join on other fields, name them in the order of `by` (or `from`): `rel.hasMany(Post, { by: 'authorEmail', localFields: 'email' })`. `targetFields` in `rel.manyToMany` does the same for the other model, in the order of `to`.
 
 Then `pnpm prisma contract emit`. Every database package's `contract-builder` entry exports `field` and `gen`. The Postgres, SQLite and MongoDB entries also export `type`. These are the helpers the callback receives, without the ones an extension adds (such as pgvector's `type.pgvector.Vector`); for those, use the callback's helpers. On MySQL and MariaDB, `type` is only available inside the callback overload.
 

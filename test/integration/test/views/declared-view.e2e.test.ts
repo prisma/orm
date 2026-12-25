@@ -85,10 +85,13 @@ withTempDir(({ createTempDir }) => {
               `return [
       this.dataTransform(this.endContract, 'paid-orders-only', {
         invariantId: 'paid-orders-only',
-        run: () =>
-          db.raw.sql\`CREATE OR REPLACE VIEW "public"."customer_totals" AS ${select} WHERE price > 0 GROUP BY customer_id\`
-            .affectedCount()
-            .build(),
+        run: [
+          () => db.raw.sql\`DROP VIEW "public"."customer_totals"\`.affectedCount().build(),
+          () =>
+            db.raw.sql\`CREATE VIEW "public"."customer_totals" AS ${select} WHERE price > 0 GROUP BY customer_id\`
+              .affectedCount()
+              .build(),
+        ],
       }),
     ];`,
             ),

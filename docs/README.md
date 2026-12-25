@@ -38,6 +38,7 @@ This directory contains the primary documentation for the repository.
 - [Aggregate descriptor guide](./reference/aggregate-descriptor-guide.md) — how a target or extension declares aggregate operations and their result codecs (`SqlAggregateDescriptor` on `types.aggregateDescriptors`)
 - [PSL editor tooling for tagged literals](./reference/psl-editor-tooling-tagged-literals.md) — what the language server, formatter and highlighting do for `` sql`...` `` and `` json`...` `` literals, and what is not done yet
 - [TypeScript module settings for Prisma 8 projects](./reference/typescript-module-settings.md) — the `tsconfig.json` settings a Prisma 8 project needs, which fit which kind of project, and what `prisma orm init` writes
+- [Database views](./reference/database-views.md) — declaring a view, writing its SQL in a migration, reading, changing and removing it
 - [Naming model and result types](./reference/model-and-result-types.md) — `Models`, `Scalars`, `Shape`, and `ResultType` on ORM queries
 - [Mongo Pipeline Builder](./reference/Mongo%20Pipeline%20Builder.md) — typed builder for MongoDB aggregation pipelines, reads, writes, and find-and-modify
 - [`migration graph --tree` rendering](./reference/migration-graph-rendering.md) — condensed annotated-tree rendering for offline migration topology

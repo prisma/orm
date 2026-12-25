@@ -2,7 +2,7 @@
 
 Prisma 8 can read a model from a database view, plain or materialized. You declare the view in your contract and write its SQL yourself, in a migration. Prisma checks that the database has the view with the columns you declared, reads it like a table, and never creates, changes, drops or writes to it.
 
-Views work on PostgreSQL. SQLite, MySQL and MariaDB refuse a contract that has one. You declare a view in a contract written in TypeScript; a Prisma schema can't declare one yet.
+Views work on PostgreSQL. SQLite, MySQL and MariaDB refuse a contract that has one. You declare a view in a contract written in TypeScript; a Prisma schema can't declare one yet. There you can still read a view through a model with `@@control(observed)`, as described under [Move from `@@control(external)` or `@@control(observed)`](#move-from-controlexternal-or-controlobserved).
 
 ## Declare a view
 
@@ -150,7 +150,7 @@ Prisma doesn't refresh a materialized view. Do it with raw SQL when you need to:
    }),
    ```
 
-   A materialized view has no `CREATE OR REPLACE`: use two transforms, one that drops it and one that creates it, each with an id of its own.
+   A materialized view has no `CREATE OR REPLACE`. Give `run` a list with one function for each statement: drop the view, create it, and create its indexes and grants again.
 3. Run the file with `node`.
 4. Add the id to the ref you deploy to, with `prisma migration ref invariant add production paid-orders-only`, and run `prisma db migrate --to production`. Without a ref that requires the id, `db migrate` reports the database as up to date and doesn't run the migration.
 

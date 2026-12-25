@@ -27,6 +27,7 @@ Once the contract changes, you choose how the change reaches the database. This 
 - User wants to know what migrations *will run on deploy* / on merge, or to manage refs and invariants → `references/migration-review.md`.
 - User is deciding where a plan should chain from, saw `from: (baseline)` unexpectedly, is setting up migrations for a deploy-first (Composer / CD-managed) project, or is retrofitting migrations onto an existing database → `references/migration-model.md`.
 - User wants to edit the contract → `references/contract.md`.
+- The migration creates, changes or drops a database view, or a view blocks it → `references/views.md`.
 - A deploy refused because someone changed the database by hand, or a migration on `main` whose result has to change → `references/deployed-migrations.md`.
 - User wants a deeper read of a single structured error envelope → `references/debug.md`.
 

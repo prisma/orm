@@ -152,6 +152,14 @@ A foreign key column physically exists on one side of a relationship — the sid
 - `rel.hasOne('Profile', { by: 'accountId' })` — reverse side, 1:1. The target's `by` fields must be unique: its primary key, a unique constraint or a unique index without a `where` must cover exactly those fields. Otherwise the contract build fails with `CONTRACT.RELATION_INVALID`.
 - `rel.manyToMany('Tag', { through: 'PostTag', from: 'postId', to: 'tagId' })` — junction-table relationship.
 
+> Amended 2026-12-25 ([ADR 360](ADR%20360%20-%20A%20database%20view%20is%20an%20entity%20of%20the%20SQL%20family%20that%20Prisma%20verifies%20and%20never%20changes.md)): a relation can name the fields it joins on. The next paragraphs describe it.
+
+`hasMany`, `hasOne` and `manyToMany` join on the primary key of the model that has them. `localFields` names other fields of that model, in the order of `by` or `from`: `rel.hasOne('Totals', { by: 'userEmail', localFields: 'email' })`. In `manyToMany`, `targetFields` names the fields of the other model that `to` refers to. A Prisma schema says the same with `references:`. Neither option has to name unique fields, as `to` of a `belongsTo` doesn't have to.
+
+The names are those of the contract, where a relation has `on: { localFields, targetFields }`. For a many-to-many relation the contract's `on.targetFields` holds the columns of the junction, and `through.targetColumns` the columns that `targetFields` names here.
+
+A model can be read from a database view, with `.sql({ view: 'customer_totals' })` in place of `table`. A view has no primary key. Unless it has exactly one unique key, on one field, the relation has to name the fields.
+
 ## How lowering works
 
 The contract DSL lowers through an intermediate representation called `ContractDefinition`; `buildSqlContractFromDefinition()` then produces the canonical `Contract<SqlStorage, SqlModelStorage>` (see [ADR 182](ADR%20182%20-%20Unified%20contract%20representation.md)).
