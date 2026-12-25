@@ -12,10 +12,10 @@ changes:
     summary: |
       An array literal that is the only operand of a MongoDB aggregation operator is now one array, and no longer a list of operands. A query that wrapped the array twice to get around this gives another result, without an error.
     detection:
-      glob: "**/*.{ts,mts,cts}"
+      glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
-        - '(?<![\s\S])(?=[\s\S]*@prisma/orm-(?:mongo|family-mongo|target-mongo)/)[\s\S]*?\bliteral\s*\((?!\s*(?:["''`\d-]|(?:true|false|null|new)\b))'
-        - '\b(?:fn\.literal|MongoAggLiteral\.of)\s*\((?!\s*(?:["''`\d-]|(?:true|false|null|new)\b))'
+        - '(?<![\s\S])(?=[\s\S]*@prisma/orm-(?:mongo|family-mongo|target-mongo)/)[\s\S]*?\bliteral\b'
+        - '\bfn\s*\.\s*literal\b|\bMongoAggLiteral\b'
 ---
 
 ## `mongo-typed-transforms`
