@@ -93,6 +93,29 @@ describe('localFields', () => {
     });
   });
 
+  it.each([
+    ['agrees', ['id', 'email'], undefined],
+    ['agrees in another order', ['email', 'id'], undefined],
+    ['contradicts', ['id', 'name'], "Write `localFields: ['id', 'email']` in \"User.orders\""],
+  ])(
+    'that %s with a relation which refers to two fields by the same one',
+    (_, localFields, fix) => {
+      const Order = model('Order', {
+        fields: orderFields,
+        relations: {
+          user: rel.belongsTo('User', { from: ['number', 'number'], to: ['id', 'email'] }),
+        },
+      });
+      const orders = rel.hasMany('Order', { by: ['number', 'number'], localFields });
+      const built = () => build({ User: user({ orders }), Order });
+      if (fix === undefined) {
+        expect(relationOf(built(), 'User', 'orders')).toMatchObject({ on: { localFields } });
+      } else {
+        expect(built).toThrow(refused('CONTRACT.RELATION_INVALID', fix));
+      }
+    },
+  );
+
   it('is needed for a view with a key on two fields, in the order of `by`', () => {
     const Order = model('Order', { fields: orderFields });
     const contract = build({

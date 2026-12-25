@@ -162,6 +162,42 @@ test('an option that is left out leaves the primary key, and a value known only 
   expectTypeOf<Relations['widened']['on']['localFields']>().toEqualTypeOf<readonly [string]>();
 });
 
+test('an option that may be undefined gives the stated fields or the default ones', () => {
+  const Tag = model('Tag', { fields: { id: field.column(int).id(), label: field.column(int) } });
+  const Link = model('Link', { fields: { a: field.column(int), b: field.column(int) } });
+  const stated = Math.random() > 0.5;
+  const built = defineContract({
+    ...base,
+    models: {
+      Tag,
+      Link,
+      Order,
+      Customer: Customer.relations({
+        many: rel.hasMany('Order', { by: 'customerId', localFields: stated ? 'code' : undefined }),
+        one: rel.hasOne('Order', { by: 'customerId', localFields: stated ? 'code' : undefined }),
+        none: rel.hasMany('Order', { by: 'customerId', localFields: undefined }),
+        tags: rel.manyToMany(Tag, {
+          through: Link,
+          from: 'a',
+          to: 'b',
+          localFields: stated ? 'code' : undefined,
+          targetFields: stated ? 'label' : undefined,
+        }),
+      }),
+    },
+  });
+  type Relations =
+    (typeof built)['domain']['namespaces']['public']['models']['Customer']['relations'];
+  type Either = readonly ['code'] | readonly ['id'];
+  expectTypeOf<Relations['many']['on']['localFields']>().toEqualTypeOf<Either>();
+  expectTypeOf<Relations['one']['on']['localFields']>().toEqualTypeOf<Either>();
+  expectTypeOf<Relations['none']['on']['localFields']>().toEqualTypeOf<readonly ['id']>();
+  expectTypeOf<Relations['tags']['on']['localFields']>().toEqualTypeOf<Either>();
+  expectTypeOf<Relations['tags']['through']['targetColumns']>().toEqualTypeOf<
+    readonly ['label'] | readonly ['id']
+  >();
+});
+
 const accept = (models: Record<string, ModelLike>) => models;
 const view = { view: 'customer_totals' } as const;
 const plain = model('Totals', { fields });

@@ -49,15 +49,25 @@ function written(fields: readonly string[]): string {
   return names.length === 1 ? names.join() : `[${names.join(', ')}]`;
 }
 
-const sameSet = (left: readonly string[], right: readonly string[]) =>
-  left.length === right.length && left.every((field) => right.includes(field));
+/** Whether two lists hold the same names, as often, in whatever order. */
+function sameSet(left: readonly string[], right: readonly string[]): boolean {
+  const sorted = [...right].sort();
+  return left.length === right.length && [...left].sort().every((name, at) => name === sorted[at]);
+}
+
+const pairs = (fields: readonly string[], refersTo: readonly string[]) =>
+  fields.map((field, position) => JSON.stringify([field, refersTo[position]]));
 
 const relationSubject = (model: RuntimeModelSpec, relationName: string) =>
   `Relation "${model.modelName}.${relationName}"`;
 
-/** The fields a counterpart refers to, in the order this relation needs them. */
-const fieldsOf = (counterpart: Counterpart, joinedWith: readonly string[]) =>
-  joinedWith.flatMap((field) => counterpart.refersTo[counterpart.fields.indexOf(field)] ?? []);
+/** The fields a counterpart refers to, in the order this relation needs them. A field may refer to several. */
+function fieldsOf(counterpart: Counterpart, joinedWith: readonly string[]): readonly string[] {
+  return joinedWith.flatMap((field, position) => {
+    const earlier = joinedWith.slice(0, position).filter((other) => other === field).length;
+    return counterpart.refersTo.filter((_, at) => counterpart.fields[at] === field)[earlier] ?? [];
+  });
+}
 
 /** Refuses a join that names a field `model` doesn't have, no field, or another number of fields than it joins them with. */
 function assertJoinIsSound(join: StatedJoin, model: RuntimeModelSpec): void {
@@ -180,7 +190,7 @@ function assertAgreesWithCounterparts(side: JoinSide, fields: readonly string[])
   for (const group of counterparts) {
     for (const counterpart of group) assertJoinIsSound(counterpart, model);
     const agrees = (counterpart: Counterpart) =>
-      fieldsOf(counterpart, joinedWith).every((field, position) => field === fields[position]);
+      sameSet(pairs(counterpart.fields, counterpart.refersTo), pairs(joinedWith, fields));
     const [counterpart] = group;
     if (counterpart === undefined || group.some(agrees)) continue;
     const relation = `${owner.modelName}.${relationName}`;
@@ -365,7 +375,7 @@ export function reverseRelationLocalFields(
         foreignKeyCounterparts(target, owner, by),
       ],
     },
-    // Release 8.0 accepts two tables whose sides contradict each other, so a relation between tables without the option stays accepted (TML-4570).
+    // Release 8.0 accepts two tables whose sides contradict each other, so a relation between tables without the option stays accepted.
     owner.sourceKind === 'view' || target.sourceKind === 'view' || statesJoinFields(relation),
   );
 }

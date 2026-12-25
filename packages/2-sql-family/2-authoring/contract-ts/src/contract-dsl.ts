@@ -894,14 +894,16 @@ type JoinsTargetFields<TargetField = string | readonly string[]> = {
   readonly targetFields?: TargetField;
 };
 
-/** A join option in a relation's state. An option that was left out, or that a value typed `any` stands for, leaves no trace, so that the relation has the type it had in 8.0. */
+/** A join option in a relation's state, optional when its value may be `undefined`. An option that was left out, or that a value typed `any` stands for, leaves no trace, so that the relation has the type it had in 8.0. */
 type StatedJoinOption<Option extends 'localFields' | 'targetFields', Field> = [Field] extends [
-  never,
+  undefined,
 ]
   ? unknown
   : string | readonly string[] extends Field
     ? unknown
-    : { readonly [Name in Option]?: Field };
+    : undefined extends Field
+      ? { readonly [Name in Option]?: Exclude<Field, undefined> }
+      : { readonly [Name in Option]: Field };
 
 export type RelationState = NonExhaustive<
   | BelongsToRelation<
@@ -2693,13 +2695,13 @@ type ReverseRelationOptions<ByField, LocalField> = {
   /**
    * The fields of this model that `by` refers to, in the order of `by`. Without it, or with `undefined`, a model stored in a table joins on its primary key, and one read from a view on its unique key, if it has exactly one, on one field.
    */
-  readonly localFields: LocalField | undefined;
+  readonly localFields: LocalField;
 };
 
 function hasMany<
   const Target extends AnyRelationTarget,
   const ByField extends RelationTargetFields<Target>,
-  const LocalField extends string | readonly string[] = never,
+  const LocalField extends string | readonly string[] | undefined = undefined,
 >(
   toModel: Target,
   options: ReverseRelationOptions<ByField, LocalField>,
@@ -2736,7 +2738,7 @@ function hasMany(
 function hasOne<
   const Target extends AnyRelationTarget,
   const ByField extends RelationTargetFields<Target>,
-  const LocalField extends string | readonly string[] = never,
+  const LocalField extends string | readonly string[] | undefined = undefined,
 >(
   toModel: Target,
   options: ReverseRelationOptions<ByField, LocalField>,
@@ -2783,14 +2785,14 @@ type LocalFieldsOption<LocalField> = {
   /**
    * The fields of this model that `from` refers to, in the order of `from`. Without it, or with `undefined`, a model stored in a table joins on its primary key, and one read from a view on its unique key, if it has exactly one, on one field.
    */
-  readonly localFields: LocalField | undefined;
+  readonly localFields: LocalField;
 };
 
 type TargetFieldsOption<TargetField> = {
   /**
    * The fields of the target model that `to` refers to, in the order of `to`, with the same default as `localFields`. The contract stores their columns in `through.targetColumns`; what it calls `on.targetFields` are the columns of the junction.
    */
-  readonly targetFields: TargetField | undefined;
+  readonly targetFields: TargetField;
 };
 
 /** At least one of the two options. */
@@ -2803,8 +2805,8 @@ function manyToMany<
   const Through extends AnyRelationTarget,
   const FromField extends RelationTargetFields<Through>,
   const ToField extends RelationTargetFields<Through>,
-  const LocalField extends string | readonly string[] = never,
-  const TargetField extends RelationTargetFields<Target> = never,
+  const LocalField extends string | readonly string[] | undefined = undefined,
+  const TargetField extends RelationTargetFields<Target> | undefined = undefined,
 >(
   toModel: Target,
   options: JunctionOptions<Through, FromField, ToField> &
