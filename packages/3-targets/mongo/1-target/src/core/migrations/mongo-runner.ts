@@ -3005,11 +3005,19 @@ export class MongoMigrationRunner {
       : { target, selected };
   }
 
-  /** The number of documents in `collection`, for a message: `undefined` when it cannot be read. */
+  /** The number of documents in `collection`, for a message: `undefined` when it cannot be read. It comes from the collection's metadata, so it takes no longer for a large collection, but can be a little off after a crash; that a collection is empty is checked. */
   private async countDocuments(collection: string): Promise<number | undefined> {
     try {
-      const row = await this.firstRow(rawAggregate(collection, [{ $count: 'documents' }]));
-      return exactCount(row?.['documents'] ?? 0);
+      const row = await this.firstRow(
+        rawAggregate(collection, [
+          { $collStats: { count: {} } },
+          { $group: { _id: null, documents: { $sum: '$count' } } },
+        ]),
+      );
+      const documents = exactCount(row?.['documents']);
+      if (documents !== 0) return documents;
+      const first = await this.firstRow(rawAggregate(collection, [{ $limit: 1 }]));
+      return first === undefined ? 0 : undefined;
     } catch {
       return undefined;
     }

@@ -300,7 +300,9 @@ describe('dropOfRenamedCollection', () => {
     const why = (await stopOf([[DROP, RENAME]], ['a']))?.why;
 
     expect(why).toContain('also a data transform without a check');
-    expect(why).toContain('that copy runs again too, and from a missing a it empties b');
+    expect(why).toMatch(
+      /give it a check in migration\.ts and run that file with node\. .*from a missing a it empties b: first give it a check that finds the documents of a missing in b, and run migration\.ts with node, .* Then rename it back/,
+    );
   });
 
   it('leaves out a later match that would drop nothing', async () => {
