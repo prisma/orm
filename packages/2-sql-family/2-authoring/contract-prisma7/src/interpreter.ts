@@ -68,6 +68,7 @@ import { storedSqlText } from '@internal/sql-contract/sql-expression';
 import type { SqlNamespaceBase, SqlNamespaceInput } from '@internal/sql-contract/types';
 import {
   buildEntityTypesByDiscriminator,
+  duplicateAttributes,
   instantiateFieldTypeConstructor,
   type ResolveFieldTypeResult,
 } from '@internal/sql-contract-psl/resolution';
@@ -308,6 +309,7 @@ export function interpretPrisma7Documents(
   const generators: SourceBlock[] = [];
   const enumBlocks: SourceBlock[] = [];
   const models: ModelDeclaration[] = [];
+  const duplicates: ContractSourceDiagnostic[] = [];
   // The symbol table catches duplicates within one file; a name declared
   // again in a later file is caught here with the later file's id.
   const declaredNames = new Map<string, string>();
@@ -436,6 +438,11 @@ export function interpretPrisma7Documents(
     };
     for (const symbol of Object.values(symbolTable.defaultNamespace.models)) {
       if (!claimName('model', symbol.name, sourceId, symbol.span)) continue;
+      const repeated = duplicateAttributes(symbol, sources, 'prisma7');
+      if (repeated.length > 0) {
+        duplicates.push(...repeated);
+        continue;
+      }
       models.push(
         readModelDeclaration(
           symbol,
@@ -457,6 +464,13 @@ export function interpretPrisma7Documents(
     diagnostics,
   );
   reportTableCollisions(models, diagnostics);
+
+  for (const { block, sources } of enumBlocks) {
+    duplicates.push(...duplicateAttributes(block, sources, 'prisma7'));
+  }
+  if (duplicates.length > 0) {
+    return notOk({ summary: SUMMARY, diagnostics: [...diagnostics, ...duplicates] });
+  }
 
   const enums = new Map<string, EnumDeclaration>();
   for (const source of enumBlocks) {

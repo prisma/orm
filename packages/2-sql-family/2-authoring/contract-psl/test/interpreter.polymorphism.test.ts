@@ -52,6 +52,28 @@ describe('interpretPslDocumentToSqlContract — polymorphism', () => {
       ...input,
     });
 
+  it('rejects a second discriminator and a second base on their respective models', () => {
+    const schema = `model Task {
+  id Int @id
+  kind String
+  tag String
+  @@discriminator(kind)
+  @@discriminator(tag)
+}
+model Bug {
+  severity String
+  @@base(Task, "bug")
+  @@base(Task, "other")
+}`;
+    const result = interpretPostgresSchema(schema, {
+      controlMutationDefaults: builtinControlMutationDefaults,
+    });
+    expect(result.ok ? [] : result.failure.diagnostics).toMatchObject([
+      { code: 'PSL_DUPLICATE_ATTRIBUTE', span: { start: { line: 6, column: 3 } } },
+      { code: 'PSL_DUPLICATE_ATTRIBUTE', span: { start: { line: 11, column: 3 } } },
+    ]);
+  });
+
   it('keeps same-named inheritance graphs independent across namespaces', () => {
     const inheritanceSchema = (namespace: string) => `namespace ${namespace} {
   model Bug {

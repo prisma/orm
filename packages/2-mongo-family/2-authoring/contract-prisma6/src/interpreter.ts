@@ -25,6 +25,7 @@ import type { CodecLookupWithDescriptors } from '@internal/framework-components/
 import type { GeneratorFunctionRegistry } from '@internal/framework-components/components';
 import type { AssembledAuthoringContributions } from '@internal/framework-components/control';
 import {
+  duplicateAttributes,
   type MongoBackRelationCandidate,
   type MongoForeignKeyRelation,
   pairMongoBackRelations,
@@ -320,10 +321,9 @@ export function interpretPrisma6Documents(
     }
     for (const symbol of Object.values(symbolTable.defaultNamespace.models)) {
       if (!claimName('model', symbol.name, sourceId, symbol.span)) continue;
+      models.push({ symbol, sourceId, sources });
       if (symbol.attributes.some((attribute) => attribute.name === 'ignore')) {
         ignoredModels.add(symbol.name);
-      } else {
-        models.push({ symbol, sourceId, sources });
       }
     }
   }
@@ -340,6 +340,14 @@ export function interpretPrisma6Documents(
     });
   }
 
+  const duplicates = [...models, ...compositeTypes, ...enumBlocks].flatMap(({ symbol, sources }) =>
+    duplicateAttributes(symbol, sources, 'prisma6'),
+  );
+  if (duplicates.length > 0) {
+    diagnostics.push(...duplicates);
+    return notOk({ summary: SUMMARY, diagnostics: inSourceOrder(diagnostics, input.documents) });
+  }
+
   const enums = new Map<string, EnumTypeHandle>();
   const enumSites = new Map<string, EnumBlockSite>();
   for (const located of enumBlocks) {
@@ -349,7 +357,7 @@ export function interpretPrisma6Documents(
     enumSites.set(located.symbol.name, read.site);
   }
 
-  const modelNames = new Set([...models.map((m) => m.symbol.name), ...ignoredModels]);
+  const modelNames = new Set(models.map((m) => m.symbol.name));
   const compositeTypeNames = new Set(compositeTypes.map((c) => c.symbol.name));
   const enumNames = new Set(enumBlocks.map((located) => located.symbol.name));
   const typeContext: TypeContext = {
@@ -371,6 +379,7 @@ export function interpretPrisma6Documents(
 
   const builds = new Map<string, ModelBuild>();
   for (const located of models) {
+    if (ignoredModels.has(located.symbol.name)) continue;
     builds.set(located.symbol.name, readModel(located, modelNames, ignoredModels, typeContext));
   }
 
