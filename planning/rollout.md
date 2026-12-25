@@ -67,7 +67,8 @@ First version 2026-12-24, from the PostgreSQL checklist (`planning/rollout-8.0.m
 | 52 | `contract emit` refuses an index filter whose value has another type than its field, and it is settled what happens to an unknown field name. Such an index holds nothing, and the refusal can't be added after GA | 1.11 (TML-4560) | A test for each |
 | 53 | A client query refuses `eq` and `ne` with a regular expression, as a migration does since prisma/orm#31657. It finds nothing today, and the refusal can't be added after GA | 1.3 (TML-4558) | A test |
 | 54 | When a migration replaces two indexes and the second can't be built, running `prisma db migrate` again goes on. Today it can stop with `MIGRATION.PRECHECK_FAILED` and blame drift, because the first index is already replaced | 1.11 (TML-4578), no later than TML-4460; agreed with 1.2, which changes the same runner | A test on a real server, also with a migration already on disk |
-| 55 | Running a migration again that stopped part-way never drops a collection that the same migration had already dropped and created anew, and never undoes a swap made by renames. Found by reading the code; not yet seen on a server | 1.11, with TML-4578 | Both cases run on a real server, and fixed if they are real |
+| 55 | Running migrations again after a stop never drops a collection that a later migration has renamed into place, with all its documents. 8.0.1 does (run on 8.0.40), with migrations that `migration plan` advises | prisma/orm#31646 (TML-4477). It merges straight after prisma/orm#31624 | A test in that pull request |
+| 56 | The same inside one migration written by hand: a collection dropped and created anew is dropped again, and a swap by three renames is undone. Both report success. A refusal can't be added after GA | 1.11 (TML-4579, TML-4580) | A test for each |
 
 ## 2. The release
 
