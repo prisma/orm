@@ -162,18 +162,21 @@ export async function encodeParamsWithMetadata(
     return values;
   }
 
+  const encoded: unknown[] = [];
   const waiting: { readonly index: number; readonly start: () => Promise<unknown> }[] = [];
-  const encoded: unknown[] = values.map((value) => value ?? null);
-  for (const [index, value] of encoded.entries()) {
-    if (value === null) continue;
+  for (let index = 0; index < values.length; index++) {
+    const value = values[index] ?? null;
     const param = metadata[index] ?? NO_METADATA;
-    const codec = resolveParamCodec(param, contractCodecs);
-    if (!codec) continue;
-    if (param.codec?.many) {
+    const codec = value === null ? undefined : resolveParamCodec(param, contractCodecs);
+    if (!codec) {
+      encoded.push(value);
+    } else if (param.codec?.many) {
+      encoded.push(null);
       waiting.push({ index, start: () => encodeList(value, param, index, codec, ctx) });
     } else if (writesDirectly(codec)) {
-      encoded[index] = encodeDirectly(value, param, index, codec, ctx);
+      encoded.push(encodeDirectly(value, param, index, codec, ctx));
     } else {
+      encoded.push(null);
       waiting.push({ index, start: () => encodeWaiting(value, param, index, codec, ctx) });
     }
   }

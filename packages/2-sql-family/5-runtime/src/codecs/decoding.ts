@@ -11,6 +11,7 @@ import type {
   ProjectionItem,
   RawQueryAst,
   SqlCodecCallContext,
+  SyncCodecImpl,
 } from '@internal/sql-relational-core/ast';
 import { readsDirectly } from '@internal/sql-relational-core/family-wiring';
 import { blindCast } from '@internal/utils/casts';
@@ -251,116 +252,105 @@ type DecodedRow = Record<string, unknown>;
 /** Where a column's value is in a row: under its alias in a record, at its position in a list of values. */
 type Cells = Readonly<Record<string | number, unknown>>;
 
-interface ColumnReader {
+interface ColumnBase {
   readonly alias: string;
   readonly cell: string | number;
-  readonly read: (wireValue: unknown) => unknown;
-  /** `include` columns are read last, so that a codec's failure is reported before a malformed include. */
-  readonly turn: 'now' | 'waits' | 'include';
 }
+
+interface CodecColumn<C extends Codec> extends ColumnBase {
+  readonly codec: C;
+  readonly ref: ColumnRef | undefined;
+  readonly ctx: SqlCodecCallContext;
+}
+
+type Column =
+  | (ColumnBase & { readonly kind: 'unchanged' })
+  | (ColumnBase & { readonly kind: 'include' })
+  | (CodecColumn<SyncCodecImpl> & { readonly kind: 'direct' })
+  | WaitingColumn;
+
+/** A list always waits, because the `ListDecoder` that takes it apart awaits each element. */
+type WaitingColumn = CodecColumn<Codec> & { readonly kind: 'waits' | 'list' };
 
 /** Reads one row, without a promise unless a column has to wait. */
 export type RowDecoder<Source> = (row: Source) => DecodedRow | Promise<DecodedRow>;
 
-const unchanged = (wireValue: unknown): unknown => wireValue;
+/**
+ * How one column is read. The codec's call context names the column when the cell comes from a single one, as `wrapDecodeFailure` does; aggregates and computed projections get `noColumnCtx`.
+ */
+function describeColumn(
+  alias: string,
+  cell: string | number,
+  decodeCtx: DecodeContext,
+  noColumnCtx: SqlCodecCallContext,
+): Column {
+  if (decodeCtx.includeAliases.has(alias)) return { kind: 'include', alias, cell };
+
+  const codec = decodeCtx.codecs.get(alias);
+  if (!codec) return { kind: 'unchanged', alias, cell };
+
+  const ref = decodeCtx.columnRefs.get(alias);
+  const ctx: SqlCodecCallContext = ref
+    ? { ...noColumnCtx, column: { table: ref.table, name: ref.column } }
+    : noColumnCtx;
+  if (decodeCtx.manyAliases.has(alias)) return { kind: 'list', alias, cell, codec, ref, ctx };
+  return readsDirectly(codec)
+    ? { kind: 'direct', alias, cell, codec, ref, ctx }
+    : { kind: 'waits', alias, cell, codec, ref, ctx };
+}
+
+function describeColumns(
+  aliases: readonly string[],
+  cellOf: (alias: string) => string | number,
+  decodeCtx: DecodeContext,
+  rowCtx: SqlCodecCallContext,
+): readonly Column[] {
+  const { signal } = rowCtx;
+  const noColumnCtx = signal === undefined ? {} : { signal };
+  return aliases.map((alias) => describeColumn(alias, cellOf(alias), decodeCtx, noColumnCtx));
+}
 
 /**
  * Structured envelopes (any dotted `code`, per `isStructuredError`) thrown by a codec are stable by construction and pass through unchanged; every other failure is wrapped in `RUNTIME.DECODE_FAILED`. Symmetric with the encode side.
  */
 function decodeFailure(
   error: unknown,
-  alias: string,
-  ref: ColumnRef | undefined,
-  codec: Codec,
+  { alias, ref, codec }: CodecColumn<Codec>,
   wireValue: unknown,
 ): never {
   if (isStructuredError(error)) throw error;
   wrapDecodeFailure(error, alias, ref, codec, wireValue);
 }
 
-/**
- * How one column is read. The codec's call context names the column when the cell comes from a single one, as `wrapDecodeFailure` does; aggregates and computed projections get no `column`.
- *
- * A list column is taken apart by the `ListDecoder`, which awaits each element, so it always waits; an element's failure names the element.
- */
-function columnReader(
-  alias: string,
-  cell: string | number,
-  decodeCtx: DecodeContext,
-  rowCtx: SqlCodecCallContext,
+function decodeDirectly(column: CodecColumn<SyncCodecImpl>, wireValue: unknown): unknown {
+  try {
+    return column.codec.fromWireSync(wireValue, column.ctx);
+  } catch (error) {
+    decodeFailure(error, column, wireValue);
+  }
+}
+
+async function decodeWaiting(column: CodecColumn<Codec>, wireValue: unknown): Promise<unknown> {
+  try {
+    return await column.codec.fromWire(wireValue, column.ctx);
+  } catch (error) {
+    decodeFailure(error, column, wireValue);
+  }
+}
+
+/** An element's failure names the element, and a failure to take the list apart names the whole value. */
+async function decodeList(
+  column: CodecColumn<Codec>,
+  wireValue: unknown,
   listDecoder: ListDecoder,
-): ColumnReader {
-  if (decodeCtx.includeAliases.has(alias)) {
-    return {
-      alias,
-      cell,
-      turn: 'include',
-      read: (wireValue) => decodeIncludeAggregate(alias, wireValue),
-    };
+): Promise<unknown> {
+  const decodeElement = async (element: unknown): Promise<unknown> =>
+    element === null || element === undefined ? null : decodeWaiting(column, element);
+  try {
+    return await listDecoder(wireValue, decodeElement);
+  } catch (error) {
+    decodeFailure(error, column, wireValue);
   }
-
-  const codec = decodeCtx.codecs.get(alias);
-  if (!codec) {
-    return { alias, cell, turn: 'now', read: unchanged };
-  }
-
-  const ref = decodeCtx.columnRefs.get(alias);
-  const { column: _drop, ...rowCtxWithoutColumn } = rowCtx;
-  const ctx: SqlCodecCallContext = ref
-    ? { ...rowCtxWithoutColumn, column: { table: ref.table, name: ref.column } }
-    : rowCtxWithoutColumn;
-
-  if (decodeCtx.manyAliases.has(alias)) {
-    const decodeElement = async (element: unknown): Promise<unknown> => {
-      if (element === null || element === undefined) return null;
-      try {
-        return await codec.fromWire(element, ctx);
-      } catch (error) {
-        decodeFailure(error, alias, ref, codec, element);
-      }
-    };
-    return {
-      alias,
-      cell,
-      turn: 'waits',
-      read: async (wireValue) => {
-        try {
-          return await listDecoder(wireValue, decodeElement);
-        } catch (error) {
-          decodeFailure(error, alias, ref, codec, wireValue);
-        }
-      },
-    };
-  }
-
-  if (readsDirectly(codec)) {
-    return {
-      alias,
-      cell,
-      turn: 'now',
-      read: (wireValue) => {
-        if (wireValue === null) return null;
-        try {
-          return codec.fromWireSync(wireValue, ctx);
-        } catch (error) {
-          decodeFailure(error, alias, ref, codec, wireValue);
-        }
-      },
-    };
-  }
-
-  return {
-    alias,
-    cell,
-    turn: 'waits',
-    read: async (wireValue) => {
-      try {
-        return await codec.fromWire(wireValue, ctx);
-      } catch (error) {
-        decodeFailure(error, alias, ref, codec, wireValue);
-      }
-    },
-  };
 }
 
 function missingAliasError(
@@ -393,46 +383,50 @@ function missingAliasError(
 }
 
 /**
- * Reads the cells of one row, column by column. Every value that needs no waiting is read first and the columns that wait are started after it: a direct codec that throws would otherwise leave a promise behind that nobody handles. The columns that wait run concurrently, and an abort ends the wait with `RUNTIME.ABORTED` (`{ phase: 'decode' }`) even when a codec ignores the signal; such a codec finishes in the background.
+ * Reads the cells of one row, column by column. Every value that needs no waiting is read first and the columns that wait are started after it: a direct codec that throws would otherwise leave a promise behind that nobody handles. The columns that wait run concurrently, and an abort ends the wait with `RUNTIME.ABORTED` (`{ phase: 'decode' }`) even when a codec ignores the signal; such a codec finishes in the background. Includes are read last, so that a codec's failure is reported before a malformed include.
  */
 function decodeCells(
   cells: Cells,
-  columns: readonly ColumnReader[],
-  rowCtx: SqlCodecCallContext,
+  columns: readonly Column[],
+  signal: AbortSignal | undefined,
+  listDecoder: ListDecoder,
 ): DecodedRow | Promise<DecodedRow> {
   const decoded: DecodedRow = {};
-  let waiting: ColumnReader[] | undefined;
-  let includes: ColumnReader[] | undefined;
+  let waiting: WaitingColumn[] | undefined;
+  let includes: ColumnBase[] | undefined;
   for (const column of columns) {
+    const { alias, kind } = column;
     const wireValue = cells[column.cell];
-    if (column.turn === 'now') {
-      decoded[column.alias] = column.read(wireValue);
-    } else if (column.turn === 'include') {
-      decoded[column.alias] = undefined;
+    // Every alias is set here, so that the row's keys keep the order of its columns.
+    if (kind === 'include') {
+      decoded[alias] = undefined;
       includes ??= [];
       includes.push(column);
+    } else if (wireValue === null || kind === 'unchanged') {
+      decoded[alias] = wireValue;
+    } else if (kind === 'direct') {
+      decoded[alias] = decodeDirectly(column, wireValue);
     } else {
-      decoded[column.alias] = null;
-      if (wireValue !== null) {
-        waiting ??= [];
-        waiting.push(column);
-      }
+      decoded[alias] = undefined;
+      waiting ??= [];
+      waiting.push(column);
     }
   }
-  checkAborted(rowCtx, 'decode');
+  if (signal !== undefined) checkAborted({ signal }, 'decode');
   if (waiting !== undefined) {
-    return decodeWaitingCells(cells, decoded, waiting, includes, rowCtx.signal);
+    return decodeWaitingCells(cells, decoded, waiting, includes, signal, listDecoder);
   }
-  return includes === undefined ? decoded : decodeNow(cells, decoded, includes);
+  return decodeIncludes(cells, decoded, includes);
 }
 
-function decodeNow(
+function decodeIncludes(
   cells: Cells,
   decoded: DecodedRow,
-  columns: readonly ColumnReader[],
+  includes: readonly ColumnBase[] | undefined,
 ): DecodedRow {
-  for (const { alias, cell, read } of columns) {
-    decoded[alias] = read(cells[cell]);
+  if (includes === undefined) return decoded;
+  for (const { alias, cell } of includes) {
+    decoded[alias] = decodeIncludeAggregate(alias, cells[cell]);
   }
   return decoded;
 }
@@ -440,16 +434,23 @@ function decodeNow(
 async function decodeWaitingCells(
   cells: Cells,
   decoded: DecodedRow,
-  waiting: readonly ColumnReader[],
-  includes: readonly ColumnReader[] | undefined,
+  waiting: readonly WaitingColumn[],
+  includes: readonly ColumnBase[] | undefined,
   signal: AbortSignal | undefined,
+  listDecoder: ListDecoder,
 ): Promise<DecodedRow> {
-  const work = Promise.all(waiting.map(({ cell, read }) => read(cells[cell])));
+  const work = Promise.all(
+    waiting.map((column) =>
+      column.kind === 'list'
+        ? decodeList(column, cells[column.cell], listDecoder)
+        : decodeWaiting(column, cells[column.cell]),
+    ),
+  );
   const settled = await raceAgainstAbort(work, signal, 'decode');
   waiting.forEach(({ alias }, index) => {
     decoded[alias] = settled[index];
   });
-  return includes === undefined ? decoded : decodeNow(cells, decoded, includes);
+  return decodeIncludes(cells, decoded, includes);
 }
 
 /** Decodes rows that arrive as records, keyed by column name. */
@@ -459,21 +460,19 @@ export function recordDecoder(
   listDecoder: ListDecoder,
 ): RowDecoder<Readonly<Record<string, unknown>>> {
   const { aliases, aliasSource } = decodeCtx;
-  const readersOf = (names: readonly string[]) =>
-    names.map((name) => columnReader(name, name, decodeCtx, rowCtx, listDecoder));
-  const declared = aliases && readersOf(aliases);
+  const describe = (names: readonly string[]) =>
+    describeColumns(names, (name) => name, decodeCtx, rowCtx);
+  const declared = aliases && describe(aliases);
 
   return (row) => {
     checkAborted(rowCtx, 'decode');
-    if (aliases === undefined || declared === undefined) {
-      return decodeCells(row, readersOf(Object.keys(row)), rowCtx);
-    }
-    for (const alias of aliases) {
+    for (const alias of aliases ?? []) {
       if (!Object.hasOwn(row, alias)) {
-        throw missingAliasError(aliasSource, alias, aliases, Object.keys(row));
+        throw missingAliasError(aliasSource, alias, aliases ?? [], Object.keys(row));
       }
     }
-    return decodeCells(row, declared, rowCtx);
+    const columns = declared ?? describe(Object.keys(row));
+    return decodeCells(row, columns, rowCtx.signal, listDecoder);
   };
 }
 
@@ -487,14 +486,17 @@ export function valuesDecoder(
   const names = [...new Set(columns)];
   const { aliases = names, aliasSource } = decodeCtx;
   const missing = aliases.find((alias) => !columns.includes(alias));
-  const readers = aliases.map((alias) =>
-    columnReader(alias, columns.lastIndexOf(alias), decodeCtx, rowCtx, listDecoder),
+  const positions = describeColumns(
+    aliases,
+    (alias) => columns.lastIndexOf(alias),
+    decodeCtx,
+    rowCtx,
   );
 
   return (values) => {
     checkAborted(rowCtx, 'decode');
     if (missing !== undefined) throw missingAliasError(aliasSource, missing, aliases, names);
     const cells = blindCast<Cells, 'a list is read at the positions of its values'>(values);
-    return decodeCells(cells, readers, rowCtx);
+    return decodeCells(cells, positions, rowCtx.signal, listDecoder);
   };
 }

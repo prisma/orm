@@ -1,6 +1,6 @@
 # ADR 204 — Single-Path Async Codec Runtime
 
-> **Update — a SQL codec that never waits is used without a promise.** [ADR 362](ADR%20362%20-%20A%20SQL%20codec%20that%20never%20waits%20is%20used%20without%20a%20promise.md) adds the synchronous path this ADR left room for. The public `Codec` interface is as described here: both query-time methods return promises, and any caller may await them. In the SQL runtime, a value whose codec extends `SyncCodecImpl` takes the direct path instead of being awaited. Where this ADR says that the runtime always awaits, that now holds for MongoDB, and in SQL for every other codec and for list columns.
+> **Update — a SQL codec that never waits is used without a promise.** [ADR 362](ADR%20362%20-%20A%20SQL%20codec%20that%20never%20waits%20is%20used%20without%20a%20promise.md) adds the synchronous path this ADR left room for. The public `Codec` interface is as described here: both query-time methods return promises, and any caller may await them. In the SQL family, a value whose codec extends `SyncCodecImpl` is converted by a synchronous method instead of being awaited. Where this ADR says that the runtime always awaits, that holds for MongoDB, and in SQL for every other codec, for a subclass that overrides the asynchronous method, and for lists.
 
 > **Update — `targetTypes` is removed** by [ADR 254 — Data types and casts](ADR%20254%20-%20Data%20types%20and%20casts.md): a codec names the data type it represents, and the data type declares how the database names the type. Where this ADR names `targetTypes`, it describes the codec shape of its time.
 
@@ -169,7 +169,7 @@ Encode and decode failures continue to be wrapped in the standard envelope shape
 A synchronous path is an **additive**, opt-in extension of this design, and the SQL family has one: `SyncCodecImpl`, described in [ADR 362](ADR%20362%20-%20A%20SQL%20codec%20that%20never%20waits%20is%20used%20without%20a%20promise.md). It could be added without breaking a codec or a caller because the public surface has none of the following, and it still has none of them:
 
 1. A sync/async marker on the public `Codec` interface (no `runtime`, `kind`, or equivalent field).
-2. Published predicates that tell a synchronous codec from an asynchronous one. The SQL runtime and the ORM client share theirs inside one package.
+2. Published predicates that tell a synchronous codec from an asynchronous one. The SQL family's own are internal to the published package `@prisma/orm-family-sql`.
 3. Conditional return types tied to async-ness on the public interface.
 4. A `TRuntime` generic on `Codec`.
 5. Public guarantees that depend on async-ness (e.g., "errors arrive via promise rejection" instead of "errors are wrapped in the standard envelope").
@@ -183,9 +183,9 @@ Every cell encode/decode allocates one Promise even when the codec body is synch
 The runtime is mitigated by two factors:
 
 - **V8/JSC fast-async paths.** Modern engines (V8 since the 2018 fast-async revamp; JSC similarly) recognize already-resolved Promises in `Promise.all` continuations and resume on a single microtask tick after the last cell settles. Per-row microtask cost is O(1), not O(M).
-- **The direct path.** A SQL codec that extends `SyncCodecImpl` costs no promise ([ADR 362](ADR%20362%20-%20A%20SQL%20codec%20that%20never%20waits%20is%20used%20without%20a%20promise.md)).
+- **The synchronous path.** A value whose SQL codec extends `SyncCodecImpl` costs no promise, except in a list ([ADR 362](ADR%20362%20-%20A%20SQL%20codec%20that%20never%20waits%20is%20used%20without%20a%20promise.md)).
 
-Where neither applies, as for an encrypting codec, the cost of the promise is small beside the work the codec waits for.
+For a codec that has to wait, such as an encrypting one, the promise costs little beside the work it waits for.
 
 ### Type-checking overhead
 
