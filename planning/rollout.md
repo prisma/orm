@@ -69,6 +69,7 @@ First version 2026-12-24, from the PostgreSQL checklist (`planning/rollout-8.0.m
 | 54 | When a migration replaces two indexes and the second can't be built, running `prisma db migrate` again goes on. Today it can stop with `MIGRATION.PRECHECK_FAILED` and blame drift, because the first index is already replaced | 1.11 (TML-4578), no later than TML-4460; agreed with 1.2, which changes the same runner | A test on a real server, also with a migration already on disk |
 | 55 | Running migrations again after a stop never drops a collection that a later migration has renamed into place, with all its documents. 8.0.1 does (run on 8.0.40), with migrations that `migration plan` advises | prisma/orm#31646 (TML-4477). It merges straight after prisma/orm#31624 | A test in that pull request |
 | 56 | The same inside one migration written by hand: a collection dropped and created anew is dropped again, and a swap by three renames is undone. Both report success. A refusal can't be added after GA | 1.11 (TML-4579, TML-4580) | A test for each |
+| 57 | prisma/orm#31648 (`db migrate` waits for an unfinished index build) ships in the same release as prisma/orm#31646. Without it, a migration whose index build fails after a killed run is recorded as finished, and only `db verify` shows the missing index | 1.11 (TML-4483) | Both are released |
 
 ## 2. The release
 
