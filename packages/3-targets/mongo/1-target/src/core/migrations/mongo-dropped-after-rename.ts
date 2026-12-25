@@ -253,10 +253,9 @@ export async function dropOfRenamedCollection(
   const collection = listed.find(({ type }) => type === undefined || type === 'collection')?.[
     'name'
   ];
+  const namesDatabase = copiesNameDatabase(operations);
   const database =
-    copiesNameDatabase(operations) && typeof collection === 'string'
-      ? await databaseOf(collection)
-      : undefined;
+    namesDatabase && typeof collection === 'string' ? await databaseOf(collection) : undefined;
   const boundToFail = new PendingCollections(operations, exists, database).endangeredDrop(
     ({ renames, failing }) => exists(renames[0].to) || failing === renames[0],
   );
@@ -290,6 +289,10 @@ export async function dropOfRenamedCollection(
   };
   const made = boundToFail === undefined ? madeSourceOf(failing.from, failing.step) : undefined;
 
+  const databaseUnknown =
+    namesDatabase && database === undefined
+      ? ' A pending copy names the database it writes into, and Prisma could not read the name of this one. If the copy writes into this database, take the name of the database out of it, and run the command again.'
+      : '';
   const stillToRename = `Migration ${JSON.stringify(renaming)} is still to rename collection ${failing.from} to ${failing.to}`;
   const sameMigration = dropping === renaming;
   const undoText = (madeByWrite?: string) =>
@@ -320,7 +323,7 @@ export async function dropOfRenamedCollection(
             why: `${stillToRename}, but the database has no ${from}, and nothing before that can make one. An earlier db migrate may have renamed it, and a later one may have dropped it under the name ${name}, as can happen after a stop of Prisma 8.0.1. Look for ${from} in a backup made before the first db migrate that stopped. Do not run db sign or db update. If a db migrate has stopped on this database, follow ${UPGRADE_SECTION}, which says what to restore. Otherwise restore ${from} and run the command again. Only if you know that ${from} held nothing, create it empty instead.`,
           };
   return migrationRunnerFailure('MIGRATION.PRECHECK_FAILED', summary, {
-    why,
+    why: `${why}${databaseUnknown}`,
     meta: {
       operationId: operations[found.operation]?.id,
       droppedCollection: name,
@@ -396,7 +399,7 @@ function sameMigrationText(
       : `rename ${madeByWrite} to an unused name, and copy the documents of it that you need back at the end; then `;
   const checkFirst =
     owner === 'application'
-      ? `if that has already changed the documents and must not change them twice, give it a check in migration.ts and run that file with node. If the migration also fills ${from} from ${to}, that copy runs again too, and from a missing ${to} it empties ${from}: first give it a check that finds the documents of ${to} missing in ${from}, and run migration.ts with node, because db migrate reads ops.json.`
-      : `if that has already changed the documents and must not change them twice, or if it fills ${from} from ${to}, which from a missing ${to} empties ${from}, it needs a check first. ${EXTENSION_MIGRATION_TEXT}: stop here until you have a version that adds the check.`;
+      ? `if that has already changed the documents and must not change them twice, give it a check in migration.ts and run that file with node. If the migration also fills ${from} from ${to}, that copy runs again too, and from a missing ${to} a $out empties ${from}: first give it a check that finds the documents of ${to} missing in ${from}, and run migration.ts with node, because db migrate reads ops.json.`
+      : `if that has already changed the documents and must not change them twice, or if it fills ${from} from ${to} with $out, which empties ${from} when ${to} is missing, it needs a check first. ${EXTENSION_MIGRATION_TEXT}: stop here until you have a version that adds the check.`;
   return `first follow ${UPGRADE_SECTION} if db migrate of Prisma 8.0.1 stopped on this database. Otherwise the migration runs again from its first operation, also a data transform without a check: ${checkFirst} Then ${aside}rename it back in mongosh with ${back}, and run the command again.`;
 }

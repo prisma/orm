@@ -360,7 +360,7 @@ describe('dropOfRenamedCollection', () => {
 
     expect(why).toContain('also a data transform without a check');
     expect(why).toMatch(
-      /give it a check in migration\.ts and run that file with node\. .*from a missing a it empties b: first give it a check that finds the documents of a missing in b, and run migration\.ts with node, .* Then rename it back/,
+      /give it a check in migration\.ts and run that file with node\. .*from a missing a a \$out empties b: first give it a check that finds the documents of a missing in b, and run migration\.ts with node, .* Then rename it back/,
     );
   });
 
@@ -385,7 +385,10 @@ describe('dropOfRenamedCollection', () => {
         },
         'app',
       ),
-    ).toMatchObject({ code: 'MIGRATION.PRECHECK_FAILED' });
+    ).toMatchObject({
+      code: 'MIGRATION.PRECHECK_FAILED',
+      why: expect.stringContaining('Prisma could not read the name of this one'),
+    });
   });
 
   it('stops when one operation both drops and renames', async () => {
