@@ -427,6 +427,28 @@ describe('a validator change of a migration, over a condition somebody added by 
     }
   });
 
+  it.each([
+    ['db migrate, when the option accepts it', migration],
+    ['db update', undefined],
+  ])('removes a condition that a check cannot compare, under %s', async (_name, directory) => {
+    const owner = { $ref: 'users', $id: new ObjectId('64b000000000000000000001'), $db: 'crm' };
+    await createUsers({ $jsonSchema: usersSchema(name), owner });
+    const operation = collMod(
+      'users',
+      {
+        validator: { $jsonSchema: usersSchema(both) },
+        validationLevel: 'strict',
+        validationAction: 'error',
+      },
+      directory === undefined ? {} : { removeConditions: { owner } },
+    );
+
+    const result = await run([operation], usersContract(both), directory);
+
+    expect(result.ok, JSON.stringify(result)).toBe(true);
+    expect(await validatorOf()).toEqual({ $jsonSchema: usersSchema(both) });
+  });
+
   it('leaves a check it cannot evaluate to the run, which names the operation', async () => {
     await createUsers({ $jsonSchema: usersSchema(name) });
     const operation = usersValidatorChange(both);

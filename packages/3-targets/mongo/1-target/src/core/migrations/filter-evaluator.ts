@@ -48,13 +48,28 @@ function refuseAmbiguousReference(value: unknown): void {
   );
 }
 
-/** Refuses such a reference anywhere in a value that a check compares with a document or an array. */
+/** Refuses such a reference anywhere in a value that equals the document or the array a check compares it with under one reading. */
 function refuseAmbiguousReferences(value: unknown): void {
   refuseAmbiguousReference(value);
   if (Array.isArray(value)) for (const entry of value) refuseAmbiguousReferences(entry);
   else if (isPlainDocument(value) || isReference(value)) {
     for (const [, entry] of documentEntries(value)) refuseAmbiguousReferences(entry);
   }
+}
+
+/** A value with each reference in the one form the driver reads its two readings as, so that values which differ in this form differ whichever reading was stored. */
+function asDriverReads(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(asDriverReads);
+  if (!isPlainDocument(value) && !isReference(value)) return value;
+  const document = Object.fromEntries(
+    documentEntries(value).map(([name, entry]) => [name, asDriverReads(entry)]),
+  );
+  const { $ref, $id, $db, ...rest } = document;
+  if (typeof $ref !== 'string' || $id === undefined) return document;
+  const [db, collection, ...more] = $ref.split('.');
+  return collection === undefined || more.length > 0
+    ? { $ref, $id, $db, ...rest }
+    : { $ref: collection, $id, $db: db, ...rest };
 }
 
 function isPlainDocument(value: unknown): value is object {
@@ -156,9 +171,12 @@ function evaluateFieldOp(op: string, found: unknown, expected: MongoValue): bool
   const actual = found === MISSING ? null : found;
   const compared: readonly unknown[] =
     op === '$in' && Array.isArray(expected) ? expected : [expected];
-  if (compared.some((value) => Array.isArray(value) || isPlainDocument(value))) {
-    refuseAmbiguousReferences(actual);
-  }
+  const mayBeEqual = compared.some(
+    (value) =>
+      (Array.isArray(value) || isPlainDocument(value)) &&
+      deepEqual(asDriverReads(actual), asDriverReads(value)),
+  );
+  if (mayBeEqual) refuseAmbiguousReferences(actual);
   if (ORDERING_OPERATORS.has(op) && expected instanceof Date) refuseDateOutOfRange(op, actual);
   if (actual === undefined && compared.includes(null)) {
     throw unsupported(
@@ -195,7 +213,7 @@ function evaluateFieldOp(op: string, found: unknown, expected: MongoValue): bool
  * - `$gt`, `$gte`, `$lt` and `$lte` hold only between two values of the same type, as in MongoDB. Comparing with a value `compareBsonScalars` gives no order, such as a document, `MinKey` or `NaN`, is not supported.
  * - `$expr`, and `$in` with a regular expression, are not supported.
  * - Ordering a stored date outside the range of a JavaScript `Date` is refused.
- * - The collection and the database of a reference are refused when the driver reads two different documents alike; see `refuseAmbiguousReference`.
+ * - The collection and the database of a reference are refused when the driver reads two different documents alike and the result depends on which one is stored; see `refuseAmbiguousReference`.
  */
 export class FilterEvaluator implements MongoFilterVisitor<boolean> {
   private doc: Record<string, unknown> = {};

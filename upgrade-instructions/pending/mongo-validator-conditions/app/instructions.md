@@ -42,7 +42,7 @@ db.runCommand({
 });
 ```
 
-`mongosh` leaves out the option `x` of a regular expression when it reads the present validator, so put back every condition that has one, not only the one that is missing. Don't copy a validator with `EJSON.stringify` to read it back with `EJSON.parse`: that turns `{ $regex: '^a', $ne: 'admin' }` into a regular expression and drops the `$ne`. If `prisma db verify` also reports that the collection's `$jsonSchema` differs, somebody changed that by hand too: keep a copy of it from `prisma db schema --json`.
+`mongosh` leaves out the option `x` of a regular expression when it reads the present validator, so put back every condition that has one, not only the one that is missing. Don't copy a validator with `EJSON.stringify` to read it back with `EJSON.parse`: that turns `{ $regex: '^a', $ne: 'admin' }` into a regular expression and drops the `$ne`. `prisma db verify` may also report that the collection's `$jsonSchema` differs. A change of the model that this database hasn't got yet is the usual cause, and needs nothing. Otherwise somebody changed it by hand: keep a copy of what this prints in `mongosh`, which keeps ObjectIds and dates: `EJSON.stringify(db.getCollectionInfos({ name: 'users' })[0].options.validator.$jsonSchema, null, 2, { relaxed: false })`.
 
 Then choose one of these with the user:
 
