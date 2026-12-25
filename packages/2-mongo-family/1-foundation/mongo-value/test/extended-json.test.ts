@@ -497,6 +497,14 @@ describe('mongoshText', () => {
     expect(mongoshText({ a: { $oid: id } })).toBe(`{"a":{"$oid":"${id}"}}`);
   });
 
+  it('prints a field named __proto__ so that it stays a field', () => {
+    const value = JSON.parse('{"a":[{"__proto__":{"$exists":true}}]}');
+    const text = mongoshText(value);
+    expect(text).toBe('{"a":[{["__proto__"]:{"$exists":true}}]}');
+    expect(new Function(`return ${text}`)()).toEqual(value);
+    expect(Object.keys(new Function(`return ${text}`)().a[0])).toEqual(['__proto__']);
+  });
+
   it('prints a DBRef as the document the driver read it from', () => {
     expect(mongoshText({ a: new DBRef('users', new ObjectId(id)) })).toBe(
       `{"a":{"$ref":"users","$id":ObjectId("${id}")}}`,

@@ -2086,7 +2086,7 @@ export class MongoMigrationRunner {
     const [first, ...others] = conditionsRemovedNow(
       { operation, migration: dirName, space },
       await this.deps.inspectionExecutor.listCollections(new ListCollectionsCommand()),
-      before,
+      { earlier: before, later: operations.slice(operationIndex + 1) },
     );
     return first === undefined
       ? undefined

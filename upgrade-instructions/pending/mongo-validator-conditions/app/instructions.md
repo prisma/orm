@@ -27,24 +27,22 @@ Without `--schema-only`, a database that has migrations pending stops at its con
 
 `users/validator:$expr` names a collection and a condition. An extra `users/validator` is a validator on a collection for which the contract has none. If there is no such line, there is nothing to do for that database. In a pipeline that runs `prisma db verify --strict`, such a condition now fails the run.
 
-Otherwise ask the user what the condition is for, and whether it is written down anywhere else. Keep a copy of the validator. In `mongosh`:
+A collection that is in no contract is listed only by its name, without its validator. If one of the project's migrations sets a validator there, look at it with the command below.
+
+Otherwise ask the user what the condition is for, and whether it is written down anywhere else. Keep a copy of the validator. In `mongosh`, this prints a line that sets it again exactly as it was:
 
 ```js
-EJSON.stringify(db.getCollectionInfos({ name: 'users' })[0].options, { relaxed: false });
+const { validator, validationLevel = 'strict', validationAction = 'error' } = db.getCollectionInfos({ name: 'users' })[0].options;
+const saved = EJSON.stringify({ collMod: 'users', validator, validationLevel, validationAction }, { relaxed: false });
+print(`db.runCommand(EJSON.parse(${JSON.stringify(saved)}, { relaxed: false }))`);
 ```
 
-To set it again exactly as it was, put the printed text between the backticks. Write a backtick in it as `\u0060`:
-
-```js
-db.runCommand({ collMod: 'users', ...EJSON.parse(String.raw`…`, { relaxed: false }) });
-```
-
-This works for a collection with only a validator. If the text also has other options, such as `capped`, keep only `validator`, `validationLevel` and `validationAction`. `mongosh` leaves out the option `x` of a regular expression when it reads one. Don't run it after a migration has changed the validator: it brings back the old `$jsonSchema`, and MongoDB then refuses documents with the new fields.
+`mongosh` leaves out the option `x` of a regular expression when it reads one. Don't run the printed line after a migration has changed the validator: it brings back the old `$jsonSchema`, and MongoDB then refuses documents with the new fields.
 
 Then choose one of these with the user:
 
 - **It can go.** `prisma db update` removes the condition and prints the old validator; run it with `--dry-run` first, because it prints when it ends. `prisma db migrate` doesn't remove it: it stops at a migration that sets the validator of that collection, normally before it changes anything. Its error gives two lines for `mongosh`. Keep the one that adds the condition again, run the one that removes it, then run `prisma db migrate` again. A condition you add back is enforced with the validation level and action the migration sets, normally `strict` and `error`.
-- **It has to stay.** Write it into the validator of every pending migration that sets this collection's validator, in its `migration.ts`, beside the `$jsonSchema` that is there. The error of `prisma db migrate` names them all. Run each file with `node` and deploy. If no such migration is pending, there is nothing to change now. `prisma db verify` goes on warning about the condition and `--strict` fails, so a pipeline has to go without `--strict`. Each later migration that changes the validator has to set it again. If one leaves it out, a database that has passed the earlier migration stops, but a new database loses the condition without a message.
+- **It has to stay.** Write it into the validator of every pending migration that sets this collection's validator, in its `migration.ts`, beside the `$jsonSchema` that is there. The error of `prisma db migrate` names them all. `setValidation` takes only a `$jsonSchema`, so replace it with a `collMod` that has the whole validator. If the operation already sets a condition of that name, put both into a `$and` in its place, `$and: [{ $expr: <its own> }, { $expr: <the rule> }]`, and add `removeConditions: ['$expr']` to its last argument. Run each file with `node` and deploy. A database that has already applied the migration doesn't run it again. If the condition has to be there too, add it in `mongosh`: `db.runCommand({ collMod: 'users', validator: { ...db.getCollectionInfos({ name: 'users' })[0].options.validator, $expr: <the rule> } })`. If no such migration is pending, there is nothing to change now. `prisma db verify` goes on warning about the condition and `--strict` fails, so a pipeline has to go without `--strict`. Each later migration that changes the validator has to set it again. If one leaves it out, a database that has passed the earlier migration stops, but a new database loses the condition without a message.
 - **It has to stay, and Prisma no longer has to manage the collection.** In a contract written in TypeScript, set `controlPolicy: 'external'` on the model, run `prisma contract emit`, and plan a migration. From then on Prisma sets neither the validator nor the indexes of that collection and doesn't create it. `prisma db verify` accepts the condition, and still fails when an index the contract declares is missing. A new database doesn't get the condition by itself. A migration that is already pending still sets the validator, so get that one through first in one of the ways above. Tell the user two more costs:
   - The `$jsonSchema` Prisma set before stays in the database and allows no other fields. A field added to the model later is refused on write, while `prisma db verify --strict` passes. So once the migration is deployed, take it out in each database and keep only the condition:
 

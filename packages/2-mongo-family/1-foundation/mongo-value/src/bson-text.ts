@@ -172,6 +172,11 @@ function storedScalarText(json: object, key: string, printing: Printing): string
   }
 }
 
+/** `"__proto__": …` in an object literal sets the prototype and no field, unless the name is computed. */
+function memberName(name: string): string {
+  return name === '__proto__' ? '["__proto__"]' : JSON.stringify(name);
+}
+
 function bsonText(value: unknown, printing: Printing): string {
   const scalar = scalarText(value, printing.language);
   if (scalar !== undefined) return scalar;
@@ -181,7 +186,7 @@ function bsonText(value: unknown, printing: Printing): string {
     const stored = key === undefined ? undefined : storedScalarText(value, key, printing);
     if (stored !== undefined) return stored;
     const entries = documentEntries(value).filter(([, entry]) => entry !== undefined);
-    return `{${entries.map(([name, entry]) => `${JSON.stringify(name)}:${bsonText(entry, printing)}`).join(',')}}`;
+    return `{${entries.map(([name, entry]) => `${memberName(name)}:${bsonText(entry, printing)}`).join(',')}}`;
   }
   return JSON.stringify(value) ?? String(value);
 }

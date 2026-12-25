@@ -227,6 +227,37 @@ describe('conditionsRemovedByRun', () => {
     );
   });
 
+  it('names the collection as a later operation renames it, in the line that adds the rule', async () => {
+    const [first] = await conditionsRemovedByRun(
+      [change, renameCollection('users', 'members')].map((operation) => ({
+        operation,
+        migration: 'm',
+        space: 'app',
+      })),
+      [collection('users', { $jsonSchema, ...rule })],
+      async () => false,
+    );
+    if (first === undefined) throw new Error('Expected conditions');
+    const { why } = removedConditionsFailure([first], { rerun: 'Again.', started: false });
+    const commands = why?.split('\n').filter((line) => line.startsWith('db.runCommand('));
+    expect(commands?.map((line) => line.slice(0, 35))).toEqual([
+      expect.stringContaining('"collMod":"members"'),
+      expect.stringContaining('"collMod":"users"'),
+    ]);
+  });
+
+  it('says that a reference with $db may have been written in another way', async () => {
+    const owner = { $ref: 'files', $id: 'a', $db: 'fs' };
+    const [first] = await conditionsRemovedByRun(
+      [{ operation: change, migration: 'm', space: 'app' }],
+      [collection('users', { $jsonSchema, owner })],
+      async () => false,
+    );
+    if (first === undefined) throw new Error('Expected conditions');
+    const { why } = removedConditionsFailure([first], { rerun: 'Again.', started: false });
+    expect(why).toContain('correct the line before you use it');
+  });
+
   it('leaves out what to write when every operation sets a condition of the name itself', async () => {
     const [first] = await conditionsRemovedByRun(
       [

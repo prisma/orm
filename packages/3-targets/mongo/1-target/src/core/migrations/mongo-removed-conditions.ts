@@ -17,6 +17,7 @@ import { mongoshText } from '@internal/mongo-value/extended-json';
 import {
   addConditionsCommand,
   KEEP_RULE_TEXT,
+  referenceNote,
   setValidatorCommand,
 } from './mongo-replaced-validators';
 
@@ -31,7 +32,7 @@ export interface LiveValidator {
   readonly validationAction: unknown;
 }
 
-/** An operation of a migration on disk. `db update` and `db init` plan theirs from the contract and print what they remove, so they stop at no condition. */
+/** An operation of a migration on disk. Those `db update` and `db init` plan from the contract are not among them: the plan prints what they remove. An extension's migrations are, whichever command applies them. */
 export interface MigrationOperation {
   readonly operation: AnyMongoMigrationOperation;
   readonly migration: string;
@@ -40,7 +41,7 @@ export interface MigrationOperation {
 
 /** An operation that would remove conditions, beside the `$jsonSchema`, that a validator has now. */
 export interface RemovedConditions extends MigrationOperation {
-  /** The name the operation has for the collection. */
+  /** The name the collection has after the run. */
   readonly collection: string;
   readonly live: LiveValidator;
   readonly conditions: readonly string[];
@@ -187,23 +188,24 @@ export async function conditionsRemovedByRun(
 ): Promise<readonly RemovedConditions[]> {
   const held = new HeldConditions(collections);
   const found: RemovedConditions[] = [];
-  for (const entry of entries) {
+  for (const [index, entry] of entries.entries()) {
     const { operation } = entry;
     if (isMongoDmlOperation(operation)) continue;
     const listing = held.listingFor(operation);
     if (listing !== undefined && (await isDone(operation, listing))) continue;
-    found.push(...held.pass(entry));
+    const later = entries.slice(index + 1).map((next) => next.operation);
+    found.push(...held.pass(entry).map((removed) => renamedBy(later, removed)));
   }
   return found;
 }
 
 /**
- * What an operation whose turn it is would remove from the validators the database has now. `earlier` are all operations of the plan before it. A condition that one of them sets to the same value was not in the database when the run started, or the look before the run would have named this operation. It is in `ops.json`, so it is not lost.
+ * What an operation whose turn it is would remove from the validators the database has now. `earlier` and `later` are all other operations of the plan. A condition that an earlier one sets to the same value was not in the database when the run started, or the look before the run would have named this operation. It is in `ops.json`, so it is not lost.
  */
 export function conditionsRemovedNow(
   entry: MigrationOperation,
   collections: readonly CollectionInfo[],
-  earlier: readonly AnyMongoMigrationOperation[],
+  { earlier, later }: Readonly<Record<'earlier' | 'later', readonly AnyMongoMigrationOperation[]>>,
 ): readonly RemovedConditions[] {
   const setEarlier = validatorsSetBy(earlier);
   return new HeldConditions(collections).pass(entry).flatMap((removed) => {
@@ -215,8 +217,22 @@ export function conditionsRemovedNow(
     const conditions = removed.conditions.filter(lost);
     return conditions.length === 0
       ? []
-      : [{ ...removed, conditions, replaced: removed.replaced.filter(lost) }];
+      : [renamedBy(later, { ...removed, conditions, replaced: removed.replaced.filter(lost) })];
   });
+}
+
+/** The same finding, with the name the collection has after the operations that follow. */
+function renamedBy(
+  later: readonly AnyMongoMigrationOperation[],
+  removed: RemovedConditions,
+): RemovedConditions {
+  let { collection } = removed;
+  for (const command of later.flatMap(commandsOf)) {
+    if (command instanceof RenameCollectionCommand && command.collection === collection) {
+      collection = command.to;
+    }
+  }
+  return { ...removed, collection };
 }
 
 /** Every validator the operations set, by the name its collection has after them. */
@@ -291,12 +307,14 @@ function collectionText(removed: readonly [RemovedConditions, ...RemovedConditio
   );
   const { conditions, them } = counted(names);
   const collection = removed.at(-1)?.collection ?? live.collection;
+  const adds = addConditionsCommand(collection, lost);
   const replaced = [...new Set(removed.flatMap((entry) => entry.replaced))];
   const replaces =
     replaced.length === 0 ? '' : `, in place of the ${replaced.join(', ')} an operation below sets`;
   return [
-    `Collection ${live.collection}: the validator holds ${conditions}. The database may hold the only copy, so keep this line. In mongosh it adds ${them} to the validator that collection ${collection} has at that time${replaces}:`,
-    addConditionsCommand(collection, lost),
+    `Collection ${live.collection}: the validator holds ${conditions}. The database may hold the only copy, so keep this line. After the run, it adds ${them} in mongosh to the validator that collection ${collection} then has${replaces}:`,
+    adds,
+    ...referenceNote(adds),
     `This line removes ${them} from this database:`,
     setValidatorCommand({ ...live, validator: kept }),
     ...removed.map(operationText),
