@@ -217,9 +217,9 @@ function removalText(removed: RemovedConditions): string {
 }
 
 const CHANGE_MIGRATION_TEXT = [
-  'If a rule has to stay, change the operation in the migration\'s migration.ts as given above. In TypeScript, write ObjectId("…") as new ObjectId("…") and ISODate("…") as new Date("…"); @prisma/orm-mongo/bson exports the BSON classes. setValidation takes only a $jsonSchema, so use collMod in its place. db verify goes on warning about the rule, and fails on it with --strict. Each later migration that changes this validator has to set the rule again.',
-  'If it may go, remove it from this database with the second line, or name it in removeConditions.',
-  'After a change, run that migration.ts with node, and deploy it. This is safe when another database has applied the migration, because the contract it ends at stays the same; that database only needs the first line when the rule has to be there too.',
+  'If a rule has to stay, change the operation in the migration\'s migration.ts as given above, and leave its own $jsonSchema as it is. In TypeScript, write ObjectId("…") as new ObjectId("…") and ISODate("…") as new Date("…"); @prisma/orm-mongo/bson exports the BSON classes. setValidation takes only a $jsonSchema, so use collMod in its place. db verify goes on warning about the rule, and fails on it with --strict. Each later migration that changes this validator has to set the rule again.',
+  'If it may go, run the line that removes it from this database, or name it in removeConditions.',
+  'After a change, run that migration.ts with node, and deploy it. This is safe when another database has applied the migration, because the contract it ends at stays the same. That database does not get a rule you wrote into the migration: add it there with the line that adds it.',
 ];
 
 /**
@@ -245,7 +245,7 @@ export function removedConditionsFailure(
         ...(removed.some((entry) => !isOfExtension(entry)) ? CHANGE_MIGRATION_TEXT : []),
         ...(removed.some(isOfExtension)
           ? [
-              'Only a new version of an extension can change its migration. So remove the condition from this database with the second line, and when the rule has to stay, add it again with the first line after the run.',
+              'Only a new version of an extension can change its migration. So run the line that removes the condition from this database, and when the rule has to stay, run the line that adds it after the run.',
             ]
           : []),
         rerun,

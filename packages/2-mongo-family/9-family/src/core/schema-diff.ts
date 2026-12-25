@@ -126,10 +126,10 @@ export function diffMongoSchemas(
 }
 
 /** Says what the ways on are, because the command's own advice is `db update`, which deletes the rule, or a change of the contract, which cannot hold it. */
-function addedByHand(what: string): NodeMismatchExplanation {
+function addedByHand(collection: string, what: string): NodeMismatchExplanation {
   return {
     cause: 'differs',
-    text: `Somebody added ${what}, and the database may hold the only copy. A contract cannot hold it, and db update removes it. Run db update --dry-run first to see it in full. To keep it, set controlPolicy: 'external' on the model in a contract written in TypeScript`,
+    text: `Somebody added ${what}, and the database may hold the only copy. A contract cannot hold it, and db update removes it. So ask first what it is for, and look at it in mongosh: db.getCollectionInfos({ name: ${JSON.stringify(collection)} })[0].options.validator. To keep it, go on without --strict, or set controlPolicy: 'external' on the model, which only a contract written in TypeScript can do and which leaves the indexes of the collection to you too`,
   };
 }
 
@@ -212,7 +212,7 @@ function diffValidator(
       {
         path: [collName, 'validator'],
         actual: live.validator,
-        explanation: addedByHand('this validator, for which the contract has none'),
+        explanation: addedByHand(collName, 'this validator, for which the contract has none'),
       },
       strict ? 'fail' : 'warn',
       failures,
@@ -250,7 +250,7 @@ function diffValidator(
       {
         path: [collName, `validator:${condition}`],
         actual: liveVal,
-        explanation: addedByHand(`the condition ${condition} to this validator`),
+        explanation: addedByHand(collName, `the condition ${condition} to this validator`),
       },
       strict ? 'fail' : 'warn',
       failures,

@@ -13,7 +13,7 @@ import type { MongoPlannerConflict } from './mongo-planner-conflict';
 
 /** How to keep a rule that a contract cannot hold. */
 export const KEEP_RULE_TEXT =
-  "A contract cannot hold a rule of your own. For good, set controlPolicy: 'external' on the model in a contract written in TypeScript, emit it, and plan a migration. From then on Prisma sets neither the validator nor the indexes of that collection, and db verify accepts the rule. A new database gets the rule only when you add it there.";
+  "A contract cannot hold a rule of your own. To keep one for good, set controlPolicy: 'external' on the model, which a contract written in TypeScript can do and a Prisma schema cannot, emit it, and plan a migration. From then on Prisma sets neither the validator nor the indexes of that collection, and db verify accepts the rule. A new database gets the rule only when you add it there.";
 
 /** The names of the conditions a validator has beside its `$jsonSchema`, in words, or `undefined` when it has none. */
 export function otherConditionsText(
