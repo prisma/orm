@@ -1,5 +1,13 @@
 import { execFileSync, fork } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -344,6 +352,33 @@ describe('all publish shells packed and installed together', () => {
       }
     }
     expect(problems).toEqual([]);
+  });
+
+  it('emits public imports for a Mongo contract when the project has no package.json', () => {
+    const manifest = join(scratch, 'package.json');
+    const savedManifest = `${manifest}.saved-for-no-package-json-test`;
+    renameSync(manifest, savedManifest);
+    try {
+      expect(existsSync(manifest)).toBe(false);
+      const script = [
+        "import { mkdirSync, writeFileSync } from 'node:fs';",
+        "import { join } from 'node:path';",
+        "const dir = join(process.cwd(), 'emit-mongo-no-package-json');",
+        'mkdirSync(dir, { recursive: true });',
+        "const contract = join(dir, 'contract.prisma');",
+        'writeFileSync(contract, \'// use prisma-8\\n\\nmodel User {\\n  id ObjectId @id @map("_id")\\n}\\n\');',
+        "const { defineConfig } = await import('@prisma/orm-mongo/config');",
+        'const config = defineConfig({ contract });',
+        "const { createMongoControlClient } = await import('@prisma/orm-mongo/control');",
+        'const emitted = await createMongoControlClient().emit({ contractConfig: config.contract });',
+        'if (!emitted.ok) throw new Error(JSON.stringify(emitted.failure));',
+        "console.log(JSON.stringify([...new Set([...emitted.value.contractDts.matchAll(/from '([^']+)'/g)].map(([, module]) => module))]));",
+      ].join('\n');
+      const modules: string[] = JSON.parse(runInScratch(scratch, script));
+      expect(modules).toEqual(['@prisma/orm-mongo/contract-types']);
+    } finally {
+      renameSync(savedManifest, manifest);
+    }
   });
 
   it('ships no type declaration naming an @internal module in any built or declaration file', () => {
