@@ -15,7 +15,12 @@ import {
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { MongoServerError } from 'mongodb';
 import { describe, expect, it } from 'vitest';
-import { createIndex, dataTransform, dropIndex } from '../src/core/migrations/migration-factories';
+import {
+  createIndex,
+  dataTransform,
+  dropIndex,
+  renameCollection,
+} from '../src/core/migrations/migration-factories';
 import {
   ADOPT_FIRST,
   ALL_POLICY,
@@ -327,7 +332,7 @@ async function runDirectories(
 }
 
 const planAgain = (from: string) =>
-  `then run \`prisma contract emit\`; then delete this migration and every later one, but first copy what you wrote in them by hand; then run \`prisma migration plan --from ${from}\`; if you copied anything, add it to the new migration.ts and run that file with node; then run the command again`;
+  `then run \`prisma contract emit\`; then run \`prisma migration plan --from ${from}\`; then copy what you wrote by hand in this migration and every later one into the new migration.ts, and run that file with node if you copied anything; then delete this migration and every later one, but not the new one; then run the command again`;
 const startsAgain =
   'The database is recorded at contract c0, so the next run starts at migration "001" again.';
 const editIt =
@@ -431,7 +436,7 @@ describe('MongoMigrationRunner, a createIndex on only _id', () => {
   });
 });
 
-function contractWithIndex(name: string, field: string): MongoContract {
+function contractWithIndex(name: string, field: string, collection = 'users'): MongoContract {
   const indexes = [{ name, keys: [{ field, direction: 1 }] }];
   return {
     ...makeContract('dest'),
@@ -441,7 +446,7 @@ function contractWithIndex(name: string, field: string): MongoContract {
         unbound: {
           id: 'unbound',
           kind: 'mongo-namespace',
-          entries: { collection: { users: { indexes } } },
+          entries: { collection: { [collection]: { indexes } } },
         },
       },
     },
@@ -464,6 +469,10 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
     unique: true,
   });
   const later = dropIndex('users', [{ field: 'name', direction: 1 }]);
+  const dropEmailIndex = dropIndex('users', [{ field: 'email', direction: 1 }]);
+  const named = contractWithIndex('users_email', 'email');
+  const dropOnly = `The contract already has an index named users_email on this collection, so leave the contract as it is. ${drop}`;
+  const stoppedBefore = `If db migrate of Prisma 8.0.1 stopped on this database, first follow "mongo-recorded-migrations" in the upgrade instructions (${APP_UPGRADE_GUIDES_URL}).`;
   const foundDone = createIndex('users', [{ field: 'email', direction: 1 }], {
     name: 'users_email',
   });
@@ -477,7 +486,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
     {
       when: 'the same when a later migration is pending',
       run: () => runDirectories(harnessWithOtherName(), [[createEmailIndex], [later]]),
-      why: `If db migrate of Prisma 8.0.1 stopped on this database, first follow "mongo-recorded-migrations" in the upgrade instructions (${APP_UPGRADE_GUIDES_URL}). ${cannotHoldBoth} ${drop} ${keep} ${planAgain('c0')}. ${startsAgain} ${unchanged}`,
+      why: `${stoppedBefore} ${cannotHoldBoth} ${drop} ${keep} ${planAgain('c0')}. ${startsAgain} ${unchanged}`,
     },
     {
       when: 'to plan again after a migration that was found done and is not recorded',
@@ -498,12 +507,55 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
       why: `${cannotHoldBoth} ${drop} Until the run has built email_1, nothing refuses repeated values. ${keep} ${planAgain('c0')}. ${startsAgain} ${unchanged}`,
     },
     {
-      when: 'only to drop it when the contract has it under that name',
+      when: 'to correct the call when only its name differs from the contract',
+      run: () => runDirectories(harnessWithOtherName(), [[createEmailIndex]], { contract: named }),
+      why: `${cannotHoldBoth} The contract names this index users_email, and nothing later in this run creates it under that name, so the createIndex call in this migration's migration.ts has the wrong name. Give it the name users_email and run the file with node; then run the command again; ${skipped} ${startsAgain} ${editIt} ${unchanged}`,
+    },
+    {
+      when: "to wait for a new version of the extension when only the name in the extension's call differs from the contract",
+      run: () => {
+        const plan = { ...makePlan([createEmailIndex]), spaceId: 'audit' };
+        return harnessWithOtherName().runner.execute({
+          plan,
+          migrationEdges: synthEdges(plan).map((edge) => ({ ...edge, dirName: '001' })),
+          destinationContract: named,
+          policy: ALL_POLICY,
+          frameworkComponents: [],
+        });
+      },
+      why: `${cannotHoldBoth} ${extensionOnly} ${unchanged}`,
+    },
+    {
+      when: 'only to drop it when a later migration creates it again under the name the contract has',
+      run: () =>
+        runDirectories(harnessWithOtherName(), [[createEmailIndex], [dropEmailIndex, foundDone]], {
+          contract: named,
+        }),
+      why: `${stoppedBefore} ${cannotHoldBoth} ${dropOnly} ${startsAgain} ${editIt} ${unchanged}`,
+    },
+    {
+      when: 'the same when a later operation renames the collection first',
+      run: () =>
+        runDirectories(
+          harnessWithOtherName(),
+          [
+            [
+              createEmailIndex,
+              renameCollection('users', 'members'),
+              createIndex('members', [{ field: 'email', direction: 1 }], { name: 'users_email' }),
+            ],
+          ],
+          { contract: contractWithIndex('users_email', 'email', 'members') },
+        ),
+      why: `${cannotHoldBoth} ${dropOnly} ${startsAgain} ${editIt} ${unchanged}`,
+    },
+    {
+      when: "only to drop it when the contract's index of that name has other keys",
       run: () =>
         runDirectories(harnessWithOtherName(), [[createEmailIndex]], {
-          contract: contractWithIndex('users_email', 'email'),
+          contract: contractWithIndex('users_email', 'name'),
         }),
-      why: `${cannotHoldBoth} The contract already has an index named users_email on this collection, so leave the contract as it is. ${drop} ${startsAgain} ${editIt} ${unchanged}`,
+      why: `${cannotHoldBoth} ${dropOnly} ${startsAgain} ${editIt} ${unchanged}`,
     },
     {
       when: "only to drop it for an extension's migration",

@@ -42,7 +42,6 @@ import {
   withDatabaseUnchanged,
 } from '@internal/framework-components/control';
 import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
-import { ledgerOriginFromStored } from '@internal/migration-tools/ledger-origin';
 import {
   canonicalize,
   defaultMongoIndexName,
@@ -104,6 +103,7 @@ import {
 } from '../prisma-collections';
 import { FilterEvaluator } from './filter-evaluator';
 import {
+  createIndex,
   type RemoveStoredValueOptions,
   unrewritableFieldNameReason,
   unrewritableKeyReason,
@@ -141,6 +141,7 @@ import {
   byHandRenamePlacement,
   joinedClauses,
   joinedList,
+  planAgainText,
   quotedList,
   thenEmit,
 } from './mongo-plan-text';
@@ -152,7 +153,12 @@ import {
 import { adviceBeforeRepair, recordedMigrationsText } from './mongo-recorded-migrations';
 import { type RewriteCollection, rewriteRefusals } from './mongo-rewrite-refusals';
 import { storedKeyFieldAt } from './mongo-stored-key-fills';
-import { callInSentence, RemoveStoredValueCall, ReplaceStoredValueCall } from './op-factory-call';
+import {
+  callInSentence,
+  RemoveStoredValueCall,
+  ReplaceStoredValueCall,
+  schemaIndexToCreateIndexOptions,
+} from './op-factory-call';
 import {
   documentsWithObject,
   type JsonPathStep,
@@ -568,16 +574,10 @@ interface ExistingIndex {
   readonly migration: PlannedMigration;
   readonly source: OperationSource;
   readonly before: Ran;
-  /** Whether the contract the run leads to has the index the database holds: under the same name, or, for the index on only `_id`, under any. */
+  /** Whether the contract the run leads to has an index of the name the database holds it under, or, for the index on only `_id`, that index under any name. */
   readonly inContract: boolean;
-}
-
-/**
- * The steps after a change of the contract source that takes effect in the migration that stopped: `change` moves the contract that migration ends at, so it and the later ones are planned again as one, from the contract it starts at.
- */
-function planAgainText({ edge }: PlannedMigration, change: string): string {
-  const from = ledgerOriginFromStored(edge?.from ?? null) ?? '@empty';
-  return `if no other database has applied this migration or a later one: ${thenEmit(change)}; then delete this migration and every later one, but first copy what you wrote in them by hand; then run \`prisma migration plan --from ${from}\`; if you copied anything, add it to the new migration.ts and run that file with node; then run the command again`;
+  /** Whether only the name in the `createIndex` call is wrong: with the contract's name for the index, its check would hold, and no later operation of the run creates the index under that name. */
+  readonly wrongName: boolean;
 }
 
 /** The failure when a createIndex creates the index on only `_id`, which MongoDB makes itself. */
@@ -609,31 +609,68 @@ function idIndexRefusal(
   );
 }
 
-/** The failure when a createIndex's before-check finds the same index under another name: that name, how to give the index the new one, and how to keep the old one. */
-function indexUnderOtherNameRefusal(
-  op: MongoMigrationPlanOperation,
+/** What the operations after the one that stopped do to `collection`: the name it has after them, and whether one creates an index named `index` on it. */
+function laterOnCollection(
+  { operations, finished }: Readonly<ApplyProgress>,
+  collection: string,
+  index: string,
+): { readonly collection: string; readonly createsIndex: boolean } {
+  let name = collection;
+  let createsIndex = false;
+  for (const operation of operations.slice(finished + 1)) {
+    if (isMongoDmlOperation(operation)) continue;
+    for (const { command } of operation.execute) {
+      if (command.collection !== name) continue;
+      if (command instanceof RenameCollectionCommand) name = command.to;
+      if (command instanceof CreateIndexCommand && indexNameOf(command) === index) {
+        createsIndex = true;
+      }
+    }
+  }
+  return { collection: name, createsIndex };
+}
+
+/** The ways on from an index that exists under another name: give the call the right name, give the index the new name, or keep the old one. */
+function otherNameWayOut(
   create: CreateIndexCommand,
   found: string,
-  { migration, source, before, inContract }: ExistingIndex,
-): MongoMigrationRunnerResult {
+  { migration, source, before, inContract, wrongName }: ExistingIndex,
+): string {
+  if (wrongName && source === 'extensionMigration') return `${EXTENSION_MIGRATION_TEXT}.`;
+  if (wrongName && source === 'appMigration') {
+    return rerunText(
+      `The contract names this index ${found}, and nothing later in this run creates it under that name, so the createIndex call in this migration's migration.ts has the wrong name. Give it the name ${found} and run the file with node; then run the command again`,
+      before,
+    );
+  }
   const name = indexNameOf(create);
   const dropped = `${rerunText(
     `Drop ${found}, then run the command again, which creates the index as ${name}`,
     before,
   )}${create.unique ? ` Until the run has built ${name}, nothing refuses repeated values.` : ''}`;
+  if (inContract) {
+    return `The contract already has an index named ${found} on this collection, so leave the contract as it is. ${dropped}`;
+  }
   const written = `give the index the name ${found} in the contract source, with map: ${JSON.stringify(found)} in a Prisma schema or name: ${JSON.stringify(found)} in TypeScript`;
-  const wayOut = inContract
-    ? `The contract already has an index named ${found} on this collection, so leave the contract as it is. ${dropped}`
-    : {
-        appMigration: `${dropped} To keep ${found} instead, ${planAgainText(migration, written)}.`,
-        extensionMigration: `${EXTENSION_MIGRATION_TEXT}. ${dropped}`,
-        contract: `${dropped} To keep ${found} instead, ${thenEmit(written)}; then run the command again.`,
-      }[source];
+  return {
+    appMigration: `${dropped} To keep ${found} instead, ${planAgainText(migration, written)}.`,
+    extensionMigration: `${EXTENSION_MIGRATION_TEXT}. ${dropped}`,
+    contract: `${dropped} To keep ${found} instead, ${thenEmit(written)}; then run the command again.`,
+  }[source];
+}
+
+/** The failure when a createIndex's before-check finds the same index under another name. */
+function indexUnderOtherNameRefusal(
+  op: MongoMigrationPlanOperation,
+  create: CreateIndexCommand,
+  found: string,
+  existing: ExistingIndex,
+): MongoMigrationRunnerResult {
   return runnerFailure(
     'MIGRATION.PRECHECK_FAILED',
     `Operation ${op.id} stopped: collection ${create.collection} already has this index, under the name ${found}`,
     {
-      why: `MongoDB cannot hold two indexes with the same keys and options, and cannot rename one. ${wayOut}`,
+      why: `MongoDB cannot hold two indexes with the same keys and options, and cannot rename one. ${otherNameWayOut(create, found, existing)}`,
       meta: { operationId: op.id, collection: create.collection, index: found },
     },
   );
@@ -2707,22 +2744,30 @@ export class MongoMigrationRunner {
       return undefined;
     }
     const indexes = await this.deps.inspectionExecutor.listIndexes(failed.source);
-    const found: unknown = indexes.find((index) =>
-      filterEvaluator.evaluate(failed.filter, index),
-    )?.['name'];
-    if (typeof found !== 'string' || found === indexNameOf(create)) {
+    const live = indexes.find((index) => filterEvaluator.evaluate(failed.filter, index));
+    const found: unknown = live?.['name'];
+    if (live === undefined || typeof found !== 'string' || found === indexNameOf(create)) {
       return undefined;
     }
     const onId = found === ID_INDEX_NAME;
-    const inContract =
-      contractToMongoSchemaIR(options.destinationContract)
-        .collection(create.collection)
-        ?.indexes.some(({ name, keys }) =>
-          onId ? keys.length === 1 && keys[0]?.field === '_id' : name === found,
-        ) ?? false;
+    const later = laterOnCollection(progress, create.collection, found);
+    const contractIndex = contractToMongoSchemaIR(options.destinationContract)
+      .collection(later.collection)
+      ?.indexes.find(({ name, keys }) =>
+        onId ? keys.length === 1 && keys[0]?.field === '_id' : name === found,
+      );
+    const inContract = contractIndex !== undefined;
+    const wrongName =
+      contractIndex !== undefined &&
+      !later.createsIndex &&
+      createIndex(
+        create.collection,
+        contractIndex.keys,
+        schemaIndexToCreateIndexOptions(contractIndex),
+      ).postcheck.every(({ filter }) => filterEvaluator.evaluate(filter, live));
     progress.repairChangesContract = onId ? inContract : !inContract;
     const source = sourceOf({ space, dirName: migrationNameOf(migration) });
-    const existing: ExistingIndex = { migration, source, before, inContract };
+    const existing: ExistingIndex = { migration, source, before, inContract, wrongName };
     return onId
       ? idIndexRefusal(operation, create, existing)
       : indexUnderOtherNameRefusal(operation, create, found, existing);

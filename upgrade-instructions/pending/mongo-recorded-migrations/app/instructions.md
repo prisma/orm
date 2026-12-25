@@ -47,13 +47,27 @@ Don't use `prisma db sign` or `prisma db update` on such a database, also when `
 
    Don't leave `a` and `b` both there after the rename ran: `prisma db migrate` then refuses the rename and changes nothing, but its advice to drop `a` would delete the documents. Documents that you copy or restore lack what the finished migrations changed in them, and no run makes those changes again, so make them by hand.
 
-   Restoring the whole database instead loses every write since the backup. Its signature is restored too, so go on at step 7.
-3. **If the migration that stopped is the first pending one, the signature is right.** Go on at step 7.
+   Restoring the whole database instead loses every write since the backup. Its signature is restored too, so go on at step 8.
+3. **If the migration that stopped is the first pending one, the signature is right.** Go on at step 8.
 4. **Collect three values:**
    - `storageHash`: `from` in the `migration.json` of the migration that stopped. It is the contract the finished migrations led to.
    - `profileHash`: `profileHash` in `migrations/snapshots/<storageHash>/contract.json`.
    - `invariants`: every entry of `providedInvariants` in the `migration.json` of each pending migration before the one that stopped. Often there are none.
-5. **Record the finished migrations.** Show the user the command and the values, and let them agree first. Nobody else may run a Prisma command on this database meanwhile. In `mongosh`, connected to the database, look at the present signature:
+5. **Check the indexes of the finished migrations.** 8.0.1 took an index as finished while MongoDB was still building it. If that build failed later, MongoDB removed the index, and once the migration is recorded no run creates it again. So look at each collection for which a migration before the one that stopped has a `createIndex` in its `ops.json`, under the name it has now if a later operation renamed it. In `mongosh`, for a collection `users`:
+
+   ```js
+   db.users
+     .aggregate([{ $collStats: { storageStats: {} } }])
+     .toArray()
+     .map(({ shard, storageStats }) => ({
+       shard,
+       building: storageStats.indexBuilds,
+       finished: Object.keys(storageStats.indexSizes).filter((name) => !storageStats.indexBuilds.includes(name)),
+     }));
+   ```
+
+   While `building` names an index, wait and run it again. Then `finished` has to list every index these migrations create and no later operation drops, on a sharded cluster in the answer of each shard. If one is missing, its build failed, for a unique index usually because documents hold the same value. Ask the user how to repair the documents, and create the index with the name, keys and options in the `ops.json`, such as `db.users.createIndex({ email: 1 }, { name: 'email_1', unique: true })`.
+6. **Record the finished migrations.** Show the user the command and the values, and let them agree first. Nobody else may run a Prisma command on this database meanwhile. In `mongosh`, connected to the database, look at the present signature:
 
    ```js
    db.prisma_signatures.findOne({ _id: 'app' });
@@ -89,8 +103,8 @@ Don't use `prisma db sign` or `prisma db update` on such a database, also when `
    });
    ```
 
-6. **Check it.** `prisma migration status --db <url>` now lists the migration that stopped as the first pending one. It doesn't show a forgotten invariant, which would make a later deploy ask for that data change a second time, so compare `invariants` in `db.prisma_signatures.findOne({ _id: 'app' })` with your list from step 4. If something differs, correct it before you go on.
-7. **Finish the migration that stopped.** Two kinds of operation in it run again although they had finished, so look for them first:
+7. **Check it.** `prisma migration status --db <url>` now lists the migration that stopped as the first pending one. It doesn't show a forgotten invariant, which would make a later deploy ask for that data change a second time, so compare `invariants` in `db.prisma_signatures.findOne({ _id: 'app' })` with your list from step 4. If something differs, correct it before you go on.
+8. **Finish the migration that stopped.** Two kinds of operation in it run again although they had finished, so look for them first:
    - **`dropCollection`,** when the same migration uses the name again. If it drops `a` and has already renamed `b` to `a`, rename the collection back, with `db.a.renameCollection('b')` in `mongosh`; the run then renames it again. If it has created `a` anew, stop and ask the user: running it deletes what is in `a`.
    - **A data transform without a `check`.** If running it twice would change the data twice, or overwrite newer values, first give it a `check` that finds only the documents still to change, and run its `migration.ts` with `node`. If nothing in a document shows whether the transform has changed it, as after `$inc` on a field that was there before, stop and ask the user.
 

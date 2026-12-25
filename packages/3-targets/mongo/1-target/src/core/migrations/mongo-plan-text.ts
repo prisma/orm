@@ -3,8 +3,10 @@ import {
   type ModelCoordinate,
   modelDisplayName,
 } from '@internal/framework-components/control';
+import { ledgerOriginFromStored } from '@internal/migration-tools/ledger-origin';
 import { jsonToTsSource } from '@internal/ts-render';
 import type { DocumentCopy, DocumentMove } from './mongo-document-moves';
+import type { PlannedMigration } from './mongo-planned-migrations';
 
 /** Where a hand-written collection rename goes in a migration.ts: after the drops of indexes on `from`, which act on `from`, and before every other operation. */
 export function byHandRenamePlacement(from: string, to: string): string {
@@ -368,6 +370,14 @@ export function changeInContractSource(change: string): string {
 /** `change`, which itself says it is made in the contract source, then the emit step: "X; then run `prisma contract emit`". */
 export function thenEmit(change: string): string {
   return `${change}; then ${EMIT_STEP}`;
+}
+
+/**
+ * The steps for a change of the contract source that takes effect in the migration that stopped: `change` moves the contract that migration ends at, so it and the later ones are planned again as one, from the contract it starts at. The plan comes before the deletion, so that nothing is lost when it is refused.
+ */
+export function planAgainText({ edge }: PlannedMigration, change: string): string {
+  const from = ledgerOriginFromStored(edge?.from ?? null) ?? '@empty';
+  return `if no other database has applied this migration or a later one: ${thenEmit(change)}; then run \`prisma migration plan --from ${from}\`; then copy what you wrote by hand in this migration and every later one into the new migration.ts, and run that file with node if you copied anything; then delete this migration and every later one, but not the new one; then run the command again`;
 }
 
 /**
