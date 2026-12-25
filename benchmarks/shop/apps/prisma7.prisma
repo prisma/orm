@@ -1,0 +1,38 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "./prisma7-client"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Customer {
+  id      Int     @id @default(autoincrement())
+  company String
+  contact String
+  city    String?
+  country String
+  phone   String
+  orders  Order[]
+}
+
+model Order {
+  id         Int      @id @default(autoincrement())
+  customerId Int
+  customer   Customer @relation(fields: [customerId], references: [id])
+  placedAt   DateTime @db.Timestamptz(3)
+  freight    Int
+  shipCity   String
+  items      Item[]
+}
+
+model Item {
+  id       Int    @id @default(autoincrement())
+  orderId  Int
+  order    Order  @relation(fields: [orderId], references: [id])
+  product  String
+  quantity Int
+  cents    Int
+}

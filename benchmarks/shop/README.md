@@ -1,0 +1,60 @@
+# Shop benchmark
+
+This benchmark compares Prisma 8 with Prisma 7 and with the raw `pg` driver, on ten requests of a small shop.
+
+It measures queries as our documentation leads users to write them: plain ORM calls. It has no prepared statements, and no several counts combined into one hand-written query. A benchmark of queries nobody writes says nothing about what users get.
+
+## Compare the clients
+
+You need Linux, Node 24 or later, pnpm, PostgreSQL 16 or later, and [`oha`](https://github.com/hatoo/oha), which sends the requests. macOS should work too, but nobody has tried it: it has no `taskset` to give each process its own core, so results vary more.
+
+```bash
+pnpm install                 # in the root of the repository
+cd benchmarks/shop
+pnpm install
+createdb shop
+export SHOP_DATABASE_URL=postgresql://postgres@localhost:5432/shop
+pnpm compare
+```
+
+The database must be empty the first time. The benchmark fills it, and later changes and deletes rows in it.
+
+`pnpm compare` takes about five minutes and prints, for every request:
+
+- **Node CPU per request**, in the round where it was lowest;
+- **requests per second**, in the round where they were highest;
+- **Node CPU as a share of `pg`, of Prisma 7 and of the first build**: the ratio within each round, and then the median of the rounds. Compare versions with these, because whatever else the machine is doing slows all versions in a round alike.
+
+The columns are `pg`, `prisma7`, `release` (the version in the root `package.json`, from npm), `release (copy)` and `tree` (your working tree, built and packed as we publish it). The copy is the same build once more. How far it is from 100% of the first shows how large a difference means nothing.
+
+## Measure a change
+
+Keep a build of the code before your change, and compare the working tree with it:
+
+```bash
+pnpm keep before             # builds the working tree and keeps it as "before"
+# make the change
+pnpm compare before tree
+pnpm compare before tree --requests customer,signup --rounds 10
+```
+
+The first build you name is the one that runs twice. Kept builds are folders in `.builds/`; delete the ones you no longer need.
+
+## Measure our own time per call
+
+```bash
+pnpm per-call                # takes the same builds and --rounds as compare
+```
+
+This needs no database and no `oha`. It calls the ORM in one process, on drivers that answer at once, so nearly all the time is ours. Besides the shop's requests it covers paths the shop doesn't use: a list column, a client with the cache middleware installed, a SQL driver that has only `query()`, and MongoDB.
+
+## How it works
+
+- `apps/` has the ten requests for each client: `pg.ts`, `prisma7.ts` and `prisma8.ts`. Each app is an HTTP server that answers `/<request>?n=<number>`.
+- **Every version returns the same data, or nothing is measured.** `scripts/check.ts` sends each request to every version and compares the answers, and the rows each write stored, with those of `pg`.
+- `scripts/compare.ts` then starts all versions side by side, each on its own core, and sends them the same request at the same time over 10 connections. The cores change every round.
+- `scripts/builds.ts` installs each build of Prisma 8 in its own folder, with the same `pg`, and lets it emit its own contract.
+
+The folder is a pnpm workspace of its own, with its own lockfile, so Prisma 7 stays out of the repository's dependencies. CI doesn't run it. After a change here, run `pnpm lint`, `pnpm test` and, once `pnpm compare` has installed the release, `pnpm typecheck`.
+
+On a system for which Prisma 7 has no prebuilt engines, such as NixOS, set `PRISMA_SCHEMA_ENGINE_BINARY` to any existing program. Prisma 7 looks for that engine when it generates its client, but doesn't run it.

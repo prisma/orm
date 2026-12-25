@@ -1,0 +1,42 @@
+// use prisma-8
+
+capabilities {
+  +postgres16
+  +postgresDriver
+}
+
+model Customer {
+  id      Int     @id @default(autoincrement())
+  company String
+  contact String
+  city    String?
+  country String
+  phone   String
+  orders  Order[]
+}
+
+model Order {
+  id         Int      @id @default(autoincrement())
+  customerId Int
+  customer   Customer @relation(fields: [customerId], references: [id])
+  placedAt   DateTime
+  freight    Int
+  shipCity   String
+  items      Item[]
+}
+
+model Item {
+  id       Int    @id @default(autoincrement())
+  orderId  Int
+  order    Order  @relation(fields: [orderId], references: [id])
+  product  String
+  quantity Int
+  cents    Int
+}
+
+// Only the measurement without a database reads this one, for its list column.
+model Product {
+  id   Int      @id @default(autoincrement())
+  name String
+  tags String[]
+}
