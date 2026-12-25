@@ -12,6 +12,7 @@ import {
   type MongoSchemaIndexOptions,
   MongoSchemaIR,
 } from '@internal/mongo-schema-ir';
+import { ifDefined } from '@internal/utils/defined';
 import { APP_UPGRADE_GUIDES_URL } from '@internal/utils/upgrade-guides';
 import { MongoServerError } from 'mongodb';
 import { describe, expect, it } from 'vitest';
@@ -34,6 +35,8 @@ import {
   makeRunPlan,
   synthEdges,
 } from './mongo-runner-harness';
+
+type MongoSchemaIndexSettings = Pick<MongoSchemaIndexOptions, 'unique' | 'partialFilterExpression'>;
 
 const nameIs = (name: string) => MongoFieldFilter.eq('name', name);
 const createEmailIndex = createIndex('users', [{ field: 'email', direction: 1 }]);
@@ -436,8 +439,12 @@ describe('MongoMigrationRunner, a createIndex on only _id', () => {
   });
 });
 
-function contractWithIndex(name: string, field: string, collection = 'users'): MongoContract {
-  const indexes = [{ name, keys: [{ field, direction: 1 }] }];
+function contractWithIndex(
+  name: string,
+  field: string,
+  { collection = 'users', ...options }: MongoSchemaIndexSettings & { collection?: string } = {},
+): MongoContract {
+  const indexes = [{ name, keys: [{ field, direction: 1 }], ...options }];
   return {
     ...makeContract('dest'),
     storage: {
@@ -454,7 +461,7 @@ function contractWithIndex(name: string, field: string, collection = 'users'): M
 }
 
 describe('MongoMigrationRunner, a createIndex whose index the database has under another name', () => {
-  function harnessWithOtherName(options: { readonly unique?: true } = {}) {
+  function harnessWithOtherName(options: MongoSchemaIndexSettings = {}) {
     const harness = makeHarness();
     harness.inspectionExecutor.indexes = [{ name: 'users_email', key: { email: 1 }, ...options }];
     return harness;
@@ -469,6 +476,19 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
     unique: true,
   });
   const later = dropIndex('users', [{ field: 'name', direction: 1 }]);
+  const misnamed =
+    "The contract names this index users_email, and nothing later in this run creates it under that name, so the createIndex call in this migration's migration.ts has the wrong name.";
+  const correctName = `${misnamed} Give it the name users_email and run the file with node; then run the command again; ${skipped}`;
+  const filteredInOrder = { age: { $gt: 17 }, state: 'open' };
+  const filteredInOtherOrder = { state: 'open', age: { $gt: 17 } };
+  const createFiltered = (name?: string) =>
+    createIndex('users', [{ field: 'email', direction: 1 }], {
+      ...ifDefined('name', name),
+      partialFilterExpression: filteredInOtherOrder,
+    });
+  const contractFiltered = contractWithIndex('users_email', 'email', {
+    partialFilterExpression: filteredInOrder,
+  });
   const dropEmailIndex = dropIndex('users', [{ field: 'email', direction: 1 }]);
   const named = contractWithIndex('users_email', 'email');
   const dropOnly = `The contract already has an index named users_email on this collection, so leave the contract as it is. ${drop}`;
@@ -509,7 +529,41 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
     {
       when: 'to correct the call when only its name differs from the contract',
       run: () => runDirectories(harnessWithOtherName(), [[createEmailIndex]], { contract: named }),
-      why: `${cannotHoldBoth} The contract names this index users_email, and nothing later in this run creates it under that name, so the createIndex call in this migration's migration.ts has the wrong name. Give it the name users_email and run the file with node; then run the command again; ${skipped} ${startsAgain} ${editIt} ${unchanged}`,
+      why: `${cannotHoldBoth} ${correctName} ${startsAgain} ${editIt} ${unchanged}`,
+    },
+    {
+      when: 'to correct the call when an earlier migration of the run made the index under the name the contract has',
+      run: () =>
+        runDirectories(harnessWithOtherName(), [[foundDone], [createEmailIndex]], {
+          contract: named,
+          signed: false,
+        }),
+      why: `${ADOPT_FIRST} ${cannotHoldBoth} ${correctName} ${unchanged}`,
+    },
+    {
+      when: 'to correct the call when the partial filter has its fields in another order in the contract',
+      run: () =>
+        runDirectories(
+          harnessWithOtherName({ partialFilterExpression: filteredInOtherOrder }),
+          [[createFiltered()]],
+          { contract: contractFiltered },
+        ),
+      why: `${cannotHoldBoth} ${correctName} ${startsAgain} ${editIt} ${unchanged}`,
+    },
+    {
+      when: 'to correct the call and to remove a later drop of the index',
+      run: () =>
+        runDirectories(
+          harnessWithOtherName(),
+          [
+            [
+              createEmailIndex,
+              dropIndex('users', [{ field: 'email', direction: 1 }], { name: 'users_email' }),
+            ],
+          ],
+          { contract: named },
+        ),
+      why: `${cannotHoldBoth} ${misnamed} A later dropIndex call of this run would then drop users_email. Give the createIndex call the name users_email, remove that dropIndex call from its migration.ts, and run each file you changed with node; then run the command again; ${skipped} ${startsAgain} ${editIt} ${unchanged}`,
     },
     {
       when: "to wait for a new version of the extension when only the name in the extension's call differs from the contract",
@@ -545,7 +599,7 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
               createIndex('members', [{ field: 'email', direction: 1 }], { name: 'users_email' }),
             ],
           ],
-          { contract: contractWithIndex('users_email', 'email', 'members') },
+          { contract: contractWithIndex('users_email', 'email', { collection: 'members' }) },
         ),
       why: `${cannotHoldBoth} ${dropOnly} ${startsAgain} ${editIt} ${unchanged}`,
     },
@@ -554,6 +608,14 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
       run: () =>
         runDirectories(harnessWithOtherName(), [[createEmailIndex]], {
           contract: contractWithIndex('users_email', 'name'),
+        }),
+      why: `${cannotHoldBoth} ${dropOnly} ${startsAgain} ${editIt} ${unchanged}`,
+    },
+    {
+      when: "only to drop it when the contract's index of that name has the same keys and other options",
+      run: () =>
+        runDirectories(harnessWithOtherName(), [[createEmailIndex]], {
+          contract: contractWithIndex('users_email', 'email', { unique: true }),
         }),
       why: `${cannotHoldBoth} ${dropOnly} ${startsAgain} ${editIt} ${unchanged}`,
     },
@@ -586,6 +648,32 @@ describe('MongoMigrationRunner, a createIndex whose index the database has under
         databaseUnchanged: true,
       },
     });
+  });
+
+  it('finds the index done once the call has the right name, though the contract orders the filter differently', async () => {
+    const live = new MongoSchemaIndex({
+      name: 'users_email',
+      keys: [{ field: 'email', direction: 1 }],
+      partialFilterExpression: filteredInOtherOrder,
+    });
+    const harness = makeHarness({
+      liveSchema: new MongoSchemaIR(
+        [new MongoSchemaCollection({ name: 'users', indexes: [live] })],
+        { fromDatabase: true },
+      ),
+    });
+    harness.inspectionExecutor.indexes = [
+      { name: 'users_email', key: { email: 1 }, partialFilterExpression: filteredInOtherOrder },
+    ];
+
+    const result = await runDirectories(harness, [[createFiltered('users_email')]], {
+      contract: contractFiltered,
+    });
+
+    expect({
+      executed: result.assertOk().operationsExecuted,
+      ddl: harness.ddlCalls,
+    }).toEqual({ executed: 0, ddl: ['ddl:createIndex:users'] });
   });
 
   it('keeps the general message when the failed check is about another collection', async () => {
