@@ -101,7 +101,7 @@ import {
   PRISMA_COLLECTIONS_LOCATIONS,
   RELEASE_CANDIDATE_COLLECTION_NAME,
 } from '../prisma-collections';
-import { FilterEvaluator } from './filter-evaluator';
+import { FilterEvaluator, ListingFilterEvaluator } from './filter-evaluator';
 import {
   type RemoveStoredValueOptions,
   unrewritableFieldNameReason,
@@ -3262,10 +3262,11 @@ export class MongoMigrationRunner {
     inspectionExecutor: MongoInspectionCommandVisitor<Promise<Record<string, unknown>[]>>,
     filterEvaluator: FilterEvaluator,
   ): Promise<MongoMigrationCheck | undefined> {
+    const listings = new ListingFilterEvaluator();
     for (const check of checks) {
       const matchFound = isInspectionCheckSource(check.source)
-        ? (await check.source.accept(inspectionExecutor)).some((doc) =>
-            filterEvaluator.evaluate(check.filter, doc),
+        ? (await check.source.accept(inspectionExecutor)).some((info) =>
+            listings.evaluate(check.filter, info),
           )
         : await this.documentsMatch(check, check.source, filterEvaluator);
       const passed = check.expect === 'exists' ? matchFound : !matchFound;

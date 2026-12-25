@@ -13,11 +13,13 @@ import {
   RenameCollectionCommand,
 } from '@internal/mongo-query-ast/control';
 import { deepEqual } from '@internal/mongo-schema-ir';
+import { asDriverReads } from './filter-evaluator';
 import {
   addConditionsCommand,
   KEEP_RULE_TEXT,
   referenceNote,
   setValidatorCommand,
+  WRITTEN_REFERENCE_TEXT,
 } from './mongo-replaced-validators';
 import { sourceOnOneLine } from './op-factory-call';
 
@@ -99,7 +101,12 @@ function entriesOfAnd(value: unknown): readonly Validator[] {
  */
 function holds(conditions: Validator, name: string, value: unknown): boolean {
   const places = [conditions, ...entriesOfAnd(conditions['$and'])];
-  if (places.some((place) => Object.hasOwn(place, name) && deepEqual(place[name], value))) {
+  const read = asDriverReads(value);
+  if (
+    places.some(
+      (place) => Object.hasOwn(place, name) && deepEqual(asDriverReads(place[name]), read),
+    )
+  ) {
     return true;
   }
   const entries = name === '$and' ? entriesOfAnd(value) : [];
@@ -409,9 +416,7 @@ function collectionText(removed: readonly [RemovedConditions, ...RemovedConditio
           ...(names.length > 1 && removed.length > 1
             ? ['The next run may still name a later one of these operations.']
             : []),
-          ...(accepts.includes('$db:')
-            ? ['Leave $ref and $db in it as they are printed: that is how Prisma reads them.']
-            : []),
+          ...(accepts.includes('$db:') ? [WRITTEN_REFERENCE_TEXT] : []),
         ]),
   ].join('\n');
 }

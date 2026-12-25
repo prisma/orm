@@ -418,7 +418,7 @@ describe('conditionsRemovedByRun', () => {
     );
   });
 
-  it('accepts a reference with $db as the message prints it', async () => {
+  it('accepts a reference with $db in both forms', async () => {
     const id = new ObjectId('64b000000000000000000001');
     const live = [collection('users', { $jsonSchema, owner: new DBRef('files', id, 'fs') })];
     const [first] = await conditionsRemovedByRun(
@@ -429,12 +429,23 @@ describe('conditionsRemovedByRun', () => {
     if (first === undefined) throw new Error('Expected conditions');
     const { why } = removedConditionsFailure([first], { rerun: 'Again.', started: false });
     expect(why).toContain(
-      'removeConditions: { owner: { $ref: "files", $id: new ObjectId("64b000000000000000000001"), $db: "fs" } }\nLeave $ref and $db',
+      'removeConditions: { owner: { $ref: "files", $id: new ObjectId("64b000000000000000000001"), $db: "fs" } }\nThe texts for migration.ts hold a reference with $db.',
     );
-    const removeConditions = { owner: { $ref: 'files', $id: id, $db: 'fs' } };
-    const accepts = collMod('users', { validator: { $jsonSchema } }, { removeConditions });
-    const stored = deserializeMongoOps(JSON.parse(serializeMongoOps([accepts])));
-    expect(await found(stored, live)).toEqual([]);
+    for (const owner of [
+      { $ref: 'files', $id: id, $db: 'fs' },
+      { $ref: 'fs.files', $id: id },
+    ]) {
+      const accepts = collMod(
+        'users',
+        { validator: { $jsonSchema } },
+        { removeConditions: { owner } },
+      );
+      const sets = collMod('users', { validator: { $jsonSchema, owner } });
+      for (const operation of [accepts, sets]) {
+        const stored = deserializeMongoOps(JSON.parse(serializeMongoOps([operation])));
+        expect(await found(stored, live)).toEqual([]);
+      }
+    }
   });
 
   it('leaves out what to write when every operation sets a condition of the name itself', async () => {

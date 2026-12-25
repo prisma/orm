@@ -15,12 +15,16 @@ import type { MongoPlannerConflict } from './mongo-planner-conflict';
 export const KEEP_RULE_TEXT =
   "A contract cannot hold a rule of your own. To keep one for good, set controlPolicy: 'external' on the model, which a contract written in TypeScript can do and a Prisma schema cannot, emit it, and plan a migration. From then on Prisma sets neither the validator nor the indexes of that collection, and db verify accepts the rule. The $jsonSchema Prisma set before stays, so MongoDB refuses a field you add to the model later until you take that $jsonSchema out of the validator by hand: the error reference says how, under MIGRATION.PRECHECK_FAILED. A new database gets the rule, and the indexes, only when you add them there.";
 
+const SPLIT_REFERENCE_TEXT =
+  'A reference to a collection with a dot in its name, such as "$ref":"fs.files", is read as "$ref":"files" with "$db":"fs", so if that is what was written,';
+
+/** What to say when a text for `migration.ts` holds such a reference. An operation that sets the wrong form would change the rule, and Prisma would not see it. */
+export const WRITTEN_REFERENCE_TEXT = `The texts for migration.ts hold a reference with $db. ${SPLIT_REFERENCE_TEXT} correct it in what you write into a validator. In removeConditions both forms count.`;
+
 /** What to say beside a line for `mongosh` that holds a reference with `$db`: the driver reads `{ $ref: 'fs.files' }` as `{ $ref: 'files', $db: 'fs' }`, so the line may not hold what somebody wrote. */
 export function referenceNote(line: string): readonly string[] {
   return line.includes('"$db":')
-    ? [
-        'It holds a reference with $db. A reference to a collection with a dot in its name, such as "$ref":"fs.files", is read as "$ref":"files" with "$db":"fs", so if that is what was written, correct the line before you use it.',
-      ]
+    ? [`It holds a reference with $db. ${SPLIT_REFERENCE_TEXT} correct the line before you use it.`]
     : [];
 }
 

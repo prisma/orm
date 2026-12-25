@@ -10,7 +10,7 @@ import {
   type MongoMigrationPlanOperation,
 } from '@internal/mongo-query-ast/control';
 import { isStructuredError } from '@internal/utils/structured-error';
-import { FilterEvaluator } from './filter-evaluator';
+import { ListingFilterEvaluator } from './filter-evaluator';
 import {
   conditionsRemovedByRun,
   type MigrationOperation,
@@ -37,7 +37,7 @@ async function isDone(
   { inspectionExecutor }: MongoRunnerDependencies,
 ): Promise<boolean> {
   if (operation.postcheck.length === 0) return false;
-  const evaluator = new FilterEvaluator();
+  const evaluator = new ListingFilterEvaluator();
   try {
     for (const { source, filter, expect } of operation.postcheck) {
       if (!isInspectionCheckSource(source)) return false;

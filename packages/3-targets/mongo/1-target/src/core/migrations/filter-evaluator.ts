@@ -1,12 +1,12 @@
-import type {
-  MongoAndExpr,
-  MongoExistsExpr,
-  MongoExprFilter,
+import {
+  type MongoAndExpr,
+  type MongoExistsExpr,
+  type MongoExprFilter,
   MongoFieldFilter,
-  MongoFilterExpr,
-  MongoFilterVisitor,
-  MongoNotExpr,
-  MongoOrExpr,
+  type MongoFilterExpr,
+  type MongoFilterVisitor,
+  type MongoNotExpr,
+  type MongoOrExpr,
 } from '@internal/mongo-query-ast/control';
 import { deepEqual } from '@internal/mongo-schema-ir';
 import {
@@ -15,6 +15,7 @@ import {
   documentEntries,
   type MongoValue,
 } from '@internal/mongo-value';
+import { blindCast } from '@internal/utils/casts';
 import { mongoTargetError } from '../mongo-target-errors';
 import { isPlainObject } from '../value-walk';
 
@@ -58,7 +59,7 @@ function refuseAmbiguousReferences(value: unknown): void {
 }
 
 /** A value with each reference in the one form the driver reads its two readings as, so that values which differ in this form differ whichever reading was stored. */
-function asDriverReads(value: unknown): unknown {
+export function asDriverReads(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(asDriverReads);
   if (!isPlainDocument(value) && !isReference(value)) return value;
   const document = Object.fromEntries(
@@ -254,6 +255,30 @@ export class FilterEvaluator implements MongoFilterVisitor<boolean> {
       'MIGRATION.OPERATION_UNSUPPORTED',
       'Aggregation expression filters are not supported in migration checks',
       { fix: LET_MONGODB_COMPARE, meta: { operator: '$expr' } },
+    );
+  }
+}
+
+/**
+ * Evaluates a check of what the database lists, such as a collection's options. It takes two references the driver reads alike as equal where it compares a whole value, instead of refusing: otherwise an operation that sets a validator with such a reference could never tell that it ran.
+ */
+export class ListingFilterEvaluator extends FilterEvaluator {
+  private listed: Record<string, unknown> = {};
+
+  override evaluate(filter: MongoFilterExpr, info: Record<string, unknown>): boolean {
+    this.listed = info;
+    return super.evaluate(filter, info);
+  }
+
+  override field(expr: MongoFieldFilter): boolean {
+    if (!Array.isArray(expr.value) && !isPlainDocument(expr.value)) return super.field(expr);
+    return new FilterEvaluator().evaluate(
+      MongoFieldFilter.of(
+        expr.field,
+        expr.op,
+        blindCast<MongoValue, 'a document or an array stays one'>(asDriverReads(expr.value)),
+      ),
+      blindCast<Record<string, unknown>, 'a document stays one'>(asDriverReads(this.listed)),
     );
   }
 }

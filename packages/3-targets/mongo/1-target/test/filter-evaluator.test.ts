@@ -3,13 +3,14 @@ import {
   MongoExistsExpr,
   MongoExprFilter,
   MongoFieldFilter,
+  type MongoFilterExpr,
   MongoOrExpr,
 } from '@internal/mongo-query-ast/control';
 import { MongoAggLiteral } from '@internal/mongo-query-ast/execution';
 import { isStructuredError } from '@internal/utils/structured-error';
 import { BSON, DBRef, Decimal128, Double, Long, MaxKey, MinKey, ObjectId, Timestamp } from 'bson';
 import { describe, expect, it } from 'vitest';
-import { FilterEvaluator } from '../src/core/migrations/filter-evaluator';
+import { FilterEvaluator, ListingFilterEvaluator } from '../src/core/migrations/filter-evaluator';
 
 function evaluate(
   filter: Parameters<FilterEvaluator['evaluate']>[0],
@@ -456,6 +457,22 @@ describe('FilterEvaluator', () => {
       ]) {
         expect(() => evaluate(comparing('a', '$eq', { owner }), doc)).toThrow(refused);
       }
+    });
+
+    it.each([
+      ['with $db', { $ref: 'files', $id: id, $db: 'fs' }],
+      ['with a dot', { $ref: 'fs.files', $id: id }],
+    ])('takes both forms as equal in a listing, given %s', (_name, owner) => {
+      const info = { options: { validator: { a: 1, owner: new DBRef('files', id, 'fs') } } };
+      const matches = (filter: MongoFilterExpr) =>
+        new ListingFilterEvaluator().evaluate(filter, info);
+      const at = 'options.validator';
+      expect(matches(comparing(at, '$eq', { a: 1, owner }))).toBe(true);
+      expect(matches(comparing(at, '$ne', { a: 1, owner }))).toBe(false);
+      expect(matches(comparing(at, '$eq', { a: 2, owner }))).toBe(false);
+      expect(matches(comparing(at, '$eq', { a: 1, owner: { ...owner, $id: 'b' } }))).toBe(false);
+      expect(matches(comparing(`${at}.a`, '$eq', 1))).toBe(true);
+      expect(() => matches(comparing(`${at}.owner.$db`, '$eq', 'fs'))).toThrow(refused);
     });
 
     it('compares what is not in doubt', () => {

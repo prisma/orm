@@ -449,6 +449,40 @@ describe('a validator change of a migration, over a condition somebody added by 
     expect(await validatorOf()).toEqual({ $jsonSchema: usersSchema(both) });
   });
 
+  const id = new ObjectId('64b000000000000000000001');
+
+  it.each([
+    ['with $db', { $ref: 'users', $id: id, $db: 'crm' }],
+    ['with a dot in the collection name', { $ref: 'crm.users', $id: id }],
+  ])('keeps a reference %s that the operation sets, in a second run too', async (_name, owner) => {
+    await createUsers({ $jsonSchema: usersSchema(name), owner });
+    const change = {
+      ...migration,
+      operations: [
+        collMod('users', {
+          validator: { $jsonSchema: usersSchema(both), owner },
+          validationLevel: 'strict',
+          validationAction: 'error',
+        }),
+      ],
+      contract: usersContract(both),
+    };
+
+    for (const _run of ['first', 'second']) {
+      const result = await migrate([change]);
+      expect(result.ok, JSON.stringify(result)).toBe(true);
+    }
+    const input = '$md.options.validator.owner';
+    const stored = await db()
+      .collection('users')
+      .aggregate([
+        { $listCatalog: {} },
+        { $project: { _id: 0, ref: { $getField: { field: { $literal: '$ref' }, input } } } },
+      ])
+      .toArray();
+    expect(stored).toEqual([{ ref: owner.$ref }]);
+  });
+
   it('leaves a check it cannot evaluate to the run, which names the operation', async () => {
     await createUsers({ $jsonSchema: usersSchema(name) });
     const operation = usersValidatorChange(both);
