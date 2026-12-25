@@ -79,7 +79,7 @@ export async function resetRows(database: pg.Client): Promise<void> {
     update "Customer" set city = seeded_city(id) where city is distinct from seeded_city(id);
   `,
   );
-  await query(database, 'vacuum analyze');
+  await query(database, 'vacuum analyze "Customer", "Order", "Item"');
 }
 
 /** The rows that each writing request stored, without the ids, which depend on earlier runs. */

@@ -70,11 +70,16 @@ export function shuffled<T>(items: readonly T[]): T[] {
 
 /** Runs a command and exits, without waiting for a server or a database that may be frozen. */
 export async function main(command: () => Promise<void>): Promise<void> {
+  let code = 0;
   try {
     await command();
   } catch (error) {
     console.error(error instanceof Error ? error.message : error);
-    process.exit(1);
+    code = 1;
   }
-  process.exit();
+  for (const stream of [process.stdout, process.stderr]) {
+    // The callback comes when everything before it is written, which a slow reader may delay.
+    await new Promise((resolve) => stream.write('', resolve));
+  }
+  process.exit(code);
 }

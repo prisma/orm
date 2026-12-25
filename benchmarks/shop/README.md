@@ -18,7 +18,7 @@ pnpm compare release
 
 This compares `pg`, Prisma 7 and the last release of Prisma 8 in about five minutes. It doesn't need the repository's own install. `release` is the version in the root `package.json`, from the registry.
 
-The database must be empty the first time. The benchmark fills it, and later changes and deletes rows in it. It refuses a database whose tables it didn't make. Only one run at a time can measure on a machine, because two would use the same cores. For the same reason, let builds and tests finish first.
+The database must be empty the first time. The benchmark fills it, and later changes and deletes rows in it. It refuses a database that has tables, unless it made the three that it uses. Only one run at a time can measure on a machine, because two would use the same cores. For the same reason, let builds and tests finish first.
 
 The report gives, for every request:
 

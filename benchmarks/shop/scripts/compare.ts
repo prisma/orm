@@ -73,7 +73,8 @@ async function requireOha(): Promise<void> {
  * includes them, and returns how many it answered.
  */
 async function drive(server: Server, request: string, ms: number, cores: number[], id: number) {
-  const urls = join(shop, '.builds', `urls-${id}`);
+  // No build can have a name that starts with a dot.
+  const urls = join(shop, '.builds', `.urls-${id}`);
   writeFileSync(urls, randomUrls(server, request));
   const command = oha(ms, '--urls-from-file', urls);
   const timeout = ms + 3 * REQUEST_TIMEOUT_MS;
