@@ -7,6 +7,7 @@ import { SqlSchemaIR } from '@internal/sql-schema-ir/types';
 import { describe, expect, it } from 'vitest';
 import type { MysqlPlanTargetDetails } from '../../src/core/migrations/planner-target-details';
 import { createMysqlMigrationRunner } from '../../src/core/migrations/runner';
+import { viewReadFailureReason } from '../../src/core/server-errors';
 
 const BREAK = 'DROP TABLE helper';
 const REPAIR = 'CREATE OR REPLACE VIEW helped AS SELECT 1 AS id';
@@ -20,7 +21,11 @@ interface Space {
 }
 
 /** Runs an extension and then the application, on a database where a view `helped` reads the table `helper`. */
-async function run(spaces: { readonly ext: Space; readonly app: Space }, brokenBefore = false) {
+async function run(
+  spaces: { readonly ext: Space; readonly app: Space },
+  brokenBefore = false,
+  reason = REASON,
+) {
   let broken = brokenBefore;
   const signed: string[] = [];
   const driver = {
@@ -41,7 +46,7 @@ async function run(spaces: { readonly ext: Space; readonly app: Space }, brokenB
       new SqlSchemaIR({
         tables: {},
         views: {
-          helped: { name: 'helped', columns: {}, ...(broken ? { unreadable: REASON } : {}) },
+          helped: { name: 'helped', columns: {}, ...(broken ? { unreadable: reason } : {}) },
         },
       }),
     verifySchema: () => ({ ok: true }),
@@ -168,6 +173,26 @@ describe('a view that a run breaks', () => {
 
     expect(failure.why).toContain('yourself; then run this command again');
     expect(failure.why).not.toContain('migration');
+  });
+
+  it('is told from one that the server no longer lets Prisma look at', async () => {
+    const unknown = viewReadFailureReason(
+      Object.assign(new Error("Can't create more than max_prepared_stmt_count statements"), {
+        errno: 1461,
+      }),
+    );
+    const failure = await failureOf(
+      { ext: { sql: [] }, app: { control: 'observed', sql: [BREAK] } },
+      false,
+      unknown,
+    );
+
+    expect(failure).toMatchObject({
+      signed: ['ext'],
+      message: `Prisma can't check whether this run broke \`helped\`. ${unknown}.`,
+    });
+    expect(failure.why).toContain('if the server has reached max_prepared_stmt_count, raise that');
+    expect(failure.why).not.toContain('CREATE OR REPLACE VIEW');
   });
 
   it('is not blamed on a run that found it broken', async () => {

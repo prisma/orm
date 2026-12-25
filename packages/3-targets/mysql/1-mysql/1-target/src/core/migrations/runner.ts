@@ -45,7 +45,7 @@ import {
   PRISMA_TABLES_LOCATIONS,
   type PrismaTableName,
 } from '../prisma-tables';
-import { isNoSuchTableError } from '../server-errors';
+import { isNoSuchTableError, isUnknownViewState } from '../server-errors';
 import { withSignatureLock } from '../signature-lock';
 import { firstValueHolds, quoteIdentifier } from '../sql-utils';
 import {
@@ -76,7 +76,11 @@ import type { MysqlPlanTargetDetails } from './planner-target-details';
 import { readMysqlOperations } from './read-operations';
 import { MYSQL_RESERVED_TABLES } from './reserved-tables';
 import { variantRowsCondition } from './variant-rows';
-import { brokenViewsAdvice, STEP_RUNS_AGAIN_ADVICE } from './view-advice';
+import {
+  brokenViewsAdvice,
+  STEP_RUNS_AGAIN_ADVICE,
+  UNKNOWN_VIEW_STATE_ADVICE,
+} from './view-advice';
 import { declaredViewNamed } from './view-planning';
 
 type Options = SqlMigrationRunnerExecuteOptions<MysqlPlanTargetDetails>;
@@ -385,10 +389,19 @@ class MysqlMigrationRunner implements SqlMigrationRunner<MysqlPlanTargetDetails>
     driver: Driver,
     { unreadableBefore, appliesMigrations, spaces }: ViewsRun,
   ): Promise<Result<never, SqlMigrationRunnerFailure> | undefined> {
-    const broken = [...(await this.#unreadableViews(driver, spaces))].filter(
+    const unreadable = [...(await this.#unreadableViews(driver, spaces))].filter(
       ([name]) => !unreadableBefore.has(name),
     );
-    if (broken.length === 0) return undefined;
+    if (unreadable.length === 0) return undefined;
+    const broken = unreadable.filter(([, reason]) => !isUnknownViewState(reason));
+    if (broken.length === 0) {
+      const views = unreadable.map(([name]) => quoteIdentifier(name));
+      return runnerFailure(
+        'MIGRATION.EXECUTION_FAILED',
+        `Prisma can't check whether this run broke ${views.join(', ')}. ${unreadable.map(([, reason]) => reason).join('; ')}.`,
+        { why: UNKNOWN_VIEW_STATE_ADVICE, meta: { dependentViews: views } },
+      );
+    }
     const names = broken.map(([name]) => name);
     const sqlNames = names.map(quoteIdentifier);
     const directories = spaces.flatMap(migrationDirectories);

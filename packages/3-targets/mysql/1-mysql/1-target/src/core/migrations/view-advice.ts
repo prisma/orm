@@ -85,6 +85,10 @@ export function viewStepComment(sqlName: string, reason: ViewStepReason): string
   }
 }
 
+/** What to do when the server didn't let Prisma find out whether a view works. Nothing is known to be wrong with the view, so nobody should change it. */
+export const UNKNOWN_VIEW_STATE_ADVICE =
+  'Prisma has the server prepare a SELECT from each declared view, without running it. Give the user that Prisma connects as the right to SELECT from the view and, if the server has reached max_prepared_stmt_count, raise that; then run the command again.';
+
 /** What to do about views that a run broke. Nothing the run did is undone, so the view gets SQL for the tables as they are now; `migration` is the one to change, in words, when the run applied migrations. */
 export function brokenViewsAdvice(input: {
   readonly sqlNames: readonly string[];

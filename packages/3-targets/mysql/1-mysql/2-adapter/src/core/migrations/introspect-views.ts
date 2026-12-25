@@ -62,7 +62,8 @@ export async function introspectDeclaredViews(
     const [found] = rows;
     if (found === undefined) continue;
     if (found.type !== 'VIEW') {
-      const occupiedBy = found.type === 'BASE TABLE' ? 'table' : found.type.toLowerCase();
+      const kind = found.type === 'BASE TABLE' ? 'table' : found.type.toLowerCase();
+      const occupiedBy = found.name === name ? kind : `${kind} "${found.name}"`;
       defineOwn(views, name, new SqlViewIR({ name, columns: {}, occupiedBy }));
       continue;
     }

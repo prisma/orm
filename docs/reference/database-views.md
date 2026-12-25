@@ -426,7 +426,7 @@ CREATE OR REPLACE VIEW `customer_totals` AS
 - **`CREATE OR REPLACE VIEW` can change every column,** so a changed view needs no `DROP VIEW`. It resets the view's `DEFINER`, `SQL SECURITY` and `WITH CHECK OPTION`: repeat them if the view has them. `SHOW CREATE VIEW` prints them, and the SQL that the database has now. A view's grants stay, also when it is dropped.
 - **Each string of a step holds one statement.** The database refuses a string with two. Add an entry to `execute` for each further statement.
 - **Only the view's SQL changes:** use `rawSql` from `@prisma/orm-mysql/migration` or `@prisma/orm-mariadb/migration`, with `operationClass: 'data'` and an `invariantId`, as [on SQLite](#only-the-views-sql-changes), with one entry that holds `CREATE OR REPLACE VIEW`.
-- **The user that Prisma connects as needs the right to `SELECT` from each declared view.** Prisma asks the database to prepare a `SELECT` from the view, which reads no rows, because only that finds every view that no longer works. Without the right, `db verify` fails and says so, and nothing is signed.
+- **The user that Prisma connects as needs the right to `SELECT` from each declared view.** Prisma asks the database to prepare a `SELECT` from the view, which reads no rows, because only that finds every view that no longer works. Without the right to an `'external'` view, `db verify` fails and says so, and nothing is signed. For an `'observed'` one it only warns.
 
 ### Types on MySQL and MariaDB
 

@@ -16,6 +16,7 @@ import {
 import { blindCast } from '@internal/utils/casts';
 import { mysqlDecimal } from '../data-types';
 import { isUnknownViewState } from '../server-errors';
+import { UNKNOWN_VIEW_STATE_ADVICE } from './view-advice';
 
 type FieldTypeContext = Parameters<typeof pslTypeOfReported>[1];
 
@@ -40,7 +41,6 @@ function viewOf(node: SchemaDiffIssue['expected']): SqlViewIR | undefined {
   return found !== undefined && SqlViewIR.is(found) ? found : undefined;
 }
 
-/** What a view needs that the server didn't let Prisma look at. Nothing is known to be wrong with it, so nobody should drop it. */
 function withUnknownStateAdvice(issue: SchemaDiffIssue): SchemaDiffIssue {
   const view = viewOf(issue.actual);
   const { explanation } = issue;
@@ -52,7 +52,7 @@ function withUnknownStateAdvice(issue: SchemaDiffIssue): SchemaDiffIssue {
         ...issue,
         explanation: {
           ...explanation,
-          text: `${view.unreadable}: "${view.name}". Prisma has the server prepare a SELECT from each declared view, without running it. Give the user that Prisma connects as the right to SELECT from the view and, if the server has reached max_prepared_stmt_count, raise that; then run the command again.`,
+          text: `${view.unreadable}: "${view.name}". ${UNKNOWN_VIEW_STATE_ADVICE}`,
         },
       };
 }

@@ -117,19 +117,22 @@ function isTableOwnedElsewhere(issue: SchemaDiffIssue, ownership: SchemaOwnershi
 }
 
 /**
- * Whether an issue is an extra table that has the name of a view this contract declares and that the origin contract doesn't declare as Prisma's to manage. Someone else put such a table there, and dropping it would lose its rows. A managed table of the origin became a view, and is dropped as any table the contract no longer declares.
+ * Whether an issue is an extra table that has the name of a view this contract declares and that the origin contract doesn't declare as Prisma's to manage. Someone else put such a table there, and dropping it would lose its rows. On a server that ignores letter case the two names can differ in it: introspection then says that the view's name is taken. A managed table of the origin became a view, and is dropped as any table the contract no longer declares.
  */
 function isUnmanagedTableUnderViewName(
   issue: SchemaDiffIssue,
   { contract, fromContract }: SqlMigrationPlannerPlanOptions,
+  { views = {} }: SqlSchemaIR,
 ): boolean {
   const node = issueNode(issue);
-  return (
-    issueOutcome(issue) === 'not-expected' &&
-    node instanceof SqlTableIR &&
-    declaredViewNamed(contract, node.name) !== undefined &&
-    !declaresManagedTableNamed(fromContract, node.name)
-  );
+  if (issueOutcome(issue) !== 'not-expected' || !(node instanceof SqlTableIR)) return false;
+  const hasNameOfView =
+    declaredViewNamed(contract, node.name) !== undefined ||
+    Object.values(views).some(
+      ({ name, occupiedBy }) =>
+        occupiedBy !== undefined && name.toLowerCase() === node.name.toLowerCase(),
+    );
+  return hasNameOfView && !declaresManagedTableNamed(fromContract, node.name);
 }
 
 /**
@@ -216,7 +219,7 @@ export class MysqlMigrationPlanner<TargetId extends string = 'mysql'>
     const allIssues = diffSchemas(expected, actual);
     const issues = coalesceSubtreeIssues(allIssues.filter((issue) => !isViewIssue(issue))).filter(
       (issue) =>
-        !isUnmanagedTableUnderViewName(issue, options) &&
+        !isUnmanagedTableUnderViewName(issue, options, actual) &&
         (strict || issueOutcome(issue) !== 'not-expected') &&
         (ownership === undefined || !isTableOwnedElsewhere(issue, ownership)),
     );

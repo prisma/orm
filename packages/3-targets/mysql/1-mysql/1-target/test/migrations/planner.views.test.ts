@@ -243,4 +243,17 @@ describe('db init and db update', () => {
 
     expect(await operationIds(plan(null, to, schema))).toEqual(['dropTable.stray']);
   });
+
+  it('leave it alone too where the server ignores letter case and the two names differ in it', async () => {
+    const tableNamed = (name: string) =>
+      new SqlTableIR({ name, columns: {}, uniques: [], indexes: [], foreignKeys: [] });
+    const { tables } = databaseOf(withTable);
+    const to = contractOf({ customer }, { Totals: viewOf({ id: int }, 'observed') });
+    const databaseWhere = (views: Record<string, SqlViewIR>) =>
+      new SqlSchemaIR({ tables: { ...tables, totals: tableNamed('totals') }, views });
+    const taken = new SqlViewIR({ name: 'Totals', columns: {}, occupiedBy: 'table "totals"' });
+
+    expect(await operationIds(plan(null, to, databaseWhere({ Totals: taken })))).toEqual([]);
+    expect(await operationIds(plan(null, to, databaseWhere({})))).toEqual(['dropTable.totals']);
+  });
 });
