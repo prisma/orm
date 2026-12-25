@@ -2591,7 +2591,7 @@ If the extension has not been applied to the database yet, `db update` or `db mi
 
 Then give `events` the options of the extension's `createCollection`, with `collMod`, and run the command again: it continues, and the documents stay. Indexes of your model stay, too; drop those the extension doesn't declare, or `db verify --strict` fails.
 
-`collMod` cannot change `capped`, `timeseries`, `collation` or `clusteredIndex`. When one of those differs, the documents have to be taken out and put back. First read the operations that follow the create of `events` in the extension's migrations, and your own migrations that this database has not run. If one changes documents of `events`, such as a `dataTransform` or a field rename, don't go on, and ask the extension's author: it would run on the empty collection, and not again after the import. Otherwise:
+`collMod` cannot change `capped`, `timeseries`, `collation` or `clusteredIndex`. When one of those differs, the documents have to be taken out and put back. First read the operations that follow the create of `events` in the extension's migrations, and your own migrations that this database has not run. If one reads or changes documents of `events`, such as a `dataTransform` or a field rename, don't go on, and ask the extension's author: it would run on the empty collection, and not again after the import. Otherwise:
 
 1. Stop every write to `events` until the last step is done.
 2. Export the documents: `mongoexport --uri <url> --collection events --jsonFormat canonical --out events.json`. Check that the number it reports is that of `db.getCollection("events").countDocuments()`. Don't rename `events` in place of this: no contract declares the new name, so `db update` can drop it.
