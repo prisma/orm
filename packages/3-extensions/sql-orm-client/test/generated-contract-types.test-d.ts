@@ -19,7 +19,7 @@ type GeneratedLikeCodecTypes = {
   };
   'pg/bool@1': {
     output: boolean;
-    traits: 'equality' | 'boolean';
+    traits: 'equality' | 'order' | 'boolean';
   };
   'pg/jsonb@1': {
     output: unknown;
@@ -442,19 +442,15 @@ userCollection.where((u) => u.name.like('%x'));
 userCollection.orderBy((u) => u.name.asc());
 userCollection.where((u) => u.name.isNull());
 
-// bool (equality + boolean): eq works, gt/like/asc do not
+// bool (equality + order + boolean): eq, gt, asc all work
 userCollection.where((u) => u.active.eq(true));
 userCollection.where((u) => u.active.neq(false));
 userCollection.where((u) => u.active.isNull());
-// @ts-expect-error bool has no order trait → gt not available
 userCollection.where((u) => u.active.gt(true));
-// @ts-expect-error bool has no order trait → lt not available
 userCollection.where((u) => u.active.lt(false));
 // @ts-expect-error bool has no textual trait → like not available
 userCollection.where((u) => u.active.like('%'));
-// @ts-expect-error bool has no order trait → asc not available
 userCollection.orderBy((u) => u.active.asc());
-// @ts-expect-error bool has no order trait → desc not available
 userCollection.orderBy((u) => u.active.desc());
 
 // jsonb (equality only): eq works, gt/like/asc do not

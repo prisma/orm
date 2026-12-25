@@ -4,7 +4,7 @@
 (not exported) class PgBitCodec, required method fromWire(wire: string, _ctx: CodecCallContext): Promise<string>
 (not exported) class PgBitCodec, required method toDataTypeValue(input: string): DataTypeValue
 (not exported) class PgBitCodec, required method toWire(value: string, _ctx: CodecCallContext): Promise<string>
-(not exported) class PgBoolCodec extends CodecImpl<typeof PG_BOOL_CODEC_ID, readonly ['equality', 'boolean'], boolean | string, boolean>
+(not exported) class PgBoolCodec extends CodecImpl<typeof PG_BOOL_CODEC_ID, readonly ['equality', 'order', 'boolean'], boolean | string, boolean>
 (not exported) class PgBoolCodec, required method fromDataTypeValue(value: DataTypeValue<boolean>): boolean
 (not exported) class PgBoolCodec, required method fromWire(wire: boolean | string, _ctx: CodecCallContext): Promise<boolean>
 (not exported) class PgBoolCodec, required method toDataTypeValue(input: boolean): DataTypeValue
@@ -548,7 +548,7 @@
 ./target/codecs: class PgBoolDescriptor, readonly required property dataType: DataTypeId
 ./target/codecs: class PgBoolDescriptor, readonly required property jsonType: "boolean"
 ./target/codecs: class PgBoolDescriptor, readonly required property paramsSchema: undefined
-./target/codecs: class PgBoolDescriptor, readonly required property traits: readonly ["equality", "boolean"]
+./target/codecs: class PgBoolDescriptor, readonly required property traits: readonly ["equality", "order", "boolean"]
 ./target/codecs: class PgBoolDescriptor, required method factory(): (ctx: CodecInstanceContext) => PgBoolCodec
 ./target/codecs: class PgBoolDescriptor, required method renderValueLiteral(value: JsonValue): string | undefined
 ./target/codecs: class PgCharDescriptor, protected required method jsonProjection(expression: ProjectionExpr): ProjectionExpr

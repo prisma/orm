@@ -816,7 +816,7 @@ pgFloat8Column satisfies ColumnHelperForStrict<PgFloat8Descriptor>;
 
 export class PgBoolCodec extends CodecImpl<
   typeof PG_BOOL_CODEC_ID,
-  readonly ['equality', 'boolean'],
+  readonly ['equality', 'order', 'boolean'],
   string | boolean,
   boolean
 > {
@@ -841,7 +841,7 @@ export class PgBoolDescriptor extends PostgresCodecDescriptor<void> {
   }
   override readonly dataType = pgBool.id;
   override readonly codecId = PG_BOOL_CODEC_ID;
-  override readonly traits = ['equality', 'boolean'] as const;
+  override readonly traits = ['equality', 'order', 'boolean'] as const;
   override readonly paramsSchema = undefined;
   override renderValueLiteral(value: JsonValue): string | undefined {
     return renderTsLiteral(value);

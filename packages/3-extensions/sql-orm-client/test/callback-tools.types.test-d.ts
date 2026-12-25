@@ -169,10 +169,10 @@ describe('an orderBy callback with fns and indexes', () => {
     expectTypeOf(users).toEqualTypeOf<Ordered<UserCollection>>();
   });
 
-  test('a condition from fns has no asc or desc', () => {
-    plain.User.orderBy((_u, { fns, indexes }) =>
-      // @ts-expect-error a condition is not an order
+  test('orders by a boolean condition from fns', () => {
+    const users = plain.User.orderBy((_u, { fns, indexes }) =>
       fns.fullTextMatches(indexes.users_search, q).desc(),
     );
+    expectTypeOf(users).not.toBeAny();
   });
 });
