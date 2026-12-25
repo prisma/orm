@@ -14,6 +14,7 @@ import type {
   PlanOrigin,
   ResolvedMigrationStatement,
   ResolvedRenameStatement,
+  SchemaOwnership,
 } from '@internal/framework-components/control';
 import {
   collectionOfModel,
@@ -26,6 +27,7 @@ import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { notOk, type Result } from '@internal/utils/result';
 import { unrewritableFieldNameReason } from './migration-factories';
+import { ownedByAnotherSpace } from './mongo-collection-ownership';
 import { collectionPlanOf, collectionPlanSchemasOf } from './mongo-collection-plan';
 import {
   backfillTransform,
@@ -166,6 +168,8 @@ export interface MongoPlanOptions {
   /** The `--rename` statements, resolved. */
   readonly statements: readonly ResolvedMigrationStatement[];
   readonly frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'mongo', 'mongo'>>;
+  /** Asked before a collection the contract does not declare is dropped or renamed: another contract space may own it. */
+  readonly ownership?: SchemaOwnership;
   /**
    * POSIX-relative path from the migration package dir to
    * `migrations/snapshots`, e.g. `'../../snapshots'`. Threaded straight
@@ -201,6 +205,7 @@ function planMongoCalls(
   options: Parameters<MongoMigrationPlanner['planCalls']>[0] & {
     /** What the statements and removed fields plan; its `schema` is diffed in place of `schema`. */
     readonly statementCalls?: StatementCalls;
+    readonly ownership?: SchemaOwnership;
   },
 ): MongoPlanCallsResult {
   const contract = mongoContractOf(options.contract);
@@ -222,6 +227,7 @@ function planMongoCalls(
   ]);
 
   for (const collName of [...allCollectionNames].sort()) {
+    if (ownedByAnotherSpace(collName, contract, options.ownership)) continue;
     const plan = collectionPlanOf(collName, schemas, {
       contract,
       fromContract: options.fromContract,
@@ -325,6 +331,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
       fromContract: options.fromContract,
       contract: mongoContractOf(options.contract),
       schema: mongoSchemaOf(options.schema),
+      ownership: options.ownership,
       planWithout: (leftOut) => {
         const without = {
           ...options,

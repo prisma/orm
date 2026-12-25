@@ -62,6 +62,7 @@
 (not exported) interface FillStoredKeyOptions extends StoredKeyOptions
 (not exported) interface FillStoredKeyOptions, readonly required property value: JsonValue
 (not exported) interface MongoPlanOptions
+(not exported) interface MongoPlanOptions, readonly optional property ownership?: SchemaOwnership
 (not exported) interface MongoPlanOptions, readonly required property contract: unknown
 (not exported) interface MongoPlanOptions, readonly required property frameworkComponents: ReadonlyArray<TargetBoundComponentDescriptor<'mongo', 'mongo'>>
 (not exported) interface MongoPlanOptions, readonly required property fromContract: Contract | null

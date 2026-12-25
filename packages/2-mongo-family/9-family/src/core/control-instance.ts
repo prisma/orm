@@ -16,6 +16,7 @@ import type {
   MigrationPlanOperation,
   OperationPreview,
   OperationPreviewCapable,
+  SchemaSubjectClassifierCapable,
   SchemaViewCapable,
   SignSpacesResult,
   SpaceDatabasePoliciesConflict,
@@ -52,6 +53,7 @@ import type { MongoControlExtensionDescriptor } from './control-types';
 import { MongoContractSerializer } from './ir/mongo-contract-serializer';
 import { mongoOperationsToPreview } from './operation-preview';
 import { mongoStorageNameOf } from './operation-storage-name';
+import { classifyDiffEntityKind, classifyDiffSubjectGranularity } from './schema-diff';
 import { mongoSchemaToView } from './schema-to-view';
 import { verifyMongoSchema } from './schema-verify/verify-mongo-schema';
 
@@ -348,7 +350,7 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
     return comparison.kind === 'held' ? undefined : databasePoliciesConflict(checked, comparison);
   }
 
-  return {
+  const instance: MongoControlFamilyInstance & SchemaSubjectClassifierCapable = {
     familyId: 'mongo' as const,
 
     get signatureLocation(): string {
@@ -461,6 +463,10 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
       });
     },
 
+    classifySubjectGranularity: classifyDiffSubjectGranularity,
+
+    classifyEntityKind: classifyDiffEntityKind,
+
     async signSpaces(options): Promise<SignSpacesResult> {
       const mongoDriver = asMongoDriver(options.driver);
       const checked = options.expectedDatabasePolicies;
@@ -531,4 +537,5 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
       return [];
     },
   };
+  return instance;
 }
