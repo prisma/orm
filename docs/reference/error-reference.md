@@ -2520,6 +2520,7 @@ A swap of two tables or columns of the same shape, with nothing else changed and
 - a collection the schema being planned from does not have, which includes a view; a collection rename onto a name the schema already has, or onto a name MongoDB rejects (empty, containing `$` or a null character, or starting with `system.`);
 - a field stored in documents on one side of the statement only, an embedded relation, or a field of a model that is embedded on one side of the statement only;
 - a collection rename out of a collection another contract space declares, as in `Cannot rename collection "events" to "app_events": another contract space declares collection "events"`, since the rename would take that contract space's collection away. The ways to make the change are in [Moving a model off a collection an extension declares](#moving-a-model-off-a-collection-an-extension-declares), which the message names by that heading;
+- a collection with an option the contract does not declare and MongoDB cannot remove, as in `Collection "users" has the option "capped", which the contract does not declare`. The message names the two ways on: declare it, or follow [Removing an option from a MongoDB collection](#removing-an-option-from-a-mongodb-collection);
 - a collection whose control policy is not `managed`;
 - a field rename whose model's name and collection both change with no statement renaming the model. The message says to add the model rename before the field statement, so the collection is renamed with its documents;
 - `--convert` of a variant of an embedded model, since its documents are inside another model's.
@@ -2560,6 +2561,18 @@ None of these enum messages offers a hand-written migration: on Postgres an enum
 
 - when `db update` allows all of them (`widening` and `destructive`), the next action is `db update`, which applies them, asking what each operation that would lose data means;
 - when one is `data`, which `db update` does not apply, the next action is `migration plan`, to plan a migration that `db migrate` then applies.
+
+#### Removing an option from a MongoDB collection
+
+MongoDB cannot take `capped`, `timeseries`, `collation` or `clusteredIndex` away from a collection that exists. When the contract does not declare such an option, `db init`, `db update` and `migration plan` refuse. To keep the option, declare it in the `collectionOptions` of a TypeScript contract. To remove it, replace the collection by a copy without it. The copy gets only the documents, not the indexes or the validator, so these have to be made again before the old collection is dropped. These steps use the collection `users`, in `mongosh`. Run no Prisma command until the last one, because `db update` can drop the copy, which no contract declares.
+
+1. Stop every write to `users` until the last step is done.
+2. Write down its indexes, `db.getCollection("users").getIndexes()`, and its options, `db.getCollectionInfos({ name: "users" })[0].options`, which hold the validator.
+3. Copy the documents: `db.getCollection("users").aggregate([{ $out: "users_new" }])`. If a collection `users_new` exists, choose another name, because `$out` replaces it.
+4. On `users_new`, create each index you want to keep with `createIndex`, with its name and options, such as `unique`. When the option you remove is `collation`, step 2 lists a `collation` for the indexes, too: leave it out unless you want an index to keep it. Set the validator, if there is one, with `db.runCommand({ collMod: "users_new", validator: …, validationLevel: …, validationAction: … })`.
+5. Check that `users_new` has as many documents as `users`, and the indexes and the validator you want.
+6. Run `db.getCollection("users").drop()`, then `db.getCollection("users_new").renameCollection("users")`.
+7. Run the Prisma command again.
 
 #### Moving a model off a collection an extension declares
 

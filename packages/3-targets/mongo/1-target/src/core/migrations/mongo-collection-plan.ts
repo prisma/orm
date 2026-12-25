@@ -178,7 +178,7 @@ function undeclaredOptionConflict(
   return {
     kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     summary: `Collection "${collection}" has the option "${option}", which the contract does not declare`,
-    why: `MongoDB cannot remove "${option}" from a collection that exists. To keep the option, declare it in the \`collectionOptions\` of a model stored in "${collection}", which only a TypeScript contract has; then run \`prisma contract emit\` and this command again. To remove it, stop every write to "${collection}", copy its documents into a new collection without the option, and check the copy. Then drop "${collection}", give the new collection its name, and run this command again.`,
+    why: `MongoDB cannot remove "${option}" from a collection that exists. To keep the option, declare it in the \`collectionOptions\` of a model stored in "${collection}", which only a TypeScript contract has; then run \`prisma contract emit\` and this command again. To remove it, follow "Removing an option from a MongoDB collection" in the error reference for MIGRATION.PLANNING_FAILED. Copying the documents alone loses the indexes and the validator.`,
   };
 }
 

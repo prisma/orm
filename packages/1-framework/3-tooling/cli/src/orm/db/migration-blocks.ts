@@ -79,8 +79,11 @@ function spaceNodes(
   }));
 }
 
+/** What becomes of the objects no contract declares: this run can drop them, this run leaves them and a later `db update` can drop them, or this `db update` found none to drop. */
+type UndeclaredObjects = 'dropped-by-this-run' | 'dropped-by-a-later-update' | 'none-found';
+
 /**
- * The signatures of spaces the project no longer has that a run removed, or that an apply would remove. Removing a signature drops nothing the space created, but a `db update` plan drops the objects it finds that no contract declares: `dropsUndeclared` says that this run's operations can include such drops.
+ * The signatures of spaces the project no longer has that a run removed, or that an apply would remove. Removing a signature drops nothing the space created, but `db update` drops the objects it finds that no contract declares, which `undeclaredObjects` describes for this run.
  */
 export function leftoverSignatureBlocks(
   signatures:
@@ -94,7 +97,7 @@ export function leftoverSignatureBlocks(
   tense: 'removed' | 'would remove' | 'not removed after apply' | 'not removed after sign',
   configuredExtensionIds: ReadonlySet<string>,
   invocation: CliInvocation,
-  dropsUndeclared = false,
+  undeclaredObjects: UndeclaredObjects = 'dropped-by-a-later-update',
 ): readonly Block[] {
   if (signatures === undefined || signatures.length === 0) return [];
   if (tense === 'not removed after apply' || tense === 'not removed after sign') {
@@ -122,16 +125,21 @@ export function leftoverSignatureBlocks(
       const goes =
         tense === 'removed'
           ? `Any object ${by} created that is listed as a drop above is gone, because no contract declares it.`
-          : `An apply drops any object ${by} created that is listed as a drop above, because no contract declares it. To keep the object, declare it in your own contract first.`;
-      const text = dropsUndeclared
-        ? {
-            removed: `${goes} Everything else ${by} created stays in the database; drop it yourself if you no longer need it.`,
-            'still-configured': `${goes} Everything else ${by} created stays.`,
-          }
-        : {
-            removed: `The database objects ${by} created stay in the database; drop them yourself if you no longer need them.`,
-            'still-configured': `The database objects ${by} created stay.`,
-          };
+          : `An apply drops any object ${by} created that is listed as a drop above, because no contract declares it. To keep the object, declare it in your own contract first, with its indexes.`;
+      const later =
+        undeclaredObjects === 'dropped-by-a-later-update'
+          ? ' A later `db update` can drop those that no contract declares.'
+          : '';
+      const text =
+        undeclaredObjects === 'dropped-by-this-run'
+          ? {
+              removed: `${goes} Everything else ${by} created stays in the database; drop it yourself if you no longer need it.`,
+              'still-configured': `${goes} Everything else ${by} created stays.`,
+            }
+          : {
+              removed: `The database objects ${by} created stay in the database; drop them yourself if you no longer need them.${later}`,
+              'still-configured': `The database objects ${by} created stay.${later}`,
+            };
       return {
         kind: 'summary',
         status: 'info',
@@ -350,7 +358,7 @@ function planBlocks(
   invocation: CliInvocation,
   migrationPlan: MigrationPlanArguments | undefined,
   configuredExtensionIds: ReadonlySet<string>,
-  dropsUndeclared: boolean,
+  undeclaredObjects: UndeclaredObjects,
 ): readonly Block[] {
   const planned = result.plannedAdvanceRef;
   return [
@@ -364,7 +372,7 @@ function planBlocks(
       'would remove',
       configuredExtensionIds,
       invocation,
-      dropsUndeclared,
+      undeclaredObjects,
     ),
     {
       kind: 'fields',
@@ -457,7 +465,7 @@ function applyBlocks(
   invocation: CliInvocation,
   migrationPlan: MigrationPlanArguments | undefined,
   configuredExtensionIds: ReadonlySet<string>,
-  dropsUndeclared: boolean,
+  undeclaredObjects: UndeclaredObjects,
 ): readonly Block[] {
   const advanced = result.advancedRef;
   return [
@@ -472,7 +480,7 @@ function applyBlocks(
       'removed',
       configuredExtensionIds,
       invocation,
-      dropsUndeclared,
+      undeclaredObjects,
     ),
     ...leftoverSignatureBlocks(
       result.signaturesNotRemoved,
@@ -508,12 +516,15 @@ export function migrationResultBlocks(
   configuredExtensionIds: ReadonlySet<string>,
   command: 'db init' | 'db update',
 ): readonly Block[] {
-  const dropsUndeclared =
-    command === 'db update' &&
-    result.plan.operations.some(({ operationClass }) => operationClass !== 'additive');
+  const undeclaredObjects = ((): UndeclaredObjects => {
+    if (command === 'db init') return 'dropped-by-a-later-update';
+    return result.plan.operations.some(({ operationClass }) => operationClass !== 'additive')
+      ? 'dropped-by-this-run'
+      : 'none-found';
+  })();
   return result.mode === 'plan'
-    ? planBlocks(result, invocation, migrationPlan, configuredExtensionIds, dropsUndeclared)
-    : applyBlocks(result, invocation, migrationPlan, configuredExtensionIds, dropsUndeclared);
+    ? planBlocks(result, invocation, migrationPlan, configuredExtensionIds, undeclaredObjects)
+    : applyBlocks(result, invocation, migrationPlan, configuredExtensionIds, undeclaredObjects);
 }
 
 /** Where the user goes next, as typed actions rather than trailing prose. */

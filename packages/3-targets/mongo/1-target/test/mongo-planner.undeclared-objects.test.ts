@@ -113,7 +113,7 @@ describe('MongoMigrationPlanner under a policy that only adds, as db init plans'
       {
         kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary: 'Collection "users" has the option "capped", which the contract does not declare',
-        why: 'MongoDB cannot remove "capped" from a collection that exists. To keep the option, declare it in the `collectionOptions` of a model stored in "users", which only a TypeScript contract has; then run `prisma contract emit` and this command again. To remove it, stop every write to "users", copy its documents into a new collection without the option, and check the copy. Then drop "users", give the new collection its name, and run this command again.',
+        why: 'MongoDB cannot remove "capped" from a collection that exists. To keep the option, declare it in the `collectionOptions` of a model stored in "users", which only a TypeScript contract has; then run `prisma contract emit` and this command again. To remove it, follow "Removing an option from a MongoDB collection" in the error reference for MIGRATION.PLANNING_FAILED. Copying the documents alone loses the indexes and the validator.',
       },
     ]);
   });

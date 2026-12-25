@@ -1,7 +1,6 @@
 import type { MigrationOperationPolicy } from '@internal/framework-components/control';
 import { indexLookupKey } from '@internal/mongo-contract';
 import {
-  deepEqual,
   MongoSchemaCollection,
   type MongoSchemaIndex,
   MongoSchemaIR,
@@ -28,7 +27,7 @@ function isTextIndex(index: MongoSchemaIndex): boolean {
 function standsInTheWayOf(existing: MongoSchemaIndex, declared: MongoSchemaIndex): boolean {
   return (
     existing.name === declared.name ||
-    deepEqual(existing.keys, declared.keys) ||
+    indexLookupKey({ keys: existing.keys }) === indexLookupKey({ keys: declared.keys }) ||
     (isTextIndex(existing) && isTextIndex(declared))
   );
 }

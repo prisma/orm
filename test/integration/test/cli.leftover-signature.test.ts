@@ -244,7 +244,9 @@ withTempDir(({ createTempDir }) => {
 
             const dryRun = await run('db', 'update', '--dry-run');
             expect(dryRun).toContain('Drop table "test_box"');
-            expect(dryRun).toContain('To keep the object, declare it in your own contract first.');
+            expect(dryRun).toContain(
+              'To keep the object, declare it in your own contract first, with its indexes.',
+            );
             expect(dryRun).not.toContain('The database objects it created stay');
             expect(await leftOfExtension()).toEqual(['test_box', 'test_box_view']);
 

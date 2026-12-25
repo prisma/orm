@@ -153,6 +153,27 @@ describe('Journey: db init on a MongoDB database with undeclared objects', {
     expect(await db.collection('users').indexes()).toMatchObject([{}, { unique: true }]);
   });
 
+  it.each([{ dryRun: ['--dry-run'] }, { dryRun: [] }])(
+    'names an index made by hand that has the keys of a missing declared one, with $dryRun',
+    async ({ dryRun }) => {
+      const { ctx, db } = await setup();
+      expectSuccess(await runDbInit(ctx, ['--no-interactive']), 'first db init');
+      await db.collection('users').dropIndex('email_1');
+      await db.collection('users').createIndex({ email: 1 }, { name: 'by_hand' });
+
+      const init = await runDbInit(ctx, ['--no-interactive', '--json', ...dryRun]);
+
+      expect(engineError(init)).toMatchObject({
+        code: 'MIGRATION.PLANNING_FAILED',
+        meta: {
+          conflicts: [
+            { kind: 'MIGRATION.POLICY_VIOLATION', summary: expect.stringContaining('by_hand') },
+          ],
+        },
+      });
+    },
+  );
+
   it('refuses to replace a text index made by hand, as the database reports it, by a declared one', async () => {
     const { ctx, db } = await setup();
     expectSuccess(await runDbInit(ctx, ['--no-interactive']), 'first db init');
