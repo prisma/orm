@@ -2,7 +2,7 @@ import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { TableSource } from '@internal/sql-relational-core/ast';
 import { Delete } from './delete';
-import type { Edge, NodeId } from './edge';
+import type { ColumnMapping, NodeId } from './edge';
 import { FilterData } from './filter-data';
 import { Find } from './find';
 import { FindByKeys } from './find-by-keys';
@@ -14,7 +14,15 @@ import { conditionOnlyReadOf, readsByKey, sameTable, stateEdgeOf } from './rule-
 import type { Rule } from './rules';
 import { Update } from './update';
 
-type Write = Insert | Update | Delete;
+export type Write = Insert | Update | Delete;
+
+/** A read of `table` by the `columns` that `write` gives it, in the state of the table that `state` holds. */
+export interface ReadOfWrittenRows {
+  readonly table: TableSource;
+  readonly columns: readonly ColumnMapping[];
+  readonly write: NodeId;
+  readonly state: NodeId | undefined;
+}
 
 /**
  * Writes that return rows (`create()`, `createAll()`, `updateFirst()`, `updateAll()`, `upsert()`) read the rows back after writing them, because on a database without `RETURNING` a write does not report what it wrote.
@@ -32,13 +40,17 @@ export function readBackRule(contract: Contract<SqlStorage>): Rule {
     if (
       table === undefined ||
       others.length > 0 ||
-      !(edge instanceof FilterData || edge instanceof Rows) ||
-      !readsStateWrittenBy(graph, [state ?? []].flat(), table, edge.from)
+      !(edge instanceof FilterData || edge instanceof Rows)
     ) {
       return undefined;
     }
-    const write = graph.nodeAt(edge.from);
-    if (!isWriteTo(write, table) || !readsByKey(contract, table, edge.columns)) {
+    const write = writeReporting(graph, contract, {
+      table,
+      columns: edge.columns,
+      write: edge.from,
+      state: stateEdgeOf([state ?? []].flat(), table)?.from,
+    });
+    if (write === undefined) {
       return undefined;
     }
     graph.replace(edge.from, write.withReturning(node.returns));
@@ -46,17 +58,19 @@ export function readBackRule(contract: Contract<SqlStorage>): Rule {
   };
 }
 
-function readsStateWrittenBy(
+/** The write that reports the rows `read` reads, when nothing wrote to the table since and the read is by a unique key. */
+export function writeReporting(
   graph: Graph,
-  state: readonly Edge<unknown>[],
-  table: TableSource,
-  write: NodeId,
-): boolean {
-  const read = stateEdgeOf(state, table);
-  return (
-    read !== undefined &&
-    [graph.inputsOf(read.from)['write'] ?? []].flat().some((edge) => edge.from === write)
-  );
+  contract: Contract<SqlStorage>,
+  { table, columns, write: id, state }: ReadOfWrittenRows,
+): Write | undefined {
+  const write = graph.nodeAt(id);
+  return state !== undefined &&
+    isWriteTo(write, table) &&
+    [graph.inputsOf(state)['write'] ?? []].flat().some((edge) => edge.from === id) &&
+    readsByKey(contract, table, columns)
+    ? write
+    : undefined;
 }
 
 function isWriteTo(node: Node | undefined, table: TableSource): node is Write {

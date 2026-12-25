@@ -84,6 +84,7 @@ import {
 } from './nested-mutations';
 import { PayloadData } from './payload-data';
 import { Rows } from './rows';
+import { skipsLookupOfUpdateAll, skipsLookupOfUpdateFirst } from './skipped-steps';
 import {
   createRowOf,
   createRowsOf,
@@ -133,7 +134,8 @@ export function updateAllGraph(
   const readsKeys =
     returns === 'rows' &&
     identityColumnsOf(collection).length > 0 &&
-    set.variantTable === undefined;
+    set.variantTable === undefined &&
+    !skipsLookupOfUpdateAll(context.contract);
   const keys = readsKeys
     ? [
         {
@@ -451,6 +453,30 @@ export function updateFirstGraph(
       ((Object.keys(set).length > 0 ||
         partitionByOwnership(relationMutations).parentOwned.length > 0) &&
         hasUpdateDefault(context.contract, ownTable)));
+  const owner = { operation: 'updateFirst', modelName: nameOf(collection) };
+  const readsFoundRow = bare || relationMutations.length > 0 || variantRelationMutations.length > 0;
+  const condition = whereOf(collection);
+  if (!readsFoundRow && skipsLookupOfUpdateFirst(context.contract, state, condition)) {
+    const model = modelOf(collection);
+    b.graph.setResult(
+      updateRows(
+        b,
+        model,
+        rowDefaults(context, [set], []).withDefaults(model, set, nothingBefore),
+        {
+          where: condition,
+          filters: [],
+          links: [],
+          payloads: [],
+          owner,
+          returns: 'rows',
+          shape: shapeOf(collection),
+          afterWrite: undefined,
+        },
+      ),
+    );
+    return b.graph;
+  }
   const first = addFindOfFirstRow(
     b,
     collection,
@@ -496,7 +522,6 @@ export function updateFirstGraph(
           unlinksAfterWrite: before.unlinksAfterWrite || variantBefore.unlinksAfterWrite,
         }
       : before;
-  const owner = { operation: 'updateFirst', modelName: nameOf(collection) };
   const defaults = rowDefaults(context, [set, variant], [before, variantBefore]);
   const values = defaults.withDefaults(model, set, baseBefore);
   const variantValues =
