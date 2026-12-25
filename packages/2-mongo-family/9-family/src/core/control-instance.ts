@@ -264,15 +264,13 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
     }
     if (existing === null) {
       const destination = { storageHash, profileHash };
-      const written =
-        stored === null
-          ? await controlAdapter.initSignature(driver, space, destination)
-          : await controlAdapter.updateSignature(
-              driver,
-              space,
-              { storageHash: stored.storageHash },
-              destination,
-            );
+      let written: boolean;
+      if (stored === null) {
+        written = await controlAdapter.initSignature(driver, space, destination);
+      } else {
+        const placeholder = { storageHash: stored.storageHash };
+        written = await controlAdapter.updateSignature(driver, space, placeholder, destination);
+      }
       if (written) {
         return { ...signed, status: 'created' };
       }

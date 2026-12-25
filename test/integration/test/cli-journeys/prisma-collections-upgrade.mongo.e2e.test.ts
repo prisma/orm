@@ -225,10 +225,10 @@ describe("Journeys (MongoDB): Prisma's own collections on a database a release c
       ],
       ledger: [
         { space: 'app', migrationName: first },
-        {
+        ...mongoTargetDescriptor.contractSpace!.migrations.map(({ dirName }) => ({
           space: PRISMA_CONTRACT_SPACE_ID,
-          migrationName: mongoTargetDescriptor.contractSpace!.migrations[0]!.dirName,
-        },
+          migrationName: dirName,
+        })),
         { space: 'app', migrationName: second },
       ],
     };

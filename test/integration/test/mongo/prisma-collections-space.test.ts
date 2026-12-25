@@ -19,7 +19,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 const contractSpace = mongoTargetDescriptor.contractSpace!;
 const headHash = contractSpace.headRef.hash;
-const firstMigration = contractSpace.migrations[0]!.dirName;
 
 const RELEASE_CANDIDATE = '_prisma_migrations';
 
@@ -183,21 +182,22 @@ describe("applying the MongoDB target's _prisma contract space", {
     updatedAt: expect.any(Date),
   };
 
-  const prismaContractSpaceLedgerEntry = {
+  /** One entry for each migration of the Prisma contract space, in order. */
+  const prismaContractSpaceLedger = contractSpace.migrations.map(({ dirName, metadata }) => ({
     _id: expect.any(ObjectId),
     space: PRISMA_CONTRACT_SPACE_ID,
-    from: EMPTY_CONTRACT_HASH,
-    to: headHash,
-    migrationName: firstMigration,
+    from: metadata.from ?? EMPTY_CONTRACT_HASH,
+    to: metadata.to,
+    migrationName: dirName,
     migrationHash: expect.any(String),
     operations: expect.any(Array),
     appliedAt: expect.any(Date),
-  };
+  }));
 
   /** What a release candidate's database made by `createReleaseCandidateCollection` holds once the Prisma contract space's migration has finished. */
   const upgraded = () => ({
     prisma_config: [{ _id: 1, policies: migrateOnly }],
-    prisma_ledger: [...movedLedger, prismaContractSpaceLedgerEntry],
+    prisma_ledger: [...movedLedger, ...prismaContractSpaceLedger],
     prisma_signatures: [
       prismaContractSpaceSignature,
       {
@@ -217,7 +217,8 @@ describe("applying the MongoDB target's _prisma contract space", {
     ],
   });
 
-  const firstMigrationOps = contractSpace.migrations[0]!.ops;
+  const firstMigration = contractSpace.migrations[0]!;
+  const firstMigrationOps = firstMigration.ops;
 
   /** Runs the first `count` operations of the space's first migration, then stops before the runner writes the Prisma contract space's signature, as a command interrupted there would. */
   async function applyFirst(count: number): Promise<void> {
@@ -245,7 +246,7 @@ describe("applying the MongoDB target's _prisma contract space", {
             targetId: 'mongo',
             spaceId: PRISMA_CONTRACT_SPACE_ID,
             origin: null,
-            destination: { storageHash: headHash },
+            destination: { storageHash: firstMigration.metadata.to },
             operations: [...firstMigrationOps.slice(0, count), stop] as never,
           },
           driver,
@@ -254,10 +255,10 @@ describe("applying the MongoDB target's _prisma contract space", {
           frameworkComponents: [],
           migrationEdges: [
             {
-              dirName: firstMigration,
+              dirName: firstMigration.dirName,
               migrationHash: 'stopped',
               from: EMPTY_CONTRACT_HASH,
-              to: headHash,
+              to: firstMigration.metadata.to,
               operationCount: count + 1,
             },
           ],
@@ -274,7 +275,7 @@ describe("applying the MongoDB target's _prisma contract space", {
     expect(result.ok && result.value.outcome).toBe('applied');
     expect(await contents()).toEqual({
       prisma_config: [],
-      prisma_ledger: [prismaContractSpaceLedgerEntry],
+      prisma_ledger: prismaContractSpaceLedger,
       prisma_signatures: [prismaContractSpaceSignature],
     });
     const validated = await db
@@ -503,7 +504,7 @@ describe("applying the MongoDB target's _prisma contract space", {
       expect(await collections()).toEqual(['prisma_config', 'prisma_ledger', 'prisma_signatures']);
       expect(await documents('prisma_ledger')).toEqual([
         ...movedLedger,
-        prismaContractSpaceLedgerEntry,
+        ...prismaContractSpaceLedger,
       ]);
       expect((await documents('prisma_signatures')).map(({ _id }) => _id)).toEqual([
         PRISMA_CONTRACT_SPACE_ID,

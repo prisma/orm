@@ -97,5 +97,23 @@
     "lastRelease": "8.0.1",
     "fingerprint": "c4afdbfeaa1d8207",
     "reason": "Safe for users: for each command, `prepare` returns the type it returned before. TypeScript compares its conditional return type by identity, and one command that condition lists, `RawDeleteManyCommand`, now types `collation` as `MongoCollation` instead of the `mongodb` driver's `CollationOptions`."
+  },
+  {
+    "path": "./family",
+    "export": "MongoControlTargetDescriptor",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "9554292756d7f794",
+    "reason": "Safe for users: the runner this descriptor creates takes `PrismaCollectionOperations`, which gains the methods that keep the record of a migration's finished operations. Only Prisma's own MongoDB adapter implements that interface and only its runner calls it, and the packages are released together."
+  },
+  {
+    "path": "./family/control",
+    "export": "MongoControlTargetDescriptor",
+    "test": "type",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "9554292756d7f794",
+    "reason": "Safe for users: the runner this descriptor creates takes `PrismaCollectionOperations`, which gains the methods that keep the record of a migration's finished operations. Only Prisma's own MongoDB adapter implements that interface and only its runner calls it, and the packages are released together."
   }
 ]
