@@ -104,7 +104,7 @@ import {
   autoincrementWidth,
   autoincrementWidthOfPseudoType,
 } from './autoincrement-widths';
-import { boundSchema } from './bound-schema';
+import { boundSchema, sqlNameOf } from './bound-schema';
 import {
   type AlterColumnTypeClass,
   addRequiredColumnToEmptyTable,
@@ -1892,6 +1892,74 @@ export class RawSqlCall extends PostgresOpFactoryCallNode {
   }
 }
 
+const VIEW_CHANGE_VERBS = { create: 'Create', replace: 'Replace', drop: 'Drop' } as const;
+
+/**
+ * The step a plan leaves for the SQL of a view, which the user writes. `migration.ts` holds it as a `rawSql` operation under a comment that says what to write; until that is done the call lowers to no operation. It has no postcheck: one that asks whether the view exists would let the runner skip a replacement.
+ */
+export class ViewSqlCall extends PostgresOpFactoryCallNode {
+  readonly factoryName = 'rawSql' as const;
+  readonly operationClass: 'additive' | 'widening';
+  readonly label: string;
+  readonly schemaName: string;
+  readonly viewName: string;
+  /** What the comment above the step says. */
+  readonly comment: string;
+
+  constructor(input: {
+    readonly schemaName: string;
+    readonly viewName: string;
+    readonly change: 'create' | 'replace' | 'drop';
+    readonly comment: string;
+  }) {
+    super();
+    this.schemaName = input.schemaName;
+    this.viewName = input.viewName;
+    this.operationClass = input.change === 'create' ? 'additive' : 'widening';
+    this.label = `${VIEW_CHANGE_VERBS[input.change]} view "${input.viewName}"`;
+    this.comment = input.comment;
+    this.freeze();
+  }
+
+  get #id(): string {
+    return `view.${sqlNameOf(this.schemaName, this.viewName)}`;
+  }
+
+  toOp(): Promise<Op> {
+    return unfilledOperation(this.#slot, {
+      id: this.#id,
+      label: this.label,
+      operationClass: this.operationClass,
+    });
+  }
+
+  get #slot(): string {
+    return `the SQL of view ${sqlNameOf(this.schemaName, this.viewName)}`;
+  }
+
+  renderTypeScript(): string {
+    return [
+      ...this.comment.split(/\r\n|[\n\r\u2028\u2029]/).map((line) => `// ${line}`.trimEnd()),
+      'rawSql({',
+      `  id: ${jsonToTsSource(this.#id)},`,
+      `  label: ${jsonToTsSource(this.label)},`,
+      `  operationClass: ${jsonToTsSource(this.operationClass)},`,
+      "  target: { id: 'postgres' },",
+      '  precheck: [],',
+      `  execute: [{ description: ${jsonToTsSource(this.label)}, sql: placeholder(${jsonToTsSource(this.#slot)}) }],`,
+      '  postcheck: [],',
+      '})',
+    ].join('\n');
+  }
+
+  override importRequirements(): readonly ImportRequirement[] {
+    return ['rawSql', 'placeholder'].map((symbol) => ({
+      moduleSpecifier: MIGRATION_MODULE,
+      symbol,
+    }));
+  }
+}
+
 // ============================================================================
 // Database dependencies (structured DDL)
 // ============================================================================
@@ -2827,11 +2895,14 @@ function requireFillValue(
 }
 
 /**
- * The operation of a fill whose value is an unfilled placeholder: a promise that rejects with
+ * An operation with an unfilled placeholder: a promise that rejects with
  * `MIGRATION.UNFILLED_PLACEHOLDER`, whose meta names the operation it stands for, so that a plan can
- * list it before the user fills the value.
+ * list it before the user fills the slot.
  */
-function unfilledFillOperation(slot: string, standsFor: Op): Promise<never> {
+function unfilledOperation(
+  slot: string,
+  standsFor: Pick<Op, 'id' | 'label' | 'operationClass'>,
+): Promise<never> {
   const unfilled = errorUnfilledPlaceholder(slot);
   const operation = Promise.reject(
     new CliStructuredError(unfilled.code, unfilled.message, {
@@ -2893,7 +2964,7 @@ export class FillStoredKeyCall extends PostgresOpFactoryCallNode {
 
   toOp(): Op | Promise<Op> {
     if (this.value instanceof UnfilledValue) {
-      return unfilledFillOperation(
+      return unfilledOperation(
         this.value.slot,
         fillStoredKey(this.schemaName, this.tableName, this.columnName, this.path, 'null'),
       );
@@ -2987,7 +3058,7 @@ export class FillVariantColumnCall extends PostgresOpFactoryCallNode {
     const fill = (value: unknown) =>
       fillVariantColumn(this.schemaName, this.tableName, this.columnName, this.variants, value);
     return this.value instanceof UnfilledValue
-      ? unfilledFillOperation(this.value.slot, fill(null))
+      ? unfilledOperation(this.value.slot, fill(null))
       : fill(this.value);
   }
 

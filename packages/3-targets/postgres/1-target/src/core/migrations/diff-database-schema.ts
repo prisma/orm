@@ -102,13 +102,14 @@ function pruneTableLessNamespaces(
     extensions: [...expected.extensions],
     existingSchemas: expected.existingSchemas.filter((s) => ownEntry(namespaces, s) !== undefined),
     serverVersionNumber: expected.serverVersionNumber,
+    ...ifDefined('derivedFrom', expected.derivedFrom),
   });
 }
 
 /**
- * The contract namespaces verification compares: those with tables, whole, and of one that has only views, the views. Such a schema stays out of `existingSchemas`, so nothing else in it counts as the contract's.
+ * The contract namespaces a diff compares: those with tables, whole, and of one that has only views, the views and the native enum types. Such a schema stays out of `existingSchemas`, so nothing else in it counts as the contract's.
  */
-function namespacesToVerify(expected: PostgresDatabaseSchemaNode): PostgresDatabaseSchemaNode {
+function namespacesToCompare(expected: PostgresDatabaseSchemaNode): PostgresDatabaseSchemaNode {
   const withTables = pruneTableLessNamespaces(expected);
   const viewsOnly = Object.entries(expected.namespaces).filter(
     ([schemaName, ns]) =>
@@ -118,9 +119,14 @@ function namespacesToVerify(expected: PostgresDatabaseSchemaNode): PostgresDatab
     namespaces: {
       ...withTables.namespaces,
       ...Object.fromEntries(
-        viewsOnly.map(([schemaName, { views }]) => [
+        viewsOnly.map(([schemaName, { views, nativeEnums }]) => [
           schemaName,
-          new PostgresNamespaceSchemaNode({ schemaName, tables: {}, ...ifDefined('views', views) }),
+          new PostgresNamespaceSchemaNode({
+            schemaName,
+            tables: {},
+            nativeEnums,
+            ...ifDefined('views', views),
+          }),
         ]),
       ),
     },
@@ -128,6 +134,7 @@ function namespacesToVerify(expected: PostgresDatabaseSchemaNode): PostgresDatab
     extensions: withTables.extensions,
     existingSchemas: withTables.existingSchemas,
     serverVersionNumber: withTables.serverVersionNumber,
+    ...ifDefined('derivedFrom', withTables.derivedFrom),
   });
 }
 
@@ -175,7 +182,7 @@ export function diffPostgresSchema(input: SqlSchemaDiffInput): SqlSchemaDiffResu
   PostgresDatabaseSchemaNode.assert(input.schema);
   const actual = input.schema;
   const types = sqlTypeLookupsOf(input.frameworkComponents);
-  const expected = namespacesToVerify(
+  const expected = namespacesToCompare(
     contractToPostgresDatabaseSchemaNode(postgresContract, {
       annotationNamespace: 'pg',
       dataTypeLookup: types.dataTypeLookup,
@@ -235,16 +242,19 @@ function padActualNamespaces(
     extensions: [...actual.extensions],
     existingSchemas: [...actual.existingSchemas],
     serverVersionNumber: actual.serverVersionNumber,
+    ...ifDefined('derivedFrom', actual.derivedFrom),
   });
 }
 
 export interface PostgresPlanDiff {
-  /** The desired ("end") tree — resolved leaf values (incl. `codecRef`) on every column, table-less namespaces pruned. */
+  /** The desired ("end") tree — resolved leaf values (incl. `codecRef`) on every column, without the namespaces that have neither tables nor views. */
   readonly expected: PostgresDatabaseSchemaNode;
   /** The live ("start") tree, padded with empty namespaces so a missing schema's tables pair. */
   readonly actual: PostgresDatabaseSchemaNode;
   /** The one node diff over the two trees: relational + policy drift, cluster-scope-aware ownership filtered. */
   readonly issues: readonly SchemaDiffIssue<SqlSchemaDiffNode>[];
+  /** What differs in the views, in every schema of either tree. No plan creates, changes or drops one, so these are apart from `issues`. */
+  readonly viewIssues: readonly SchemaDiffIssue<SqlSchemaDiffNode>[];
   /** The DDL schemas whose live objects the plan owns, so a live object of one the contract leaves out reaches the diff to drop. */
   readonly ownedSchemas: ReadonlySet<string>;
 }
@@ -261,13 +271,13 @@ function isViewNode(node: DiffableNode | undefined): boolean {
 /**
  * The Postgres planner's diff input: the SAME tree-building
  * `diffPostgresSchema` uses (FK schemas resolved,
- * table-less namespaces pruned, cluster-scope-aware ownership filter) plus
+ * namespaces with neither tables nor views pruned, cluster-scope-aware ownership filter) plus
  * actual namespace padding (so a missing
  * schema's tables surface as `not-found` instead of a swallowed namespace
  * `not-found`). One differ drives both verify and plan; this is the
  * plan-side derivation. The single issue list covers tables / columns /
- * constraints / indexes / defaults AND policies, and nothing about views,
- * which no plan creates, changes or drops — the caller splits it
+ * constraints / indexes / defaults AND policies; what differs in views
+ * is in a list of its own — the caller splits the rest
  * (relational → `mapNodeIssueToCall`; policy → RLS ops) and stitches in
  * `CREATE SCHEMA` separately.
  */
@@ -296,18 +306,21 @@ export function buildPostgresPlanDiff(input: {
     codecLookup: types.codecLookup,
     resolveDefault: postgresResolveDefault,
   };
-  const expected = pruneTableLessNamespaces(
+  const expected = namespacesToCompare(
     contractToPostgresDatabaseSchemaNode(postgresContract, projectionOptions),
   );
   const paddedActual = padActualNamespaces(expected, actual);
   const originSchemas = input.originSchemas ?? [];
   const originExtensions = new Set(input.originExtensions ?? []);
   const owned = new Set([...ownedSchemaNames(expected), ...originSchemas]);
-  const issues = blindCast<
+  const allIssues = blindCast<
     readonly SchemaDiffIssue<SqlSchemaDiffNode>[],
     'both trees are PostgresDatabaseSchemaNodes, so every diff-issue node is a SqlSchemaDiffNode'
-  >(diffSchemas(expected, paddedActual)).filter((issue) => {
-    if (isViewNode(issue.expected ?? issue.actual)) return false;
+  >(diffSchemas(expected, paddedActual));
+  const isViewIssue = (issue: SchemaDiffIssue<SqlSchemaDiffNode>) =>
+    isViewNode(issue.expected ?? issue.actual);
+  const issues = allIssues.filter((issue) => {
+    if (isViewIssue(issue)) return false;
     const extensionName = undeclaredExtensionName(issue);
     if (extensionName !== undefined) return originExtensions.has(extensionName);
     if (isPolicyOnUndeclaredTable(issue, expected)) return false;
@@ -316,5 +329,11 @@ export function buildPostgresPlanDiff(input: {
     const namespaceSegment = issue.path[1];
     return namespaceSegment === undefined || owned.has(namespaceSegment);
   });
-  return { expected, actual: paddedActual, issues, ownedSchemas: owned };
+  return {
+    expected,
+    actual: paddedActual,
+    issues,
+    viewIssues: allIssues.filter(isViewIssue),
+    ownedSchemas: owned,
+  };
 }

@@ -117,9 +117,7 @@ withTempDir(({ createTempDir }) => {
       async () => {
         await withDevDatabase(async ({ connectionString }) => {
           const project = projectOn(connectionString);
-          const planned = await runOnEngine(project, ['migration', 'plan', '--name', 'init']);
-          expect(planned.exitCode, planned.stderr).toBe(0);
-          for (const command of ['init', 'update', 'migrate']) {
+          for (const command of ['init', 'update']) {
             const run = await runOnEngine(project, ['db', command]);
             expect(run.exitCode, `db ${command}\n${run.stderr}`).not.toBe(0);
             expect(stripAnsi(run.stderr).replace(/\s+/g, ' '), `db ${command}`).toContain(

@@ -176,6 +176,16 @@ function otherSpaceRefusal(change: KeyChange, at: ForeignKeyAt) {
   );
 }
 
+function underViewNameRefusal(change: KeyChange, at: ForeignKeyAt) {
+  const table = quotedTable(at);
+  return blockedKeyChange(
+    change,
+    at,
+    `the contract declares a view under the name ${table}, so no plan changes the table that has it`,
+    `Drop that foreign key yourself, or rename or drop table ${table}; then run this command again.`,
+  );
+}
+
 function undeclaredTableRefusal(change: KeyChange, at: ForeignKeyAt) {
   const table = quotedTable(at);
   return blockedKeyChange(
@@ -274,7 +284,9 @@ export function primaryKeyChangeStrategy(
         changeConflicts.push(
           authority === 'otherSpace'
             ? otherSpaceRefusal(change, at)
-            : controlPolicyRefusal(change, at, kept !== undefined),
+            : authority === 'underViewName'
+              ? underViewNameRefusal(change, at)
+              : controlPolicyRefusal(change, at, kept !== undefined),
         );
         continue;
       }

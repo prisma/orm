@@ -31,6 +31,8 @@ import type {
 export interface ModelSpec {
   /** `null` for a model the contract stores in no table. */
   readonly table: string | null;
+  /** The view the model is read from; `table` is then `null`. */
+  readonly view?: string;
   readonly namespace?: string;
   readonly control?: ControlPolicy;
   /** Field name to column name; `null` for a relation field, which has no column. */
@@ -68,7 +70,9 @@ function model(namespaceId: string, spec: ModelSpec): ContractModelBase {
     ...(spec.base === undefined ? {} : { base: crossRef(spec.base, namespaceId) }),
     storage:
       spec.table === null
-        ? {}
+        ? spec.view === undefined
+          ? {}
+          : { view: spec.view, namespaceId, fields: {} }
         : {
             table: spec.table,
             namespaceId,

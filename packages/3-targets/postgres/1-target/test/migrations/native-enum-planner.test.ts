@@ -109,7 +109,7 @@ function makeContract(options: {
       },
       ...(options.viewName === undefined
         ? {}
-        : { view: { [options.viewName]: { columns: {}, control: 'external' as const } } }),
+        : { view: { [options.viewName]: { columns: {}, control: 'observed' as const } } }),
       ...(options.withEnum
         ? {
             native_enum: {

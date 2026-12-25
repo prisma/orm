@@ -13,6 +13,7 @@ import type {
 import {
   checkDatabasePoliciesHeld,
   checkSpacesDatabaseCapabilities,
+  contractViewNamesByNamespace,
   convertedColumnOf,
   ensureNoSpaceDeclaresReservedName,
   keepRowsEdit,
@@ -67,18 +68,24 @@ import {
 import { postgresCapabilitiesByVersion } from '../server-version';
 import { readPostgresServerVersionNumber } from '../server-version-number';
 import { CONTROL_PLANE_LC_MONETARY, quoteIdentifier } from '../sql-utils';
+import { declaresViewIn } from './declared-view';
 import {
   DEPENDENT_OBJECTS_STILL_EXIST,
+  declaredViewsAmong,
   dependentsOf,
   dependentsSummary,
+  FEATURE_NOT_SUPPORTED,
   TABLE_DEPENDENTS_SQL,
   tableDependentsOf,
+  VISIBLE_VIEWS_SQL,
+  type VisibleView,
 } from './dependent-objects';
 import { holdingStoredValue } from './operations/stored-values';
 import { qualifyTableName, variantRowsCondition } from './planner-sql-checks';
 import type { PostgresPlanTargetDetails } from './planner-target-details';
 import { readPostgresOperations } from './read-operations';
 import { POSTGRES_RESERVED_SCHEMAS } from './reserved-schemas';
+import { resolveDdlSchemaForNamespaceStorage } from './resolve-ddl-schema';
 import { CHECK_VIOLATION, rowsFailingCheckOf } from './rows-failing-check';
 import {
   SCHEMA_OBJECTS_SQL,
@@ -100,6 +107,7 @@ import {
   unexpectedColumnsParams,
   unexpectedColumnsSummary,
 } from './table-columns';
+import { declaredViewsBlockAdvice } from './view-advice';
 
 interface ApplyPlanSuccessValue {
   readonly operationsExecuted: number;
@@ -138,7 +146,54 @@ interface PlanPosition {
   readonly contract: Contract<SqlStorage>;
   readonly operationIndex: number;
   readonly operations: readonly SqlMigrationPlanOperation<PostgresPlanTargetDetails>[];
-  readonly edges: readonly { readonly operationCount: number }[];
+  readonly edges: readonly { readonly operationCount: number; readonly dirName: string }[];
+  /** Whether the database was signed with another contract than the run goes to. */
+  readonly signedWithOther: boolean;
+  /** The contracts this run brings the database to, the last one first, that declare a view. */
+  readonly contractsWithViews: readonly Contract<SqlStorage>[];
+  /** The views the session finds without a schema as the operation starts; read only when one of those contracts declares one. */
+  readonly visibleViews: readonly VisibleView[];
+}
+
+/**
+ * A view can leave the contract in a later migration of the same run, so the contract of every migration counts, and the destination first. An edge holds its contract as JSON, which has the entries this reads.
+ */
+function contractsWithViews({
+  destinationContract,
+  migrationEdges,
+}: Pick<
+  SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>,
+  'destinationContract' | 'migrationEdges'
+>): readonly Contract<SqlStorage>[] {
+  const ofEdges = [...migrationEdges]
+    .reverse()
+    .map(({ destinationContractJson }) => destinationContractJson)
+    .filter((json) =>
+      [...contractViewNamesByNamespace(json).values()].some((names) => names.length > 0),
+    )
+    .map((json) =>
+      blindCast<
+        Contract<SqlStorage>,
+        'the recorded contract of a migration, whose views were read'
+      >(json),
+    );
+  const [destination] = Object.keys(destinationContract.storage.namespaces).filter((id) =>
+    declaresViewIn(
+      destinationContract,
+      resolveDdlSchemaForNamespaceStorage(destinationContract.storage, id),
+    ),
+  );
+  return destination === undefined ? ofEdges : [destinationContract, ...ofEdges];
+}
+
+/** The directory of the migration that the failing operation is in; `undefined` for an operation `db init` or `db update` planned. */
+function directoryOf({ edges, operationIndex }: PlanPosition): string | undefined {
+  let end = 0;
+  for (const { operationCount, dirName } of edges) {
+    end += operationCount;
+    if (operationIndex < end) return dirName === '' ? undefined : dirName;
+  }
+  return undefined;
 }
 
 /**
@@ -253,7 +308,12 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     if (skipOperations) {
       applyValue = { operationsExecuted: 0, executedOperations: [] };
     } else {
-      const applyResult = await this.applyPlan(driver, options, planOps);
+      const applyResult = await this.applyPlan(
+        driver,
+        options,
+        planOps,
+        existingSignature !== null && !signatureAtDestination,
+      );
       if (!applyResult.ok) return applyResult;
       applyValue = applyResult.value;
     }
@@ -405,6 +465,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
     driver: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>['driver'],
     options: SqlMigrationRunnerExecuteOptions<PostgresPlanTargetDetails>,
     ops: readonly SqlMigrationPlanOperation<PostgresPlanTargetDetails>[],
+    signedWithOther: boolean,
   ): Promise<Result<ApplyPlanSuccessValue, SqlMigrationRunnerFailure>> {
     const checks = options.executionChecks;
     const runPrechecks = checks?.prechecks !== false; // Default true
@@ -413,6 +474,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
 
     let operationsExecuted = 0;
     const executedOperations: Array<SqlMigrationPlanOperation<PostgresPlanTargetDetails>> = [];
+    const contracts = contractsWithViews(options);
     for (const operation of ops) {
       options.callbacks?.onOperationStart?.(operation);
       try {
@@ -433,6 +495,10 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
           operationIndex: ops.indexOf(operation),
           operations: ops,
           edges: options.migrationEdges,
+          signedWithOther,
+          contractsWithViews: contracts,
+          visibleViews:
+            contracts.length > 0 ? (await driver.query<VisibleView>(VISIBLE_VIEWS_SQL)).rows : [],
         };
 
         // Prechecks: only run if enabled
@@ -774,6 +840,35 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
           const dependents =
             error.sqlState === DEPENDENT_OBJECTS_STILL_EXIST ? dependentsOf(error.detail) : [];
           const details = operation.target.details;
+          const readers =
+            error.sqlState === FEATURE_NOT_SUPPORTED ? dependentsOf(error.detail) : dependents;
+          const { views, others } = declaredViewsAmong(
+            readers,
+            plan.contractsWithViews,
+            plan.visibleViews,
+          );
+          if (views.length > 0) {
+            return runnerFailure(
+              'MIGRATION.EXECUTION_FAILED',
+              dependentsSummary(details, operation.label, readers),
+              {
+                why: declaredViewsBlockAdvice({
+                  views,
+                  others: others.map(({ kind, name }) => `${kind} ${name}`),
+                  migration: directoryOf(plan),
+                  offerMigration: plan.signedWithOther,
+                }),
+                meta: {
+                  dependentViews: views.map(({ sqlName }) => sqlName),
+                  operationId: operation.id,
+                  stepDescription: step.description,
+                  sql: step.sql,
+                  sqlState: error.sqlState,
+                  detail: error.detail,
+                },
+              },
+            );
+          }
           return runnerFailure(
             'MIGRATION.EXECUTION_FAILED',
             dependents.length > 0 && details !== undefined

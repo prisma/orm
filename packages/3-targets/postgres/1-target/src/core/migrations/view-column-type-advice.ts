@@ -1,7 +1,12 @@
-import type { SqlPslBuildContext } from '@internal/family-sql/control';
 import { type PslTypeCall, pslTypeOfReported } from '@internal/family-sql/psl-build';
+import { assembleDataTypeSupport } from '@internal/framework-components/authoring';
 import { dataTypeParams } from '@internal/framework-components/codec';
-import type { SchemaDiffIssue } from '@internal/framework-components/control';
+import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
+import type { DiffableNode, SchemaDiffIssue } from '@internal/framework-components/control';
+import {
+  assembleAuthoringContributions,
+  extractCodecLookup,
+} from '@internal/framework-components/control';
 import { isSqlDataType, renderSqlTypeName } from '@internal/sql-contract/data-type';
 import { printSqlExpressionLiteral } from '@internal/sql-contract/sql-expression';
 import {
@@ -14,13 +19,16 @@ import { pgBit, pgChar } from '../data-types';
 import { dataTypeWithoutLength } from '../native-type-normalizer';
 import { prisma7FieldTypeOf } from '../prisma7-field-type';
 
+/** What writing a field type in PSL takes. */
+type FieldTypeContext = Parameters<typeof pslTypeOfReported>[1];
+
 /**
  * Adds to each issue about a view column's type the two ways to settle it: the field type that states what the view returns, in a Prisma 8 and in a Prisma 7 schema, because a contract doesn't say which of them it came from, and the declared type the view's SQL has to return. The cast is an example: PostgreSQL has none between some types, and none between a list and a single value.
  */
-export function withViewColumnTypeAdvice(
-  issues: readonly SchemaDiffIssue[],
-  pslContext: SqlPslBuildContext | undefined,
-): readonly SchemaDiffIssue[] {
+export function withViewColumnTypeAdvice<Node extends DiffableNode>(
+  issues: readonly SchemaDiffIssue<Node>[],
+  pslContext: FieldTypeContext | undefined,
+): readonly SchemaDiffIssue<Node>[] {
   if (pslContext === undefined) return issues;
   return issues.map((issue) => {
     const expected = viewColumnOf(issue.expected);
@@ -37,6 +45,24 @@ export function withViewColumnTypeAdvice(
   });
 }
 
+/** {@link withViewColumnTypeAdvice} for a planner, which has the components of the stack and not the stack. */
+export function withViewTypeAdvice<Node extends DiffableNode>(
+  issues: readonly SchemaDiffIssue<Node>[],
+  components: ReadonlyArray<TargetBoundComponentDescriptor<'sql', string>>,
+): readonly SchemaDiffIssue<Node>[] {
+  if (!issues.some(({ actual }) => viewColumnOf(actual)?.reportedType !== undefined)) return issues;
+  const codecLookup = extractCodecLookup(components);
+  const { support } = assembleDataTypeSupport(
+    components,
+    (codecId) => codecLookup.descriptorFor(codecId)?.dataType,
+  );
+  return withViewColumnTypeAdvice(issues, {
+    codecLookup,
+    dataTypes: support,
+    authoringContributions: assembleAuthoringContributions(components, support.entries),
+  });
+}
+
 function viewColumnOf(node: SchemaDiffIssue['expected']): SqlViewColumnIR | undefined {
   if (node === undefined) return undefined;
   const schemaNode = blindCast<
@@ -50,7 +76,7 @@ function typeAdvice(
   expected: SqlViewColumnIR,
   actual: SqlViewColumnIR,
   { reported, viewSchema }: { readonly reported: ReportedSqlType; readonly viewSchema: string },
-  pslContext: SqlPslBuildContext,
+  pslContext: FieldTypeContext,
 ): string {
   const list = actual.many === true;
   const prisma8 = prisma8FieldType(reported, list, pslContext);
@@ -66,13 +92,13 @@ function typeAdvice(
     list === (expected.many === true)
       ? `return the declared type, for example with a cast: (<expression>)::${declared}`
       : `return the declared type, ${declared}`;
-  return `Either give the field the type the view returns, ${fieldType}, which can change the values your code gets, or change the view's SQL to ${otherSql}.`;
+  return `Either give the field the type the view returns, ${fieldType}, which can change the values your code gets, or change the view's SQL to ${otherSql}. \`db update\` doesn't change views.`;
 }
 
 function prisma8FieldType(
   reported: ReportedSqlType,
   list: boolean,
-  pslContext: SqlPslBuildContext,
+  pslContext: FieldTypeContext,
 ): string {
   const suffix = list ? '[]' : '';
   const withoutLength = dataTypeWithoutLength(reported);

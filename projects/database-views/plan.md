@@ -11,10 +11,10 @@ Spec: [spec.md](spec.md). Coordinator: isabella-33.
 | 0 | Type-checking trial, thrown away | – | Done, within the limit |
 | 1 | Contract format version 2 | – | Merged, #31638 |
 | 2a | The stored view | 0, 1 | Merged, #31654 |
-| 2b | The client reads a view | 2a | In progress |
+| 2b | The client reads a view | 2a | Merged, #31661 |
 | 3a | PostgreSQL verifies a view | 2a | Merged, #31662 |
-| 3b | PostgreSQL plans around a view | 3a | In progress |
-| 3c | TypeScript declares a view | 2b, 3b | Not started |
+| 3b | PostgreSQL plans around a view | 3a | Merged, #31667 |
+| 3c | TypeScript declares a view | 2b, 3b | In progress |
 | 4 | `@@view` in a Prisma 8 schema, and `contract print` | 3c | Not started |
 | 5 | The Prisma 7 reader reads `view` blocks | 4, TML-4404 | Not started |
 | 6a | SQLite | 2b, 3b | Not started |
@@ -57,7 +57,7 @@ Looking up a model's columns in a table or a view changes conditional types that
 
 ## 2b. The client reads a view
 
-**Outcome.** Every query surface reads a view, and none offers a write.
+**Outcome.** Every query surface reads a view, and no write to one compiles.
 
 **Work.** One function for everything a model can be read from; every use of `entries.table` and `storage.table` sorted into reading or table work, with the sorted list in the pull request; runtime codecs and startup checks; the SQL builder; the ORM client, nested writes included; collection methods from extensions; includes that need a row identity.
 
@@ -91,9 +91,11 @@ Remove the sentence in "1. Data Contract.md" that these commands refuse a view o
 
 **Watch.** A view just removed from the contract is still introspected, because the origin contract declares it, so the diff must drop every unexpected view itself. 3a already leaves an undeclared table alone that has the name of a declared view, but a table that the origin contract declares is still dropped, because then the model moved to a view. A schema that leaves the contract while a view stays in it can't be dropped, so no `DROP SCHEMA` is planned for it.
 
-A native enum declared in a schema that has only views is compared by nothing, because a schema without tables is pruned. A database whose enum has other members is signed today. Verification and planning both have to compare it, and nothing else in that schema may count as Prisma's. TML-4103 is the same fault without views.
+A native enum declared in a schema that has only views is compared by nothing, because a schema without tables is pruned. A database whose enum has other members is signed today. Verification and planning both have to compare it, and nothing else in that schema may count as Prisma's. TML-4103 is the same fault without views. **Condition:** 3c and 4, which let users declare a view, merge only after this is fixed on `main`. #31662 promises that.
 
 After a difference in a view, `db verify` suggests `db update`, which can't fix a view, and the dry runs of `db init` and `db update` don't mention a missing one. The first text is in the framework and stays. The finding itself says that `db update` doesn't create or change a view, and `db update` refuses with a way that works.
+
+When one plan renames a schema and the only table in it becomes a view, the `DROP TABLE` is left out: `buildPostgresPlanDiff` gets the origin's schemas by their old names and doesn't count the renamed one as owned. No data is lost, and the check after the change fails. This slice passes the names after the renames, and tests the case without a second table.
 
 From the final review of 3a, about the filter that leaves alone a table with the name of a declared view: if a table it keeps uses an enum type nobody declares, the plan still drops the type, PostgreSQL refuses, and the run rolls back. If it has a foreign key to a table whose primary key changes, the plan is refused with the wrong reason. No test shows yet that `db migrate` succeeds with a view; this slice adds one.
 
@@ -112,6 +114,10 @@ A many-to-many relation to a view states the view's columns it joins on (`target
 The contract check of `@prisma/orm-better-auth` (`src/contract/compare.ts`) says when one of its models is read from a view, because it writes to them all.
 
 The docs on declaring a view say that a wrongly stated unique key can attach children to the wrong parent.
+
+The error reference lists where `ORM.OPERATION_UNSUPPORTED` with `reason: 'view'` comes from. Add the custom collection class over a model name that is a table in one namespace and a view in another.
+
+The docs show how to change a view's SQL when its columns stay the same, as the spec describes.
 
 **Criteria.** 10 in TypeScript, and 14 again on a large contract that isn't emitted.
 
@@ -139,6 +145,8 @@ The stored form sorts a view's unique keys and the columns within each, so a man
 
 From 3a: `db verify` tells the author which Prisma 7 type states what a view returns. So `@db.Char` and `@db.Bit` without a length stay without one on a view, and criterion 5 shows with Prisma 7 itself that the edits it names are valid.
 
+The upgrade guide says what to do for people who read a view through a model with `@@control(observed)` or `@@control(external)` on 8.0.
+
 **Criteria.** 1, 2, 5, 8 and 12.
 
 ## 6a and 6b. SQLite; MySQL and MariaDB
@@ -154,6 +162,8 @@ From the review of 2b: these databases load includes with one query per relation
 From the review of 3a: `resolveControlPolicy` in the SQLite and MySQL targets looks up only tables, so under an `observed` default a missing `external` view would only warn and the database would be signed. Both read the view's own policy. SQLite reports no type for a computed column, so the family needs a rule for comparing one.
 
 `contractToSchemaIR` fills `SqlSchemaIR.views` since 3a, so each planner leaves view issues out, as PostgreSQL's does. SQLite also rebuilds its tree in two places that copy only tables: `mapTables` in `working-schema.ts` and `withRecordKeyNames` in `diff-database-schema.ts`.
+
+The decisions in PostgreSQL's `view-planning.ts` and most texts in `view-advice.ts` hold for every SQL database. 6a moves them to the SQL family, and publishes as little as it can.
 
 **Criteria.** 13, 6 and 7 on each database.
 

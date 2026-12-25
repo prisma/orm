@@ -12,6 +12,8 @@ export interface PostgresDatabaseSchemaNodeInput {
   readonly extensions: readonly PostgresExtensionSchemaNode[] | undefined;
   readonly existingSchemas: readonly string[];
   readonly serverVersionNumber: number | undefined;
+  /** Where the tree comes from when that is a contract. Absent on a tree read from a database. */
+  readonly derivedFrom?: 'contract';
 }
 
 /**
@@ -34,6 +36,8 @@ export class PostgresDatabaseSchemaNode extends SqlSchemaIRNode implements Diffa
   readonly existingSchemas: readonly string[];
   /** The server's `server_version_num`, such as `150004` for PostgreSQL 15.4: `undefined` for a tree derived from a contract, or when the database did not report one. */
   readonly serverVersionNumber: number | undefined;
+  /** Set on a tree a contract describes, which says nothing about any database. Absent on a tree read from a database. */
+  declare readonly derivedFrom?: 'contract';
 
   constructor(input: PostgresDatabaseSchemaNodeInput) {
     super();
@@ -42,6 +46,7 @@ export class PostgresDatabaseSchemaNode extends SqlSchemaIRNode implements Diffa
     this.extensions = Object.freeze([...(input.extensions ?? [])]);
     this.existingSchemas = Object.freeze([...input.existingSchemas]);
     this.serverVersionNumber = input.serverVersionNumber;
+    if (input.derivedFrom !== undefined) this.derivedFrom = input.derivedFrom;
     freezeNode(this);
   }
 

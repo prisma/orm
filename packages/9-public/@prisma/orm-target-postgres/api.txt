@@ -1038,6 +1038,7 @@
 ./target/sql-utils: const DEFAULT_FULL_TEXT_SEARCH_LANGUAGE = "english"
 ./target/types: class PostgresDatabaseSchemaNode extends SqlSchemaIRNode implements DiffableNode
 ./target/types: class PostgresDatabaseSchemaNode, constructor(input: PostgresDatabaseSchemaNodeInput)
+./target/types: class PostgresDatabaseSchemaNode, readonly optional property derivedFrom?: 'contract'
 ./target/types: class PostgresDatabaseSchemaNode, readonly required property existingSchemas: readonly string[]
 ./target/types: class PostgresDatabaseSchemaNode, readonly required property extensions: readonly PostgresExtensionSchemaNode[]
 ./target/types: class PostgresDatabaseSchemaNode, readonly required property get id(): string
@@ -1198,6 +1199,7 @@
 ./target/types: function postgresCreateNamespace(input: SqlNamespaceInput): PostgresSchema
 ./target/types: function postgresRenderCheckExpressions(input: CheckExpressionInput): readonly CheckExpressionCandidate[]
 ./target/types: interface PostgresDatabaseSchemaNodeInput
+./target/types: interface PostgresDatabaseSchemaNodeInput, readonly optional property derivedFrom?: 'contract'
 ./target/types: interface PostgresDatabaseSchemaNodeInput, readonly required property existingSchemas: readonly string[]
 ./target/types: interface PostgresDatabaseSchemaNodeInput, readonly required property extensions: readonly PostgresExtensionSchemaNode[] | undefined
 ./target/types: interface PostgresDatabaseSchemaNodeInput, readonly required property namespaces: Readonly<Record<string, PostgresNamespaceSchemaNode>>

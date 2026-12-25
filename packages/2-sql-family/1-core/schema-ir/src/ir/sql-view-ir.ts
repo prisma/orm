@@ -61,7 +61,7 @@ export class SqlViewColumnIR extends SqlSchemaIRNode implements DiffableNode {
   explainMismatch(other: DiffableNode | undefined): NodeMismatchExplanation | undefined {
     if (other === undefined) {
       return {
-        text: `The view has no column "${this.name}". Add the column to the view's SQL, or remove it from the contract.`,
+        text: `The view has no column "${this.name}". Add the column to the view's SQL, or remove it from the contract. \`db update\` doesn't change views.`,
         cause: 'differs',
       };
     }
@@ -130,14 +130,14 @@ export class SqlViewIR extends SqlSchemaIRNode implements DiffableNode {
   explainMismatch(other: DiffableNode | undefined): NodeMismatchExplanation | undefined {
     if (other === undefined) {
       return {
-        text: `The database has no view "${this.name}". Prisma never creates a view: create it with SQL, or remove it from the contract.`,
+        text: `The database has no view "${this.name}". Create it with your own SQL, or remove it from the contract. \`db update\` doesn't create views.`,
         cause: 'differs',
       };
     }
     const { occupiedBy } = viewNode(other);
     if (occupiedBy === undefined) return undefined;
     return {
-      text: `The contract declares a view, but the database has this under the name "${this.name}": ${occupiedBy}.`,
+      text: `The contract declares a view, but the database has this under the name "${this.name}": ${occupiedBy}. Drop or rename that, and create the view with your own SQL. \`db update\` doesn't create views.`,
       cause: 'differs',
     };
   }

@@ -66,6 +66,7 @@ import { PostgresRlsPolicy } from '../postgres-rls-policy';
 import { postgresNodeStorageCoordinate } from '../schema-ir/node-storage-coordinate';
 import { PostgresDatabaseSchemaNode } from '../schema-ir/postgres-database-schema-node';
 import { PostgresExtensionSchemaNode } from '../schema-ir/postgres-extension-schema-node';
+import { PostgresNativeEnumSchemaNode } from '../schema-ir/postgres-native-enum-schema-node';
 import { PostgresPolicySchemaNode } from '../schema-ir/postgres-policy-schema-node';
 import { PostgresTableSchemaNode } from '../schema-ir/postgres-table-schema-node';
 import { PostgresSchemaNodeKind, type SqlSchemaDiffNode } from '../schema-ir/schema-node-kinds';
@@ -77,6 +78,7 @@ import {
   resolvePostgresNodeIssueControlPolicySubject,
   resolvePostgresNodeIssueCreationFactoryName,
 } from './control-policy';
+import { declaredViewAt, declaresManagedTableAt, declaresViewIn } from './declared-view';
 import { buildPostgresPlanDiff } from './diff-database-schema';
 import { droppedRelationNames } from './dropped-relation-names';
 import { pairCheckRenames, pairIndexRenames } from './index-and-check-renames';
@@ -114,6 +116,7 @@ import {
   tableAt,
 } from './planner-strategies';
 import { policyBlockedTableDrops } from './policy-blocked-table-drops';
+import { postgresContractToSchema } from './postgres-contract-to-schema';
 import { POSTGRES_RESERVED_SCHEMAS } from './reserved-schemas';
 import {
   emissionSchemaForNamespace,
@@ -139,6 +142,8 @@ import {
 } from './table-rename-calls';
 import { withChecksAroundTypeChanges } from './type-change-checks';
 import { verifyPostgresNamespacePresence } from './verify-postgres-namespaces';
+import { withViewTypeAdvice } from './view-column-type-advice';
+import { planViews } from './view-planning';
 import { createWorkingSchema } from './working-schema';
 
 type PlannerFrameworkComponents = SqlMigrationPlannerPlanOptions extends {
@@ -308,15 +313,22 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     }
     const { schema } = statements.value;
     const removedSchemas = removedNamespaceSchemas(options, schema);
+    const droppableSchemas = removedSchemas.filter((name) => !keptSchema(options, name));
+    // Without a view in the schema, the origin's old name stays, so that the plan is what it was: a renamed schema that loses its last table keeps that table (TML-4565). The condition goes when that is fixed.
+    const originSchemas = originSchemaNames(options.fromContract).map((name) => {
+      const renamed = schemaNameAfterRenames(name, options.statements);
+      return declaresViewIn(options.contract, renamed) ? renamed : name;
+    });
     const {
       issues: rawIssues,
+      viewIssues,
       expected: expectedSchema,
       ownedSchemas,
     } = buildPostgresPlanDiff({
       contract: options.contract,
       actualSchema: schema,
       frameworkComponents: options.frameworkComponents,
-      originSchemas: originSchemaNames(options.fromContract),
+      originSchemas,
       originExtensions: originExtensionNames(options.fromContract),
     });
     const policyDiffIssues = rawIssues.filter(isPolicyDiffIssue);
@@ -325,8 +337,9 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     // control-policy partition below suppresses them to zero ops on its own,
     // before `mapNodeIssueToCall` ever sees them — no separate exclusion
     // needed here.
+    const keptTables = unmanagedTablesUnderViewNames(rawIssues, options);
     const relationalDiffIssues = rawIssues.filter(
-      (issue) => !isPolicyDiffIssue(issue) && !isUndeclaredTableUnderViewName(issue, options),
+      (issue) => !isPolicyDiffIssue(issue) && !keptTables.keeps(issue),
     );
 
     // The generic differ is total and un-gated: strict-mode extras filtering
@@ -351,9 +364,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       options.policy.allowedOperationClasses.includes('widening') ||
       options.policy.allowedOperationClasses.includes('destructive');
     const coalesced = coalesceSubtreeIssues(
-      relationalDiffIssues.filter(
-        (issue) => !isOriginNamespaceIssue(issue, originSchemaNames(options.fromContract)),
-      ),
+      relationalDiffIssues.filter((issue) => !isOriginNamespaceIssue(issue, originSchemas)),
     );
     const owned = retainUnownedExtras(coalesced, options.ownership, (ddlSchemaName) =>
       namespaceIdOfSchema(options, ddlSchemaName),
@@ -480,6 +491,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       endTree: expectedSchema,
       ownedSchemas,
       foreignKeyDropAuthority: (ddlSchemaName, tableName, foreignKey) => {
+        if (keptTables.has(ddlSchemaName, tableName)) return 'underViewName';
         const namespaceId = resolveNamespaceIdForDdlSchema(options.contract, ddlSchemaName);
         const ownedElsewhere =
           tableAt(options.contract.storage, namespaceId, tableName) === undefined &&
@@ -508,7 +520,7 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
       strategies: [
         ...postgresPlannerStrategies,
         dropRemovedSchemasStrategy(
-          removedSchemas.filter((schemaName) => !keptSchema(options, schemaName)),
+          droppableSchemas.filter((schemaName) => !holdsView(schema, schemaName)),
         ),
         storedValueCallsStrategy(storedRewrites.value.calls),
       ],
@@ -605,6 +617,27 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
     if (blockedTableDrops.length > 0) {
       return plannerFailure(blockedTableDrops);
     }
+    const views = planViews({
+      contract: options.contract,
+      fromContract: options.fromContract,
+      schema,
+      expected: expectedSchema,
+      originTree: () => postgresContractToSchema(options.fromContract, options.frameworkComponents),
+      viewIssues: withViewTypeAdvice(viewIssues, options.frameworkComponents),
+      schemasKeptForViews: droppableSchemas.filter((name) => holdsView(schema, name)),
+      calls,
+      originSchemaName: (name) => schemaNameBeforeRenames(name, options.statements),
+    });
+    const allowed = options.policy.allowedOperationClasses;
+    const refusedSteps = [...views.drops, ...views.steps].filter(
+      (step) => !allowed.includes(step.operationClass),
+    );
+    if (views.conflicts.length > 0 || refusedSteps.length > 0) {
+      return plannerFailure([
+        ...views.conflicts,
+        ...refusedSteps.map((step) => conflictForDisallowedCall(step, allowed)),
+      ]);
+    }
     // Byte-identical suppression warnings (the same subject suppressed by
     // more than one partition) collapse to one; distinct subjects — e.g. a
     // table-level suppression beside a policy-level one naming its
@@ -624,12 +657,12 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
         seenWarnings.add(key);
         return true;
       })
-      .concat(variantMoves.map(variantStorageMoveNotice));
+      .concat(variantMoves.map(variantStorageMoveNotice), views.warnings);
 
     return Object.freeze({
       kind: 'success' as const,
       plan: new TypeScriptRenderablePostgresMigration(
-        calls,
+        [...views.drops, ...calls, ...views.steps],
         {
           from: options.origin?.storageHash ?? null,
           to: options.contract.storage.storageHash,
@@ -638,30 +671,34 @@ export class PostgresMigrationPlanner implements MigrationPlanner<'sql', 'postgr
         options.snapshotsImportPath,
         this.#lowerer,
       ),
-      appliedStatements: appliedStatementsInOrder(
-        options.statements,
-        plannedStatementsAfter(statements.value.plannedStatements, variantChecks.length),
-        (statement) => storedRewrites.value.operationIndexes(calls, statement),
-      ),
-      ...subjectsOfCalls(
-        postgresCallSubjects(calls, {
-          contract: options.fromContract ?? options.contract,
-          fieldEvents: new Map(fieldEventCalls.map((fieldEvent) => [fieldEvent.call, fieldEvent])),
-          storedValues: storedRewrites.value.storedValues,
-          storedKeys: storedRewrites.value.storedKeys,
-          variantRows: storedRewrites.value.variantRows,
-          clearedFields: variantClears.clearedFields,
-        }),
-        {
-          fromContract: options.fromContract,
-          contract: options.contract,
-          origins: statements.value.origins,
-          storageRenames: statements.value.storageRenames,
-          byHand: postgresTableRenameByHand(options.contract),
-          removedVariants: storedRewrites.value.removedVariants,
-          movedVariants: variantMoves.map(({ model }) => model),
-        },
-      ),
+      ...shiftedOperations(views.drops.length, {
+        appliedStatements: appliedStatementsInOrder(
+          options.statements,
+          plannedStatementsAfter(statements.value.plannedStatements, variantChecks.length),
+          (statement) => storedRewrites.value.operationIndexes(calls, statement),
+        ),
+        ...subjectsOfCalls(
+          postgresCallSubjects(calls, {
+            contract: options.fromContract ?? options.contract,
+            fieldEvents: new Map(
+              fieldEventCalls.map((fieldEvent) => [fieldEvent.call, fieldEvent]),
+            ),
+            storedValues: storedRewrites.value.storedValues,
+            storedKeys: storedRewrites.value.storedKeys,
+            variantRows: storedRewrites.value.variantRows,
+            clearedFields: variantClears.clearedFields,
+          }),
+          {
+            fromContract: options.fromContract,
+            contract: options.contract,
+            origins: statements.value.origins,
+            storageRenames: statements.value.storageRenames,
+            byHand: postgresTableRenameByHand(options.contract),
+            removedVariants: storedRewrites.value.removedVariants,
+            movedVariants: variantMoves.map(({ model }) => model),
+          },
+        ),
+      }),
       namespaces: {
         removed: removedSchemas.map((schemaName) => namespaceIdOfSchema(options, schemaName)),
         added: addedNamespaceIds(options),
@@ -1177,47 +1214,107 @@ function policyCanBlock(call: PostgresOpFactoryCall): boolean {
   );
 }
 
+/** The live tables a plan leaves alone because they have the name of a view the contract declares. */
+interface KeptTables {
+  has(ddlSchemaName: string, tableName: string): boolean;
+  /** Whether an issue is about such a table, a part of one, or an enum type that one of its columns uses: PostgreSQL refuses to drop that type. */
+  keeps(issue: SchemaDiffIssue<SqlSchemaDiffNode>): boolean;
+}
+
 /**
- * Drops a `not-expected` issue when it is a whole extra storage entity (a table
- * or a native enum) that some space in the composition owns. Each such node
- * yields its own storage coordinate (see {@link postgresNodeStorageCoordinate}),
- * so `declaresEntity` answers over the whole composition on one uniform
- * coordinate: a positive answer means a sibling owns this entity here — leave
- * it; a negative answer means a genuine orphan — drop it. A node with no storage
- * coordinate (a namespace, or a deeper column/constraint drift on an owned
- * table) is this space's own and is always kept. No oracle ⇒ keep everything.
+ * The tables of the start tree that have the name of a view this contract declares and that the origin contract doesn't declare as Prisma's to manage. Someone else put such a table there, and dropping it would lose its rows; or it is a view, which 8.0 could only declare as an `external` or `observed` table. A managed table of the origin became a view, and is dropped as any table the contract no longer declares.
  */
-/**
- * Whether an issue is about a table, or a part of one, that no contract declares and that has the name of a view this one declares. The plan leaves such a table alone: someone put it where the author expects a view, and dropping it would lose its rows. Verification reports it. A table the origin contract declares became a view, and is dropped as any table the contract no longer declares.
- */
-function isUndeclaredTableUnderViewName(
-  issue: SchemaDiffIssue<SqlSchemaDiffNode>,
+function unmanagedTablesUnderViewNames(
+  issues: readonly SchemaDiffIssue<SqlSchemaDiffNode>[],
   options: SqlMigrationPlannerPlanOptions,
-): boolean {
-  const [, schemaName, name] = issue.path;
-  const isWholeEntity = issue.path.length === 3;
-  if (isWholeEntity && issueNode(issue)?.nodeKind !== PostgresSchemaNodeKind.table) return false;
-  if (issueOutcome(issue) !== 'not-expected' || schemaName === undefined || name === undefined) {
-    return false;
-  }
-  const originSchemaName = schemaNameBeforeRenames(schemaName, options.statements);
-  return (
-    entriesInSchema(options.contract, schemaName).some(
-      ({ view }) => ownEntry(view, name) !== undefined,
-    ) &&
-    !entriesInSchema(options.fromContract, originSchemaName).some(
-      ({ table }) => ownEntry(table, name) !== undefined,
-    )
+): KeptTables {
+  const tables = issues.flatMap((issue) => {
+    const node = issueNode(issue);
+    const [, schemaName, name] = issue.path;
+    return issueOutcome(issue) === 'not-expected' &&
+      node !== undefined &&
+      PostgresTableSchemaNode.is(node) &&
+      schemaName !== undefined &&
+      name !== undefined &&
+      declaredViewAt(options.contract, schemaName, name) !== undefined &&
+      !declaresManagedTableAt(
+        options.fromContract,
+        schemaNameBeforeRenames(schemaName, options.statements),
+        name,
+      )
+      ? [{ schemaName, table: node }]
+      : [];
+  });
+  const has = (ddlSchemaName: string, tableName: string) =>
+    tables.some(
+      ({ schemaName, table }) => schemaName === ddlSchemaName && table.name === tableName,
+    );
+  return {
+    has,
+    keeps: (issue) => {
+      const node = issueNode(issue);
+      const [, schemaName, name] = issue.path;
+      if (issueOutcome(issue) !== 'not-expected' || schemaName === undefined) return false;
+      if (node !== undefined && PostgresNativeEnumSchemaNode.is(node)) {
+        return tables.some(({ table }) =>
+          Object.values(table.columns).some(
+            ({ reportedType }) =>
+              reportedType?.kind === 'enum' &&
+              reportedType.schema === schemaName &&
+              reportedType.name === node.typeName,
+          ),
+        );
+      }
+      return name !== undefined && has(schemaName, name);
+    },
+  };
+}
+
+/** What a plan says about its operations, by their position, moved behind `count` steps that come first. */
+function shiftedOperations(
+  count: number,
+  {
+    appliedStatements,
+    dataLoss,
+    accessChanges,
+    temporaryValues,
+  }: Pick<
+    Extract<PostgresPlanResult, { readonly kind: 'success' }>,
+    'appliedStatements' | 'dataLoss' | 'accessChanges' | 'temporaryValues'
+  >,
+) {
+  const shifted = <Entry extends { readonly operationIndex: number }>(entries: readonly Entry[]) =>
+    entries.map((entry) => ({ ...entry, operationIndex: entry.operationIndex + count }));
+  return {
+    appliedStatements: appliedStatements.map((applied) => ({
+      ...applied,
+      operationIndexes: applied.operationIndexes.map((index) => index + count),
+    })),
+    dataLoss: shifted(dataLoss),
+    accessChanges: shifted(accessChanges),
+    temporaryValues: shifted(temporaryValues),
+  };
+}
+
+/** Whether a schema of the start tree holds a view, which no plan drops, so that the schema can't be dropped either. */
+function holdsView(schema: PostgresDatabaseSchemaNode, schemaName: string): boolean {
+  return Object.values(ownEntry(schema.namespaces, schemaName)?.views ?? {}).some(
+    ({ occupiedBy }) => occupiedBy === undefined,
   );
 }
 
-/** The entries of every namespace of a contract that stands for a schema. Two can stand for `public`: `public` and the unbound one. */
-function entriesInSchema(contract: Contract<SqlStorage> | null, schemaName: string) {
-  if (contract === null) return [];
-  const { storage } = contract;
-  return Object.entries(storage.namespaces)
-    .filter(([id]) => resolveDdlSchemaForNamespaceStorage(storage, id) === schemaName)
-    .map(([, namespace]) => namespace.entries);
+/** The name a schema of the origin contract has after the namespace renames of the plan. */
+function schemaNameAfterRenames(
+  schemaName: string,
+  statements: readonly ResolvedMigrationStatement[],
+): string {
+  return statements.reduce(
+    (name, statement) =>
+      statement.kind === 'rename' && statement.entity === 'namespace' && statement.from === name
+        ? statement.to
+        : name,
+    schemaName,
+  );
 }
 
 /** The name a schema had before the namespace renames of the plan. */
@@ -1253,6 +1350,16 @@ function namespaceIdOfSchema(
   return resolveNamespaceIdForDdlSchema(options.fromContract, ddlSchemaName);
 }
 
+/**
+ * Drops a `not-expected` issue when it is a whole extra storage entity (a table
+ * or a native enum) that some space in the composition owns. Each such node
+ * yields its own storage coordinate (see {@link postgresNodeStorageCoordinate}),
+ * so `declaresEntity` answers over the whole composition on one uniform
+ * coordinate: a positive answer means a sibling owns this entity here — leave
+ * it; a negative answer means a genuine orphan — drop it. A node with no storage
+ * coordinate (a namespace, or a deeper column/constraint drift on an owned
+ * table) is this space's own and is always kept. No oracle ⇒ keep everything.
+ */
 function retainUnownedExtras(
   issues: readonly SchemaDiffIssue<SqlSchemaDiffNode>[],
   ownership: SchemaOwnership | undefined,

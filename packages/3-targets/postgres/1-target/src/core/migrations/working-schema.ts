@@ -341,6 +341,7 @@ function mapTables(
     extensions: schema.extensions,
     existingSchemas: schema.existingSchemas,
     serverVersionNumber: schema.serverVersionNumber,
+    ...ifDefined('derivedFrom', schema.derivedFrom),
   });
 }
 
@@ -457,6 +458,7 @@ export function moveTableInPostgresSchema(
     extensions: rewritten.extensions,
     existingSchemas: rewritten.existingSchemas,
     serverVersionNumber: rewritten.serverVersionNumber,
+    ...ifDefined('derivedFrom', rewritten.derivedFrom),
   });
 }
 
@@ -515,6 +517,7 @@ export function renameSchemaInPostgresSchema(
     extensions: rewritten.extensions,
     existingSchemas: rewritten.existingSchemas.map((name) => (name === from ? to : name)),
     serverVersionNumber: rewritten.serverVersionNumber,
+    ...ifDefined('derivedFrom', rewritten.derivedFrom),
   });
 }
 
@@ -529,6 +532,7 @@ function withSchema(
     extensions: schema.extensions,
     existingSchemas: [...schema.existingSchemas, schemaName],
     serverVersionNumber: schema.serverVersionNumber,
+    ...ifDefined('derivedFrom', schema.derivedFrom),
   });
 }
 

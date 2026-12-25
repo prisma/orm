@@ -25,6 +25,18 @@ function resolveDdlSchemaName(storage: SqlStorage, namespaceId: string): string 
   return namespaceId;
 }
 
+/** Whether a namespace declares views that someone else owns and nothing Prisma creates, so its schema is someone else's too. */
+function holdsOnlyObservedViews(namespace: SqlStorage['namespaces'][string] | undefined): boolean {
+  if (namespace === undefined) return false;
+  const { view = {}, ...others } = namespace.entries;
+  const views = Object.values(view);
+  return (
+    views.length > 0 &&
+    views.every(({ control }) => control === 'observed') &&
+    Object.values(others).every((entries) => Object.keys(entries ?? {}).length === 0)
+  );
+}
+
 /**
  * Reads the introspected list of schema names from the database-root schema
  * node. `existingSchemas` is database-level, so it lives on the
@@ -87,6 +99,7 @@ export function verifyPostgresNamespacePresence(input: {
     const ddlName = resolveDdlSchemaName(contract.storage, namespaceId);
     if (ddlName === UNBOUND_NAMESPACE_ID) continue;
     if (existing.has(ddlName)) continue;
+    if (holdsOnlyObservedViews(contract.storage.namespaces[namespaceId])) continue;
     const namespace = new PostgresNamespaceSchemaNode({
       schemaName: ddlName,
       tables: {},

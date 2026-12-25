@@ -16,6 +16,12 @@ const userWithFullName = contractOf({
   User: { table: 'User', fields: { id: 'id', fullName: 'fullName' } },
 });
 
+const totals = contractOf({
+  Totals: { table: null, view: 'totals', fields: { orders: 'orders' } },
+});
+const readFromView =
+  'A rename keeps the data of a table, and a view holds none of its own. Leave out this statement. For a view with control policy "external" that gets another name, or a column of one, `migration plan` writes a step for the SQL. An "observed" view is its owner\'s to change.';
+
 describe('statement refusals say what to do next', () => {
   it.each([
     {
@@ -48,6 +54,50 @@ describe('statement refusals say what to do next', () => {
         target: fakeTarget([]),
       },
       why: 'A model rename renames the model\'s table, and model "app.Profile" has none in its contract. Leave out this statement.',
+    },
+    {
+      case: 'a model read from a view',
+      input: {
+        statements: [renameModel('Totals', 'Sums')],
+        fromContract: totals,
+        contract: contractOf({ Sums: { table: null, view: 'sums' } }),
+        target: fakeTarget([]),
+      },
+      why: readFromView,
+    },
+    {
+      case: 'a model that moves from a table to a view',
+      input: {
+        statements: [renameModel('Profile', 'Totals')],
+        fromContract: profile,
+        contract: totals,
+        target: fakeTarget(['app.Profile']),
+      },
+      why: readFromView,
+    },
+    {
+      case: 'a field of a model read from a view',
+      input: {
+        statements: [renameField('Totals', 'orders', 'count')],
+        fromContract: totals,
+        contract: contractOf({
+          Totals: { table: null, view: 'totals', fields: { count: 'count' } },
+        }),
+        target: fakeTarget([]),
+      },
+      why: readFromView,
+    },
+    {
+      case: 'a field of a model that moves from a table to a view',
+      input: {
+        statements: [renameField('User', 'name', 'fullName')],
+        fromContract: userWithName,
+        contract: contractOf({
+          User: { table: null, view: 'User', fields: { fullName: 'fullName' } },
+        }),
+        target: fakeTarget(['app.User']),
+      },
+      why: readFromView,
     },
     {
       case: 'a table the schema being planned from does not have',

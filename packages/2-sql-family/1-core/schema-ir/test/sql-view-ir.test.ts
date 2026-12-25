@@ -118,7 +118,7 @@ describe('a column of a view with a data type', () => {
       'The contract column is "numeric[]" and the database column is "numeric".',
       'The contract column is "numeric" and the database column is "point", which no data type in the configured stack declares.',
       'The contract column is "text" and the database column is "character varying(3)".',
-      'The view has no column "c". Add the column to the view\'s SQL, or remove it from the contract.',
+      'The view has no column "c". Add the column to the view\'s SQL, or remove it from the contract. `db update` doesn\'t change views.',
     ]);
   });
 });
@@ -136,7 +136,7 @@ describe('a view', () => {
       occupiedBy: 'table',
     });
     expect(labels(view, table)).toEqual([
-      'mismatch: totals. The contract declares a view, but the database has this under the name "totals": table.',
+      'mismatch: totals. The contract declares a view, but the database has this under the name "totals": table. Drop or rename that, and create the view with your own SQL. `db update` doesn\'t create views.',
     ]);
   });
 
@@ -147,7 +147,7 @@ describe('a view', () => {
     });
     expect(plain.columns['c']).toBeInstanceOf(SqlViewColumnIR);
     expect(plain.explainMismatch(undefined)?.text).toBe(
-      'The database has no view "totals". Prisma never creates a view: create it with SQL, or remove it from the contract.',
+      'The database has no view "totals". Create it with your own SQL, or remove it from the contract. `db update` doesn\'t create views.',
     );
     expect(plain.explainMismatch(view)).toBeUndefined();
   });
