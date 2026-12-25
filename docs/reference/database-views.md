@@ -271,7 +271,7 @@ To replace a view with a table, change `view` to `table` and give the model a pr
 
 ## On SQLite
 
-A view is declared, created, read and removed in the same way, with the packages of `@prisma/orm-sqlite`. The contract requires `[...sqlite3_39, ...sqliteDriver]`, from `@prisma/orm-sqlite/contract-builder`. Names have no schema, a step's `target` is `{ id: 'sqlite' }`, and there are no materialized views. The view of the example is:
+A view is declared, created, read and removed in the same way, with the packages of `@prisma/orm-sqlite`. As in any SQLite contract, `requiredCapabilities` is usually `[...sqlite3_39, ...sqliteDriver]`, from `@prisma/orm-sqlite/contract-builder`; a view needs none of its own. Names have no schema, a step's `target` is `{ id: 'sqlite' }`, and there are no materialized views. The view of the example is:
 
 ```sql
 CREATE VIEW IF NOT EXISTS "customer_totals" AS

@@ -432,8 +432,8 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
     const runPostchecks = checks?.postchecks !== false;
     const runIdempotency = checks?.idempotencyChecks !== false;
 
-    const viewsBefore = declaresViews(options.destinationContract)
-      ? await viewsWithReasons(driver)
+    const before = declaresViews(options.destinationContract)
+      ? { views: await viewsWithReasons(driver), tables: await tableNames(driver) }
       : undefined;
     const positionOf = (operationIndex: number): PlanPosition => ({
       contract: options.destinationContract,
@@ -502,30 +502,49 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
         options.callbacks?.onOperationComplete?.(operation);
       }
     }
-    if (viewsBefore !== undefined) {
-      const broken = await this.viewsBrokenByDrops(driver, viewsBefore, positionOf(0));
+    if (before !== undefined) {
+      const broken = await this.viewsBrokenByDrops(driver, before, positionOf(0));
       const [first] = broken;
       if (first !== undefined) {
-        return this.brokenViewsFailure(broken, positionOf(first.operationIndex));
+        const position = positionOf(first.operationIndex);
+        const migration = directoryOf(position);
+        return this.brokenViewsFailure(
+          broken.filter((view) => directoryOf(positionOf(view.operationIndex)) === migration),
+          position,
+        );
       }
     }
     return ok({ operationsExecuted, executedOperations });
   }
 
-  /** The views the contract declares that could be read before the operations and can't be now, because one of the operations dropped a table: SQLite does that under a view without an error. Any other view that can't be read is for the check of the schema to report. */
+  /** The views the contract declares that could be read before the operations and can't be now, because an operation dropped a table the database had: SQLite does that under a view without an error. Any other view that can't be read is for the check of the schema to report. */
   private async viewsBrokenByDrops(
     driver: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>['driver'],
-    before: ReadonlyMap<string, string | undefined>,
+    before: {
+      readonly views: ReadonlyMap<string, string | undefined>;
+      readonly tables: readonly string[];
+    },
     { contract, operations }: PlanPosition,
   ): Promise<readonly (UnreadableView & { readonly operationIndex: number })[]> {
     return unreadableOf(await viewsWithReasons(driver)).flatMap((view) => {
-      const readBefore = before.has(view.name) && before.get(view.name) === undefined;
-      if (!readBefore || declaredViewNamed(contract, view.name) === undefined) return [];
-      const dropped = `dropTable.${missingTable(view.reason)}`;
-      const operationIndex = operations.findIndex(({ id }) =>
-        sqliteIdentifiersCollide(id, dropped),
+      const readBefore = before.views.has(view.name) && before.views.get(view.name) === undefined;
+      const missing = missingTable(view.reason);
+      const table = before.tables.find(
+        (name) => missing !== undefined && sqliteIdentifiersCollide(name, missing),
       );
-      return operationIndex === -1 ? [] : [{ ...view, operationIndex }];
+      if (
+        !readBefore ||
+        table === undefined ||
+        declaredViewNamed(contract, view.name) === undefined
+      ) {
+        return [];
+      }
+      const planned = operations.findIndex(({ id }) => id === `dropTable.${table}`);
+      const byHand = operations.findIndex(({ execute }) =>
+        execute.some(({ sql }) => dropsTableNamed(sql, table)),
+      );
+      const operationIndex = [planned, byHand, operations.length - 1].find((index) => index !== -1);
+      return operationIndex === undefined ? [] : [{ ...view, operationIndex }];
     });
   }
 
@@ -1198,6 +1217,20 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
   ): Promise<void> {
     await driver.query('ROLLBACK');
   }
+}
+
+async function tableNames(
+  driver: SqlMigrationRunnerExecuteOptions<SqlitePlanTargetDetails>['driver'],
+): Promise<readonly string[]> {
+  const { rows } = await driver.query<{ name: string }>(
+    "SELECT name FROM sqlite_master WHERE type = 'table'",
+  );
+  return rows.map(({ name }) => name);
+}
+
+/** Whether a statement that a user wrote looks like the one that drops a table. It only chooses which step the advice names. */
+function dropsTableNamed(sql: string, table: string): boolean {
+  return /^\s*drop\s+table\b/i.test(sql) && sql.toLowerCase().includes(table.toLowerCase());
 }
 
 /** The table that SQLite's reason says is missing, as in `no such table: main.order`. */

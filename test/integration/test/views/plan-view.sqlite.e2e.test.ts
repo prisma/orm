@@ -485,6 +485,40 @@ withTempDir(({ createTempDir }) => {
     );
 
     it(
+      'fails a step of the user that drops it under an observed view, and changes nothing',
+      onProject(async (project) => {
+        const observed: SqliteSpec = { ...both, observed: ['totals'] };
+        await moveByDbUpdate(project, observed, CREATE_VIEW.replace('FROM orders', 'FROM stray'));
+        execute(
+          project.file,
+          'CREATE TABLE stray (id integer PRIMARY KEY, customer integer)',
+          'INSERT INTO stray VALUES (1, 1)',
+        );
+        await project.plan('init', '--from', '@empty');
+        await project.emit({ ...observed, tables: { ...both.tables, more: { note: 'String' } } });
+        const { migrationTs } = await project.plan('add_more');
+        await project.editMigration(
+          migrationTs,
+          withSteps({ before: 'DROP TABLE stray' }, 'sqlite'),
+        );
+
+        const failed = failureText(await project.run('db', 'migrate'));
+        expect(failed).toContain('"totals": no such table: main.stray');
+        expect(rowsOf(project.file, 'SELECT count FROM totals')).toEqual([{ count: 1 }]);
+
+        await project.editMigration(migrationTs, (source) =>
+          source.replace(
+            /(\{"description":"first","sql":")DROP TABLE stray("\})/,
+            '$1DROP VIEW totals$2,$1DROP TABLE stray$2',
+          ),
+        );
+        await project.succeed('db', 'migrate');
+        await project.succeed('db', 'verify');
+      }),
+      timeout,
+    );
+
+    it(
       'fails for a view that leaves the contract with the table, as the plan warned, on every database',
       onProject(async (project) => {
         await migrated(project, both);
