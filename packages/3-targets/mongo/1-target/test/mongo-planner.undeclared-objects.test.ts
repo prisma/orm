@@ -17,6 +17,8 @@ const users = (unique: readonly string[]) =>
     { users: { unique, required: ['name'] } },
   );
 const by = (field: string): MongoIndexKey => ({ field, direction: 1 });
+/** The same key with its properties the other way round: a database and an emitted contract write them in different orders. */
+const otherWayRoundBy = (field: string): MongoIndexKey => ({ direction: 1, field });
 
 /** The live collection `users`, with the validator the contract gives it and these indexes. */
 function liveUsers(...indexes: readonly MongoSchemaIndexOptions[]): MongoSchemaCollection {
@@ -87,7 +89,7 @@ describe('MongoMigrationPlanner under a policy that only adds, as db init plans'
 
   it.each([
     { what: 'name', live: { name: 'name_1', keys: [by('email')] } },
-    { what: 'keys', live: { name: 'by_hand', keys: [by('name')] } },
+    { what: 'keys', live: { name: 'by_hand', keys: [otherWayRoundBy('name')] } },
   ])('refuses to replace an index that has the $what of a declared one', ({ live }) => {
     expect(
       refusal(
@@ -102,21 +104,40 @@ describe('MongoMigrationPlanner under a policy that only adds, as db init plans'
     ]);
   });
 
-  it('refuses an undeclared option MongoDB cannot remove, and says how to declare or remove it', () => {
-    const live = new MongoSchemaCollection({
-      name: 'users',
-      options: new MongoSchemaCollectionOptions({ capped: { size: 4096 } }),
-    });
-    const to = contract('plain', { User: { collection: 'users', fields: FIELDS } }, { users: {} });
+  it.each([
+    {
+      from: 'a database',
+      fromDatabase: true,
+      why: 'MongoDB cannot remove "capped" from a collection that exists. To keep the option, declare it in the `collectionOptions` of a model stored in "users", which only a TypeScript contract has; then run `prisma contract emit` and this command again. To remove it, follow "Removing an option from a MongoDB collection" in the error reference for MIGRATION.PLANNING_FAILED. Copying the documents alone loses the indexes and the validator.',
+    },
+    {
+      from: 'a contract, as migration plan does',
+      fromDatabase: false,
+      why: 'MongoDB cannot remove "capped" from a collection that exists, and `migration plan` cannot plan to replace the collection. Keep the option: declare it in the `collectionOptions` of a model stored in "users", which only a TypeScript contract has; then run `prisma contract emit` and this command again.',
+    },
+  ])(
+    'refuses an undeclared option MongoDB cannot remove, planning from $from',
+    ({ fromDatabase, why }) => {
+      const live = new MongoSchemaCollection({
+        name: 'users',
+        options: new MongoSchemaCollectionOptions({ capped: { size: 4096 } }),
+      });
+      const to = contract(
+        'plain',
+        { User: { collection: 'users', fields: FIELDS } },
+        { users: {} },
+      );
 
-    expect(refusal(plan({ from: null, to, schema: [live], policy: ADDITIVE }))).toEqual([
-      {
-        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
-        summary: 'Collection "users" has the option "capped", which the contract does not declare',
-        why: 'MongoDB cannot remove "capped" from a collection that exists. To keep the option, declare it in the `collectionOptions` of a model stored in "users", which only a TypeScript contract has; then run `prisma contract emit` and this command again. To remove it, follow "Removing an option from a MongoDB collection" in the error reference for MIGRATION.PLANNING_FAILED. Copying the documents alone loses the indexes and the validator.',
-      },
-    ]);
-  });
+      expect(refusal(plan({ from: null, to, schema: [live], fromDatabase }))).toEqual([
+        {
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+          summary:
+            'Collection "users" has the option "capped", which the contract does not declare',
+          why,
+        },
+      ]);
+    },
+  );
 
   it('still drops all of them under a policy that allows it, as db update plans', () => {
     const live = liveUsers({ name: 'by_hand', keys: [by('email')] });

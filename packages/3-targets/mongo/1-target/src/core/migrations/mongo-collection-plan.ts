@@ -174,11 +174,15 @@ type ImmutableOption = 'capped' | 'timeseries' | 'collation' | 'clusteredIndex';
 function undeclaredOptionConflict(
   collection: string,
   option: ImmutableOption,
+  fromDatabase: boolean,
 ): MongoPlannerConflict {
+  const keep = `declare it in the \`collectionOptions\` of a model stored in "${collection}", which only a TypeScript contract has; then run \`prisma contract emit\` and this command again.`;
   return {
     kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
     summary: `Collection "${collection}" has the option "${option}", which the contract does not declare`,
-    why: `MongoDB cannot remove "${option}" from a collection that exists. To keep the option, declare it in the \`collectionOptions\` of a model stored in "${collection}", which only a TypeScript contract has; then run \`prisma contract emit\` and this command again. To remove it, follow "Removing an option from a MongoDB collection" in the error reference for MIGRATION.PLANNING_FAILED. Copying the documents alone loses the indexes and the validator.`,
+    why: fromDatabase
+      ? `MongoDB cannot remove "${option}" from a collection that exists. To keep the option, ${keep} To remove it, follow "Removing an option from a MongoDB collection" in the error reference for MIGRATION.PLANNING_FAILED. Copying the documents alone loses the indexes and the validator.`
+      : `MongoDB cannot remove "${option}" from a collection that exists, and \`migration plan\` cannot plan to replace the collection. Keep the option: ${keep}`,
   };
 }
 
@@ -231,6 +235,7 @@ function planCollectionDiff(
   originColl: MongoSchemaCollection | undefined,
   destColl: MongoSchemaCollection | undefined,
   writtenDestColl: MongoSchemaCollection | undefined,
+  fromDatabase: boolean,
 ): CollectionDiff {
   const collCreates: OpFactoryCall[] = [];
   const drops: OpFactoryCall[] = [];
@@ -267,7 +272,7 @@ function planCollectionDiff(
     if (immutableChange) {
       conflicts.push(
         destColl.options?.[immutableChange] === undefined
-          ? undeclaredOptionConflict(collName, immutableChange)
+          ? undeclaredOptionConflict(collName, immutableChange, fromDatabase)
           : {
               kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
               summary: `Cannot change immutable collection option '${immutableChange}' on ${collName}`,
@@ -463,6 +468,7 @@ export function collectionPlanOf(
     origin,
     schemas.destination.collection(collection),
     schemas.writtenDestination.collection(collection),
+    schemas.origin.fromDatabase,
   );
   const control = collectionControlOf(contracts.contract, contracts.fromContract, collection);
   return plansChangesTo(control.policy, origin !== undefined)

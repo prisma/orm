@@ -352,6 +352,8 @@ export function plan(input: {
   /** The origin a migration package asserts; `db update` plans without one. */
   readonly origin?: PlanOrigin | null;
   readonly ownership?: SchemaOwnership;
+  /** Whether `schema` is a database's, as under `db init` and `db update`, and not a contract's. */
+  readonly fromDatabase?: boolean;
   /** The composed components, whose codecs and data types the planner reads; the MongoDB target by default. */
   readonly frameworkComponents?: Parameters<
     MongoMigrationPlanner['plan']
@@ -360,7 +362,7 @@ export function plan(input: {
   return new MongoMigrationPlanner().plan({
     spaceId: 'app',
     contract: input.to,
-    schema: new MongoSchemaIR(input.schema, { fromDatabase: false }),
+    schema: new MongoSchemaIR(input.schema, { fromDatabase: input.fromDatabase ?? false }),
     policy: input.policy ?? ALL_CLASSES_POLICY,
     fromContract: input.from,
     origin: input.origin ?? null,
