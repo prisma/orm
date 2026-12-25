@@ -1,10 +1,11 @@
 import { EMPTY_CONTRACT_HASH } from '@internal/migration-tools/constants';
 import type { MongoContract } from '@internal/mongo-contract';
 import {
+  type AnyMongoDdlCommand,
   type AnyMongoMigrationOperation,
   CreateIndexCommand,
+  DropIndexCommand,
   ListCollectionsCommand,
-  ListIndexesCommand,
   MongoFieldFilter,
 } from '@internal/mongo-query-ast/control';
 import {
@@ -79,64 +80,138 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
     }).toEqual({ ddl: ['ddl:createIndex:users'], executed: 0 });
   });
 
-  it('sends no step again when no after-check reads the list of its indexes', async () => {
+  it('sends the step of a listed index again whatever the after-checks read', async () => {
     const [indexListed] = createEmailIndex.postcheck;
     if (indexListed === undefined) throw new Error('createIndex has no postcheck');
 
     for (const postcheck of [
       { ...indexListed, source: new ListCollectionsCommand(), filter: nameIs('users') },
-      { ...indexListed, source: new ListIndexesCommand('accounts') },
       { ...indexListed, filter: nameIs('old'), expect: 'notExists' as const },
     ]) {
       const harness = harnessWithIndex();
       harness.inspectionExecutor.collections = [{ name: 'users' }];
 
-      (await execute(harness, [{ ...createEmailIndex, postcheck: [postcheck] }])).assertOk();
+      const result = await execute(harness, [{ ...createEmailIndex, postcheck: [postcheck] }]);
 
-      expect(harness.ddlCalls).toEqual([]);
+      expect({
+        ddl: harness.ddlCalls,
+        executed: result.assertOk().operationsExecuted,
+      }).toEqual({ ddl: ['ddl:createIndex:users'], executed: 0 });
     }
   });
 
-  describe('an operation that creates two indexes and drops the first again', () => {
+  it('sends no step again for an index that is not listed', async () => {
+    const harness = makeHarness();
+    harness.inspectionExecutor.collections = [{ name: 'users' }];
+    const [indexListed] = createEmailIndex.postcheck;
+    if (indexListed === undefined) throw new Error('createIndex has no postcheck');
+    const collectionListed = {
+      ...indexListed,
+      source: new ListCollectionsCommand(),
+      filter: nameIs('users'),
+    };
+
+    (await execute(harness, [{ ...createEmailIndex, postcheck: [collectionListed] }])).assertOk();
+
+    expect(harness.ddlCalls).toEqual([]);
+  });
+
+  describe('an operation of several steps', () => {
     const createNameIndex = createIndex('users', [{ field: 'name', direction: 1 }]);
     const dropNameIndex = dropIndex('users', [{ field: 'name', direction: 1 }]);
-    const operation = {
+    const createsTwoDropsOne = {
       ...createEmailIndex,
+      precheck: [],
       execute: [...createNameIndex.execute, ...createEmailIndex.execute, ...dropNameIndex.execute],
       postcheck: [...createEmailIndex.postcheck, ...dropNameIndex.postcheck],
     };
-    const created = (harness: Harness) => {
-      const names: (string | undefined)[] = [];
-      const { executeDdl } = harness.deps;
+    const emailIndex = { name: 'email_1', key: { email: 1 } };
+    const nameIndex = { name: 'name_1', key: { name: 1 } };
+
+    /** A harness whose list of indexes follows the commands, and the commands sent. `lists` are what it answers first. */
+    function harnessWithList(...lists: readonly (readonly Record<string, unknown>[])[]) {
+      const harness = makeHarness();
+      const answers = [...lists];
+      let indexes = [...(lists.at(-1) ?? [])];
+      const sent: string[] = [];
+      Object.assign(harness.inspectionExecutor, {
+        listIndexes: async () => answers.shift() ?? indexes,
+      });
       Object.assign(harness.deps, {
-        executeDdl: (command: Parameters<typeof executeDdl>[0]) => {
-          names.push(command instanceof CreateIndexCommand ? command.name : command.kind);
-          return executeDdl(command);
+        executeDdl: async (command: AnyMongoDdlCommand) => {
+          if (command instanceof CreateIndexCommand) {
+            sent.push(`create ${command.name}`);
+            const key = Object.fromEntries(command.keys.map((k) => [k.field, k.direction]));
+            if (!indexes.some(({ name }) => name === command.name)) {
+              indexes.push({ name: command.name, key });
+            }
+          }
+          if (command instanceof DropIndexCommand) {
+            sent.push(`drop ${command.name}`);
+            indexes = indexes.filter(({ name }) => name !== command.name);
+          }
         },
       });
-      return names;
-    };
+      return { harness, sent, names: () => indexes.map(({ name }) => name) };
+    }
 
-    it('sends only the step of the index it keeps again', async () => {
-      const harness = harnessWithIndex();
-      const names = created(harness);
+    it('does not bring back the index it drops again', async () => {
+      const { harness, sent, names } = harnessWithList([emailIndex]);
 
-      (await execute(harness, [operation])).assertOk();
+      const result = await execute(harness, [createsTwoDropsOne]);
 
-      expect(names).toEqual(['email_1']);
+      expect({ sent, names: names(), executed: result.assertOk().operationsExecuted }).toEqual({
+        sent: ['create email_1'],
+        names: ['email_1'],
+        executed: 0,
+      });
     });
 
-    it('sends the steps again when the index it keeps is gone since the check', async () => {
-      const harness = harnessWithIndex();
-      const names = created(harness);
-      const listed = [harness.inspectionExecutor.indexes, []];
-      Object.assign(harness.inspectionExecutor, {
-        listIndexes: async () => listed.shift() ?? [],
+    it('runs again as a whole when the index it keeps is gone since the check', async () => {
+      const { harness, sent, names } = harnessWithList([emailIndex], [emailIndex], []);
+
+      const result = await execute(harness, [createsTwoDropsOne]);
+
+      expect({ sent, names: names(), executed: result.assertOk().operationsExecuted }).toEqual({
+        sent: ['create name_1', 'create email_1', 'drop name_1'],
+        names: ['email_1'],
+        executed: 1,
       });
+    });
 
-      await execute(harness, [createEmailIndex]);
+    it('waits for an index that no after-check names', async () => {
+      const { harness, sent } = harnessWithList([emailIndex, nameIndex]);
 
-      expect(names).toEqual(['email_1']);
+      const result = await execute(harness, [
+        {
+          ...createEmailIndex,
+          execute: [...createEmailIndex.execute, ...createNameIndex.execute],
+        },
+      ]);
+
+      expect({ sent, executed: result.assertOk().operationsExecuted }).toEqual({
+        sent: ['create email_1', 'create name_1'],
+        executed: 0,
+      });
+    });
+  });
+
+  it('reports the failure when the build fails between the check and the wait', async () => {
+    const harness = harnessWithIndex({
+      ddlError: mongoError(
+        11000,
+        'DuplicateKey',
+        'E11000 duplicate key error dup key: { email: "a" }',
+      ),
+    });
+    const answers = [harness.inspectionExecutor.indexes];
+    Object.assign(harness.inspectionExecutor, { listIndexes: async () => answers.shift() ?? [] });
+
+    const result = await execute(harness, [createEmailIndex]);
+
+    expect({ message: result.assertNotOk().message, ddl: harness.ddlCalls }).toEqual({
+      message: expect.stringContaining('the unique index email_1 cannot be built'),
+      ddl: ['ddl:createIndex:users'],
     });
   });
 
