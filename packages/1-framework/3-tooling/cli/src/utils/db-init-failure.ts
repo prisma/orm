@@ -28,7 +28,7 @@ import { runnerFailureError } from './runner-failure-error';
 import { schemaCheckIssues } from './schema-check-issues';
 
 function dbInitAdditiveOnlyFix(dbUpdate: string, dryRun: string, emit: string): string {
-  return `\`db init\` applies only additive changes. \`${dbUpdate}\` also applies widening and destructive ones, and drops the other objects it finds that no contract declares, such as indexes. It asks before it loses data, which you answer with \`--delete\` or \`--rename\`, unless the database permits the loss, but it does not ask before it drops an index. So run \`${dryRun}\` first, which lists every change, declare in your contract what you want to keep, and run \`${emit}\`.`;
+  return `\`db init\` applies only additive changes. \`${dbUpdate}\` also applies widening and destructive ones, and drops the other objects it finds that no contract declares, such as indexes. It asks before it loses data, which you answer with \`--delete\` or \`--rename\`, unless the database permits the loss, but it does not ask before it drops an index. So run \`${dryRun}\` first, which lists every change, declare in your contract what you want to keep, run \`${emit}\`, and then run \`${dbUpdate}\`.`;
 }
 
 const DB_INIT_NEEDS_MIGRATION =

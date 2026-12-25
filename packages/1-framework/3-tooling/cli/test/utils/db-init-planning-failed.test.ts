@@ -46,7 +46,7 @@ describe('dbInitPlanningFailedError', () => {
       invocation: { cwd: '/work', configPath: undefined, dbGiven: true },
     });
     expect({ fix: error.fix, nextActions: error.nextActions }).toEqual({
-      fix: '`db init` applies only additive changes. `{bin} db update --db <url>` also applies widening and destructive ones, and drops the other objects it finds that no contract declares, such as indexes. It asks before it loses data, which you answer with `--delete` or `--rename`, unless the database permits the loss, but it does not ask before it drops an index. So run `{bin} db update --dry-run --db <url>` first, which lists every change, declare in your contract what you want to keep, and run `{bin} contract emit`.',
+      fix: '`db init` applies only additive changes. `{bin} db update --db <url>` also applies widening and destructive ones, and drops the other objects it finds that no contract declares, such as indexes. It asks before it loses data, which you answer with `--delete` or `--rename`, unless the database permits the loss, but it does not ask before it drops an index. So run `{bin} db update --dry-run --db <url>` first, which lists every change, declare in your contract what you want to keep, run `{bin} contract emit`, and then run `{bin} db update --db <url>`.',
       nextActions: [
         {
           kind: 'run-command',
