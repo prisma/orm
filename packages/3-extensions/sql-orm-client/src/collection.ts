@@ -55,6 +55,7 @@ import {
 } from './collection-contract';
 import {
   consumeFirstRow,
+  type DescribeCollectionRowsOptions,
   describeCollectionFirst,
   describeCollectionFirstOrThrow,
   describeCollectionRows,
@@ -1919,6 +1920,14 @@ export class CollectionBase<
     };
   }
 
+  /** The rows a create, an update or an upsert returns: whole rows when no field is selected, which the types refuse. */
+  #writtenRows() {
+    const rows = this.#descriptionOptions();
+    return this.state.selectedFields?.length === 0
+      ? { ...rows, state: { ...this.state, selectedFields: undefined } }
+      : rows;
+  }
+
   #forFirst(method: 'first' | 'firstOrThrow', args: FirstArguments) {
     const [filter] = args;
     if (filter === undefined && args.length !== 1) return this.limit(1);
@@ -2401,9 +2410,9 @@ export class CollectionBase<
       this.state.variantValue,
     );
     const rows = queryGraph<Row>(
-      createGraph(this.#descriptionOptions(), parsed),
+      createGraph(this.#writtenRows(), parsed),
       this.#on(queryable),
-      this.#descriptionOptions(),
+      this.#writtenRows(),
     ).toArray();
     const [created] = await rows;
     if (created !== undefined) {
@@ -2522,7 +2531,7 @@ export class CollectionBase<
     const ownTableVariant = ownTableVariantOf(this.#descriptionOptions());
     if (ownTableVariant) {
       const graph = createVariantGraph(
-        this.#descriptionOptions(),
+        this.#writtenRows(),
         ownTableVariant,
         rows.map((scalarData) => ({
           scalarData,
@@ -2531,11 +2540,11 @@ export class CollectionBase<
         })),
         'createAll',
       );
-      return (queryable) => queryGraph(graph, this.#on(queryable), this.#descriptionOptions());
+      return (queryable) => queryGraph(graph, this.#on(queryable), this.#writtenRows());
     }
 
-    const graph = createAllGraph(this.#descriptionOptions(), rows, conflictSkip, 'rows');
-    return (queryable) => queryGraph(graph, this.#on(queryable), this.#descriptionOptions());
+    const graph = createAllGraph(this.#writtenRows(), rows, conflictSkip, 'rows');
+    return (queryable) => queryGraph(graph, this.#on(queryable), this.#writtenRows());
   }
 
   #resolveConflictSkip(
@@ -2752,7 +2761,7 @@ export class CollectionBase<
     }
 
     const graph = upsertGraph(
-      this.#descriptionOptions(),
+      this.#writtenRows(),
       blindCast<
         Record<string, unknown>,
         'resolved upsert create input is a model-field record for storage mapping'
@@ -2765,7 +2774,7 @@ export class CollectionBase<
       this.#writeCall('upsert', annotations, ormResults.row<Row>),
       async (queryable) => {
         const row = await consumeFirstRow(
-          queryGraph<Row>(graph, this.#on(queryable), this.#descriptionOptions()),
+          queryGraph<Row>(graph, this.#on(queryable), this.#writtenRows()),
         );
         if (row) {
           return row;
@@ -2877,12 +2886,12 @@ export class CollectionBase<
       this.state.variantValue,
     );
     const graph = updateFirstGraph(
-      this.#descriptionOptions(),
+      this.#writtenRows(),
       scalarData,
       relationMutations,
       variantRelationMutations,
     );
-    return consumeFirstRow(queryGraph<Row>(graph, this.#on(queryable), this.#descriptionOptions()));
+    return consumeFirstRow(queryGraph<Row>(graph, this.#on(queryable), this.#writtenRows()));
   }
 
   /**
@@ -2939,11 +2948,11 @@ export class CollectionBase<
     assertLockCompatible(this.state, 'mutation');
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'updateAll');
     const graph = updateAllGraph(
-      this.#descriptionOptions(),
+      this.#writtenRows(),
       updateValuesOf(this.#descriptionOptions(), this.#updateData(data)),
       'rows',
     );
-    return this.#rowsCall('updateAll', annotations, graph);
+    return this.#rowsCall('updateAll', annotations, graph, this.#writtenRows());
   }
 
   #updateData(
@@ -2967,11 +2976,16 @@ export class CollectionBase<
     );
   }
 
-  #rowsCall(method: string, annotations: Annotations | undefined, graph: Graph) {
+  #rowsCall(
+    method: string,
+    annotations: Annotations | undefined,
+    graph: Graph,
+    rows: DescribeCollectionRowsOptions,
+  ) {
     return streamOrmCall(
       this.ctx.runtime,
       this.#writeCall(method, annotations, ormResults.rows<Row>),
-      (queryable) => queryGraph<Row>(graph, this.#on(queryable), this.#descriptionOptions()),
+      (queryable) => queryGraph<Row>(graph, this.#on(queryable), rows),
     );
   }
 
@@ -3096,7 +3110,7 @@ export class CollectionBase<
     assertLockCompatible(this.state, 'mutation');
     const annotations = this.#collectAnnotationsFromMeta(configure, 'write', 'deleteAll');
     const graph = deleteAllGraph(this.#descriptionOptions(), 'rows');
-    return this.#rowsCall('deleteAll', annotations, graph);
+    return this.#rowsCall('deleteAll', annotations, graph, this.#descriptionOptions());
   }
 
   /**

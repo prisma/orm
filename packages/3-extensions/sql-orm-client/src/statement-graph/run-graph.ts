@@ -21,10 +21,8 @@ import type { CallContext } from '../types';
 import type { Edge, NodeId, StorageRow } from './edge';
 import type { Graph } from './graph';
 import { hiddenColumnsOf } from './include-nodes';
-import { Insert } from './insert';
 import type { Executed, Node, OutputsOf, Run, Slots, StatementAst } from './node';
 import { StatementNode } from './statement-node';
-import { Update } from './update';
 import { WrittenRowCheck } from './written-row-check';
 
 type Context = CallContext<Contract<SqlStorage>>;
@@ -73,16 +71,14 @@ function returnCallerColumns(graph: Graph, callerRows: DescribeCollectionRowsOpt
   const { selectedFields } = state;
   for (const [id, node] of graph.nodes()) {
     if (id === graph.result && node instanceof StatementNode) {
-      const returnsWholeRow =
-        selectedFields === undefined ||
-        (selectedFields.length === 0 && (node instanceof Insert || node instanceof Update));
-      const columns = returnsWholeRow
-        ? returningProjection(contract, modelName, root, undefined)
-        : projectTableColumns(
-            contract,
-            root,
-            selectedFields.filter((column) => Object.hasOwn(rootColumns, column)),
-          );
+      const columns =
+        selectedFields === undefined
+          ? returningProjection(contract, modelName, root, undefined)
+          : projectTableColumns(
+              contract,
+              root,
+              selectedFields.filter((column) => Object.hasOwn(rootColumns, column)),
+            );
       graph.replace(id, node.withReturning(columns));
     }
   }
