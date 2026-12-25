@@ -50,6 +50,7 @@ Spec: [spec.md](spec.md). Coordinator of this project: luthien-77. Pull requests
 - **The output says** that the validators are derived from the Prisma 6 schema, so they are right only while the Prisma 8 schema says the same. A run with the Prisma 8 contract before `db migrate` is exact.
 - **Not a document, but stops the move:** a database not signed with the current contract. An `@ignore` field is reported as undeclared until contract-fields records those fields (its slice B5).
 - **Note:** the contract-fields project (kurtz-37) supplies the checks and drops its own queries for the guide, so that a team has one script for the whole move. It is a slice of its own so that slice 1, which other projects wait for, does not grow. The upgrade guide needs both.
+- **What to build on (from kurtz-37):** compare a document with a validator through `documentFitOf(document, parseValidator(jsonSchema))` from https://github.com/prisma/orm/pull/31652. The document has to keep its BSON types, so the script reads it with `promoteValues: false`. A helper that converts such a document is no longer in that pull request; it can be taken from commit `1182445a3b`, `packages/2-mongo-family/1-foundation/mongo-contract/src/stored-document.ts`.
 
 ## Merge order and what others change later
 
