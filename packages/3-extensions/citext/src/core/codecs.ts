@@ -1,7 +1,6 @@
 import type { JsonValue } from '@internal/contract/types';
 import {
   type CodecCallContext,
-  CodecImpl,
   type CodecInstanceContext,
   type ColumnHelperFor,
   type ColumnHelperForStrict,
@@ -9,7 +8,11 @@ import {
   type DataTypeValue,
   renderTsLiteral,
 } from '@internal/framework-components/codec';
-import type { ExtractCodecTypes, ProjectionExpr } from '@internal/sql-relational-core/ast';
+import {
+  type ExtractCodecTypes,
+  type ProjectionExpr,
+  SyncCodecImpl,
+} from '@internal/sql-relational-core/ast';
 import {
   definePostgresCodecs,
   PostgresCodecDescriptor,
@@ -17,16 +20,16 @@ import {
 import { CITEXT_CODEC_ID } from './constants';
 import { citextCitext } from './data-types';
 
-export class CitextCodec extends CodecImpl<
+export class CitextCodec extends SyncCodecImpl<
   typeof CITEXT_CODEC_ID,
   readonly ['equality', 'order', 'textual'],
   string,
   string
 > {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     return value;
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): string {
     return wire;
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {

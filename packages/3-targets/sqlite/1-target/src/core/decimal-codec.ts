@@ -4,7 +4,6 @@
 
 import type { JsonValue } from '@internal/contract/types';
 import {
-  CodecImpl,
   type CodecInstanceContext,
   type ColumnHelperFor,
   type ColumnHelperForStrict,
@@ -12,7 +11,11 @@ import {
   type DataTypeValue,
   renderTsLiteral,
 } from '@internal/framework-components/codec';
-import type { ProjectionExpr, SqlCodecCallContext } from '@internal/sql-relational-core/ast';
+import {
+  type ProjectionExpr,
+  type SqlCodecCallContext,
+  SyncCodecImpl,
+} from '@internal/sql-relational-core/ast';
 import { isDecimalText, printedDecimalText } from '@internal/type-implementations/decimal';
 import { hexJsonProjection } from './blob-json-projection';
 import { SqliteCodecDescriptor } from './codec-descriptor';
@@ -47,16 +50,16 @@ function errorDecimalUnreadable(wire: unknown, ctx: SqlCodecCallContext): never 
   });
 }
 
-export class SqliteDecimalCodec extends CodecImpl<
+export class SqliteDecimalCodec extends SyncCodecImpl<
   typeof SQLITE_DECIMAL_CODEC_ID,
   readonly ['equality'],
   string,
   string
 > {
-  async toWire(value: string, _ctx: SqlCodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: SqlCodecCallContext): string {
     return storedDecimalText(value);
   }
-  async fromWire(wire: string, ctx: SqlCodecCallContext): Promise<string> {
+  fromWireSync(wire: string, ctx: SqlCodecCallContext): string {
     if (typeof wire === 'string' && isDecimalText(wire)) return wire;
     return errorDecimalUnreadable(wire, ctx);
   }

@@ -10,7 +10,9 @@ import {
   type ContractCodecRegistry,
   collectOrderedParamRefs,
   type SqlCodecCallContext,
+  type SyncCodecImpl,
 } from '@internal/sql-relational-core/ast';
+import { writesDirectly } from '@internal/sql-relational-core/family-wiring';
 import type { SqlExecutionPlan } from '@internal/sql-relational-core/plan';
 import { isInvariantError } from '@internal/utils/invariant-error';
 import { isStructuredError } from '@internal/utils/structured-error';
@@ -66,96 +68,79 @@ function wrapEncodeFailure(
 }
 
 /**
- * Encodes a single parameter through its codec. Always awaits codec.encode so a Promise can never leak into the driver, even if a sync-authored codec is lifted to async by the codec factory. Structured envelopes thrown by the codec body (anything passing `isStructuredError`) and an `InvariantError` pass through unchanged; all other failures are wrapped in `RUNTIME.ENCODE_FAILED` with `{ label, codec, paramIndex }` and the original error attached on `cause`.
- *
- * `ctx` is forwarded verbatim to `codec.encode` so codec authors who opt into the `(value, ctx)` arity see the same `SqlCodecCallContext` the runtime built for the surrounding `query` or `execute` call. The ctx is always present; its `signal` field may be `undefined`. Encode call sites do not populate `ctx.column` — encode-time column context is the middleware's domain.
+ * Structured envelopes (any dotted `code`, per `isStructuredError`) thrown by a codec are stable by construction and pass through unchanged, which covers the runtime's own envelopes and an extension's; every other failure is wrapped in `RUNTIME.ENCODE_FAILED`. Symmetric with the decode side.
  */
-export async function encodeParam(
-  value: unknown,
-  paramRef: {
-    readonly codec?: CodecRef;
-    readonly name?: string;
-  },
+function encodeFailure(
+  error: unknown,
+  metadata: ParamMetadata,
   paramIndex: number,
-  ctx: SqlCodecCallContext,
-  contractCodecs?: ContractCodecRegistry,
-): Promise<unknown> {
-  return encodeParamValue(
-    value,
-    { codec: paramRef.codec, name: paramRef.name },
-    paramIndex,
-    ctx,
-    contractCodecs,
-  );
+  codec: Codec,
+): never {
+  if (isStructuredError(error)) throw error;
+  wrapEncodeFailure(error, metadata, paramIndex, codec.id);
 }
 
-async function encodeParamValue(
+async function encodeList(
   value: unknown,
   metadata: ParamMetadata,
   paramIndex: number,
+  codec: Codec,
   ctx: SqlCodecCallContext,
-  contractCodecs: ContractCodecRegistry | undefined,
 ): Promise<unknown> {
-  if (value === null || value === undefined) {
-    return null;
+  if (!Array.isArray(value)) {
+    wrapEncodeFailure(
+      new TypeError(`expected an array for many-typed parameter, got ${typeof value}`),
+      metadata,
+      paramIndex,
+      codec.id,
+    );
   }
-
-  const codec = resolveParamCodec(metadata, contractCodecs);
-  if (!codec) {
-    return value;
+  const encoded: unknown[] = [];
+  for (const element of value) {
+    encoded.push(
+      element === null || element === undefined
+        ? null
+        : await encodeWaiting(element, metadata, paramIndex, codec, ctx),
+    );
   }
+  return encoded;
+}
 
-  if (metadata.codec?.many) {
-    if (!Array.isArray(value)) {
-      wrapEncodeFailure(
-        new TypeError(`expected an array for many-typed parameter, got ${typeof value}`),
-        metadata,
-        paramIndex,
-        codec.id,
-      );
-    }
-    const encoded: unknown[] = [];
-    for (let i = 0; i < value.length; i++) {
-      const elem = value[i];
-      if (elem === null || elem === undefined) {
-        encoded.push(null);
-        continue;
-      }
-      try {
-        encoded.push(await codec.toWire(elem, ctx));
-      } catch (error) {
-        if (isStructuredError(error)) throw error;
-        wrapEncodeFailure(error, metadata, paramIndex, codec.id);
-      }
-    }
-    return encoded;
+function encodeDirectly(
+  value: unknown,
+  metadata: ParamMetadata,
+  paramIndex: number,
+  codec: SyncCodecImpl,
+  ctx: SqlCodecCallContext,
+): unknown {
+  try {
+    return codec.toWireSync(value, ctx);
+  } catch (error) {
+    encodeFailure(error, metadata, paramIndex, codec);
   }
+}
 
+async function encodeWaiting(
+  value: unknown,
+  metadata: ParamMetadata,
+  paramIndex: number,
+  codec: Codec,
+  ctx: SqlCodecCallContext,
+): Promise<unknown> {
   try {
     return await codec.toWire(value, ctx);
   } catch (error) {
-    // Any structured envelope (dotted `code` per `isStructuredError`) is
-    // stable by construction — let it pass through unchanged. This covers
-    // every `runtimeError`-built envelope, plain `structuredError`
-    // envelopes from extension codecs (e.g. a codec-authored
-    // `RUNTIME.ENCODE_FAILED` — no double wrap), codec-authored
-    // `RUNTIME.JSON_SCHEMA_VALIDATION_FAILED` (per-library JSON-with-
-    // schema codecs validate inside `encode` per ADR 208 § Case J), and
-    // any future stable code thrown from a codec body. Symmetric with the
-    // decode-side guard.
-    if (isStructuredError(error)) throw error;
-    wrapEncodeFailure(error, metadata, paramIndex, codec.id);
+    encodeFailure(error, metadata, paramIndex, codec);
   }
 }
 
 /**
- * Encodes all parameters concurrently via `Promise.all`. Per parameter, sync-and async-authored codecs share the same path: `codec.encode → await → return`. Param-level failures are wrapped in `RUNTIME.ENCODE_FAILED`.
+ * Encodes the parameters of one statement. Every value that needs no waiting is written first, without a promise; the parameters whose codec waits, and list parameters, are started after it and run concurrently. In the other order, a direct codec that throws would leave a promise behind that nobody handles. A codec's failure is wrapped in `RUNTIME.ENCODE_FAILED` with `{ label, codec, paramIndex }`.
  *
- * When `ctx.signal` is provided:
+ * Codecs receive `ctx` as it is, without a `column`: encode-time column context is the middleware's domain. When `ctx.signal` is provided:
  *
- * - **Already-aborted at entry** short-circuits with `RUNTIME.ABORTED` (`{ phase: 'encode' }`) before any `codec.encode` call is made — codecs can pin this with a per-call counter that stays at zero.
- * - **Mid-flight abort** races the per-param `Promise.all` against `abortable(ctx.signal)`. The runtime returns `RUNTIME.ABORTED` promptly even if codec bodies ignore the signal; the in-flight bodies are abandoned and run to completion in the background (cooperative cancellation, see ADR 204).
- * - Existing structured envelopes (any dotted-code error passing `isStructuredError`, e.g. `RUNTIME.ENCODE_FAILED`) that surface from a codec body before the runtime observes the abort pass through unchanged (no double wrap).
+ * - **Already aborted at entry** rejects with `RUNTIME.ABORTED` (`{ phase: 'encode' }`) before any codec is called.
+ * - **An abort while a codec waits** rejects with `RUNTIME.ABORTED` promptly even if the codec ignores the signal; it then finishes in the background (cooperative cancellation, see ADR 204).
  */
 export async function encodeParams(
   plan: SqlExecutionPlan,
@@ -172,16 +157,34 @@ export async function encodeParamsWithMetadata(
   contractCodecs?: ContractCodecRegistry,
 ): Promise<readonly unknown[]> {
   checkAborted(ctx, 'encode');
-  const signal = ctx.signal;
 
   if (values.length === 0) {
     return values;
   }
 
-  const tasks = values.map((value, i) =>
-    encodeParamValue(value, metadata[i] ?? NO_METADATA, i, ctx, contractCodecs),
-  );
+  const waiting: { readonly index: number; readonly start: () => Promise<unknown> }[] = [];
+  const encoded: unknown[] = values.map((value) => value ?? null);
+  for (const [index, value] of encoded.entries()) {
+    if (value === null) continue;
+    const param = metadata[index] ?? NO_METADATA;
+    const codec = resolveParamCodec(param, contractCodecs);
+    if (!codec) continue;
+    if (param.codec?.many) {
+      waiting.push({ index, start: () => encodeList(value, param, index, codec, ctx) });
+    } else if (writesDirectly(codec)) {
+      encoded[index] = encodeDirectly(value, param, index, codec, ctx);
+    } else {
+      waiting.push({ index, start: () => encodeWaiting(value, param, index, codec, ctx) });
+    }
+  }
+  checkAborted(ctx, 'encode');
 
-  const settled = await raceAgainstAbort(Promise.all(tasks), signal, 'encode');
-  return Object.freeze(settled);
+  if (waiting.length > 0) {
+    const work = Promise.all(waiting.map(({ start }) => start()));
+    const settled = await raceAgainstAbort(work, ctx.signal, 'encode');
+    waiting.forEach(({ index }, position) => {
+      encoded[index] = settled[position];
+    });
+  }
+  return Object.freeze(encoded);
 }

@@ -97,27 +97,23 @@ flowchart TD
 
 ### Codec authoring (class form)
 
-SQL codec authors extend the framework `CodecImpl` base (and pair the codec with a `CodecDescriptorImpl` registration) per [ADR 208 — Higher-order codecs for parameterized types](../../../../docs/architecture%20docs/adrs/ADR%20208%20-%20Higher-order%20codecs%20for%20parameterized%20types.md). Each codec class declares `toWire`, `fromWire`, `toDataTypeValue`, and `fromDataTypeValue`, and passes its descriptor, its data type and the column's parameters to `CodecImpl` ([ADR 254](../../../../docs/architecture%20docs/adrs/ADR%20254%20-%20Data%20types%20and%20casts.md#codecs)). `fromWire` reads both an ordinary row and an include's JSON payload, because each column's JSON projection writes the value a row of it carries. The data type reads every stored value, so `fromDataTypeValue` only converts it, and `toDataTypeValue` builds its result with `this.dataTypeValueOf(json)`. The DDL renderers read and write a literal default with `encodeLiteralDefault` (`src/ast/ddl-default.ts`), `fromDataTypeValue` then `toWire`, and each element of a list default with `encodeListLiteralDefault`; both report a value the column's codec refuses as `CONTRACT.DEFAULT_INVALID`, naming the column.
+SQL codec authors extend `SyncCodecImpl` when the codec never waits, or the framework `CodecImpl` base when it does (and pair the codec with a `CodecDescriptorImpl` registration) per [ADR 208 — Higher-order codecs for parameterized types](../../../../docs/architecture%20docs/adrs/ADR%20208%20-%20Higher-order%20codecs%20for%20parameterized%20types.md). Each codec class declares `toWire`, `fromWire` (`toWireSync` and `fromWireSync` on `SyncCodecImpl`), `toDataTypeValue`, and `fromDataTypeValue`, and passes its descriptor, its data type and the column's parameters to the base class ([ADR 254](../../../../docs/architecture%20docs/adrs/ADR%20254%20-%20Data%20types%20and%20casts.md#codecs)). `fromWire` reads both an ordinary row and an include's JSON payload, because each column's JSON projection writes the value a row of it carries. The data type reads every stored value, so `fromDataTypeValue` only converts it, and `toDataTypeValue` builds its result with `this.dataTypeValueOf(json)`. The DDL renderers read and write a literal default with `encodeLiteralDefault` (`src/ast/ddl-default.ts`), `fromDataTypeValue` then `toWire`, and each element of a list default with `encodeListLiteralDefault`; both report a value the column's codec refuses as `CONTRACT.DEFAULT_INVALID`, naming the column.
 
-- Query-time methods (`toWire` / `fromWire`) are typed as `Promise<…>`-returning at the public boundary; sync method bodies are accepted via TypeScript bivariance and the runtime always awaits.
+- Query-time methods (`toWire` / `fromWire`) are typed as `Promise<…>`-returning on every codec. `SyncCodecImpl` derives them from `toWireSync` / `fromWireSync`, which the runtime calls directly, without a promise ([ADR 362](../../../../docs/architecture%20docs/adrs/ADR%20362%20-%20A%20SQL%20codec%20that%20never%20waits%20is%20used%20without%20a%20promise.md)). An override of `toWire` or `fromWire` in a subclass is always called.
 - Build-time methods (`toDataTypeValue` / `fromDataTypeValue` / `renderOutputType?`) stay synchronous so contract validation and client construction stay synchronous.
 - All four must be implemented — there is no identity-default fallback.
 
 ```ts
 // Non-parameterized codec (P = void) — see packages/3-targets/postgres/1-target/src/core/codecs.ts
 // for the production form.
-import {
-  CodecImpl,
-  type CodecCallContext,
-  type CodecInstanceContext,
-  type DataTypeValue,
-} from '@internal/framework-components/codec';
+import type { CodecInstanceContext, DataTypeValue } from '@internal/framework-components/codec';
+import { SyncCodecImpl } from '@internal/sql-relational-core/ast';
 import { PostgresCodecDescriptor } from '@internal/target-postgres/codec-descriptor';
 import { pgText } from '@internal/target-postgres/data-types';
 
-class PgTextCodec extends CodecImpl<'pg/text@1', readonly ['equality'], string, string> {
-  async toWire(v: string, _ctx: CodecCallContext) { return v; }
-  async fromWire(w: string, _ctx: CodecCallContext) { return w; }
+class PgTextCodec extends SyncCodecImpl<'pg/text@1', readonly ['equality'], string, string> {
+  toWireSync(v: string) { return v; }
+  fromWireSync(w: string) { return w; }
   fromDataTypeValue(value: DataTypeValue<string>) { return value.value; }
   toDataTypeValue(input: string) { return this.dataTypeValueOf(input); }
 }

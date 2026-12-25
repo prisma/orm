@@ -1,13 +1,12 @@
 import {
   type CodecCallContext,
-  CodecImpl,
   type CodecInstanceContext,
   type ColumnHelperFor,
   type ColumnHelperForStrict,
   column,
   type DataTypeValue,
 } from '@internal/framework-components/codec';
-import { CastExpr, type ProjectionExpr } from '@internal/sql-relational-core/ast';
+import { CastExpr, type ProjectionExpr, SyncCodecImpl } from '@internal/sql-relational-core/ast';
 import { ISO_DURATION } from '@internal/type-implementations/duration';
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import { PostgresCodecDescriptor } from './codec-descriptor';
@@ -50,16 +49,17 @@ function storedDuration(value: unknown): string {
 /**
  * An interval read and written as the ISO 8601 duration `pg/interval` stores, such as `P1Y2M3DT4H5M6.5S`. A read gives that form whatever `IntervalStyle` the server prints in. Equal intervals can have different forms, `P1D` and `PT24H`, so the codec keeps the form a value was written in.
  */
-export class PgIntervalStringCodec extends CodecImpl<
+export class PgIntervalStringCodec extends SyncCodecImpl<
   typeof PG_INTERVAL_STRING_CODEC_ID,
   readonly ['equality', 'order'],
-  string | Record<string, unknown>,
-  string
+  string,
+  string,
+  string | Record<string, unknown>
 > {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     return storedDuration(value);
   }
-  async fromWire(wire: string | Record<string, unknown>, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string | Record<string, unknown>, _ctx: CodecCallContext): string {
     return formatIsoDuration(pgIntervalDecode(wire));
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {

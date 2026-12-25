@@ -5,15 +5,12 @@
  */
 
 import type { JsonValue } from '@internal/contract/types';
-import {
-  CodecImpl,
-  type CodecInstanceContext,
-  type DataTypeValue,
-} from '@internal/framework-components/codec';
+import type { CodecInstanceContext, DataTypeValue } from '@internal/framework-components/codec';
 import {
   CastExpr,
   type ProjectionExpr,
   type SqlCodecCallContext,
+  SyncCodecImpl,
 } from '@internal/sql-relational-core/ast';
 import { findNonJsonValue } from '@internal/type-implementations/json';
 import { blindCast } from '@internal/utils/casts';
@@ -60,16 +57,16 @@ function documentOfText(text: string, ctx: SqlCodecCallContext): JsonValue {
   }
 }
 
-export class MysqlJsonCodec extends CodecImpl<
+export class MysqlJsonCodec extends SyncCodecImpl<
   typeof MYSQL_JSON_CODEC_ID,
   readonly [],
   string,
   JsonValue
 > {
-  async toWire(value: JsonValue, ctx: SqlCodecCallContext): Promise<string> {
+  toWireSync(value: JsonValue, ctx: SqlCodecCallContext): string {
     return JSON.stringify(documentToWrite(value, ctx));
   }
-  async fromWire(wire: string, ctx: SqlCodecCallContext): Promise<JsonValue> {
+  fromWireSync(wire: string, ctx: SqlCodecCallContext): JsonValue {
     return documentOfText(wire, ctx);
   }
   fromDataTypeValue(value: DataTypeValue<JsonValue>): JsonValue {

@@ -1,5 +1,4 @@
 import {
-  CodecImpl,
   type CodecInstanceContext,
   type ColumnHelperFor,
   type ColumnHelperForStrict,
@@ -13,6 +12,7 @@ import {
   CastExpr,
   type ProjectionExpr,
   type SqlCodecCallContext,
+  SyncCodecImpl,
 } from '@internal/sql-relational-core/ast';
 import { BigNumber } from '@internal/type-implementations/big-number';
 import { describeValue } from '@internal/type-implementations/temporal-text';
@@ -58,16 +58,16 @@ function sendableText(value: BigNumber, params: DataTypeParams, ctx: SqlCodecCal
   return text;
 }
 
-export class MysqlDecimalBigNumberCodec extends CodecImpl<
+export class MysqlDecimalBigNumberCodec extends SyncCodecImpl<
   typeof MYSQL_DECIMAL_BIGNUMBER_CODEC_ID,
   readonly ['equality', 'order', 'numeric'],
   string,
   BigNumber
 > {
-  async toWire(value: BigNumber, ctx: SqlCodecCallContext): Promise<string> {
+  toWireSync(value: BigNumber, ctx: SqlCodecCallContext): string {
     return sendableText(value, this.dataTypeParams, ctx);
   }
-  async fromWire(wire: string, _ctx: SqlCodecCallContext): Promise<BigNumber> {
+  fromWireSync(wire: string, _ctx: SqlCodecCallContext): BigNumber {
     return new BigNumber(wire);
   }
   fromDataTypeValue(value: DataTypeValue<string>): BigNumber {

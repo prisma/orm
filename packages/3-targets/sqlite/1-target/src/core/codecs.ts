@@ -3,7 +3,7 @@
  *
  * Each codec ships as three artifacts:
  *
- * 1. A `SqliteXCodec` class extending {@link CodecImpl} that wraps the wire and value conversions inline. SQLite's runtime conversions are simple enough that there is no shared helper module; the class bodies are the single source of truth. 2. A `SqliteXDescriptor` class extending {@link SqliteCodecDescriptor} declaring the codec id, traits, target types, params schema, and canonical JSON projection. SQLite declares no per-target native type, and every SQLite codec is non-parameterized. 3. A per-codec column helper (`sqliteXColumn`) that calls `descriptor.factory()` directly and packages the result into a {@link ColumnSpec} via the framework {@link column} packager. The helper is tied to its descriptor with `satisfies ColumnHelperFor` + `ColumnHelperForStrict` (every SQLite codec's resolved type is well-defined).
+ * 1. A `SqliteXCodec` class extending {@link SyncCodecImpl} that wraps the wire and value conversions inline. SQLite's runtime conversions are simple enough that there is no shared helper module; the class bodies are the single source of truth. 2. A `SqliteXDescriptor` class extending {@link SqliteCodecDescriptor} declaring the codec id, traits, target types, params schema, and canonical JSON projection. SQLite declares no per-target native type, and every SQLite codec is non-parameterized. 3. A per-codec column helper (`sqliteXColumn`) that calls `descriptor.factory()` directly and packages the result into a {@link ColumnSpec} via the framework {@link column} packager. The helper is tied to its descriptor with `satisfies ColumnHelperFor` + `ColumnHelperForStrict` (every SQLite codec's resolved type is well-defined).
  *
  * After TML-2357 this is the canonical source of SQLite codec metadata and runtime behaviour — the legacy `mkCodec` / `defineCodec` carriers (and the parallel `byScalar` / `codecDescriptorDefinitions` collection exports) retired with the deletion sweep.
  *
@@ -13,7 +13,6 @@
 import type { JsonValue } from '@internal/contract/types';
 import {
   type CodecCallContext,
-  CodecImpl,
   type CodecInstanceContext,
   type ColumnHelperFor,
   type ColumnHelperForStrict,
@@ -43,6 +42,7 @@ import {
   SqlIntCodec,
   SqlRawCodec,
   SqlVarcharCodec,
+  SyncCodecImpl,
   sqlCharDescriptor,
   sqlFloatDescriptor,
   sqlIntDescriptor,
@@ -209,14 +209,11 @@ function readJsonFloatWithoutNaN(codecId: string, json: JsonValue): number {
 }
 
 /** `sql/float@1` as SQLite stores it: without NaN. */
-export class SqliteFloatCodec extends SqlFloatCodec {
-  override async toWire(value: number, ctx: CodecCallContext): Promise<number> {
-    return super.toWire(refuseNaN(this.id, value), ctx);
+export class SqliteFloatCodec extends SqlFloatCodec<number | bigint | string> {
+  override toWireSync(value: number, ctx: CodecCallContext): number {
+    return super.toWireSync(refuseNaN(this.id, value), ctx);
   }
-  override async fromWire(
-    wire: number | bigint | string,
-    ctx: SqlCodecCallContext,
-  ): Promise<number> {
+  override fromWireSync(wire: number | bigint | string, ctx: SqlCodecCallContext): number {
     return floatWire(this.id, wire, ctx);
   }
   override fromDataTypeValue(value: DataTypeValue): number {
@@ -384,7 +381,7 @@ function floatWire(
 const BLOB_HEX_TEXT = /^(?:[0-9A-F]{2})*$/;
 
 export class SqliteSqlCharCodec extends SqlCharCodec {
-  override async fromWire(wire: string, _ctx: CodecCallContext): Promise<string> {
+  override fromWireSync(wire: string, _ctx: CodecCallContext): string {
     return wire;
   }
 }
@@ -409,7 +406,7 @@ export const sqliteSqlVarcharDescriptor = sqliteCodec(sqlVarcharDescriptor, {
  * `sql/raw@1` as SQLite reads it: a value keeps the shape the driver returns for its storage class. An include carries a BLOB as the array of its hex text that the projection writes, because SQLite's JSON functions refuse a blob; a column value never reaches the JSON constructor as an array, so the array is a BLOB.
  */
 export class SqliteSqlRawCodec extends SqlRawCodec {
-  override async fromWire(wire: unknown, _ctx: CodecCallContext): Promise<unknown> {
+  override fromWireSync(wire: unknown, _ctx: CodecCallContext): unknown {
     if (!Array.isArray(wire)) return wire;
     const [hex] = wire.length === 1 ? wire : [];
     if (typeof hex !== 'string' || !BLOB_HEX_TEXT.test(hex)) {
@@ -431,11 +428,8 @@ export const sqliteSqlRawDescriptor = sqliteCodec(sqlRawDescriptor, {
 });
 
 /** `sql/int@1` as SQLite stores it: its stored form is `sqlite/integer`'s digit text. */
-export class SqliteSqlIntCodec extends SqlIntCodec {
-  override async fromWire(
-    wire: number | bigint | string,
-    ctx: SqlCodecCallContext,
-  ): Promise<number> {
+export class SqliteSqlIntCodec extends SqlIntCodec<number | bigint | string> {
+  override fromWireSync(wire: number | bigint | string, ctx: SqlCodecCallContext): number {
     return safeIntegerWire(this.id, wire, ctx);
   }
   override fromDataTypeValue(value: DataTypeValue): number {
@@ -460,16 +454,16 @@ export const sqliteSqlFloatDescriptor = sqliteCodec(sqlFloatDescriptor, {
   factory: (descriptor, dataType) => () => new SqliteFloatCodec(descriptor, dataType),
 });
 
-export class SqliteTextCodec extends CodecImpl<
+export class SqliteTextCodec extends SyncCodecImpl<
   typeof SQLITE_TEXT_CODEC_ID,
   readonly ['equality', 'order', 'textual'],
   string,
   string
 > {
-  async toWire(value: string, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: string, _ctx: CodecCallContext): string {
     return value;
   }
-  async fromWire(wire: string, _ctx: CodecCallContext): Promise<string> {
+  fromWireSync(wire: string, _ctx: CodecCallContext): string {
     return wire;
   }
   fromDataTypeValue(value: DataTypeValue<string>): string {
@@ -505,16 +499,17 @@ export const sqliteTextColumn = () =>
 sqliteTextColumn satisfies ColumnHelperFor<SqliteTextDescriptor>;
 sqliteTextColumn satisfies ColumnHelperForStrict<SqliteTextDescriptor>;
 
-export class SqliteIntegerCodec extends CodecImpl<
+export class SqliteIntegerCodec extends SyncCodecImpl<
   typeof SQLITE_INTEGER_CODEC_ID,
   readonly ['equality', 'order', 'numeric'],
-  number | bigint | string,
-  number
+  number,
+  number,
+  number | bigint | string
 > {
-  async toWire(value: number, _ctx: CodecCallContext): Promise<number> {
+  toWireSync(value: number, _ctx: CodecCallContext): number {
     return encodableSafeInteger(SQLITE_INTEGER_CODEC_ID, value);
   }
-  async fromWire(wire: number | bigint | string, ctx: SqlCodecCallContext): Promise<number> {
+  fromWireSync(wire: number | bigint | string, ctx: SqlCodecCallContext): number {
     return safeIntegerWire(SQLITE_INTEGER_CODEC_ID, wire, ctx);
   }
   fromDataTypeValue(value: DataTypeValue<string>): number {
@@ -550,16 +545,17 @@ export const sqliteIntegerColumn = () =>
 sqliteIntegerColumn satisfies ColumnHelperFor<SqliteIntegerDescriptor>;
 sqliteIntegerColumn satisfies ColumnHelperForStrict<SqliteIntegerDescriptor>;
 
-export class SqliteRealCodec extends CodecImpl<
+export class SqliteRealCodec extends SyncCodecImpl<
   typeof SQLITE_REAL_CODEC_ID,
   readonly ['equality', 'order', 'numeric'],
-  number | bigint | string,
-  number
+  number,
+  number,
+  number | bigint | string
 > {
-  async toWire(value: number, _ctx: CodecCallContext): Promise<number> {
+  toWireSync(value: number, _ctx: CodecCallContext): number {
     return refuseNaN(SQLITE_REAL_CODEC_ID, value);
   }
-  async fromWire(wire: number | bigint | string, ctx: SqlCodecCallContext): Promise<number> {
+  fromWireSync(wire: number | bigint | string, ctx: SqlCodecCallContext): number {
     return floatWire(SQLITE_REAL_CODEC_ID, wire, ctx);
   }
   fromDataTypeValue(value: DataTypeValue<JsonValue>): number {
@@ -595,20 +591,18 @@ export const sqliteRealColumn = () =>
 sqliteRealColumn satisfies ColumnHelperFor<SqliteRealDescriptor>;
 sqliteRealColumn satisfies ColumnHelperForStrict<SqliteRealDescriptor>;
 
-export class SqliteBlobCodec extends CodecImpl<
+export class SqliteBlobCodec extends SyncCodecImpl<
   typeof SQLITE_BLOB_CODEC_ID,
   readonly ['equality'],
-  Uint8Array | readonly string[],
-  Uint8Array
+  Uint8Array,
+  Uint8Array,
+  Uint8Array | readonly string[]
 > {
-  async toWire(value: Uint8Array, _ctx: CodecCallContext): Promise<Uint8Array> {
+  toWireSync(value: Uint8Array, _ctx: CodecCallContext): Uint8Array {
     return value;
   }
   /** A row carries the blob's bytes; an include carries the array of their hex text that its projection writes, because SQLite's JSON functions refuse a blob. Anything else a BLOB column holds is refused. */
-  async fromWire(
-    wire: Uint8Array | readonly string[],
-    ctx: SqlCodecCallContext,
-  ): Promise<Uint8Array> {
+  fromWireSync(wire: Uint8Array | readonly string[], ctx: SqlCodecCallContext): Uint8Array {
     if (wire instanceof Uint8Array) return wire;
     const [hex] = Array.isArray(wire) && wire.length === 1 ? wire : [];
     if (typeof hex !== 'string' || !BLOB_HEX_TEXT.test(hex)) {
@@ -671,16 +665,17 @@ export function encodeSqliteDatetime(value: Date): string {
   return value.toISOString();
 }
 
-export class SqliteDatetimeCodec extends CodecImpl<
+export class SqliteDatetimeCodec extends SyncCodecImpl<
   typeof SQLITE_DATETIME_CODEC_ID,
   readonly ['equality', 'order'],
   string,
-  Date
+  Date,
+  string | number | bigint
 > {
-  async toWire(value: Date, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: Date, _ctx: CodecCallContext): string {
     return encodeSqliteDatetime(value);
   }
-  async fromWire(wire: string | number | bigint, _ctx: CodecCallContext): Promise<Date> {
+  fromWireSync(wire: string | number | bigint, _ctx: CodecCallContext): Date {
     return decodeSqliteDatetime(wire);
   }
   fromDataTypeValue(value: DataTypeValue<string>): Date {
@@ -724,16 +719,17 @@ function errorJsonUnreadable(received: unknown, ctx: SqlCodecCallContext): never
   });
 }
 
-export class SqliteJsonCodec extends CodecImpl<
+export class SqliteJsonCodec extends SyncCodecImpl<
   typeof SQLITE_JSON_CODEC_ID,
   readonly ['equality'],
-  string | JsonValue,
-  JsonValue
+  string,
+  JsonValue,
+  string | JsonValue
 > {
-  async toWire(value: JsonValue, _ctx: CodecCallContext): Promise<string> {
+  toWireSync(value: JsonValue, _ctx: CodecCallContext): string {
     return JSON.stringify(value);
   }
-  async fromWire(wire: string | JsonValue, ctx: SqlCodecCallContext): Promise<JsonValue> {
+  fromWireSync(wire: string | JsonValue, ctx: SqlCodecCallContext): JsonValue {
     if (wire instanceof Uint8Array || Array.isArray(wire)) return errorJsonUnreadable(wire, ctx);
     if (typeof wire !== 'string') return wire;
     try {
@@ -782,19 +778,20 @@ export const sqliteJsonColumn = () =>
 sqliteJsonColumn satisfies ColumnHelperFor<SqliteJsonDescriptor>;
 sqliteJsonColumn satisfies ColumnHelperForStrict<SqliteJsonDescriptor>;
 
-export class SqliteBigintCodec extends CodecImpl<
+export class SqliteBigintCodec extends SyncCodecImpl<
   typeof SQLITE_BIGINT_CODEC_ID,
   readonly ['equality', 'order', 'numeric'],
-  number | bigint | string,
-  bigint
+  bigint,
+  bigint,
+  number | bigint | string
 > {
-  async toWire(value: bigint, _ctx: CodecCallContext): Promise<bigint> {
+  toWireSync(value: bigint, _ctx: CodecCallContext): bigint {
     return encodableInt64(SQLITE_BIGINT_CODEC_ID, value);
   }
   /**
    * The driver reads an integer outside the safe range as an exact `bigint` and one inside it as a `number`; an include and a wide aggregate carry decimal text. Anything else, such as a stored REAL, text or a blob, is refused naming its column.
    */
-  async fromWire(wire: number | bigint | string, ctx: SqlCodecCallContext): Promise<bigint> {
+  fromWireSync(wire: number | bigint | string, ctx: SqlCodecCallContext): bigint {
     if (typeof wire === 'bigint') return wire;
     if (typeof wire === 'number' && Number.isSafeInteger(wire)) return BigInt(wire);
     if (typeof wire === 'string' && DECIMAL_INTEGER.test(wire)) return BigInt(wire);
@@ -840,19 +837,20 @@ sqliteBigintColumn satisfies ColumnHelperForStrict<SqliteBigintDescriptor>;
  * out-of-range or non-integral input. The canonical JSON is the decimal text
  * `sqlite/integer` carries, which every codec of that data type shares.
  */
-export class SqliteBigintNumberCodec extends CodecImpl<
+export class SqliteBigintNumberCodec extends SyncCodecImpl<
   typeof SQLITE_BIGINT_NUMBER_CODEC_ID,
   readonly ['equality', 'order', 'numeric'],
-  number | bigint | string,
-  number
+  number,
+  number,
+  number | bigint | string
 > {
-  async toWire(value: number, _ctx: CodecCallContext): Promise<number> {
+  toWireSync(value: number, _ctx: CodecCallContext): number {
     return encodableSafeInteger(SQLITE_BIGINT_NUMBER_CODEC_ID, value);
   }
   /**
    * The driver hands an INTEGER over as a `number`, or as a `bigint` outside the safe range; a bigint (or decimal text) is range-checked exactly before any conversion to `number`, so an out-of-range value throws rather than rounds. A blob is refused.
    */
-  async fromWire(wire: number | bigint | string, ctx: SqlCodecCallContext): Promise<number> {
+  fromWireSync(wire: number | bigint | string, ctx: SqlCodecCallContext): number {
     return safeIntegerWire(SQLITE_BIGINT_NUMBER_CODEC_ID, wire, ctx);
   }
   fromDataTypeValue(value: DataTypeValue<string>): number {

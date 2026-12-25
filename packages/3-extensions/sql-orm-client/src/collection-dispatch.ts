@@ -23,6 +23,7 @@ import {
 } from '@internal/framework-components/runtime';
 import type { SqlStorage, StorageColumn } from '@internal/sql-contract/types';
 import type { Codec, SqlCodecCallContext } from '@internal/sql-relational-core/ast';
+import { readsDirectly } from '@internal/sql-relational-core/family-wiring';
 import type { Preparable } from '@internal/sql-relational-core/plan';
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
 import { blindCast } from '@internal/utils/casts';
@@ -460,7 +461,7 @@ function createPreparedIncludedRowDecoder(
     return {
       key,
       field: fieldOfColumn(columnToField, model, key),
-      async decode(value: unknown): Promise<unknown> {
+      decode(value: unknown): unknown {
         if (value === null || value === undefined) return value;
         const resolved = binding();
         return resolved ? decodeIncludedColumnValue(resolved, value) : value;
@@ -475,7 +476,8 @@ function createPreparedIncludedRowDecoder(
     async decode(row) {
       const result: Record<string, unknown> = {};
       for (const operation of operations) {
-        result[operation.field] = await operation.decode(row[operation.key]);
+        const read = operation.decode(row[operation.key]);
+        result[operation.field] = read instanceof Promise ? await read : read;
       }
       return result;
     },
@@ -783,7 +785,8 @@ async function decodeIncludedStorageRow(
     }
 
     const binding = bindingFor(key);
-    decoded[key] = binding ? await decodeIncludedColumnValue(binding, value) : value;
+    const read = binding ? decodeIncludedColumnValue(binding, value) : value;
+    decoded[key] = read instanceof Promise ? await read : read;
   }
   return decoded;
 }
@@ -858,55 +861,70 @@ function resolveIncludedColumnRef(
   return undefined;
 }
 
-async function decodeIncludedColumnValue(
+/** The value, or a promise of it when the column is a list or its codec has to wait. */
+function decodeIncludedColumnValue(binding: IncludedColumnBinding, value: unknown): unknown {
+  return binding.ref.storageColumn.many === false
+    ? decodeIncludedJsonValue(binding, value)
+    : decodeIncludedList(binding, value);
+}
+
+async function decodeIncludedList(
   binding: IncludedColumnBinding,
   value: unknown,
-): Promise<unknown> {
-  const { ref, codecId } = binding;
-  if (ref.storageColumn.many !== false) {
-    if (!Array.isArray(value)) {
-      wrapIncludedDecodeFailure(
-        new TypeError(
-          `expected an array from the driver for many-typed column, got ${typeof value}`,
-        ),
-        ref,
-        codecId,
-      );
-    }
-
-    const decoded: unknown[] = [];
-    for (const element of value) {
-      if (element === null || element === undefined) {
-        decoded.push(null);
-        continue;
-      }
-      decoded.push(await decodeIncludedJsonValue(binding, element));
-    }
-    return decoded;
+): Promise<readonly unknown[]> {
+  if (!Array.isArray(value)) {
+    wrapIncludedDecodeFailure(
+      new TypeError(`expected an array from the driver for many-typed column, got ${typeof value}`),
+      binding.ref,
+      binding.codecId,
+    );
   }
 
-  return decodeIncludedJsonValue(binding, value);
+  const decoded: unknown[] = [];
+  for (const element of value) {
+    if (element === null || element === undefined) {
+      decoded.push(null);
+      continue;
+    }
+    decoded.push(await decodeIncludedJsonValue(binding, element));
+  }
+  return decoded;
+}
+
+interface IncludedValueBinding {
+  readonly ref: DecodedValueRef;
+  readonly codecId: string;
+  readonly codec: Codec;
+  readonly ctx: SqlCodecCallContext;
 }
 
 /**
- * Reads a value the database put into JSON with its codec's `fromWire`, with the call context an ordinary row's cell gets. `ref` names the value for a decode failure; an aggregate names its relation where a column would name itself.
+ * Reads a value the database put into JSON as its codec reads a row's value, with the call context an ordinary row's cell gets; the result is a promise only when the codec has to wait. `ref` names the value for a decode failure; an aggregate names its relation where a column would name itself.
  */
-async function decodeIncludedJsonValue(
-  binding: {
-    readonly ref: DecodedValueRef;
-    readonly codecId: string;
-    readonly codec: Codec;
-    readonly ctx: SqlCodecCallContext;
-  },
+function decodeIncludedJsonValue(binding: IncludedValueBinding, value: unknown): unknown {
+  const { codec, ctx } = binding;
+  if (!readsDirectly(codec)) return decodeWaitingJsonValue(binding, value);
+  try {
+    return codec.fromWireSync(value, ctx);
+  } catch (error) {
+    includedDecodeFailure(error, binding);
+  }
+}
+
+async function decodeWaitingJsonValue(
+  binding: IncludedValueBinding,
   value: unknown,
 ): Promise<unknown> {
-  const { ref, codecId, codec, ctx } = binding;
   try {
-    return await codec.fromWire(value, ctx);
+    return await binding.codec.fromWire(value, binding.ctx);
   } catch (error) {
-    if (isRuntimeError(error)) throw error;
-    wrapIncludedDecodeFailure(error, ref, codecId);
+    includedDecodeFailure(error, binding);
   }
+}
+
+function includedDecodeFailure(error: unknown, { ref, codecId }: IncludedValueBinding): never {
+  if (isRuntimeError(error)) throw error;
+  wrapIncludedDecodeFailure(error, ref, codecId);
 }
 
 function wrapIncludedDecodeFailure(error: unknown, ref: DecodedValueRef, codecId: string): never {

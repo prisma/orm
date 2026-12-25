@@ -28,13 +28,15 @@ import type {
   ContractCodecRegistry,
   LoweredStatement,
   SelectAst,
+  SqlCodecCallContext,
 } from '@internal/sql-relational-core/ast';
 import { SelectAst as SelectAstCtor, TableSource } from '@internal/sql-relational-core/ast';
 import type { SqlExecutionPlan, SqlQueryPlan } from '@internal/sql-relational-core/plan';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import { createTestSqlNamespace } from '../../1-core/contract/test/test-support';
-import { type ListDecoder, sqlNativeArrayListDecoder } from '../src/codecs/decoding';
+import { type ListDecoder, recordDecoder, sqlNativeArrayListDecoder } from '../src/codecs/decoding';
+import { encodeParamsWithMetadata, type ParamMetadata } from '../src/codecs/encoding';
 import { createExecutionContext, createSqlExecutionStack } from '../src/exports';
 import type {
   ExecutionContext,
@@ -561,7 +563,31 @@ export function stubAst(): AnyQueryAst {
   return SelectAstCtor.from(TableSource.named('stub'));
 }
 
-// Re-export decode helpers so cross-package tests can exercise the row-decode
-// path (e.g. RUNTIME.DECODE_FAILED for a malformed many-element) without going
-// through the full query round-trip.
-export { buildDecodeContext, decodeRow, sqlNativeArrayListDecoder } from '../src/codecs/decoding';
+export { buildDecodeContext, sqlNativeArrayListDecoder } from '../src/codecs/decoding';
+
+/** Decodes one row as the runtime does, so cross-package tests can exercise a decode (e.g. RUNTIME.DECODE_FAILED for a malformed many-element) without a full query round-trip. */
+export async function decodeRow(
+  row: Record<string, unknown>,
+  ...statement: Parameters<typeof recordDecoder>
+): Promise<Record<string, unknown>> {
+  return recordDecoder(...statement)(row);
+}
+
+/** Encodes one parameter as the runtime does, at `paramIndex` of its statement. */
+export async function encodeParam(
+  value: unknown,
+  param: Partial<ParamMetadata>,
+  paramIndex: number,
+  ctx: SqlCodecCallContext,
+  contractCodecs?: ContractCodecRegistry,
+): Promise<unknown> {
+  const none: ParamMetadata = { codec: undefined, name: undefined };
+  const before = Array.from({ length: paramIndex });
+  const encoded = await encodeParamsWithMetadata(
+    [...before, value],
+    [...before.map(() => none), { ...none, ...param }],
+    ctx,
+    contractCodecs,
+  );
+  return encoded[paramIndex];
+}

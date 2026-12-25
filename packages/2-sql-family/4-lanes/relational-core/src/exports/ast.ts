@@ -66,6 +66,7 @@ export {
   sqlTextDescriptor,
   sqlVarcharDescriptor,
 } from '../ast/sql-codecs';
+export { SyncCodecImpl } from '../ast/sync-codec';
 export type {
   AggregateCountFn,
   AggregateFn,

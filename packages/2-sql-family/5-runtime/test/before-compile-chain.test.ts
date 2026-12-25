@@ -382,9 +382,7 @@ describe('runBeforeCompileChain', () => {
       expect(select.projection.map((p) => p.alias)).toEqual(['user_id']);
       expect(select.projection[0]?.codec?.codecId).toBe('pg/int4@1');
 
-      const { buildDecodeContext, decodeRow, sqlNativeArrayListDecoder } = await import(
-        '../src/codecs/decoding'
-      );
+      const { buildDecodeContext, decodeRow, sqlNativeArrayListDecoder } = await import('./utils');
       const plan: SqlExecutionPlan = {
         sql: 'SELECT users.id AS user_id FROM users',
         params: [],
@@ -421,9 +419,7 @@ describe('runBeforeCompileChain', () => {
           ProjectionItem.of('id', ColumnRef.of('users', 'id'), { codecId: 'pg/int4@1' }),
         ]);
 
-      const { buildDecodeContext, decodeRow, sqlNativeArrayListDecoder } = await import(
-        '../src/codecs/decoding'
-      );
+      const { buildDecodeContext, decodeRow, sqlNativeArrayListDecoder } = await import('./utils');
       const plan: SqlExecutionPlan = {
         sql: 'INSERT INTO users (id) VALUES ($1) RETURNING users.id',
         params: [1],

@@ -72,8 +72,8 @@ import {
 import {
   buildDecodeContext,
   type DecodeContext,
-  decodeRow,
   type ListDecoder,
+  recordDecoder,
   sqlNativeArrayListDecoder,
 } from './codecs/decoding';
 import { deriveParamMetadata, encodeParams, encodeParamsWithMetadata } from './codecs/encoding';
@@ -973,7 +973,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     transaction: OpenTransaction | undefined,
     onDriverAnswered: () => void,
   ): AsyncGenerator<Row, void, unknown> {
-    const rowDecodeContext = createDecodeContext();
+    const decodeRow = recordDecoder(createDecodeContext(), codecCtx, this.getListDecoder());
     transaction?.assertOpen();
     await this.setupDriverExecution(exec);
 
@@ -1001,12 +1001,8 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
             : await iterator.next().finally(onDriverAnswered);
           answered = true;
           if (next.done) break;
-          const decodedRow = await decodeRow(
-            next.value,
-            rowDecodeContext,
-            codecCtx,
-            this.getListDecoder(),
-          );
+          const decoded = decodeRow(next.value);
+          const decodedRow = decoded instanceof Promise ? await decoded : decoded;
           yield blindCast<Row, 'decoded SQL rows match the query plan result type'>(decodedRow);
         }
       } finally {

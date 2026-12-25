@@ -1,18 +1,18 @@
 # Codec authoring guide
 
-This guide describes the canonical authoring shape for codecs in Prisma 8: **class-based codecs and descriptors** (`CodecImpl`, `CodecDescriptorImpl`, and target-owned SQL descriptor subclasses), per-codec column helpers, and `satisfies` for compile-time wiring. The design rationale and the broader codec model live in [ADR 208 — Higher-order codecs for parameterized types](../architecture%20docs/adrs/ADR%20208%20-%20Higher-order%20codecs%20for%20parameterized%20types.md); this document is the practical "how to write a codec" reference for contributors.
+This guide describes the canonical authoring shape for codecs in Prisma 8: **class-based codecs and descriptors** (`SyncCodecImpl` or `CodecImpl`, `CodecDescriptorImpl`, and target-owned SQL descriptor subclasses), per-codec column helpers, and `satisfies` for compile-time wiring. The design rationale and the broader codec model live in [ADR 208 — Higher-order codecs for parameterized types](../architecture%20docs/adrs/ADR%20208%20-%20Higher-order%20codecs%20for%20parameterized%20types.md); this document is the practical "how to write a codec" reference for contributors.
 
 ## At a glance
 
 A codec is **three artifacts**:
 
-1. A **codec class** that extends `CodecImpl<Id, TTraits, TWire, TInput>` and implements its four methods: `toWire`, `fromWire`, `toDataTypeValue` and `fromDataTypeValue`. Its constructor passes the descriptor, the data type it converts values of and the column's parameters of that type to `CodecImpl`: `super(descriptor, dataType, params)`.
+1. A **codec class** that implements four conversions. A SQL codec that never waits extends `SyncCodecImpl<Id, TTraits, TWire, TInput>` and writes `toWireSync`, `fromWireSync`, `toDataTypeValue` and `fromDataTypeValue`. A codec that has to wait extends `CodecImpl` and writes `toWire` and `fromWire` instead of the first two; [Codecs that wait and codecs that don't](#codecs-that-wait-and-codecs-that-dont) says how to choose. The constructor passes the descriptor, the data type it converts values of and the column's parameters of that type to the base class: `super(descriptor, dataType, params)`.
 2. A **descriptor class** that extends `CodecDescriptorImpl<P>` for a target-neutral codec, or the target-owned `PostgresCodecDescriptor<P>` / `SqliteCodecDescriptor<P>` for a target-bound SQL codec, and declares the data type it represents, the codec id, traits, params schema, and the curried factory that materializes codec instances.
 3. A **per-codec column helper function** that calls `descriptor.factory(...)` directly and packages the result into a `ColumnSpec` via the framework-supplied `column(...)` packager. The helper carries a `satisfies ColumnHelperFor<D>` clause that ties it to its descriptor at compile time.
 
 The framework imports live at `@internal/framework-components/codec`:
 
-- `CodecImpl<Id, TTraits, TWire, TInput>` — abstract codec base class.
+- `CodecImpl<Id, TTraits, TWire, TInput>` — abstract base class of every codec. `SyncCodecImpl`, which extends it for SQL codecs that never wait, comes from `@internal/sql-relational-core/ast`.
 - `CodecDescriptorImpl<P>` — abstract descriptor base class; `CodecDescriptorTemplateImpl<P>` is the same shape for a codec whose data type the adapting target names.
 - `dataType(id, spec)` — declares a data type with the `read` function for its values and its casts; `DataType`, `DataTypeId`, `DataTypeReader`, `Cast`. A SQL data type is declared with `sqlDataType(id, spec)` from `@internal/sql-contract/data-type` instead, which adds how the type is written — see [Declaring a data type](#declaring-a-data-type).
 - Helpers for declaring data types and their PSL entries (ADR 254): the casts `castUnchanged`, `asNumeralText` and `asFloat`, and `refuseWrongShape` for a cast's own refusals; `createNumberClassifier` and `signedRange` for the plain-number entry; `parseJsonText` and `printJsonText`; `numeralText` and `storedNumeralText`; `dateTimeStoredText` and `isoDateStringText`, which build the stored form of date and time types.
@@ -32,9 +32,26 @@ A codec converts between three forms of a value ([ADR 254](../architecture%20doc
 | `fromWire` | wire value | application value | reading a row, a row the database returns as JSON, or a default the database reports | asynchronously |
 | `toWire` | application value | wire value | writing a parameter, or a default into DDL | asynchronously |
 
-The wire value is what the driver exchanges with the database. `fromWire` and `toWire` take the per-call context of [ADR 207](../architecture%20docs/adrs/ADR%20207%20-%20Codec%20call%20context%20per-query%20AbortSignal%20and%20column%20metadata.md) and are asynchronous, as [ADR 204](../architecture%20docs/adrs/ADR%20204%20-%20Single-Path%20Async%20Codec%20Runtime.md) describes.
+The wire value is what the driver exchanges with the database. `fromWire` and `toWire` take the per-call context of [ADR 207](../architecture%20docs/adrs/ADR%20207%20-%20Codec%20call%20context%20per-query%20AbortSignal%20and%20column%20metadata.md) and are asynchronous, as [ADR 204](../architecture%20docs/adrs/ADR%20204%20-%20Single-Path%20Async%20Codec%20Runtime.md) describes. A codec that extends `SyncCodecImpl` writes them as `fromWireSync` and `toWireSync`, described next. Where this guide says what `fromWire` or `toWire` does, that holds for the synchronous method too.
 
-The value belongs to the data type, not to the codec. The data type reads every stored value with its `read` function, under the column's parameters, before a codec sees it, so `fromDataTypeValue` receives a value the type holds and only converts it. `toDataTypeValue` finishes with `this.dataTypeValueOf(json)`, which constructs the value through the type's `valueFrom(json, params)`. `valueFrom` reads the JSON with the type's `read` and writes it in the spelling the parameters give, so a codec, including one from outside the repository, cannot hand over a value its type does not hold or store a value differently from the other codecs of its type. `CodecImpl` also refuses, with an `InvariantError`, a value of another data type handed to `fromDataTypeValue`.
+### Codecs that wait and codecs that don't
+
+Most codecs only calculate: they parse text, or format a number. Extend `SyncCodecImpl` for such a codec, and write the two query-time methods without `async`:
+
+```ts
+fromWireSync(wire: string) { return parseVector(wire); }
+toWireSync(value: number[]) { return `[${value.join(',')}]`; }
+```
+
+The class derives `fromWire` and `toWire` from them, so do not write those as well. The SQL runtime then converts each value without a promise, which matters most for a query that returns many rows. Every codec that Prisma ships for a SQL database is written this way.
+
+Extend `CodecImpl`, and write `async fromWire` and `async toWire`, when either method has to wait for something, such as a key from a key service. Never return a promise from `fromWireSync` or `toWireSync`: the runtime does not await them, so the promise itself would end up in the row or be sent to the driver.
+
+A codec that extends `CodecImpl` although it never waits works correctly; it only costs more. A subclass of a `SyncCodecImpl` codec may still override `fromWire` or `toWire` alone, and the runtime then calls the override. To keep the subclass on the direct path, override `fromWireSync` or `toWireSync` instead.
+
+[ADR 362](../architecture%20docs/adrs/ADR%20362%20-%20A%20SQL%20codec%20that%20never%20waits%20is%20used%20without%20a%20promise.md) explains how the runtime chooses. MongoDB codecs have no such base class; see [Target-owned Mongo codecs](#target-owned-mongo-codecs).
+
+The value belongs to the data type, not to the codec. The data type reads every stored value with its `read` function, under the column's parameters, before a codec sees it, so `fromDataTypeValue` receives a value the type holds and only converts it. `toDataTypeValue` finishes with `this.dataTypeValueOf(json)`, which constructs the value through the type's `valueFrom(json, params)`. `valueFrom` reads the JSON with the type's `read` and writes it in the spelling the parameters give, so a codec, including one from outside the repository, cannot hand over a value its type does not hold or store a value differently from the other codecs of its type. The base class also refuses, with an `InvariantError`, a value of another data type handed to `fromDataTypeValue`.
 
 A codec checks only what its application value or its target's storage cannot hold. `pg/int8number@1` refuses digit text past 2^53 in `fromDataTypeValue`, the `Temporal` and `Date` codecs refuse `infinity`, which only the text codecs hold, and on SQLite `sqlite/real@1` and `sql/float@1` refuse `NaN`, which SQLite cannot store. A limit of the type itself, such as a `numeric(10,2)` scale or a `vector(3)` length, is the data type's, in its `read`.
 
@@ -68,25 +85,23 @@ Case 1 carries the full framework import block; Cases 2 and 3 continue from it a
 
 ```ts
 import {
-  type CodecCallContext,
   type CodecInstanceContext,
-  CodecImpl,
   type ColumnHelperFor,
   column,
   type DataTypeValue,
 } from '@internal/framework-components/codec';
-import type { ProjectionExpr } from '@internal/sql-relational-core/ast';
+import { type ProjectionExpr, SyncCodecImpl } from '@internal/sql-relational-core/ast';
 import { PostgresCodecDescriptor } from '@internal/target-postgres/codec-descriptor';
 import { pgText } from '@internal/target-postgres/data-types';
 
-export class PgTextCodec extends CodecImpl<
+export class PgTextCodec extends SyncCodecImpl<
   'pg/text@1',
   readonly ['equality', 'order', 'textual'],
   string,
   string
 > {
-  async toWire(value: string, _ctx: CodecCallContext) { return value; }
-  async fromWire(wire: string, _ctx: CodecCallContext) { return wire; }
+  toWireSync(value: string) { return value; }
+  fromWireSync(wire: string) { return wire; }
   fromDataTypeValue(value: DataTypeValue<string>) { return value.value; }
   toDataTypeValue(input: string) { return this.dataTypeValueOf(input); }
 }
@@ -123,17 +138,17 @@ import { pgvectorVector, pgvectorVectorParams } from './data-types';
 
 type VectorParams = { readonly length: number };
 
-export class PgVectorCodec extends CodecImpl<'pg/vector@1', readonly ['equality'], string, number[]> {
+export class PgVectorCodec extends SyncCodecImpl<'pg/vector@1', readonly ['equality'], string, number[]> {
   constructor(
     descriptor: PgVectorDescriptor,
     readonly length: number,
   ) {
     super(descriptor, pgvectorVector, { length });
   }
-  async toWire(value: number[], _ctx: CodecCallContext) {
+  toWireSync(value: number[]) {
     return `[${value.join(',')}]`;
   }
-  async fromWire(wire: string, _ctx: CodecCallContext) {
+  fromWireSync(wire: string) {
     return parseVector(wire);
   }
   fromDataTypeValue(value: DataTypeValue<readonly number[]>) {
@@ -207,7 +222,7 @@ import { type } from 'arktype';
 
 type ArktypeJsonTypeParams = { readonly expression: string; readonly jsonIr: object };
 
-export class ArktypeJsonCodecClass<TInferred> extends CodecImpl<
+export class ArktypeJsonCodecClass<TInferred> extends SyncCodecImpl<
   'arktype/json@1',
   readonly ['equality'],
   string,
@@ -217,10 +232,10 @@ export class ArktypeJsonCodecClass<TInferred> extends CodecImpl<
     descriptor: ArktypeJsonDescriptor,
     private readonly schema: ArktypeJsonSchema,
   ) { super(descriptor, pgJsonb); }
-  async toWire(value: TInferred, _ctx: CodecCallContext) {
+  toWireSync(value: TInferred) {
     return serializeWire(value);
   }
-  async fromWire(wire: string, _ctx: CodecCallContext) {
+  fromWireSync(wire: string) {
     return decodeWireValue<TInferred>(this.schema, wire);
   }
   fromDataTypeValue(value: DataTypeValue) {
@@ -913,4 +928,5 @@ The class hierarchy does not preserve literal types; the per-codec helpers' dire
 
 - [ADR 208 — Higher-order codecs for parameterized types](../architecture%20docs/adrs/ADR%20208%20-%20Higher-order%20codecs%20for%20parameterized%20types.md) — design rationale and how the codec composes across authoring, emit, and runtime dispatch.
 - [ADR 204 — Single-Path Async Codec Runtime](../architecture%20docs/adrs/ADR%20204%20-%20Single-Path%20Async%20Codec%20Runtime.md) — `toWire` / `fromWire` (named `encode` / `decode` there) are uniformly Promise-returning at the public boundary.
+- [ADR 362](../architecture%20docs/adrs/ADR%20362%20-%20A%20SQL%20codec%20that%20never%20waits%20is%20used%20without%20a%20promise.md) — how the SQL runtime uses a codec that extends `SyncCodecImpl` without a promise.
 - [ADR 207 — Codec call context](../architecture%20docs/adrs/ADR%20207%20-%20Codec%20call%20context%20per-query%20AbortSignal%20and%20column%20metadata.md) — the `CodecCallContext` (per-call signal + family-extended column metadata) threaded into every `toWire` / `fromWire` invocation.
