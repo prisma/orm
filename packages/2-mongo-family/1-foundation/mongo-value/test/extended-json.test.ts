@@ -262,6 +262,13 @@ describe('toExtendedJson', () => {
     }
   });
 
+  it('writes the entries JSON.stringify reads, also of an array with an iterator of its own', () => {
+    const value = Object.defineProperty([new Date(0)], Symbol.iterator, { value: function* () {} });
+    expect(toExtendedJson({ a: value }).assertOk().json).toEqual({
+      a: [{ $date: '1970-01-01T00:00:00Z' }],
+    });
+  });
+
   it('refuses undefined as a kind of its own', () => {
     expect(refusalOf({ a: undefined })).toEqual({
       path: 'a',
