@@ -576,9 +576,8 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
         ({ name }) => declaredViewNamed(contract, name) !== undefined,
       );
       if (broken.length === 0) continue;
-      const directories = spaces.flatMap((each) =>
-        each.edges.flatMap(({ dirName }) => (dirName === '' ? [] : [dirName])),
-      );
+      // `db init` and `db update` plan the application's own changes, and only an extension's come from migrations.
+      const ofMigrations = edges.some(({ dirName }) => dirName !== '');
       const isAlone = spaces.every((each) => each.space === space || !each.hasOperations);
       const [directory] = edges.map(({ dirName }) => dirName);
       const migration =
@@ -591,7 +590,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
         // The commands that change a database don't need the views of an extension, so those can be dropped by hand.
         contract: space === APP_SPACE_ID ? contract : undefined,
         viewsBefore: before,
-        migration: directories.length === 0 ? undefined : migration,
+        migration: ofMigrations ? migration : undefined,
         offerMigration: signedWithOther,
         step: 'the change that breaks it',
         texts: SQLITE_BROKEN_VIEW_TEXTS,
@@ -603,7 +602,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
         {
           why: [
             why,
-            ...(directories.length > 0 && 'dependentViews' in meta
+            ...(ofMigrations && 'dependentViews' in meta
               ? [
                   ...(isAlone ? [] : ["The migration that breaks it may be an extension's."]),
                   'If the SQL of the view itself is wrong, correct that instead.',

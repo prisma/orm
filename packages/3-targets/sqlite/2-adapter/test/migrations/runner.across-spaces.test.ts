@@ -324,6 +324,7 @@ describe('SqliteMigrationRunner.execute', {
     async function run(
       ext: { readonly contract: Contract<SqlStorage>; readonly sql: readonly string[] },
       app: { readonly contract: Contract<SqlStorage>; readonly sql: readonly string[] },
+      command: 'db migrate' | 'db update' = 'db migrate',
     ) {
       testDb = await createTestDatabase();
       const { driver } = testDb;
@@ -350,7 +351,10 @@ describe('SqliteMigrationRunner.execute', {
         return {
           space,
           plan,
-          migrationEdges: synthEdges(plan).map((edge) => ({ ...edge, dirName: `${space}_1` })),
+          migrationEdges: synthEdges(plan).map((edge) => ({
+            ...edge,
+            dirName: space === 'app' && command === 'db update' ? '' : `${space}_1`,
+          })),
           driver,
           destinationContract: contract,
           policy: INIT_ADDITIVE_POLICY,
@@ -405,6 +409,22 @@ describe('SqliteMigrationRunner.execute', {
       );
 
       expect(failure.why).toContain('has applied migration "app_1", change its');
+    });
+
+    it.each([
+      ['the extension breaks the view in a migration', drop, []],
+      ['the application does, beside a migration of the extension', ['SELECT 1'], drop],
+      ['the application does, and the extension has no operations', [], drop],
+    ])('speaks of no migration to change under db update, where %s', async (_what, ext, app) => {
+      const failure = await run(
+        { contract: extensionContract, sql: ext },
+        { contract: withView(appContract, 'external'), sql: app },
+        'db update',
+      );
+
+      expect(failure).toMatchObject({ message, meta: { failingSpace: 'app' } });
+      expect(failure.why).toContain('Take the view out of the contract source');
+      expect(failure.why).not.toContain('migration');
     });
 
     it('fails for a view of an extension that the application breaks', async () => {

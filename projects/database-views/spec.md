@@ -70,7 +70,7 @@ A view has the read methods of a model on every query surface: the ORM client, i
 
 Methods that extensions add for reading, such as pgvector's nearest-neighbour search, work on a view. One that names an index, such as full-text search, has none to name.
 
-Including relations from a view works on every target the contract supports, whether or not the view states a unique key, or fails with a clear error where the target needs a row identity.
+Including relations from a view works on every target the contract supports, whether or not the view states a unique key. Where a database loads includes with one query per relation, the related rows are matched by the values in the relation's columns, and the database compares them. The values go back as the driver returned them, not through JavaScript, so none is changed on the way. An include on a column whose type has no equality in the database, such as JSON on MySQL, is refused.
 
 ### Commands
 
