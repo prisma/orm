@@ -30,6 +30,7 @@ it('keeps nothing of a finished call in long-lived memory', {
     'read',
     'write',
     'transaction',
+    'transactionWithTimeout',
     'include',
     'nestedCreate',
     'sqlBuilderLoop',

@@ -68,6 +68,8 @@ const cases = {
   read: (id) => Post.where((p) => p.id.eq(id)).first(),
   write: (id) => Post.where({ id }).updateFirst({ title: 'Hello' }),
   transaction: (id) => db.transaction((tx) => tx.orm.public.Post.first({ id })),
+  transactionWithTimeout: (id) =>
+    db.transaction((tx) => tx.orm.public.Post.first({ id }), { timeout: 60_000 }),
   include: (id) => Post.where({ id }).include('comments').all(),
   nestedCreate: (id) =>
     Post.create({
