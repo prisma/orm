@@ -285,8 +285,22 @@ describe('client activity', () => {
         'A:ended:test-call:failed',
         'A:finalized:test-call:unknown',
       ]);
-      expect(results).toEqual([{ kind: 'test-call', outcome: 'failed', source: 'middleware' }]);
+      expect(results).toEqual([
+        { kind: 'test-call', outcome: 'failed', source: 'middleware', error: thrown },
+      ]);
       expect(later).not.toHaveBeenCalled();
+    });
+
+    it('passes the error the client ends a failed activity with', async () => {
+      const results: ActivityEndedResult[] = [];
+      const call = await startCall([endedResults(results)]);
+      const failure = new Error('call failed');
+
+      await call.end({ outcome: 'failed', error: failure });
+
+      expect(results).toEqual([
+        { kind: 'test-call', outcome: 'failed', source: 'client', error: failure },
+      ]);
     });
 
     it('lets statements run on an intercepted activity', async () => {
@@ -300,11 +314,13 @@ describe('client activity', () => {
 
   it('ends failed, finalizes unknown and rejects when activityStarted throws', async () => {
     const events: string[] = [];
+    const results: ActivityEndedResult[] = [];
     const refused = new Error('started failed');
 
     await expect(
       startCall([
         recorder('A', events),
+        endedResults(results),
         {
           name: 'refusing',
           async activityStarted() {
@@ -320,12 +336,16 @@ describe('client activity', () => {
       'A:ended:test-call:failed',
       'A:finalized:test-call:unknown',
     ]);
+    expect(results).toEqual([
+      { kind: 'test-call', outcome: 'failed', source: 'client', error: refused },
+    ]);
   });
 
   describe('ending with an open child', () => {
     it('ends failed, is finalized and rejects with the number of open children', async () => {
       const events: string[] = [];
-      const middleware = [recorder('A', events)];
+      const results: ActivityEndedResult[] = [];
+      const middleware = [recorder('A', events), endedResults(results)];
       const call = await startCall(middleware);
       const statementGate = gate();
       const running = executeStatementWith(
@@ -354,6 +374,12 @@ describe('client activity', () => {
         'A:ended:statement:succeeded',
         'A:finalized:statement:committed',
       ]);
+      expect(results).toContainEqual({
+        kind: 'test-call',
+        outcome: 'failed',
+        source: 'client',
+        error: expect.objectContaining({ code: 'RUNTIME.ACTIVITY_CHILDREN_OPEN' }),
+      });
     });
 
     it('names the open children in the plural when there are several', async () => {

@@ -113,6 +113,8 @@ export type ActivityContextFields<TContext extends ActivityContext = ActivityCon
 export interface TransactionEnded {
   readonly kind: 'transaction';
   readonly outcome: NonExhaustive<'succeeded' | 'failed'>;
+  /** The thrown value when `outcome` is `failed`; absent when no thrown value caused the failure. */
+  readonly error?: unknown;
 }
 
 export type StatementEnded = {
@@ -122,6 +124,8 @@ export type StatementEnded = {
   readonly latencyMs: number;
   /** `middleware` when an `intercept` handler supplied the result, or threw. */
   readonly source: NonExhaustive<'driver' | 'middleware'>;
+  /** The thrown value when `outcome` is `failed`; absent when no thrown value caused the failure. */
+  readonly error?: unknown;
 } & NonExhaustive<
   | { readonly returns: 'rows'; readonly rowCount: number }
   | { readonly returns: 'stats'; readonly stats?: RuntimeStatementStats },
@@ -135,6 +139,8 @@ export interface ClientActivityEnded<K extends ClientActivityKind = ClientActivi
   readonly source: NonExhaustive<'client' | 'middleware'>;
   /** The value the client returns to its caller. The runtime does not read it. */
   readonly result?: ClientActivityResult<K>;
+  /** The thrown value when `outcome` is `failed`; absent when no thrown value caused the failure. */
+  readonly error?: unknown;
 }
 
 export type ActivityEndedResult = NonExhaustive<

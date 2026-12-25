@@ -97,15 +97,19 @@ async function* streamStatementRows<
   const statement = new StatementActivityRunImpl(options, 'rows');
   statement.attach();
   let outcome: StatementEnded['outcome'] = 'stopped';
+  let failure: unknown;
   try {
     await statement.start();
     yield* body(statement);
     outcome = 'succeeded';
   } catch (error) {
-    if (!isThrownByCaller(error)) outcome = 'failed';
+    if (!isThrownByCaller(error)) {
+      outcome = 'failed';
+      failure = error;
+    }
     throw error;
   } finally {
-    await statement.end(outcome);
+    await statement.end(outcome, failure);
   }
 }
 
@@ -125,13 +129,17 @@ export async function executeStatement<
   const statement = new StatementActivityRunImpl(options, 'stats');
   statement.attach();
   let outcome: StatementEnded['outcome'] = 'failed';
+  let failure: unknown;
   try {
     await statement.start();
     const stats = await body(statement);
     outcome = 'succeeded';
     return stats;
+  } catch (error) {
+    failure = error;
+    throw error;
   } finally {
-    await statement.end(outcome);
+    await statement.end(outcome, failure);
   }
 }
 
@@ -185,11 +193,11 @@ class StatementActivityRunImpl<
     return this.#record.started();
   }
 
-  end(outcome: StatementEnded['outcome']): Promise<void> {
+  end(outcome: StatementEnded['outcome'], error?: unknown): Promise<void> {
     if (outcome === 'failed') this.#slot?.statementFailed();
     return endActivity(
       this.#record,
-      this.#endedResult(outcome),
+      this.#endedResult(outcome, error),
       { outcome: outcome === 'succeeded' ? 'committed' : 'unknown' },
       this.#slot,
       this.#record.finalize,
@@ -272,9 +280,15 @@ class StatementActivityRunImpl<
     return this.#stats;
   }
 
-  #endedResult(outcome: StatementEnded['outcome']): StatementEnded {
+  #endedResult(outcome: StatementEnded['outcome'], error?: unknown): StatementEnded {
     const latencyMs = this.#runStartedAt === undefined ? 0 : Date.now() - this.#runStartedAt;
-    const base = { kind: 'statement', outcome, latencyMs, source: this.#source } as const;
+    const base = {
+      kind: 'statement',
+      outcome,
+      latencyMs,
+      source: this.#source,
+      ...(outcome === 'failed' && error !== undefined ? { error } : {}),
+    } as const;
     if (this.activity.returns === 'rows') {
       return { ...base, returns: 'rows', rowCount: this.#rowCount };
     }

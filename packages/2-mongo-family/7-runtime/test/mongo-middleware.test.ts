@@ -193,21 +193,22 @@ describe('MongoRuntime middleware lifecycle', () => {
     expect(receivedMeta[0]!.lane).toBe('orm');
   });
 
-  it('ends the statement failed on error, then rethrows', async () => {
+  it('ends the statement failed with its error, then rethrows', async () => {
+    const failure = new Error('driver failure');
     const failingDriver = {
       execute: vi.fn(async function* () {
         yield* []; // satisfy generator contract before throwing
-        throw new Error('driver failure');
+        throw failure;
       }),
       close: vi.fn(async () => {}),
     } as unknown as MongoDriver;
 
-    let afterResult: { outcome: string; rowCount: number } | undefined;
+    let afterResult: { outcome: string; rowCount: number; error?: unknown } | undefined;
     const middleware: MongoMiddleware = {
       name: 'error-observer',
       async activityEnded(_activity, result) {
         if (result.kind === 'statement' && result.returns === 'rows') {
-          afterResult = { outcome: result.outcome, rowCount: result.rowCount };
+          afterResult = { outcome: result.outcome, rowCount: result.rowCount, error: result.error };
         }
       },
     };
@@ -225,7 +226,7 @@ describe('MongoRuntime middleware lifecycle', () => {
       }
     }).rejects.toThrow('driver failure');
 
-    expect(afterResult).toEqual({ outcome: 'failed', rowCount: 0 });
+    expect(afterResult).toEqual({ outcome: 'failed', rowCount: 0, error: failure });
   });
 
   it('handles error path with middleware that has no activityEnded', async () => {

@@ -13,6 +13,28 @@ describe('beginning a transaction activity', () => {
     await transaction.rollback();
   });
 
+  it('passes the BEGIN error to activityEnded', async () => {
+    const failure = new Error('begin failed');
+    const ended: unknown[] = [];
+    const setup = createSetup({
+      failures: { begin: failure },
+      middleware: [
+        {
+          name: 'observer',
+          familyId: 'sql',
+          async activityEnded(_activity, result) {
+            ended.push(result);
+          },
+        },
+      ],
+    });
+    const connection = await setup.runtime.connection();
+
+    await expect(connection.transaction()).rejects.toBe(failure);
+
+    expect(ended).toEqual([{ kind: 'transaction', outcome: 'failed', error: failure }]);
+  });
+
   it('ends failed, finalizes rolled-back and rethrows when BEGIN fails', async () => {
     const setup = createSetup({ failures: { begin: new Error('begin failed') } });
     const connection = await setup.runtime.connection();
