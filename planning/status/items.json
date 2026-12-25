@@ -17,7 +17,7 @@
     {"n": 31620, "what": "A read fails when a stored value doesn't match its type", "next": "Passed my check. Waits for #31624 to merge"},
     {"n": 31657, "what": "Migrations can use the typed query builder", "next": "Passed my check. Last corrections of its text"},
     {"n": 31660, "what": "Rules added by hand to a validator are reported, and `db migrate` stops before it removes one", "next": "Back in work: one option could still lose a rule"},
-    {"n": 31650, "what": "An index filter can hold dates and ids", "next": "Passed my check. Last corrections of its text"},
+    {"n": 31650, "what": "An index filter can hold dates and ids", "next": "Passed my check. Waits for #31647 to be ready again"},
     {"n": 31646, "what": "`db migrate` goes on at the migration that stopped", "next": "Finished. Waits for #31648"},
     {"n": 31648, "what": "`db migrate` waits for an unfinished index build", "next": "Finished. Waits for #31637"},
     {"n": 31625, "what": "Each relation gets an index", "next": "Waits for #31619, #31637 and your permission above"},
