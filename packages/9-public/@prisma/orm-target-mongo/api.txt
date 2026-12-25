@@ -99,6 +99,7 @@
 (not exported) type StoredValue = boolean | number | string
 ./adapter/control: class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'>
 ./adapter/control: class MongoControlAdapterImpl, constructor(codecs?: MongoCodecRegistry)
+./adapter/control: class MongoControlAdapterImpl, readonly optional property explainUnreadCollection?: (collection: string) => string
 ./adapter/control: class MongoControlAdapterImpl, readonly required property databaseConfigLocation: string
 ./adapter/control: class MongoControlAdapterImpl, readonly required property familyId: "mongo"
 ./adapter/control: class MongoControlAdapterImpl, readonly required property signatureLocation: string
@@ -106,7 +107,6 @@
 ./adapter/control: class MongoControlAdapterImpl, required method createRunnerDependencies(driver: ControlDriverInstance<'mongo', 'mongo'>): MongoRunnerDependencies
 ./adapter/control: class MongoControlAdapterImpl, required method deleteSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, storageHash: string): Promise<boolean>
 ./adapter/control: class MongoControlAdapterImpl, required method executeDdl(driver: MongoQueryable, command: AnyMongoDdlCommand): Promise<void>
-./adapter/control: class MongoControlAdapterImpl, required method explainUnreadCollection(collection: string): string
 ./adapter/control: class MongoControlAdapterImpl, required method initSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, destination: ContractSignatureInsert): Promise<boolean>
 ./adapter/control: class MongoControlAdapterImpl, required method introspectSchema(driver: ControlDriverInstance<'mongo', 'mongo'>): Promise<MongoSchemaIR>
 ./adapter/control: class MongoControlAdapterImpl, required method missingPrismaCollections(driver: ControlDriverInstance<'mongo', 'mongo'>): Promise<readonly string[]>

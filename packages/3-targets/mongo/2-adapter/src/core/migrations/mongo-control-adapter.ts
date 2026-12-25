@@ -163,6 +163,8 @@ function ledgerEntryId(parts: readonly string[]): ObjectId {
 }
 
 export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
+  readonly explainUnreadCollection?: (collection: string) => string = unreadCollectionWhy;
+
   readonly familyId = 'mongo' as const;
   readonly targetId = 'mongo' as const;
   readonly signatureLocation: string = MONGO_SIGNATURE_COLLECTION;
@@ -545,10 +547,6 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
       });
     }
     return entries;
-  }
-
-  explainUnreadCollection(collection: string): string {
-    return unreadCollectionWhy(collection);
   }
 
   async introspectSchema(driver: ControlDriverInstance<'mongo', 'mongo'>): Promise<MongoSchemaIR> {
