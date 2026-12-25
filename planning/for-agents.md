@@ -119,6 +119,7 @@ Read its evidence critically; the verdict is yours. Write each verdict beside wh
 | prisma/orm#31646 a stopped `db migrate` goes on where it stopped | Send back once, for its texts: 8.0.1 can delete documents here, and neither the page nor the upgrade instructions said so | |
 | prisma/orm#31646, second time | Send at 3a635c5f2a: the loss comes first on the page and in the upgrade instructions, which a fresh agent followed on five databases without losing a document. Only wording changed after that, and I read the last version | |
 | prisma/orm#31648 `db migrate` waits for an unfinished index build | Send back once, for its texts: databases that 8.0.1 already signed for an index they lost are told that they have nothing to do | |
+| prisma/orm#31683 `db update` keeps the collections of extensions | Send after three corrections to its texts: the general advice for a collection that exists contradicts the new section, and following it loses the extension's collection | |
  Problems go back to the session. When it passes, the session marks it ready, and you give Will the link, what changes for a user, the trade-offs and what can't be undone. Will approves on GitHub, and the session merges. Don't approve, push or merge for a session.
 
 If you notice that you pass things on without judging them, start a separate review coordinator.
