@@ -4,6 +4,7 @@
 //   mongoClient          a MongoDB client, under the driver we ship
 // Prints the µs per call and the first answer of every case, as JSON.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { createCacheMiddleware } from '@prisma/orm-extension-middleware-cache';
 import mongo from '@prisma/orm-mongo/runtime';
 import { contractFromJson as mongoContractFromJson } from '@prisma/orm-mongo/static';
@@ -23,7 +24,8 @@ interface Table {
   readonly rows: (string | null)[][];
 }
 
-const WARM_UP_CALLS = 3000;
+const WARM_UP_PASSES = 3;
+const WARM_UP_CALLS = 2000;
 const BATCHES = 5;
 const CALLS_PER_BATCH = 1000;
 
@@ -208,16 +210,36 @@ const cpu = () => {
   return user + system;
 };
 
-const times: Record<string, number> = {};
+/** The cases in an order that depends on the seed, so that every build in a round has the same one. */
+const seed = process.argv[2] ?? '';
+const place = (name: string) =>
+  createHash('sha256')
+    .update(seed + name)
+    .digest('hex');
+const inOrder = Object.entries(cases).sort(([a], [b]) => (place(a) < place(b) ? -1 : 1));
+
 const answers: Record<string, unknown> = {};
-for (const [name, { rows, answer: table, run }] of Object.entries(cases)) {
+for (const [name, { rows, answer: table, run }] of inOrder) {
   if (table !== undefined) answer = table;
   const result = await run(1);
   const got = Array.isArray(result) ? result.length : Number(result !== null);
   assert.equal(got, rows, `${name} returned another number of rows`);
   answers[name] = result;
+}
 
-  for (let i = 0; i < WARM_UP_CALLS; i++) await run(i);
+// Cases share code, which Node compiles again when another case uses it differently. Several passes
+// over all of them settle that before the first one is measured.
+for (let pass = 0; pass < WARM_UP_PASSES; pass++) {
+  for (const [, { answer: table, run }] of inOrder) {
+    if (table !== undefined) answer = table;
+    for (let i = 0; i < WARM_UP_CALLS; i++) await run(i);
+  }
+}
+
+const times: Record<string, number> = {};
+for (const [name, { answer: table, run }] of inOrder) {
+  if (table !== undefined) answer = table;
+  for (let i = 0; i < CALLS_PER_BATCH; i++) await run(i);
   let lowest = Number.POSITIVE_INFINITY;
   for (let batch = 0; batch < BATCHES; batch++) {
     const before = cpu();

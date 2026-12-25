@@ -38,6 +38,8 @@ pnpm compare before tree
 pnpm compare before tree --requests customer,signup --rounds 10
 ```
 
+**One run can't show a difference of 5%.** On a shared machine with 16 cores, a build and its copy differed by up to 10% on one request in a run of 5 rounds, and by up to 6% in a run of 8. Use more rounds, and believe a small difference only when two runs show it and it is larger than the copy's.
+
 The first build you name is the one that runs twice. Kept builds are folders in `.builds/`. To keep a new build under the same name, delete the old folder first.
 
 ## Measure our own time per call

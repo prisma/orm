@@ -14,17 +14,20 @@ interface Measurement {
   readonly answers: Record<string, unknown>;
 }
 
-async function measure({ name, folder }: Build, core: number): Promise<Measurement> {
-  const [command, args] = onCores([core], [process.execPath, join(folder, 'apps/per-call.ts')]);
+async function measure({ name, folder }: Build, core: number, round: number): Promise<Measurement> {
+  const [command, args] = onCores(
+    [core],
+    [process.execPath, join(folder, 'apps/per-call.ts'), String(round)],
+  );
   const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'inherit'] });
   return json(child.stdout).then(Object, () => {
     throw new Error(`The measurement of ${name} failed`);
   });
 }
 
-async function measureRound(builds: Build[]): Promise<Record<string, Measurement>> {
+async function measureRound(builds: Build[], round: number): Promise<Record<string, Measurement>> {
   const measured = shuffled(builds).map(async (build, core) => {
-    return [build.name, await measure(build, core)] as const;
+    return [build.name, await measure(build, core, round)] as const;
   });
   return Object.fromEntries(await Promise.all(measured));
 }
@@ -51,13 +54,13 @@ await main(async () => {
   const results: Record<string, Measurement>[] = [];
   for (let i = 0; i < rounds; i++) {
     console.error(`Round ${i + 1} of ${rounds}`);
-    const round = await measureRound(builds);
+    const round = await measureRound(builds, i);
     requireSameAnswers(round);
     results.push(round);
   }
 
   const columns = builds.map(({ name }) => name);
-  const cases = Object.keys(results[0]?.[columns[0] ?? '']?.times ?? {});
+  const cases = Object.keys(results[0]?.[columns[0] ?? '']?.times ?? {}).sort();
   const samples = (name: string, column: string) =>
     results.map((round) => round[column]?.times[name] ?? Number.NaN);
   const [first = ''] = names;
