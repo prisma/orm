@@ -14,6 +14,7 @@ import {
   typescriptContractEntryWithCapabilities,
   typescriptContractNotTs,
 } from '@internal/family-sql/contract-entry';
+import { sqlFamilyFor } from '@internal/family-sql/control';
 import type { TargetPackRef } from '@internal/framework-components/components';
 import type { ControlExtensionDescriptor } from '@internal/framework-components/control';
 import type { RequiredCapabilities } from '@internal/sql-contract/capability-providers';
@@ -120,7 +121,7 @@ function buildConfig<TargetId extends string>(
   contract: ContractConfig,
 ): PrismaConfig<'sql', TargetId> {
   return coreDefineConfig({
-    family: components.family,
+    family: sqlFamilyFor(components.family, extensions),
     target: components.target,
     adapter: components.adapter,
     driver: components.driver,

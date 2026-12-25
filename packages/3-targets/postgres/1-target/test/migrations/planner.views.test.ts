@@ -210,7 +210,8 @@ describe('migration plan', () => {
     expect(succeeded(result).warnings).toEqual([
       expect.objectContaining({
         summary:
-          'View "billing"."totals" is no longer in the contract, and this plan leaves it in the database, with its schema.',
+          'View "billing"."totals" is no longer in the contract, and this plan leaves it in the database.',
+        why: expect.stringMatching(/ The view's schema stays too\.$/),
       }),
     ]);
   });

@@ -96,7 +96,7 @@ import {
   viewsFailure,
   viewsWithReasons,
 } from './unreadable-views';
-import { SQLITE_BROKEN_VIEW_TEXTS, SQLITE_VIEW_TEXTS } from './view-advice';
+import { VIEW_BLOCKS_A_CHANGE, VIEW_LEFT_BROKEN } from './view-advice';
 import { declaredViewNamed } from './view-planning';
 
 const NOT_NULL_VIOLATION_SQLSTATE = '23502';
@@ -593,7 +593,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
         migration: ofMigrations ? migration : undefined,
         offerMigration: signedWithOther,
         step: 'the change that breaks it',
-        texts: SQLITE_BROKEN_VIEW_TEXTS,
+        whenAViewReadsAChange: VIEW_LEFT_BROKEN,
         reason,
       });
       const failure = runnerFailure(
@@ -640,7 +640,7 @@ class SqliteMigrationRunner implements SqlMigrationRunner<SqlitePlanTargetDetail
         migration: migrationInWords(plan),
         offerMigration: plan.signedWithOther,
         step: 'the one that fails',
-        texts: SQLITE_VIEW_TEXTS,
+        whenAViewReadsAChange: VIEW_BLOCKS_A_CHANGE,
         reason: error.message,
       }),
     };

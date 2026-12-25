@@ -16,6 +16,7 @@ import type {
   ModelSymbol,
   ResolvedAttribute,
   SymbolTable,
+  UnsupportedAttribute,
 } from '@internal/psl-parser';
 import {
   diagnosticSource,
@@ -120,6 +121,8 @@ export interface CollectResolvedFieldsInput {
   /** Codec-id-keyed descriptor lookup — forwarded to `resolveFieldTypeDescriptor` for entity-ref type-constructor resolution (e.g. `pg.enum(Ref)`). */
   readonly codecLookup: CodecLookupWithDescriptors;
   readonly warnDeprecated: DeprecatedTypeNameWarner;
+  /** The model is read from a view: the attributes its fields may not have are refused elsewhere, and skipped here. */
+  readonly readFromView: boolean;
 }
 
 /**
@@ -153,6 +156,15 @@ const REMOVED_ATTRIBUTE_RULES: ReadonlyMap<string, RemovedAttributeRule> = new M
   }
 }
 
+/** Whether the model has a `@@view` without arguments, which is ours unless an extension has one of its own. Only the stack knows that, and it isn't given here. */
+function mayBeView(owner: UnsupportedAttribute['owner']): boolean {
+  return (
+    owner.kind === 'model' &&
+    'attributes' in owner &&
+    owner.attributes.some(({ name, args }) => name === 'view' && args.length === 0)
+  );
+}
+
 export function describeUnsupportedSqlAttribute(sources: PslSources): DescribeUnsupportedAttribute {
   return ({ attribute, level, owner, field }) => {
     // A composite type takes no attributes at all; `buildValueObjectNodes` refuses each one once.
@@ -180,9 +192,11 @@ export function describeUnsupportedSqlAttribute(sources: PslSources): DescribeUn
     const baseMessage = `Field "${owner.name}.${field.name}" uses unsupported attribute "@${attribute.name}"`;
     const removedRule = REMOVED_ATTRIBUTE_RULES.get(attribute.name);
     const message =
-      removedRule && !removedRule.suppressWhen(field)
-        ? `${baseMessage}. ${removedRule.hint}`
-        : baseMessage;
+      removedRule === undefined || removedRule.suppressWhen(field)
+        ? baseMessage
+        : mayBeView(owner)
+          ? `${baseMessage}. Remove it if @@view declares a database view, which is never written. Otherwise: ${removedRule.hint}`
+          : `${baseMessage}. ${removedRule.hint}`;
 
     return {
       code: 'PSL_UNSUPPORTED_FIELD_ATTRIBUTE',
@@ -200,13 +214,14 @@ function extractFieldConstraintNames(input: {
   readonly sources: PslSources;
   readonly binder: Binder;
   readonly diagnostics: PslDiagnosticCollector;
+  readonly readFromView: boolean;
 }): {
   readonly idAttribute: ResolvedAttribute | undefined;
   readonly uniqueAttribute: ResolvedAttribute | undefined;
   readonly idName: string | undefined;
   readonly uniqueName: string | undefined;
 } {
-  const idAttribute = getAttribute(input.field.attributes, 'id');
+  const idAttribute = input.readFromView ? undefined : getAttribute(input.field.attributes, 'id');
   const uniqueAttribute = getAttribute(input.field.attributes, 'unique');
   const sortRefusals = [idAttribute, uniqueAttribute].flatMap((attribute) =>
     attribute === undefined
@@ -217,7 +232,7 @@ function extractFieldConstraintNames(input: {
     input.diagnostics.push(...sortRefusals);
     return { idAttribute, uniqueAttribute, idName: undefined, uniqueName: undefined };
   }
-  const idNode = getAttribute(input.field.attributes, 'id')?.node;
+  const idNode = idAttribute?.node;
   const idName =
     idNode === undefined
       ? undefined
@@ -270,6 +285,7 @@ export function collectResolvedFields(input: CollectResolvedFieldsInput): Resolv
     namespaceExtensionEntities,
     codecLookup,
     warnDeprecated,
+    readFromView,
   } = input;
   const resolvedFields: ResolvedField[] = [];
   const valueObjectStorageTypeName = authoringContributions?.valueObjectStorageType;
@@ -386,7 +402,7 @@ export function collectResolvedFields(input: CollectResolvedFieldsInput): Resolv
       });
     }
 
-    const defaultAttribute = getAttribute(field.attributes, 'default');
+    const defaultAttribute = readFromView ? undefined : getAttribute(field.attributes, 'default');
     const enumHandle =
       fieldTypeResolution?.kind === 'block'
         ? enumHandles.get(fieldTypeResolution.symbol)
@@ -435,11 +451,13 @@ export function collectResolvedFields(input: CollectResolvedFieldsInput): Resolv
       ...ifDefined('defaultValue', typeAlias?.defaultValue ?? ownDefault.defaultValue),
     };
     const generatedValues = mergeExecutionDefaults(
-      lowerGeneratorAttributesForField({
-        ...fieldLowering,
-        columnDescriptor: descriptor,
-        columnTypeParams: descriptor.typeParams,
-      }),
+      readFromView
+        ? undefined
+        : lowerGeneratorAttributesForField({
+            ...fieldLowering,
+            columnDescriptor: descriptor,
+            columnTypeParams: descriptor.typeParams,
+          }),
       typeAlias?.executionDefaults,
     );
     if (
@@ -490,6 +508,7 @@ export function collectResolvedFields(input: CollectResolvedFieldsInput): Resolv
       sources: input.sources,
       binder: input.binder,
       diagnostics,
+      readFromView,
     });
     let isIdField = Boolean(idAttribute);
     if (idAttribute && isListField) {

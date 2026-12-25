@@ -19,7 +19,7 @@ import {
   RenameTableCall,
   ViewSqlCall,
 } from './op-factory-call';
-import { SQLITE_VIEW_TEXTS, viewStepComment } from './view-advice';
+import { REMOVED_VIEW_NOTE, SQLITE_VIEW_TEXTS, viewStepComment } from './view-advice';
 
 interface Named<Entity> {
   readonly namespaceId: string;
@@ -124,6 +124,7 @@ export function planSqliteViews(input: {
         (call) => call instanceof DropTableCall && sqliteIdentifiersCollide(call.tableName, name),
       ),
     step: viewStep,
+    removedViewNote: () => REMOVED_VIEW_NOTE,
     texts: SQLITE_VIEW_TEXTS,
   });
   const dropsTables = calls.some((call) => call instanceof DropTableCall);

@@ -388,18 +388,8 @@ const expectedRefusals: ReadonlyMap<string, ExpectedRefusal> = new Map<string, E
     },
   ],
   [
-    'test/integration/test/views/fixtures/declared/generated/contract.json',
-    {
-      reason: 'declares 1 "view" entity (customer_totals)',
-      meta: { namespaceId: 'public', kind: 'view', names: ['customer_totals'] },
-    },
-  ],
-  [
     'test/integration/test/views/fixtures/declared-relations/generated/contract.json',
-    {
-      reason: 'declares 1 "view" entity (customer_totals)',
-      meta: { namespaceId: 'public', kind: 'view', names: ['customer_totals'] },
-    },
+    { reason: 'has no relation back to "Customer"', meta: { model: 'Customer', field: 'reports' } },
   ],
   [
     'test/integration/test/views/fixtures/optional-relation/generated/contract.json',
@@ -408,19 +398,8 @@ const expectedRefusals: ReadonlyMap<string, ExpectedRefusal> = new Map<string, E
   [
     'test/integration/test/views/fixtures/stock/generated/contract.json',
     {
-      reason: 'declares 3 "view" entities (place, stock_metadata, stock_total)',
-      meta: {
-        namespaceId: 'public',
-        kind: 'view',
-        names: ['place', 'stock_metadata', 'stock_total'],
-      },
-    },
-  ],
-  [
-    'test/integration/test/views/fixtures/view/generated/contract.json',
-    {
-      reason: 'declares 1 "view" entity (customer_totals)',
-      meta: { namespaceId: 'public', kind: 'view', names: ['customer_totals'] },
+      reason: 'is declared in more than one namespace',
+      meta: { modelName: 'Place', namespaces: ['archive', 'public'] },
     },
   ],
 ]);

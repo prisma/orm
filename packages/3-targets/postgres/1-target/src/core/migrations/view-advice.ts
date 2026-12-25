@@ -10,7 +10,6 @@ export const POSTGRES_VIEW_TEXTS: ViewTexts = {
   beforeTheView:
     "Before the view, create what it needs and the database lacks: its schema, and the enum types it returns. If something else has the view's name, drop or rename that first.",
   whatAViewUses: 'a table, a column or an enum type',
-  whenAViewReadsAChange: 'PostgreSQL keeps what a view reads from changing',
 };
 
 const RUN_THE_FILE = 'Then run this file with `node`.';

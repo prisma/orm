@@ -32,13 +32,43 @@ interface ProjectFiles {
   readonly contractPath: string;
 }
 
-export function viewProject(createTempDir: () => string, connectionString: string) {
-  const project = projectOf(
-    setupTestDirectoryFromFixtures(createTempDir, 'db-sign', 'prisma.config.with-db.ts', {
+/** A config whose contract is a Prisma schema. */
+const schemaConfig = (connectionString: string) => `
+import { defineConfig as ormConfig, postgres18, postgresDriver } from '@internal/postgres/config';
+import { definePrismaConfig } from '@prisma/cli-engine';
+
+export default definePrismaConfig({
+  orm: ormConfig({
+    contract: {
+      path: './contract.prisma',
+      requiredCapabilities: [...postgres18, ...postgresDriver],
+    },
+    output: 'src/prisma',
+    db: { connection: ${JSON.stringify(connectionString)} },
+  }),
+});
+`;
+
+export function viewProject(
+  createTempDir: () => string,
+  connectionString: string,
+  language: 'typescript' | 'schema' = 'typescript',
+) {
+  const files = setupTestDirectoryFromFixtures(
+    createTempDir,
+    'db-sign',
+    'prisma.config.with-db.ts',
+    {
       '{{DB_URL}}': connectionString,
       '    db: {':
         "    migrations: { dir: 'migrations', module: '@internal/postgres/migration' },\n    db: {",
-    }),
+    },
+  );
+  if (language === 'schema') writeFileSync(files.configPath, schemaConfig(connectionString));
+  const project = projectOf(
+    language === 'schema'
+      ? { ...files, contractPath: join(files.testDir, 'contract.prisma') }
+      : files,
   );
   return {
     ...project,
@@ -50,7 +80,7 @@ export function viewProject(createTempDir: () => string, connectionString: strin
   };
 }
 
-/** What the tests do with a project whose contract is a `contract.ts`, on any database. */
+/** What the tests do with a project whose contract is a `contract.ts` or a Prisma schema, on any database. */
 export function projectOf(project: ProjectFiles) {
   const run = (...argv: readonly string[]) => runOnEngine(project, argv);
   const succeed = async (...argv: readonly string[]): Promise<EngineRunResult> => {

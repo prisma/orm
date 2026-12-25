@@ -73,8 +73,8 @@ export interface ViewPlanningInput<View extends DeclaredView, Step> {
   readonly dropsTable: (place: ViewPlace) => boolean;
   /** The step in which the user writes a view's SQL. */
   readonly step: (view: View, reason: ViewStepReason) => Step;
-  /** What else stays with a view that left the contract, as a clause after "leaves it in the database". */
-  readonly staysWith?: (place: ViewPlace) => string;
+  /** What else there is to say about a view that left the contract and stays in the database, as a sentence that the warning ends with. */
+  readonly removedViewNote?: (place: ViewPlace) => string | undefined;
   readonly texts: ViewTexts;
 }
 
@@ -341,15 +341,14 @@ function leftViews<View extends DeclaredView, Step>(
 }
 
 function removedViewWarning(
-  { staysWith, texts }: Pick<AnyInput, 'staysWith' | 'texts'>,
+  { removedViewNote, texts }: Pick<AnyInput, 'removedViewNote' | 'texts'>,
   { view, place }: RemovedView,
 ): SqlPlannerConflict {
-  const broken =
-    texts.whenARemovedViewIsBroken === undefined ? '' : ` ${texts.whenARemovedViewIsBroken}`;
+  const note = removedViewNote?.(place);
   return {
     kind: 'MIGRATION.CHANGE_SKIPPED_BY_CONTROL_POLICY',
-    summary: `View ${view.sqlName} is no longer in the contract, and this plan leaves it in the database${staysWith?.(place) ?? ''}.`,
-    why: `Prisma never drops a view. To drop it, run ${dropViewsText([view], texts)} yourself. If this plan drops or changes ${texts.whatAViewUses} that the view uses, the view has to be dropped before that: for a migration, in a \`rawSql\` step before the change.${broken}`,
+    summary: `View ${view.sqlName} is no longer in the contract, and this plan leaves it in the database.`,
+    why: `Prisma never drops a view. To drop it, run ${dropViewsText([view], texts)} yourself. If this plan drops or changes ${texts.whatAViewUses} that the view uses, the view has to be dropped before that: for a migration, in a \`rawSql\` step before the change.${note === undefined ? '' : ` ${note}`}`,
     location: viewLocation(view),
   };
 }

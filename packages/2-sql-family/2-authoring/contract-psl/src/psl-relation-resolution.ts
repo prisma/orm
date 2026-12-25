@@ -1,3 +1,4 @@
+import type { ContributedPslDiagnosticCode } from '@internal/framework-components/psl-ast';
 import type {
   Binder,
   FieldAttributeSpecContext,
@@ -40,6 +41,8 @@ export const REFERENTIAL_ACTION_MAP: Record<string, ReferentialAction | undefine
   setNull: 'setNull',
   setDefault: 'setDefault',
 };
+
+export const PSL_JUNCTION_IS_VIEW: ContributedPslDiagnosticCode = 'PSL_JUNCTION_IS_VIEW';
 
 type ModelKey = string | { readonly name: string };
 
@@ -169,26 +172,27 @@ type JunctionFkPair<K> = {
   readonly parentFk: FkRelationMetadata<K>;
   readonly childFk: FkRelationMetadata<K>;
   /**
-   * The child FK's junction columns reordered to the target model's
-   * id-column order, so positional pairing against the target id stays
+   * The child FK's junction columns. For a table they are reordered to the target
+   * model's id-column order, so positional pairing against the target id stays
    * faithful to the authored references regardless of declaration order.
    */
-  readonly childColumnsInTargetIdOrder: readonly string[];
+  readonly childColumns: readonly string[];
+  /** The columns of a view the junction joins, which its relation names. A table's are its id columns. */
+  readonly targetColumns: readonly string[] | undefined;
 };
 
+/** The two relations of a junction may share columns only when a view is on either side, because nothing is written through such a relation. */
 function idColumnsAreExactlyFkPair(
   idColumns: readonly string[],
   parentColumns: readonly string[],
   childColumns: readonly string[],
+  mayShareColumns: boolean,
 ): boolean {
-  if (idColumns.length !== parentColumns.length + childColumns.length) {
-    return false;
-  }
   const fkColumns = new Set([...parentColumns, ...childColumns]);
-  if (fkColumns.size !== parentColumns.length + childColumns.length) {
+  if (!mayShareColumns && fkColumns.size !== parentColumns.length + childColumns.length) {
     return false;
   }
-  return idColumns.every((column) => fkColumns.has(column));
+  return idColumns.length === fkColumns.size && idColumns.every((column) => fkColumns.has(column));
 }
 
 /**
@@ -236,7 +240,7 @@ function childColumnsInTargetIdOrder<K>(
  */
 type JunctionNearMiss = {
   readonly junctionModelName: string;
-  readonly reason: 'id-not-fk-covering' | 'target-fk-not-id';
+  readonly reason: 'id-not-fk-covering' | 'target-fk-not-id' | 'junction-is-view';
 };
 
 /**
@@ -249,6 +253,9 @@ type JunctionNearMiss = {
  * list field pins the parent-side FK relation, which is how self-referential
  * many-to-many sides are disambiguated.
  *
+ * A target read from a view has no id: the child side joins the columns its
+ * `references` names. A junction read from a view is a near-miss.
+ *
  * Alongside the recognised pairs, returns junction-shaped near-misses (models
  * that link both sides but were declined) so the caller can emit a
  * junction-specific diagnostic instead of the generic orphaned-list message.
@@ -257,9 +264,11 @@ function findJunctionFkPairs<K extends ModelKey>(input: {
   readonly candidate: ModelBackrelationCandidate<K>;
   readonly fkRelationsByDeclaringModel: ReadonlyMap<K, readonly FkRelationMetadata<K>[]>;
   readonly modelIdColumns: ReadonlyMap<K, readonly string[]>;
+  readonly viewModels: ReadonlySet<K>;
 }): { readonly pairs: JunctionFkPair<K>[]; readonly nearMisses: JunctionNearMiss[] } {
-  const targetIdColumns = input.modelIdColumns.get(input.candidate.targetModelName);
-  if (!targetIdColumns || targetIdColumns.length === 0) {
+  const targetIsView = input.viewModels.has(input.candidate.targetModelName);
+  const targetIdColumns = input.modelIdColumns.get(input.candidate.targetModelName) ?? [];
+  if (targetIdColumns.length === 0 && !targetIsView) {
     return { pairs: [], nearMisses: [] };
   }
   const pairs: JunctionFkPair<K>[] = [];
@@ -282,13 +291,34 @@ function findJunctionFkPairs<K extends ModelKey>(input: {
         }
         // The model links both sides, so it is junction-shaped for this
         // candidate: record why it is declined rather than silently skipping.
+        if (input.viewModels.has(junctionModelName)) {
+          nearMisses.push({
+            junctionModelName: modelName(junctionModelName),
+            reason: 'junction-is-view',
+          });
+          continue;
+        }
         if (
           !idColumns ||
-          !idColumnsAreExactlyFkPair(idColumns, parentFk.localColumns, childFk.localColumns)
+          !idColumnsAreExactlyFkPair(
+            idColumns,
+            parentFk.localColumns,
+            childFk.localColumns,
+            targetIsView || input.viewModels.has(input.candidate.modelName),
+          )
         ) {
           nearMisses.push({
             junctionModelName: modelName(junctionModelName),
             reason: 'id-not-fk-covering',
+          });
+          continue;
+        }
+        if (targetIsView) {
+          pairs.push({
+            parentFk,
+            childFk,
+            childColumns: childFk.localColumns,
+            targetColumns: childFk.referencedColumns,
           });
           continue;
         }
@@ -300,7 +330,12 @@ function findJunctionFkPairs<K extends ModelKey>(input: {
           });
           continue;
         }
-        pairs.push({ parentFk, childFk, childColumnsInTargetIdOrder: orderedChildColumns });
+        pairs.push({
+          parentFk,
+          childFk,
+          childColumns: orderedChildColumns,
+          targetColumns: undefined,
+        });
       }
     }
   }
@@ -320,6 +355,15 @@ function junctionNearMissDiagnostic<K extends ModelKey>(
     junctionModel: nearMiss.junctionModelName,
     targetModel: targetModelName,
   };
+  if (nearMiss.reason === 'junction-is-view') {
+    const { junctionModelName } = nearMiss;
+    return {
+      code: PSL_JUNCTION_IS_VIEW,
+      message: `Relation field "${listField}" goes through model "${junctionModelName}", which is read from a view. The junction of a many-to-many relation is a table, because connecting two rows writes to it.`,
+      ...source.at(candidate.field.span),
+      data,
+    };
+  }
   if (nearMiss.reason === 'target-fk-not-id') {
     return {
       code: 'PSL_JUNCTION_TARGET_FK_NOT_ID',
@@ -356,7 +400,8 @@ function manyToManyRelationNode<K extends ModelKey>(
       table: pair.parentFk.declaringTableName,
       ...ifDefined('namespaceId', pair.parentFk.declaringNamespaceId),
       parentColumns: pair.parentFk.localColumns,
-      childColumns: pair.childColumnsInTargetIdOrder,
+      childColumns: pair.childColumns,
+      ...ifDefined('targetColumns', pair.targetColumns),
     },
   };
 }
@@ -399,10 +444,14 @@ export function applyBackrelationCandidates<K extends ModelKey = string>(input: 
   readonly fkRelationsByDeclaringModel: ReadonlyMap<K, readonly FkRelationMetadata<K>[]>;
   readonly modelIdColumns: ReadonlyMap<K, readonly string[]>;
   readonly modelUniqueColumnSets: ReadonlyMap<K, readonly (readonly string[])[]>;
+  /** The models read from a view. A many-to-many relation can lead to one, but not go through one. */
+  readonly viewModels?: ReadonlySet<K>;
   readonly modelRelations: Map<K, ModelRelationMetadata[]>;
   readonly diagnostics: PslDiagnosticCollector;
   readonly sources: PslSources;
 }): void {
+  const viewModels = input.viewModels ?? new Set<K>();
+  const pairedWith = new Map<FkRelationMetadata<K>, ModelBackrelationCandidate<K>>();
   for (const candidate of input.backrelationCandidates) {
     const source = diagnosticSource(input.sources, candidate.field.node.syntax);
     const pairMatches =
@@ -437,6 +486,7 @@ export function applyBackrelationCandidates<K extends ModelKey = string>(input: 
           candidate,
           fkRelationsByDeclaringModel: input.fkRelationsByDeclaringModel,
           modelIdColumns: input.modelIdColumns,
+          viewModels,
         });
         const junctionPair = junctionPairs[0];
         if (junctionPairs.length === 1 && junctionPair) {
@@ -461,7 +511,7 @@ export function applyBackrelationCandidates<K extends ModelKey = string>(input: 
       }
       input.diagnostics.push({
         code: 'PSL_ORPHANED_BACKRELATION',
-        message: `Backrelation field "${modelName(candidate.modelName)}.${candidate.field.name}" has no matching FK-side relation on model "${modelName(candidate.targetModelName)}". Add @relation(fields: [...], references: [...]) on the FK-side relation${candidate.isList ? ' or use an explicit join model for many-to-many' : ''}.`,
+        message: `Backrelation field "${modelName(candidate.modelName)}.${candidate.field.name}" has no matching FK-side relation on model "${modelName(candidate.targetModelName)}". Add @relation(fields: [...], references: [...]) on the FK-side relation${candidate.isList ? ' or use an explicit join model for many-to-many' : ''}.${candidate.relationName === undefined || getAttribute(candidate.field.attributes, 'relation') === undefined ? '' : ` This field has the name "${candidate.relationName}", so the other side needs @relation("${candidate.relationName}") too${candidate.isList ? `: for many-to-many, the relation from the join model to "${modelName(candidate.modelName)}"` : ''}.`}`,
         ...source.at(candidate.field.span),
       });
       continue;
@@ -479,12 +529,40 @@ export function applyBackrelationCandidates<K extends ModelKey = string>(input: 
     const matched = matches[0];
     assertDefined(matched, 'Backrelation matching requires a defined relation match');
 
+    const pairedBefore = pairedWith.get(matched);
+    pairedWith.set(matched, candidate);
+    if (
+      pairedBefore !== undefined &&
+      (viewModels.has(candidate.modelName) || viewModels.has(candidate.targetModelName))
+    ) {
+      const owner = modelName(candidate.modelName);
+      const field = candidate.field.name;
+      const junctions = [...input.fkRelationsByDeclaringModel].filter(([, relations]) =>
+        relations.some(
+          (parent) =>
+            parent.targetModelName === candidate.modelName &&
+            relations.some(
+              (child) => child !== parent && child.targetModelName === candidate.targetModelName,
+            ),
+        ),
+      );
+      const [only] = junctions;
+      const junction =
+        only !== undefined && junctions.length === 1 ? ` "${modelName(only[0])}"` : '';
+      input.diagnostics.push({
+        code: 'PSL_AMBIGUOUS_BACKRELATION',
+        message: `Relation fields "${owner}.${pairedBefore.field.name}" and "${owner}.${field}" are both the other side of "${modelName(matched.declaringModelName)}.${matched.declaringFieldName}", so they would hold the same rows. If one of them is a many-to-many relation, give that field and the relation from its junction model${junction} to "${owner}" the same name, with @relation("..."). Otherwise remove one of the two.`,
+        ...source.at(candidate.field.span),
+      });
+      continue;
+    }
+
     if (!candidate.isList) {
       const uniqueColumnSets = input.modelUniqueColumnSets.get(matched.declaringModelName) ?? [];
       if (!fkColumnsAreUnique(matched.localColumns, uniqueColumnSets)) {
         input.diagnostics.push({
           code: 'PSL_NON_UNIQUE_BACKRELATION',
-          message: `Backrelation field "${modelName(candidate.modelName)}.${candidate.field.name}" is singular, but the matching FK on "${modelName(matched.declaringModelName)}" (fields ${matched.localColumns.map((column) => `"${column}"`).join(', ')}) is not unique. A singular back-relation implies at most one related row; add @unique (or @@unique([...])) to the FK fields, or make "${candidate.field.name}" a list.`,
+          message: `Backrelation field "${modelName(candidate.modelName)}.${candidate.field.name}" is singular, but the ${viewModels.has(matched.declaringModelName) ? 'relation' : 'matching FK'} on "${modelName(matched.declaringModelName)}" (fields ${matched.localColumns.map((column) => `"${column}"`).join(', ')}) is not unique. A singular back-relation implies at most one related row; ${viewModels.has(matched.declaringModelName) ? 'if the SQL of the view guarantees that no two rows share the values of these fields, state it with @unique (or @@unique([...])), which nothing checks. Otherwise' : 'add @unique (or @@unique([...])) to the FK fields, or'} make "${candidate.field.name}" a list.`,
           ...source.at(candidate.field.span),
         });
         continue;

@@ -867,6 +867,7 @@ class PostgresMigrationRunner implements SqlMigrationRunner<PostgresPlanTargetDe
                       : listed(others.map(({ kind, name }) => `${kind} ${name}`)),
                   migration: migrationInWords(plan),
                   offerMigration: plan.signedWithOther,
+                  whenAViewReadsAChange: 'PostgreSQL keeps what a view reads from changing',
                   step: 'the one that fails',
                   texts: POSTGRES_VIEW_TEXTS,
                 }),

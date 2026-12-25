@@ -8,6 +8,7 @@ export {
   type ParsedDatabaseVersion,
   parseDatabaseVersion,
 } from '../core/capabilities-by-version';
+export { sqlFamilyFor } from '../core/control-descriptor';
 export type { SqlControlFamilyInstance } from '../core/control-instance';
 export type {
   SqlControlTargetDescriptor,

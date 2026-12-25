@@ -177,6 +177,7 @@ describe('mongo attribute specs are consumable from a resolved language-server p
       'map',
       'rls',
       'unique',
+      'view',
     ]);
     expect(Object.keys(specs.field).sort()).toEqual([
       'default',
