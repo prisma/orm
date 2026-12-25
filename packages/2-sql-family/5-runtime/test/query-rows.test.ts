@@ -1,5 +1,5 @@
-import type { AsyncIterableResult } from '@internal/framework-components/runtime';
-import { describe, expect, it } from 'vitest';
+import { type AsyncIterableResult, StatementRows } from '@internal/framework-components/runtime';
+import { describe, expect, it, vi } from 'vitest';
 import { withTransaction } from '../src/sql-runtime';
 import { deferred, outcomeWithin } from './closed-runtime-stub';
 import { type Query, queryRowsSetup, type Row, ways } from './query-rows-fixtures';
@@ -176,6 +176,17 @@ describe.each(ways)('rows of %s', (_name, way) => {
         trace: ['decode 7', 'decode 8', 'ended succeeded 2 middleware'],
       });
     });
+  });
+
+  it('are never asked for one at a time when awaited', async () => {
+    const next = vi.spyOn(StatementRows.prototype, 'next');
+    try {
+      const setup = queryRowsSetup({ ids: [1, 2] });
+      await way(setup, async (query) => query());
+      expect(next).not.toHaveBeenCalled();
+    } finally {
+      next.mockRestore();
+    }
   });
 
   it('are the same array when awaited twice, and refuse a loop after it', async () => {

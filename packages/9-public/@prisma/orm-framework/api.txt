@@ -204,7 +204,6 @@
 (not exported) type Rel<M> = M extends { readonly [RelationKeys]?: infer R; } ? Extract<R, string> : never
 (not exported) type RelatedModel<M, K> = M extends unknown ? K extends keyof M ? UnwrapRelation<M[K]> : never : never
 (not exported) type RequiredContextFor<Ctx extends AttributeCtx> = [Extract<Ctx, FieldAttributeCtx>] extends [never] ? [Extract<Ctx, ModelAttributeCtx>] extends [never] ? 'attribute' : 'model' : 'field'
-(not exported) type RowResult<Row> = IteratorResult<Row, void>
 (not exported) type ScalarNamesOf<M> = M extends unknown ? keyof Scalars<M> & string : never
 (not exported) type ScalarValueType<CodecId, TypeParams, Override, Nullable, Many, Dictionary, CodecTypes, ParameterizedOutputs extends ParameterizedOutputTypesFunction, Side extends ValueTypeSide> = WithModifiers<BaseType<MemberOverride<Override, CodecTypes, CodecId>, CodecType<CodecTypes, CodecId, TypeParams, ParameterizedOutputs, Side>, Side>, Nullable, Many, Dictionary>
 (not exported) type ShapeOf<M, Spec> = ShapeOfEach<M, Spec, PlusNamesAScalar<M, Spec>>
@@ -1687,9 +1686,9 @@
 ./components/runtime: class StatementRows, required method [RowSource]<Out>(map: (row: Row) => Out): Promise<Out[]>
 ./components/runtime: class StatementRows, required method [Symbol.asyncDispose](): Promise<void>
 ./components/runtime: class StatementRows, required method [Symbol.asyncIterator](): this
-./components/runtime: class StatementRows, required method next(): Promise<RowResult<Row>>
-./components/runtime: class StatementRows, required method return(): Promise<RowResult<Row>>
-./components/runtime: class StatementRows, required method throw(error: unknown): Promise<RowResult<Row>>
+./components/runtime: class StatementRows, required method next(): Promise<IteratorResult<Row, void>>
+./components/runtime: class StatementRows, required method return(): Promise<IteratorResult<Row, void>>
+./components/runtime: class StatementRows, required method throw(error: unknown): Promise<IteratorResult<Row, void>>
 ./components/runtime: class StatementRows<TExec extends ExecutionPlan, TMutator extends ParamRefMutator, TContext extends ActivityContext, Row> implements RowSource<Row>
 ./components/runtime: const RelationKeys: unique symbol
 ./components/runtime: const RowSource: unique symbol
@@ -1971,9 +1970,9 @@
 ./components: class StatementRows, required method [RowSource]<Out>(map: (row: Row) => Out): Promise<Out[]>
 ./components: class StatementRows, required method [Symbol.asyncDispose](): Promise<void>
 ./components: class StatementRows, required method [Symbol.asyncIterator](): this
-./components: class StatementRows, required method next(): Promise<RowResult<Row>>
-./components: class StatementRows, required method return(): Promise<RowResult<Row>>
-./components: class StatementRows, required method throw(error: unknown): Promise<RowResult<Row>>
+./components: class StatementRows, required method next(): Promise<IteratorResult<Row, void>>
+./components: class StatementRows, required method return(): Promise<IteratorResult<Row, void>>
+./components: class StatementRows, required method throw(error: unknown): Promise<IteratorResult<Row, void>>
 ./components: class StatementRows<TExec extends ExecutionPlan, TMutator extends ParamRefMutator, TContext extends ActivityContext, Row> implements RowSource<Row>
 ./components: const ACCESS_WIDENING_LEVELS: readonly ["access-widening-forbidden", "access-widening-with-consent", "access-widening-permitted"]
 ./components: const APP_SPACE_ID: "app"
