@@ -203,7 +203,7 @@ describe('MongoMigrationRunner, a createIndex whose after-check already holds', 
         expect(failureFields(result.assertNotOk())).toEqual({
           code: 'MIGRATION.EXECUTION_FAILED',
           message:
-            'Operation index.users.create(email_1) stopped: index email_1 on collection users is no longer there',
+            'Operation index.users.create(email_1) stopped: index email_1 on collection users is no longer listed',
           why,
           meta: {
             operationId: 'index.users.create(email_1)',
@@ -324,6 +324,20 @@ describe('MongoMigrationRunner, a createIndex on only _id', () => {
         databaseUnchanged: true,
       },
     });
+  });
+
+  it('skips one named _id_ for a user who may not create indexes', async () => {
+    const harness = makeHarness({ ddlError: mongoError(13, 'Unauthorized') });
+    harness.inspectionExecutor.indexes = [{ name: '_id_', key: { _id: 1 } }];
+
+    const result = await execute(harness, [
+      createIndex('users', [{ field: '_id', direction: 1 }], { name: '_id_' }),
+    ]);
+
+    expect({
+      executed: result.assertOk().operationsExecuted,
+      ddl: harness.ddlCalls,
+    }).toEqual({ executed: 0, ddl: [] });
   });
 
   it('says that an operation with no check, which ran before it, runs again', async () => {
