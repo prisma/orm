@@ -194,7 +194,7 @@ model RegionTotals {
 }
 ```
 
-A many-to-many relation goes through a junction, a model whose rows link the two others. The junction has to be a table, with a relation to each side. Its `@@id` has exactly the fields of the two relations:
+A many-to-many relation goes through a junction, a model whose rows link the two others. The junction has to be a table, with a relation to each side. Its `@@id` has exactly the fields of the two relations. The relation to the view is optional, because the view can lose a row that the junction still names. A list leaves such a row out:
 
 ```prisma
 model Customer {
