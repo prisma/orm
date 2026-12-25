@@ -503,13 +503,35 @@ describe('db init and db update', () => {
       {
         kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
         summary:
-          'Table "public"."totals" cannot have that name yet: the database has a view under it, which the contract declared before.',
+          'A table cannot have the name of view "public"."totals" yet: the contract declared that view before, and the database has it.',
         why: expect.stringMatching(
           /^Prisma never drops a view\. Drop it with `DROP VIEW "public"\."totals"`.*then run this command again\.$/,
         ),
         location: { namespaceId: 'public', entityKind: 'table', entityName: 'totals' },
       },
     ]);
+  });
+
+  it('name a view in the way of a table as the database has it, before a schema is renamed', () => {
+    const from = contractOf({ billing: { table: { customer }, view: { totals } } });
+
+    const [conflict] = conflictsOf(
+      planDatabase({
+        from,
+        to: contractOf({ finance: { table: { customer, totals: tableOf() } } }),
+        database: databaseOf(from),
+        statements: [
+          {
+            kind: 'rename',
+            entity: 'namespace',
+            from: asNamespaceId('billing'),
+            to: asNamespaceId('finance'),
+          },
+        ],
+      }),
+    );
+
+    expect(conflict?.why).toContain('`DROP VIEW "billing"."totals"`');
   });
 
   it('leave a removed view, and say so only when the origin declared it', async () => {

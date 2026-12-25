@@ -40,7 +40,7 @@ export function pendingChangesAdvice(
 ): string {
   return `Prisma never creates or changes a view, and this run would also change other things, which a view may read. ${tablesAndViewsAdvice(
     migrationHasSteps
-      ? `run \`prisma migration plan\`, unless a migration on disk already leads to this contract. That migration has a step for each view in its migration.ts: ${FILL_AND_APPLY}`
+      ? `run \`prisma migration plan\`, unless a migration on disk already leads to this contract. Each view has a step in the migration.ts of the migration that adds or changes it: ${FILL_AND_APPLY}`
       : undefined,
     withoutViewsFirst(views, true),
   )}`;
