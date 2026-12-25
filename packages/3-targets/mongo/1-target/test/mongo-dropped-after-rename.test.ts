@@ -209,7 +209,7 @@ describe('dropOfRenamedCollection', () => {
 
       expect(stop?.message).toContain('which may hold the documents of collection b');
       expect(stop?.why).toMatch(
-        /MongoDB has probably made b for a write.* Look at what a holds\..* If it does not, rename a to an unused name and run the command again, which then drops nothing\. But if a pending migration reads or changes a before the drop, leave a and give b an index instead/,
+        /MongoDB has probably made b for a write.* Look at what a holds\..* If it does not, there are two ways on\. If no pending migration reads or changes a before the drop, rename a to an unused name .* If one does, leave a, give b an index .* Do neither while a holds the documents that were in b\. .*db update would drop it/,
       );
     });
 

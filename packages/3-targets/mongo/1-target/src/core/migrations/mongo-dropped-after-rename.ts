@@ -264,7 +264,7 @@ export async function dropOfRenamedCollection(
     made !== undefined
       ? {
           summary: mayHold,
-          why: `${stillToRename}${made === failing.from ? '' : `, which the pending migrations first make from ${made}`}. But ${made} has no validator and no index, while ${name} has a validator. So MongoDB has probably made ${made} for a write, after an earlier db migrate had renamed the real one and then stopped. Look at what ${name} holds. If it holds the documents that were in ${from}, ${sameMigration ? sameMigrationText(renames, made) : `${followText(name)} It also says what to do with the documents that ${made} holds now.`} If it does not, rename ${name} to an unused name and run the command again, which then drops nothing. But if a pending migration reads or changes ${name} before the drop, leave ${name} and give ${made} an index instead: the run then does all of it, and drops ${name}.`,
+          why: `${stillToRename}${made === failing.from ? '' : `, which the pending migrations first make from ${made}`}. But ${made} has no validator and no index, while ${name} has a validator. So MongoDB has probably made ${made} for a write, after an earlier db migrate had renamed the real one and then stopped. Look at what ${name} holds. If it holds the documents that were in ${from}, ${sameMigration ? sameMigrationText(renames, made) : `${followText(name)} It also says what to do with the documents that ${made} holds now.`} If it does not, there are two ways on. If no pending migration reads or changes ${name} before the drop, rename ${name} to an unused name and run the command again, which then drops nothing. If one does, leave ${name}, give ${made} an index on a field that no migration indexes, run the command again, which then drops ${name}, and drop that index from ${name} afterwards. Do neither while ${name} holds the documents that were in ${from}. ${ASIDE_TEXT}`,
         }
       : exists(name)
         ? {
@@ -286,6 +286,10 @@ export async function dropOfRenamedCollection(
     },
   });
 }
+
+/** What becomes of a collection the user renamed to an unused name: no contract has it, so `db update` plans to drop it. */
+export const ASIDE_TEXT =
+  'A collection you rename to an unused name stays until you drop it, but db update would drop it, so do not run that before you have what you need of it.';
 
 /** What to do when the migrations before the rename had finished, but are not recorded. */
 function followText(name: string): string {

@@ -98,6 +98,6 @@ Don't use `prisma db sign` or `prisma db update` on such a database, also when `
 
    Then fix what stopped it: the documents the output names, or the migration itself. After `MIGRATION.SCHEMA_VERIFY_FAILED`, its operations don't lead to the contract it ends at: change them in its `migration.ts`, so that they make what the output lists as missing or different, and run the file with `node`. Then run `prisma db migrate --db <url>`. Operations whose check shows they already ran, such as a rename, are skipped. At the end, count the documents: neither `prisma migration status` nor `prisma db verify` shows lost ones. Then start the new version of the application.
 
-The collections you renamed to unused names stay, and `prisma db verify` lists them. When the user has checked the documents and no longer needs them, drop them.
+The collections you renamed to unused names stay, and `prisma db verify` lists them. When the user has checked the documents and no longer needs them, drop them. Until then, don't run `prisma db update` on this database: no contract has these collections, so it drops them, and under the policy `data-loss-permitted` without a question.
 
 `prisma migration log` will not list the migrations you recorded this way, and `prisma migration status` shows them without "applied".

@@ -123,7 +123,7 @@ import {
   signatureNotAtPlanStart,
 } from './mongo-apply-records';
 import { type CopyTarget, copyTargetOf } from './mongo-copy-target';
-import { dropOfRenamedCollection } from './mongo-dropped-after-rename';
+import { ASIDE_TEXT, dropOfRenamedCollection } from './mongo-dropped-after-rename';
 import { deserializeMongoOps } from './mongo-ops-serializer';
 import {
   outCopyRerunText,
@@ -535,14 +535,19 @@ function renameTargetExistsRefusal(
     return undefined;
   }
   const { collection: from, to } = rename;
-  const drop = rerunText(
-    `Look at ${to}. After an earlier run that stopped, it may hold the documents that were in ${from}: then copy what you need of ${from} into ${to}, and rename ${from} to an unused name. Otherwise rename ${to} to an unused name. Then run the command again`,
+  const look = `Look at ${to}. After an earlier run that stopped, it may hold the documents that were in ${from}`;
+  const aside = rerunText(
+    `${look}: then copy what you need of ${from} into ${to}, and rename ${from} to an unused name. Otherwise rename ${to} to an unused name. ${ASIDE_TEXT} Then run the command again`,
+    before,
+  );
+  const exported = rerunText(
+    `${look}. Do not rename a collection to an unused name in this database, because db update drops a collection that the contract does not have. Export what you need of ${to} with mongodump, then drop it, then run the command again`,
     before,
   );
   const why = {
-    appMigration: `${drop} If an earlier operation of the same migration created ${to}, as a createIndex on ${to} does, change its migration.ts: ${byHandRenamePlacement(from, to)}. Then run node on that migration.ts; then drop ${to}; then run the command again. If ${to} is a temporary name that a refused rename suggested, you can instead delete this migration; then ${thenEmit(newTemporaryName(to))}; then plan again.`,
-    extensionMigration: `${drop} ${EXTENSION_MIGRATION_TEXT}.`,
-    contract: `${drop} If ${to} is a temporary name that a refused rename suggested, you can instead ${thenEmit(newTemporaryName(to))}; then run the command again.`,
+    appMigration: `${aside} If an earlier operation of the same migration created ${to}, as a createIndex on ${to} does, change its migration.ts: ${byHandRenamePlacement(from, to)}. Then run node on that migration.ts; then drop ${to}; then run the command again. If ${to} is a temporary name that a refused rename suggested, you can instead delete this migration; then ${thenEmit(newTemporaryName(to))}; then plan again.`,
+    extensionMigration: `${aside} ${EXTENSION_MIGRATION_TEXT}.`,
+    contract: `${exported} If ${to} is a temporary name that a refused rename suggested, you can instead ${thenEmit(newTemporaryName(to))}; then run the command again.`,
   }[sourceOf(migration)];
   return runnerFailure(
     'MIGRATION.PRECHECK_FAILED',
