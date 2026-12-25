@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
-import { asNamespaceId, type ControlPolicy } from '@internal/contract/types';
+import { asNamespaceId, type ControlPolicy, UNBOUND_NAMESPACE_ID } from '@internal/contract/types';
 import type {
   MigrationOperationPolicy,
   PlanOrigin,
   ResolvedMigrationStatement,
+  SchemaOwnership,
 } from '@internal/framework-components/control';
 import {
   type MongoCollationOptionsInput,
@@ -18,6 +19,7 @@ import {
   MongoSchemaIR,
   MongoSchemaValidator,
 } from '@internal/mongo-schema-ir';
+import { ifDefined } from '@internal/utils/defined';
 import { mongoTargetDescriptor } from '../src/core/migrations/control-target';
 import { MongoMigrationPlanner } from '../src/core/migrations/mongo-planner';
 import type { PlannerProducedMongoMigration } from '../src/core/migrations/planner-produced-migration';
@@ -330,6 +332,17 @@ export function schemaCollection(
   });
 }
 
+/** The answers of a composition whose contract spaces declare these collections, the planned space's own included. */
+export function ownershipOf(...collections: readonly string[]): SchemaOwnership {
+  return {
+    declaresEntity: ({ namespaceId, entityKind, entityName }) =>
+      namespaceId === UNBOUND_NAMESPACE_ID &&
+      entityKind === 'collection' &&
+      collections.includes(entityName),
+    namespaceDeclaringSpaces: () => [],
+  };
+}
+
 export function plan(input: {
   readonly from: MongoContract | null;
   readonly to: MongoContract;
@@ -338,6 +351,7 @@ export function plan(input: {
   readonly policy?: MigrationOperationPolicy;
   /** The origin a migration package asserts; `db update` plans without one. */
   readonly origin?: PlanOrigin | null;
+  readonly ownership?: SchemaOwnership;
   /** The composed components, whose codecs and data types the planner reads; the MongoDB target by default. */
   readonly frameworkComponents?: Parameters<
     MongoMigrationPlanner['plan']
@@ -352,6 +366,7 @@ export function plan(input: {
     origin: input.origin ?? null,
     statements: input.statements ?? [],
     frameworkComponents: input.frameworkComponents ?? [mongoTargetDescriptor],
+    ...ifDefined('ownership', input.ownership),
     snapshotsImportPath: '../../snapshots',
   });
 }
