@@ -1,5 +1,5 @@
 // Report what gives an object made during a call a hidden class of its own, in
-// the packages every SQL or MongoDB call passes through:
+// most packages a SQL or MongoDB call passes through:
 //
 // - getters and setters in object literals;
 // - getters and setters written inline in a descriptor passed to
@@ -31,30 +31,16 @@ or {
   },
   or {
     JsMethodObjectMember(name=$name),
-    JsPropertyObjectMember(name=$name, value=or {
-      JsArrowFunctionExpression(),
-      JsFunctionExpression()
-    })
+    JsPropertyObjectMember(name=$name, value=or { JsArrowFunctionExpression(), JsFunctionExpression() })
   } as $member where {
     $name <: r"get|set",
     $member <: within JsCallExpression(callee=r"Object\.(?:definePropert(?:y|ies)|create)|Reflect\.defineProperty"),
-    $member <: within or {
-      JsFunctionBody(),
-      JsArrowFunctionExpression()
-    },
+    $member <: within or { JsFunctionBody(), JsArrowFunctionExpression() },
     $message = "no-per-call-hidden-class: If this object is made during a call, its getter or setter keeps the whole call in memory until a full garbage collection. Use a plain property, a getter or setter on a class, or, for an object that is spread, one getter function shared by every object: sharedGetter from @internal/sql-relational-core/family-wiring in SQL family packages, and elsewhere a module-level function that reads the state under a symbol, as shared-getter.ts there does. If the object is made once, name that above the line: // biome-ignore lint/plugin/no-per-call-hidden-class: <when it is made>"
   },
-  or {
-    JsFunctionExpression(),
-    JsFunctionDeclaration(),
-    JsMethodObjectMember()
-  } as $member where {
+  or { JsFunctionExpression(), JsFunctionDeclaration(), JsMethodObjectMember() } as $member where {
     $member <: r"(?s)(?:async\s*)?(?:function\s*)?\*.*",
-    $member <: within or {
-      JsFunctionBody(),
-      JsArrowFunctionExpression(),
-      JsPropertyClassMember()
-    },
+    $member <: within or { JsFunctionBody(), JsArrowFunctionExpression(), JsPropertyClassMember() },
     $message = "no-per-call-hidden-class: If this generator function is created during a call, it keeps the whole call in memory until a full garbage collection. Use a generator method on a class, or a module-level generator function. If it is made once, name that above the line: // biome-ignore lint/plugin/no-per-call-hidden-class: <when it is made>"
   }
 } where {

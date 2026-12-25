@@ -17,11 +17,13 @@ const consumed = { code: 'RUNTIME.ITERATOR_CONSUMED' };
 interface Options {
   readonly ids?: readonly number[];
   readonly closeError?: Error;
+  /** What the driver fails with after its rows. */
+  readonly driverError?: Error;
   /** Middleware hands over the rows, so that no step waits. */
   readonly supplied?: boolean;
 }
 
-function statement({ ids = [1, 2, 3], closeError, supplied }: Options = {}) {
+function statement({ ids = [1, 2, 3], closeError, driverError, supplied }: Options = {}) {
   const trace: string[] = [];
   const middleware: RuntimeMiddleware<MockExec> = {
     name: 'trace',
@@ -43,6 +45,7 @@ function statement({ ids = [1, 2, 3], closeError, supplied }: Options = {}) {
       [Symbol.asyncIterator]: () => ({
         next: async () => {
           const id = ids[index++];
+          if (id === undefined && driverError) throw driverError;
           return id === undefined ? done : { done: false, value: { id } };
         },
         return: async () => {
@@ -111,6 +114,18 @@ describe('StatementRows', () => {
 
     const begun = [...whole.trace, ...looped.trace].filter((event) => event === 'begin');
     expect(begun).toHaveLength(2);
+  });
+
+  it.each([
+    ['ended', undefined],
+    ['failed', new Error('driver failed')],
+  ])('does not close driver rows that %s by themselves', async (_case, driverError) => {
+    const { rows, trace } = statement({ ids: [1], ...(driverError ? { driverError } : {}) });
+
+    await collect(rows).catch(() => undefined);
+
+    expect(trace).toContain(driverError ? 'ended failed 1' : 'ended succeeded 1');
+    expect(trace).not.toContain('closed');
   });
 
   it('starts no activity when begin throws, and still calls closed', async () => {
