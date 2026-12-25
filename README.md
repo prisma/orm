@@ -1,6 +1,6 @@
 # MongoDB GA: what needs you
 
-**19 pull requests to approve, and 3 other things.** Updated 2026-12-25 16:51 UTC.
+**19 pull requests to approve, and 3 other things.** Updated 2026-12-25 17:30 UTC.
 
 ## Pull requests to approve
 
@@ -41,7 +41,7 @@ Best from the top: those hold up the most other work. You can approve one before
 | Pull request | What changes | State |
 | --- | --- | --- |
 | [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Passed my check. Waits for [#31624](https://github.com/prisma/orm/pull/31624) to merge |
-| [#31686](https://github.com/prisma/orm/pull/31686) | `db migrate` stops before it drops a collection that 8.0.1 already renamed into place | Being extended: it didn't see the likeliest case yet. Ships in the same release as [#31646](https://github.com/prisma/orm/pull/31646) |
+| [#31686](https://github.com/prisma/orm/pull/31686) | `db migrate` stops before it drops a collection that 8.0.1 already renamed into place | The code passed my check. One error message could mislead a healthy project and is being corrected. Ships in the same release as [#31646](https://github.com/prisma/orm/pull/31646) |
 | [#31683](https://github.com/prisma/orm/pull/31683) | `db update` no longer drops the collections of extensions | Passed my check. Three corrections to its texts, then the review bot |
 | [#31625](https://github.com/prisma/orm/pull/31625) | Each relation gets an index | Waits for [#31619](https://github.com/prisma/orm/pull/31619), [#31637](https://github.com/prisma/orm/pull/31637) and your permission above |
 | [#31643](https://github.com/prisma/orm/pull/31643) | `db.transaction()` with the ORM | Passed my check. Waits for [#31621](https://github.com/prisma/orm/pull/31621), [#31627](https://github.com/prisma/orm/pull/31627) and [#31633](https://github.com/prisma/orm/pull/31633) |
