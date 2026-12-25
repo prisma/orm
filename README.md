@@ -1,6 +1,6 @@
 # MongoDB GA: what needs you
 
-**18 pull requests to approve, and 2 other things.** Updated 2026-12-25 15:14 UTC.
+**18 pull requests to approve, and 3 other things.** Updated 2026-12-25 15:46 UTC.
 
 ## Pull requests to approve
 
@@ -31,6 +31,7 @@ Best from the top: those hold up the most other work. You can approve one before
 
 | What | When |
 | --- | --- |
+| **Decide who fixes a loss of data on MySQL (TML-4479).** 8.0.1-ea.0 can delete rows the way it does on MongoDB: a second `db migrate` after a stop drops a table or column again. Run on MySQL 8.4. It is outside the MongoDB work, and nobody works on MySQL. I suggest that I start a session for it that builds on [#31646](https://github.com/prisma/orm/pull/31646). Answer in the chat "ringo-64". | Soon: it is in the released version |
 | **Allow a one-line test change.** The rule that protects the framework folder made the permission check refuse it. In the chat "Take over slice 1" (workspace `mongo-relation-index`), send: *You may add `index` to the expected list in `completion-provider.attributes.test.ts`, commit it and push it to [#31625](https://github.com/prisma/orm/pull/31625).* | Before [#31625](https://github.com/prisma/orm/pull/31625) can be finished |
 | **A CodeRabbit seat for `wmadden-electric`.** Without one, all our pull requests share a small review allowance, and it runs out most days. | Not urgent |
 
