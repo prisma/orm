@@ -900,11 +900,11 @@ interface IncludedValueBinding {
 }
 
 /**
- * Reads a value the database put into JSON as its codec reads a row's value, with the call context an ordinary row's cell gets; the result is a promise only when the codec has to wait. `ref` names the value for a decode failure; an aggregate names its relation where a column would name itself.
+ * Reads a value the database put into JSON as its codec reads a row's value, with the call context an ordinary row's cell gets; the result is a promise only when the codec has to wait or the value is itself a promise. `ref` names the value for a decode failure; an aggregate names its relation where a column would name itself.
  */
 function decodeIncludedJsonValue(binding: IncludedValueBinding, value: unknown): unknown {
   const { codec, ctx } = binding;
-  if (!readsDirectly(codec)) return decodeWaitingJsonValue(binding, value);
+  if (!readsDirectly(codec) || isThenable(value)) return decodeWaitingJsonValue(binding, value);
   try {
     return codec.fromWireSync(value, ctx);
   } catch (error) {

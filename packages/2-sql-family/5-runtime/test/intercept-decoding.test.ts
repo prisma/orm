@@ -434,6 +434,14 @@ describe('a promise in a row that a middleware supplies', () => {
     });
   });
 
+  it('is not mistaken for a value that only carries the tag of one', async () => {
+    const tagged = { value: 'x', [Symbol.toStringTag]: 'Promise' };
+
+    expect(await read({ profile: '{"id":1}', plain: tagged }, plain)).toEqual([
+      { profile: { id: 1 }, plain: tagged },
+    ]);
+  });
+
   it('is not started by the runtime when it is a lazy thenable that nothing awaits', async () => {
     const start = vi.fn();
     const lazy = Object.fromEntries([['then', start]]);
