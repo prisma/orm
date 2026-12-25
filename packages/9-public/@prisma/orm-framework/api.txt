@@ -1692,6 +1692,7 @@
 ./components/runtime: class StatementRows<TExec extends ExecutionPlan, TMutator extends ParamRefMutator, TContext extends ActivityContext, Row> implements RowSource<Row>
 ./components/runtime: const RelationKeys: unique symbol
 ./components/runtime: const RowSource: unique symbol
+./components/runtime: deprecated: function streamStatement<TExec extends ExecutionPlan, TMutator extends ParamRefMutator, TContext extends ActivityContext, Row>(options: StatementOptions<TExec, TMutator, TContext>, body: (statement: StatementActivityRun<TExec, TMutator, TContext>) => AsyncIterable<Row>): AsyncIterable<Row>
 ./components/runtime: function applyMutationDefaults(execution: ContractExecutionSection | undefined, generatorRegistry: ReadonlyMap<string, RuntimeMutationDefaultGenerator>, options: MutationDefaultsOptions): ReadonlyArray<AppliedMutationDefault>
 ./components/runtime: function assertAnnotationsApplicable(annotations: readonly AnnotationValue<unknown, OperationKind>[], kind: OperationKind, terminalName: string): void
 ./components/runtime: function assertMutationDefaultGeneratorsAvailable(execution: ContractExecutionSection | undefined, generatorRegistry: ReadonlyMap<string, RuntimeMutationDefaultGenerator>): void
@@ -1864,7 +1865,7 @@
 ./components/runtime: interface StatementRowsBody, required method begin(): StatementOptions<TExec, TMutator, TContext>
 ./components/runtime: interface StatementRowsBody, required method open(run: StatementRowsRun<TExec, TMutator, TContext>): Promise<StatementSteps<Row>>
 ./components/runtime: interface StatementRowsBody<TExec extends ExecutionPlan, TMutator extends ParamRefMutator, TContext extends ActivityContext, Row>
-./components/runtime: interface StatementRowsRun, required method openRows<Raw, Row>(exec: TExec, runDriver: () => AsyncIterable<Raw>, read: (raw: Raw) => Promise<Row> | Row): Promise<StatementSteps<Row>>
+./components/runtime: interface StatementRowsRun, required method openRows<Raw, Row>(exec: TExec, runDriver: () => AsyncIterable<Raw> | Iterable<Raw> | Promise<AsyncIterable<Raw> | Iterable<Raw>>, read: (row: Raw | Record<string, unknown>) => Promise<Row> | Row, toRecord?: (raw: Raw) => Record<string, unknown>): Promise<StatementSteps<Row>>
 ./components/runtime: interface StatementRowsRun<TExec extends ExecutionPlan, TMutator extends ParamRefMutator, TContext extends ActivityContext> extends StatementActivityRun<TExec, TMutator, TContext>
 ./components/runtime: interface StatementSteps, required method close(thrown?: { readonly error: unknown; }): Promise<void>
 ./components/runtime: interface StatementSteps, required method next(): IteratorResult<Row, void> | Promise<IteratorResult<Row, void>>
@@ -2001,6 +2002,7 @@
 ./components: const asNumeralText: Cast
 ./components: const castUnchanged: Cast
 ./components: const emptyCodecLookup: CodecLookup
+./components: deprecated: function streamStatement<TExec extends ExecutionPlan, TMutator extends ParamRefMutator, TContext extends ActivityContext, Row>(options: StatementOptions<TExec, TMutator, TContext>, body: (statement: StatementActivityRun<TExec, TMutator, TContext>) => AsyncIterable<Row>): AsyncIterable<Row>
 ./components: function admittedForms(support: DataTypeSupport, receivingTypes: readonly DataTypeId[]): readonly WrittenForm[]
 ./components: function admittedTags(support: DataTypeSupport, dataType: DataTypeId): readonly string[]
 ./components: function aggregateDescriptorKey(descriptor: AggregateDescriptor): string
@@ -3376,7 +3378,7 @@
 ./components: interface StatementRowsBody, required method begin(): StatementOptions<TExec, TMutator, TContext>
 ./components: interface StatementRowsBody, required method open(run: StatementRowsRun<TExec, TMutator, TContext>): Promise<StatementSteps<Row>>
 ./components: interface StatementRowsBody<TExec extends ExecutionPlan, TMutator extends ParamRefMutator, TContext extends ActivityContext, Row>
-./components: interface StatementRowsRun, required method openRows<Raw, Row>(exec: TExec, runDriver: () => AsyncIterable<Raw>, read: (raw: Raw) => Promise<Row> | Row): Promise<StatementSteps<Row>>
+./components: interface StatementRowsRun, required method openRows<Raw, Row>(exec: TExec, runDriver: () => AsyncIterable<Raw> | Iterable<Raw> | Promise<AsyncIterable<Raw> | Iterable<Raw>>, read: (row: Raw | Record<string, unknown>) => Promise<Row> | Row, toRecord?: (raw: Raw) => Record<string, unknown>): Promise<StatementSteps<Row>>
 ./components: interface StatementRowsRun<TExec extends ExecutionPlan, TMutator extends ParamRefMutator, TContext extends ActivityContext> extends StatementActivityRun<TExec, TMutator, TContext>
 ./components: interface StatementSteps, required method close(thrown?: { readonly error: unknown; }): Promise<void>
 ./components: interface StatementSteps, required method next(): IteratorResult<Row, void> | Promise<IteratorResult<Row, void>>
