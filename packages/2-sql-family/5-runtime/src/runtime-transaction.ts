@@ -391,6 +391,7 @@ export class OuterTransaction extends TransactionBase {
 
 class Savepoint extends TransactionBase {
   private readonly root: OuterTransaction;
+  private ending = false;
 
   constructor(
     runtime: TransactionRuntime,
@@ -408,7 +409,12 @@ class Savepoint extends TransactionBase {
     return this.root.signal;
   }
 
+  /** From the call of `commit()` or `rollback()` on, not from the database's answer: work accepted in between would run in the enclosing transaction. */
   get isClosed(): boolean {
+    return this.ending || this.hasSettled;
+  }
+
+  private get hasSettled(): boolean {
     return this.root.isClosed || !this.stack.includes(this.entry);
   }
 
@@ -428,6 +434,7 @@ class Savepoint extends TransactionBase {
 
   async commit(): Promise<void> {
     this.assertAcceptsStatements();
+    this.ending = true;
     try {
       await this.runtime.trackInFlight(() => this.driverTx.commit());
     } catch (error) {
@@ -446,11 +453,12 @@ class Savepoint extends TransactionBase {
       throw transactionClosedError();
     }
     const commitAttempted = this.entry.state === 'commit-failed';
-    if (this.isClosed) {
+    if (this.hasSettled) {
       await this.activity.end({ by: 'rollback', outcome: 'failed', commitAttempted });
       throw transactionClosedError();
     }
     if (this.stack.top !== this.entry) throw transactionSuspendedError(this.stack);
+    this.ending = true;
     try {
       await this.runtime.trackInFlight(() => this.driverTx.rollback());
     } catch (error) {
@@ -467,7 +475,16 @@ class Savepoint extends TransactionBase {
 export function transactionClosedError(): Error {
   return runtimeError(
     'RUNTIME.TRANSACTION_CLOSED',
-    'Cannot use a transaction operation after the transaction has ended. Consume query results and await execute calls inside the transaction callback.',
+    'Cannot use a transaction operation after the transaction has ended. This operation was not sent to the database. Consume query results and await execute calls inside the transaction callback.',
+    {},
+  );
+}
+
+/** For a result that arrives after its transaction has ended. Its rows come from the database, or from a middleware that answered without sending the statement. */
+export function resultAfterTransactionClosedError(): Error {
+  return runtimeError(
+    'RUNTIME.TRANSACTION_CLOSED',
+    'The transaction ended before the result of this statement was read. The statement may have been sent, so check whether its changes are stored. Consume query results and await execute calls inside the transaction callback.',
     {},
   );
 }

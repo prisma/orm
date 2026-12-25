@@ -186,8 +186,36 @@ describe('withTransaction when the callback returns', () => {
     await expect(run).resolves.toBe(42);
     held.resume.resolve();
 
-    expect(await pending).toMatchObject(transactionClosed);
+    expect(await pending).toMatchObject({
+      ...transactionClosed,
+      message: expect.stringContaining('This operation was not sent to the database.'),
+    });
     expect(sentSql(setup.driver)).not.toContain('insert held');
+  });
+
+  it('says that a statement may have been sent when its row arrives after the COMMIT', async () => {
+    const setup = createSetup();
+    const asked = deferred();
+    const row = deferred();
+    vi.mocked(setup.driver.query).mockImplementation(async function* () {
+      asked.resolve();
+      await row.promise;
+      yield { id: 1 } as never;
+    });
+    let pending: Promise<unknown> = Promise.resolve();
+
+    await withTransaction(setup.runtime, async (tx) => {
+      pending = settled(tx.query(rawPlan('insert returning id')).toArray());
+      await asked.promise;
+    });
+    row.resolve();
+
+    expect(await pending).toMatchObject({
+      ...transactionClosed,
+      message: expect.stringContaining(
+        'The statement may have been sent, so check whether its changes are stored.',
+      ),
+    });
   });
 });
 
@@ -355,6 +383,30 @@ describe('a statement on a savepoint, still in middleware when the savepoint or 
       await transaction.execute(rawPlan('update after'));
       await transaction.commit();
       expect(sentSql(setup.driver)).toEqual(['update after']);
+      await connection.release();
+    },
+  );
+
+  it.each(['commit', 'rollback'] as const)(
+    'refuses it while the database has not answered the savepoint %s(), and commits the transaction without it',
+    async (end) => {
+      const answered = deferred();
+      const { held, setup, connection, transaction, savepoint, pending } = await beginHeld({
+        failures: { savepointEndHeldUntil: answered.promise },
+      });
+
+      const ending = savepoint[end]();
+      held.resume.resolve();
+      expect(await pending).toMatchObject(transactionClosed);
+      await expect(savepoint.execute(rawPlan('update late'))).rejects.toMatchObject(
+        transactionClosed,
+      );
+      await expect(savepoint.transaction()).rejects.toMatchObject(transactionClosed);
+      answered.resolve();
+      await ending;
+      await transaction.commit();
+
+      expect(sentSql(setup.driver)).toEqual([]);
       await connection.release();
     },
   );
