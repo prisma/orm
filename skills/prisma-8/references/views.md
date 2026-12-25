@@ -40,6 +40,19 @@ const CustomerTotals = model('CustomerTotals', {
 
 **Relations.** There is no foreign key, so write `optional: true` on `rel.belongsTo` unless the row is always there. `rel.hasMany`, `rel.hasOne` and `rel.manyToMany` on a view join on its unique key when it has exactly one, on one field. Otherwise name the fields: `rel.hasMany(Order, { by: ['year', 'region'], localFields: ['year', 'region'] })`. A table that a view refers to by another field than its primary key needs it too: `rel.hasOne(CustomerTotals, { by: 'customerEmail', localFields: 'email' })`. For `rel.hasOne` the field in `by` has to be `.unique()`. In `rel.manyToMany`, `targetFields` names the fields of the target. A view can't be the junction (`through`).
 
+When both models have a relation to the other, declare the models first and add one side where you return them, so that each relation can use the model itself instead of its name:
+
+```typescript
+return {
+  models: {
+    Customer: Customer.relations({
+      totals: rel.hasOne(CustomerTotals, { by: 'customerId' }),
+    }).sql({ table: 'customer' }),
+    CustomerTotals,
+  },
+};
+```
+
 Then `pnpm prisma contract emit`.
 
 ## Workflow — Create the view
@@ -52,7 +65,7 @@ sql: `CREATE OR REPLACE VIEW "public"."customer_totals" AS
   FROM "public"."order" GROUP BY customer_id`,
 ```
 
-Use `CREATE MATERIALIZED VIEW IF NOT EXISTS` for a materialized view. Then self-emit (`node <package dir>/migration.ts`) and run `db migrate`, which creates tables and view in one transaction and rolls back when the view doesn't match.
+For a materialized view use `CREATE MATERIALIZED VIEW IF NOT EXISTS`, and put its `CREATE INDEX` statements in the same string, after a semicolon. Then self-emit (`node <package dir>/migration.ts`) and run `db migrate`, which creates tables and view in one transaction and rolls back when the view doesn't match.
 
 - The view exists already and the project uses no migrations: create nothing, run `db sign`.
 - `db init` and `db update` refuse while an `external` view is missing or different, before they change anything, and name the way forward. Follow the refusal. `db init` alone can't build an empty database for a contract with a view; migrations can.
@@ -61,7 +74,12 @@ Use `CREATE MATERIALIZED VIEW IF NOT EXISTS` for a materialized view. Then self-
 
 **A column is added, removed, renamed or gets another type:** change the declaration, emit, `migration plan`. The step's comment gives `DROP VIEW …; CREATE VIEW …` in one string. Dropping also drops grants and a materialized view's indexes, which nothing checks: create them again in the same step. If only the declaration was wrong, delete the step.
 
-**Only its SQL changes:** the contract doesn't change, so nothing is planned. Put a `rawSql` step into the next migration, or ship it alone as a migration that starts and ends at the same contract:
+**Only its SQL changes:** the contract doesn't change, so nothing is planned. Start from the SQL the database has now (`select pg_get_viewdef('customer_totals'::regclass, true)`): a rename since then has changed it, and the last migration has not. Then:
+
+- **With another contract change to ship:** put a `rawSql` step (below) into that migration. Every `db migrate` runs it, so prefer this when there is a choice.
+- **Alone:** write a migration that starts and ends at the same contract. A plain `db migrate` skips it and reports "Already up to date". It runs only with `--to <ref>`, when the ref requires the migration's id. So every database, a developer's too, has to be migrated with `--to <ref>` before the next migration: one that a plain `db migrate` takes past it later fails on that ref with `MIGRATION.NO_INVARIANT_PATH`.
+
+For the second way:
 
 1. `pnpm prisma migration new --name <slug> --from <directory name of the newest migration>`
 2. In `operations`, a data transform with an id that no database records yet. Without the transform, `db migrate` refuses the migration:
@@ -73,14 +91,32 @@ Use `CREATE MATERIALIZED VIEW IF NOT EXISTS` for a materialized view. Then self-
    }),
    ```
 
-   `db` is `postgres({ contract: contractFromJson<End>(endContract) })`, from `@prisma/orm-postgres/runtime` and `/static`. For a materialized view give `run` a list with one function for each statement: drop, create, indexes. This is DDL, so the rule against raw SQL in a transform, which is about rows (`references/migrations.md` § *Data changes go in a data transform*), doesn't apply.
-3. Self-emit, then `pnpm prisma migration ref invariant add <ref> paid-orders-only` for the ref the deploy goes to, and `db migrate --to <ref>`. Without a ref that requires the id, the migration doesn't run.
+   `db` is `postgres({ contract: contractFromJson<End>(endContract) })`, from `@prisma/orm-postgres/runtime` and `/static`. For a materialized view give `run` a list with one function for each statement: drop, create, indexes. This is DDL, so the rule against raw SQL in a transform, which is about rows (`references/migrations.md` § *Data changes go in a data transform*), doesn't apply. It has no `check`, because no query can tell whether the view has the new SQL.
+3. Self-emit, then `pnpm prisma migration ref invariant add <ref> paid-orders-only` for the ref the deploy goes to, and `db migrate --to <ref>`. If the project has no ref, make one with `pnpm prisma migration ref set production <directory name of the migration>`, and move it in the same way after each later migration (`references/migration-model.md`).
 
-**A table under the view changes:** PostgreSQL refuses to drop or retype a column a view reads, and the error names the views. Add a `rawSql` step before the change that drops the view, and one after it that creates it again.
+**A table under the view changes:** PostgreSQL refuses to drop or retype a column a view reads, and the error names the views. Add a `rawSql` step before the change that drops the view, and one after it that creates it again. Renaming a column or a table needs neither: the view follows.
+
+**A `rawSql` step of your own,** in the list that `operations` returns:
+
+```typescript
+rawSql({
+  id: 'drop-customer-totals',
+  label: 'Drop view "customer_totals"',
+  operationClass: 'widening',
+  target: { id: 'postgres' },
+  precheck: [],
+  execute: [
+    { description: 'Drop the view', sql: 'DROP VIEW IF EXISTS "public"."customer_totals"' },
+  ],
+  postcheck: [],
+}),
+```
+
+`widening` is right for creating, changing and dropping a view, which holds no data of its own. Leave `postcheck` empty: a step whose postchecks already hold is skipped, and a check that the view exists would skip its replacement.
 
 ## Workflow — Remove the view
 
-Take the model out of the contract. The plan says that the view stays; add a `rawSql` step with `DROP VIEW` when the user wants it gone.
+Take the model out of the contract. The plan says that the view stays; when the user wants it gone, add a `rawSql` step with `DROP VIEW`, or `DROP MATERIALIZED VIEW` for a materialized one.
 
 ## Workflow — Read the view
 

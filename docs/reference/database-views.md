@@ -191,9 +191,11 @@ sql: `DROP VIEW "public"."customer_totals";
 
 ### Only its SQL changes
 
-When the columns stay the same, the contract does too, so `migration plan` has nothing to plan. If you are about to write a migration anyway, add a [step of your own](#write-a-step-of-your-own) to it.
+When the columns stay the same, the contract does too, so `migration plan` has nothing to plan. Start from the SQL the database has now, which `SELECT pg_get_viewdef('customer_totals'::regclass, true)` gives: when a column was renamed since, the last migration has the old name.
 
-To ship the change alone, write a migration that starts and ends at the current contract. `db migrate` normally skips such a migration, because the database is already at that contract. So the change gets an id, and the ref you deploy to requires that id. A ref is a name such as `production` for the contract an environment should be at; `prisma migration ref list` shows yours, and `prisma migration ref set production <migration>` makes one.
+If you are about to write a migration anyway, add a [step of your own](#write-a-step-of-your-own) to it. Every `db migrate` runs it, so this is the simpler way.
+
+To ship the change alone, write a migration that starts and ends at the current contract. A plain `db migrate` skips such a migration and reports "Already up to date", because the database is already at that contract. So the change gets an id, and the ref you deploy to requires that id. A ref is a name such as `production` for the contract an environment should be at; `prisma migration ref list` shows yours, and `prisma migration ref set production <migration>` makes one.
 
 1. Run `prisma migration new --name skip_free_orders --from <migration>`, with the name of the directory of your newest migration.
 2. In its `migration.ts`, write the SQL in a data transform. That is the kind of step that can carry an id, its `invariantId`. `End` and `endContract` are imported by the generated file already; add the two other imports and `db`:
@@ -230,9 +232,11 @@ To ship the change alone, write a migration that starts and ends at the current 
 3. Run the file with `node`.
 4. Run `prisma migration ref invariant add production skip-free-orders`, and then `prisma db migrate --to production`.
 
+Migrate every database with `--to production` before the next migration, your own too. One that a plain `db migrate` takes past this migration keeps the old SQL, and a later `db migrate --to production` refuses it with `MIGRATION.NO_INVARIANT_PATH`.
+
 ### A table under the view changes
 
-PostgreSQL refuses to drop a column that a view reads, or to change its type. `db migrate` then fails, changes nothing, and names the views. In that migration, drop the view in a [step of your own](#write-a-step-of-your-own) before the change, and create it again in one after it.
+PostgreSQL refuses to drop a column that a view reads, or to change its type. `db migrate` then fails, changes nothing, and names the views. In that migration, drop the view in a [step of your own](#write-a-step-of-your-own) before the change, and create it again in one after it. Renaming a column or a table needs neither: the view follows.
 
 ### Write a step of your own
 
@@ -252,11 +256,11 @@ rawSql({
 }),
 ```
 
-Leave `postcheck` empty: a step whose postchecks already hold is skipped, and a check that the view exists would skip its replacement. `widening` is the class for a view, because it holds no data of its own.
+Leave `postcheck` empty: a step whose postchecks already hold is skipped, and a check that the view exists would skip its replacement. `widening` is the class for creating, changing and dropping a view, because it holds no data of its own.
 
 ## Remove the view
 
-Take the model out of the contract. The view stays in the database, because Prisma never drops one, and `migration plan` says so. To drop it, add a [step of your own](#write-a-step-of-your-own) with `DROP VIEW` to the migration.
+Take the model out of the contract. The view stays in the database, because Prisma never drops one, and `migration plan` says so. To drop it, add a [step of your own](#write-a-step-of-your-own) to the migration, with `DROP VIEW`, or `DROP MATERIALIZED VIEW` for a materialized one.
 
 To replace a view with a table, change `view` to `table` and give the model a primary key. The migration then has a first step in which you drop the view.
 
