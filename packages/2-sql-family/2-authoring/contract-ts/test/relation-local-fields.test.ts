@@ -120,7 +120,7 @@ describe('localFields', () => {
         'CONTRACT.RELATION_INVALID',
         'Relation "ByTwo.orders" does not say which fields of model "ByTwo" it joins on',
         'read from the view "by_two"',
-        'Name them in `localFields`',
+        'Name a field of model "ByTwo" in `localFields` for each field in `by`',
       ),
     );
   });
@@ -141,7 +141,7 @@ describe('localFields', () => {
       refused(
         'CONTRACT.RELATION_INVALID',
         "`localFields: ['number', 'region']`",
-        'as "Order.totals" does',
+        'as "Order.totals", the other side of the relation, does',
       ),
     );
   });
@@ -174,6 +174,72 @@ describe('localFields', () => {
   });
 });
 
+describe('a table whose primary key does not do', () => {
+  const Customer = (relations: Record<string, unknown>) =>
+    model('Customer', {
+      fields: { email: field.column(text).unique(), region: field.column(text) },
+      relations: relations as Record<never, never>,
+    });
+
+  it('hears of `localFields`, with the fields the other side names', () => {
+    expect(() =>
+      build({
+        Customer: Customer({ totals: rel.hasOne('Totals', { by: 'userEmail' }) }),
+        Totals: totals({ customer: rel.belongsTo('Customer', { from: 'userEmail', to: 'email' }) }),
+      }),
+    ).toThrow(
+      refused(
+        'CONTRACT.IDENTITY_INVALID',
+        'Model "Customer" needs an explicit id or an "id" field to anchor non-owning relations that do not name the fields they join on, such as "Customer.totals".',
+        'Write `localFields: \'email\'`, as "Totals.customer", the other side of the relation, does.',
+      ),
+    );
+    const Order = model('Order', {
+      fields: orderFields,
+      relations: { rows: rel.hasMany('ByTwo', { by: ['number', 'region'] }) },
+    });
+    expect(() =>
+      build({
+        Order,
+        ByTwo: byTwo({
+          order: rel.belongsTo('Order', { from: ['region', 'number'], to: ['region', 'number'] }),
+        }),
+      }),
+    ).toThrow(
+      refused(
+        'CONTRACT.RELATION_INVALID',
+        'Relation "Order.rows" joins on the primary key of model "Order", which has 1 field(s), while `by` names 2.',
+        "Write `localFields: ['number', 'region']`",
+      ),
+    );
+  });
+});
+
+describe('an empty list and a key stated twice', () => {
+  it('refuses the list, and counts the key once', () => {
+    expect(() =>
+      build({
+        User: user({ totals: rel.hasMany('Totals', { by: [], localFields: [] }) }),
+        Totals: totals(),
+      }),
+    ).toThrow(
+      refused(
+        'CONTRACT.RELATION_INVALID',
+        'Relation "User.totals" names no field in `localFields`.',
+      ),
+    );
+    const Twice = model('Twice', {
+      fields: { code: field.column(text).unique() },
+      relations: { users: rel.hasMany('User', { by: 'email' }) },
+    })
+      .attributes(({ fields, constraints }) => ({ uniques: [constraints.unique([fields.code])] }))
+      .sql({ view: 'twice' });
+    // The build refuses the second key itself, with a message about the key.
+    expect(() => build({ User: user({}), Twice })).toThrow(/unique/);
+    expect(() => build({ User: user({}), Twice })).not.toThrow('several unique keys');
+  });
+});
+
 describe('the two sides of a relation with a view', () => {
   const toEmail = rel.belongsTo('User', { from: 'userEmail', to: 'email' });
 
@@ -198,6 +264,99 @@ describe('the two sides of a relation with a view', () => {
       Totals: totals({ user: toEmail }),
     });
     expect(relationOf(contract, 'User', 'totals')).toMatchObject({ on: { localFields: ['name'] } });
+  });
+
+  it('are refused when the view has the relation back', () => {
+    const Order = model('Order', {
+      fields: { id: field.column(int).id(), region: field.column(text) },
+      relations: { totals: rel.belongsTo('Totals', { from: 'region', to: 'region' }) },
+    });
+    expect(() =>
+      build({ Order, Totals: totals({ orders: rel.hasMany('Order', { by: 'region' }) }) }),
+    ).toThrow(
+      refused(
+        'CONTRACT.RELATION_INVALID',
+        'Relation "Totals.orders" joins on "userEmail" of model "Totals", but "Order.totals", the other side of the relation, joins on "region".',
+      ),
+    );
+  });
+
+  const postBy = (to: string) =>
+    model('Post', {
+      fields: { id: field.column(int).id(), author: field.column(text) },
+      relations: { user: rel.belongsTo('User', { from: 'author', to }) },
+    });
+
+  it.each(['hasMany', 'hasOne'] as const)(
+    'are refused between two tables when %s names its fields',
+    (kind) => {
+      const Post = model('Post', {
+        fields: { author: field.column(text).id() },
+        relations: { user: rel.belongsTo('User', { from: 'author', to: 'email' }) },
+      });
+      expect(() =>
+        build({
+          User: user({
+            post:
+              kind === 'hasMany'
+                ? rel.hasMany('Post', { by: 'author', localFields: 'name' })
+                : rel.hasOne('Post', { by: 'author', localFields: 'name' }),
+          }),
+          Post,
+        }),
+      ).toThrow(
+        refused(
+          'CONTRACT.RELATION_INVALID',
+          'Relation "User.post" joins on "name" of model "User", but "Post.user", the other side of the relation, joins on "email".',
+        ),
+      );
+    },
+  );
+
+  it('are refused between two tables when a foreign key in .sql() says otherwise', () => {
+    const Post = model('Post', {
+      fields: { id: field.column(int).id(), author: field.column(text) },
+    }).sql(({ cols, constraints }) => ({
+      foreignKeys: [constraints.foreignKey(cols.author, constraints.ref('User', 'email'))],
+    }));
+    expect(() =>
+      build({
+        User: user({ posts: rel.hasMany('Post', { by: 'author', localFields: 'name' }) }),
+        Post,
+      }),
+    ).toThrow(
+      refused(
+        'CONTRACT.RELATION_INVALID',
+        'but the foreign key of model "Post" on "author" joins on "email". Write `localFields: \'email\'` in "User.posts", or correct the foreign key of model "Post" on "author".',
+      ),
+    );
+  });
+
+  it('report a mistake of the other side as what it is', () => {
+    expect(() =>
+      build({
+        User: user({ posts: rel.hasMany('Post', { by: 'author', localFields: 'email' }) }),
+        Post: postBy('mail'),
+      }),
+    ).toThrow(
+      refused(
+        'CONTRACT.FIELD_UNKNOWN',
+        'Relation "Post.user" names the field "mail" in `to`, which model "User" does not have. Its fields are "id", "email" and "name".',
+      ),
+    );
+    expect(() =>
+      build({
+        User: user({ totals: rel.hasMany('Totals', { by: ['userEmail', 'region'] }) }),
+        Totals: totals({
+          user: rel.belongsTo('User', { from: ['userEmail', 'region'], to: ['email'] }),
+        }),
+      }),
+    ).toThrow(
+      refused(
+        'CONTRACT.RELATION_INVALID',
+        'Relation "Totals.user" maps 1 `to` field(s) to 2 `from` field(s).',
+      ),
+    );
   });
 
   it('are accepted as 8.0.1 accepts them between two tables', () => {
@@ -264,7 +423,7 @@ describe('a many-to-many relation', () => {
       refused(
         'CONTRACT.RELATION_INVALID',
         'Relation "User.groups" does not say which fields of model "ByTwo" it joins on',
-        'Name them in `targetFields`',
+        'Name a field of model "ByTwo" in `targetFields` for each field in `to`',
       ),
     );
   });
@@ -332,6 +491,90 @@ describe('a many-to-many relation', () => {
       refused(
         'CONTRACT.RELATION_INVALID',
         '"Tag.users", the other side of the relation, joins on "other"',
+      ),
+    );
+  });
+
+  const Tag = (relations = {}, stage: { view: string } | { table: string } = { table: 'tag' }) =>
+    model('Tag', {
+      fields: { id: field.column(int).unique(), slug: field.column(text) },
+      relations,
+    }).sql(stage);
+  const Tagged = model('Tagged', {
+    fields: { userId: field.column(int), tag: field.column(text) },
+  }).attributes(({ fields, constraints }) => ({
+    id: constraints.id([fields.userId, fields.tag]),
+  }));
+  const through = { through: 'Tagged', from: 'userId', to: 'tag' } as const;
+  const back = { through: 'Tagged', from: 'tag', to: 'userId' } as const;
+
+  it('between two tables is refused from both sides when one names its fields and the other does not', () => {
+    const models = (stating: 'User' | 'Tag') => ({
+      User: user({
+        tags:
+          stating === 'User'
+            ? rel.manyToMany('Tag', { ...through, targetFields: 'slug' })
+            : rel.manyToMany('Tag', through),
+      }),
+      Tag: Tag({
+        users:
+          stating === 'Tag'
+            ? rel.manyToMany('User', { ...back, localFields: 'slug' })
+            : rel.manyToMany('User', back),
+      }),
+      Tagged,
+    });
+    expect(() => build(models('User'))).toThrow(
+      refused(
+        'CONTRACT.RELATION_INVALID',
+        '"Tag.users", the other side of the relation, joins on "id"',
+      ),
+    );
+    expect(() => build(models('Tag'))).toThrow(
+      refused('CONTRACT.RELATION_INVALID', 'or correct `localFields` in "Tag.users"'),
+    );
+  });
+
+  it.each([
+    ['the table', 'User'],
+    ['the view', 'Tag'],
+  ])('is refused when %s has it and the foreign key of the junction says otherwise', (_, from) => {
+    const Junction = Tagged.sql(({ cols, constraints }) => ({
+      foreignKeys: [constraints.foreignKey(cols.userId, constraints.ref('User', 'name'))],
+    }));
+    const toTag = rel.manyToMany('Tag', { ...through, targetFields: 'slug' });
+    const toUser = rel.manyToMany('User', { ...back, localFields: 'slug' });
+    expect(() =>
+      build({
+        User: user(from === 'User' ? { tags: toTag } : {}),
+        Tag: Tag(from === 'Tag' ? { users: toUser } : {}, { view: 'tag' }),
+        Tagged: Junction,
+      }),
+    ).toThrow(
+      refused(
+        'CONTRACT.RELATION_INVALID',
+        'joins on "id" of model "User", but the foreign key of model "Tagged" on "userId" joins on "name".',
+      ),
+    );
+  });
+
+  it('from a view is refused when the junction joins the table on other fields', () => {
+    const Junction = Tagged.relations({
+      user: rel.belongsTo('User', { from: 'userId', to: 'name' }),
+    });
+    expect(() =>
+      build({
+        User: user({}),
+        Tag: Tag(
+          { users: rel.manyToMany('User', { ...back, localFields: 'slug' }) },
+          { view: 'tag' },
+        ),
+        Tagged: Junction,
+      }),
+    ).toThrow(
+      refused(
+        'CONTRACT.RELATION_INVALID',
+        'but "Tagged.user", the relation of the junction, joins on "name". Write `targetFields: \'name\'` in "Tag.users"',
       ),
     );
   });

@@ -578,7 +578,7 @@ type RelationFieldTuple<Fields> = Fields extends readonly string[]
 
 type RelationFieldUnion<Fields> = Fields extends readonly (infer FieldName)[] ? FieldName : Fields;
 
-// The fields a relation states in `localFields` or `targetFields`, or `never`. An option that was left out has the type `never`. A state typed only as a relation in general, whose option can be a name or a list, states none, as in 8.0.
+// The fields a relation states in `localFields` or `targetFields`, or `never`. A state typed only as a relation in general, whose option can be a name or a list, states none, as in 8.0.
 type StatedJoinFields<State, Option extends string> = Option extends keyof State
   ? string | readonly string[] extends Present<State[Option]>
     ? never

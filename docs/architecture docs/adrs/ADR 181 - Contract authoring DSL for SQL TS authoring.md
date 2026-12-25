@@ -154,9 +154,13 @@ A foreign key column physically exists on one side of a relationship — the sid
 
 > Amended 2026-12-25 ([ADR 360](ADR%20360%20-%20A%20database%20view%20is%20an%20entity%20of%20the%20SQL%20family%20that%20Prisma%20verifies%20and%20never%20changes.md)): a relation can name the fields it joins on. The next paragraphs describe it.
 
-`hasMany`, `hasOne` and `manyToMany` join on the primary key of the model that has them. `localFields` names other fields of that model, in the order of `by` or `from`: `rel.hasOne('Totals', { by: 'userEmail', localFields: 'email' })`. In `manyToMany`, `targetFields` names the fields of the other model that `to` refers to. A Prisma schema says the same with `references:`. Neither option has to name unique fields, as `to` of a `belongsTo` doesn't have to.
+`hasMany`, `hasOne` and `manyToMany` join on the primary key of the model that has them. `localFields` names other fields of that model, in the order of `by` or `from`: `rel.hasOne('Totals', { by: 'userEmail', localFields: 'email' })`. In `manyToMany`, `targetFields` names the fields of the other model that `to` refers to. A Prisma schema says the same as `localFields` with `references:`. It has nothing for `targetFields` yet: its many-to-many relations always join on the `@id` of the target. Neither option has to name unique fields, as `to` of a `belongsTo` doesn't have to.
 
 `targetFields` says what the author means: the fields of the target model. The contract uses the word otherwise. In a many-to-many relation its `on.targetFields` holds the columns of the junction, and `through.targetColumns` the columns that `targetFields` names here.
+
+When both sides of a relation are declared, they have to join on the same fields, because otherwise each gives other rows and nothing shows which is right. The other side can be a relation of the other model, a relation of the junction, or a foreign key that either states in `.sql()`. Release 8.0 accepts a relation between two tables whose sides contradict each other. So one between tables is still accepted when neither side uses either option. Two statements are the two sides of one relation when they name the same fields of the model that holds the reference; `by: 'year'` and a `from` of two fields are two relations.
+
+`hasMany` and `hasOne` don't take `from` and `to`, although `belongsTo` does, and so do these methods in the MongoDB builder. `by` was published in 8.0 and stays, so `from` and `to` would be a second way to write one relation. In `manyToMany` they already name the junction's fields, so the fields of the two models need other names there anyway.
 
 A model can be read from a database view, with `.sql({ view: 'customer_totals' })` in place of `table`. A view has no primary key. Unless it has exactly one unique key, on one field, the relation has to name the fields.
 
