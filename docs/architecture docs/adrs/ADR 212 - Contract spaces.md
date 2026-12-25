@@ -236,7 +236,7 @@ Inside a multi-space apply, the app-space planner is invoked against the *full* 
 
 The planner is given the aggregate as an ownership oracle (`ownership`, a `SchemaOwnership`): for each extra it would drop, it asks whether any contract space owns it, and leaves alone what a sibling space owns. The introspected schema is not pruned before planning, because cross-space foreign keys need every sibling table visible to the diff. The same property is enforced verifier-side by scoping `verifySqlSchema` to `space='app'` (per-space integrity is covered by `verifyContractSpaces` independently).
 
-A rename is held to the same rule: a plan does not rename an entity a sibling space owns, because extension spaces are applied first, so the rename would take the sibling's entity away. The MongoDB planner refuses such a rename. The PostgreSQL and SQLite planners do not ask about the renamed table yet (TML-4583).
+A rename is held to the same rule: a plan does not rename an entity a sibling space owns, because extension spaces are applied first, so the rename would take the sibling's entity away. The MongoDB planner refuses such a rename. The PostgreSQL and SQLite planners do not ask about the renamed table yet.
 
 Both layers enforce the same invariant — disjoint per-space ownership — at different pipeline stages.
 

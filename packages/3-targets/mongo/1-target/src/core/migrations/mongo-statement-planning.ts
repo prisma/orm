@@ -705,20 +705,24 @@ function anotherSpaceOwnsRefusals(
   const statements = change.renames.flatMap(({ statement }) =>
     statement === undefined ? [] : [statement],
   );
+  const arriving = change.renames.map((rename) => rename.to);
+  const removeAndAddBack = `remove ${modelsText(arriving)} from the contract source in one change and add ${arriving.length === 1 ? 'it' : 'them'} back in a second, which starts collection "${to}" without documents.`;
   if (statements.length === 0) {
     return [
       renameRefused(
         undefined,
         `Cannot rename collection "${from}" to "${to}": ${owned}`,
-        `${capitalized(collectionChangeText(change))}, and ${owned}, so a rename would take that contract space's collection away. ${keep} If the documents belong to the extension, remove ${moving} from the contract source in one change and add it back in a second, which starts collection "${to}" without documents.`,
+        `${capitalized(collectionChangeText(change))}, and ${owned}, so a rename would take that contract space's collection away. ${keep} If the documents belong to the extension, ${removeAndAddBack}`,
       ),
     ];
   }
+  const leaveOut = `leave out ${statements.length === 1 ? 'this statement' : `each statement that renames ${moving}`}: collection "${from}" then stays as it is, and collection "${to}" starts without documents.`;
+  const startEmpty = statements.length === change.renames.length ? leaveOut : removeAndAddBack;
   return statements.map((statement) =>
     renameRefused(
       statement,
       `Cannot ${describeMigrationStatement(statement, fromContract, contract)}: ${owned}`,
-      `The statement renames collection "${from}" to "${to}", which would take that contract space's collection away. ${keep} If the documents belong to the extension, leave out this statement: collection "${from}" then stays as it is, and collection "${to}" starts without documents.`,
+      `The statement renames collection "${from}" to "${to}", which would take that contract space's collection away. ${keep} If the documents belong to the extension, ${startEmpty}`,
     ),
   );
 }

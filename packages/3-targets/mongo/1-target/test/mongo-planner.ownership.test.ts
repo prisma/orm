@@ -151,6 +151,53 @@ describe('MongoMigrationPlanner, collections of other contract spaces', () => {
     ]);
   });
 
+  describe('when two models leave the collection together', () => {
+    const twoModels = (seed: string, login: string, audit: string, collection: string) =>
+      contract(
+        seed,
+        {
+          [login]: { collection, fields: FIELDS },
+          [audit]: { collection, fields: FIELDS },
+        },
+        { [collection]: {} },
+      );
+    const from = twoModels('from', 'Login', 'Logout', 'events');
+    const startEmptyAdvice = (
+      to: ReturnType<typeof twoModels>,
+      statements: readonly ReturnType<typeof renameModel>[],
+    ) =>
+      refusal(
+        plan({
+          from,
+          to,
+          schema: [schemaCollection('events')],
+          statements,
+          ownership: ownershipOf('app_events', 'events'),
+        }),
+      ).map(({ why }) => why?.slice(why.indexOf('If the documents belong')));
+
+    it('says to leave out both statements when both are renamed', () => {
+      const advice =
+        'If the documents belong to the extension, leave out each statement that renames models "Login" and "Logout": collection "events" then stays as it is, and collection "app_events" starts without documents.';
+      expect(
+        startEmptyAdvice(twoModels('to', 'SignIn', 'SignOut', 'app_events'), [
+          renameModel('Login', 'SignIn'),
+          renameModel('Logout', 'SignOut'),
+        ]),
+      ).toEqual([advice, advice]);
+    });
+
+    it('says to remove both models when only one is renamed, since the other still moves the collection', () => {
+      expect(
+        startEmptyAdvice(twoModels('to', 'SignIn', 'Logout', 'app_events'), [
+          renameModel('Login', 'SignIn'),
+        ]),
+      ).toEqual([
+        'If the documents belong to the extension, remove models "SignIn" and "Logout" from the contract source in one change and add them back in a second, which starts collection "app_events" without documents.',
+      ]);
+    });
+  });
+
   it('leaves the collection as it is when that statement is left out', () => {
     expect(
       planned(
