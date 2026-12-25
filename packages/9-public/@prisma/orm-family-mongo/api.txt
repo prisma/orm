@@ -1115,7 +1115,7 @@
 ./family/control: interface FieldRewrite, readonly required property field: string
 ./family/control: interface MongoControlExtensionDescriptor extends ControlExtensionDescriptor<'mongo', 'mongo'>
 ./family/control: interface MongoControlExtensionDescriptor, readonly optional property contractSpace?: ContractSpace<MongoContract<MongoStorageShape>>
-./family/control: interface MongoControlFamilyInstance extends ControlFamilyInstance<'mongo', MongoSchemaIR>, SchemaViewCapable<MongoSchemaIR>, OperationPreviewCapable
+./family/control: interface MongoControlFamilyInstance extends ControlFamilyInstance<'mongo', MongoSchemaIR>, SchemaViewCapable<MongoSchemaIR>, OperationPreviewCapable, SchemaSubjectClassifierCapable
 ./family/control: interface MongoControlFamilyInstance, required method createRunnerDependencies(options: { readonly driver: ControlDriverInstance<'mongo', string>; }): MongoRunnerDependencies
 ./family/control: interface MongoControlFamilyInstance, required method deserializeContract(contractJson: unknown): Contract
 ./family/control: interface MongoControlTargetDescriptor, readonly required property contractSerializer: ContractSerializer<TContract>
@@ -1254,7 +1254,7 @@
 ./family: interface MongoControlAdapterDescriptor<TTarget extends string = string> extends ControlAdapterDescriptor<'mongo', TTarget, MongoControlAdapter<TTarget>>
 ./family: interface MongoControlExtensionDescriptor extends ControlExtensionDescriptor<'mongo', 'mongo'>
 ./family: interface MongoControlExtensionDescriptor, readonly optional property contractSpace?: ContractSpace<MongoContract<MongoStorageShape>>
-./family: interface MongoControlFamilyInstance extends ControlFamilyInstance<'mongo', MongoSchemaIR>, SchemaViewCapable<MongoSchemaIR>, OperationPreviewCapable
+./family: interface MongoControlFamilyInstance extends ControlFamilyInstance<'mongo', MongoSchemaIR>, SchemaViewCapable<MongoSchemaIR>, OperationPreviewCapable, SchemaSubjectClassifierCapable
 ./family: interface MongoControlFamilyInstance, required method createRunnerDependencies(options: { readonly driver: ControlDriverInstance<'mongo', string>; }): MongoRunnerDependencies
 ./family: interface MongoControlFamilyInstance, required method deserializeContract(contractJson: unknown): Contract
 ./family: interface MongoControlTargetDescriptor, readonly required property contractSerializer: ContractSerializer<TContract>

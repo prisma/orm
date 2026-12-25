@@ -15,6 +15,7 @@ import {
   engineError,
   type JourneyContext,
   latestMigrationDirName,
+  latestMigrationToHash,
   parseJsonOutput,
   planMigrationAndSelfEmit,
   runContractEmit,
@@ -163,10 +164,13 @@ describe('Journey: MongoDB collections an extension declares', {
     'db update again changes nothing, under %s',
     async (dataLoss) => {
       const { ctx, db, state, before } = await setupApplied();
-      const recorded = await db
-        .collection('prisma_config')
-        .updateMany({}, { $set: { 'policies.dataProtection.dataLoss': dataLoss } });
-      expect(recorded.matchedCount).toBe(1);
+      await db.collection<{ _id: number }>('prisma_config').insertOne({
+        _id: 1,
+        policies: {
+          change: ['migrate', 'reconcile'],
+          dataProtection: { dataLoss, accessWidening: 'access-widening-with-consent' },
+        },
+      });
 
       const again = await runDbUpdate(ctx, ['--no-interactive', '--json']);
 
@@ -222,7 +226,14 @@ describe('Journey: MongoDB collections an extension declares', {
     writeContract(ctx, USER);
     expectSuccess(await runContractEmit(ctx), 'contract emit without the model');
 
-    const plan = await runMigrationPlan(ctx, ['--name', 'hand-over', '--no-interactive', '--json']);
+    const plan = await runMigrationPlan(ctx, [
+      '--from',
+      latestMigrationToHash(ctx),
+      '--name',
+      'hand-over',
+      '--no-interactive',
+      '--json',
+    ]);
 
     expectSuccess(plan, 'migration plan');
     expect(parseJsonOutput(plan)).toMatchObject({ operations: [] });
