@@ -63,7 +63,7 @@ Then run `prisma contract emit`. `prisma contract infer` and `prisma db schema` 
 
 **Give each field the type the view returns.** In PostgreSQL `count(*)` is a `bigint`, so `orders` is a `type.BigInt()`; to get a `number`, cast it in the view's SQL (`count(*)::int`) and declare `type.Int()`. `sum()` over a `numeric` column returns a `numeric` without precision, so `spent` is a bare `type.Decimal()`. If a type is wrong, `prisma db verify` names the type the view returns, and says to change either the field or the view's SQL.
 
-**Prisma takes your word for what is optional and what is unique.** No database records either for a view, so nothing checks them, and a mistake shows up in your results:
+**Prisma takes your word for what is optional and what is unique.** PostgreSQL doesn't record either for a view, so Prisma can't check them, and a mistake shows up in your results:
 
 - A field that you declare as required, but that can be null, gives you `null` where the types promise a value. `spent` is optional because `sum()` gives null when every price is null. When you aren't sure, call `.optional()`.
 - A unique key that isn't unique gives you one of several rows, and can attach the rows of an include to the wrong parent. State a key only when the view's SQL guarantees it. `customerId` is unique because the view groups by exactly that column.
@@ -75,9 +75,14 @@ Then run `prisma contract emit`. `prisma contract infer` and `prisma db schema` 
 | A row's identity | `.unique()` on a field, or `uniques` in `.attributes()` for several fields together |
 | A field | Every type a table's field can have, with `.optional()`, `.many()` and `.column()` |
 | Relations | `rel.belongsTo`, `rel.hasMany`, `rel.hasOne` and `rel.manyToMany` |
-| How strictly it is checked | `control: 'external'` in `.sql()`, the default: `db verify` fails when the view is missing or different. `control: 'observed'`, for a view that someone else may change: a difference is only a warning, and migrations leave no step for the view |
+| Who may change it | `control` in `.sql()`, as below |
 
-A view of the totals for each year and region, which another team owns, uses the last two:
+`control` has two values:
+
+- `'external'`, the default: `db verify` fails when the view is missing or different, and a migration has a place for its SQL.
+- `'observed'`, for a view that someone else owns and may change: a difference is only a warning, and migrations leave its SQL to its owner.
+
+Say another team owns a view of the totals for each year and region. Two fields identify its rows together:
 
 ```ts
 const RegionTotals = model('RegionTotals', {
@@ -102,7 +107,7 @@ A view can't state what Prisma would create, enforce or write:
 - a name for a unique key
 - row-level security
 
-TypeScript reports most of these where you pass the model to `defineContract`. The build refuses all of them and says what to write instead.
+TypeScript reports most of these where you pass the model to `defineContract`. `prisma contract emit`, or any code that loads the contract, refuses all of them and says what to write instead.
 
 ### Relations
 
@@ -122,9 +127,9 @@ A table needs `localFields` too when the view refers to it by another field than
 totals: rel.hasOne(CustomerTotals, { by: 'customerEmail', localFields: 'email' })
 ```
 
-When you declare both sides of a relation, they have to join on the same fields. The build refuses the relation if they don't, and names the fields to write. A foreign key that the junction or the other table states counts as a side too.
+When you declare both sides of a relation, they have to join on the same fields. Without `localFields` in this example, `Customer` would join on its `id` while the view refers to `email`. Such a contract is refused, with the fields to write.
 
-A many-to-many relation goes through a junction, a model whose rows link the two others. The junction has to be a table. `from` and `to` name its fields, `localFields` the fields of this model that `from` refers to, and `targetFields` the fields of the other model that `to` refers to:
+A many-to-many relation goes through a junction, a model whose rows link the two others. The junction has to be a table. If it states foreign keys, the relation has to agree with them. `from` and `to` name its fields, `localFields` the fields of this model that `from` refers to, and `targetFields` the fields of the other model that `to` refers to. Both default to the primary key, or to the only unique key of a view if it has one field. This relation goes into `Customer`:
 
 ```ts
 // CustomerRegion is a table with customerId, year and region
@@ -149,8 +154,12 @@ Prisma leaves a step for your SQL in the migration:
      FROM "public"."order" GROUP BY customer_id`,
    ```
 
-   For a materialized view write `CREATE MATERIALIZED VIEW IF NOT EXISTS … AS SELECT …`. Add the view's grants, and the indexes of a materialized view, to the same string, separated by semicolons. Both statements also run on a database that already has the view with the same columns; `IF NOT EXISTS` then keeps the view as it is, with its old SQL.
-3. Run the file with `node`, which writes the migration's operations.
+   For a materialized view write `CREATE MATERIALIZED VIEW IF NOT EXISTS … AS SELECT …`.
+
+   Add the view's grants to the same string after a semicolon, and for a materialized view its indexes, with a name and as `CREATE INDEX IF NOT EXISTS`.
+
+   This SQL also runs on a database that already has the view with the same columns. There `CREATE OR REPLACE VIEW` gives the view your SQL, and `CREATE MATERIALIZED VIEW IF NOT EXISTS` leaves it as it is.
+3. Run the file with `node`, as in `node migrations/app/20270105T0930_customer_totals/migration.ts`. That writes the migration's operations.
 4. Run `prisma db migrate`. It creates the tables and the view in one transaction, and rolls back if the view doesn't match its declaration.
 
 If the database has the view already and you don't use migrations there, run `prisma db sign`. It checks the view, and records in the database that it matches the contract.
@@ -182,12 +191,12 @@ Prisma doesn't refresh a materialized view. Do it with raw SQL when you need to:
 
 This is for a column that is added, removed or renamed, or gets another type. A change to `.optional()` or `.unique()` alone needs nothing from the database, and its migration has no steps.
 
-Change the declaration, then run `prisma contract emit` and `prisma migration plan`. The migration has a step for the view with a `placeholder(...)`, and a comment that shows the statements to put there. They drop the view and create it again, because PostgreSQL's `CREATE OR REPLACE VIEW` can only add columns at the end:
+Change the declaration, then run `prisma contract emit` and `prisma migration plan`. The migration has a step with a `placeholder(...)` for a view that isn't `'observed'`. Its comment has the statements for you to complete. They drop the view and create it again, because PostgreSQL's `CREATE OR REPLACE VIEW` can add columns at the end and nothing else. Here `orders` becomes an `int`:
 
 ```ts
 sql: `DROP VIEW "public"."customer_totals";
   CREATE VIEW "public"."customer_totals" AS
-  SELECT customer_id, count(*) AS orders, sum(price) AS spent, max(price) AS largest
+  SELECT customer_id, count(*)::int AS orders, sum(price) AS spent
   FROM "public"."order" GROUP BY customer_id`,
 ```
 
@@ -196,14 +205,19 @@ sql: `DROP VIEW "public"."customer_totals";
 
 ### Only its SQL changes
 
-When the columns stay the same, the contract does too, so `migration plan` has nothing to plan. Start from the SQL the database has now, which `SELECT pg_get_viewdef('customer_totals'::regclass, true)` gives: when a column was renamed since, the last migration has the old name.
+When the columns stay the same, the contract does too, so `migration plan` has nothing to plan. You write the step yourself.
 
-If you are about to write a migration anyway, add a [step of your own](#write-a-step-of-your-own) to it. Every `db migrate` runs it, so this is the simpler way.
+Start from the SQL that the database has now: `SELECT pg_get_viewdef('customer_totals'::regclass, true)`. The last migration may be out of date, because PostgreSQL changes a view's SQL when you rename a column that the view reads.
 
-To ship the change alone, write a migration that starts and ends at the current contract. A plain `db migrate` skips such a migration and reports "Already up to date", because the database is already at that contract. So the change gets an id, and the ref you deploy to requires that id. A ref is a name such as `production` for the contract an environment should be at; `prisma migration ref list` shows yours, and `prisma migration ref set production <migration>` makes one.
+There are two ways to ship the change:
 
-1. Run `prisma migration new --name skip_free_orders --from <migration>`, with the name of the directory of your newest migration.
-2. In its `migration.ts`, write the SQL in a data transform. That is the kind of step that can carry an id, its `invariantId`. `End` and `endContract` are imported by the generated file already; add the two other imports and `db`:
+- **With another change to the contract.** Add a [step of your own](#write-a-step-of-your-own) to that migration. Every database gets it, however it is migrated, so choose this way if you can.
+- **Alone.** Write a migration that starts and ends at the current contract, as follows.
+
+A plain `db migrate` skips a migration that starts and ends at one contract, and reports "Already up to date", because the database is at that contract. So the change gets an id, called an invariant, and a ref requires it. A ref is a file in your repository that names the contract a deploy goes to and the invariants it needs, such as `production`. `prisma migration ref list` shows yours. If you have none, make one with `prisma migration ref set production <migration>`, with the directory name of your newest migration, and deploy with `prisma db migrate --to production`.
+
+1. Run `prisma migration new --name skip_refunds --from <migration>`, also with the directory name of your newest migration.
+2. In its `migration.ts`, write the SQL in a data transform. No data changes here, but it is the step that can carry an invariant. The generated file already imports `End` and `endContract`. Add this above the class:
 
    ```ts
    import postgres from '@prisma/orm-postgres/runtime';
@@ -212,36 +226,47 @@ To ship the change alone, write a migration that starts and ends at the current 
    const db = postgres({ contract: contractFromJson<End>(endContract) });
    ```
 
+   and this to the list that `operations` returns:
+
    ```ts
-   // in the list that `operations` returns
-   this.dataTransform(this.endContract, 'skip-free-orders', {
-     invariantId: 'skip-free-orders',
+   this.dataTransform(this.endContract, 'skip-refunds', {
+     invariantId: 'skip-refunds',
      run: () =>
        db.raw.sql`CREATE OR REPLACE VIEW "public"."customer_totals" AS
-         SELECT customer_id, count(*) AS orders, sum(price) AS spent
-         FROM "public"."order" WHERE price > 0 GROUP BY customer_id`
+         SELECT customer_id, count(*) AS orders, sum(price) FILTER (WHERE price > 0) AS spent
+         FROM "public"."order" GROUP BY customer_id`
          .affectedCount()
          .build(),
    }),
    ```
 
-   A materialized view can't be replaced, so give `run` a list with one function for each statement:
+   `.affectedCount()` is how a raw statement that returns no rows is written. Each statement here is a query of its own, so several don't fit in one string. A materialized view can't be replaced, so give `run` a list:
 
    ```ts
    run: [
      () => db.raw.sql`DROP MATERIALIZED VIEW "public"."customer_totals"`.affectedCount().build(),
      () => db.raw.sql`CREATE MATERIALIZED VIEW "public"."customer_totals" AS SELECT …`.affectedCount().build(),
-     () => db.raw.sql`CREATE UNIQUE INDEX ON "public"."customer_totals" (customer_id)`.affectedCount().build(),
+     () => db.raw.sql`CREATE UNIQUE INDEX customer_totals_key ON "public"."customer_totals" (customer_id)`.affectedCount().build(),
+     () => db.raw.sql`GRANT SELECT ON "public"."customer_totals" TO reporting`.affectedCount().build(),
    ],
    ```
 3. Run the file with `node`.
-4. Run `prisma migration ref invariant add production skip-free-orders`, and then `prisma db migrate --to production`.
+4. Run `prisma migration ref invariant add production skip-refunds`, and commit the ref with the migration.
+5. Run `prisma db migrate --to production`, on your own database too. `--to` names the ref; it doesn't decide which database is changed.
 
-From then on, move the ref after each later migration with `prisma migration ref set production <migration>`, and migrate every database with `--to production`: your own, and those that tests and CI build from nothing. One that a plain `db migrate` takes past this migration keeps the old SQL without a word, and a later `db migrate --to production` refuses it with `MIGRATION.NO_INVARIANT_PATH`.
+From then on:
+
+- **A new database,** as tests and CI build one, always needs `prisma db migrate --to production`. A plain `db migrate` builds it with the old SQL, and neither it nor `db verify` says so.
+- **A database that exists** has to run it once before the next migration that changes the contract. After that, a plain `db migrate` does as well.
+- **A database that went past the change** keeps the old SQL, and `db migrate --to production` refuses it with `MIGRATION.NO_INVARIANT_PATH`. Build a test database again. For one that you can't, the error says how to write the change as another migration.
+- **After each later migration,** move the ref with `prisma migration ref set production <migration>`. It keeps the invariants.
 
 ### A table under the view changes
 
-PostgreSQL refuses to drop a column that a view reads, or to change its type. `db migrate` then fails, changes nothing, and names the views. In that migration, drop the view in a [step of your own](#write-a-step-of-your-own) before the change, and create it again in one after it. Renaming a column or a table needs neither: the view follows. Plan it with `--rename`, as in `prisma migration plan --rename Order.price:Order.amount`.
+- **A column or a table is renamed.** The view follows, and you need no step. Plan it with `--rename`, as in `prisma migration plan --rename Order.price:Order.amount`.
+- **A column that the view reads is dropped, or gets another type.** PostgreSQL refuses that while the view exists. `db migrate` then fails, changes nothing, and names the views. In that migration, add a [step of your own](#write-a-step-of-your-own) that drops the view before the change, and one that creates it again after the change. If the view's declaration changes in the same migration, the step at the end is there already: leave the `DROP VIEW` out of it and use it to create the view.
+
+A view that reads another view has to be dropped before it and created after it.
 
 ### Write a step of your own
 
@@ -261,7 +286,7 @@ rawSql({
 }),
 ```
 
-Leave `postcheck` empty: a step whose postchecks already hold is skipped, and a check that the view exists would skip its replacement. `widening` is the class for creating, changing and dropping a view, because it holds no data of its own.
+`execute` can hold any SQL, such as a `CREATE VIEW`. Leave `postcheck` empty. Prisma skips a step whose postchecks hold already, and a check that the view exists holds for the old view, so its replacement would be skipped. `operationClass` says what the step can do to your data. `widening` is right for creating, changing and dropping a view, because its rows can always be computed again.
 
 ## Remove the view
 
@@ -271,7 +296,11 @@ To replace a view with a table, change `view` to `table` and give the model a pr
 
 ## Move from a table that Prisma doesn't manage
 
-In Prisma 8.0 the way to read a view was a model declared as a table, with `control: 'external'` or `'observed'` in TypeScript. The client still reads such a model. With `'observed'`, `db verify` only warns about it; with `'external'` it fails, because it finds no table of that name. To declare the model as read from a view, change `table` to `view`, remove `.id()` and foreign keys, and plan a migration. It drops nothing. Unless the view is `'observed'`, it has a step whose comment gives the statement that keeps the view the database has.
+In Prisma 8.0 the way to read a view was a model declared as a table, with `control: 'external'` or `'observed'` in TypeScript. The client still reads such a model. With `'observed'`, `db verify` only warns about it; with `'external'` it fails, because it finds no table of that name. To declare the model as read from a view:
+
+1. Change `table` to `view`, and remove `.id()` and foreign keys.
+2. Run `prisma contract emit` and `prisma migration plan`. The plan drops nothing.
+3. If the view isn't `'observed'`, the migration has a step for it. Complete the statement in its comment with the view's SQL. A database that has the view keeps it, and an empty one gets it.
 
 ## See also
 
