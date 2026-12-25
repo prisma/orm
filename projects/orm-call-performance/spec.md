@@ -16,7 +16,7 @@ The cost is mostly ours, not the database's:
 
 - **Reading rows.** A row crosses about six async layers, one at a time, and exists as three different objects on the way. Every value gets its own promise.
 - **Planning writes.** Every write is planned as a graph of steps, then folded into one statement.
-- **Memory that outlives its call.** Every call makes a few objects with getters written inline. V8 gives each such object a hidden class of its own in long-lived memory, and that class holds the whole call until a full collection. Young collections take 8 ms where 2 would do.
+- **Memory that outlives its call.** V8 gives an object with an inline getter, and a generator function, a hidden class of its own in long-lived memory. When one is made during a call, that class holds the whole call until a full collection. Using an object as a prototype, and a `WeakMap` entry whose value refers to its key, do the same. A finished call keeps 8 to 20 KB this way, and a server with ten calls under way spends 12 ms in each young collection where 5 would do.
 - **Repeated work.** Parameters of one immutable query tree are collected several times, comparison methods are created and never called, and aggregate methods are redefined on every chain call.
 
 ## What the spikes showed
@@ -47,7 +47,7 @@ Every request returns the same data as raw pg. Of the 3,317 tests of the framewo
 | Read all awaited rows in one pass, with codecs that don't wait | 500 rows | 260% | 91% | 47% |
 | One row source for loops and awaited results | 500 rows, `for await` | 244% | 87% | 41% |
 | Do per-query work once | Customer + 10 orders + items | 111% | 81% | 16% |
-| Start plain writes from their one statement | Create a customer | 142% | 88% | 36% |
+| Build a plain write's one statement directly | Create a customer | 142% | 88% | 36% |
 | No inline getters in objects made per call | One customer | 82% | 74% | 28% |
 
 Percentages are of Prisma 7's Node CPU in the same run. The last row was measured with the rows pg parsed kept, so both its numbers are a little low.
@@ -95,11 +95,13 @@ The decision record on asynchronous codecs foresaw this: a synchronous path adde
 - Define the aggregate methods once per collection class and client.
 - Reuse a column's frozen codec reference, and look its codec up by that reference.
 - Skip the copies made for middleware that changes plans or parameters when no middleware does.
-- Don't write getters inline in an object made on every call. A value that is known gets a plain property. One that changes over time, such as whether a transaction has ended, gets a class with the getter on its prototype. That getter must not read a private field, because the clients inherit from the transaction object.
+- Leave nothing behind in long-lived memory: no getters written inline, generator functions created, prototypes made or self-referring `WeakMap` entries added during a call.
 
-### 5. Plain writes start from their statement
+### 5. Plan a write without steps that are then thrown away
 
-A `create()` without relations, and an `updateFirst()` whose condition names one row by a unique key, always fold to one statement on a database with `RETURNING`. We build that statement directly and hand it to the code that runs every other write, as a graph with one node. Every other write is planned as now. A test generated from the conditions the short route accepts proves that both routes give the same statement.
+Every write is planned as a graph of steps, and rules then fold steps together. With `RETURNING`, the plan includes a read-back that is always folded into the write, and an update by unique key includes a lookup that is folded as well. The planner now leaves both out when the check that the rule makes says that it would fold them, and it stops doing some work twice. In a trial, our own time fell by a quarter for a create, by more than a third for an update by key, and by a tenth for a nested create.
+
+The first design built the statement of a plain write directly, beside the planner. In the trial it saved only 4 to 6 µs more per call, and it would have been a second place that decides what a write means. The spike did that, so its numbers for writes above are better than this design gives by itself.
 
 ### 6. Then the rest of the gap to pg
 

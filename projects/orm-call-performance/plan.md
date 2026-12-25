@@ -6,10 +6,10 @@ Derived from the [spec](spec.md). Each slice is one pull request with its own be
 
 | # | Slice | Depends on | State |
 |---|---|---|---|
-| 1 | The shop benchmark is in the repository, in `benchmarks/shop` | – | Merged |
-| 2 | A call leaves nothing behind for the garbage collector | – | Not started |
-| 3 | One decoder, and codecs that never wait | – | Not started |
-| 4 | Plain writes start from their one statement | – | Not started |
+| 1 | The shop benchmark is in the repository, in `benchmarks/shop` | – | Merged, #31684 |
+| 2 | A call leaves nothing behind for the garbage collector | – | In review, #31681 |
+| 3 | One decoder, and codecs that never wait | – | In review, #31682 |
+| 4 | Write plans without wasted steps | – | Not started |
 | 5a | A statement's rows come from one row source | 3 | Not started |
 | 5b | The PostgreSQL driver answers with every row at once | 5a | Not started |
 | 5c | The ORM and Supabase pass whole results on | 4, 5b | Not started |
@@ -32,10 +32,9 @@ Two slices run at once, because each needs builds and tests on a shared machine:
 
 ## 2. A call leaves nothing behind for the garbage collector
 
-- **Outcome:** objects made on every call have no inline getters, so a finished call is freed by the next young collection.
-- **Criteria:** spec criteria 3 and 16. `tx.invalidated` still changes when read through each client, and a spread activity handle keeps `intercepted`. A test measures how much long-lived memory grows per call; it fails on today's code. A lint rule reports getters in object literals in the packages every call passes through, with named exceptions.
-- **Validation:** tests of `framework-components`, `sql-runtime` and `sql-orm-client`.
-- **Notes:** the places are the client activity's `id`, the statement activity's `annotations`, `intercepted` on the activity handle and on `guardedHandle`, `invalidated` on the transaction context, the state in `runtime-transaction.ts`, and the callback tools' `indexes`. One existing test expects annotations to be read lazily. The numbers come from the coordinator's scripts and are repeated once slice 1 has merged.
+- **Outcome:** a finished call is freed by the next young collection.
+- **Criteria:** spec criteria 3 and 16. `tx.invalidated` still changes when read through each client, and a spread activity handle keeps `intercepted`. A test measures how much long-lived memory grows per call. A lint rule reports getters in object literals and generator functions created during a call, with named exceptions.
+- **Validation:** tests of `framework-components`, `sql-runtime`, `sql-orm-client` and the four SQL clients' transaction members.
 
 ## 3. One decoder, and codecs that never wait
 
@@ -44,19 +43,19 @@ Two slices run at once, because each needs builds and tests on a shared machine:
 - **Validation:** tests of `relational-core`, `sql-runtime`, the PostgreSQL, MySQL and SQLite targets and the extensions with codecs.
 - **Notes:** updates the decision record on asynchronous codecs and the codec authoring guide. Rows as lists of values reach the decoder only in slice 5b, which checks criterion 13 again end to end.
 
-## 4. Plain writes start from their one statement
+## 4. Write plans without wasted steps
 
-- **Outcome:** a plain `create()` and an `updateFirst()` by unique key build their statement without planning a graph, and run as a graph with one node through the code every other write uses.
-- **Criteria:** spec criteria 1 for plain writes, and 5. A generated test shows that both routes give the same statement and result for everything the short route accepts.
+- **Outcome:** planning a write leaves out the read-back and the lookup when they would be folded away, for every kind of write.
+- **Criteria:** spec criteria 3, 5 and 16. A generated test shows that the shorter plan gives the same statements, parameters, results and errors as the full one, and that nothing is left out on a database without `RETURNING`.
 - **Validation:** tests of `sql-orm-client`.
-- **Notes:** the spike skipped the graph code, so measure first what the one-node graph costs. If a create then stays above 90% of Prisma 7 with the other changes in place, come back to the design. It merges before 5c, because both change how the ORM runs a graph.
+- **Notes:** a create does not get below 90% of Prisma 7 with this slice alone; the checkpoint decides whether more is needed after slices 5 and 6. Updates the design record on nested mutations. It merges before 5c, because both change how the ORM runs a graph.
 
 ## 5. Rows from one source
 
 The riskiest work, in three pull requests that each leave `main` correct. The gain is judged for the three together.
 
-- **5a, the row source:** the framework has `StatementRows`; `streamStatement`, `runQuery` and the SQL runtime use it, and drivers still answer row by row. Criteria 7 to 10, 14 and 16. Tests of `framework-components`, `sql-runtime` and the MongoDB runtime.
-- **5b, `queryAll`:** the PostgreSQL driver has it through pg's own array mode, every wrapper passes it on, and leaving it out of one of ours fails the typecheck. Criteria 6, 13 and 15. Tests of the driver, `sql-runtime`, Supabase and the cache middleware.
+- **5a, the row source:** the framework has `StatementRows`; `streamStatement`, `runQuery` and the SQL runtime use it, and drivers still answer row by row. The MongoDB runtime and client stop creating generator functions during a call, and slice 2's lint rule covers them. Criteria 7 to 10, 14 and 16. Tests of `framework-components`, `sql-runtime` and the MongoDB runtime.
+- **5b, `queryAll`:** the PostgreSQL driver has it through pg's own array mode, every wrapper passes it on, `TransactionQueryable` from slice 2 included, and leaving it out of one of ours fails the typecheck. Criteria 6, 13 and 15. Tests of the driver, `sql-runtime`, Supabase and the cache middleware.
 - **5c, the layers above:** the ORM and Supabase pass whole results on, through one shared helper for "open this on the first read". Criteria 1 for reads, 5 and 6. Tests of `sql-orm-client` and Supabase.
 
 They update the decision records on the async iterable result and on the driver and codec boundary, and list every published name they add with who imports it.
