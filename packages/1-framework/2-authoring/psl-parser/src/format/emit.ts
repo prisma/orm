@@ -15,7 +15,9 @@ import {
   NamespaceDeclarationAst,
   TypesBlockAst,
 } from '../syntax/ast/declarations';
-import { type SyntaxElement, SyntaxNode, type SyntaxToken } from '../syntax/red';
+import { findChildToken } from '../syntax/ast-helpers';
+import { nonTriviaSibling } from '../syntax/navigation';
+import { type SyntaxElement, SyntaxNode, SyntaxToken } from '../syntax/red';
 import type { TokenKind } from '../tokenizer';
 
 export function emitDocument(document: DocumentAst, indentUnit: string, newline: string): string {
@@ -446,18 +448,24 @@ function emitBlockBody(
   classify: MemberClassifier,
 ): void {
   const children = Array.from(node.children());
-  const openIndex = children.findIndex((el) => !(el instanceof SyntaxNode) && el.kind === 'LBrace');
+  const brace = findChildToken(node, 'LBrace');
+  if (!brace) {
+    throw new InvariantError(`Missing opening brace for ${node.kind} at offset ${node.offset}`);
+  }
 
   const headerComments = streamHeader(writer, node);
-  const openingComment = sameLineCommentAfter(children, openIndex);
-  if (openingComment !== undefined) headerComments.push(openingComment);
+  // A /// before the brace must stay separate from any documentation inside the block.
+  const endsWithDocComment = headerComments.at(-1)?.startsWith('///');
+  const openingComment = endsWithDocComment ? undefined : sameLineTrailingComment(brace);
+  if (openingComment) headerComments.push(openingComment.text);
   const [firstComment, ...otherComments] = headerComments;
   if (firstComment !== undefined) writer.comment(firstComment);
   else writer.newline();
 
   writer.indent();
   for (const comment of otherComments) writer.comment(comment);
-  walkRegion(writer, children, 'RBrace', classify);
+  if (endsWithDocComment && nonTriviaSibling(brace, 'next') instanceof SyntaxNode) writer.blank();
+  walkRegion(writer, children, openingComment ?? brace, classify);
   writer.unindent();
 
   writer.writeRaw('}');
@@ -498,70 +506,63 @@ function streamHeader(writer: LineWriter, node: SyntaxNode): string[] {
 function walkRegion(
   writer: LineWriter,
   elements: readonly SyntaxElement[],
-  closeKind: 'RBrace' | undefined,
+  headerEnd: SyntaxToken | undefined,
   classify: MemberClassifier,
 ): void {
-  let sawOpenBrace = closeKind === undefined;
   let sawContent = false;
   let lastWasRegular = false;
-  let ledByComment = false;
+  let leadingComment = headerEnd?.kind === 'Comment' ? headerEnd : undefined;
   let newlines = 0;
 
-  for (let i = 0; i < elements.length; i++) {
+  const startIndex = headerEnd ? headerEnd.index + 1 : 0;
+  for (let i = startIndex; i < elements.length; i++) {
     const element = elements[i];
     if (element === undefined) continue;
 
+    if (element.kind === 'RBrace') break;
+    if (element.kind === 'Whitespace') continue;
+    if (element.kind === 'Newline') {
+      newlines += 1;
+      continue;
+    }
+
+    // A blank line keeps a /// comment from documenting the next block member.
+    if (headerEnd && newlines >= 2 && leadingComment?.text.startsWith('///')) writer.blank();
+
     if (element instanceof SyntaxNode) {
-      if (!sawOpenBrace) continue;
       const member = classify(element);
       if (member === undefined) {
         throw new InvariantError(
           `Formatter has no rule for a ${element.kind} node at offset ${element.offset}; formatting would drop its text`,
         );
       }
-      if (!ledByComment) {
+      if (!leadingComment) {
         if (newlines >= 2 && sawContent && !writer.lastIsBlank()) writer.blank();
         else if (separationBlankWanted(writer, member.category, sawContent, lastWasRegular)) {
           writer.blank();
         }
       }
 
-      const trailing = sameLineTrailingComment(elements, i);
-      closeContinuation(writer, member.emit(trailing.text));
-      if (trailing.index !== undefined) i = trailing.index;
+      const trailing = sameLineTrailingComment(element);
+      closeContinuation(writer, member.emit(trailing?.text));
+      if (trailing) i = trailing.index;
       sawContent = true;
       lastWasRegular = member.category !== 'blockAttribute';
-      ledByComment = false;
+      leadingComment = undefined;
       newlines = 0;
       continue;
     }
 
-    if (element.kind === 'LBrace' && closeKind === 'RBrace' && !sawOpenBrace) {
-      sawOpenBrace = true;
-      newlines = 0;
-      continue;
-    }
-    if (!sawOpenBrace) continue;
-    if (closeKind === 'RBrace' && element.kind === 'RBrace') break;
-    if (element.kind === 'Whitespace') continue;
-    if (element.kind === 'Newline') {
-      newlines += 1;
-      continue;
-    }
     if (element.kind === 'Comment') {
-      if (closeKind === 'RBrace' && newlines === 0 && !sawContent) {
-        // Same-line comment trailing the opening `{`: owned by the block header.
-        continue;
-      }
       if (newlines >= 2 && sawContent && !writer.lastIsBlank()) writer.blank();
-      else if (!ledByComment) {
+      else if (!leadingComment) {
         const led = leadingMemberAfter(elements, i, classify);
         if (led && separationBlankWanted(writer, led, sawContent, lastWasRegular)) writer.blank();
       }
       writer.writeRaw(element.text);
       writer.newline();
       sawContent = true;
-      ledByComment = true;
+      leadingComment = element;
       newlines = 0;
     }
   }
@@ -592,34 +593,10 @@ function leadingMemberAfter(
   return undefined;
 }
 
-function sameLineTrailingComment(
-  elements: readonly SyntaxElement[],
-  memberIndex: number,
-): { text: string | undefined; index: number | undefined } {
-  for (let i = memberIndex + 1; i < elements.length; i++) {
-    const element = elements[i];
-    if (element === undefined) continue;
-    if (element instanceof SyntaxNode) break;
-    if (element.kind === 'Whitespace') continue;
-    if (element.kind === 'Comment') return { text: element.text, index: i };
-    break;
-  }
-  return { text: undefined, index: undefined };
-}
-
-function sameLineCommentAfter(
-  children: readonly SyntaxElement[],
-  openIndex: number,
-): string | undefined {
-  for (let i = openIndex + 1; i < children.length; i++) {
-    const child = children[i];
-    if (child === undefined) continue;
-    if (child instanceof SyntaxNode) return undefined;
-    if (child.kind === 'Whitespace') continue;
-    if (child.kind === 'Comment') return child.text;
-    return undefined;
-  }
-  return undefined;
+function sameLineTrailingComment(element: SyntaxElement): SyntaxToken | undefined {
+  let next = element.nextSiblingOrToken;
+  while (next?.kind === 'Whitespace') next = next.nextSiblingOrToken;
+  return next instanceof SyntaxToken && next.kind === 'Comment' ? next : undefined;
 }
 
 interface AlignmentColumns {
