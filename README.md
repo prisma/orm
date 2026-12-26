@@ -1,6 +1,6 @@
 # MongoDB GA: what needs you
 
-**26 pull requests to approve, and 3 other things.** Updated 2026-12-26 00:58 UTC.
+**28 pull requests to approve, and 3 other things.** Updated 2026-12-26 02:00 UTC.
 
 ## Pull requests to approve
 
@@ -34,6 +34,8 @@ Best from the top: those hold up the most other work. You can approve one before
 | 24 | [#31660](https://github.com/prisma/orm/pull/31660) | Rules added by hand to a validator are reported, and `db migrate` stops before it removes one | A deploy can stop where 8.0.1 deleted the rule. The new option `removeConditions` is stored with a migration and is final at GA. `db update` still removes the rule, and prints it | ✅ Ready | Merges after [#31646](https://github.com/prisma/orm/pull/31646) |
 | 25 | [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | Only texts, but on every database, and in the framework folder. `db update` still drops an index without asking | ✅ Ready |  |
 | 26 | [#31704](https://github.com/prisma/orm/pull/31704) | Two clearer sentences of the command line: what to do after a failed migration, and why an apply skipped operations | Only texts, but on every database, and in the framework folder. It can merge at any time | ✅ Ready |  |
+| 27 | [#31698](https://github.com/prisma/orm/pull/31698) | Collection names that begin with `prisma_` are reserved for Prisma on MongoDB, so that an older release never drops a collection a later one adds | A few projects have to rename a collection, and users of an extension with such a name wait for its author. In one case nobody is told that documents stayed in the old collection: the new application was deployed before `db update`, without a copy of the signed contract | ✅ Ready |  |
+| 28 | [#31703](https://github.com/prisma/orm/pull/31703) | `db sign` and `db verify` say that a collection with a reserved name is there, and how to rename it | Only text. The two MongoDB packages publish one function and one optional member more. Merges after [#31698](https://github.com/prisma/orm/pull/31698) | 🔄 Checks running. You can approve | Merges after [#31698](https://github.com/prisma/orm/pull/31698) |
 
 ## Other things that need you
 
@@ -49,8 +51,6 @@ Best from the top: those hold up the most other work. You can approve one before
 | --- | --- | --- |
 | [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Passed my check. Waits for [#31624](https://github.com/prisma/orm/pull/31624) to merge |
 | [#31696](https://github.com/prisma/orm/pull/31696) | `db migrate` records which steps of a migration have finished, so that a second run repeats none | In work, in two parts that merge together |
-| [#31698](https://github.com/prisma/orm/pull/31698) | Collection names that begin with `prisma_` are reserved for Prisma | Passed my check. Corrections of texts, then the review bot |
-| [#31703](https://github.com/prisma/orm/pull/31703) | `db sign` and `db verify` say that a collection with a reserved name is there, and how to rename it | Ready. Comes to you together with [#31698](https://github.com/prisma/orm/pull/31698), which merges first |
 | [#31625](https://github.com/prisma/orm/pull/31625) | Each relation gets an index | Waits for [#31619](https://github.com/prisma/orm/pull/31619), [#31637](https://github.com/prisma/orm/pull/31637) and your permission above |
 | [#31643](https://github.com/prisma/orm/pull/31643) | `db.transaction()` with the ORM | Passed my check. Waits for [#31621](https://github.com/prisma/orm/pull/31621), [#31627](https://github.com/prisma/orm/pull/31627) and [#31633](https://github.com/prisma/orm/pull/31633) |
 | [#31629](https://github.com/prisma/orm/pull/31629) | The Prisma 6 reader accepts ids of any type | In work. Waits for [#31632](https://github.com/prisma/orm/pull/31632) |
