@@ -1,9 +1,10 @@
+import { isDeepStrictEqual } from 'node:util';
 import { int4Column, textColumn } from '@internal/adapter-postgres/column-types';
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { AnyExpression } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
-import { describe, expect, it, vi } from 'vitest';
+import { expect } from 'vitest';
 import { Collection } from '../../src/collection';
 import { all, and, or } from '../../src/filters';
 import type { CollectionState } from '../../src/types';
@@ -25,29 +26,7 @@ import {
   statedCapabilities,
   withCapabilities,
 } from '../helpers';
-
-type Step = 'readBack' | 'lookupOfUpdateAll' | 'lookupOfUpdateFirst';
-
-const route = vi.hoisted(() => ({ full: false, skipped: new Set<string>() }));
-
-vi.mock('../../src/statement-graph/skipped-steps', async (importOriginal) => {
-  const steps = await importOriginal<typeof import('../../src/statement-graph/skipped-steps')>();
-  const unlessFull = <Args extends unknown[], Skip>(
-    step: Step,
-    decide: (...args: Args) => Skip,
-  ) => {
-    return (...args: Args) => {
-      const skip = route.full ? undefined : decide(...args);
-      if (skip) route.skipped.add(step);
-      return skip;
-    };
-  };
-  return {
-    writeReadBackBy: unlessFull('readBack', steps.writeReadBackBy),
-    skipsLookupOfUpdateAll: unlessFull('lookupOfUpdateAll', steps.skipsLookupOfUpdateAll),
-    skipsLookupOfUpdateFirst: unlessFull('lookupOfUpdateFirst', steps.skipsLookupOfUpdateFirst),
-  };
-});
+import { route, type Step } from './skipped-steps-switch';
 
 type Data = Record<string, unknown>;
 type Fields = Record<
@@ -285,7 +264,7 @@ function changesOf(subject: Subject): readonly Change[] {
 
 type Call = (c: Chain) => PromiseLike<unknown>;
 
-const operations: Record<string, (subject: Subject) => readonly Call[]> = {
+export const operations: Record<string, (subject: Subject) => readonly Call[]> = {
   create: ({ row, nested, variant }) => {
     const through = (c: Chain) => (variant === undefined ? c : c.variant(variant));
     return [
@@ -341,21 +320,16 @@ function storedRow({ row }: Subject, columns: readonly string[]): Data {
   return Object.fromEntries(columns.map((column) => [column, row[column] ?? `stored ${column}`]));
 }
 
-async function outcomeOf(
-  subject: Subject,
-  context: ExecutionContext<Contract<SqlStorage>>,
-  change: (c: Chain) => Chain,
-  call: Call,
-  found: boolean,
-) {
+/** A database that records what it is sent, and finds the subject's row or none. */
+function recordingRuntime(subject: Subject) {
   const runtime = createMockRuntime();
   const { query, execute } = runtime;
-  const sent: unknown[] = [];
+  const database = { found: true, sent: [] as unknown[] };
   const scope = Object.assign(runtime, {
     transaction: async (run: (tx: unknown) => unknown) => {
-      sent.push('BEGIN');
+      database.sent.push('BEGIN');
       const result = await run(scope);
-      sent.push('COMMIT');
+      database.sent.push('COMMIT');
       return result;
     },
     query: (plan: Parameters<typeof query>[0]) => {
@@ -363,24 +337,37 @@ async function outcomeOf(
         ast: { returning?: { alias: string }[]; projection?: { alias: string }[] };
       };
       const columns = (ast.returning ?? ast.projection ?? []).map(({ alias }) => alias);
-      runtime.setNextResults([found ? [storedRow(subject, columns)] : []]);
-      sent.push({ ast, params: plan.params });
+      runtime.setNextResults([database.found ? [storedRow(subject, columns)] : []]);
+      database.sent.push({ ast, params: plan.params });
       return query(plan);
     },
     execute: (plan: Parameters<typeof execute>[0]) => {
-      sent.push({ ast: plan.ast, params: plan.params });
+      database.sent.push({ ast: plan.ast, params: plan.params });
       return execute(plan);
     },
   });
-  const collection = new Collection({ runtime: scope as never, context }, subject.model, {
-    namespaceId: 'public',
-  }) as unknown as Chain;
-  const settled = await (async () => ({ rows: await call(change(collection)) }))().catch(
-    (error: Error) => ({
-      error: { ...error, name: error.name, message: error.message },
-    }),
-  );
-  return { settled, sent };
+  return { database, scope };
+}
+
+/** Applies `change` once, for every call on the result: a collection does not change after it is made. */
+function changed(collection: Chain, change: (c: Chain) => Chain): () => Chain {
+  try {
+    const result = change(collection);
+    return () => result;
+  } catch (error) {
+    return () => {
+      throw error;
+    };
+  }
+}
+
+async function settle(call: () => PromiseLike<unknown>) {
+  try {
+    return { rows: await call() };
+  } catch (thrown) {
+    const error = thrown as Error;
+    return { error: { ...error, name: error.name, message: error.message } };
+  }
 }
 
 const capabilitySets = {
@@ -390,7 +377,7 @@ const capabilitySets = {
 };
 
 /** Plans and runs every case both ways, and returns the steps that were left out and whether some case left none out. */
-async function compareRoutes(
+export async function compareRoutes(
   calls: (subject: Subject) => readonly Call[],
   capabilities: keyof typeof capabilitySets,
 ) {
@@ -398,19 +385,32 @@ async function compareRoutes(
   let builtInFull = false;
   for (const subject of subjects) {
     const context = contextOf(withCapabilities(subject.contract, capabilitySets[capabilities]));
+    const { database, scope } = recordingRuntime(subject);
+    const collection = new Collection({ runtime: scope as never, context }, subject.model, {
+      namespaceId: 'public',
+    }) as unknown as Chain;
+    const outcomeOf = async (call: Call, chain: () => Chain) => {
+      const sent: unknown[] = [];
+      database.sent = sent;
+      return { settled: await settle(async () => call(chain())), sent };
+    };
+    const subjectCalls = calls(subject);
     for (const { name, apply } of changesOf(subject)) {
-      for (const [index, call] of calls(subject).entries()) {
+      const chain = changed(collection, apply);
+      for (const [index, call] of subjectCalls.entries()) {
         for (const found of [true, false]) {
+          database.found = found;
           route.full = false;
           route.skipped.clear();
-          const skipping = await outcomeOf(subject, context, apply, call, found);
+          const skipping = await outcomeOf(call, chain);
           for (const step of route.skipped) skipped.add(step);
           builtInFull ||= route.skipped.size === 0;
           route.full = true;
-          const full = await outcomeOf(subject, context, apply, call, found);
-          expect(skipping, `${name}; call ${index}; ${found ? 'a row' : 'no row'}`).toStrictEqual(
-            full,
-          );
+          const full = await outcomeOf(call, chain);
+          if (!isDeepStrictEqual(skipping, full)) {
+            const label = `${name}; call ${index}; ${found ? 'a row' : 'no row'}`;
+            expect(skipping, label).toStrictEqual(full);
+          }
         }
       }
     }
@@ -418,34 +418,10 @@ async function compareRoutes(
   return { skipped: [...skipped].sort(), builtInFull };
 }
 
-const stepsLeftOutBy: Record<string, readonly Step[]> = {
+export const stepsLeftOutBy: Record<string, readonly Step[]> = {
   create: ['readBack'],
   createAll: ['readBack'],
   upsert: ['readBack'],
   updateFirst: ['lookupOfUpdateFirst', 'readBack'],
   updateAll: ['lookupOfUpdateAll', 'readBack'],
 };
-
-describe('a write whose plan leaves out the steps that the rules fold away', () => {
-  describe.each(['one-query includes', 'one query per relation'] as const)('with %s', (set) => {
-    it.each(Object.entries(operations))(
-      '%s() sends the same statements, and gives the same rows or error, as with every step planned',
-      async (operation, calls) => {
-        expect(await compareRoutes(calls, set)).toEqual({
-          skipped: stepsLeftOutBy[operation],
-          builtInFull: true,
-        });
-      },
-    );
-  });
-
-  it.each(Object.entries(operations))(
-    '%s() leaves no step out on a database without RETURNING',
-    async (_, calls) => {
-      expect(await compareRoutes(calls, 'no RETURNING')).toEqual({
-        skipped: [],
-        builtInFull: true,
-      });
-    },
-  );
-});
