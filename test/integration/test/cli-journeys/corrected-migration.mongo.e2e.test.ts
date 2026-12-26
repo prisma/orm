@@ -226,7 +226,7 @@ describe('Journeys (MongoDB): correcting a migration that one database has appli
           .replace(
             /^import /m,
             () =>
-              `import { dataTransform, rawAggregate, rawUpdateMany } from '${module}';\nimport { MongoFieldFilter } from '${module?.replace(/(\/target)?\/migration$/, '/query-ast/execution')}';\nimport `,
+              `import { dataTransform, rawAggregate, rawUpdateMany } from '${module}';\nimport { MongoFieldFilter } from '@internal/mongo-query-ast/execution';\nimport `,
           )
           .replace('return [', () => `return [\n${transform(invariant, source)},\n`),
         'utf-8',
