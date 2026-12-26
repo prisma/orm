@@ -86,13 +86,13 @@ First version 2026-12-24, from the PostgreSQL checklist (`planning/rollout-8.0.m
 
 ## 1a. Pull requests that have to ship in the same release
 
-Nobody coordinates the releases of `prisma/orm`: whoever runs the `publish-npm-version` skill publishes what is on `main`, and nothing there reads this list. So the sessions keep each group together by how they merge it. **Nobody merges the first of a group before all of it is approved, green and free to merge, and no release pull request ("bump to …") is open. Then the group merges one straight after the other.** If a release pull request is opened while a group is only partly merged, the session tells the coordinator, who asks its author to wait.
+Nobody coordinates the releases of `prisma/orm`: whoever runs the `publish-npm-version` skill publishes what is on `main`, and nothing there reads this list. So the sessions keep each group together by how they merge it. **Nobody merges the first of a group before all of it is approved, green and free to merge, and no release pull request ("bump to …") is open. Then the group merges one straight after the other.** A branch that is stacked on the one before has to take in `main` first and wait for CI, so a gap of at least one CI run stays. Look for a release pull request again before each merge. If a release pull request is opened while a group is only partly merged, the session tells the coordinator, who asks its author to wait.
 
 | Group, in merge order | What a release between them does | Who holds the merge |
 | --- | --- | --- |
 | prisma/orm#31646, prisma/orm#31648, prisma/orm#31686 | A database that 8.0.1 stopped can lose a collection, as with 8.0.1. A migration can be recorded as finished although its index was never built | 1.2 (ceres-98), with 1.11 (geronimo-11) |
 | prisma/orm#31696, prisma/orm#31707 | A value that the application wrote after a stopped migration can be replaced without a message | 1.2 (ceres-98) |
-| prisma/orm#31683, prisma/orm#31650, prisma/orm#31647 | The upgrade sends people to `db update`, which drops the collections of extensions. Index filters with dates or ids are misread | 1.1 (kurtz-37), with the owners of the other two |
+| prisma/orm#31683, prisma/orm#31647, prisma/orm#31650 (its branch contains the commits of prisma/orm#31647) | The upgrade sends people to `db update`, which drops the collections of extensions. Index filters with dates or ids are misread | 1.1 (kurtz-37), with the owners of the other two |
 
 ## 2. The release
 
