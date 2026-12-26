@@ -817,6 +817,28 @@ describe('a run of a migration that an earlier one left unfinished', {
         expect(stopped).toMatchObject(BEHIND);
       });
 
+      it('stops before a plain $set through every element of a list', async () => {
+        const operations = [
+          OUT,
+          UNIQUE_N,
+          dataTransform('fill every qty', {
+            run: () =>
+              rawUpdateMany(
+                'orders',
+                { 'items.$[].qty': { $exists: false }, items: { $exists: true } },
+                { $set: { 'items.$[].qty': 1 } },
+              ),
+          }),
+        ];
+        await stop(operations);
+        await insert('orders', { code: 'late', items: [{ qty: 7 }] });
+
+        const stopped = await run(operations);
+
+        expect((await documents('orders')).at(-1)).toEqual({ code: 'late', items: [{ qty: 7 }] });
+        expect(stopped).toMatchObject(BEHIND);
+      });
+
       it('goes on with a plain $set, which MongoDB refuses where it would replace a value', async () => {
         const operations = [OUT, UNIQUE_N, fill({ $set: { 'a.b': 1 } })];
         await stop(operations);

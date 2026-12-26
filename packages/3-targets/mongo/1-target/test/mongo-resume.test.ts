@@ -697,6 +697,14 @@ describe('resumeOf', () => {
         'resume',
       ],
       [
+        'counts a plain $set through every element of a list',
+        dataTransform('every y', {
+          run: () =>
+            rawUpdateMany('a', { 'x.$[].y': { $exists: false } }, { $set: { 'x.$[].y': 1 } }),
+        }),
+        'copyBehind',
+      ],
+      [
         'counts a pipeline that sets a missing nested field',
         nested([{ $set: { 'x.y': 1 } }]),
         'copyBehind',
