@@ -4,7 +4,7 @@ Every user-facing Prisma 8 error is a structured envelope identified by a dotted
 
 Recognize an error programmatically with `isStructuredError` from your database package's `runtime` (such as `@prisma/orm-postgres/runtime`) and match on `error.code`, never `instanceof`. Envelopes carry `message`, and optionally `why`, `fix`, `where`, `cause`, `docsUrl`, and the structured context each entry below lists as its **Payload**. The payload arrives on `error.meta` when the envelope was built by `structuredError` and on `error.details` when it was built by `runtimeError`; a few codes are raised both ways, so read whichever property the envelope carries.
 
-This page describes the errors of the release it belongs to. What an error or warning says, what it suggests next and how Prisma handles the failure can improve in any release. The structure of errors stays the same within a major version, as the [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#what-may-still-change) says.
+This page describes the errors of the release it belongs to. What an error or warning says, what it suggests next and how Prisma handles the failure can improve in any release. For what is Generally Available, the structure of errors stays the same within a major version, as the [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#what-may-still-change) says.
 
 Exit codes (CLI): an expected structured failure exits `2`, a user abort exits `3`, and `1` is reserved for internal errors (bugs). Codes on this page exit `2` unless the entry says otherwise.
 
