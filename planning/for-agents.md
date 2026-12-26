@@ -13,6 +13,9 @@ If a teammate coordinates this with their own agent, "Will" below means the pers
 
 The general way of working is in Will's `drive` skill, `references/several-projects.md` and `references/product-manager.md`. This file holds what is particular to MongoDB, and enough to work without that skill.
 
+
+**On hold since 26 December 2026:** Will decided "don't work on any new PRs until the current body have merged". Start no project, slice or ticket that ends in a new pull request, and let no session open one. Work on the open ones goes on. New findings become tickets. All nine sessions were told. When the open pull requests have merged, lift this here and tell the sessions.
+
 ## Taking over
 
 1. Read [index.md](index.md), [plan.md](plan.md), [decisions.md](decisions.md) and this file in full. Use [research/](research/README.md) when a topic needs it.
