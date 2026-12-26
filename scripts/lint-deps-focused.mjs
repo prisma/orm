@@ -7,7 +7,7 @@
  * falling back to full check if no staged files or on error.
  */
 
-import { execSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -119,8 +119,16 @@ console.log(
 
 try {
   // Run depcruise with --include-only on the affected packages
-  execSync(
-    `pnpm depcruise --config dependency-cruiser.config.mjs --include-only "${includePattern}" packages`,
+  execFileSync(
+    'pnpm',
+    [
+      'depcruise',
+      '--config',
+      'dependency-cruiser.config.mjs',
+      '--include-only',
+      includePattern,
+      'packages',
+    ],
     {
       stdio: 'inherit',
       cwd: repoRoot,
