@@ -122,10 +122,21 @@ function makeBeforeSteps(run: RecordedRun, resume: CopyBehind): readonly Step[] 
       ? ''
       : ` In migration.ts ${before.length === 1 ? 'it names' : 'they name'} the collection ${joinedList(laterNames)}, which is still called ${source}: use that name.`;
   const made = toRecord.filter(({ isRemoval }) => !isRemoval);
+  const halfMade =
+    resume.halfMade !== undefined && before.some((index) => isHalfMade(run, resume, index));
   return [
-    `Make by hand, only once${before.length === 1 ? '' : ' and in this order'}, what ${joinedList(before.map((index) => inMigrationTs(run, index)))} would do.${now}`,
+    `Make by hand, only once${before.length === 1 ? '' : ' and in this order'}, what ${joinedList(before.map((index) => inMigrationTs(run, index)))} would do.${now}${halfMade ? HALF_MADE : ''}`,
     ...(made.length === 0 ? [] : [tellText(recordStatements(run, made))]),
   ];
+}
+
+const HALF_MADE =
+  ' The earlier run may have made it for a part of the documents, and then stopped: leave those as they are.';
+
+/** Whether the earlier run stopped in the operation at `index` of the plan, and may have changed a part of the documents. */
+function isHalfMade(run: RefusedRun, { halfMade }: CopyBehind, index: number): boolean {
+  const { id } = run.operations[index] ?? {};
+  return halfMade !== undefined && halfMade.id === id;
 }
 
 function tellText(statements: readonly string[]): Step {
@@ -155,7 +166,7 @@ function removeByHandSteps(run: RecordedRun, resume: CopyBehind): readonly Step[
   function byHand(): string {
     switch (removal.kind) {
       case 'update':
-        return `Make by hand, only once, the change of ${operation} to ${source}. If MongoDB answers "Document failed validation", pass { bypassDocumentValidation: true } as its option.`;
+        return `Make by hand, only once, the change of ${operation} to ${source}. If MongoDB answers "Document failed validation", pass { bypassDocumentValidation: true } as its option.${isHalfMade(run, resume, removal.index) ? HALF_MADE : ''}`;
       case 'delete':
         return `Delete from ${source} the documents that ${operation} would delete.`;
       case 'replace':
@@ -224,21 +235,38 @@ function finishAloneSteps(run: RecordedRun, { source, removal }: CopyBehind): re
   ];
 }
 
+/** What to say first to a user who made a change by hand and ran the command before the statement: compared again, what they changed would look newer than the copy. */
+function alreadyMadeText({ toRecord }: CopyBehind, steps: readonly Step[]): string {
+  const statements = steps.flatMap((step, index) => (typeof step === 'string' ? [] : [index + 1]));
+  const groups = [
+    toRecord.filter(({ isRemoval }) => !isRemoval),
+    toRecord.filter(({ isRemoval }) => isRemoval),
+  ].filter((group) => group.length > 0);
+  return groups
+    .map(
+      (group, index) =>
+        `If you have already made by hand what ${joinedList(group.map(({ operation: { id } }) => id))} would do, skip the comparison, and go on at step ${statements[index]}. `,
+    )
+    .join('');
+}
+
 function copyBehindWhy(run: RecordedRun, resume: CopyBehind): string {
-  const { copy, source, removal, otherCopies, inLaterMigration: later } = resume;
+  const { copy, source, removal, otherCopies, halfMade, inLaterMigration: later } = resume;
   const removes =
     removal.kind === 'update' ? `overwrite values in ${source}` : `delete documents of ${source}`;
-  return `An earlier run finished ${named(copy)}, and then stopped. The application may have written to ${source} since, and ${planned(run, removal.index)} would ${removes}.${stepsText(
-    [
-      `Stop the writes to ${source}, and make a backup.`,
-      `Fix what stopped that run. If that changes documents, change them in ${source} and in its ${otherCopies.length === 0 ? 'copy' : 'copies'}.`,
-      ...[resume, ...otherCopies].map((each) => bringUpToDateText(each, source)),
-      DELETE_ONLY_KNOWN(source),
-      ...(later !== undefined && (run.space === APP_SPACE_ID || !later.shown)
-        ? finishAloneSteps(run, resume)
-        : removeByHandSteps(run, resume)),
-    ],
-  )}`;
+  const steps: readonly Step[] = [
+    `Stop the writes to ${source}, and make a backup.`,
+    `Fix what stopped that run. If that changes documents, change them in ${source} and in its ${otherCopies.length === 0 ? 'copy' : 'copies'}.`,
+    ...[resume, ...otherCopies].map(
+      (each) =>
+        `${bringUpToDateText(each, source)}${halfMade === undefined ? '' : ` ${halfMade.id} may have changed a part of ${source} before it stopped, which is not newer either.`}`,
+    ),
+    DELETE_ONLY_KNOWN(source),
+    ...(later !== undefined && (run.space === APP_SPACE_ID || !later.shown)
+      ? finishAloneSteps(run, resume)
+      : removeByHandSteps(run, resume)),
+  ];
+  return `${alreadyMadeText(resume, steps)}An earlier run finished ${named(copy)}, and then stopped. The application may have written to ${source} since, and ${planned(run, removal.index)} would ${removes}.${stepsText(steps)}`;
 }
 
 /** The first choice at a pending `$out` that finds its source empty, while the record of its migration exists: the user has made it by hand and not said so. */

@@ -798,7 +798,7 @@ describe('a run of a migration that an earlier one left unfinished', {
       expect(refused).toMatchObject({ meta: { reason: 'copySourceEmpty' } });
       const why = refused?.why ?? '';
       expect(why).toContain(
-        'rename copies to an unused name, restore orders from a backup made before the migration first ran, and run the command again',
+        'rename copies to an unused name, restore orders from a backup made before the migration first ran, run the statement above in mongosh, and run the command again',
       );
       expect(why).not.toContain('Stop the writes');
 
@@ -917,11 +917,13 @@ describe('a run of a migration that an earlier one left unfinished', {
       const bringUpToDate = async () => {
         await db()
           .collection('orders')
-          .aggregate([{ $match: { code: 'late' } }, { $merge: 'copies' }])
+          .aggregate([{ $merge: 'copies' }])
           .toArray();
       };
+      /** The statement of the message, when it has one. */
       const tell = async (why: string | undefined) => {
-        expect(await runStatements(why)).toEqual([1]);
+        const statements = (why ?? '').includes('$push') ? [1] : [];
+        expect(await runStatements(why)).toEqual(statements);
       };
       const PRICES = { a: 1, b: 1, late: 2 };
       const CENTS = { a: 100, b: 100, late: 200 };
@@ -1002,11 +1004,18 @@ describe('a run of a migration that an earlier one left unfinished', {
 
           for (const step of steps.slice(0, done)) await step(stopped?.why);
           stopped = await run(operations, { later });
-          for (const step of steps.slice(done)) {
+          if (stopped !== undefined) {
             expect(stopped).toMatchObject(BEHIND);
-            await step(stopped?.why);
+            const why = stopped.why ?? '';
+            const isStatement = (number: number) =>
+              new RegExp(`^  ${number}\\. Only after step`, 'm').test(why);
+            const [, goOnAt] = why.match(/go on at step (\d+)/) ?? [];
+            expect(goOnAt === undefined || isStatement(Number(goOnAt))).toBe(true);
+            const told = steps.indexOf(tell);
+            const from = goOnAt !== undefined && done === told ? told : 0;
+            for (const step of steps.slice(from)) await step(why);
+            stopped = await run(operations, { later });
           }
-          if (stopped !== undefined) stopped = await run(operations, { later });
 
           expect(stopped).toBeUndefined();
           for (const [collection, prices] of Object.entries(left)) {
@@ -1488,6 +1497,74 @@ describe('a run of a migration that an earlier one left unfinished', {
       expect((await documents('prices')).map(({ price }) => price)).toEqual([100, 200]);
     },
   );
+
+  it.each([
+    ['$merge', { $merge: 'prices_before' }],
+    ['$out', { $out: 'prices_before' }],
+  ])(
+    'keeps the old prices in a %s copy when an update of the source stopped half way',
+    async (_name, stage) => {
+      await insert('prices', { price: 1 }, { price: 2 }, { price: 1000 });
+      const TO_CENTS = dataTransform('to cents', {
+        run: () => rawUpdateMany('prices', {}, { $mul: { price: 100 } }),
+      });
+      const operations = [
+        dataTransform('copy prices', { run: () => rawAggregate('prices', [stage]) }),
+        TO_CENTS,
+      ];
+      await db().command({
+        collMod: 'prices',
+        validator: { $jsonSchema: { properties: { price: { maximum: 5000 } } } },
+      });
+      expect((await run(operations))?.code).toBe('MIGRATION.EXECUTION_FAILED');
+      expect((await documents('prices')).map(({ price }) => price)).toEqual([100, 200, 1000]);
+
+      const stopped = await run(operations);
+
+      expect(stopped).toMatchObject({ meta: { reason: 'copyBehind' } });
+      expect(stopped?.why).toContain(
+        `${TO_CENTS.id} may have changed a part of prices before it stopped, which is not newer either.`,
+      );
+      expect(stopped?.why).toContain('leave those as they are');
+      await db()
+        .collection('prices')
+        .updateMany({ price: 1000 }, { $mul: { price: 100 } }, { bypassDocumentValidation: true });
+      expect(await runStatements(stopped?.why)).toEqual([1]);
+      expect(await run(operations)).toBeUndefined();
+      expect((await documents('prices_before')).map(({ price }) => price)).toEqual([1, 2, 1000]);
+      expect((await documents('prices')).map(({ price }) => price)).toEqual([100, 200, 100000]);
+    },
+  );
+
+  it('names a change made by hand that its check shows at the next stop', async () => {
+    await insert('prices', { price: '1', old: true });
+    const cast = dataTransform('cast price', {
+      check: {
+        source: () => rawAggregate('prices', [{ $match: { price: { $type: 'string' } } }]),
+      },
+      run: () => rawUpdateMany('prices', {}, [{ $set: { price: { $toInt: '$price' } } }]),
+    });
+    const operations = [
+      copyOut('prices', 'prices_before'),
+      UNIQUE_N,
+      cast,
+      unsetField('prices', 'old'),
+    ];
+    await stop(operations);
+    expect((await run(operations))?.why).toContain(`the change of ${cast.id}`);
+    await db()
+      .collection('prices')
+      .updateMany({}, [{ $set: { price: { $toInt: '$price' } } }]);
+
+    const stopped = await run(operations);
+
+    expect(stopped?.why).toContain(`What ${cast.id} has changed in prices since is not newer`);
+    await db()
+      .collection('prices')
+      .updateMany({}, { $unset: { old: '' } });
+    expect(await run(operations)).toBeUndefined();
+    expect(await documents('prices_before')).toEqual([{ price: '1', old: true }]);
+  });
 
   it('skips an update that the record says was made by hand also when the run stops before it once more', async () => {
     await insert('prices', { price: 1 });

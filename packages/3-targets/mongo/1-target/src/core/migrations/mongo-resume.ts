@@ -100,6 +100,8 @@ export interface CopyBehind {
   readonly removal: RemovalToCome;
   /** The other finished copies of the same source, which the removal would leave behind in the same way. */
   readonly otherCopies: readonly HeldCopy[];
+  /** The operation at which the earlier run stopped, when it changes values in the source: it may have changed them in a part of the documents. */
+  readonly halfMade: FinishedOperation | undefined;
   /** Set when the removal belongs to a later migration than the one that stopped, about which the record says nothing. `shown` tells whether the checks of what the user would make by hand show it, so that the run doesn't make it again. */
   readonly inLaterMigration?: { readonly shown: boolean };
   /** The operations that the user makes by hand and whose checks can't show it, so that the record has to say it. */
@@ -449,10 +451,10 @@ export async function resumeOf(
     }),
   );
   // Usually one operation. When the user has recorded one they made by hand, those before it have not finished.
-  const interrupted = [
-    operations.findIndex((_, position) => !finished.has(position)),
-    Math.max(-1, ...finished) + 1,
-  ].flatMap((position) => operations[position] ?? []);
+  const firstOpen = operations.findIndex((_, position) => !finished.has(position));
+  const interrupted = [firstOpen, Math.max(-1, ...finished) + 1].flatMap(
+    (position) => operations[position] ?? [],
+  );
   const replaced = collectionsReplacedSince(
     collections,
     recorded,
@@ -493,6 +495,8 @@ export async function resumeOf(
     (collections.find((each) => each.name === name)?.uuid ?? undefined);
 
   const at = (positions: readonly number[]) => positions.flatMap((each) => operations[each] ?? []);
+  /** What a run may have changed: MongoDB keeps what an update has changed before it stops at a document. */
+  const begun = firstOpen === -1 ? finished : new Set([...finished, firstOpen]);
   const replacedAfter = (position: number) =>
     new Set(at(after(finished, position)).flatMap((later) => namesReplacedBy(later, database)));
   const heldCopiesOf = (source: string): readonly HeldCopy[] =>
@@ -526,7 +530,7 @@ export async function resumeOf(
       );
       const mayRepeat =
         others.length === 0 &&
-        sourceChangedSince(migration, finished, position, copy.sources).length === 0 &&
+        sourceChangedSince(migration, begun, position, copy.sources).length === 0 &&
         mayRunAgain(migration, finished, repeated, copy, sameCollection);
       const holder = heldBy(migration, finished, copy);
       const changedBy = at(changedSince(migration, finished, copy));
@@ -555,9 +559,22 @@ export async function resumeOf(
           target: copy.target,
           heldBy: holder,
           changedBy,
-          sourceChangedBy: at(sourceChangedSince(migration, finished, position, [source])),
+          sourceChangedBy: at([
+            ...sourceChangedSince(migration, finished, position, [source]),
+            ...removal.alreadyMade,
+          ]),
           removal,
-          otherCopies: heldCopiesOf(source).filter((each) => each.copy !== operation),
+          halfMade: at(
+            sourceChangedSince(migration, begun, position, [source]).filter(
+              (each) => !finished.has(each),
+            ),
+          )[0],
+          otherCopies: heldCopiesOf(source)
+            .filter((each) => each.copy !== operation)
+            .map((each) => ({
+              ...each,
+              sourceChangedBy: [...each.sourceChangedBy, ...at(removal.alreadyMade)],
+            })),
           ...(removal.index < plan.length
             ? {}
             : { inLaterMigration: { shown: shownByChecks(plan, removal) } }),

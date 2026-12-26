@@ -48,6 +48,8 @@ export interface RemovalToCome {
   readonly before: readonly number[];
   /** The names that a rename still to come gives the collection before one of these, and by which they call it. */
   readonly laterNames: readonly string[];
+  /** The operations before it that have not finished, but whose checks show that somebody has made their change of the collection's values. */
+  readonly alreadyMade: readonly number[];
 }
 
 /** What asks the database about a removal. */
@@ -337,6 +339,7 @@ export async function removalToCome(
     finds(findAffected(command, all ? { ...copied, selection: {} } : copied)).catch(() => true);
   const copies = new Map<number, string>();
   const calledBy = new Map<number, string>();
+  const alreadyMade: number[] = [];
   const writers = new Set<number>();
   const removal = (index: number, kind: RemovalToCome['kind']): RemovalToCome => {
     const makeTargets = [...copies].flatMap(([copy, target]) =>
@@ -365,6 +368,7 @@ export async function removalToCome(
         copied.source,
       ),
       before,
+      alreadyMade,
       laterNames: [...new Set(before.flatMap((each) => calledBy.get(each) ?? []))].filter(
         (each) => each !== copied.source,
       ),
@@ -393,7 +397,12 @@ export async function removalToCome(
       }
       if (!writesDocumentsOf(command, name, database)) continue;
       const written = added || changed;
-      if (!written && (await checkHolds(index))) continue;
+      if (!written && (await checkHolds(index))) {
+        if (!finished.has(index) && changesValues(command) && !alreadyMade.includes(index)) {
+          alreadyMade.push(index);
+        }
+        continue;
+      }
       const update = isRawUpdate(command) || isTypedUpdate(command) ? command : undefined;
       if ((!isDelete(command) && update === undefined) || mayInsert(command)) {
         added = true;

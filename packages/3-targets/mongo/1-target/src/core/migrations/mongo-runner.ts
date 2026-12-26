@@ -2050,7 +2050,7 @@ function indexReplacedAlready(
         why: `${create.id} of the same migration makes an index of that name. An earlier run has probably made it and then stopped, and nothing records that, as after a stop of Prisma 8.0.1.${stepsText(
           [
             `See in mongosh whether the index is the one that ${create.id} makes. If it is not, somebody else has made it: find out what needs it, and stop here.`,
-            `Drop it. The run makes it again.${codeLine(drop)}`,
+            `If it is unique, stop the writes to ${collection} until the run has made it again. Then drop it.${codeLine(drop)}`,
             'Run the command again. If it stops at another index, do the same there.',
           ],
         )}`,
@@ -3254,7 +3254,7 @@ export class MongoMigrationRunner {
           why: `${into} may hold the only copy of the documents of ${source}, so do not drop it. See which form its documents have:${choicesText(
             [
               `The form that ${op.id} or a later operation gives them, or you cannot tell: do not run the copy over them, which would change them twice. Make the remaining steps of the migration by hand, run this in mongosh, and then run prisma db sign:${codeLine(removeRecordStatement(space))}`,
-              `The same, and you would rather run the migration again from a backup: rename ${into} to an unused name, restore ${source} from a backup made before the migration first ran, and run the command again. Then bring over from the collection you set aside what the application has written since the backup.`,
+              `The same, and you would rather run the migration again from a backup: rename ${into} to an unused name, restore ${source} from a backup made before the migration first ran, run the statement above in mongosh, and run the command again. Then bring over from the collection you set aside what the application has written since the backup.`,
               `The form they had before the migration: rename ${into} to ${source}, and run the command again.${free}`,
               `You need nothing of what ${into} holds: rename it to an unused name, and run the command again.`,
             ],
