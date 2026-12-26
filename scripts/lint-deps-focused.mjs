@@ -19,12 +19,12 @@ const repoRoot = join(__dirname, '..');
 // Get staged files from git
 function getStagedFiles() {
   try {
-    const output = execSync('git diff --cached --name-only --diff-filter=ACM', {
+    const output = execSync('git diff --cached --name-only -z --diff-filter=ACM', {
       encoding: 'utf-8',
       cwd: repoRoot,
     });
     return output
-      .split('\n')
+      .split('\0')
       .filter((line) => line.trim())
       .filter(
         (line) =>

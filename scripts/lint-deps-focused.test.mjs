@@ -21,8 +21,8 @@ it('passes the pattern for the staged package folders to depcruise unchanged', (
   t.after(() => rmSync(repo, { recursive: true, force: true }));
   const bin = join(repo, 'bin');
   const log = join(repo, 'pnpm-args.jsonl');
-  const packageRoot = join(repo, 'packages/cost-in-$usd');
-  for (const folder of [bin, join(repo, 'scripts'), packageRoot]) {
+  const packageRoots = ['packages/café', 'packages/cost-in-$usd'].map((root) => join(repo, root));
+  for (const folder of [bin, join(repo, 'scripts'), ...packageRoots]) {
     mkdirSync(folder, { recursive: true });
   }
   writeFileSync(
@@ -31,8 +31,10 @@ it('passes the pattern for the staged package folders to depcruise unchanged', (
   );
   chmodSync(join(bin, 'pnpm'), 0o755);
   copyFileSync(SCRIPT_PATH, join(repo, 'scripts/lint-deps-focused.mjs'));
-  writeFileSync(join(packageRoot, 'package.json'), '{"name":"cost"}');
-  writeFileSync(join(packageRoot, 'index.ts'), 'export {};\n');
+  for (const packageRoot of packageRoots) {
+    writeFileSync(join(packageRoot, 'package.json'), '{}');
+    writeFileSync(join(packageRoot, 'index.ts'), 'export {};\n');
+  }
   execFileSync('git', ['init', '-q'], { cwd: repo });
   execFileSync('git', ['add', 'packages'], { cwd: repo });
 
@@ -47,7 +49,7 @@ it('passes the pattern for the staged package folders to depcruise unchanged', (
       '--config',
       'dependency-cruiser.config.mjs',
       '--include-only',
-      '^(packages/cost-in-\\$usd)(/|$)',
+      '^(packages/café|packages/cost-in-\\$usd)(/|$)',
       'packages',
     ],
   ]);
