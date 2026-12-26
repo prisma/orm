@@ -344,15 +344,18 @@ describe('a run of a migration that an earlier one left unfinished', {
 
       const stopped = await run(past);
       expect(stopped).toMatchObject(refusal('operationGone'));
-      expect(stopped?.why).toContain(`Finished already: ${increment('a').id} and ${rename.id}.`);
+      expect(stopped?.why).toContain(
+        `put the operations that have finished (${increment('a').id} and ${rename.id}) at the start`,
+      );
       expect(await values()).toEqual([{ n: 6 }]);
+      const late = await db().collection('a').insertOne({ n: 5 });
       await db()
         .collection('a')
-        .updateMany({}, { $inc: { n: -1 } });
+        .updateMany({ _id: { $ne: late.insertedId } }, { $inc: { n: -1 } });
       expect(await runStatements(stopped?.why)).toEqual([1]);
 
       expect(await run(past)).toBeUndefined();
-      expect(await values()).toEqual([{ n: 6 }]);
+      expect(await values()).toEqual([{ n: 6 }, { n: 6 }]);
     });
 
     it('and a check in the migration that goes past it leaves what is changed already alone', async () => {
