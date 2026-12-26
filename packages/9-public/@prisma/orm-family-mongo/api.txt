@@ -1063,6 +1063,7 @@
 ./family/control-adapter: interface LedgerEntryInsert, readonly required property migrationName: string
 ./family/control-adapter: interface LedgerEntryInsert, readonly required property operations: readonly unknown[]
 ./family/control-adapter: interface LedgerEntryInsert, readonly required property to: string
+./family/control-adapter: interface MongoControlAdapter, optional method explainUnreadCollection?(collection: string, extension?: string): string
 ./family/control-adapter: interface MongoControlAdapter, readonly required property databaseConfigLocation: string
 ./family/control-adapter: interface MongoControlAdapter, readonly required property signatureLocation: string
 ./family/control-adapter: interface MongoControlAdapter, required method createRunnerDependencies(driver: ControlDriverInstance<'mongo', TTarget>): MongoRunnerDependencies
@@ -1236,6 +1237,7 @@
 ./family: interface LedgerEntryInsert, readonly required property migrationName: string
 ./family: interface LedgerEntryInsert, readonly required property operations: readonly unknown[]
 ./family: interface LedgerEntryInsert, readonly required property to: string
+./family: interface MongoControlAdapter, optional method explainUnreadCollection?(collection: string, extension?: string): string
 ./family: interface MongoControlAdapter, readonly required property databaseConfigLocation: string
 ./family: interface MongoControlAdapter, readonly required property signatureLocation: string
 ./family: interface MongoControlAdapter, required method createRunnerDependencies(driver: ControlDriverInstance<'mongo', TTarget>): MongoRunnerDependencies

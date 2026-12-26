@@ -46,6 +46,7 @@ import {
   PRISMA_COLLECTION_NAMES,
   PRISMA_COLLECTIONS_LOCATIONS,
   PRISMA_CONFIG_DOCUMENT_ID,
+  unreadCollectionWhy,
 } from '@internal/target-mongo/prisma-collections';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
@@ -162,6 +163,9 @@ function ledgerEntryId(parts: readonly string[]): ObjectId {
 }
 
 export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
+  readonly explainUnreadCollection?: (collection: string, extension?: string) => string =
+    unreadCollectionWhy;
+
   readonly familyId = 'mongo' as const;
   readonly targetId = 'mongo' as const;
   readonly signatureLocation: string = MONGO_SIGNATURE_COLLECTION;
