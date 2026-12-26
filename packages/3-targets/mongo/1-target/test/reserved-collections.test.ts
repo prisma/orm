@@ -326,6 +326,34 @@ describe('a project whose documents are in a collection whose name is now reserv
       }
     });
 
+    it('it refuses a split when only one of the new collections exists', () => {
+      const conflicts = conflictsOf(
+        planMove({
+          from: shared,
+          to: stored('split', { Lock: 'locks', Log: 'logs' }),
+          live: ['locks'],
+        }),
+      );
+
+      expect(conflicts.map(({ summary }) => summary)).toEqual([
+        'Cannot move the documents of collection "prisma_locks" to "locks", "logs": the old name is reserved for Prisma\'s own collections',
+      ]);
+    });
+
+    it('it says to copy when another collection of the project moves to the same one', () => {
+      const conflicts = conflictsOf(
+        planMove({
+          from: stored('apart', { Lock: 'prisma_locks', Log: 'old_logs' }),
+          to: stored('merged', { Lock: 'items', Log: 'items' }),
+          live: ['old_logs'],
+        }),
+      );
+
+      expect(conflicts).toHaveLength(1);
+      expect(conflicts[0]?.why).toContain('stores models of other collections in "items" too');
+      expect(conflicts[0]?.why).not.toContain('renameCollection');
+    });
+
     it('it renames a collection whose models stay together', () => {
       const [conflict] = conflictsOf(
         planMove({ from: shared, to: stored('together', { Lock: 'items', Log: 'items' }) }),
