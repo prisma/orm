@@ -24,10 +24,28 @@ export function unfinishedMigrationSummary(
         migration,
         finishedOperations: operations.map(({ id }) => id),
         ...(operations.some(copiedOrUnchecked) ? { copiedOrUnchecked: true } : {}),
-        collections: collections.map(({ name }) => name),
+        collections: [
+          ...new Set([
+            ...collections.map(({ name }) => name),
+            ...collectionsNamedAfter(operations),
+          ]),
+        ],
       };
     }
   }
+}
+
+/** The names that the collections of `operations` have once these have finished. The uuids of the record don't tell all of them: a time-series collection has none. */
+function collectionsNamedAfter(operations: readonly FinishedOperation[]): ReadonlySet<string> {
+  const names = new Set<string>();
+  for (const { kind, collection, to } of operations.flatMap(({ commands }) => commands)) {
+    if (collection !== undefined) {
+      if (kind === 'dropCollection' || kind === 'renameCollection') names.delete(collection);
+      else names.add(collection);
+    }
+    if (to !== undefined) names.add(to);
+  }
+  return names;
 }
 
 /** Whether `operation` is a copy or has no check, so that only `db migrate` goes on after it. */
@@ -43,11 +61,11 @@ export function removeRecordStatement(space: string): string {
 /** `reconcile` stands for `db update` and `db init`, which one planner serves. */
 type RefusedCommand = 'db sign' | 'reconcile';
 
-/** Which command finishes the migration: `migrate` for one that only `db migrate` can, `update` for one that `db update` can, too, and `addExtension` for one of an extension that the project no longer has. */
-export type FinishedWith = 'migrate' | 'update' | 'addExtension';
+/** Which command finishes the migration: `migrate` for one that only `db migrate` can, `update` for one that `db update` can, too, `addExtension` for one of an extension that the project no longer has, and `otherVersion` for one that the installed version of the extension does not have. */
+export type FinishedWith = 'migrate' | 'update' | 'addExtension' | 'otherVersion';
 
 const FIRST_MIGRATION =
-  'If the project has no migrations of its own, make the first one before that, from the empty contract to the contract the database is at: `{bin} migration plan --name initial --from @empty`.';
+  'If the project has no migrations of its own, it needs a first one before that, to the contract the database is at. If the contract has changed since the last `{bin} db update` that succeeded, restore the earlier one and run `{bin} contract emit`. If you have planned a migration to the new contract already, delete its directory. Then run `{bin} migration plan --name initial --from @empty` and `{bin} db migrate`. After that, bring the new contract back, run `{bin} contract emit`, and go on as usual.';
 
 function finishText(
   { space, migration, damaged, copiedOrUnchecked: migrateOnly }: UnfinishedMigrationSummary,
@@ -67,7 +85,9 @@ function finishText(
         ? `Add extension "${space}" to the project again. ${migrate}`
         : `Add extension "${space}" to the project again, and run this command again, which finishes the migration.`;
     case 'update':
-      return 'Run `{bin} db update`, which finishes the migration, or `{bin} db migrate` in a project with migrations.';
+      return 'In a project with migrations, run `{bin} db migrate`, which finishes the migration. Otherwise run `{bin} db update`, which finishes it, too.';
+    case 'otherVersion':
+      return `Install the version of extension "${space}" that has migration ${JSON.stringify(migration.name)}, and run this command again.`;
     case 'migrate':
       return migrate;
   }
@@ -93,9 +113,9 @@ function unfinishedMigrationTexts(
       ? 'db sign compares only the schema, so it would record the contract although operations of the migration have not run.'
       : 'This command does not run every kind of operation, so it could end the migration although operations that change documents have not run, and it could drop a collection that holds the only good copy of the documents.';
   const extension =
-    space === APP_SPACE_ID || finishedWith === 'addExtension'
+    space === APP_SPACE_ID || finishedWith === 'addExtension' || finishedWith === 'otherVersion'
       ? ''
-      : `If the project no longer uses extension "${space}", add it again first. `;
+      : `If the project no longer uses extension "${space}"${migration === undefined ? '' : `, or a version of it without migration ${JSON.stringify(migration.name)}`}, install ${migration === undefined ? 'it' : 'one that has it'} again first. `;
   return {
     summary: `Nothing was ${command === 'db sign' ? 'signed' : 'changed'}: ${migration === undefined ? 'a migration' : `migration ${JSON.stringify(migration.name)}`} is unfinished in contract space "${space}"`,
     why: `An earlier run stopped in it. ${progress} ${consequence}`,

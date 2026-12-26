@@ -13,6 +13,8 @@ import {
   type EngineCommandResult,
   engineError,
   type JourneyContext,
+  latestMigrationDirName,
+  latestMigrationToHash,
   parseJsonOutput,
   runContractEmit,
   runDbInit,
@@ -31,13 +33,21 @@ interface SignatureDocument {
   readonly unfinishedMigration?: { readonly operations: readonly { readonly id: string }[] };
 }
 
-const CONTRACT = `// use prisma-8
+const contract = (models = '') => `// use prisma-8
 
 model User {
   id   ObjectId @id @map("_id")
   name String
 
   @@map("users")
+}
+${models}`;
+const POSTS = `
+model Post {
+  id    ObjectId @id @map("_id")
+  title String
+
+  @@map("posts")
 }
 `;
 const COMMANDS = [
@@ -89,6 +99,11 @@ describe('Journeys (MongoDB): the migration of an extension stops', {
     succeeded(await runContractEmit(ctx, ['--json']));
   }
 
+  async function changeContract(models?: string): Promise<void> {
+    writeFileSync(join(ctx.testDir, 'contract.prisma'), contract(models), 'utf-8');
+    succeeded(await runContractEmit(ctx, ['--json']));
+  }
+
   async function startProject(version: Version): Promise<void> {
     projects += 1;
     const url = new URL(replSet.getUri());
@@ -98,7 +113,7 @@ describe('Journeys (MongoDB): the migration of an extension stops', {
     created.push(testDir);
     mkdirSync(join(testDir, 'output'), { recursive: true });
     writeProjectManifest(testDir);
-    writeFileSync(join(testDir, 'contract.prisma'), CONTRACT, 'utf-8');
+    writeFileSync(join(testDir, 'contract.prisma'), contract(), 'utf-8');
     const configPath = writeMongoPslConfig(testDir, url.toString());
     plainConfig = readFileSync(configPath, 'utf-8');
     ctx = { testDir, configPath, outputDir: join(testDir, 'output') };
@@ -137,7 +152,7 @@ describe('Journeys (MongoDB): the migration of an extension stops', {
     const listed = await db.listCollections({}, { nameOnly: true }).toArray();
     return listed
       .map(({ name }) => name)
-      .filter((name) => !name.startsWith('prisma_'))
+      .filter((name) => !name.startsWith('prisma_') && !name.startsWith('system.'))
       .sort();
   }
 
@@ -215,15 +230,21 @@ describe('Journeys (MongoDB): the migration of an extension stops', {
     expect(await finishedOperations()).toBeUndefined();
   });
 
-  it('does not drop a collection that a finished create left and no contract has', async () => {
-    await startProject('leavesScratch');
-    await stoppingAtEvents(() => runDbUpdate(ctx, ['--json']));
+  it.each([
+    ['collection', 'leavesScratch', 'scratch'],
+    ['time-series collection', 'leavesTimeSeries', 'readings'],
+  ] as const)(
+    'does not drop a %s that a finished create left and no contract has',
+    async (_name, version, left) => {
+      await startProject(version);
+      await stoppingAtEvents(() => runDbUpdate(ctx, ['--json']));
 
-    expect(await preview()).toEqual({ app: ['collection.users.create'], loses: [] });
-    succeeded(await runDbUpdate(ctx, ['--json']));
+      expect(await preview()).toEqual({ app: ['collection.users.create'], loses: [] });
+      succeeded(await runDbUpdate(ctx, ['--json']));
 
-    await expectFinished(['audit_meta', 'events', 'scratch', 'users']);
-  });
+      await expectFinished(['audit_meta', 'events', left, 'users'].sort());
+    },
+  );
 
   it('does not drop a collection under the name that a finished rename gave it', async () => {
     await startWithEntries();
@@ -301,6 +322,27 @@ describe('Journeys (MongoDB): the migration of an extension stops', {
     await expectFinished(['audit_meta', 'events', 'users']);
   });
 
+  it('names the version to install after a downgrade, which then finishes', async () => {
+    await startWithEntries();
+    await install('setsAside');
+    await runDbUpdate(ctx, ['--json', '--delete', 'entries']);
+    await removeDuplicate('entries_aside');
+    await install('entries');
+
+    const refused = await runDbUpdate(ctx, ['--json']);
+    expect(engineError(refused)).toMatchObject({
+      code: 'MIGRATION.UNFINISHED',
+      why: expect.stringContaining(
+        'Install the version of extension "audit" that has migration "20260102T0000_aside", and run this command again.',
+      ),
+    });
+    expect(await collections()).toEqual(['entries_aside', 'users']);
+    await install('setsAside');
+    succeeded(await runDbUpdate(ctx, ['--json']));
+
+    await expectFinished(['entries', 'users']);
+  });
+
   describe('in a project with migrations', () => {
     it.each([
       ['db migrate', 'db update', runMigrate, runDbUpdate],
@@ -343,7 +385,7 @@ describe('Journeys (MongoDB): the migration of an extension stops', {
       const refused = await runDbInit(ctx, ['--json']);
 
       expect(engineError(refused)?.code).toBe('MIGRATION.UNFINISHED');
-      expect(refused.stdout).toContain('Run db update, which finishes the migration');
+      expect(refused.stdout).toMatch(/run db migrate, which.*Otherwise run db update/);
     });
 
     it('refuses after a finished copy, also in a dry run', async () => {
@@ -376,6 +418,41 @@ describe('Journeys (MongoDB): the migration of an extension stops', {
       succeeded(await runMigrate(ctx, ['--json']));
 
       await expectFinished(['entries', 'users']);
+      expect(await documents('entries')).toHaveLength(2);
+    });
+
+    it('finishes a copy when the contract has changed since the last db update', async () => {
+      await startWithEntries();
+      await install('copiesAsWidening');
+      await changeContract(POSTS);
+      await runDbUpdate(ctx, ['--json', '--delete', 'entries']);
+      await removeDuplicate('entries_new');
+      expectFirstMigrationAdvised(await runDbUpdate(ctx, ['--json']));
+      await planFirstMigration();
+      expect(engineError(await runMigrate(ctx, ['--json']))?.code).toBe(
+        'MIGRATION.SIGNATURE_NOT_IN_GRAPH',
+      );
+
+      await rm(join(ctx.testDir, 'migrations/app', latestMigrationDirName(ctx)), {
+        recursive: true,
+      });
+      await changeContract();
+      await planFirstMigration();
+      succeeded(await runMigrate(ctx, ['--json']));
+      await expectFinished(['entries', 'users']);
+      await changeContract(POSTS);
+      succeeded(
+        await runMigrationPlan(ctx, [
+          '--name',
+          'posts',
+          '--from',
+          latestMigrationToHash(ctx),
+          '--json',
+        ]),
+      );
+      succeeded(await runMigrate(ctx, ['--json']));
+
+      await expectFinished(['entries', 'posts', 'users']);
       expect(await documents('entries')).toHaveLength(2);
     });
 
@@ -418,7 +495,7 @@ describe('Journeys (MongoDB): the migration of an extension stops', {
       const refused = await runDbSign(ctx, ['--json']);
 
       expect(engineError(refused)?.code).toBe('MIGRATION.UNFINISHED');
-      expect(refused.stdout).toContain('db update`, which finishes the migration');
+      expect(refused.stdout).toMatch(/run `\S+ db migrate`, which.*Otherwise run `\S+ db update`/);
     });
   });
 });
