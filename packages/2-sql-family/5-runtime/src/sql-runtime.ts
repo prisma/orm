@@ -129,6 +129,7 @@ import type { ExecutionContext } from './sql-context';
 import { SqlFamilyAdapter } from './sql-family-adapter';
 import { warnOfCapabilitiesNotProvided } from './stack-capabilities';
 import { validateTransactionTimeout } from './transaction-deadline';
+import { TransactionEnd } from './transaction-end';
 import {
   createTransactionStart,
   settlementOf,
@@ -136,6 +137,7 @@ import {
   transactionStart,
   wasRefusedBeforeBegin,
 } from './transaction-state';
+import { UnansweredStatements } from './unanswered-statements';
 
 export type Log = RuntimeLog;
 
@@ -300,6 +302,18 @@ function runtimeClosedError(): StructuredError {
   });
 }
 
+function releasedInTransactionError(cause?: unknown): StructuredError {
+  return structuredError(
+    'DRIVER.NOT_CONNECTED',
+    'The connection was given up before its transaction ended',
+    {
+      why: 'release() or destroy() was called on the connection while transaction() was pending or its transaction was open, so the connection was closed.',
+      fix: 'Await transaction(), and commit or roll back the transaction, before you release the connection.',
+      ...ifDefined('cause', cause),
+    },
+  );
+}
+
 /** An operation in the runtime, from its call on. */
 interface OperationRecord {
   /** Records that the database answered the statement, or that it will not be sent. Absent for work that no transaction or savepoint waits for. */
@@ -363,9 +377,9 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   readonly #holdFinishedChildren: boolean;
   // Each transaction and savepoint this runtime began, keyed by its driver transaction, and each open transaction keyed by its connection until its commit() or rollback() is called. A statement sent on any of them is the transaction's child. The statement looks its transaction up when it starts and checks it again just before it reaches the driver, so it is refused if the transaction closed in between.
   readonly #transactions = new WeakMap<SqlQueryable, OpenTransaction>();
-  readonly #startingTransactions = new WeakSet<SqlConnection>();
-  // The statements sent on each held connection outside a transaction that the database has not answered. A transaction begins there only when none is left.
-  readonly #unansweredOnConnection = new WeakMap<SqlQueryable, InFlightOperations>();
+  readonly #startingTransactions = new WeakMap<SqlConnection, TransactionEnd>();
+  // The statements sent on each held connection outside a transaction that the database has not answered. A transaction begins there only when those sent before it are answered.
+  readonly #unansweredOnConnection = new WeakMap<SqlQueryable, UnansweredStatements>();
   readonly #transactionRuntime: TransactionRuntime = {
     route: (driverTx, transaction) =>
       this.queryableRoute(driverTx, 'transaction', () => transaction.activity, {
@@ -888,8 +902,10 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     } finally {
       endOperation();
     }
-    // A transaction still open when its connection is released or destroyed can no longer settle, so close() stops waiting for it.
+    // A transaction still open when its connection is released or destroyed can no longer settle, so close() stops waiting for it, and so does whatever waits to begin in it.
     const dispose = async (teardown: () => Promise<void>): Promise<void> => {
+      this.#startingTransactions.get(held)?.reach();
+      this.#transactions.get(held)?.connectionGivenUp();
       try {
         await this.#inFlight.track(teardown);
       } finally {
@@ -902,7 +918,11 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
       execute: (request) => this.#inFlight.track(() => connection.execute(request)),
       beginTransaction: (options) => connection.beginTransaction(options),
       ...ifDefined('explain', connection.explain?.bind(connection)),
-      release: () => dispose(() => connection.release()),
+      // A connection with a transaction open must not reach another caller, whose statements would run in that transaction.
+      release: () =>
+        this.#startingTransactions.has(held) || this.#transactions.has(held)
+          ? dispose(() => connection.destroy(releasedInTransactionError()))
+          : dispose(() => connection.release()),
       destroy: (reason) => dispose(() => connection.destroy(reason)),
     };
     return held;
@@ -991,7 +1011,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
   private beginStatementOnConnection(connection: SqlQueryable): () => void {
     let unanswered = this.#unansweredOnConnection.get(connection);
     if (unanswered === undefined) {
-      unanswered = new InFlightOperations();
+      unanswered = new UnansweredStatements();
       this.#unansweredOnConnection.set(connection, unanswered);
     }
     return unanswered.begin();
@@ -1606,7 +1626,10 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     owner[transactionStart].refusedBeforeBegin = false;
     const endTransactionWork = this.#openTransactionWork.begin();
     this.#transactionWorkOn.set(connection, endTransactionWork);
-    this.#startingTransactions.add(connection);
+    const end = new TransactionEnd();
+    this.#startingTransactions.set(connection, end);
+    const unanswered = this.#unansweredOnConnection.get(connection);
+    const earlierAnswered = unanswered?.active ? unanswered.answered() : undefined;
     let activity: TransactionActivityRun<SqlMiddlewareContext>;
     try {
       activity = await startTransactionActivity<SqlMiddlewareContext>({
@@ -1623,16 +1646,17 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     }
     let driverTx: SqlTransaction;
     try {
-      const unanswered = this.#unansweredOnConnection.get(connection);
-      if (unanswered?.active) await unanswered.drained();
+      if (earlierAnswered !== undefined) await end.orElse(earlierAnswered);
+      if (end.reached) throw releasedInTransactionError();
       driverTx = await connection.beginTransaction(
         options === undefined ? undefined : driverOptions,
       );
+      if (end.reached) throw releasedInTransactionError();
     } catch (error) {
       endTransactionWork();
       this.#startingTransactions.delete(connection);
       await activity.end({ by: 'rollback', outcome: 'failed', commitAttempted: false });
-      throw error;
+      throw end.reached && !isStructuredError(error) ? releasedInTransactionError(error) : error;
     }
     const transaction = new OuterTransaction(
       this.#transactionRuntime,

@@ -204,4 +204,67 @@ describe('a statement on a transaction before a nested one opens, on postgres', 
 
     expect((await waiting).map(({ id }) => id).sort((a, b) => a - b)).toEqual([1, 2, 11, 12]);
   });
+
+  it('settles a nested create beside an unanswered one when the callback throws, with a cursor', async () => {
+    const streaming = postgres({
+      contract,
+      url: database.connectionString,
+      verifyContractSignature: false,
+      cursor: {},
+      poolOptions: { max: 1 },
+    });
+    for (let turns = 0; turns < 30; turns += 3) {
+      let nested: Promise<unknown> | undefined;
+      await expect(
+        streaming.transaction(async (tx) => {
+          void Promise.resolve(create['create()'](tx, 100 + turns)).catch(() => {});
+          await takeTurns(20);
+          nested = Promise.allSettled([createWithAuthor(tx, 200 + turns)]);
+          await takeTurns(turns);
+          throw failure;
+        }),
+      ).rejects.toThrow();
+      expect(await nested).toMatchObject([{ status: 'rejected' }]);
+    }
+    expect(await userIds()).toEqual([]);
+  });
+
+  it('begins a transaction on a held connection that is never without an unanswered statement', async () => {
+    const connection = await db.runtime().connection();
+    let running = true;
+    const read = async () => {
+      while (running) {
+        await connection
+          .query(db.raw.sql`SELECT 1 AS n`.returnsRow({ n: 'pg/int4@1' }).build())
+          .toArray();
+      }
+    };
+    const readers = [read(), read(), read()];
+    try {
+      await (await connection.transaction()).rollback();
+    } finally {
+      running = false;
+      await Promise.all(readers);
+      await connection.release();
+    }
+  });
+
+  it('does not hand a connection on with a transaction open, when it is released while transaction() is pending', async () => {
+    await create['createAndCount()'](db, 1);
+    const connection = await db.runtime().connection();
+    const duplicate = connection.execute(
+      db.raw.sql`INSERT INTO users (id, email, name) VALUES (1, 'a', 'a')`.affectedCount().build(),
+    );
+    const beginning = Promise.allSettled([connection.transaction()]);
+    await expect(duplicate).rejects.toMatchObject({ sqlState: '23505' });
+    await connection.release();
+
+    await create['createAndCount()'](db, 2);
+    await beginning;
+    const other = new pg.Client({ connectionString: database.connectionString });
+    await other.connect();
+    const { rows } = await other.query('SELECT id FROM users ORDER BY id');
+    await other.end();
+    expect(rows).toEqual([{ id: 1 }, { id: 2 }]);
+  });
 });
