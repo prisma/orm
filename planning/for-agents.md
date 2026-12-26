@@ -133,6 +133,7 @@ Read its evidence critically; the verdict is yours. Write each verdict beside wh
  Problems go back to the session. When it passes, the session marks it ready, and you give Will the link, what changes for a user, the trade-offs and what can't be undone. Will approves on GitHub, and the session merges. Don't approve, push or merge for a session.
 | prisma/orm#31704 two sentences of the CLI, on every database | Send. Text only, so I read it myself. It touches `packages/1-framework`, but no type, export or concept | |
 | prisma/orm#31696 with prisma/orm#31699 the record of finished operations | Send back once: the page says all four tickets were tested on a server, but the replaced indexes (TML-4578), the only case a planned migration meets, have no test. And its 17 points to accept bury the important ones. Both corrected; #31699 is merged into it, and it is on Will's list since 26 December. TML-4606, a rare loss found by reading, gets its own pull request before GA, so that this one isn't reviewed again | |
+| prisma/orm#31707 (TML-4606) an update that replaces a value isn't taken for one that only fills | Send. One condition in one function, so I read it myself. The loss was real on a server, and so was a second form. It costs an extra stop for hand-written updates only | |
 
 If you notice that you pass things on without judging them, start a separate review coordinator.
 
