@@ -183,7 +183,7 @@ importers:
         specifier: 5.2.1
         version: 5.2.1
       semver:
-        specifier: '>=7.8.6 <8'
+        specifier: 7.8.6
         version: 7.8.6
       size-limit:
         specifier: 11.2.0
@@ -1349,7 +1349,7 @@ importers:
         specifier: ~20.19.24
         version: 20.19.25
       cross-spawn:
-        specifier: '>=7.1.1 <8'
+        specifier: 7.1.2
         version: 7.1.2
       kleur:
         specifier: 4.1.5

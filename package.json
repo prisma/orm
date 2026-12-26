@@ -86,7 +86,7 @@
     "regenerator-runtime": "0.14.1",
     "resolve": "1.22.10",
     "safe-buffer": "5.2.1",
-    "semver": "7.8.5",
+    "semver": "7.8.6",
     "size-limit": "11.2.0",
     "spdx-exceptions": "2.5.0",
     "spdx-license-ids": "3.0.21",
