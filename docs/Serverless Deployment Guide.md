@@ -33,7 +33,13 @@ export default {
 };
 ```
 
-Inside a request, `db` does everything the `db` from `postgres()` does, so any documented `db.orm...`, `db.sql...`, `db.raw...`, `db.transaction(...)`, `db.prepare(...)` or `db.query(...)` snippet works unchanged. Await every query before the `await using` scope ends. The connection's `close()` waits until the runtime has been idle for one turn of the event loop (a `setTimeout(0)`), then refuses new work. A lazy ORM read such as `db.orm.public.User.all()`, or `db.query(plan)`, returned from the scope without `await` starts only when the caller awaits it, after the scope has closed, so it rejects with `DRIVER.NOT_CONNECTED` ("Runtime is closed"), whose `fix` names the missing `await`. Work that keeps the runtime busy from the close onward completes: a `first()`, `execute()` or `transaction()`, an ORM write of several statements, including `include(...).create()` and a nested `create()`, and an async helper whose steps go through `db.orm`, `db.transaction()` or `db.prepare()`; a transaction commits. Such work is never refused because of the close; if it fails for its own reason, it rejects like any unawaited promise. A helper that calls `db.runtime()` after the scope has ended throws "Postgres connection is closed" at that call. Work that starts after the runtime was idle for a turn is refused. Whether a query sent after waiting on something other than the database counts as idle depends on when that callback runs relative to the timer, so do not rely on it. An unawaited promise that fails then, or fails for its own reason, rejects like any unawaited promise, and Node reports it as unhandled. Write `return await db.orm...`, not `return db.orm...`. `connect` connects to the database before it returns; when the database refuses the connection, rejects the credentials, or does not answer within 20 seconds, it rejects with `DRIVER.CONNECTION_FAILED`, so a handler that answers with a 503 catches it there. Answer a request that needs no query, such as an unknown route or a missing parameter, before `connect`: `connect` opens a database connection whether or not a query follows. Never call `connect` at module scope.
+Inside the handler, a connection supports the same query methods as a `postgres()` client. Any documented `db.orm...`, `db.sql...`, `db.raw...`, `db.transaction(...)`, `db.prepare(...)` or `db.query(...)` snippet works unchanged. Await every query before the `await using` scope ends. The connection's `close()` waits until the runtime has been idle for one turn of the event loop (a `setTimeout(0)`), then refuses new work.
+
+If you return `db.orm.public.User.all()` or `db.query(plan)` without `await`, the lazy read starts after disposal. It rejects with `DRIVER.NOT_CONNECTED` ("Runtime is closed"). The error's `fix` points to the missing `await`.
+
+Work already keeping the runtime busy can finish. This includes a `first()`, `execute()` or `transaction()`, an ORM write of several statements, including `include(...).create()` and a nested `create()`, and an async helper whose steps go through `db.orm`, `db.transaction()` or `db.prepare()`. Closing the connection lets a running transaction finish. If the callback throws, the transaction rolls back. A failure in unawaited work still rejects its promise.
+
+A helper that calls `db.runtime()` after the scope has ended throws "Postgres connection is closed" at that call. Work that starts after the runtime was idle for a turn is refused. Whether a query sent after waiting on something other than the database counts as idle depends on when that callback runs relative to the timer, so do not rely on it. An unawaited promise that fails then, or fails for its own reason, rejects like any unawaited promise, and Node reports it as unhandled. Write `return await db.orm...`, not `return db.orm...`. `connect` connects to the database before it returns; when the database refuses the connection, rejects the credentials, or does not answer within 20 seconds, it rejects with `DRIVER.CONNECTION_FAILED`, so a handler that answers with a 503 catches it there. Answer a request that needs no query, such as an unknown route or a missing parameter, before `connect`: `connect` opens a database connection whether or not a query follows. Never call `connect` at module scope.
 
 ## Cloudflare Workers + Hyperdrive (worked example)
 
@@ -66,6 +72,14 @@ The runtime path goes Worker → Hyperdrive → origin. The control-plane (migra
 #### 1. Provision the origin
 
 Any Postgres-compatible origin works (Prisma Postgres / PPg, AWS RDS, Neon, Supabase, etc.). Hyperdrive holds the origin credentials; the Worker never sees them.
+
+For [Prisma Postgres](https://www.prisma.io/docs/postgres/database/connection-pooling), give Hyperdrive the direct connection string so the two poolers do not stack.
+
+**Without Hyperdrive**, use the Prisma Postgres pooled connection string in your Worker. Skip the Hyperdrive command in step 2 and omit only the `hyperdrive` property from its `wrangler.jsonc`. Keep `compatibility_flags: ["nodejs_compat"]`.
+
+Instead of step 3, add `.dev.vars*` to `.gitignore`, then set `DATABASE_URL="<pooled connection string>"` in `.dev.vars` beside `wrangler.jsonc`. For deployment, set the same [Worker secret](https://developers.cloudflare.com/workers/configuration/secrets/). Keep the direct URL for migrations in the separate Node environment.
+
+In the example below, replace the `HYPERDRIVE` field in `Env` with `DATABASE_URL: string` and call `postgres.connect({ url: env.DATABASE_URL })`.
 
 #### 2. Provision Hyperdrive
 
@@ -108,9 +122,15 @@ This goes in `.env`, not `.dev.vars`. `.dev.vars` is for runtime worker secrets;
 
 ### Worker code shape
 
-A serverless client at module scope; a connection from `connect` in each request; SQL, ORM and transactions on that connection; cursor streaming. The full file is `examples/prisma-8-cloudflare-worker/src/worker.ts`.
+The snippets use the contract in `examples/prisma-8-cloudflare-worker/src/prisma/`, including the `User` and `Post` models and their string IDs. Create a serverless client at module scope and open a connection per request. Run SQL, ORM queries and transactions on that connection. The optional streaming route below is for local emulation. See `examples/prisma-8-cloudflare-worker/src/worker.ts` for a complete Worker.
 
-The samples use extensionless relative imports and `./contract.d`, which need `moduleResolution: "bundler"` in `tsconfig.json`; Worker projects built with wrangler use that setting, and so does the example. On a runtime without a built-in `Temporal`, which today includes Cloudflare Workers at the example's compatibility date and Node.js 22 and 24, reading a column whose type reads `Temporal` values, such as `TimestamptzTemporal` or `DateTime(as: temporal)`, needs a Temporal polyfill: add `temporal-polyfill` and import `temporal-polyfill/full/global` before the first query, as the example does at the top of `worker.ts` and `seed.ts`.
+The samples use extensionless relative imports and `./contract.d`, which need `moduleResolution: "bundler"` in `tsconfig.json`; Worker projects built with wrangler use that setting, and so does the example.
+
+The Worker calls `Temporal.Now.instant()` and reads `DateTime(as: temporal)` values. If the runtime lacks `Temporal`, install `temporal-polyfill` and import `temporal-polyfill/full/global` before the first use, as in `worker.ts` and `seed.ts`. The import only installs the runtime global. If TypeScript cannot find `Temporal`, include the example's `src/temporal-global.d.ts` in your project:
+
+```ts
+/// <reference types="temporal-polyfill/types/global" />
+```
 
 #### Module scope
 
@@ -136,8 +156,11 @@ export const postgres = postgresServerless({
 
 #### Per request
 
+The `POST /tx/example` demo writes data. Use a disposable test database containing `alice@example.com`. The example's `pnpm seed` creates that user after clearing the `post`, `task` and `user` tables with `CASCADE`.
+
 ```ts
 // src/worker.ts
+import 'temporal-polyfill/full/global';
 import { postgres } from './prisma/db';
 
 interface Env {
@@ -150,8 +173,11 @@ export default {
 
     // Answer requests that need no query before connect(): connect() opens a
     // database connection whether or not a query follows.
-    if (!['/sql/users', '/orm/posts', '/tx/example', '/cursor/large'].includes(url.pathname)) {
+    if (!['/sql/users', '/orm/posts', '/tx/example'].includes(url.pathname)) {
       return new Response('not found', { status: 404 });
+    }
+    if (url.pathname === '/tx/example' && request.method !== 'POST') {
+      return new Response('Method not allowed', { status: 405, headers: { Allow: 'POST' } });
     }
 
     // Fresh connection per fetch, with its own pg.Client, connected before
@@ -182,13 +208,13 @@ export default {
         const author = await tx.orm.public.User.where({ email: 'alice@example.com' }).first();
         if (author === null) throw new Error('No user with email alice@example.com');
         await tx.execute(
-          db.sql.public.user
+          tx.sql.public.user
             .update({ displayName: 'Alice, renamed in a transaction' })
             .where((f, fns) => fns.eq(f.id, author.id))
             .build(),
         );
         await tx.execute(
-          db.sql.public.post
+          tx.sql.public.post
             .insert([{ title: 'Written in a transaction', userId: author.id, createdAt: Temporal.Now.instant() }])
             .build(),
         );
@@ -204,31 +230,28 @@ export default {
 
 #### Cursor streaming
 
-Reads are buffered by default. To stream on one route, create a second serverless client with the same options as the serverless client the other routes use (such as `middleware` and `extensions`) plus `cursor: { batchSize: 100 }`, and open that route's connection from it. The driver then reads through `pg-cursor` in batches of that size on that route, and every other route keeps the serverless client without the option. Each request still opens one connection:
+This example uses the **local Hyperdrive emulator** with a direct Postgres origin. Add `/cursor/large` to the route list above only when you include the streaming handler below. Leave this route disabled behind real Hyperdrive, where cursor reads can hang.
+
+Reads are buffered by default. Keep the existing `postgres` client and add a second one with `cursor: { batchSize: 100 }`. If you configured middleware or extensions, pass the same options to both. Only the streaming route reads in batches through `pg-cursor`. Each request still opens one connection.
 
 ```ts
-// src/prisma/db.ts
-const collections = { User: UserCollection, Post: PostCollection };
-
-export const postgres = postgresServerless({ contract, collections });
-
-/**
- * Serverless client with cursors on, used only by the `/cursor/large` route to stream a large result. Reads through its connections hang behind Cloudflare Hyperdrive.
- */
+// src/prisma/db.ts — add after the postgres declaration
 export const streamingPostgres = postgresServerless({
   contract,
-  collections,
   cursor: { batchSize: 100 },
 });
 
-// src/worker.ts, in fetch
+// src/worker.ts — replace the earlier import
+import { postgres, streamingPostgres } from './prisma/db';
+
+// In fetch, replace the original `await using db` line after the route check.
 const routePostgres = url.pathname === '/cursor/large' ? streamingPostgres : postgres;
 await using db = await routePostgres.connect({ url: env.HYPERDRIVE.connectionString });
 ```
 
-On a connection from `streamingPostgres`, finish or `break` the `for await` loop before sending another query through `db`. The cursor holds the connection's only database connection until the loop ends, so a query inside the loop waits forever and the request hangs. On a client, the same query takes another database connection from the pool.
+Finish or `break` the `for await` loop before sending another query through `db`. A cursor occupies the request's only connection. A query awaited inside the loop would wait for that connection indefinitely. With a pooled `postgres()` client, the query can take a second connection if one is available.
 
-On that route, the `for-await ... break` shape exits early without materializing the rest of the result; the cursor closes cleanly on `break`:
+Insert this handler inside `fetch` after `await using db` and before the final 404. The loop closes the cursor on `break` without materializing the rest of the result:
 
 ```ts
 if (url.pathname === '/cursor/large') {
@@ -252,7 +275,7 @@ if (url.pathname === '/cursor/large') {
 
 ### Wiring the ORM client
 
-`db.orm` is the ORM on a connection. To give models their own query methods, pass custom collection classes to the Worker's serverless client with the `collections` option. Every connection's `db.orm`, and the `tx.orm` of its transactions, then returns those classes. A serverless client has the classes only if it is given `collections`, so the streaming client from the previous section is given the same `collections` constant:
+`db.orm` is the ORM on a connection. To give models their own query methods, pass custom collection classes to the Worker's serverless client with the `collections` option. Every connection's `db.orm`, and the `tx.orm` of its transactions, then returns those classes. If the streaming route needs the same methods, pass the same `collections` to `streamingPostgres` too.
 
 ```ts
 // src/prisma/db.ts
@@ -277,18 +300,17 @@ The classes are registered once, at module scope, and hold no database connectio
 
 ## Other per-request runtimes
 
-The serverless client is generic across per-request runtimes. The only thing that differs per runtime is how you source the connection string — the serverless client itself is environment-shaped, not Cloudflare-product-shaped.
+Each call to `postgres.connect({ url })` opens a new `pg.Client`. The runtime needs PostgreSQL TCP support to reach a remote database. On Vercel Edge, move ORM queries to a Node.js function. For raw SQL against Prisma Postgres from the edge, use the separate [`@prisma/ppg` driver](https://www.prisma.io/docs/postgres/database/serverless-driver) with the direct connection string. It uses HTTP and WebSockets and cannot be passed to `postgresServerless()`.
 
-This guide does not ship worked examples or CI for non-Cloudflare runtimes. The pattern is identical; only the connection-string source changes.
+Use the table when the runtime requires a separate connection per request. For a long-lived Node process that can reuse a pool across requests, use `postgres()` as described above. This guide provides a worked example and CI coverage only for Cloudflare Workers.
 
 | Runtime                    | Connection-string source                                              |
 | -------------------------- | --------------------------------------------------------------------- |
 | AWS Lambda (Node)          | `process.env.DATABASE_URL` (set via Lambda env vars / secrets layer)  |
 | Vercel Serverless (Node)   | `process.env.DATABASE_URL`                                            |
-| Vercel Edge                | `process.env.DATABASE_URL` (per Vercel edge runtime conventions)      |
 | Bun edge                   | `process.env.DATABASE_URL` (Bun's Node-compat env shim)               |
 
-The Worker code shape is the same on all of them: module-scope `postgres = postgresServerless({...})`, per-request `await using db = await postgres.connect({ url: <sourced URL> })`. Hyperdrive is Cloudflare-specific; on other runtimes the URL points directly at the origin or at whatever pooler your platform exposes (RDS Proxy on Lambda, Vercel Postgres pooler, etc.). When the database takes a short-lived token in place of a password, such as RDS with IAM authentication, pass it as `connect({ url, password })`, where `url` has no password and `password` is a function that returns the token or a promise of it; pg calls it on every `connect()` when the server asks for a password. See [Logging in with a password or a token](../packages/3-targets/postgres/9-facade/README.md#logging-in-with-a-password-or-a-token).
+Create `postgres = postgresServerless({...})` at module scope and open a connection per request with `await using db = await postgres.connect({ url: <sourced URL> })`. Hyperdrive is Cloudflare-specific; on other runtimes the URL points directly at the origin or at whatever pooler your platform exposes (RDS Proxy on Lambda, Vercel Postgres pooler, etc.). When the database takes a short-lived token in place of a password, such as RDS with IAM authentication, pass it as `connect({ url, password })`, where `url` has no password and `password` is a function that returns the token or a promise of it; pg calls it on every `connect()` when the server asks for a password. See [Logging in with a password or a token](../packages/3-targets/postgres/9-facade/README.md#logging-in-with-a-password-or-a-token).
 
 ## Migrations
 
