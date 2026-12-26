@@ -22,6 +22,7 @@ describe('the parameters of a query tree', () => {
     try {
       expect(collectOrderedParamRefs(ast)).toBe(refs);
       expect(walk).not.toHaveBeenCalled();
+      expect(Object.isFrozen(refs)).toBe(true);
       expect(collectOrderedParamRefs(select(2))).toEqual([ParamRef.of(2)]);
     } finally {
       walk.mockRestore();

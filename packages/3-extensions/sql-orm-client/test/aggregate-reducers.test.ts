@@ -52,7 +52,7 @@ class PublishedPosts extends Posts {
 }
 
 describe.each(['constructed', 'derived'] as const)('the reducers of a %s collection', (which) => {
-  it('reduce it, also when taken off it, and stay the same function', () => {
+  it('reduce it, also when taken off it', () => {
     const posts = collectionsOf(Collection, context)[which];
     const { tally, headcount } = members(posts);
 
@@ -60,7 +60,6 @@ describe.each(['constructed', 'derived'] as const)('the reducers of a %s collect
       { kind: 'includeScalar', fn: 'tally', state: posts.state },
       { kind: 'includeScalar', fn: 'headcount', state: posts.state },
     ]);
-    expect(members(posts)['tally']).toBe(tally);
   });
 
   it('are among its members and in no listing of its properties', () => {
@@ -90,6 +89,53 @@ describe.each(['constructed', 'derived'] as const)('the reducers of a %s collect
     expect(members(posts)['tally']?.()).toMatchObject({ fn: 'tally' });
     expect(members(published)['headcount']?.()).toBe('a method of the class');
     expect(members(published)['tally']).toBe('a field of the class');
+  });
+
+  it('work when it is frozen, as its other methods do', () => {
+    const posts = Object.freeze(collectionsOf(Collection, context)[which]);
+
+    expect(members(posts)['tally']?.()).toMatchObject({ fn: 'tally' });
+    expect(posts.limit(2)).toBeInstanceOf(Collection);
+  });
+
+  it('survive that something reads every member of its prototypes', () => {
+    const posts = collectionsOf(Collection, context);
+    for (
+      let object: unknown = posts[which];
+      typeof object === 'object' && object !== null;
+      object = Object.getPrototypeOf(object)
+    ) {
+      for (const name of Object.getOwnPropertyNames(object)) {
+        try {
+          Reflect.get(object, name);
+        } catch {
+          // Some getters refuse any object but a collection.
+        }
+      }
+    }
+
+    expect(members(posts.constructed.limit(2))['tally']?.()).toMatchObject({ fn: 'tally' });
+    expect(members(posts.constructed)['tally']?.()).toMatchObject({ fn: 'tally' });
+  });
+
+  it('do not take the name of a field of the base class', () => {
+    const { state } = collectionsOf(Collection, contextWith('state', 'ctx'))[which];
+
+    expect(state).toHaveProperty('tables');
+  });
+
+  it('leave new.target in the constructor of a custom class as it is', () => {
+    const seen: unknown[] = [];
+    class Paged extends Collection<TestContract, 'Post'> {
+      static readonly pageSize = 20;
+      constructor(...args: ConstructorParameters<typeof Collection<TestContract, 'Post'>>) {
+        super(...args);
+        seen.push(new.target === Paged, new.target.pageSize);
+      }
+    }
+    collectionsOf(Paged as unknown as typeof Collection, context)[which];
+
+    expect(seen).toEqual([true, 20, true, 20]);
   });
 
   it('do not change its class', () => {

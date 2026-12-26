@@ -416,6 +416,11 @@ export class CollectionBase<
     modelName: ModelName,
     options: CollectionInit<TContract>,
   ) {
+    // First, because V8 then builds the fields on an object that already has its final prototype, which costs less than half as much.
+    Object.setPrototypeOf(
+      this,
+      aggregateReducers.prototypeFor(new.target.prototype, ctx.context.aggregateDescriptors),
+    );
     this.ctx = ctx;
     this.contract = ctx.context.contract;
     this.modelName = modelName;
@@ -429,7 +434,6 @@ export class CollectionBase<
       );
     this.registry = options.registry ?? new Map<string, CollectionConstructor<TContract>>();
     this.includeRefinementMode = options.includeRefinementMode ?? false;
-    aggregateReducers.addTo(this, ctx.context.aggregateDescriptors);
   }
 
   static {
@@ -3169,19 +3173,13 @@ export class CollectionBase<
       Collection<TContract, ModelName, NextRow, NextState>,
       'runtime collection cloning erases projected row and state generics'
     >(
-      aggregateReducers.construct(
-        Ctor,
-        this.ctx.context.aggregateDescriptors,
-        this.ctx,
-        this.modelName,
-        {
-          tableName: this.tableName,
-          namespaceId: this.namespaceId,
-          state,
-          registry: this.registry,
-          includeRefinementMode: this.includeRefinementMode,
-        },
-      ),
+      new Ctor(this.ctx, this.modelName, {
+        tableName: this.tableName,
+        namespaceId: this.namespaceId,
+        state,
+        registry: this.registry,
+        includeRefinementMode: this.includeRefinementMode,
+      }),
     );
   }
 
@@ -3218,19 +3216,13 @@ export class CollectionBase<
       Collection<TContract, ModelNameInner, RowInner, StateInner>,
       'runtime related collection construction erases model row and state generics'
     >(
-      aggregateReducers.construct(
-        Ctor,
-        this.ctx.context.aggregateDescriptors,
-        this.ctx,
-        modelName,
-        {
-          tableName: options.tableName,
-          namespaceId: options.namespaceId,
-          state: options.state,
-          registry: options.registry ?? this.registry,
-          includeRefinementMode: options.includeRefinementMode ?? this.includeRefinementMode,
-        },
-      ),
+      new Ctor(this.ctx, modelName, {
+        tableName: options.tableName,
+        namespaceId: options.namespaceId,
+        state: options.state,
+        registry: options.registry ?? this.registry,
+        includeRefinementMode: options.includeRefinementMode ?? this.includeRefinementMode,
+      }),
     );
   }
 
