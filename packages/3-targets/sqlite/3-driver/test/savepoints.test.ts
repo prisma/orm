@@ -68,6 +68,11 @@ describe('SQLite savepoints', () => {
     ],
     ['UPDATE', 'UPDATE items SET value = value + 10 RETURNING value', [11, 12]],
     ['DELETE', 'DELETE FROM items RETURNING value', [1, 2]],
+    [
+      'a placeholder directly before',
+      'UPDATE items SET value = value + 10 WHERE value < ?1RETURNING value',
+      [11, 12],
+    ],
   ])('while the rows of %s … RETURNING are being read', (_, sql, expected) => {
     async function startReading() {
       const { connection, insert } = setup();
@@ -75,7 +80,12 @@ describe('SQLite savepoints', () => {
       await insert(tx, 1);
       await insert(tx, 2);
       const outer = await tx.savepoint('sp_1');
-      const reading = outer.query<{ value: number }>({ sql })[Symbol.asyncIterator]();
+      const reading = outer
+        .query<{ value: number }>({
+          sql,
+          params: sql.includes('?1') ? [3] : [],
+        })
+        [Symbol.asyncIterator]();
       const { value: first } = await reading.next();
       const restOfRows = async () => [first, (await reading.next()).value, await reading.next()];
       return { tx, outer, restOfRows };
