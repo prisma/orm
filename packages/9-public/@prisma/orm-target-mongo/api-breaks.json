@@ -1,1 +1,38 @@
-[]
+[
+  {
+    "path": "./target",
+    "export": "MongoMigrationRunner",
+    "test": "constructor",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "7cd2690b29a51c5e",
+    "reason": "Safe for users: the constructor takes `PrismaCollectionOperations`, which gains the methods that keep the record of a migration's finished operations. Only Prisma's own MongoDB adapter implements that interface and only its runner calls it, and the packages are released together."
+  },
+  {
+    "path": "./target",
+    "export": "mongoTargetDescriptor",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "f5cb1b39f24e7650",
+    "reason": "Safe for users: the runner this descriptor creates takes `PrismaCollectionOperations`, which gains the methods that keep the record of a migration's finished operations. Only Prisma's own MongoDB adapter implements that interface and only its runner calls it, and the packages are released together."
+  },
+  {
+    "path": "./target/control",
+    "export": "MongoMigrationRunner",
+    "test": "constructor",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "7cd2690b29a51c5e",
+    "reason": "Safe for users: the constructor takes `PrismaCollectionOperations`, which gains the methods that keep the record of a migration's finished operations. Only Prisma's own MongoDB adapter implements that interface and only its runner calls it, and the packages are released together."
+  },
+  {
+    "path": "./target/control",
+    "export": "mongoTargetDescriptor",
+    "test": "value",
+    "kind": "allowed",
+    "lastRelease": "8.0.1",
+    "fingerprint": "f5cb1b39f24e7650",
+    "reason": "Safe for users: the runner this descriptor creates takes `PrismaCollectionOperations`, which gains the methods that keep the record of a migration's finished operations. Only Prisma's own MongoDB adapter implements that interface and only its runner calls it, and the packages are released together."
+  }
+]

@@ -6,6 +6,7 @@ model Signature {
   profileHash String
   invariants  String[]
   updatedAt   DateTime
+  unfinishedMigration Bson?
 
   @@map("prisma_signatures")
 }

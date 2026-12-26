@@ -1,5 +1,5 @@
 import type { Contract, ContractWithDomain } from '@internal/contract/types';
-import { contractToMongoSchemaIR } from '@internal/family-mongo/control';
+import { contractToMongoSchemaIR, errorUnfinishedMigration } from '@internal/family-mongo/control';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
 import type {
   OpFactoryCall as FrameworkOpFactoryCall,
@@ -289,6 +289,8 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
 
   plan(options: MongoPlanOptions): MigrationPlannerResult {
     const { spaceId } = options;
+    const [unfinished] = mongoSchemaOf(options.schema).unfinishedMigrations ?? [];
+    if (unfinished !== undefined) throw errorUnfinishedMigration('reconcile', unfinished);
     const reserved = reservedCollectionUses(spaceId, mongoContractOf(options.contract));
     if (reserved.length > 0) {
       return {

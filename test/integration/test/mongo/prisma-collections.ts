@@ -9,7 +9,7 @@ import { applyInstalledContractSpace } from '@internal/migration-tools/spaces';
 import { mongoTargetDescriptor } from '@internal/target-mongo/control';
 import type { Db, Document, MongoClient } from 'mongodb';
 
-interface CreateCollectionStep {
+interface ValidatorStep {
   readonly command: {
     readonly kind: string;
     readonly collection: string;
@@ -20,16 +20,20 @@ interface CreateCollectionStep {
 }
 
 /**
- * Creates Prisma's own collections as the first migration of the Prisma contract space creates them, for a test that runs the migration runner or signs a database directly, as the commands do only after they have applied that space.
+ * Creates Prisma's own collections with the validators the migrations of the Prisma contract space give them, for a test that runs the migration runner or signs a database directly, as the commands do only after they have applied that space.
  */
 export async function createPrismaCollections(db: Db): Promise<void> {
-  const [first] = mongoTargetDescriptor.contractSpace?.migrations ?? [];
-  for (const op of first?.ops ?? []) {
-    const [step] = ((op as { readonly execute?: readonly CreateCollectionStep[] }).execute ??
-      []) as readonly CreateCollectionStep[];
-    if (step?.command.kind !== 'createCollection') continue;
-    const { collection, validator, validationLevel, validationAction } = step.command;
-    await db.createCollection(collection, { validator, validationLevel, validationAction });
+  const migrations = mongoTargetDescriptor.contractSpace?.migrations ?? [];
+  for (const op of migrations.flatMap(({ ops }) => ops)) {
+    const [step] = (op as { readonly execute?: readonly ValidatorStep[] }).execute ?? [];
+    if (step === undefined) continue;
+    const { kind, collection, validator, validationLevel, validationAction } = step.command;
+    if (kind === 'createCollection') {
+      await db.createCollection(collection, { validator, validationLevel, validationAction });
+    }
+    if (kind === 'collMod') {
+      await db.command({ collMod: collection, validator, validationLevel, validationAction });
+    }
   }
 }
 

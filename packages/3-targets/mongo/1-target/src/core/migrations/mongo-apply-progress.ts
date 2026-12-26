@@ -1,4 +1,5 @@
 import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
+import type { MongoMigrationRunnerFailure } from './mongo-apply-records';
 import type { PlannedMigration } from './mongo-planned-migrations';
 
 /**
@@ -44,6 +45,16 @@ export interface ApplyProgress {
   recorded: readonly PlannedMigration[];
   /** The migrations whose record was being written when the apply stopped: whether they are recorded is not known. */
   recording: readonly PlannedMigration[];
+  /** Whether the run goes on in a migration that an earlier one left unfinished, by the record of it. */
+  resumed: boolean;
+  /** What a stop has to say about the operations that the next run executes: what they still remove, and which copies are made again. */
+  aboutNextRun: (() => Promise<string | undefined>) | undefined;
+  /** What to say first when a pending `$out` finds its source empty. */
+  aboutCopyMadeByHand: (() => Promise<string | undefined>) | undefined;
+  /** Whether the run is writing down that an operation has finished. */
+  notingOperation: boolean;
+  /** Runs once, before the run changes the database: before the first command of an operation, or before the first write of the ledger and the signature when no operation has to run. A failure stops the run. */
+  beforeFirstChange: (() => Promise<MongoMigrationRunnerFailure | undefined>) | undefined;
   /** What another command changed, when the run found that out only while it recorded migrations after a stop. The stop stays the failure, and this is added to it. */
   changeFoundAfterStop: { readonly of: 'signature' | 'policies'; readonly why: string } | undefined;
 }
@@ -64,8 +75,22 @@ export function newApplyProgress(): ApplyProgress {
     skipped: 0,
     recorded: [],
     recording: [],
+    resumed: false,
+    aboutNextRun: undefined,
+    aboutCopyMadeByHand: undefined,
+    notingOperation: false,
+    beforeFirstChange: undefined,
     changeFoundAfterStop: undefined,
   };
+}
+
+/** Runs what has to happen before the run changes the database, once. */
+export async function beforeChange(
+  progress: ApplyProgress,
+): Promise<MongoMigrationRunnerFailure | undefined> {
+  const { beforeFirstChange } = progress;
+  progress.beforeFirstChange = undefined;
+  return beforeFirstChange?.();
 }
 
 /** Notes that a command of an operation changed the database. */

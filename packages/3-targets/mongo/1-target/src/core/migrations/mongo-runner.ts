@@ -1,5 +1,9 @@
 import { asNamespaceId } from '@internal/contract/types';
-import { fieldRewriteOf, prismaCollectionsMissingFailure } from '@internal/family-mongo/control';
+import {
+  fieldRewriteOf,
+  prismaCollectionsMissingFailure,
+  removeRecordStatement,
+} from '@internal/family-mongo/control';
 import type {
   MongoRunnerDependencies,
   PrismaCollectionOperations,
@@ -38,6 +42,7 @@ import {
   withDatabaseUnchanged,
 } from '@internal/framework-components/control';
 import type { AggregateMigrationEdgeRef } from '@internal/migration-tools/aggregate';
+import { ledgerOriginFromStored } from '@internal/migration-tools/ledger-origin';
 import {
   canonicalize,
   defaultMongoIndexName,
@@ -65,14 +70,17 @@ import {
   CollModCommand,
   CreateCollectionCommand,
   CreateIndexCommand,
+  DropIndexCommand,
   isInspectionCheckSource,
   isMongoDmlOperation,
   ListCollectionsCommand,
+  ListIndexesCommand,
   MongoExistsExpr,
   RenameCollectionCommand,
 } from '@internal/mongo-query-ast/control';
 import {
   AggregateCommand,
+  type AnyMongoCommand,
   type MongoQueryPlan,
   RawAggregateCommand,
   RawDeleteManyCommand,
@@ -103,6 +111,7 @@ import {
 } from './migration-factories';
 import {
   type ApplyProgress,
+  beforeChange,
   type CopyCounts,
   newApplyProgress,
   noteOperationChange,
@@ -123,7 +132,12 @@ import {
   signatureMovedSinceRead,
   signatureNotAtPlanStart,
 } from './mongo-apply-records';
-import { type CopyTarget, copyTargetOf } from './mongo-copy-target';
+import {
+  type CopyTarget,
+  copyTargetOf,
+  copyTargetOfCommand,
+  suppliersOfCopy,
+} from './mongo-copy-target';
 import { ASIDE_TEXT, dropOfRenamedCollection } from './mongo-dropped-after-rename';
 import { deserializeMongoOps } from './mongo-ops-serializer';
 import {
@@ -134,10 +148,13 @@ import {
 } from './mongo-out-copy-reruns';
 import {
   byHandRenamePlacement,
+  choicesText,
+  codeLine,
   EXTENSION_MIGRATION_TEXT,
   joinedClauses,
   joinedList,
   quotedList,
+  stepsText,
   thenEmit,
 } from './mongo-plan-text';
 import {
@@ -148,6 +165,12 @@ import {
 import { adviceBeforeRepair, recordedMigrationsText } from './mongo-recorded-migrations';
 import { type RewriteCollection, rewriteRefusals } from './mongo-rewrite-refusals';
 import { storedKeyFieldAt } from './mongo-stored-key-fills';
+import {
+  aboutCopyMadeByHand,
+  aboutNextRun,
+  noteFinishedOperation,
+  openUnfinishedMigration,
+} from './mongo-unfinished-migration';
 import { callInSentence, RemoveStoredValueCall, ReplaceStoredValueCall } from './op-factory-call';
 import {
   documentsWithObject,
@@ -272,6 +295,7 @@ function withAdvice(
 
 function withSentence(why: string | undefined, sentence: string): string {
   if (why === undefined) return sentence;
+  if (why.endsWith('\n')) return `${why}${sentence}`;
   return `${/[.!?]$/.test(why) ? why : `${why}.`} ${sentence}`;
 }
 
@@ -314,15 +338,20 @@ function thrownFailure(
   error: unknown,
   stoppedOperationFinished: boolean,
   before: Ran,
+  notingOperation: boolean,
 ): MongoMigrationRunnerFailure {
   const reason = error instanceof Error ? error.message : String(error);
+  const missing =
+    error instanceof Error && Reflect.get(error, 'code') === MONGO_NAMESPACE_NOT_FOUND
+      ? 'The collection it works on does not exist: it may have another name now, for example because somebody renamed it. '
+      : '';
   return migrationRunnerFailure(
     'MIGRATION.EXECUTION_FAILED',
     stoppedOperationFinished
       ? `The apply stopped after operation ${operation.id} finished: ${reason}`
       : `Operation ${operation.id} failed: ${reason}`,
     {
-      why: rerunText('Fix what the error names, then run the command again', before),
+      why: `${missing}${notingOperation ? 'Prisma could not write down in prisma_signatures that the operation has finished, so the next run may repeat it. Do not run the command again before that is fixed, for example a missing right to write there. ' : ''}${rerunText('Fix what the error names, then run the command again', before)}`,
       meta: { operationId: operation.id },
       cause: error,
     },
@@ -538,13 +567,8 @@ function renameTargetExistsRefusal(
   }
   const { collection: from, to } = rename;
   const look = `Look at ${to}. After an earlier run that stopped, it may hold the documents that were in ${from}`;
-  const readAgain = before.operations.some(
-    (operation) => isMongoDmlOperation(operation) && operation.postcheck.length === 0,
-  )
-    ? ` But first look at the operations without a check that this migration ran before the rename: they run again. If one of them reads ${from}, as a copy with $out does, ${migration.space === APP_SPACE_ID ? 'give it a check in migration.ts and run that file with node' : 'you need a version of the extension that gives it a check'} before you rename ${from}, because from a missing ${from} it would empty what it filled.`
-    : '';
   const aside = rerunText(
-    `${look}: then copy what you need of ${from} into ${to}, and rename ${from} to an unused name.${readAgain} Otherwise rename ${to} to an unused name. ${ASIDE_TEXT} Then run the command again`,
+    `${look}: then copy what you need of ${from} into ${to}, and rename ${from} to an unused name. Otherwise rename ${to} to an unused name. ${ASIDE_TEXT} Then run the command again`,
     before,
   );
   const exported = rerunText(
@@ -829,20 +853,27 @@ function noDocumentMatchOf(
 interface Ran {
   readonly operations: readonly AnyMongoMigrationOperation[];
   readonly skips: boolean;
+  /** Whether the last of `operations` is the one that stopped, which may have run in part. */
+  readonly interrupted: boolean;
 }
 
 /**
  * The sentence that says to run the command again, and what a re-run does with the operations
- * that ran before the one that stopped: those whose check shows they ran are skipped, and one with
- * no check, such as a copy in a dataTransform, runs again.
+ * that ran before: a finished one is skipped by its check or by the record of the unfinished migration, and the one that stopped runs again when it has no check.
  */
 function rerunText(runAgain: string, before: Ran): string {
   if (!before.skips) {
     return `${runAgain}. With postchecks or idempotency checks turned off, a run skips no operation, so each operation that already ran runs again.`;
   }
-  return before.operations.some((operation) => operation.postcheck.length === 0)
-    ? `${runAgain}. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again.`
-    : `${runAgain}; operations that already ran are skipped.`;
+  if (before.operations.every(hasCheck)) {
+    return `${runAgain}; operations that already ran are skipped.`;
+  }
+  const last = before.operations.at(-1);
+  const stopped =
+    before.interrupted && last !== undefined && !hasCheck(last)
+      ? ` ${last.id}, which stopped, has no check, so it runs again.`
+      : '';
+  return `${runAgain}. An operation that has finished does not run again, unless its check shows that something is left to do.${stopped}`;
 }
 
 function validatorSetBy(op: MongoMigrationPlanOperation): CollModCommand | undefined {
@@ -1560,6 +1591,7 @@ function indexBuildFailure(
 }
 
 const MONGO_DOCUMENT_VALIDATION = 121;
+const MONGO_NAMESPACE_NOT_FOUND = 26;
 
 /** Where a data operation runs: its index in the plan's operations, the destination contract, and those operations. */
 interface DmlPosition {
@@ -1574,6 +1606,7 @@ interface DmlPosition {
   readonly skips: boolean;
   /** Whether the operation is the Prisma contract space's, whose thrown errors {@link prismaContractSpaceThrownFailure} reads. */
   readonly prismaContractSpace: boolean;
+  readonly space: string;
 }
 
 /** The operations of `position`'s migration before index `end`: those of an earlier migration do not run again. */
@@ -1581,7 +1614,11 @@ function ranBefore(
   position: Pick<DmlPosition, 'operationIndex' | 'migrationStart' | 'plan' | 'skips'>,
   end = position.operationIndex,
 ): Ran {
-  return { operations: position.plan.slice(position.migrationStart, end), skips: position.skips };
+  return {
+    operations: position.plan.slice(position.migrationStart, end),
+    skips: position.skips,
+    interrupted: end > position.operationIndex,
+  };
 }
 
 /** What a later operation of the migration does to the validator of the collection a copy writes into, and the name the collection has by then. */
@@ -1930,11 +1967,26 @@ function keepRemovedValueEdit(options: RemoveStoredValueOptions): KeepDataEdit {
   };
 }
 
+const COPY_SOURCE_EMPTY = 'copySourceEmpty';
+
+/** What a stop has to say from further reads. The stop is what the user has to act on, so an error of these reads does not replace it. */
+async function textOrNone(
+  read: (() => Promise<string | undefined>) | undefined,
+): Promise<string | undefined> {
+  try {
+    return await read?.();
+  } catch (error) {
+    if (isInvariantError(error)) throw error;
+    return undefined;
+  }
+}
+
 /** What a failure that stopped a run says after its own why. `concurrentChange` names what another command changed when that is the failure. */
 function adviceAfterStop(
   progress: Readonly<ApplyProgress>,
   space: string,
   concurrentChange?: 'signature' | 'policies',
+  nextRun?: string,
 ): string | undefined {
   const { changeFoundAfterStop } = progress;
   const signatureMoved = changeFoundAfterStop?.of === 'signature' ? 'signature' : undefined;
@@ -1942,6 +1994,7 @@ function adviceAfterStop(
     outCopyRerunText(progress),
     recordedMigrationsText(progress, space, concurrentChange ?? signatureMoved),
     changeFoundAfterStop?.why,
+    concurrentChange === undefined ? nextRun : undefined,
   ]);
 }
 
@@ -1962,7 +2015,55 @@ function withLead(
 
 function joinedSentences(texts: readonly (string | undefined)[]): string | undefined {
   const present = texts.filter((text) => text !== undefined);
-  return present.length === 0 ? undefined : present.join(' ');
+  return present.length === 0
+    ? undefined
+    : present.reduce((text, sentence) => `${text}${text.endsWith('\n') ? '' : ' '}${sentence}`);
+}
+
+/**
+ * The failure when a drop finds another index under the name, which a later operation of the same migration makes: an earlier run has made it and then stopped, and nothing says so, as after a stop of a release that kept no record.
+ */
+function indexReplacedAlready(
+  { id, execute }: MongoMigrationPlanOperation,
+  present: ReadonlySet<string>,
+  later: readonly AnyMongoMigrationOperation[],
+): MongoMigrationRunnerResult | undefined {
+  for (const { command } of execute) {
+    if (!(command instanceof DropIndexCommand) || !present.has(command.name)) continue;
+    const { collection, name } = command;
+    const create = later.find(
+      (operation) =>
+        !isMongoDmlOperation(operation) &&
+        operation.execute.some(
+          ({ command: made }) =>
+            made instanceof CreateIndexCommand &&
+            made.collection === collection &&
+            made.name === name,
+        ),
+    );
+    if (create === undefined) continue;
+    const drop = `db.getCollection(${JSON.stringify(collection)}).dropIndex(${JSON.stringify(name)})`;
+    return runnerFailure(
+      'MIGRATION.PRECHECK_FAILED',
+      `Operation ${id} stopped: index ${name} on ${collection} is not the one it drops`,
+      {
+        why: `${create.id} of the same migration makes an index of that name. An earlier run has probably made it and then stopped, and nothing records that, as after a stop of Prisma 8.0.1.${stepsText(
+          [
+            `See in mongosh whether the index is the one that ${create.id} makes. If it is not, somebody else has made it: find out what needs it, and stop here.`,
+            `If it is unique, stop the writes to ${collection} until the run has made it again. Then drop it.${codeLine(drop)}`,
+            'Run the command again. If it stops at another index, do the same there.',
+          ],
+        )}`,
+        meta: { operationId: id },
+      },
+    );
+  }
+  return undefined;
+}
+
+/** Whether an operation only drops indexes. When an earlier run finished it and its precheck fails now, there is no index left to drop. */
+function dropsIndexesOnly({ execute }: MongoMigrationPlanOperation): boolean {
+  return execute.length > 0 && execute.every(({ command }) => command instanceof DropIndexCommand);
 }
 
 /**
@@ -2048,6 +2149,7 @@ export class MongoMigrationRunner {
       const reported =
         inFlight ||
         progress.recording.length > 0 ||
+        progress.notingOperation ||
         progress.recorded.length > 0 ||
         copyText !== undefined;
       const copy =
@@ -2064,29 +2166,48 @@ export class MongoMigrationRunner {
       } else if (!reported) {
         throw error;
       } else if (isStructuredError(error)) {
-        const text = adviceAfterStop(progress, space);
+        const text = adviceAfterStop(
+          progress,
+          space,
+          undefined,
+          await textOrNone(progress.aboutNextRun),
+        );
         throw text === undefined ? error : rewritten(error, { why: withSentence(error.why, text) });
       } else {
         result = notOk(
-          thrownFailure(stopped, error, !inFlight, {
-            operations: operationsThatMayHaveRun(progress),
-            skips: runSkips(options.executionChecks),
-          }),
+          thrownFailure(
+            stopped,
+            error,
+            !inFlight,
+            {
+              operations: operationsThatMayHaveRun(progress),
+              skips: runSkips(options.executionChecks),
+              interrupted: inFlight,
+            },
+            progress.notingOperation,
+          ),
         );
       }
     }
     if (result.ok) return ok({ ...result.value, changedDatabase: progress.changedDatabase });
     const { failure } = result;
+    const databaseUnchanged =
+      options.databaseChangedBefore !== true &&
+      !progress.changedDatabase &&
+      !progress.recordWriteUnresolved &&
+      !(progress.inFlight && progress.inFlightMayHaveWritten);
+    if (failure.meta?.['reason'] === COPY_SOURCE_EMPTY) {
+      const madeByHand = await textOrNone(progress.aboutCopyMadeByHand);
+      return notOk(withDatabaseUnchanged(withLead(failure, madeByHand), databaseUnchanged));
+    }
+    const nextRun = await textOrNone(progress.aboutNextRun);
     return notOk(
       withDatabaseUnchanged(
         withAdvice(
           withLead(failure, adviceBeforeRepair(failure, progress, space, options.policiesInForce)),
-          adviceAfterStop(progress, space, concurrentChangeOf(failure)),
+          adviceAfterStop(progress, space, concurrentChangeOf(failure), nextRun),
         ),
-        options.databaseChangedBefore !== true &&
-          !progress.changedDatabase &&
-          !progress.recordWriteUnresolved &&
-          !(progress.inFlight && progress.inFlightMayHaveWritten),
+        databaseUnchanged,
       ),
     );
   }
@@ -2122,6 +2243,28 @@ export class MongoMigrationRunner {
 
     const planStart = signatureNotAtPlanStart(signature, options.plan, progress);
     if (planStart !== undefined) return notOk(planStart);
+
+    const run: SpaceRun = {
+      options,
+      space,
+      progress,
+      signature,
+      foundDone: [],
+      unfinished: {
+        runId: globalThis.crypto.randomUUID(),
+        owner: null,
+        written: false,
+        finished: new Set(),
+        skipped: new Set(),
+        repeated: new Set(),
+      },
+    };
+    const cannotGoOn = await openUnfinishedMigration(
+      this.unfinishedMigrationDependencies(),
+      run,
+      migrations[0],
+    );
+    if (cannotGoOn !== undefined) return notOk(cannotGoOn);
     const dropAfterRename = await dropOfRenamedCollection(
       operations,
       migrations,
@@ -2131,11 +2274,15 @@ export class MongoMigrationRunner {
         databaseOf: (collection) => this.databaseOf(collection),
       },
       space,
+      run.unfinished.skipped,
     );
     if (dropAfterRename !== undefined) return notOk(dropAfterRename);
-    progress.startedAt = signature?.storageHash ?? null;
-
-    const run: SpaceRun = { options, space, progress, signature, foundDone: [] };
+    progress.startedAt = ledgerOriginFromStored(signature?.storageHash ?? null);
+    if (!isPrismaContractSpace(space)) {
+      progress.aboutNextRun = () => aboutNextRun(this.unfinishedMigrationDependencies(), run);
+      progress.aboutCopyMadeByHand = () =>
+        aboutCopyMadeByHand(this.unfinishedMigrationDependencies(), run);
+    }
     let operationsExecuted = 0;
     for (const migration of migrations) {
       const applied = await this.applyMigration(run, migration, migration === migrations.at(-1));
@@ -2235,13 +2382,18 @@ export class MongoMigrationRunner {
       );
       if (signatureMoved !== undefined) return notOk(signatureMoved);
       progress.copyCounts = undefined;
-      progress.copyCounts = await this.copyCountsBefore(operation);
+      const skipped = run.unfinished.skipped.has(position);
+      if (!skipped) progress.copyCounts = await this.copyCountsBefore(operation);
       progress.inFlightMayHaveWritten = false;
+      let executed = false;
       options.callbacks?.onOperationStart?.(operation);
       try {
-        const result = isMongoDmlOperation(operation)
-          ? await this.runDmlOperation(run, migration, operation, operationIndex)
-          : await this.executeDdlOperation(run, migration, operation, operationIndex);
+        const result = skipped
+          ? { executed: false, failure: undefined }
+          : isMongoDmlOperation(operation)
+            ? await this.runDmlOperation(run, migration, operation, operationIndex)
+            : await this.executeDdlOperation(run, migration, operation, operationIndex);
+        executed = result.executed;
         if (result.failure) {
           await this.recordFoundDoneAfterStop(run);
           return result.failure;
@@ -2260,6 +2412,14 @@ export class MongoMigrationRunner {
         const failure = await recordFoundDone(this.deps.prismaCollectionOps, run);
         if (failure !== undefined) return notOk(failure);
       }
+      const failure = await noteFinishedOperation(
+        this.unfinishedMigrationDependencies(),
+        run,
+        migration,
+        operationIndex,
+        executed,
+      );
+      if (failure !== undefined) return notOk(failure);
     }
     return ok({ operationsPlanned: operations.length, operationsExecuted });
   }
@@ -2287,13 +2447,15 @@ export class MongoMigrationRunner {
   ): Promise<{ executed: boolean; failure?: MongoMigrationRunnerResult }> {
     const { options, space, progress } = run;
     const checks = options.executionChecks;
+    // The check of a repeated copy may find nothing missing. It must neither skip the copy nor, as its precheck, refuse it.
+    const repeated = run.unfinished.repeated.has(operationIndex - migration.start);
     return this.executeDmlOperation(
       operation,
       this.deps.adapter,
       this.deps.driver,
       new FilterEvaluator(),
-      checks?.idempotencyChecks !== false,
-      checks?.prechecks !== false,
+      checks?.idempotencyChecks !== false && !repeated,
+      checks?.prechecks !== false && !repeated,
       checks?.postchecks !== false,
       progress,
       {
@@ -2303,6 +2465,7 @@ export class MongoMigrationRunner {
         plan: progress.operations,
         skips: runSkips(checks),
         prismaContractSpace: isPrismaContractSpace(space),
+        space,
         source: sourceOf({ space, dirName: migrationNameOf(migration) }),
       },
     );
@@ -2339,15 +2502,24 @@ export class MongoMigrationRunner {
         inspectionExecutor,
         filterEvaluator,
       );
+      if (
+        failing !== undefined &&
+        dropsIndexesOnly(operation) &&
+        run.unfinished.finished.has(operationIndex - migration.start)
+      ) {
+        return { executed: false };
+      }
       if (failing !== undefined) {
         const failedCheck = failedCheckOf(operation.id, 'precheck', failing);
         const source: MigrationOfOperation = { space, dirName: migrationNameOf(migration) };
+        const laterInMigration = progress.operations.slice(operationIndex + 1, migration.end);
         return {
           executed: false,
           failure:
             renameTargetExistsRefusal(operation, failing, before, source) ??
             createTargetExistsRefusal(operation, failing, before, source) ??
             uncheckedCreateRefusal(operation, failing, before, options.policiesInForce, source) ??
+            indexReplacedAlready(operation, await this.indexNamesOf(operation), laterInMigration) ??
             (await this.documentsFailingValidatorRefusal(
               operation,
               failing,
@@ -2363,6 +2535,8 @@ export class MongoMigrationRunner {
       }
     }
 
+    const stopped = await beforeChange(progress);
+    if (stopped !== undefined) return { executed: false, failure: notOk(stopped) };
     for (const [stepIndex, step] of operation.execute.entries()) {
       progress.inFlightMayHaveWritten = stepIndex > 0;
       try {
@@ -2491,6 +2665,12 @@ export class MongoMigrationRunner {
       }
     }
 
+    if (!position.prismaContractSpace && op.postcheck.length === 0) {
+      const emptied = await this.emptiedByCopy(op, position.space);
+      if (emptied !== undefined) return { executed: false, failure: emptied };
+    }
+    const stopped = await beforeChange(progress);
+    if (stopped !== undefined) return { executed: false, failure: notOk(stopped) };
     for (const plan of op.run) {
       const wireCommand = await adapter.lower(plan, {});
       progress.inFlightMayHaveWritten = true;
@@ -3028,6 +3208,83 @@ export class MongoMigrationRunner {
     } catch {
       return undefined;
     }
+  }
+
+  /** The names of the indexes on the collections that `operation` drops indexes of. */
+  private async indexNamesOf({ execute }: MongoMigrationPlanOperation): Promise<Set<string>> {
+    const names = new Set<string>();
+    for (const { command } of execute) {
+      if (!(command instanceof DropIndexCommand)) continue;
+      const indexes = await this.deps.inspectionExecutor.listIndexes(
+        new ListIndexesCommand(command.collection),
+      );
+      for (const { name } of indexes) if (typeof name === 'string') names.add(name);
+    }
+    return names;
+  }
+
+  /** The refusal of a `$out` that finds no document to copy while its target holds some: it would replace what is probably the only copy with nothing. */
+  private async emptiedByCopy(
+    op: MongoDmlOperation,
+    space: string,
+  ): Promise<MongoMigrationRunnerResult | undefined> {
+    for (const { command } of op.run) {
+      const target = copyTargetOfCommand(command);
+      if (target?.stage !== '$out') continue;
+      const { collection: into } = target;
+      const sources = suppliersOfCopy(command);
+      if (sources === undefined || sources.includes(into)) continue;
+      const listed = await this.deps.inspectionExecutor.listCollections(
+        new ListCollectionsCommand(),
+      );
+      const exists = (name: string) => listed.some((each) => each['name'] === name);
+      if (!exists(into)) continue;
+      const holdsDocuments = async (name: string) =>
+        (await this.firstRow(rawAggregate(name, [{ $limit: 1 }]))) !== undefined;
+      const present = sources.filter(exists);
+      if ((await Promise.all(present.map(holdsDocuments))).includes(true)) continue;
+      if (target.database !== undefined && target.database !== (await this.databaseOf(into))) {
+        continue;
+      }
+      if (!(await holdsDocuments(into))) continue;
+      const [source = into] = sources;
+      const free = present.includes(source) ? ` Drop the empty ${source} first.` : '';
+      return runnerFailure(
+        'MIGRATION.PRECHECK_FAILED',
+        `Operation ${op.id} stopped: it finds no document in ${joinedList(sources)}, and would replace the documents of ${into} with nothing`,
+        {
+          why: `${into} may hold the only copy of the documents of ${source}, so do not drop it. See which form its documents have:${choicesText(
+            [
+              `The form that ${op.id} or a later operation gives them, or you cannot tell: do not run the copy over them, which would change them twice. Make the remaining steps of the migration by hand, run this in mongosh, and then run prisma db sign:${codeLine(removeRecordStatement(space))}`,
+              `The same, and you would rather run the migration again from a backup: rename ${into} to an unused name, restore ${source} from a backup made before the migration first ran, run the statement above in mongosh, and run the command again. Then bring over from the collection you set aside what the application has written since the backup.`,
+              `The form they had before the migration: rename ${into} to ${source}, and run the command again.${free}`,
+              `You need nothing of what ${into} holds: rename it to an unused name, and run the command again.`,
+            ],
+          )}`,
+          meta: {
+            reason: COPY_SOURCE_EMPTY,
+            operationId: op.id,
+            collections: [...sources, into],
+          },
+        },
+      );
+    }
+    return undefined;
+  }
+
+  private unfinishedMigrationDependencies() {
+    return {
+      prismaCollectionOps: this.deps.prismaCollectionOps,
+      inspectionExecutor: this.deps.inspectionExecutor,
+      databaseOf: (collection: string) => this.databaseOf(collection),
+      finds: async (command: AnyMongoCommand) =>
+        (await this.firstRow({ ...rawAggregate(command.collection, []), command })) !== undefined,
+      checkHolds: async (operation: AnyMongoMigrationOperation | undefined) =>
+        operation !== undefined &&
+        isMongoDmlOperation(operation) &&
+        operation.postcheck.length > 0 &&
+        this.evaluateDmlChecks(operation.postcheck, new FilterEvaluator()),
+    };
   }
 
   /** The name of the database that `collection` is in, or `undefined` when it cannot be read. A database's name has no dot. */

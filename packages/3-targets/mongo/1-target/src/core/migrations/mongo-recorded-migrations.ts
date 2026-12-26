@@ -69,7 +69,7 @@ export const UPGRADE_SECTION = `"mongo-recorded-migrations" in the upgrade instr
 /**
  * What to consider before the advice of a check that stops `db migrate` at the first migration of a run, before anything changed.
  *
- * `db migrate` of 8.0.1 did not record the finished migrations of a run that stopped, so on such a database the check fails for a migration that has finished, and the check's own advice would run it again. The signature doesn't show who wrote it, so this is said whenever several migrations are pending: a run of 8.0.1 that stopped past its first migration left at least two.
+ * `db migrate` of 8.0.1 did not record the finished migrations of a run that stopped, so on such a database the check fails for a migration that has finished, and the check's own advice would run it again. The signature doesn't show who wrote it, so this is said whenever several migrations are pending: a run of 8.0.1 that stopped past its first migration left at least two. A record of an unfinished migration shows that a later release stopped there.
  *
  * A database without a signature may instead be ahead of the migrations, and `db sign` adopts it, where the change policy permits `reconcile` (ADR 320). `db sign` compares only the schema, so after a stop it would record a migration whose data changes never finished. The text names options and not a whole command, which only the CLI can print; it goes when the CLI says this (TML-4499).
  */
@@ -79,8 +79,9 @@ export function adviceBeforeRepair(
   space: string,
   policies: DatabasePolicies | undefined,
 ): string | undefined {
-  const { startedAt, migrations, current, operationsChangedDatabase } = progress;
+  const { startedAt, migrations, current, operationsChangedDatabase, resumed } = progress;
   if (
+    resumed ||
     failure.code !== 'MIGRATION.PRECHECK_FAILED' ||
     startedAt === undefined ||
     operationsChangedDatabase ||

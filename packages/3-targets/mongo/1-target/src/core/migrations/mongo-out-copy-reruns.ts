@@ -204,9 +204,10 @@ function writesStoppedText(copy: UnionCopy, single: boolean): string {
   return `Writes to collections ${into} and ${source} must still be stopped: ${removal} any document written to collection ${source} since the copy, which the copy did not take.`;
 }
 
-/** {@link writesStoppedText}, then what to do when the user cannot be sure that nothing wrote to either collection, leading into what to do otherwise. */
-function writesStoppedUnlessUnsureText(copy: UnionCopy, single: boolean): string {
-  return `${writesStoppedText(copy, single)} If you cannot be sure that ${UNCHANGED}, ${settleByHandText(copy)} Otherwise`;
+/** {@link writesStoppedText}, then what to do about a copy that has finished, which no run makes again, before its source is emptied by hand. */
+function compareBeforeRemovalText(copy: UnionCopy, single: boolean): string {
+  const { into, source } = copy;
+  return `${writesStoppedText(copy, single)} If you cannot be sure that ${UNCHANGED}, compare collections ${into} and ${source} first, and copy into collection ${into} by hand what is missing there or newer in collection ${source}. Then`;
 }
 
 function unfinishedDeleteText(copy: UnionCopy, deleteIds: readonly string[]): string {
@@ -218,16 +219,16 @@ function unfinishedDeleteText(copy: UnionCopy, deleteIds: readonly string[]): st
   const finish = one
     ? `finish that delete yourself, on collection ${source} with the filter and collation of its deleteDocuments call in the migration's migration.ts`
     : `finish those deletes yourself, on collection ${source}, each with the filter and collation of its deleteDocuments call in the migration's migration.ts`;
-  return `Operation ${id} copied documents into collection ${into} with an $out stage, and ${deletes}. ${writesStoppedUnlessUnsureText(copy, one)}, before you run the command again, ${finish}: the copy has no check, so it runs again, and it would add the documents still in collection ${source} to collection ${into} a second time. Do not delete documents from collection ${into} instead. If the command was already run again before the ${one ? 'delete' : 'deletes'} finished, collection ${into} holds some of the moved documents two or more times, under the same _id. ${duplicatesText(into)}`;
+  return `Operation ${id} copied documents into collection ${into} with an $out stage, and ${deletes}. ${compareBeforeRemovalText(copy, one)}, before you run the command again, ${finish}: the copy has no check, so as long as collection ${source} holds documents it selects, the next run cannot tell whether they were copied, and stops. Do not delete documents from collection ${into} instead. If the command was already run again before the ${one ? 'delete' : 'deletes'} finished, collection ${into} holds some of the moved documents two or more times, under the same _id. ${duplicatesText(into)}`;
 }
 
 /** `running` when the drop was running when the apply stopped, so it may or may not have dropped the source. */
 function undroppedText(copy: UnionCopy, dropId: string, running: boolean): string {
   const { id, into, source } = copy;
   const drop = running
-    ? `was running when the apply stopped and may not have finished. If collection ${source} is gone, run the command again. ${writesStoppedUnlessUnsureText(copy, true)}, before you run the command again, delete the documents of collection ${source} or drop it yourself`
-    : `has not run. ${writesStoppedUnlessUnsureText(copy, true)}, before you run the command again, delete the documents of collection ${source} or drop it yourself`;
-  return `Operation ${id} copied the documents of collection ${source} into collection ${into} with an $out stage, and operation ${dropId}, which drops collection ${source}, ${drop}: the copy has no check, so it runs again, and it would add the documents of collection ${source} to collection ${into} a second time. Do not delete documents from collection ${into} instead. If the command was already run again before collection ${source} was dropped, its documents are in collection ${into} more than once: each of them is there two or more times, under the same _id. ${duplicatesText(into)}`;
+    ? `was running when the apply stopped and may not have finished. If collection ${source} is gone, run the command again. ${compareBeforeRemovalText(copy, true)}, before you run the command again, delete the documents of collection ${source} yourself`
+    : `has not run. ${compareBeforeRemovalText(copy, true)}, before you run the command again, delete the documents of collection ${source} yourself`;
+  return `Operation ${id} copied the documents of collection ${source} into collection ${into} with an $out stage, and operation ${dropId}, which drops collection ${source}, ${drop}: the copy has no check, so as long as collection ${source} holds documents, the next run cannot tell whether they were copied, and stops. Do not delete documents from collection ${into} instead. If the command was already run again before collection ${source} was dropped, its documents are in collection ${into} more than once: each of them is there two or more times, under the same _id. ${duplicatesText(into)}`;
 }
 
 /**
@@ -295,9 +296,21 @@ function interruptedCopyText(
  * migration, which no run repeats.
  */
 export function outCopyRerunText(progress: Readonly<ApplyProgress>): string | undefined {
+  const texts = outCopyAdvice(progress).map(({ text }) => text);
+  return texts.length === 0 ? undefined : texts.join(' ');
+}
+
+/** The collections for which {@link outCopyRerunText} already says that writes must be stopped. */
+export function outCopySources(progress: Readonly<ApplyProgress>): ReadonlySet<string> {
+  return new Set(outCopyAdvice(progress).map(({ source }) => source));
+}
+
+function outCopyAdvice(
+  progress: Readonly<ApplyProgress>,
+): readonly { readonly source: string; readonly text: string }[] {
   const { operations, finished, inFlight, copyCounts } = progress;
   const start = currentMigrationStart(progress);
-  const texts = operationsThatMayHaveRun(progress).flatMap((operation, position) => {
+  return operationsThatMayHaveRun(progress).flatMap((operation, position) => {
     const index = start + position;
     const copy = unionCopyOf(operation);
     if (copy === undefined) return [];
@@ -307,18 +320,18 @@ export function outCopyRerunText(progress: Readonly<ApplyProgress>): string | un
     const ids = pending.flatMap((removalIndex) => operations[removalIndex]?.id ?? []);
     const [first] = ids;
     if (first === undefined) return [];
+    const { source } = copy;
     if (index === finished) {
-      return [
+      const text =
         copyCounts === undefined
           ? uncountedCopyText(copy)
-          : interruptedCopyText(copy, ids, copyCounts),
-      ];
+          : interruptedCopyText(copy, ids, copyCounts);
+      return [{ source, text }];
     }
-    return [
+    const text =
       copy.filters.length === 0
         ? undroppedText(copy, first, inFlight && pending[0] === finished)
-        : unfinishedDeleteText(copy, ids),
-    ];
+        : unfinishedDeleteText(copy, ids);
+    return [{ source, text }];
   });
-  return texts.length === 0 ? undefined : texts.join(' ');
 }

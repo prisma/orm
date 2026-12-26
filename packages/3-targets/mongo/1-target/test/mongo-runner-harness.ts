@@ -1,6 +1,7 @@
 import type {
   MongoRunnerDependencies,
   PrismaCollectionOperations,
+  UnfinishedMigration,
 } from '@internal/family-mongo/control-adapter';
 import type { CodecCallContext } from '@internal/framework-components/codec';
 import type {
@@ -52,6 +53,64 @@ export const ALL_POLICY: MigrationOperationPolicy = {
   allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'],
 };
 
+type RecordOps = Pick<
+  PrismaCollectionOperations,
+  | 'readSignatureWithRecordOwner'
+  | 'readUnfinishedMigration'
+  | 'initUnfinishedMigration'
+  | 'writeUnfinishedMigration'
+  | 'addFinishedOperation'
+  | 'takeOverUnfinishedMigration'
+>;
+
+/** The operations on the record of an unfinished migration, for a test that keeps the signature. `place` puts the document of a database without a signature in place. The record is in force while the signature is the one it was written with. */
+export function recordOps(
+  readSignature: PrismaCollectionOperations['readSignature'],
+  place: (storageHash: string, profileHash: string) => void = () => {},
+): RecordOps {
+  let record: { readonly unfinished: UnfinishedMigration; readonly signature: string } | undefined;
+  const inForce = async (space: string) =>
+    JSON.stringify(await readSignature(space)) === record?.signature
+      ? record?.unfinished
+      : undefined;
+  const write = async (space: string, unfinished: UnfinishedMigration) => {
+    record = { unfinished, signature: JSON.stringify(await readSignature(space)) };
+    return true;
+  };
+  const read = (unfinished: UnfinishedMigration | undefined) =>
+    unfinished === undefined
+      ? ({ kind: 'none' } as const)
+      : ({ kind: 'found', unfinished } as const);
+  return {
+    readSignatureWithRecordOwner: async (space) => ({
+      signature: await readSignature(space),
+      recordOwner: (await inForce(space))?.run ?? null,
+    }),
+    readUnfinishedMigration: async (space) => read(await inForce(space)),
+    initUnfinishedMigration: (space, unfinished, profileHash) => {
+      place(unfinished.migration.from, profileHash);
+      return write(space, unfinished);
+    },
+    writeUnfinishedMigration: (space, _expected, unfinished) => write(space, unfinished),
+    addFinishedOperation: async (space, _expected, operation, collections) => {
+      const current = await inForce(space);
+      return (
+        current !== undefined &&
+        write(space, {
+          ...current,
+          operations: [...current.operations, operation],
+          collections,
+        })
+      );
+    },
+    takeOverUnfinishedMigration: async (space, _from, run) => {
+      const current = await inForce(space);
+      if (current !== undefined) await write(space, { ...current, run });
+      return read(await inForce(space));
+    },
+  };
+}
+
 export const NOOP_SIGNATURE_OPS: PrismaCollectionOperations = {
   signatureLocation: 'prisma_signatures',
   databaseConfigLocation: 'the collection prisma_config',
@@ -63,6 +122,7 @@ export const NOOP_SIGNATURE_OPS: PrismaCollectionOperations = {
   deleteSignature: async () => false,
   recordDatabasePolicies: async () => true,
   writeLedgerEntries: async () => {},
+  ...recordOps(async () => null),
 };
 
 /** The signature operations of a database that keeps what the runner writes. */
@@ -79,11 +139,15 @@ export function rememberingSignatureOps(): PrismaCollectionOperations {
     };
     return true;
   };
+  const readSignature = async () => signature;
   return {
     ...NOOP_SIGNATURE_OPS,
-    readSignature: async () => signature,
+    readSignature,
     initSignature: (_space, destination) => write(destination),
     updateSignature: (_space, _expected, destination) => write(destination),
+    ...recordOps(readSignature, (storageHash, profileHash) => {
+      void write({ storageHash, profileHash });
+    }),
   };
 }
 

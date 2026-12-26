@@ -46,6 +46,7 @@ import {
   NOOP_SIGNATURE_OPS,
   PLAN_META,
   RUN_COLLECTION,
+  recordOps,
   rememberingSignatureOps,
   StubInspectionExecutor,
   StubMongoAdapter,
@@ -262,11 +263,7 @@ describe('MongoMigrationRunner schema verification', () => {
   } {
     const calls = { initSignature: 0, updateSignature: 0, writeLedgerEntry: 0 };
     const ops: PrismaCollectionOperations = {
-      signatureLocation: 'prisma_signatures',
-      databaseConfigLocation: 'the collection prisma_config',
-      missingPrismaCollections: async () => [],
-      readSignature: async () => null,
-      readDatabaseConfig: async () => ({ policies: undefined }),
+      ...rememberingSignatureOps(),
       initSignature: async () => {
         calls.initSignature++;
         return true;
@@ -275,8 +272,6 @@ describe('MongoMigrationRunner schema verification', () => {
         calls.updateSignature++;
         return true;
       },
-      deleteSignature: async () => false,
-      recordDatabasePolicies: async () => true,
       writeLedgerEntries: async (_space, _startedFrom, entries) => {
         calls.writeLedgerEntry += entries.length;
       },
@@ -334,14 +329,16 @@ describe('MongoMigrationRunner schema verification', () => {
 
   it('skips verification when the no-op short-circuit fires (no operations + signature matches destination)', async () => {
     const { ops, calls } = makeTrackingSignatureOps();
+    const readSignature = async () => ({
+      storageHash: 'dest',
+      profileHash: 'dest',
+      updatedAt: new Date(),
+      invariants: [],
+    });
     const trackingReadSignature: PrismaCollectionOperations = {
       ...ops,
-      readSignature: async () => ({
-        storageHash: 'dest',
-        profileHash: 'dest',
-        updatedAt: new Date(),
-        invariants: [],
-      }),
+      readSignature,
+      ...recordOps(readSignature),
     };
     let introspectCalls = 0;
     const driver = new StubMongoDriver();
@@ -788,7 +785,7 @@ describe('MongoMigrationRunner, a document rewrite without the privilege to skip
 
     expect(failureFields(result.assertNotOk())).toMatchObject({
       code: 'MIGRATION.EXECUTION_FAILED',
-      why: "Documents the update changed before the error stay changed. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. When the command runs again, this update runs again over every document its filter selects then. If that filter still selects documents it already changed, make the update give the same result when it runs twice, or restore those documents before you run the command again. Fix what MongoDB names; when it comes from the update, change it in the migration's migration.ts; then run that migration.ts with node. Then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.",
+      why: "Documents the update changed before the error stay changed. Until a re-run finishes, a document the update already changed may no longer fit the collection's current validator, so updates to it fail. When the command runs again, this update runs again over every document its filter selects then. If that filter still selects documents it already changed, make the update give the same result when it runs twice, or restore those documents before you run the command again. Fix what MongoDB names; when it comes from the update, change it in the migration's migration.ts; then run that migration.ts with node. Then run the command again. An operation that has finished does not run again, unless its check shows that something is left to do. data_transform.backfill-status, which stopped, has no check, so it runs again. The operations that ran before the failure stay applied.",
       meta: {
         operationId: 'data_transform.backfill-status',
         mongoCode: 13,

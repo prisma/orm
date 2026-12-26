@@ -314,7 +314,7 @@ describe('a plan that moves documents into a collection whose validator it then 
     }).toEqual({
       code: 'MIGRATION.PRECHECK_FAILED',
       why: expect.stringContaining(
-        'This operation did not change the validator. Once the documents are fixed, run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again.',
+        'This operation did not change the validator. Once the documents are fixed, run the command again. An operation that has finished does not run again, unless its check shows that something is left to do.',
       ),
     });
   });

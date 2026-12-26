@@ -16,7 +16,7 @@ import { deriveProvidedInvariants } from '@internal/migration-tools/invariants';
 import { ledgerOriginFromStored } from '@internal/migration-tools/ledger-origin';
 import type { MongoContract } from '@internal/mongo-contract';
 import type { MongoMigrationRunnerErrorCode } from '../mongo-target-errors';
-import type { ApplyProgress } from './mongo-apply-progress';
+import { type ApplyProgress, beforeChange } from './mongo-apply-progress';
 import type { PlannedMigration } from './mongo-planned-migrations';
 
 /** A failure of the Mongo runner: one of the codes it returns. */
@@ -37,10 +37,33 @@ export interface SpaceApply {
   signature: Pick<ContractSignatureRecord, 'storageHash' | 'profileHash' | 'invariants'> | null;
   /** Migrations of a database without a signature whose every operation was found done, to be recorded once an operation of a later one changes the database. Until then the database may be one whose schema is already ahead, which `db sign` adopts. */
   foundDone: readonly PlannedMigration[];
+  /** This run's hold on the record of the unfinished migration; see `mongo-unfinished-migration.ts`. */
+  readonly unfinished: UnfinishedMigrationState;
+}
+
+export interface UnfinishedMigrationState {
+  /** The id by which the record names this run as its owner. */
+  readonly runId: string;
+  /** The run that owns the record as far as this one knows, `null` when there is none. Another owner in the database means that another run has taken over. */
+  owner: string | null;
+  /** Whether this run has written the record of the migration it is applying. */
+  written: boolean;
+  /** The operations of that migration, by their position in it, that have finished in this run or an earlier one. */
+  finished: Set<number>;
+  /** Those of them that an earlier run finished and that do not run again, whatever their checks say. */
+  skipped: ReadonlySet<number>;
+  /** The copies among them that run again, whatever their checks say. */
+  repeated: ReadonlySet<number>;
 }
 
 const PLANNED_ELSEWHERE_WHY =
   'This run was planned for a database in another state, so it stopped before the first operation of this contract space. Another command may have applied migrations since. Run the command again: it plans from where the database is now.';
+
+const CHECK_AFTER_OVERLAP =
+  "When the other command has ended, run db verify, and look at the data that the data transforms without a check change: both ran operations at the same time, so this run may have undone part of the other's work, and such a transform may have run twice.";
+
+const NOTHING_CHANGED =
+  "None of this run's operations had changed anything. When the other command has ended, run this one again.";
 
 /** What the run that finds its signature moved tells the user, by whether its own operations changed the database. */
 function signatureMovedWhy(
@@ -52,14 +75,37 @@ function signatureMovedWhy(
   if (isPrismaContractSpace(space)) {
     return 'Another command was bringing the records Prisma keeps for itself in this database up to date at the same time. Run the command again: it finishes what is left, and copies nothing twice.';
   }
+  if (expectedFrom === null && ledgerOriginFromStored(found) === null) {
+    return `Another command started to apply migrations to space "${space}" at the same time. ${operationsChangedDatabase ? CHECK_AFTER_OVERLAP : NOTHING_CHANGED}`;
+  }
   const change =
     expectedFrom === found
       ? `recorded a migration that starts and ends at contract ${found} in the contract signature of space "${space}"`
-      : `moved the contract signature of space "${space}" from ${expectedFrom ?? 'nothing'} to ${found ?? 'nothing'}`;
+      : `moved the contract signature of space "${space}" from ${ledgerOriginFromStored(expectedFrom) ?? 'nothing'} to ${ledgerOriginFromStored(found) ?? 'nothing'}`;
   const moved = `Another command ${change} while this run was applying migrations.`;
-  return operationsChangedDatabase
-    ? `${moved} When the other command has ended, run db verify, and look at the data that the data transforms without a check change: both ran operations at the same time, so this run may have undone part of the other's work, and such a transform may have run twice.`
-    : `${moved} None of this run's operations had changed anything. When the other command has ended, run this one again.`;
+  return `${moved} ${operationsChangedDatabase ? CHECK_AFTER_OVERLAP : NOTHING_CHANGED}`;
+}
+
+/** The failure of a run that another one took the migration over from, or was first to write the record of. */
+export function takenOverFailure({
+  space,
+  signature,
+  options,
+  progress,
+}: SpaceApply): MongoMigrationRunnerFailure {
+  return migrationRunnerFailure(
+    'MIGRATION.CONCURRENT_CHANGE',
+    'Another command is applying the same migration.',
+    {
+      why: `Another command started to apply migrations to space "${space}" while this run was applying them. ${progress.operationsChangedDatabase ? CHECK_AFTER_OVERLAP : NOTHING_CHANGED}`,
+      meta: {
+        reason: 'unfinishedMigration',
+        spaceId: space,
+        expectedStorageHash: ledgerOriginFromStored(signature?.storageHash ?? null),
+        destinationStorageHash: options.plan.destination.storageHash,
+      },
+    },
+  );
 }
 
 function storageHashMovedFailure(
@@ -178,7 +224,7 @@ export function signatureHolds(
 }
 
 /**
- * Whether another run moved the signature since this one last read or wrote it, to another contract or by adding an invariant, as a migration that starts and ends at one contract does. MongoDB has no lock to hold, so two runs can work at once. Read before each operation, this stops the one that is behind early, before it undoes more of what the other did. Read again before a migration that starts and ends at one contract is recorded, it finds two runs inside the same transform, which the swap can't.
+ * Whether another run moved the signature since this one last read or wrote it, to another contract or by adding an invariant, as a migration that starts and ends at one contract does, or took over the record of the unfinished migration. MongoDB has no lock to hold, so two runs can work at once. Read before each operation, this stops the one that is behind early, before it undoes more of what the other did. Read again before a migration that starts and ends at one contract is recorded, it finds two runs inside the same transform, which the swap can't.
  */
 export async function signatureMovedSinceRead(
   prismaCollectionOps: PrismaCollectionOperations,
@@ -188,9 +234,12 @@ export async function signatureMovedSinceRead(
   const { space, options, progress } = run;
   const expected = run.signature?.storageHash ?? null;
   const known = run.signature?.invariants ?? [];
-  const found = await prismaCollectionOps.readSignature(space);
+  const { signature: found, recordOwner } =
+    await prismaCollectionOps.readSignatureWithRecordOwner(space);
   const sameInvariants = (found?.invariants ?? []).every((id) => known.includes(id));
-  if ((found?.storageHash ?? null) === expected && sameInvariants) return undefined;
+  if ((found?.storageHash ?? null) === expected && sameInvariants) {
+    return recordOwner === run.unfinished.owner ? undefined : takenOverFailure(run);
+  }
   return storageHashMovedFailure(
     space,
     expected,
@@ -221,17 +270,19 @@ async function initSignature(
 /** Writes the signature while it still holds `expectedFrom`. */
 async function updateSignature(
   prismaCollectionOps: PrismaCollectionOperations,
-  space: string,
+  run: SpaceApply,
   expectedFrom: string,
   destination: ContractSignatureInsert,
   operationsChangedDatabase: boolean,
 ): Promise<MongoMigrationRunnerFailure | undefined> {
-  if (
-    await prismaCollectionOps.updateSignature(space, { storageHash: expectedFrom }, destination)
-  ) {
-    return undefined;
+  const { space, unfinished } = run;
+  const expected = { storageHash: expectedFrom, recordOwner: unfinished.owner };
+  if (await prismaCollectionOps.updateSignature(space, expected, destination)) return undefined;
+  const { signature: found, recordOwner } =
+    await prismaCollectionOps.readSignatureWithRecordOwner(space);
+  if (found?.storageHash === expectedFrom && recordOwner !== unfinished.owner) {
+    return takenOverFailure(run);
   }
-  const found = await prismaCollectionOps.readSignature(space);
   const failure = signatureSwapFailure(found, expectedFrom);
   if (failure.kind === 'signatureChanged') {
     return signatureChangedFailure(space, expectedFrom, destination);
@@ -352,7 +403,9 @@ export async function recordMigrations(
   run: SpaceApply,
   migrations: readonly PlannedMigration[],
 ): Promise<MongoMigrationRunnerFailure | undefined> {
-  const { options, space, progress, signature } = run;
+  const { options, space, progress, signature, unfinished } = run;
+  const stopped = await beforeChange(progress);
+  if (stopped !== undefined) return stopped;
   const changedDatabase =
     progress.operationsChangedDatabase || (progress.inFlight && progress.inFlightMayHaveWritten);
   const destination = signatureAfter(run, migrations);
@@ -372,7 +425,11 @@ export async function recordMigrations(
   progress.recordWriteUnresolved = true;
   progress.recording = migrations;
   if (entries.length > 0) {
-    await prismaCollectionOps.writeLedgerEntries(space, signature?.storageHash ?? null, entries);
+    await prismaCollectionOps.writeLedgerEntries(
+      space,
+      ledgerOriginFromStored(signature?.storageHash ?? null),
+      entries,
+    );
     progress.changedDatabase = true;
   }
   const failure =
@@ -380,7 +437,7 @@ export async function recordMigrations(
       ? await initSignature(prismaCollectionOps, space, destination, changedDatabase)
       : await updateSignature(
           prismaCollectionOps,
-          space,
+          run,
           signature.storageHash,
           destination,
           changedDatabase,
@@ -395,6 +452,11 @@ export async function recordMigrations(
     invariants: [...new Set([...(signature?.invariants ?? []), ...destination.invariants])],
   };
   run.foundDone = [];
+  unfinished.owner = null;
+  unfinished.written = false;
+  unfinished.finished = new Set();
+  unfinished.skipped = new Set();
+  unfinished.repeated = new Set();
   return undefined;
 }
 

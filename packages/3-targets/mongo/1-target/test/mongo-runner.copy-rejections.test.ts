@@ -76,8 +76,8 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
       run: () =>
         rawAggregate('users', [{ $match: { kind: 'user' } }, { $merge: { into: 'members' } }]),
     });
-    const advice = (collection: string) =>
-      `MongoDB error 121 (DocumentValidationFailure): Document failed validation. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. A later operation of this migration updates the validator of collection ${collection} without checking the documents already in it. In the migration's migration.ts, set checkDocuments to true on that update and in the migration's migration.ts, add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call, so the copy writes under the old validator and that update checks every document, the moved ones too: run that migration.ts with node; then run the command again. Or change the pipeline in the migration's migration.ts so the documents it writes fit the validator; then run that migration.ts with node; then run the command again. The operations that ran before the failure stay applied.`;
+    const advice = (collection: string, toCome = '') =>
+      `MongoDB error 121 (DocumentValidationFailure): Document failed validation. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. A later operation of this migration updates the validator of collection ${collection} without checking the documents already in it. In the migration's migration.ts, set checkDocuments to true on that update and in the migration's migration.ts, add { bypassDocumentValidation: true } as the last argument of the copy's rawAggregate call, so the copy writes under the old validator and that update checks every document, the moved ones too: run that migration.ts with node; then run the command again. Or change the pipeline in the migration's migration.ts so the documents it writes fit the validator; then run that migration.ts with node; then run the command again. ${toCome}The operations that ran before the failure stay applied.`;
 
     it.each([
       [
@@ -92,19 +92,20 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
           setValidation('members', { bsonType: 'object' }),
         ],
         'members',
+        'Before you run the command again:\n\n  1. Stop the writes to users: documents.users.delete.where({"kind":"user"}) is still to delete documents from it. If an earlier migration copied users, compare it with the copy, and copy what is missing or newer: no run looks at that copy again. ',
       ],
       [
         'the target is renamed between them',
         [renameCollection('members', 'people'), setValidation('people', { bsonType: 'object' })],
         'members, as collection people,',
       ],
-    ])('%s', async (_name, later, collection) => {
+    ])('%s', async (_name, later, collection, toCome?: string) => {
       const harness = makeHarness();
       harness.driver.failAggregateWith(rejected());
 
       const result = await execute(harness, [copy, ...later]);
 
-      expect(failureFields(result.assertNotOk()).why).toBe(advice(collection));
+      expect(failureFields(result.assertNotOk()).why).toBe(advice(collection, toCome));
     });
   });
 
@@ -457,7 +458,7 @@ describe("MongoMigrationRunner, a copy that fails in an extension's migration", 
     ]).toEqual([
       'MongoDB error 121 (DocumentValidationFailure): Document failed validation. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. This migration belongs to an extension, so only a new version of the extension can change its operations. Fix the documents the copy reads so they fit the validator; then run the command again. The operations that ran before the failure stay applied.',
       'MongoDB error 121 (DocumentValidationFailure): Document failed validation. The rejected document has _id ObjectId("6650a1b2c3d4e5f6a7b8c9d0"): find it with db.getCollection("users").find({ _id: ObjectId("6650a1b2c3d4e5f6a7b8c9d0") }) in mongosh. Documents the copy wrote before the error stay in collection members, and the copy runs again on a re-run. This migration belongs to an extension, so only a new version of the extension can change its operations. Fix that document in its source so it fits the validator; then run the command again. The operations that ran before the failure stay applied.',
-      'Documents the copy wrote before the error stay in collection members. This migration belongs to an extension, so only a new version of the extension can change its operations. Fix what MongoDB names in the database. Then run the command again. An operation whose check shows it already ran is skipped; an operation with no check, such as a copy in a dataTransform, runs again. The operations that ran before the failure stay applied.',
+      'Documents the copy wrote before the error stay in collection members. This migration belongs to an extension, so only a new version of the extension can change its operations. Fix what MongoDB names in the database. Then run the command again. An operation that has finished does not run again, unless its check shows that something is left to do. data_transform.move User to members, which stopped, has no check, so it runs again. The operations that ran before the failure stay applied.',
     ]);
   });
 });

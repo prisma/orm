@@ -5,11 +5,20 @@ import {
   withLedgerReadErrorHandling,
   withSignatureReadErrorHandling,
 } from '@internal/errors/execution';
-import { errorPrismaCollectionsMissing } from '@internal/family-mongo/control';
+import {
+  errorPrismaCollectionsMissing,
+  unfinishedMigrationSummary,
+} from '@internal/family-mongo/control';
 import type {
+  CollectionIdentity,
+  FinishedOperation,
   LedgerEntryInsert,
   MongoControlAdapter,
   MongoRunnerDependencies,
+  SignatureExpectation,
+  SignatureWithRecordOwner,
+  UnfinishedMigration,
+  UnfinishedMigrationRead,
 } from '@internal/family-mongo/control-adapter';
 import {
   APP_SPACE_ID,
@@ -28,6 +37,7 @@ import type { MongoCodecRegistry } from '@internal/mongo-codec';
 import type { MongoAdapter, MongoQueryable } from '@internal/mongo-lowering';
 import type { AnyMongoDdlCommand } from '@internal/mongo-query-ast/control';
 import {
+  AggregateCommand,
   type AnyMongoCommand,
   MongoAggCond,
   type MongoAggExpr,
@@ -36,11 +46,12 @@ import {
   MongoAggMap,
   MongoAggOperator,
   MongoExprFilter,
+  MongoProjectStage,
   type MongoQueryPlan,
 } from '@internal/mongo-query-ast/execution';
 import { fn } from '@internal/mongo-query-builder';
 import { collection } from '@internal/mongo-query-builder/contract-free';
-import type { MongoSchemaIR } from '@internal/mongo-schema-ir';
+import type { MongoSchemaIR, UnfinishedMigrationSummary } from '@internal/mongo-schema-ir';
 import { MongoParamRef, type MongoValue } from '@internal/mongo-value';
 import {
   PRISMA_COLLECTION_NAMES,
@@ -64,6 +75,9 @@ import {
   MONGO_LEDGER_COLLECTION,
   MONGO_SIGNATURE_COLLECTION,
   parseMongoSignatureDocSafely,
+  parseUnfinishedMigration,
+  recordOwnerOf,
+  UNFINISHED_MIGRATION_FORM,
 } from '../signature-ledger';
 import { MongoInspectionExecutor } from './inspection-executor';
 import { extractDb, requireMongoControlDriver } from './mongo-control-driver';
@@ -161,6 +175,87 @@ function ledgerEntryId(parts: readonly string[]): ObjectId {
   return new ObjectId(createHash('sha256').update(parts.join('\0')).digest('hex').slice(0, 24));
 }
 
+const RECORD = 'unfinishedMigration';
+
+const SIGNATURE_FIELDS = {
+  _id: 1,
+  storageHash: 1,
+  profileHash: 1,
+  invariants: 1,
+  updatedAt: 1,
+} as const;
+
+/** `command` with only `fields` in its documents: no read of a signature brings the record along unasked. */
+function withFields(
+  { collection: name, pipeline }: AggregateCommand,
+  fields: Readonly<Record<string, 1>>,
+): AggregateCommand {
+  return new AggregateCommand(name, [...pipeline, new MongoProjectStage({ ...fields })]);
+}
+
+/** Holds while the document's record of an unfinished migration belongs to `owner`, or, for `null`, while it has none in force. */
+function recordBelongsTo(owner: string | null): MongoAggExpr {
+  const inForce = MongoAggOperator.of('$eq', [
+    MongoAggFieldRef.of(`${RECORD}.signedAt`),
+    MongoAggFieldRef.of('updatedAt'),
+  ]);
+  return owner === null
+    ? MongoAggOperator.of('$not', [inForce])
+    : MongoAggOperator.of('$and', [
+        inForce,
+        MongoAggOperator.of('$eq', [
+          MongoAggFieldRef.of(`${RECORD}.run`),
+          MongoAggLiteral.of(owner),
+        ]),
+      ]);
+}
+
+/** The record as it is stored. `undefined` fields are left out, since MongoDB would store them as `null`. */
+function storedRecord(unfinished: UnfinishedMigration): Readonly<Record<string, MongoValue>> {
+  const { run, migration, operations, collections } = unfinished;
+  return {
+    form: UNFINISHED_MIGRATION_FORM,
+    run,
+    migration: { name: migration.name, from: migration.from, to: migration.to },
+    operations: operations.map(storedOperation),
+    collections: collections.map(({ name, uuid }) => ({ name, uuid })),
+  };
+}
+
+function storedOperation({ id, hash, commands, unchecked }: FinishedOperation): MongoValue {
+  return {
+    id,
+    hash,
+    commands: commands.map(({ kind, collection, to, copiesInto }) => ({
+      kind,
+      ...ifDefined('collection', collection),
+      ...ifDefined('to', to),
+      ...ifDefined(
+        'copiesInto',
+        copiesInto && {
+          stage: copiesInto.stage,
+          collection: copiesInto.collection,
+          ...ifDefined('database', copiesInto.database),
+        },
+      ),
+    })),
+    unchecked,
+  };
+}
+
+const MONGO_UNAUTHORIZED = 13;
+const ATLAS_ERROR = 8000;
+
+/** Whether the server refused a read because the user has no right to it. Atlas answers many errors with one code, and says it in the text. */
+function isReadRefused(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const code: unknown = Reflect.get(error, 'code');
+  return (
+    code === MONGO_UNAUTHORIZED ||
+    (code === ATLAS_ERROR && /not (allowed|authorized)/i.test(error.message))
+  );
+}
+
 export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
   readonly familyId = 'mongo' as const;
   readonly targetId = 'mongo' as const;
@@ -238,23 +333,33 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     space: string,
   ): Promise<ContractSignatureRecord | null> {
-    const docs = await withSignatureReadErrorHandling(
+    const doc = await this.#readSignatureDocument(driver, space);
+    return doc === undefined ? null : parseMongoSignatureDocSafely(doc, space);
+  }
+
+  async #readSignatureDocument(
+    driver: ControlDriverInstance<'mongo', 'mongo'>,
+    space: string,
+    further: Readonly<Record<string, 1>> = {},
+  ): Promise<Document | undefined> {
+    const [doc] = await withSignatureReadErrorHandling(
       async () => {
         await ensurePrismaContractSpaceNotBehind(extractDb(driver), space);
         return this.#execute(
           driver,
-          this.#signatures
-            .aggregate()
-            .match((f) => f._id.eq(space))
-            .limit(1)
-            .build(),
+          withFields(
+            this.#signatures
+              .aggregate()
+              .match((f) => f._id.eq(space))
+              .limit(1)
+              .build(),
+            { ...SIGNATURE_FIELDS, ...further },
+          ),
         );
       },
       { space, signatureLocation: MONGO_SIGNATURE_COLLECTION },
     );
-    const doc = docs[0];
-    if (!doc) return null;
-    return parseMongoSignatureDocSafely(doc, space);
+    return doc;
   }
 
   async readDatabaseConfig(
@@ -293,10 +398,13 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
         await ensurePrismaContractSpaceNotBehind(extractDb(driver), undefined);
         return this.#execute(
           driver,
-          this.#signatures
-            .aggregate()
-            .match((f) => f._id.type('string'))
-            .build(),
+          withFields(
+            this.#signatures
+              .aggregate()
+              .match((f) => f._id.type('string'))
+              .build(),
+            SIGNATURE_FIELDS,
+          ),
         );
       },
       { space: APP_SPACE_ID, signatureLocation: MONGO_SIGNATURE_COLLECTION },
@@ -341,7 +449,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
   async updateSignature(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     space: string,
-    expected: { readonly storageHash: string; readonly profileHash?: string },
+    expected: SignatureExpectation,
     destination: ContractSignatureInsert,
   ): Promise<boolean> {
     const { invariants } = destination;
@@ -354,18 +462,144 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
         invariants === undefined ? undefined : this.#invariantMergeExpr(invariants),
       ),
     };
-    const { profileHash } = expected;
-    const atExpected = this.#signatures
+    const { profileHash, recordOwner } = expected;
+    const atHash = this.#signatures
       .match((f) => f._id.eq(space))
       .match((f) => f.storageHash.eq(expected.storageHash));
+    const atHashes =
+      profileHash === undefined ? atHash : atHash.match((f) => f.profileHash.eq(profileHash));
+    const atExpected =
+      recordOwner === undefined
+        ? atHashes
+        : atHashes.match(() => MongoExprFilter.of(recordBelongsTo(recordOwner)));
     const docs = await this.#execute(
       driver,
-      (profileHash === undefined
-        ? atExpected
-        : atExpected.match((f) => f.profileHash.eq(profileHash))
-      ).findOneAndUpdate((f) => [f.stage.set(fields)], { upsert: false }),
+      atExpected.findOneAndUpdate((f) => [f.stage.set(fields), f.stage.unset(RECORD)], {
+        upsert: false,
+      }),
     );
     return docs.length > 0;
+  }
+
+  async readSignatureWithRecordOwner(
+    driver: ControlDriverInstance<'mongo', 'mongo'>,
+    space: string,
+  ): Promise<SignatureWithRecordOwner> {
+    const doc = await this.#readSignatureDocument(driver, space, {
+      [`${RECORD}.run`]: 1,
+      [`${RECORD}.signedAt`]: 1,
+    });
+    return {
+      signature: doc === undefined ? null : parseMongoSignatureDocSafely(doc, space),
+      recordOwner: recordOwnerOf(doc),
+    };
+  }
+
+  async readUnfinishedMigration(
+    driver: ControlDriverInstance<'mongo', 'mongo'>,
+    space: string,
+  ): Promise<UnfinishedMigrationRead> {
+    return parseUnfinishedMigration(
+      await this.#readSignatureDocument(driver, space, { [RECORD]: 1 }),
+    );
+  }
+
+  async initUnfinishedMigration(
+    driver: ControlDriverInstance<'mongo', 'mongo'>,
+    space: string,
+    unfinished: UnfinishedMigration,
+    profileHash: string,
+  ): Promise<boolean> {
+    const updatedAt = new Date();
+    try {
+      await this.#execute(
+        driver,
+        this.#signatures.insertOne({
+          _id: space,
+          storageHash: unfinished.migration.from,
+          profileHash,
+          invariants: [],
+          updatedAt,
+          [RECORD]: { ...storedRecord(unfinished), signedAt: updatedAt },
+        }),
+      );
+      return true;
+    } catch (error) {
+      if (isDuplicateKeyError(error)) return false;
+      throw error;
+    }
+  }
+
+  async writeUnfinishedMigration(
+    driver: ControlDriverInstance<'mongo', 'mongo'>,
+    space: string,
+    expected: { readonly storageHash: string; readonly recordOwner: string | null },
+    unfinished: UnfinishedMigration,
+  ): Promise<boolean> {
+    const docs = await this.#execute(
+      driver,
+      this.#signatures
+        .match((f) => f._id.eq(space))
+        .match((f) => f.storageHash.eq(expected.storageHash))
+        .match(() => MongoExprFilter.of(recordBelongsTo(expected.recordOwner)))
+        .findOneAndUpdate(
+          (f) => [
+            f.stage.set({ [RECORD]: MongoAggLiteral.of(storedRecord(unfinished)) }),
+            f.stage.set({ [`${RECORD}.signedAt`]: MongoAggFieldRef.of('updatedAt') }),
+          ],
+          { upsert: false },
+        ),
+    );
+    return docs.length > 0;
+  }
+
+  async addFinishedOperation(
+    driver: ControlDriverInstance<'mongo', 'mongo'>,
+    space: string,
+    expected: { readonly storageHash: string; readonly recordOwner: string },
+    operation: FinishedOperation,
+    collections: readonly CollectionIdentity[],
+  ): Promise<boolean> {
+    const docs = await this.#execute(
+      driver,
+      this.#signatures
+        .match((f) => f._id.eq(space))
+        .match((f) => f.storageHash.eq(expected.storageHash))
+        .match(() => MongoExprFilter.of(recordBelongsTo(expected.recordOwner)))
+        .findOneAndUpdate(
+          (f) => [
+            f.stage.set({
+              [`${RECORD}.operations`]: MongoAggOperator.of('$concatArrays', [
+                MongoAggFieldRef.of(`${RECORD}.operations`),
+                MongoAggLiteral.of([storedOperation(operation)]),
+              ]),
+              [`${RECORD}.collections`]: MongoAggLiteral.of(
+                collections.map(({ name, uuid }) => ({ name, uuid })),
+              ),
+            }),
+          ],
+          { upsert: false },
+        ),
+    );
+    return docs.length > 0;
+  }
+
+  async takeOverUnfinishedMigration(
+    driver: ControlDriverInstance<'mongo', 'mongo'>,
+    space: string,
+    from: string,
+    run: string,
+  ): Promise<UnfinishedMigrationRead> {
+    const [doc] = await this.#execute(
+      driver,
+      this.#signatures
+        .match((f) => f._id.eq(space))
+        .match(() => MongoExprFilter.of(recordBelongsTo(from)))
+        .findOneAndUpdate((f) => [f.stage.set({ [`${RECORD}.run`]: MongoAggLiteral.of(run) })], {
+          upsert: false,
+        }),
+    );
+    return parseUnfinishedMigration(doc);
   }
 
   async deleteSignature(
@@ -378,6 +612,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
       this.#signatures
         .match((f) => f._id.eq(space))
         .match((f) => f.storageHash.eq(storageHash))
+        .match(() => MongoExprFilter.of(recordBelongsTo(null)))
         .deleteOne(),
     );
     return result?.['deletedCount'] === 1;
@@ -546,8 +781,38 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
     return entries;
   }
 
+  /** The unfinished migrations of every contract space. A record that cannot be read is one, too. None when the server refuses the read: `contract infer` and `db schema` work without the right to it, and a command that changes or signs the database reads the signatures itself, and fails there. */
+  async #unfinishedMigrations(
+    driver: ControlDriverInstance<'mongo', 'mongo'>,
+  ): Promise<readonly UnfinishedMigrationSummary[]> {
+    const docs = await this.#execute(
+      driver,
+      withFields(
+        this.#signatures
+          .aggregate()
+          .match((f) => f._id.type('string'))
+          .build(),
+        { _id: 1, updatedAt: 1, [RECORD]: 1 },
+      ),
+    ).catch((error: unknown) => {
+      if (isReadRefused(error)) return [];
+      throw error;
+    });
+    return docs.flatMap((doc): readonly UnfinishedMigrationSummary[] => {
+      if (recordOwnerOf(doc) === null) return [];
+      const space = String(doc['_id']);
+      try {
+        const summary = unfinishedMigrationSummary(space, parseUnfinishedMigration(doc));
+        return summary === undefined ? [] : [summary];
+      } catch (error) {
+        if (!isStructuredError(error)) throw error;
+        return [{ space, damaged: true, finishedOperations: [] }];
+      }
+    });
+  }
+
   async introspectSchema(driver: ControlDriverInstance<'mongo', 'mongo'>): Promise<MongoSchemaIR> {
-    return introspectSchema(extractDb(driver));
+    return introspectSchema(extractDb(driver), await this.#unfinishedMigrations(driver));
   }
 
   createRunnerDependencies(
@@ -569,6 +834,17 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
           this.initSignature(controlDriver, space, destination),
         updateSignature: (space, expected, destination) =>
           this.updateSignature(controlDriver, space, expected, destination),
+        readSignatureWithRecordOwner: (space) =>
+          this.readSignatureWithRecordOwner(controlDriver, space),
+        readUnfinishedMigration: (space) => this.readUnfinishedMigration(controlDriver, space),
+        initUnfinishedMigration: (space, unfinished, profileHash) =>
+          this.initUnfinishedMigration(controlDriver, space, unfinished, profileHash),
+        writeUnfinishedMigration: (space, expected, unfinished) =>
+          this.writeUnfinishedMigration(controlDriver, space, expected, unfinished),
+        addFinishedOperation: (space, expected, operation, collections) =>
+          this.addFinishedOperation(controlDriver, space, expected, operation, collections),
+        takeOverUnfinishedMigration: (space, from, run) =>
+          this.takeOverUnfinishedMigration(controlDriver, space, from, run),
         deleteSignature: (space, storageHash) =>
           this.deleteSignature(controlDriver, space, storageHash),
         recordDatabasePolicies: (policies, checkedPolicies) =>

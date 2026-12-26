@@ -27,6 +27,7 @@ import { mongoTargetDescriptor } from '../src/core/migrations/control-target';
 import { createCollection } from '../src/core/migrations/migration-factories';
 import { serializeMongoOps } from '../src/core/migrations/mongo-ops-serializer';
 import { MongoMigrationRunner } from '../src/core/migrations/mongo-runner';
+import { recordOps } from './mongo-runner-harness';
 
 const ALL_POLICY: MigrationOperationPolicy = {
   allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'],
@@ -109,7 +110,7 @@ class PrismaCollectionsStore {
         ...this.signature,
         storageHash: destination.storageHash,
         profileHash: destination.profileHash,
-        updatedAt: new Date(1),
+        updatedAt: new Date(this.signature.updatedAt.getTime() + 1),
       };
       return true;
     },
@@ -129,6 +130,12 @@ class PrismaCollectionsStore {
       this.config = policies;
       return true;
     },
+    ...recordOps(
+      async () => this.signature,
+      (storageHash, profileHash) => {
+        this.signature = { ...signatureAt(storageHash), profileHash, invariants: [] };
+      },
+    ),
     writeLedgerEntries: async (space, startedFrom, entries) => {
       for (const entry of entries) {
         const key = [space, startedFrom, entry.from, entry.to, entry.migrationHash].join('\0');
@@ -514,6 +521,59 @@ describe('MongoMigrationRunner database policies', () => {
     }).toEqual({ removed: [{ space: 'pgvector', storageHash: 'leftover-hash' }], left: [] });
   });
 
+  it('keeps a leftover signature that holds the record of an unfinished migration, and reports it', async () => {
+    const store = new PrismaCollectionsStore(signatureAt('start'));
+    store.otherSignatures.set('pgvector', 'leftover-hash');
+    store.otherSignatures.set('audit', 'audit-hash');
+    const dependencies = makeDependencies(store);
+
+    const result = await runSpaces(
+      {
+        ...dependencies,
+        prismaCollectionOps: {
+          ...dependencies.prismaCollectionOps,
+          deleteSignature: async (space, storageHash) =>
+            space !== 'audit' &&
+            dependencies.prismaCollectionOps.deleteSignature(space, storageHash),
+          readUnfinishedMigration: async (space) => ({
+            kind: space === 'audit' ? 'laterForm' : 'none',
+          }),
+        },
+      },
+      [
+        {
+          space: 'app',
+          plan: makePlan([createCollection('items')], 'start'),
+          migrationEdges: [edge('start', DEST, '002_items')],
+        },
+      ],
+      DEFAULT_DATABASE_POLICIES,
+      undefined,
+      undefined,
+      [
+        { space: 'audit', storageHash: 'audit-hash' },
+        { space: 'pgvector', storageHash: 'leftover-hash' },
+      ],
+    );
+
+    const value = result.assertOk();
+    expect({
+      removed: value.removedSignatures,
+      notRemoved: value.signaturesNotRemoved,
+      left: [...store.otherSignatures.keys()],
+    }).toEqual({
+      removed: [{ space: 'pgvector', storageHash: 'leftover-hash' }],
+      notRemoved: [
+        {
+          space: 'audit',
+          storageHash: 'audit-hash',
+          reason: expect.stringContaining('Add the extension to the project again'),
+        },
+      ],
+      left: ['audit'],
+    });
+  });
+
   it('reports the run as applied, removing nothing, when deleting a leftover signature fails after the space was signed', async () => {
     const store = new PrismaCollectionsStore(signatureAt('start'));
     store.otherSignatures.set('pgvector', 'leftover-hash');
@@ -642,7 +702,7 @@ describe('MongoMigrationRunner database policies', () => {
         ...dependencies,
         prismaCollectionOps: {
           ...store.ops,
-          initSignature: async () => {
+          initUnfinishedMigration: async () => {
             store.signature = signatureAt('other');
             return false;
           },

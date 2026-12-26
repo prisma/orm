@@ -19,7 +19,7 @@ import type {
 } from '@internal/target-mongo/codec-types';
 
 export type StorageHash =
-  StorageHashBase<'5072b85e64c52ed8bc420e7542b70281891c06cc381d50b60ca6a86a8f2675d6'>;
+  StorageHashBase<'b3d8e5e6632ded8c4c99cf2bb72fb3464db1abe13b66410f952bfb85c9b5f5bd'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'67feb08173c52ded68d78fc12ab21d028c4bb9a0b90d162f518e67a8bad4c589'>;
@@ -68,6 +68,7 @@ export namespace Models {
     profileHash: FieldOutputTypes['unbound']['Signature']['profileHash'];
     space: FieldOutputTypes['unbound']['Signature']['space'];
     storageHash: FieldOutputTypes['unbound']['Signature']['storageHash'];
+    unfinishedMigration: FieldOutputTypes['unbound']['Signature']['unfinishedMigration'];
     updatedAt: FieldOutputTypes['unbound']['Signature']['updatedAt'];
     readonly [RelationKeys]?: never;
   };
@@ -154,6 +155,7 @@ type ContractBase = Omit<
                     };
                     readonly profileHash: { readonly bsonType: 'string' };
                     readonly storageHash: { readonly bsonType: 'string' };
+                    readonly unfinishedMigration: {};
                     readonly updatedAt: { readonly bsonType: 'date' };
                   };
                   readonly required: readonly [
@@ -286,6 +288,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/string@1' };
               };
+              readonly unfinishedMigration: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/bson@1' };
+              };
               readonly updatedAt: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'mongo/date@1' };
@@ -299,6 +305,7 @@ type ContractBase = Omit<
                 readonly profileHash: { readonly field: 'profileHash' };
                 readonly space: { readonly field: '_id' };
                 readonly storageHash: { readonly field: 'storageHash' };
+                readonly unfinishedMigration: { readonly field: 'unfinishedMigration' };
                 readonly updatedAt: { readonly field: 'updatedAt' };
               };
             };

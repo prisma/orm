@@ -34,6 +34,7 @@ import {
   VERIFY_CODE_SIGNATURE_MISSING,
   VERIFY_CODE_TARGET_MISMATCH,
 } from '@internal/framework-components/control';
+import { ledgerOriginFromStored } from '@internal/migration-tools/ledger-origin';
 import { assertDescriptorSelfConsistency } from '@internal/migration-tools/spaces';
 import type { MongoContract } from '@internal/mongo-contract';
 import { normalizeMongoStorage } from '@internal/mongo-contract/normal-form';
@@ -54,6 +55,7 @@ import { mongoOperationsToPreview } from './operation-preview';
 import { mongoStorageNameOf } from './operation-storage-name';
 import { mongoSchemaToView } from './schema-to-view';
 import { verifyMongoSchema } from './schema-verify/verify-mongo-schema';
+import { errorUnfinishedMigration, unfinishedMigrationSummary } from './unfinished-migration-error';
 
 export interface MongoControlFamilyInstance
   extends ControlFamilyInstance<'mongo', MongoSchemaIR>,
@@ -237,6 +239,13 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
     };
   }
 
+  /** `signature`, or `null` when its document is at the empty contract: then it only holds what has finished of a first migration (ADR 190). */
+  function signatureOrPlaceholder(
+    signature: ContractSignatureRecord | null,
+  ): ContractSignatureRecord | null {
+    return ledgerOriginFromStored(signature?.storageHash ?? null) === null ? null : signature;
+  }
+
   async function signSpace(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
     { space, contract, expected }: SpaceToSign,
@@ -245,7 +254,8 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
     const signed = { space, contract: { storageHash, profileHash } };
     const controlAdapter = getControlAdapter();
 
-    const signature = await controlAdapter.readSignature(driver, space);
+    const stored = await controlAdapter.readSignature(driver, space);
+    const signature = signatureOrPlaceholder(stored);
     const existing: ContractSignatureHashes | null =
       signature === null
         ? null
@@ -254,20 +264,30 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
       return { ...signed, status: 'conflict', reason: 'storageHash', expected, found: existing };
     }
     if (existing === null) {
-      if (await controlAdapter.initSignature(driver, space, { storageHash, profileHash })) {
+      const destination = { storageHash, profileHash };
+      let written: boolean;
+      if (stored === null) {
+        written = await controlAdapter.initSignature(driver, space, destination);
+      } else {
+        const placeholder = { storageHash: stored.storageHash, recordOwner: null };
+        written = await controlAdapter.updateSignature(driver, space, placeholder, destination);
+      }
+      if (written) {
         return { ...signed, status: 'created' };
       }
     } else if (existing.storageHash === storageHash && existing.profileHash === profileHash) {
       return { ...signed, status: 'unchanged' };
     } else if (
-      await controlAdapter.updateSignature(driver, space, existing, {
-        storageHash,
-        profileHash,
-      })
+      await controlAdapter.updateSignature(
+        driver,
+        space,
+        { ...existing, recordOwner: null },
+        { storageHash, profileHash },
+      )
     ) {
       return { ...signed, status: 'updated', previous: existing };
     }
-    const found = await controlAdapter.readSignature(driver, space);
+    const found = signatureOrPlaceholder(await controlAdapter.readSignature(driver, space));
     return {
       ...signed,
       status: 'conflict',
@@ -279,7 +299,7 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
   }
 
   /**
-   * Puts back, while each still holds what this sign wrote, the signatures it moved from an earlier contract, when the policies changed between its check and its writes: under the changed policies it would have been refused. A signature it created has no earlier contract to go back to, and stays.
+   * Puts back, while each still holds what this sign wrote, the signatures it moved from an earlier contract, when the policies changed between its check and its writes: under the changed policies it would have been refused. A signature it created has no earlier contract to go back to, and stays. So does one on which a migration has begun since: its record belongs to the contract signed here.
    */
   async function undoUpdatedSignatures(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
@@ -291,12 +311,18 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
         kept.push(outcome);
         continue;
       }
-      await getControlAdapter().updateSignature(
+      const adapter = getControlAdapter();
+      const restored = await adapter.updateSignature(
         driver,
         outcome.space,
-        outcome.contract,
+        { ...outcome.contract, recordOwner: null },
         outcome.previous,
       );
+      if (restored) continue;
+      const found = await adapter.readSignature(driver, outcome.space);
+      if (found !== null && sameContractSignatureHashes(found, outcome.contract)) {
+        kept.push(outcome);
+      }
     }
     return kept;
   }
@@ -400,9 +426,8 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
         });
       }
 
-      const signature = await getControlAdapter().readSignature(
-        asMongoDriver(driver),
-        APP_SPACE_ID,
+      const signature = signatureOrPlaceholder(
+        await getControlAdapter().readSignature(asMongoDriver(driver), APP_SPACE_ID),
       );
 
       if (!signature) {
@@ -463,6 +488,19 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
 
     async signSpaces(options): Promise<SignSpacesResult> {
       const mongoDriver = asMongoDriver(options.driver);
+      // Every space of the database, and not only those to sign: the caller leaves out one whose schema does not fit its contract, which an unfinished migration can be the cause of.
+      const adapter = getControlAdapter();
+      const recorded = await adapter.readAllSignatures(mongoDriver);
+      for (const space of new Set([
+        ...options.spaces.map((each) => each.space),
+        ...recorded.keys(),
+      ])) {
+        const unfinished = unfinishedMigrationSummary(
+          space,
+          await adapter.readUnfinishedMigration(mongoDriver, space),
+        );
+        if (unfinished !== undefined) throw errorUnfinishedMigration('db sign', unfinished);
+      }
       const checked = options.expectedDatabasePolicies;
       if (checked !== undefined) {
         const conflict = await databasePoliciesHeld(mongoDriver, checked);
@@ -492,11 +530,14 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
     },
 
     async readSignature(options): Promise<ContractSignatureRecord | null> {
-      return getControlAdapter().readSignature(asMongoDriver(options.driver), options.space);
+      return signatureOrPlaceholder(
+        await getControlAdapter().readSignature(asMongoDriver(options.driver), options.space),
+      );
     },
 
     async readAllSignatures(options): Promise<ReadonlyMap<string, ContractSignatureRecord>> {
-      return getControlAdapter().readAllSignatures(asMongoDriver(options.driver));
+      const stored = await getControlAdapter().readAllSignatures(asMongoDriver(options.driver));
+      return new Map([...stored].filter(([, each]) => signatureOrPlaceholder(each) !== null));
     },
 
     async readDatabaseConfig(options): Promise<DatabaseConfigRecord> {

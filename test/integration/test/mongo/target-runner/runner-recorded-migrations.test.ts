@@ -266,7 +266,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
       signature: SECOND,
       invariants: ['counted-first'],
       ledger: ['001_first', '002_second'],
-      counts: { first: 1, second: 2 },
+      counts: { first: 1, second: 1 },
     });
   });
 
@@ -301,7 +301,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
       signature: THIRD,
       invariants: ['counted-first'],
       ledger: ['001_first', '002_second', '003_third'],
-      counts: { first: 1, second: 1, third: 2 },
+      counts: { first: 1, second: 1, third: 1 },
     });
   });
 
@@ -326,7 +326,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
       signature: SECOND,
       invariants: ['counted-first'],
       ledger: ['001_first', '002_second'],
-      counts: { first: 1, second: 2 },
+      counts: { first: 1, second: 1 },
     });
   });
 
@@ -340,7 +340,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
       'Migration "001_first" is recorded, so the next run starts at migration "002_second". If "002_second" itself has to change, edit its migration.ts, run it with node, and keep the contract it ends at. Only if that cannot work, plan another with migration plan --from 001_first, then delete the directory of "002_second". Do not change a recorded migration. MongoDB now refuses writes to collection users that do not fit the new validator, also from a version of the application that still runs.',
     );
     expect(whyOf(again)).toContain(
-      'The database is recorded at contract first, so the next run starts at migration "002_second" again. This run skipped 2 of the 4 operations of migration "002_second", whose result the database already held. If "002_second" itself has to change, edit its migration.ts, run it with node, and keep the contract it ends at. Only if that cannot work, plan another with migration plan --from first, then delete the directory of "002_second".',
+      'The database is recorded at contract first, so the next run starts at migration "002_second" again. This run skipped 3 of the 4 operations of migration "002_second", whose result the database already held. If "002_second" itself has to change, edit its migration.ts, run it with node, and keep the contract it ends at. Only if that cannot work, plan another with migration plan --from first, then delete the directory of "002_second".',
     );
   });
 
@@ -446,10 +446,10 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
 
         const loser = await run([countOnly], {
           destinationFields: [],
-          override: ({ readSignature }) => ({
-            readSignature: async (space) => {
+          override: ({ readSignatureWithRecordOwner }) => ({
+            readSignatureWithRecordOwner: async (space) => {
               reads += 1;
-              if (reads === 3) {
+              if (reads === 2) {
                 await adapter.updateSignature(
                   driver,
                   APP_SPACE_ID,
@@ -457,7 +457,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
                   { storageHash: START, profileHash: 'p1', invariants: ['counted-only'] },
                 );
               }
-              return readSignature(space);
+              return readSignatureWithRecordOwner(space);
             },
           }),
         });
@@ -487,10 +487,10 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
         ],
         {
           destinationFields: [],
-          override: ({ readSignature }) => ({
-            readSignature: async (space) => {
+          override: ({ readSignatureWithRecordOwner }) => ({
+            readSignatureWithRecordOwner: async (space) => {
               reads += 1;
-              if (reads === 3) {
+              if (reads === 2) {
                 await adapter.updateSignature(
                   driver,
                   APP_SPACE_ID,
@@ -498,7 +498,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
                   { storageHash: START, profileHash: 'p1', invariants: ['counted-only'] },
                 );
               }
-              return readSignature(space);
+              return readSignatureWithRecordOwner(space);
             },
           }),
         },
@@ -543,11 +543,11 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
       let reads = 0;
 
       const loser = await run([first, second], {
-        override: ({ readSignature }) => ({
-          readSignature: async (space) => {
+        override: ({ readSignatureWithRecordOwner }) => ({
+          readSignatureWithRecordOwner: async (space) => {
             reads += 1;
-            if (reads === 3) await moveSignature(START, SECOND);
-            return readSignature(space);
+            if (reads === 2) await moveSignature(START, SECOND);
+            return readSignatureWithRecordOwner(space);
           },
         }),
       });
@@ -588,10 +588,10 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
     it('does not overwrite the first signature another run wrote', async () => {
       const loser = await run([first, second], {
         unsigned: true,
-        override: ({ initSignature }) => ({
-          initSignature: async (...args) => {
+        override: ({ initUnfinishedMigration }) => ({
+          initUnfinishedMigration: async (...args) => {
             await sign(SECOND);
-            return initSignature(...args);
+            return initUnfinishedMigration(...args);
           },
         }),
       });
@@ -639,7 +639,7 @@ describe('a run of several migrations', { timeout: timeouts.spinUpMongoMemorySer
     const signatures = db().collection<{ _id: string; storageHash: string }>('prisma_signatures');
     await signatures.updateOne(
       { _id: APP_SPACE_ID },
-      { $set: { storageHash: START, invariants: [] } },
+      { $set: { storageHash: START, invariants: [] }, $unset: { unfinishedMigration: '' } },
     );
     await db().collection('prisma_ledger').deleteMany({});
     await fixNames();

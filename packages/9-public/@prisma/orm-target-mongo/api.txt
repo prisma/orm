@@ -103,19 +103,25 @@
 ./adapter/control: class MongoControlAdapterImpl, readonly required property familyId: "mongo"
 ./adapter/control: class MongoControlAdapterImpl, readonly required property signatureLocation: string
 ./adapter/control: class MongoControlAdapterImpl, readonly required property targetId: "mongo"
+./adapter/control: class MongoControlAdapterImpl, required method addFinishedOperation(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, expected: { readonly storageHash: string; readonly recordOwner: string; }, operation: FinishedOperation, collections: readonly CollectionIdentity[]): Promise<boolean>
 ./adapter/control: class MongoControlAdapterImpl, required method createRunnerDependencies(driver: ControlDriverInstance<'mongo', 'mongo'>): MongoRunnerDependencies
 ./adapter/control: class MongoControlAdapterImpl, required method deleteSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, storageHash: string): Promise<boolean>
 ./adapter/control: class MongoControlAdapterImpl, required method executeDdl(driver: MongoQueryable, command: AnyMongoDdlCommand): Promise<void>
 ./adapter/control: class MongoControlAdapterImpl, required method initSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, destination: ContractSignatureInsert): Promise<boolean>
+./adapter/control: class MongoControlAdapterImpl, required method initUnfinishedMigration(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, unfinished: UnfinishedMigration, profileHash: string): Promise<boolean>
 ./adapter/control: class MongoControlAdapterImpl, required method introspectSchema(driver: ControlDriverInstance<'mongo', 'mongo'>): Promise<MongoSchemaIR>
 ./adapter/control: class MongoControlAdapterImpl, required method missingPrismaCollections(driver: ControlDriverInstance<'mongo', 'mongo'>): Promise<readonly string[]>
 ./adapter/control: class MongoControlAdapterImpl, required method readAllSignatures(driver: ControlDriverInstance<'mongo', 'mongo'>): Promise<ReadonlyMap<string, ContractSignatureRecord>>
 ./adapter/control: class MongoControlAdapterImpl, required method readDatabaseConfig(driver: ControlDriverInstance<'mongo', 'mongo'>): Promise<DatabaseConfigRecord>
 ./adapter/control: class MongoControlAdapterImpl, required method readLedger(driver: ControlDriverInstance<'mongo', 'mongo'>, space?: string): Promise<readonly LedgerEntryRecord[]>
 ./adapter/control: class MongoControlAdapterImpl, required method readSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string): Promise<ContractSignatureRecord | null>
+./adapter/control: class MongoControlAdapterImpl, required method readSignatureWithRecordOwner(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string): Promise<SignatureWithRecordOwner>
+./adapter/control: class MongoControlAdapterImpl, required method readUnfinishedMigration(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string): Promise<UnfinishedMigrationRead>
 ./adapter/control: class MongoControlAdapterImpl, required method recordDatabasePolicies(driver: ControlDriverInstance<'mongo', 'mongo'>, policies: DatabasePolicies, checkedPolicies: DatabasePolicies | undefined): Promise<boolean>
-./adapter/control: class MongoControlAdapterImpl, required method updateSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, expected: { readonly storageHash: string; readonly profileHash?: string; }, destination: ContractSignatureInsert): Promise<boolean>
+./adapter/control: class MongoControlAdapterImpl, required method takeOverUnfinishedMigration(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, from: string, run: string): Promise<UnfinishedMigrationRead>
+./adapter/control: class MongoControlAdapterImpl, required method updateSignature(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, expected: SignatureExpectation, destination: ContractSignatureInsert): Promise<boolean>
 ./adapter/control: class MongoControlAdapterImpl, required method writeLedgerEntries(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, startedFrom: null | string, entries: readonly LedgerEntryInsert[]): Promise<void>
+./adapter/control: class MongoControlAdapterImpl, required method writeUnfinishedMigration(driver: ControlDriverInstance<'mongo', 'mongo'>, space: string, expected: { readonly storageHash: string; readonly recordOwner: null | string; }, unfinished: UnfinishedMigration): Promise<boolean>
 ./adapter/control: class MongoInspectionExecutor implements MongoInspectionCommandVisitor<Promise<Document[]>>
 ./adapter/control: class MongoInspectionExecutor, constructor(db: Db)
 ./adapter/control: class MongoInspectionExecutor, required method listCollections(_cmd: ListCollectionsCommand): Promise<Document[]>
@@ -124,7 +130,7 @@
 ./adapter/control: export default = const mongoAdapterDescriptor: MongoControlAdapterDescriptor<'mongo'>
 ./adapter/control: function createMongoAdapter(codecs?: MongoCodecRegistry): MongoAdapter
 ./adapter/control: function extractDb(driver: ControlDriverInstance<'mongo', 'mongo'>): Db
-./adapter/control: function introspectSchema(db: Db): Promise<MongoSchemaIR>
+./adapter/control: function introspectSchema(db: Db, unfinishedMigrations?: readonly UnfinishedMigrationSummary[]): Promise<MongoSchemaIR>
 ./adapter/control: function isMongoControlDriver(driver: ControlDriverInstance<'mongo', string>): driver is MongoControlDriverWithDb
 ./adapter/control: interface MongoControlDriverWithDb extends MongoControlDriverInstance
 ./adapter/control: interface MongoControlDriverWithDb, readonly required property db: Db

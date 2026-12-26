@@ -72,6 +72,8 @@ Algorithm applied by the runner per edge:
 
 ### Ledger entries per step
 
+This journal was not built in the ledger, which holds only migrations that have finished. On MongoDB, where a migration can't be rolled back, the record of the operations that have finished is in the contract signature's document while the migration runs ([ADR 190, "The operations that have finished"](ADR%20190%20-%20CAS-based%20concurrency%20and%20migration%20state%20storage%20for%20MongoDB.md#the-operations-that-have-finished)). The other targets run a migration in one transaction and need none, or stop and leave the rest to the checks.
+
 - `edgeId`, `opId`, `groupId`, `ts`, `status` (`planned|started|succeeded|failed`)
 - `preResult`, `postResult` snapshots for checks
 - `error` payload if failed
@@ -79,6 +81,7 @@ Algorithm applied by the runner per edge:
 ### Resume rules
 
 - On restart, the runner starts at the contract the signature records and re-evaluates post checks per op. It never reads the ledger to decide what to run: users may shorten it, so the signature alone says where the database is ([ADR 190](ADR%20190%20-%20CAS-based%20concurrency%20and%20migration%20state%20storage%20for%20MongoDB.md), [ADR 208](ADR%20208%20-%20Invariant-aware%20migration%20routing.md))
+- On MongoDB, an operation that the record says has finished is skipped when its checks can't tell, such as a drop, a rename or a data transform without a check. So is every `$out`, even when its check could tell, because repeating it may replace the only copy. ADR 190 has the rule
 - If post holds, skip the op and continue
 - If post fails but pre holds, re-run the op
 - If neither holds, stop and require operator intervention or re-plan
