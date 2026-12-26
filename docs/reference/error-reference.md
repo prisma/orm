@@ -3099,8 +3099,16 @@ A dry run doesn't show it when the migration has an operation that the command m
 2. If the migration has copied a collection, compare the two, and copy into the copy what is missing there or newer in the old collection, with the change that the copy makes. What the migration itself has changed in the old collection since is not newer. The copy may be the only good one after the next steps.
 3. Make by hand the changes to documents that the migration still has to make.
 4. If the copy was to take the name of the old collection, look at the names first: the migration may have dropped the old collection or renamed the copy already. Make only the renames that are left. Rename the old collection, if it still exists, to an unused name, and then the copy to the old name. MongoDB refuses the second rename before the first. `db update` drops the collection you set aside, and every other one that no contract has, and asks before it does.
-5. Remove the record with the `mongosh` statement the message prints. Don't run `prisma db migrate` after that, also when the command then refuses for another reason: it would start the migration from its first operation.
+5. Remove the record with the `mongosh` statement the message prints. Don't run `prisma db migrate` after that, also when the command then refuses for another reason: it would start the migration from its first operation. The next paragraph has the one exception.
 6. Run the command again.
+
+**When the migration can never finish,** because it stops at the same operation each time, and you have made a new migration that goes past it, or want `prisma db update` to do so, don't run the old one again. Do this instead. A `db migrate` that begins with the new migration stops with `MIGRATION.PRECHECK_FAILED` until then.
+
+1. Stop the writes of the application, and make a backup.
+2. If the finished operations copied, changed or dropped documents, follow steps 2 to 4 above.
+3. Rename back each collection that the new migration expects under its old name.
+4. Remove the record in `mongosh`. For an extension's migration, `_id` is the extension's id instead of `"app"`: `db.prisma_signatures.updateOne({ _id: "app" }, { $unset: { unfinishedMigration: "" } })`
+5. Run `prisma db migrate`, which now begins with the new migration, or `prisma db update`. Look at `prisma db update --dry-run` first: it shows which collections would be dropped.
 
 When the contract space that the message names belongs to an extension that the project no longer uses, no command can finish its migration. Add the extension again and run the same command, or give the migration up. After a downgrade of the extension, install the version that has the migration, and run the same command. A `db migrate` that applies something keeps the signature of such an extension, and says so.
 

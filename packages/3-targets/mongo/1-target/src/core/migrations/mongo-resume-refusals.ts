@@ -293,13 +293,28 @@ export function copyMadeByHandText(
 /** The collection a copy went into, when a later operation has dropped it. */
 const HOLDER = 'the collection that holds the copy now';
 
+/** The way on when the migration that stopped can never finish, and the one that this run begins with was made to go past it. */
+function goPastText({ space, record }: RecordedRun, first: string): string {
+  const { name } = record.migration;
+  const other = name === first ? 'the migration as it was' : JSON.stringify(name);
+  return `Only if ${other} stops at the same operation every time, and ${name === first ? 'its new form' : JSON.stringify(first)} was made to go past it, do this instead:${stepsText(
+    [
+      'Stop the writes of the application, and make a backup.',
+      `If one of the finished operations (${joinedList(record.operations.map(({ id }) => id))}) copied, changed or dropped documents, first follow the steps for documents and copies under "Giving the migration up", in the error reference for MIGRATION.UNFINISHED.`,
+      `Rename back each collection that ${JSON.stringify(first)} expects under its old name.`,
+      `Remove the record of the migration that stopped, in mongosh:${codeLine(removeRecordStatement(space))}`,
+      `Run this command again, which begins with ${JSON.stringify(first)}.`,
+    ],
+  )}`;
+}
+
 function reasonOf(resume: ResumeRefusal, name: string, run: RecordedRun) {
   const { space } = run;
   switch (resume.kind) {
     case 'operationGone':
       return {
         summary: `operation ${named(resume.operation)} has finished, but migration ${JSON.stringify(name)} no longer has it in its place`,
-        why: `An earlier run finished it and then stopped, so the database has already changed. ${changeText(space, 'Put the operation back, with the same commands and in the same order among the finished ones,')}${space === APP_SPACE_ID ? ' If you have not changed the operation, running migration.ts again with another release may have written it in another form: restore ops.json and migration.json of this migration from version control.' : ''} You can change the operations that have not run, and those whose check shows what is left to do.`,
+        why: `An earlier run finished it and then stopped, so the database has already changed. ${changeText(space, 'Put the operation back, with the same commands and in the same order among the finished ones,')}${space === APP_SPACE_ID ? ' If you have not changed the operation, running migration.ts again with another release may have written it in another form: restore ops.json and migration.json of this migration from version control.' : ''} You can change the operations that have not run, and those whose check shows what is left to do.\n\n${goPastText(run, name)}`,
         meta: { operationId: resume.operation.id },
       };
     case 'operationInserted':
@@ -390,7 +405,8 @@ function copiesOfRecord({ operations }: UnfinishedMigration): readonly {
 }
 
 /** The reason when the run doesn't begin with the migration that stopped, as after a `db migrate --to` whose target the next command leaves out. A migration that was planned again under another name has the same operations and doesn't get here. A later migration may remove what was copied, and no run looks at a copy again once its migration is recorded, so the comparison comes first. */
-function otherMigrationFirst(record: UnfinishedMigration, first: string) {
+function otherMigrationFirst(run: RecordedRun, first: string) {
+  const { record } = run;
   const { from, to, name } = record.migration;
   const copies = copiesOfRecord(record);
   const sources = joinedList([...new Set(copies.map(({ source }) => source))]);
@@ -414,7 +430,7 @@ function otherMigrationFirst(record: UnfinishedMigration, first: string) {
           ? []
           : [`Only when that has succeeded, start the writes to ${sources} again.`]),
       ],
-    )}`,
+    )}${goPastText(run, first)}`,
     meta: {},
   };
 }
@@ -432,7 +448,7 @@ export function resumeRefusal(
     record.migration.name !== name &&
     (resume.kind === 'operationGone' || resume.kind === 'operationInserted');
   const { summary, why, meta } = otherFirst
-    ? otherMigrationFirst(record, name)
+    ? otherMigrationFirst({ ...run, record }, name)
     : reasonOf(resume, name, { ...run, record });
   const other =
     otherFirst || record.migration.name === name
