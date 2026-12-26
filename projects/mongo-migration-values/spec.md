@@ -165,7 +165,7 @@ But for most operations the check is better than a record, because it also sees 
 - If the connection drops during a `$out`, MongoDB may finish it later than the one that the next run makes, and put the older copy in its place. That is so today.
 - A finished `$out` with a check is skipped even when its check finds late documents and the source stays. Nothing is lost, but the target lacks them, and nobody is told.
 
-**The record.** An optional field `unfinishedMigration` in the space's document in `prisma_signatures`: a number for its form, the id of the run, the `updatedAt` the signature had, the finished operations, and the name and uuid of the collections they left. Of an operation it holds what it is, the names it works on and a hash of its command, and no documents or values. Any new field in it means a new form number.
+**The record.** An optional field `unfinishedMigration` in the space's document in `prisma_signatures`: a number for its form, the id of the run, the `updatedAt` the signature had, the name of the migration's directory (only to explain, it decides nothing), the finished operations, and the name and uuid of the collections they left. Of an operation it holds what it is, the names it works on and a hash of its command, and no documents or values. Any new field in it means a new form number.
 
 - It is written after each operation, and only while the signature and the run's id are as this run left them. It doesn't change `updatedAt`.
 - The update that moves the signature removes it, so a migration is never recorded with its progress left over. That update also requires the run's id.
