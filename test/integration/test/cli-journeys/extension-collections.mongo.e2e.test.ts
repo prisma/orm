@@ -22,6 +22,7 @@ import {
   runDbInit,
   runDbUpdate,
   runDbVerify,
+  runMigrate,
   runMigrationPlan,
 } from '../utils/journey-test-helpers';
 import {
@@ -318,6 +319,83 @@ describe('Journey: MongoDB collections an extension declares', {
 
     expectSuccess(plan, 'migration plan');
     expect(parseJsonOutput(plan)).toMatchObject({ operations: [] });
+  });
+
+  describe('migrations that created a collection an extension now declares, and renamed it', () => {
+    /** The application's three migrations, planned before the extension came, and the extension declared after them. */
+    async function setupRenamedBeforeExtension() {
+      const { ctx, db } = await setup();
+      const login = `model Login {
+  id     ObjectId @id @map("_id")
+  tenant String
+  device String
+
+  @@map("audit_events")
+}
+`;
+      const plan = async (name: string, ...models: readonly string[]) => {
+        const from = name === 'init' ? 'empty' : latestMigrationToHash(ctx);
+        writeContract(ctx, ...models);
+        expectSuccess(await runContractEmit(ctx), `${name}: contract emit`);
+        expectSuccess(
+          await planMigrationAndSelfEmit(ctx, ['--from', from, '--name', name]),
+          `${name}: migration plan`,
+        );
+      };
+      await plan('init', USER);
+      const beforeOldCreate = latestMigrationToHash(ctx);
+      await plan('add-logins', USER, login);
+      await plan(
+        'move-logins',
+        USER.replace('@unique', '@unique\n  name  String?'),
+        login.replace('"audit_events"', '"app_logins"'),
+      );
+      declareAuditExtension(ctx);
+      expectSuccess(await runContractEmit(ctx), 'contract emit with the extension');
+      const planPastOldCreate = async () =>
+        expectSuccess(
+          await planMigrationAndSelfEmit(ctx, ['--from', beforeOldCreate, '--name', 'past-logins']),
+          'migration plan past the old create',
+        );
+      return { ctx, db, planPastOldCreate };
+    }
+
+    async function stopAtOldCreate(ctx: JourneyContext): Promise<void> {
+      expect(engineError(await runMigrate(ctx, ['--json']))).toMatchObject({
+        code: 'MIGRATION.PRECHECK_FAILED',
+        summary: expect.stringContaining('collection audit_events already exists'),
+      });
+    }
+
+    it('db update moves a database on which db migrate stopped at the old create', async () => {
+      const { ctx } = await setupRenamedBeforeExtension();
+      await stopAtOldCreate(ctx);
+
+      expectSuccess(await runDbUpdate(ctx, ['--no-interactive']), 'db update');
+
+      expectSuccess(await runDbVerify(ctx, ['--strict']), 'db verify --strict');
+    });
+
+    it('a migration past the old create moves such a database with db migrate', async () => {
+      const { ctx, db, planPastOldCreate } = await setupRenamedBeforeExtension();
+      await stopAtOldCreate(ctx);
+      await db.collection('users').insertOne({ email: 'ada@example.com' });
+
+      await planPastOldCreate();
+      expectSuccess(await runMigrate(ctx), 'db migrate');
+
+      expectSuccess(await runDbVerify(ctx, ['--strict']), 'db verify --strict');
+      expect(await db.collection('users').countDocuments()).toBe(1);
+    });
+
+    it('a migration past the old create lets db migrate create a new database', async () => {
+      const { ctx, planPastOldCreate } = await setupRenamedBeforeExtension();
+
+      await planPastOldCreate();
+      expectSuccess(await runMigrate(ctx), 'db migrate');
+
+      expectSuccess(await runDbVerify(ctx, ['--strict']), 'db verify --strict');
+    });
   });
 
   it('refuses a contract that declares a collection of the extension', async () => {
