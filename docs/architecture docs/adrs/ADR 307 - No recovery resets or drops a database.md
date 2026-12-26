@@ -10,8 +10,6 @@ No error, document or skill recommends resetting or dropping a database to fix a
 - **`db update`**, which plans the operations that make the live database satisfy a target contract, runs them, and signs the database. It is for a database whose migration history does not need to be kept: a local, development, staging or preview database, shared or not.
 - **Authored migrations**, for a database that changes only through migrations, such as production.
 
-The rule isn't limited to these problems: Prisma never tells a user to drop, empty or reset their database. When no other way out seems to exist, our tools have failed the user. That is a fault in Prisma to report and repair, not a reason for an exception. An empty scratch database that somebody creates for a check, such as a deploy rehearsal, may still be dropped afterwards.
-
 The commonest case is a database whose signature names a contract that is not in the migration graph:
 
 ```text
@@ -22,6 +20,8 @@ The commonest case is a database whose signature names a contract that is not in
 ```
 
 Here the error gives `db update`, because this database's change policy permits it and `db update` can reach the target; on a database that changes only through migrations, the error says instead to author migrations from 9f1e02ab… to the database's contract and on to the target, and to deploy again.
+
+The rule isn't limited to these problems: Prisma never tells a user to drop, empty or reset their database. When no other way out seems to exist, our tools have failed the user. That is a fault in Prisma to report and repair, not a reason for an exception. A scratch database that somebody creates only for a check, such as a deploy rehearsal, may still be dropped afterwards.
 
 ## Why
 
