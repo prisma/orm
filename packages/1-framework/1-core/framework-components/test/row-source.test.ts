@@ -131,6 +131,24 @@ describe('StatementRows', () => {
     expect(trace).not.toContain('closed');
   });
 
+  it.each([
+    ['looped over', (rows: AsyncIterableResult<Row>) => rows[Symbol.asyncIterator]().next()],
+    ['awaited', (rows: AsyncIterableResult<Row>) => rows.toArray()],
+  ])('sends its statement once for two results, the first one %s', async (_name, readFirst) => {
+    const { rows, trace } = statement();
+    const results = [0, 1].map(() => mapRows(new AsyncIterableResult(rows), (row) => row));
+    const [first, second] = [results[0]!, results[1]!];
+
+    const reading = readFirst(first);
+    const refused = second[Symbol.asyncIterator]().next();
+
+    await expect(refused).rejects.toMatchObject(consumed);
+    await reading;
+    await expect(second.toArray()).rejects.toMatchObject(consumed);
+    expect(trace.filter((event) => event === 'begin')).toHaveLength(1);
+    expect(trace.filter((event) => event === 'onRow 1')).toHaveLength(1);
+  });
+
   it('starts no activity when begin throws, and still calls closed', async () => {
     const refused = new Error('refused');
     const trace: string[] = [];

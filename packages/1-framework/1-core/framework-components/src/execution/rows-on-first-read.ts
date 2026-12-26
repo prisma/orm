@@ -104,10 +104,15 @@ class OpenedRows<Row> implements DirectRows<Row> {
       try {
         this.#check();
       } catch (error) {
-        return this.#throwIn(error);
+        return this.#stopAfter(error);
       }
     }
-    const row = nextRowOf(this.#rows);
+    let row: RowResult<Row> | Promise<RowResult<Row>>;
+    try {
+      row = nextRowOf(this.#rows);
+    } catch (error) {
+      return this.#fail(error);
+    }
     return isWaiting(row) ? Promise.resolve(row).then(this.#pass, this.#fail) : this.#pass(row);
   }
 
@@ -160,13 +165,6 @@ class OpenedRows<Row> implements DirectRows<Row> {
   async #stopAfter(error: unknown): Promise<never> {
     await this.#finished()
       ?.return()
-      .catch(() => undefined);
-    throw error;
-  }
-
-  async #throwIn(error: unknown): Promise<never> {
-    await this.#finished()
-      ?.throw(error)
       .catch(() => undefined);
     throw error;
   }

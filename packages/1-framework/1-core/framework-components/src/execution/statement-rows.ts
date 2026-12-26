@@ -105,6 +105,7 @@ export class StatementRows<
 
   /** For the row sources built on this one, see `DirectRows`. @internal */
   [nextRow](): RowResult<Row> | Promise<RowResult<Row>> {
+    if (this.#readWhole) return Promise.reject(iteratorConsumedError('bufferedArray'));
     return this.#read();
   }
 
@@ -156,6 +157,8 @@ export class StatementRows<
   readonly #fail = (error: unknown): Promise<never> => this.#endAfter(error, 'failed');
 
   async #open(): Promise<StatementSteps<Row>> {
+    // Two results made from the same rows may both read first.
+    if (this.#state !== 'idle') throw iteratorConsumedError('iterator');
     const body = this.#body;
     if (body === undefined) throw new InvariantError('The rows of a statement are opened once');
     this.#state = 'running';

@@ -158,6 +158,7 @@ describe('rows that are awaited', () => {
     vi.spyOn(StatementRows.prototype, 'next'),
     vi.spyOn(StatementRows.prototype, nextRow as unknown as 'next'),
   ];
+  const [queued, directly] = asked;
   const timesAsked = () => asked.reduce((sum, { mock }) => sum + mock.calls.length, 0);
   afterEach(() => {
     for (const spy of asked) spy.mockClear();
@@ -172,10 +173,33 @@ describe('rows that are awaited', () => {
     expect(timesAsked()).toBe(0);
   });
 
-  it('are asked for one by one in a loop, which the check above would see', async () => {
-    for await (const _row of setup().db.orm.public.Post.all());
+  // Of these, a loop holds the rows of the statement itself, which queue its reads.
+  const outermost = [
+    'the client',
+    'the runtime',
+    'a connection',
+    'a transaction on a connection',
+    'a prepared statement',
+  ];
+  // The ORM takes the rows of these whole, to put the related rows into them.
+  const takenWhole = [
+    'an ORM read with a relation',
+    'an ORM write that returns its rows with a relation',
+  ];
 
-    expect(timesAsked()).toBeGreaterThan(0);
+  // When something in between reads them through next(), a loop still gives the right rows, only slower.
+  it.each(Object.entries(ways))('reach a loop on the short way through %s', async (name, way) => {
+    await way(setup().db, async (rows) => {
+      for await (const _row of rows);
+    });
+
+    expect({
+      queued: queued?.mock.calls.length !== 0,
+      directly: directly?.mock.calls.length !== 0,
+    }).toEqual({
+      queued: outermost.includes(name),
+      directly: !outermost.includes(name) && !takenWhole.includes(name),
+    });
   });
 });
 

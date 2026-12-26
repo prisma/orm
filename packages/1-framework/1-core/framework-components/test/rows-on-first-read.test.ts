@@ -257,7 +257,7 @@ describe('rowsOnFirstRead(rows, { check })', () => {
   it.each([
     ['before the rows', 1, ['check']],
     ['when a row arrives', 2, ['check', 'rows', 'next', 'check', 'returned']],
-    ['before the next row', 3, ['check', 'rows', 'next', 'check', 'check', 'threw']],
+    ['before the next row', 3, ['check', 'rows', 'next', 'check', 'check', 'returned']],
   ])('ends the reading when it refuses %s', async (_when, refusedAt, expected) => {
     const { result, trace } = checked(refusedAt, { returnFailure: new Error('not closed') });
     const iterator = iteratorOf(result);
@@ -269,6 +269,36 @@ describe('rowsOnFirstRead(rows, { check })', () => {
 
     expect(await iterator.next()).toEqual(done);
     expect(trace).toEqual(expected);
+  });
+
+  it('ends the rows beneath as stopped wherever it refuses', async () => {
+    for (const refusedAt of [2, 3]) {
+      const beneath = held();
+      let calls = 0;
+      const checked = rowsOnFirstRead(() => beneath.result, {
+        check: () => {
+          calls += 1;
+          if (calls === refusedAt) throw new Error('refused');
+        },
+      });
+
+      await expect(collect(checked)).rejects.toThrow('refused');
+
+      expect(beneath.trace.at(-1)).toBe('close session stopped');
+    }
+  });
+
+  it('is done after the rows beneath refused the first read, and checks no more', async () => {
+    const check = vi.fn();
+    const refusing = rowsOnFirstRead<number>(() => {
+      throw new Error('refused beneath');
+    });
+    const iterator = iteratorOf(rowsOnFirstRead(() => refusing, { check }));
+    await expect(iterator.next()).rejects.toThrow('refused beneath');
+    check.mockClear();
+
+    expect(await iterator.next()).toEqual(done);
+    expect(check).not.toHaveBeenCalled();
   });
 
   it('refuses awaited rows, before the rows and when one arrives', async () => {
