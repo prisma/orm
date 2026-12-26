@@ -3,7 +3,7 @@ import type { MongoSchemaCollection } from './schema-collection';
 import { MongoSchemaIRNode } from './schema-node';
 import type { MongoSchemaVisitor } from './visitor';
 
-/** A migration of a contract space that `db migrate` has begun and not finished. `migration` is missing when this release cannot read the record: a later release wrote it in another form, or it is `damaged`. */
+/** A migration of a contract space that a run has begun and not finished. `migration` is missing when this release cannot read the record: a later release wrote it in another form, or it is `damaged`. */
 export interface UnfinishedMigrationSummary {
   readonly space: string;
   readonly migration?: { readonly name: string; readonly from: string; readonly to: string };
@@ -11,6 +11,10 @@ export interface UnfinishedMigrationSummary {
   readonly damaged?: true;
   /** The ids of the operations that have finished. */
   readonly finishedOperations: readonly string[];
+  /** Set when a finished operation is a copy or has no check: only `db migrate` goes on after one. */
+  readonly copiedOrUnchecked?: true;
+  /** The names of the collections that the finished operations left. A plan has to leave them alone until the migration has finished. */
+  readonly collections?: readonly string[];
 }
 
 export class MongoSchemaIR extends MongoSchemaIRNode {

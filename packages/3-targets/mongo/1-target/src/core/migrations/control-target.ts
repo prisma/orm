@@ -49,6 +49,7 @@ import { mongoTargetDescriptorMeta } from '../descriptor-meta';
 import type { MongoTargetContract } from '../mongo-target-contract';
 import { MongoTargetContractSerializer } from '../mongo-target-contract-serializer';
 import { mongoTargetError } from '../mongo-target-errors';
+import { plannedMigrationsOf } from './mongo-planned-migrations';
 import { MongoMigrationPlanner } from './mongo-planner';
 import {
   checkDatabasePolicies,
@@ -57,6 +58,7 @@ import {
   readPlanOperations,
 } from './mongo-runner';
 import { MongoTargetSchemaVerifier } from './mongo-target-schema-verifier';
+import { cannotFinishMigration } from './mongo-unfinished-migration';
 import {
   reservedCollectionSummary,
   reservedCollectionUses,
@@ -265,7 +267,9 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
         }): Promise<MigrationRunnerResult> {
           ensureNoSpaceDeclaresReservedCollection(perSpaceOptions);
           // A refused operation stops the run before any space changes the database.
-          for (const spaceOptions of perSpaceOptions) readPlanOperations(spaceOptions);
+          const operationsOf = new Map(
+            perSpaceOptions.map((each) => [each.space, readPlanOperations(each)]),
+          );
           const writesPolicies = perSpaceOptions.some(
             ({ databasePolicies }) => databasePolicies !== undefined,
           );
@@ -279,6 +283,19 @@ export const mongoTargetDescriptor: MongoControlTargetDescriptor<MongoTargetCont
               expectedDatabasePolicies,
             );
             if (!checked.ok) return notOk(checked.failure);
+          }
+          for (const { space, plan, policy, migrationEdges } of perSpaceOptions) {
+            cachedDeps ??= family.createRunnerDependencies({ driver });
+            const failure = await cannotFinishMigration(
+              cachedDeps.prismaCollectionOps,
+              space,
+              policy,
+              plannedMigrationsOf(plan, migrationEdges)[0],
+              operationsOf.get(space) ?? [],
+            );
+            if (failure !== undefined) {
+              return notOk(withFailingSpace(withDatabaseUnchanged(failure, true), space));
+            }
           }
           const contracts = perSpaceOptions.map((opts) =>
             blindCast<Contract, 'destinationContract validated at aggregate boundary'>(

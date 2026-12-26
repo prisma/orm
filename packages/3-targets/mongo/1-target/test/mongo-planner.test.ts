@@ -29,6 +29,7 @@ import {
   MongoSchemaIndex,
   MongoSchemaIR,
   MongoSchemaValidator,
+  type UnfinishedMigrationSummary,
 } from '@internal/mongo-schema-ir';
 import { workspaceMigrationModule } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
@@ -149,18 +150,65 @@ function planCallsSuccess(
 describe('MongoMigrationPlanner', () => {
   const planner = new MongoMigrationPlanner();
 
-  it('refuses to plan while a migration of any contract space is unfinished', () => {
-    const schema = new MongoSchemaIR([], {
-      fromDatabase: true,
-      unfinishedMigrations: [{ space: 'audit', finishedOperations: [] }],
+  describe('while a migration is unfinished', () => {
+    const AUDIT = {
+      space: 'audit',
+      migration: { name: '001', from: 'a', to: 'b' },
+      finishedOperations: [],
+    };
+    const planWith = (unfinished: UnfinishedMigrationSummary, extensions = ['audit']) =>
+      planner.plan({
+        spaceId: 'app',
+        contract: makeContract({ users: {} }),
+        schema: new MongoSchemaIR(
+          [
+            new MongoSchemaCollection({ name: 'users' }),
+            new MongoSchemaCollection({ name: 'aside' }),
+          ],
+          {
+            fromDatabase: true,
+            unfinishedMigrations: [unfinished],
+          },
+        ),
+        policy: ALL_CLASSES_POLICY,
+        fromContract: null,
+        origin: null,
+        statements: [],
+        frameworkComponents: extensions.map((id) => ({
+          kind: 'extension',
+          id,
+          familyId: 'mongo',
+          targetId: 'mongo',
+          version: '1.0.0',
+        })),
+        snapshotsImportPath: '../../snapshots',
+      });
+
+    it.each([
+      ['of the application', { ...AUDIT, space: 'app' }, ['audit']],
+      ['of an extension that the project does not have', AUDIT, []],
+      ['whose record cannot be read', { space: 'audit', finishedOperations: [] }, ['audit']],
+      [
+        'with a finished copy or unchecked operation',
+        { ...AUDIT, copiedOrUnchecked: true },
+        ['audit'],
+      ],
+    ] as const)('refuses for one %s', (_name, unfinished, extensions) => {
+      expect(() => planWith(unfinished, [...extensions])).toThrow(
+        expect.objectContaining({ code: 'MIGRATION.UNFINISHED' }),
+      );
     });
 
-    expect(() => planSuccess(planner, makeContract({ users: {} }), schema)).toThrow(
-      expect.objectContaining({
-        code: 'MIGRATION.UNFINISHED',
-        meta: { spaceId: 'audit' },
-      }),
-    );
+    it('plans beside one of an extension, without a drop of what that has left', () => {
+      const withLeft = planWith({ ...AUDIT, collections: ['aside'] });
+      const without = planWith(AUDIT);
+
+      expect(withLeft).toMatchObject({ kind: 'success', dataLoss: [] });
+      expect(without).toMatchObject({
+        kind: 'success',
+        dataLoss: [{ subject: { kind: 'storage', name: 'aside' } }],
+      });
+    });
   });
 
   describe('index diffing', () => {

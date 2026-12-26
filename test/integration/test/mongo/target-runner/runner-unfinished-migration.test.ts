@@ -575,6 +575,8 @@ describe('the record of the operations that have finished', {
               space: EXTENSION_SPACE,
               migration: { name: '001_rebuild', from: START, to: END },
               finishedOperations: [COUNT.id],
+              copiedOrUnchecked: true,
+              collections: ['counters'],
             },
           ],
         ]),
