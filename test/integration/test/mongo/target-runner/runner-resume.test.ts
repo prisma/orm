@@ -314,6 +314,35 @@ describe('a run of a migration that an earlier one left unfinished', {
     expect(await db().collection('users').indexes()).toHaveLength(2);
   });
 
+  it('repeats an interrupted update in a migration that goes past it, so what it has changed is undone first', async () => {
+    await db().createCollection('prices', { validator: { n: { $lt: 10 } } });
+    await insert('prices', { n: 1 }, { n: 9 }, { n: 1 });
+    await insert('a', { n: 0 });
+    expect(await run([increment('a'), increment('prices'), UNIQUE_N])).toMatchObject({
+      code: 'MIGRATION.EXECUTION_FAILED',
+      why: expect.stringContaining('Documents the update changed before the error stay changed'),
+    });
+    expect(await documents('prices')).toEqual([{ n: 2 }, { n: 9 }, { n: 1 }]);
+    expect(await recorded()).toEqual([increment('a').id]);
+
+    await db()
+      .collection('prices')
+      .updateOne({ n: 2 }, { $inc: { n: -1 } });
+    const past = [
+      increment('a'),
+      collMod('prices', {
+        validator: { $jsonSchema: { properties: { n: { maximum: 100 } } } },
+        validationLevel: 'strict',
+        validationAction: 'error',
+      }),
+      increment('prices'),
+    ];
+    expect(await run(past)).toBeUndefined();
+
+    expect(await documents('prices')).toEqual([{ n: 2 }, { n: 10 }, { n: 2 }]);
+    expect(await documents('a')).toEqual([{ n: 1 }]);
+  });
+
   describe('stops before it changes anything', () => {
     const refusal = (reason: string) => ({
       code: 'MIGRATION.PRECHECK_FAILED',
