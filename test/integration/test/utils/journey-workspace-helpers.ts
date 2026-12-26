@@ -106,13 +106,16 @@ const db = sql({
 /** The module a Mongo `migration.ts` imports `Migration`, `MigrationCLI` and the operation factories from. */
 export const mongoMigrationModule = '@internal/target-mongo/migration';
 
+/** The module a Mongo `migration.ts` imports the filters of a check and the raw commands from. */
+export const mongoQueryAstModule = '@internal/mongo-query-ast/execution';
+
 /**
  * The imports of a hand-written Mongo `migration.ts`: `createIndex`, `dataTransform`, `Migration`
  * and `MigrationCLI`, and the raw commands `RawUpdateManyCommand` and `RawAggregateCommand`.
  */
 export function mongoDataMigrationImports(): string {
   return `import { createIndex, dataTransform, Migration, MigrationCLI } from '${mongoMigrationModule}';
-import { RawUpdateManyCommand, RawAggregateCommand } from '@internal/mongo-query-ast/execution';
+import { RawUpdateManyCommand, RawAggregateCommand } from '${mongoQueryAstModule}';
 `;
 }
 

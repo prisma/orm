@@ -194,14 +194,16 @@ A format version the reader does not read is never handled this way: rule 2 appl
 | A ref other than `db` that names a snapshot which cannot be read | `prisma migration ref set <name> <hash>`, with the hash of a contract the ref should name. The advice says that the ref then names a different contract, so whatever uses it, such as a deploy that migrates to it, changes with it |
 | A file inside an extension's installed package | Upgrading the extension |
 
-A database that applied a migration records its hash in its ledger. No command stops when the ledger names a hash no file has, but `prisma migration status` would no longer show that migration as applied, because it matches the ledger's hashes against the files. That is why the advice that gives a new hash applies only where no database has applied the migration. The user knows which databases a migration has reached; `prisma migration status` against a database shows it.
+A database that applied a migration records its hash in its ledger. No command stops when the ledger names a hash no file has, but `prisma migration status` would no longer show that migration as applied, because it matches the ledger's hashes against the files. That is why the advice that gives a new hash applies only where no database has applied the migration, apart from the two exceptions below. The user knows which databases a migration has reached; `prisma migration status` against a database shows it.
 
-No advice leads to a new hash for a migration a database has applied. Two exceptions, both for MongoDB, concern a migration that another database still has to apply:
+No advice leads to a new hash for a migration a database has applied. There are two exceptions. Both are only for a MongoDB migration that another database still has to apply:
 
 - **`8.0.1` lost a value in it, and the other database holds data.** The upgrade instructions recommend correcting its `migration.ts` and running it, because the unchanged file can change the wrong documents there.
-- **It has a check that Prisma cannot evaluate as MongoDB would.** The error says to change the check and run the file, because the migration cannot be applied there otherwise.
+- **It has a check that Prisma cannot evaluate as MongoDB would.** The error says to change the check and run the file, because the migration cannot be applied there otherwise. This is for a migration that `8.0.1` applied to the first database. A later release refuses most such checks on every database, but a few only where a document holds a certain value, such as a date outside JavaScript's range. So it can also have applied such a migration to one database and stop on another.
 
-In both, the text says what it costs: `prisma migration status` no longer shows the migration as applied on the database that has applied it. `db migrate` and `db verify` still pass there, because both go by the database's contract signature. "What a family below GA writes" says more about both.
+A new migration, the usual way to correct an applied one, does not help here: the other database would run the old one first. The cost is that `prisma migration status` no longer shows the corrected migration as applied on the database that has applied it, and the advice says so. Nothing runs again there, and `db migrate` and `db verify` still pass, because both go by the contract and the invariants that the database's contract signature records. So the correction has to keep the migration's `invariantId`.
+
+This is no precedent for a family or target that is GA. What such a one writes is final ("What a family below GA writes"), so a migration that a database has applied keeps its hash.
 
 One refusal still gives such advice where it shouldn't. When the `migration.json` or `ops.json` of a MongoDB migration in which `8.0.1` lost a value has been damaged since, it offers to run the `migration.ts`, also when a database has applied the migration. The upgrade instructions say to restore the file from version control instead.
 
