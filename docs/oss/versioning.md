@@ -81,7 +81,7 @@ Within a major version, the promise covers:
 | What | The promise |
 | --- | --- |
 | The TypeScript API: types and import paths | Code that compiles against one release compiles against every later one. |
-| Behaviour, error codes and the structure of errors | Behaviour that the reference documentation describes does not change. The structure of errors stays the same: a release may add to their codes, their fields, the payload the [error reference](../reference/error-reference.md) lists for a code, and the JSON envelope that `--json` prints, but it never removes or renames one, or changes a field's type. Documented exit codes stay the same too. |
+| Behaviour, error codes and the structure of errors | Behaviour that the reference documentation describes does not change. The structure of errors stays the same: a release may add to their codes, their fields, the payload the [error reference](../reference/error-reference.md) lists for a code, and the JSON envelope that `--json` prints, but it never removes or renames one, or changes a field's type. The exit codes of commands stay the same too. |
 | The contract you write | A contract that one release accepts, every later release accepts. |
 | Commands, the config file, and command output meant for programs, such as `--json` | What works on one release works on every later one. |
 | `contract.json` and the generated types | Every later release reads them. You do not have to generate them again. |
