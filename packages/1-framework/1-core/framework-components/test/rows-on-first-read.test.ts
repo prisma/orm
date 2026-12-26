@@ -65,8 +65,9 @@ function held(options: HeldOptions = {}) {
         if (options.openFailure) throw options.openFailure;
         return 'session';
       },
-      close: async (name, failure) => {
-        trace.push(`close ${name}${failure ? `: ${(failure.error as Error).message}` : ''}`);
+      close: async (name, end) => {
+        const error = end.outcome === 'failed' ? `: ${(end.error as Error).message}` : '';
+        trace.push(`close ${name} ${end.outcome}${error}`);
         if (options.closeFailure) throw options.closeFailure;
       },
     },
@@ -124,6 +125,22 @@ describe('rowsOnFirstRead(rows)', () => {
     expect(awaited).toEqual(rows);
     expect(awaited).not.toBe(rows);
     expect(await collect(rowsOnFirstRead(() => rows))).toEqual(rows);
+  });
+
+  it.each(['return', 'throw'] as const)('ends the rows of an array after %s()', async (stop) => {
+    for (const result of [
+      rowsOnFirstRead(() => [1, 2, 3]),
+      rowsOnFirstRead((rows: number[]) => rows, { open: async () => [1, 2, 3] }),
+    ]) {
+      const iterator = iteratorOf(result);
+      expect(await iterator.next()).toEqual(row(1));
+
+      const stopped = iterator[stop](new Error('caller'));
+
+      if (stop === 'return') expect(await stopped).toEqual(done);
+      else await expect(stopped).rejects.toThrow('caller');
+      expect(await iterator.next()).toEqual(done);
+    }
   });
 
   it.each([
@@ -196,7 +213,7 @@ describe('rowsOnFirstRead(rows, { open, close })', () => {
 
     expect(await read(result)).toEqual([1, 2]);
 
-    expect(trace).toEqual(['open', 'rows of session', ...reads, 'close session']);
+    expect(trace).toEqual(['open', 'rows of session', ...reads, 'close session succeeded']);
   });
 
   describe.each([
@@ -220,7 +237,7 @@ describe('rowsOnFirstRead(rows, { open, close })', () => {
 
         await expect(read(result)).rejects.toThrow('failed');
         expect(trace.filter((event) => event.startsWith('close'))).toEqual([
-          'close session: failed',
+          'close session failed: failed',
         ]);
       },
     );
@@ -231,15 +248,19 @@ describe('rowsOnFirstRead(rows, { open, close })', () => {
       await expect(read(result)).rejects.toThrow('close');
     });
 
-    it('closes when a mapping throws', async () => {
-      const { result, trace } = held();
-      const mapped = mapRows(result, (value) => {
-        if (value === 2) throw new Error('mapping');
-        return value;
-      });
+    it('closes as when a loop stops when a mapping throws, and keeps its error', async () => {
+      for (const closeFailure of [undefined, new Error('close')]) {
+        const { result, trace } = held(closeFailure ? { closeFailure } : {});
+        const mapped = mapRows(result, (value) => {
+          if (value === 2) throw new Error('mapping');
+          return value;
+        });
 
-      await expect(read(mapped)).rejects.toThrow('mapping');
-      expect(trace.at(-1)).toMatch(/^close session/);
+        await expect(read(mapped)).rejects.toThrow('mapping');
+        expect(trace.filter((event) => event.startsWith('close'))).toEqual([
+          'close session stopped',
+        ]);
+      }
     });
   });
 
@@ -261,7 +282,14 @@ describe('rowsOnFirstRead(rows, { open, close })', () => {
     expect(
       await Promise.all([iterator.next(), iterator.next(), iterator.next(), iterator.return()]),
     ).toEqual([row(1), row(2), done, done]);
-    expect(trace).toEqual(['open', 'rows of session', 'next', 'next', 'next', 'close session']);
+    expect(trace).toEqual([
+      'open',
+      'rows of session',
+      'next',
+      'next',
+      'next',
+      'close session succeeded',
+    ]);
   });
 
   it('ends the rows before it closes when the caller stops, once', async () => {
@@ -274,7 +302,7 @@ describe('rowsOnFirstRead(rows, { open, close })', () => {
       done,
     ]);
     expect(await iterator.next()).toEqual(done);
-    expect(trace.slice(2)).toEqual(['next', 'returned', 'close session']);
+    expect(trace.slice(2)).toEqual(['next', 'returned', 'close session stopped']);
   });
 
   it('reports an error from ending the rows, and tells close', async () => {
@@ -283,7 +311,7 @@ describe('rowsOnFirstRead(rows, { open, close })', () => {
     await iterator.next();
 
     await expect(iterator.return()).rejects.toThrow('ending');
-    expect(trace.at(-1)).toBe('close session: ending');
+    expect(trace.at(-1)).toBe('close session failed: ending');
   });
 
   it('passes on an error that the caller throws in, and tells close', async () => {
@@ -293,7 +321,7 @@ describe('rowsOnFirstRead(rows, { open, close })', () => {
 
     await expect(iterator.throw(new Error('caller'))).rejects.toThrow('caller');
     expect(await iterator.next()).toEqual(done);
-    expect(trace.slice(3)).toEqual(['threw', 'close session: caller']);
+    expect(trace.slice(3)).toEqual(['threw', 'close session failed: caller']);
   });
 
   it('needs no close', async () => {

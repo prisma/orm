@@ -1,3 +1,4 @@
+import { mapRows } from '@internal/framework-components/runtime';
 import type { SqlExecuteRequest } from '@internal/sql-relational-core/ast';
 import type { SqlMiddleware } from '@internal/sql-runtime';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -110,6 +111,17 @@ describe.each(readers)('rows of a role, %s', (_name, read) => {
 
     await expect(read(rows)).rejects.toThrow(message);
     expect(trace.slice(opened.length + 1)).toEqual([`destroyed: ${message}`]);
+  });
+
+  it('release their session when a function that maps them throws', async () => {
+    const { rows, trace } = setup();
+    const mapped = mapRows(rows, ({ id }) => {
+      if (id === 2) throw new Error('mapping failed');
+      return { id };
+    });
+
+    await expect(read(mapped)).rejects.toThrow('mapping failed');
+    expect(trace).toEqual([...opened, 'rows closed', 'ended stopped', ...reset]);
   });
 
   it('reject when no session can be opened, without sending the query', async () => {

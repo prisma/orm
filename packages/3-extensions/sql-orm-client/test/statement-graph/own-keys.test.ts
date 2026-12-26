@@ -16,7 +16,7 @@ import {
   POLYMORPHIC_DISCRIMINATOR_ALIAS,
   resolvePolymorphismInfo,
 } from '../../src/collection-contract';
-import { createPolymorphicRowMapper, mapPolymorphicRow } from '../../src/collection-runtime';
+import { createPolymorphicRowMapper } from '../../src/collection-runtime';
 import { createCollectionTables } from '../../src/collection-tables';
 import { upsertGraph } from '../../src/statement-graph/collection-graphs';
 import { rowThatCannotConflict } from '../../src/statement-graph/conflict-keys';
@@ -144,14 +144,6 @@ describe('a key or discriminator column named constructor that the data leaves o
       [POLYMORPHIC_DISCRIMINATOR_ALIAS]: 'bug',
       bug__severity: 'high',
     };
-    const polyInfo = resolvePolymorphismInfo(contract, 'public', 'Task')!;
-    const tables = createCollectionTables(contract, 'public', 'Task');
-    expect({
-      mapper: map(row),
-      mapped: mapPolymorphicRow(contract, 'public', 'Task', polyInfo, tables, row),
-    }).toEqual({
-      mapper: { id: 1, title: 'a', severity: 'high' },
-      mapped: { id: 1, title: 'a', severity: 'high' },
-    });
+    expect(map(row)).toEqual({ id: 1, title: 'a', severity: 'high' });
   });
 });
