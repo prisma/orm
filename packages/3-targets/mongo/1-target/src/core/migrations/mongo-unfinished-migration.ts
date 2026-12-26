@@ -9,6 +9,7 @@ import type {
 } from '@internal/family-mongo/control-adapter';
 import {
   isPrismaContractSpace,
+  type MigrationOperationPolicy,
   migrationRunnerFailure,
 } from '@internal/framework-components/control';
 import {
@@ -95,7 +96,7 @@ function laterFormFailure(space: string): MongoMigrationRunnerFailure {
 /**
  * Before the first migration: reads what an earlier run recorded of it. The record stays the other run's until just before this one changes the database, so that a run which changes nothing doesn't stop one that still works. Then this run takes it over, and the other stops before its next operation.
  *
- * `db update` and `db init` change the database in another way than the migration, so they refuse. The planner has looked already; this finds a migration that was begun since.
+ * `db update` and `db init` change the application's space in another way than its migrations, so they refuse there. The planner has looked already; this finds a migration that was begun since.
  */
 export async function openUnfinishedMigration(
   dependencies: UnfinishedMigrationDependencies,
@@ -153,6 +154,35 @@ export async function openUnfinishedMigration(
       : undefined;
   };
   return undefined;
+}
+
+/** The failure of `db update` or `db init`, before any space changes, when an earlier run stopped in a migration that the command could not have begun: one with an operation of a class that it may not run, or one that has made a copy or an operation without a check. */
+export async function cannotFinishMigration(
+  prismaCollectionOps: PrismaCollectionOperations,
+  space: string,
+  { allowedOperationClasses }: MigrationOperationPolicy,
+  first: PlannedMigration | undefined,
+  planned: readonly AnyMongoMigrationOperation[],
+): Promise<MongoMigrationRunnerFailure | undefined> {
+  if (allowedOperationClasses.includes('data') || isPrismaContractSpace(space)) return undefined;
+  const unfinished = unfinishedMigrationSummary(
+    space,
+    await prismaCollectionOps.readUnfinishedMigration(space),
+  );
+  if (unfinished === undefined) return undefined;
+  if (
+    first === undefined ||
+    migrationNameOf(first) === undefined ||
+    unfinished.migration === undefined ||
+    unfinished.copiedOrUnchecked === true
+  ) {
+    return unfinishedMigrationFailure(unfinished);
+  }
+  const classes = planned.slice(first.start, first.end).map(({ operationClass }) => operationClass);
+  if (classes.includes('data')) return unfinishedMigrationFailure(unfinished);
+  return classes.every((each) => allowedOperationClasses.includes(each))
+    ? undefined
+    : unfinishedMigrationFailure(unfinished, 'update');
 }
 
 const progressOf = ({ migration: { name, from, to }, operations }: UnfinishedMigration): string =>

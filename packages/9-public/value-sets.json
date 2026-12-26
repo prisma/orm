@@ -386,6 +386,12 @@
     },
     {
       "package": "@prisma/orm-family-mongo",
+      "type": "FinishedWith",
+      "status": "input",
+      "reason": "Our own planner, runner and signing pass it to say which command the message names; nobody receives one, so a new member breaks no caller."
+    },
+    {
+      "package": "@prisma/orm-family-mongo",
       "type": "RefusedCommand",
       "status": "input",
       "reason": "Our own commands pass it to say which of them refuses; nobody receives one, so a new member breaks no caller."

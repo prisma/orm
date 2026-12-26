@@ -196,6 +196,7 @@
 (not exported) type FieldTypeOverridesFromDefinition<Definition> = { readonly [K in typeof UNBOUND_NAMESPACE_ID]: { readonly models: { readonly [ModelKey in keyof DefinitionModels<Definition> as ExtractModelName<DefinitionModels<Definition>[ModelKey]>]: { readonly [FieldName in keyof ExtractModelFields<DefinitionModels<Definition>[ModelKey]>]: BuilderFieldTypeOverride<ExtractModelFields<DefinitionModels<Definition>[ModelKey]>[FieldName]>; }; }; readonly valueObjects: { readonly [Key in keyof DefinitionValueObjects<Definition> as ExtractValueObjectName<DefinitionValueObjects<Definition>[Key]>]: { readonly [FieldName in keyof ExtractValueObjectFields<DefinitionValueObjects<Definition>[Key]>]: BuilderFieldTypeOverride<ExtractValueObjectFields<DefinitionValueObjects<Definition>[Key]>[FieldName]>; }; }; }; }
 (not exported) type FieldTypesFromDefinition<Definition, Side extends 'input' | 'output'> = FieldTypesFromDomain<MongoContractBaseFromDefinition<Definition>['domain']['namespaces'], CodecTypesFromDefinition<Definition>, ParameterizedOutputTypesFromDefinition<Definition>, FieldTypeOverridesFromDefinition<Definition>, Side, StorageValueObjectNamespaces<DefinitionValueObjects<Definition>>>
 (not exported) type FilledOnWrite<ExecutionDefaults> = ExecutionDefaults extends undefined ? false : [keyof ExecutionDefaults] extends [never] ? false : true
+(not exported) type FinishedWith = 'addExtension' | 'migrate' | 'update'
 (not exported) type Flatten<T> = T extends (infer U) ? { [K in keyof U]: U[K]; } : never
 (not exported) type Flatten_2<T> = { [K in keyof T]: T[K]; }
 (not exported) type GeneratedOnCreateFields<TContract extends MongoContract, ModelName extends string & keyof MongoModelsMap<TContract>> = Extract<ExecutionDefaultEntry<TContract>, { readonly ref: { readonly entry: ModelCollectionName<TContract, ModelName>; }; readonly onCreate: unknown; }> extends (infer Matched) ? Matched extends { readonly ref: { readonly field: infer Field extends string; }; } ? OwnFieldStoredAs<TContract, ModelName, Field> : never : never
@@ -1144,14 +1145,14 @@
 ./family/control: function diffMongoSchemas(live: MongoSchemaIR, expected: MongoSchemaIR, strict: boolean, collectionControlPolicy: (collectionName: string) => ControlPolicy): MongoSchemaDiff
 ./family/control: function errorPrismaCollectionsAtEarlierContract(locations: PrismaCollectionsLocations): CliStructuredError
 ./family/control: function errorPrismaCollectionsMissing(options: PrismaCollectionsMissing): CliStructuredError
-./family/control: function errorUnfinishedMigration(command: RefusedCommand, unfinished: UnfinishedMigrationSummary): CliStructuredError
+./family/control: function errorUnfinishedMigration(command: RefusedCommand, unfinished: UnfinishedMigrationSummary, finishedWith?: FinishedWith): CliStructuredError
 ./family/control: function fieldRewriteOf(operation: MigrationPlanOperation): FieldRewrite | undefined
 ./family/control: function formatMongoOperations(operations: readonly MigrationPlanOperation[]): string[]
 ./family/control: function mongoOperationsToPreview(operations: readonly MigrationPlanOperation[]): OperationPreview
 ./family/control: function prismaCollectionsMissingFailure(options: PrismaCollectionsMissing): MigrationRunnerFailure & { readonly code: 'MIGRATION.PRISMA_TABLES_MISSING'; }
 ./family/control: function removeRecordStatement(space: string): string
 ./family/control: function signatureSwapFailure(found: ContractSignatureRecord | null, expectedStorageHash: string): ContractSignatureSwapFailure
-./family/control: function unfinishedMigrationFailure(unfinished: UnfinishedMigrationSummary): MigrationRunnerFailure & { readonly code: 'MIGRATION.UNFINISHED'; }
+./family/control: function unfinishedMigrationFailure(unfinished: UnfinishedMigrationSummary, finishedWith?: FinishedWith): MigrationRunnerFailure & { readonly code: 'MIGRATION.UNFINISHED'; }
 ./family/control: function unfinishedMigrationSummary(space: string, read: UnfinishedMigrationRead): UnfinishedMigrationSummary | undefined
 ./family/control: interface FieldRewrite
 ./family/control: interface FieldRewrite, readonly required property collection: string
@@ -1269,7 +1270,7 @@
 ./family: function encodeBsonValues<T extends AnyMongoMigrationOperation>(operation: T): T
 ./family: function errorPrismaCollectionsAtEarlierContract(locations: PrismaCollectionsLocations): CliStructuredError
 ./family: function errorPrismaCollectionsMissing(options: PrismaCollectionsMissing): CliStructuredError
-./family: function errorUnfinishedMigration(command: RefusedCommand, unfinished: UnfinishedMigrationSummary): CliStructuredError
+./family: function errorUnfinishedMigration(command: RefusedCommand, unfinished: UnfinishedMigrationSummary, finishedWith?: FinishedWith): CliStructuredError
 ./family: function fieldRewriteOf(operation: MigrationPlanOperation): FieldRewrite | undefined
 ./family: function formatMongoOperations(operations: readonly MigrationPlanOperation[]): string[]
 ./family: function isDisabledChangeStream(value: undefined | { readonly enabled: boolean; }): boolean
@@ -1282,7 +1283,7 @@
 ./family: function reportsValidator(validator: Readonly<Record<string, unknown>> | undefined): boolean
 ./family: function signatureSwapFailure(found: ContractSignatureRecord | null, expectedStorageHash: string): ContractSignatureSwapFailure
 ./family: function timestampNowRuntimeGenerator(): RuntimeMutationDefaultGenerator
-./family: function unfinishedMigrationFailure(unfinished: UnfinishedMigrationSummary): MigrationRunnerFailure & { readonly code: 'MIGRATION.UNFINISHED'; }
+./family: function unfinishedMigrationFailure(unfinished: UnfinishedMigrationSummary, finishedWith?: FinishedWith): MigrationRunnerFailure & { readonly code: 'MIGRATION.UNFINISHED'; }
 ./family: function unfinishedMigrationSummary(space: string, read: UnfinishedMigrationRead): UnfinishedMigrationSummary | undefined
 ./family: function verifyMongoSchema(options: VerifyMongoSchemaOptions): VerifyDatabaseSchemaResult
 ./family: interface CollectionIdentity
@@ -3496,6 +3497,8 @@
 ./schema-ir: interface MongoSchemaVisitor, required method validator(node: MongoSchemaValidator): R
 ./schema-ir: interface MongoSchemaVisitor<R>
 ./schema-ir: interface UnfinishedMigrationSummary
+./schema-ir: interface UnfinishedMigrationSummary, readonly optional property collections?: readonly string[]
+./schema-ir: interface UnfinishedMigrationSummary, readonly optional property copiedOrUnchecked?: true
 ./schema-ir: interface UnfinishedMigrationSummary, readonly optional property damaged?: true
 ./schema-ir: interface UnfinishedMigrationSummary, readonly optional property migration?: { readonly name: string; readonly from: string; readonly to: string; }
 ./schema-ir: interface UnfinishedMigrationSummary, readonly required property finishedOperations: readonly string[]

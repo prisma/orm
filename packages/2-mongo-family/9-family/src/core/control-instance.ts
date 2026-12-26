@@ -499,7 +499,10 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
           space,
           await adapter.readUnfinishedMigration(mongoDriver, space),
         );
-        if (unfinished !== undefined) throw errorUnfinishedMigration('db sign', unfinished);
+        if (unfinished !== undefined) {
+          const byUpdate = space !== APP_SPACE_ID && unfinished.copiedOrUnchecked !== true;
+          throw errorUnfinishedMigration('db sign', unfinished, byUpdate ? 'update' : 'migrate');
+        }
       }
       const checked = options.expectedDatabasePolicies;
       if (checked !== undefined) {

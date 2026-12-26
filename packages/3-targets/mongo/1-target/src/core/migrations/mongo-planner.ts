@@ -1,19 +1,20 @@
 import type { Contract, ContractWithDomain } from '@internal/contract/types';
 import { contractToMongoSchemaIR, errorUnfinishedMigration } from '@internal/family-mongo/control';
 import type { TargetBoundComponentDescriptor } from '@internal/framework-components/components';
-import type {
-  OpFactoryCall as FrameworkOpFactoryCall,
-  MigrationDataLoss,
-  MigrationOperationPolicy,
-  MigrationPlanner,
-  MigrationPlannerResult,
-  MigrationPlannerSuccessResult,
-  MigrationPlanWithAuthoringSurface,
-  MigrationScaffoldContext,
-  ModelCoordinate,
-  PlanOrigin,
-  ResolvedMigrationStatement,
-  ResolvedRenameStatement,
+import {
+  APP_SPACE_ID,
+  type OpFactoryCall as FrameworkOpFactoryCall,
+  type MigrationDataLoss,
+  type MigrationOperationPolicy,
+  type MigrationPlanner,
+  type MigrationPlannerResult,
+  type MigrationPlannerSuccessResult,
+  type MigrationPlanWithAuthoringSurface,
+  type MigrationScaffoldContext,
+  type ModelCoordinate,
+  type PlanOrigin,
+  type ResolvedMigrationStatement,
+  type ResolvedRenameStatement,
 } from '@internal/framework-components/control';
 import {
   collectionOfModel,
@@ -196,6 +197,24 @@ function renamesOf(
   );
 }
 
+/** Refuses while a migration is unfinished that this command cannot finish. One of an extension of the project it can, unless a finished operation is a copy or has no check. Whether the command may run the operations still to come only the runner can see, which looks before any space changes. */
+function refuseUnfinishedMigrations({
+  schema,
+  frameworkComponents,
+}: Pick<MongoPlanOptions, 'schema' | 'frameworkComponents'>): void {
+  for (const unfinished of mongoSchemaOf(schema).unfinishedMigrations ?? []) {
+    const { space, migration, copiedOrUnchecked } = unfinished;
+    if (space === APP_SPACE_ID || migration === undefined) {
+      throw errorUnfinishedMigration('reconcile', unfinished);
+    }
+    const inProject = frameworkComponents.some(
+      ({ kind, id }) => kind === 'extension' && id === space,
+    );
+    if (!inProject) throw errorUnfinishedMigration('reconcile', unfinished, 'addExtension');
+    if (copiedOrUnchecked === true) throw errorUnfinishedMigration('reconcile', unfinished);
+  }
+}
+
 /** The calls the planner plans, as this target's own calls. */
 function planMongoCalls(
   options: Parameters<MongoMigrationPlanner['planCalls']>[0] & {
@@ -221,7 +240,15 @@ function planMongoCalls(
     ...schemas.destination.collectionNames,
   ]);
 
+  // An unfinished migration may have given a collection a name for the time in between, which no contract has.
+  const leftByUnfinished = new Set(
+    (schema.unfinishedMigrations ?? []).flatMap(({ collections }) => collections ?? []),
+  );
+
   for (const collName of [...allCollectionNames].sort()) {
+    if (leftByUnfinished.has(collName) && schemas.destination.collection(collName) === undefined) {
+      continue;
+    }
     const plan = collectionPlanOf(collName, schemas, {
       contract,
       fromContract: options.fromContract,
@@ -289,8 +316,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
 
   plan(options: MongoPlanOptions): MigrationPlannerResult {
     const { spaceId } = options;
-    const [unfinished] = mongoSchemaOf(options.schema).unfinishedMigrations ?? [];
-    if (unfinished !== undefined) throw errorUnfinishedMigration('reconcile', unfinished);
+    refuseUnfinishedMigrations(options);
     const reserved = reservedCollectionUses(spaceId, mongoContractOf(options.contract));
     if (reserved.length > 0) {
       return {

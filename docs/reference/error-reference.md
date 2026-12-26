@@ -3072,9 +3072,17 @@ A scaffolded migration still contains a `placeholder(...)` call that the author 
 
 ### MIGRATION.UNFINISHED
 
-On MongoDB, `db sign`, `db update` or `db init` was run on a database in which an earlier `db migrate` stopped in the middle of a migration. Nothing was changed or signed, in any contract space. `db sign` compares only the schema, and `db update` and `db init` change only the schema. So each would record the contract although operations that change documents never ran, and `db update` could drop a collection that holds the only good copy of the documents. A dry run of `db update` or `db init` stops with this error too.
+On MongoDB, `db sign`, `db update` or `db init` was run on a database in which an earlier run stopped in the middle of a migration that the command can't finish. Nothing was changed or signed, in any contract space. `db sign` compares only the schema, and `db update` and `db init` don't run every kind of operation. So each could record the contract although operations that change documents never ran, and `db update` could drop a collection that holds the only good copy of the documents.
 
-Run `prisma db migrate`, which finishes the migration. Only if you give the migration up, do this instead. The migration's changes to documents that have not run never will.
+`db update` and `db init` apply the migrations of extensions, too, and go on with one that stopped, also when `db migrate` had begun it. They stop with this error only in these cases:
+
+- The migration is the application's.
+- The extension is no longer in the project.
+- A finished operation is a copy (a pipeline that ends with `$out` or `$merge`) or has no check.
+- The migration has an operation that the command may not run: a data transform, and for `db init` everything that isn't additive. A dry run doesn't show this case. It stops with this error in the others.
+- This release can't read what the earlier run recorded.
+
+The message names the command that finishes the migration. For an extension's migration that is `prisma db update` where it can. Otherwise run `prisma db migrate`. If the project has no migrations of its own, `db migrate` refuses, so first make one from the empty contract to the contract the database is at, with `prisma migration plan --name initial --from @empty`. Only if you give the migration up, do this instead. The migration's changes to documents that have not run never will.
 
 1. Stop the writes of the application, and make a backup.
 2. If the migration has copied a collection, compare the two, and copy into the copy what is missing there or newer in the old collection, with the change that the copy makes. What the migration itself has changed in the old collection since is not newer. The copy may be the only good one after the next steps.
@@ -3083,11 +3091,11 @@ Run `prisma db migrate`, which finishes the migration. Only if you give the migr
 5. Remove the record with the `mongosh` statement the message prints. Don't run `prisma db migrate` after that, also when the command then refuses for another reason: it would start the migration from its first operation.
 6. Run the command again.
 
-When the contract space that the message names belongs to an extension that the project no longer uses, `db migrate` can't finish its migration. Add the extension again and finish it, or give the migration up. A `db migrate` that applies something keeps the signature of such an extension, and says so.
+When the contract space that the message names belongs to an extension that the project no longer uses, no command can finish its migration. Add the extension again and run the same command, or give the migration up. A `db migrate` that applies something keeps the signature of such an extension, and says so.
 
 When the message says that the record is damaged, somebody has changed it, and `db migrate` stops at it too. Restore the document from a backup made after the stop, or give the migration up.
 
-A `db update` or `db init` that stopped part way leaves no such record, so the next one goes on.
+A `db update` or `db init` that stopped in the application's own changes leaves no such record, so the next one goes on.
 
 Payload: `spaceId`, `migration` (`name`, `from`, `to`) and `finishedOperations`, the ids of the operations that have finished. The last two are missing when this release can't read the record.
 
