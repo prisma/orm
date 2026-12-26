@@ -95,7 +95,7 @@ function inMigrationTs(run: RefusedRun, index: number): string {
 function changesText(changedBy: readonly FinishedOperation[]): string {
   return changedBy.length === 0
     ? ''
-    : ` Make the ${changedBy.length === 1 ? 'change' : 'changes'} of ${joinedList(changedBy.map(({ id }) => id))} to each of them, too.`;
+    : ` Then do to the documents you copied, and only to these, what ${joinedList(changedBy.map(({ id }) => id))} did to the copy, ${changedBy.length === 1 ? '' : 'in this order and '}with the same filter.`;
 }
 
 /** The statement that adds operations made by hand to the finished ones of the record. It asks for the run and for how many have finished, so it changes nothing when the record has moved on, or when it has run already. */
@@ -195,7 +195,7 @@ function bringUpToDateText(
   { copy, heldBy = HOLDER, changedBy, sourceChangedBy }: HeldCopy,
   source: string,
 ): string {
-  return `Compare ${source} with ${heldBy}, and copy what is missing there or newer in ${source}, with the change that the pipeline of ${copy.id} in migration.ts makes.${changesText(changedBy)}${sourceChangesText(sourceChangedBy, source)}`;
+  return `Compare ${source} with ${heldBy}, and copy what is missing there or newer in ${source}, but only what the pipeline of ${copy.id} in migration.ts selects, with the change that it makes.${changesText(changedBy)}${sourceChangesText(sourceChangedBy, source)}`;
 }
 
 const deleteOnlyKnown = (source: string) =>
@@ -301,7 +301,7 @@ function goPastText({ space, record }: RecordedRun, first: string): string {
     name === first
       ? ['the migration as it was', 'its new form']
       : [JSON.stringify(name), JSON.stringify(first)];
-  return `Only if ${old} stops at the same operation every time, and ${next} was made to go past it: put the operations that have finished (${finished}) at the start of ${next}, unchanged and in the same order. Do not remove the record. If ${old} stopped at an operation that changes documents, and not at one such as a create or an index, that operation may have changed a part of them already. Whether or not ${next} makes the same change, deal with those documents first, as step 2 under "When the migration can never finish" in the error reference for MIGRATION.UNFINISHED says for the interrupted operation. Leave the changes of the finished operations as they are: they are not made again. Then run this command again, which goes on after the finished ones.\n\nOnly if ${next} cannot keep them:${stepsText(
+  return `Only if ${old} stops at the same operation every time, and ${next} was made to go past it: put the operations that have finished (${finished}) at the start of ${next}, unchanged and in the same order. Do not remove the record. If ${old} stopped at an operation that changes documents, and not at one such as a create or an index, that operation may have changed a part of them already. Whether or not ${next} makes the same change, stop the writes of the application, and deal with those documents first, as step 2 under "When the migration can never finish" in the error reference for MIGRATION.UNFINISHED says for the interrupted operation. Leave the changes of the finished operations as they are: one without a check is not made again. Then run this command again, which goes on after the finished ones.\n\nOnly if ${next} cannot keep them:${stepsText(
     [
       'Stop the writes of the application, and make a backup.',
       `Before you remove the record, follow the same section for each of these operations. If you cannot make sure that no change is made twice or left wrong, stop here, and do not run ${next}.`,
@@ -361,7 +361,7 @@ function reasonOf(resume: ResumeRefusal, name: string, run: RecordedRun) {
       const { copy, sources, heldBy = HOLDER, changedBy, sourceChangedBy } = resume;
       return {
         summary: `the check of operation ${named(copy)} finds documents left to copy, but the copy cannot run again`,
-        why: `It finished in an earlier run, which then stopped. Made again, it could write old values over what has changed in ${heldBy} since.${stepsText([`Stop the writes to ${joinedList(sources)}, and make a backup.`, `Copy the missing documents into ${heldBy}, with the change that the pipeline of ${copy.id} in migration.ts makes.${changesText(changedBy)}${sourceChangesText(sourceChangedBy, joinedList(sources))}`, 'Run the command again.'])}`,
+        why: `It finished in an earlier run, which then stopped. Made again, it could write old values over what has changed in ${heldBy} since.${stepsText([`Stop the writes to ${joinedList(sources)}, and make a backup.`, `Copy the missing documents into ${heldBy}, but only those that the pipeline of ${copy.id} in migration.ts selects, with the change that it makes.${changesText(changedBy)}${sourceChangesText(sourceChangedBy, joinedList(sources))}`, 'Run the command again.'])}`,
         meta: {
           operationId: copy.id,
           changedByOperationIds: changedBy.map(({ id }) => id),
@@ -424,7 +424,7 @@ function otherMigrationFirst(run: RecordedRun, first: string) {
               `Stop the writes to ${sources}, and make a backup.`,
               ...copies.map(
                 ({ id, source, heldBy, changedBy }) =>
-                  `Compare ${source} with ${heldBy}, and copy what is missing there or newer in ${source}, with the change that the pipeline of ${id} in the migration.ts of ${name} makes.${changesText(changedBy)} What the migration itself has changed in ${source} since is not newer. ${deleteOnlyKnown(source)}`,
+                  `Compare ${source} with ${heldBy}, and copy what is missing there or newer in ${source}, but only what the pipeline of ${id} in the migration.ts of ${name} selects, with the change that it makes.${changesText(changedBy)} What the migration itself has changed in ${source} since is not newer. ${deleteOnlyKnown(source)}`,
               ),
             ]),
         `Run the db migrate that stopped again, with the same --to, and follow what it says. Only if you no longer have that --to, for example because its ref is gone, finish the migration with ${from === to ? 'these commands' : 'this command'} and the same --db:${finishAloneCommands(record.migration, '<each invariantId in its migration.ts>').map(codeLine).join('')}`,
