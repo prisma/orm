@@ -18,16 +18,14 @@ import { StatementNode } from './statement-node';
 
 type Inputs = Linked & { payload: PayloadData[] };
 
-const slots = {
-  filter: 'list',
-  link: 'list',
-  payload: 'list',
-  state: 'list',
-  requires: 'list',
-} as const;
-
 export class Update extends StatementNode<Inputs> {
-  readonly slots = slots;
+  readonly slots = {
+    filter: 'list',
+    link: 'list',
+    payload: 'list',
+    state: 'list',
+    requires: 'list',
+  } as const;
   readonly ast: UpdateAst;
   readonly owner: WrittenRowOwner;
 

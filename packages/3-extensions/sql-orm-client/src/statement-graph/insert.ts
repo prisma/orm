@@ -23,10 +23,8 @@ type Payloads = { payload: PayloadData[]; state: StateEdge[]; requires: Requires
 
 type Payload = Readonly<Record<string, ParamRef>>;
 
-const slots = { payload: 'list', state: 'list', requires: 'list' } as const;
-
 export class Insert extends StatementNode<Payloads> {
-  readonly slots = slots;
+  readonly slots = { payload: 'list', state: 'list', requires: 'list' } as const;
   readonly asts: readonly InsertAst[];
   readonly owner: WrittenRowOwner;
   readonly junction: JunctionWrite | undefined;

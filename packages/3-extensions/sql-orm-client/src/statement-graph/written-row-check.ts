@@ -165,13 +165,11 @@ export interface OtherVariantRows {
   readonly refusal: () => Error;
 }
 
-const slots = { keys: 'one', state: 'list', requires: 'list' } as const;
-
 /**
  * Reads the rows a write wrote back by their keys, with a condition the rows must meet, such as the collection's filter, and fails with `refusals.outside` when it finds fewer rows than keys. The write runs in a transaction with it, so the failure rolls the write back.
  */
 export class WrittenRowCheck extends StatementNode<Keyed> {
-  readonly slots = slots;
+  readonly slots = { keys: 'one', state: 'list', requires: 'list' } as const;
   readonly ast: SelectAst;
   readonly keyColumns: readonly ColumnMapping[];
   readonly owner: WrittenRowOwner;

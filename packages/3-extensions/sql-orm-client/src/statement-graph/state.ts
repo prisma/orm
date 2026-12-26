@@ -21,10 +21,8 @@ export type StateSlot = { state: StateEdge[] };
 
 type Inputs = { write: StateEdge[] };
 
-const slots = { write: 'list' } as const;
-
 export class State extends Node<Inputs> {
-  readonly slots = slots;
+  readonly slots = { write: 'list' } as const;
   readonly table: TableStorageCoordinate;
 
   constructor(table: TableStorageCoordinate) {

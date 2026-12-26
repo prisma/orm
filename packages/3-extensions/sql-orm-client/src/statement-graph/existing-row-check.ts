@@ -16,13 +16,11 @@ export interface OfVariant {
   readonly refusal: (outside: number, written: number) => Error;
 }
 
-const slots = { state: 'list', requires: 'list' } as const;
-
 /**
  * Before an `upsert()` through a filtered collection, reads the row its conflict values match, if one exists, and fails when that row is outside the collection's filter, so the upsert cannot update a row outside it. `existing` reads the row by its conflict values, locking it where the database can; `inside` reads it by the same values with the filter. On a collection narrowed to a variant, `ofVariant.rows` reads it with the variant's condition alone, and a row of another variant fails with `ofVariant.refusal` instead of `ORM.ARGUMENT_INVALID`.
  */
 export class ExistingRowCheck extends StatementNode<Inputs> {
-  readonly slots = slots;
+  readonly slots = { state: 'list', requires: 'list' } as const;
   readonly existing: SelectAst;
   readonly inside: SelectAst;
   readonly owner: WrittenRowOwner;

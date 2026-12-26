@@ -30,8 +30,7 @@ export class Graph {
   readonly #contract: Contract<SqlStorage>;
   readonly #rules: readonly Rule[];
   #nodes: (Node | undefined)[] = [];
-  /** Never changed in place: {@link emptyInputsOf} shares its objects between graphs. */
-  #inputs: Readonly<Record<string, Slot>>[] = [];
+  #inputs: Record<string, Slot>[] = [];
   #readers: Reader[][] = [];
   #states = new Map<string, NodeId>();
   #result: NodeId | undefined = undefined;
@@ -208,7 +207,11 @@ export class Graph {
   #append<Inputs extends Slots>(node: Node<Inputs>): NodeId<Inputs> {
     const id = idAt<Inputs>(this.#nodes.length);
     this.#nodes.push(node);
-    this.#inputs.push(emptyInputsOf(node.slots));
+    const inputs: Record<string, Slot> = {};
+    for (const [name, kind] of Object.entries(node.slots)) {
+      if (kind === 'list') inputs[name] = [];
+    }
+    this.#inputs.push(inputs);
     this.#readers.push([]);
     return id;
   }
@@ -222,9 +225,10 @@ export class Graph {
 
   #connect(to: NodeId, slot: string, edge: Edge<unknown>): void {
     const current = this.#inputsAt(to)[slot];
-    const inputs: Record<string, Slot> = { ...this.#inputsAt(to) };
-    inputs[slot] = Array.isArray(current) ? [...current, edge] : edge;
-    this.#inputs[to] = inputs;
+    this.#inputs[to] = {
+      ...this.#inputsAt(to),
+      [slot]: Array.isArray(current) ? [...current, edge] : edge,
+    };
     this.#readers[edge.from]?.push({ reader: to, edge });
   }
 
@@ -255,20 +259,6 @@ export class Graph {
       }),
     );
   }
-}
-
-const emptyInputs = new WeakMap<object, Readonly<Record<string, Slot>>>();
-
-/** The inputs of a node that has no edge yet: an empty list for each slot that takes one. The nodes of a class share their slots, so this is made once per class. */
-function emptyInputsOf(slots: Node['slots']): Readonly<Record<string, Slot>> {
-  let inputs = emptyInputs.get(slots);
-  if (inputs === undefined) {
-    inputs = Object.fromEntries(
-      Object.entries(slots).flatMap(([name, kind]) => (kind === 'list' ? [[name, []]] : [])),
-    );
-    emptyInputs.set(slots, inputs);
-  }
-  return inputs;
 }
 
 function idAt<Inputs extends Slots>(position: number): NodeId<Inputs> {

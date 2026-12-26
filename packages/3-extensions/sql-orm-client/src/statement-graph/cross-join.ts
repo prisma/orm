@@ -4,10 +4,8 @@ import { rowsResult } from './run-statement';
 
 type Inputs = { left: Rows; right: Rows };
 
-const slots = { left: 'one', right: 'one' } as const;
-
 export class CrossJoin extends Node<Inputs> {
-  readonly slots = slots;
+  readonly slots = { left: 'one', right: 'one' } as const;
 
   constructor() {
     super();
