@@ -297,7 +297,7 @@ describe('executeDbUpdate', () => {
         code: 'MIGRATION.SIGNATURE_ORIGIN_MISMATCH',
         message: 'Origin mismatch',
         why: 'Signature drifted',
-        fix: 'Resolve the cause the failure names, then re-run `{bin} db update`.',
+        fix: 'Do what the message says, or fix what it names, then re-run `{bin} db update`.',
         meta: { drift: true, failingSpace: 'app' },
       });
       expect(result.failure.cause).toBe(runnerFailure);
