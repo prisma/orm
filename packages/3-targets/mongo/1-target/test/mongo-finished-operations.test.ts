@@ -104,7 +104,7 @@ describe('the collections of a record', () => {
     const left = collectionsLeftBy(recorded(operation), live, DATABASE);
 
     expect(left).toContainEqual({ name: 'gone', uuid: null });
-    expect(collectionsReplacedSince(left, recorded(operation), live, undefined, DATABASE)).toEqual([
+    expect(collectionsReplacedSince(left, recorded(operation), live, [], DATABASE)).toEqual([
       { name: 'gone', uuid: null },
     ]);
   });
@@ -115,9 +115,7 @@ describe('the collections of a record', () => {
   ])('are not compared when they %s', (_name, operation) => {
     const finished = recorded(operation);
 
-    expect(collectionsReplacedSince(live, finished, live.slice(1), undefined, DATABASE)).toEqual(
-      [],
-    );
+    expect(collectionsReplacedSince(live, finished, live.slice(1), [], DATABASE)).toEqual([]);
   });
 
   it('leave out one that never had to exist, and one without a uuid', () => {
@@ -133,14 +131,14 @@ describe('the collections of a record', () => {
     ['is gone', live.slice(1)],
     ['is another one', [{ name: 'accounts', uuid: 'a2' }, ...live.slice(1)]],
   ])('show that one %s', (_name, now) => {
-    expect(collectionsReplacedSince(live, WRITTEN, now, undefined, DATABASE)).toEqual([live[0]]);
+    expect(collectionsReplacedSince(live, WRITTEN, now, [], DATABASE)).toEqual([live[0]]);
   });
 
   it.each([
     ['an index', createIndex('accounts', [{ field: 'n', direction: 1 }])],
     ['a validator', setValidation('accounts', { bsonType: 'object' })],
   ])('show that one is gone when the run stopped at %s on it', (_name, stopped) => {
-    const [interrupted] = recorded(stopped);
+    const interrupted = recorded(stopped);
 
     expect(collectionsReplacedSince(live, WRITTEN, live.slice(1), interrupted, DATABASE)).toEqual([
       live[0],
@@ -148,7 +146,7 @@ describe('the collections of a record', () => {
   });
 
   it('leave out what the interrupted operation renames', () => {
-    const [interrupted] = recorded(renameCollection('accounts', 'people'));
+    const interrupted = recorded(renameCollection('accounts', 'people'));
 
     expect(collectionsReplacedSince(live, WRITTEN, live.slice(1), interrupted, DATABASE)).toEqual(
       [],

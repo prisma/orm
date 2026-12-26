@@ -44,6 +44,8 @@ export interface RemovalToCome {
   readonly kind: 'drop' | 'replace' | 'delete' | 'update';
   /** Whether an operation of the run other than its drop still names the collection, so that it has to stay. */
   readonly keepsCollection: boolean;
+  /** The operations that this run executes before it and that have to be made by hand before the removal is: those that copy documents of the collection, those that make what these copy into, and those that change the collection. */
+  readonly before: readonly number[];
 }
 
 /** What asks the database about a removal. */
@@ -151,24 +153,65 @@ function findAffected(command: unknown, { source, selection }: CopiedSource): An
 const KEEPS_VALUES: ReadonlySet<string> = new Set(['$setOnInsert', '$addToSet']);
 const SETS_FIELDS: ReadonlySet<string> = new Set(['$set', '$addFields']);
 
+/** The fields that an operator of an update names. */
+function fieldsNamedBy(argument: unknown): readonly string[] {
+  if (typeof argument === 'string') return [argument];
+  return Array.isArray(argument) ? argument.map(String) : Object.keys(Object(argument));
+}
+
+/** The operators of a raw update with their arguments, or `undefined` for a pipeline whose stages do more than set and remove fields. */
+function operatorsOf(update: RawUpdate['update']): readonly [string, unknown][] | undefined {
+  const stages: readonly Record<string, unknown>[] = Array.isArray(update) ? update : [update];
+  const operators = stages.flatMap((stage) => Object.entries(stage));
+  return Array.isArray(update) &&
+    operators.some(([operator]) => !SETS_FIELDS.has(operator) && operator !== '$unset')
+    ? undefined
+    : operators;
+}
+
 /** The fields whose values a raw update may remove or overwrite, or `undefined` when that can't be read from it. A `$rename` keeps the value it moves, but overwrites one under the new name. */
 function fieldsChangedBy(update: RawUpdate['update']): readonly string[] | undefined {
-  const stages: readonly Record<string, unknown>[] = Array.isArray(update) ? update : [update];
+  return operatorsOf(update)?.flatMap(([operator, argument]) => {
+    if (KEEPS_VALUES.has(operator)) return [];
+    return operator === '$rename'
+      ? Object.values(Object(argument)).map(String)
+      : fieldsNamedBy(argument);
+  });
+}
+
+/** The fields a filter compares, or `undefined` when it does more than compare fields. */
+function fieldsComparedBy(filter: Record<string, unknown>): readonly string[] | undefined {
   const fields: string[] = [];
-  for (const [operator, argument] of stages.flatMap((stage) => Object.entries(stage))) {
-    if (KEEPS_VALUES.has(operator)) continue;
-    if (operator === '$rename') {
-      fields.push(...Object.values(Object(argument)).map(String));
+  for (const [name, value] of Object.entries(filter)) {
+    if (!name.startsWith('$')) {
+      fields.push(name);
       continue;
     }
-    if (Array.isArray(update) && !SETS_FIELDS.has(operator) && operator !== '$unset') {
-      return undefined;
+    if (!Array.isArray(value)) return undefined;
+    for (const each of value) {
+      const compared = fieldsComparedBy(Object(each));
+      if (compared === undefined) return undefined;
+      fields.push(...compared);
     }
-    if (typeof argument === 'string') fields.push(argument);
-    else if (Array.isArray(argument)) fields.push(...argument.map(String));
-    else fields.push(...Object.keys(Object(argument)));
   }
   return fields;
+}
+
+const overlap = (one: string, other: string) =>
+  one === other || one.startsWith(`${other}.`) || other.startsWith(`${one}.`);
+
+/** Whether `command`, which has run after a copy, may have changed which documents of the source the copy's `filter` selects, as an update that marks the copied ones does. A delete changes none of those it leaves. */
+export function changesSelection(command: unknown, filter: Record<string, unknown>): boolean {
+  if (isDelete(command)) return false;
+  if (!isRawUpdate(command)) return true;
+  const operators = operatorsOf(command.update);
+  const compared = fieldsComparedBy(filter);
+  if (operators === undefined || compared === undefined) return true;
+  const written = operators.flatMap(([operator, argument]) => [
+    ...fieldsNamedBy(argument),
+    ...(operator === '$rename' ? Object.values(Object(argument)).map(String) : []),
+  ]);
+  return written.some((field) => compared.some((each) => overlap(field, each)));
 }
 
 function onlySelectsMissing(filter: Record<string, unknown>, field: string): boolean {
@@ -277,7 +320,37 @@ export async function removalToCome(
   const executed = (index: number) => !skipped.has(index);
   const affects = (command: unknown, all = false) =>
     finds(findAffected(command, all ? { ...copied, selection: {} } : copied)).catch(() => true);
-  const keepsCollection = neededBy(operations, executed, copied.source);
+  const copies = new Map<number, string>();
+  const writers = new Set<number>();
+  const removal = (index: number, kind: RemovalToCome['kind']): RemovalToCome => {
+    const makeTargets = [...copies].flatMap(([copy, target]) =>
+      operations.flatMap((operation, each) =>
+        each < copy &&
+        !finished.has(each) &&
+        commandsRunBy(operation).some((command) => namesOf(command).includes(target))
+          ? [each]
+          : [],
+      ),
+    );
+    const endsWithoutReaders = (kind === 'drop' || kind === 'replace') && copies.size === 0;
+    const before = [
+      ...new Set([
+        ...copies.keys(),
+        ...makeTargets,
+        ...(endsWithoutReaders && !added ? [] : writers),
+      ]),
+    ].sort((a, b) => a - b);
+    return {
+      index,
+      kind,
+      keepsCollection: neededBy(
+        operations,
+        (each) => executed(each) && !before.includes(each),
+        copied.source,
+      ),
+      before,
+    };
+  };
   let name = copied.source;
   /** Whether an operation may have added a document by then, or changed one. */
   let added = false;
@@ -292,20 +365,28 @@ export async function removalToCome(
       }
       if (endsCollection(command, name, database)) {
         const kind = copyTargetOfCommand(command) === undefined ? 'drop' : 'replace';
-        return added || (await affects(command)) ? { index, kind, keepsCollection } : undefined;
+        return added || (await affects(command)) ? removal(index, kind) : undefined;
+      }
+      const target = copyTargetOfCommand(command);
+      if (target !== undefined && !finished.has(index) && sourcesOfCopy(command).includes(name)) {
+        copies.set(index, target.collection);
       }
       if (!writesDocumentsOf(command, name, database)) continue;
       const written = added || changed;
-      if (finished.has(index) && !written && (await checkHolds(index))) continue;
+      if (!written && (await checkHolds(index))) continue;
       const update = isRawUpdate(command) || isTypedUpdate(command) ? command : undefined;
       if ((!isDelete(command) && update === undefined) || mayInsert(command)) {
         added = true;
-        if (update === undefined) continue;
+        if (update === undefined) {
+          writers.add(index);
+          continue;
+        }
       }
       const removes = update === undefined || mayRemoveValues(operation, update);
       if (removes && !beforeCopy && (written || (await affects(command)))) {
-        return { index, kind: update === undefined ? 'delete' : 'update', keepsCollection };
+        return removal(index, update === undefined ? 'delete' : 'update');
       }
+      writers.add(index);
       if (update !== undefined && !changed) changed = await affects(command, true);
     }
   }

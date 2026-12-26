@@ -3496,6 +3496,7 @@
 ./schema-ir: interface MongoSchemaVisitor, required method validator(node: MongoSchemaValidator): R
 ./schema-ir: interface MongoSchemaVisitor<R>
 ./schema-ir: interface UnfinishedMigrationSummary
+./schema-ir: interface UnfinishedMigrationSummary, readonly optional property damaged?: true
 ./schema-ir: interface UnfinishedMigrationSummary, readonly optional property migration?: { readonly name: string; readonly from: string; readonly to: string; }
 ./schema-ir: interface UnfinishedMigrationSummary, readonly required property finishedOperations: readonly string[]
 ./schema-ir: interface UnfinishedMigrationSummary, readonly required property space: string

@@ -3,10 +3,14 @@ import type {
   FinishedOperation,
   UnfinishedMigration,
 } from '@internal/family-mongo/control-adapter';
-import type { AnyMongoMigrationOperation } from '@internal/mongo-query-ast/control';
+import {
+  type AnyMongoMigrationOperation,
+  isMongoDmlOperation,
+} from '@internal/mongo-query-ast/control';
 import { ifDefined } from '@internal/utils/defined';
 import {
   type CopyTarget,
+  changesStructure,
   copiesInto,
   copyTargetOfCommand,
   keepsIdAndSourceWins,
@@ -24,6 +28,7 @@ import {
   type OwnDatabase,
 } from './mongo-finished-operations';
 import {
+  changesSelection,
   commandsRunBy,
   isOnlyDropped,
   type RemovalQuestions,
@@ -74,7 +79,7 @@ export type Resume =
       /** Those of them whose names the database has, as other collections. */
       readonly present: readonly string[];
       readonly droppedCopies: readonly DroppedCopy[];
-      /** Whether somebody may have restored the whole database: it has none of the recorded collections any more, but others of their names. */
+      /** Whether somebody may have restored the whole database: it has none of the recorded collections any more, under any name, but others of their names. */
       readonly mayBeRestored: boolean;
     }
   | CopyBehind
@@ -91,6 +96,25 @@ export interface CopyBehind {
   /** The finished operations that have changed the copied documents since. */
   readonly changedBy: readonly FinishedOperation[];
   readonly removal: RemovalToCome;
+  /** The other finished copies of the same source, which the removal would leave behind in the same way. */
+  readonly otherCopies: readonly HeldCopy[];
+  /** Set when the removal belongs to a later migration than the one that stopped, about which the record says nothing. `shown` tells whether the checks of what the user would make by hand show it, so that the run doesn't make it again. */
+  readonly inLaterMigration?: { readonly shown: boolean };
+  /** The operations that the user makes by hand and whose checks can't show it, so that the record has to say it. */
+  readonly toRecord: readonly OperationToRecord[];
+}
+
+/** An operation made by hand, and its place among the finished ones of the record, once those before it are in. */
+export interface OperationToRecord {
+  readonly operation: FinishedOperation;
+  readonly place: number;
+}
+
+/** A finished copy, the name the collection it went into has now, and the finished operations that have changed the copied documents since. */
+export interface HeldCopy {
+  readonly copy: FinishedOperation;
+  readonly heldBy: string | undefined;
+  readonly changedBy: readonly FinishedOperation[];
 }
 
 /** A finished `$merge` whose check finds documents left to copy, but that must not run again. */
@@ -109,33 +133,33 @@ interface Migration {
   readonly database: OwnDatabase;
 }
 
-/** The positions of the finished operations in the migration. Those about which the record decides have to be there in the same order. */
+/** The positions of the finished operations in the migration, each with its place in the record. Those about which the record decides have to be there in the same order. */
 function positionsOf(
   finished: readonly FinishedOperation[],
   { operations, database }: Migration,
-): { readonly finished: ReadonlySet<number> } | { readonly gone: FinishedOperation } {
-  const positions = new Set<number>();
-  const others: FinishedOperation[] = [];
+): { readonly places: ReadonlyMap<number, number> } | { readonly gone: FinishedOperation } {
+  const positions = new Map<number, number>();
+  const others: [number, FinishedOperation][] = [];
   let from = 0;
   for (const [index, operation] of finished.entries()) {
     if (!decidedByRecord(operation, finished.slice(index + 1), database)) {
-      others.push(operation);
+      others.push([index, operation]);
       continue;
     }
     const position = operations.findIndex(
       ({ hash }, candidate) => candidate >= from && hash === operation.hash,
     );
     if (position === -1) return { gone: operation };
-    positions.add(position);
+    positions.set(position, index);
     from = position + 1;
   }
-  for (const { hash } of others) {
+  for (const [index, { hash }] of others) {
     const position = operations.findIndex(
       (operation, candidate) => !positions.has(candidate) && operation.hash === hash,
     );
-    if (position !== -1) positions.add(position);
+    if (position !== -1) positions.set(position, index);
   }
-  return { finished: positions };
+  return { places: positions };
 }
 
 function insertedBefore(
@@ -265,14 +289,66 @@ function mayRunAgain(
   });
 }
 
-/** The finished copy that made the missing collection `name`, when nothing else that the record decides about has worked on it, and its sources are the ones it read. */
+/** Whether a finished operation after the copy may have changed which documents of `source` its filter selects. Made again, the copy would then miss some that it took before. */
+function selectsOthersNow(
+  { commands, database }: Migration,
+  finished: ReadonlySet<number>,
+  { position, command }: Copy,
+  source: string,
+): boolean {
+  const { filter } = selectionOf(command, source);
+  return (
+    filter !== undefined &&
+    after(finished, position)
+      .flatMap((later) => commands[later] ?? [])
+      .some((each) => writesDocumentsOf(each, source, database) && changesSelection(each, filter))
+  );
+}
+
+const madeByHand = ({ index, kind, before }: RemovalToCome) => [
+  ...before,
+  ...(kind === 'update' ? [index] : []),
+];
+
+function shownByChecks({ operations }: ResumedPlan, removal: RemovalToCome): boolean {
+  return madeByHand(removal).every((index) => {
+    const operation = operations[index];
+    return (
+      operation === undefined || !isMongoDmlOperation(operation) || operation.postcheck.length > 0
+    );
+  });
+}
+
+function operationsToRecord(
+  { operations }: Migration,
+  places: ReadonlyMap<number, number>,
+  removal: RemovalToCome,
+): readonly OperationToRecord[] {
+  return madeByHand(removal)
+    .flatMap((position) => {
+      const operation = operations[position];
+      const shown = operation !== undefined && !operation.unchecked && isData(operation);
+      return operation === undefined || shown ? [] : [{ position, operation }];
+    })
+    .map(({ position, operation }, added) => {
+      const earlier = [...places].flatMap(([each, place]) => (each < position ? [place] : []));
+      return { operation, place: Math.max(-1, ...earlier) + 1 + added };
+    });
+}
+
+/** Whether the operation reads or writes documents, and changes no collection, index or validator. */
+const isData = ({ commands }: FinishedOperation) =>
+  commands.every(({ kind }) => !changesStructure(kind));
+
+/** The finished copy that made the missing collection `name`, when nothing else that the record decides about has worked on it, and its sources are the ones it read, with every document they had. */
 function droppedCopyOf(
   migration: Migration,
+  finished: ReadonlySet<number>,
   skipped: ReadonlySet<number>,
   name: string,
   isWhole: (source: string) => boolean,
 ): DroppedCopy | undefined {
-  const { operations, database } = migration;
+  const { operations, commands, database } = migration;
   const named = [...skipped].filter((position) => {
     const operation = operations[position];
     return operation !== undefined && collectionsNamedBy(operation, database).includes(name);
@@ -283,7 +359,10 @@ function droppedCopyOf(
   const [copy] = copiesAt(migration, position);
   const [source] = copy?.sources ?? [];
   if (operation === undefined || copy === undefined || source === undefined) return undefined;
-  return copiesInto(copy.target, name, database) && copy.sources.every(isWhole)
+  const writtenSince = after(finished, position)
+    .flatMap((later) => commands[later] ?? [])
+    .some((command) => copy.sources.some((each) => writesDocumentsOf(command, each, database)));
+  return copiesInto(copy.target, name, database) && !writtenSince && copy.sources.every(isWhole)
     ? { name, copy: operation, source }
     : undefined;
 }
@@ -317,7 +396,7 @@ export async function resumeOf(
   const { operations } = migration;
   const found = positionsOf(recorded, migration);
   if ('gone' in found) return { kind: 'operationGone', operation: found.gone };
-  const { finished } = found;
+  const finished: ReadonlySet<number> = new Set(found.places.keys());
   const inserted = insertedBefore(migration, finished);
   if (inserted !== undefined) return inserted;
 
@@ -328,7 +407,11 @@ export async function resumeOf(
       return operation !== undefined && decidedByRecord(operation, later, database);
     }),
   );
-  const interrupted = operations[Math.max(-1, ...finished) + 1];
+  // Usually one operation. When the user has recorded one they made by hand, those before it have not finished.
+  const interrupted = [
+    operations.findIndex((_, position) => !finished.has(position)),
+    Math.max(-1, ...finished) + 1,
+  ].flatMap((position) => operations[position] ?? []);
   const replaced = collectionsReplacedSince(
     collections,
     recorded,
@@ -352,11 +435,15 @@ export async function resumeOf(
       droppedCopies: replaced.flatMap(({ name }) =>
         present.includes(name)
           ? []
-          : (droppedCopyOf(migration, skipped, name, (source) =>
+          : (droppedCopyOf(migration, finished, skipped, name, (source) =>
               collections.some((each) => each.name === source && same(each)),
             ) ?? []),
       ),
-      mayBeRestored: present.length > 0 && !collections.some(same),
+      mayBeRestored:
+        collections.some(
+          ({ name, uuid }) =>
+            uuid !== null && live.some((each) => each.name === name && each.uuid !== uuid),
+        ) && !collections.some(({ uuid }) => live.some((each) => each.uuid === uuid)),
     };
   }
 
@@ -365,17 +452,38 @@ export async function resumeOf(
     (collections.find((each) => each.name === name)?.uuid ?? undefined);
 
   const at = (positions: readonly number[]) => positions.flatMap((each) => operations[each] ?? []);
+  const replacedAfter = (position: number) =>
+    new Set(at(after(finished, position)).flatMap((later) => namesReplacedBy(later, database)));
+  const heldCopiesOf = (source: string): readonly HeldCopy[] =>
+    [...finished]
+      .sort((a, b) => a - b)
+      .filter((position) => !replacedAfter(position).has(source))
+      .flatMap((position) =>
+        copiesAt(migration, position)
+          .filter(({ sources }) => sources.includes(source))
+          .flatMap((copy) =>
+            at([position]).map((operation) => ({
+              copy: operation,
+              heldBy: heldBy(migration, finished, copy),
+              changedBy: at(changedSince(migration, finished, copy)),
+            })),
+          ),
+      );
   const repeated = new Set<number>();
   const copies: RepeatedCopy[] = [];
+  /** Reported only when the migration that stopped has no such removal itself, since that one has to finish first. */
+  let inLater: CopyBehind | undefined;
   // From the last to the first, because whether a copy may be made again depends on the later ones.
   for (const position of [...finished].sort((a, b) => b - a)) {
     const operation = operations[position];
     if (operation === undefined) continue;
-    const replacedSince = new Set(
-      at(after(finished, position)).flatMap((later) => namesReplacedBy(later, database)),
-    );
+    const replacedSince = replacedAfter(position);
     for (const copy of copiesAt(migration, position)) {
-      const mayRepeat = mayRunAgain(migration, finished, repeated, copy, sameCollection);
+      const others = copy.sources.filter((source) =>
+        selectsOthersNow(migration, finished, copy, source),
+      );
+      const mayRepeat =
+        others.length === 0 && mayRunAgain(migration, finished, repeated, copy, sameCollection);
       const holder = heldBy(migration, finished, copy);
       const changedBy = at(changedSince(migration, finished, copy));
       for (const source of copy.sources) {
@@ -383,7 +491,11 @@ export async function resumeOf(
         const removal = await removalToCome(
           plan.operations,
           { finished, skipped },
-          { position, source, selection: selectionOf(copy.command, source) },
+          {
+            position,
+            source,
+            selection: others.includes(source) ? {} : selectionOf(copy.command, source),
+          },
           questions,
         );
         if (removal === undefined) continue;
@@ -392,7 +504,7 @@ export async function resumeOf(
           copies.push({ copy: operation, source, target: copy.target.collection, removal });
           continue;
         }
-        return {
+        const behind: CopyBehind = {
           kind: 'copyBehind',
           copy: operation,
           source,
@@ -400,7 +512,14 @@ export async function resumeOf(
           heldBy: holder,
           changedBy,
           removal,
+          otherCopies: heldCopiesOf(source).filter((each) => each.copy !== operation),
+          ...(removal.index < plan.length
+            ? {}
+            : { inLaterMigration: { shown: shownByChecks(plan, removal) } }),
+          toRecord: operationsToRecord(migration, found.places, removal),
         };
+        if (behind.inLaterMigration === undefined) return behind;
+        inLater ??= behind;
       }
       if (!skipped.has(position) && !mayRepeat && !(await questions.checkHolds(position))) {
         return {
@@ -413,6 +532,7 @@ export async function resumeOf(
       }
     }
   }
+  if (inLater !== undefined) return inLater;
   return {
     kind: 'resume',
     copies,

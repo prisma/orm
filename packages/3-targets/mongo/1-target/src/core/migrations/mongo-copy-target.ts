@@ -74,6 +74,9 @@ const STRUCTURE: ReadonlySet<unknown> = new Set([
   'collMod',
 ]);
 
+/** Whether a command of this `kind` makes, names, changes or drops a collection, and changes none of its documents. */
+export const changesStructure = (kind: unknown): boolean => STRUCTURE.has(kind);
+
 /** Whether `command` leaves nothing of `collection` in `database`: a drop, or a `$out` that replaces it. A rename onto an existing collection does not: MongoDB refuses it, since no operation can set `dropTarget`. */
 export function endsCollection(
   command: unknown,
@@ -137,6 +140,24 @@ export function sourcesOfCopy(command: unknown): readonly string[] {
       ...collectionsReadBy(fieldOf(command, 'pipeline')),
     ]),
   ];
+}
+
+/** The collections whose documents an aggregate can write: the one it runs on, and those that a `$unionWith` adds. What a `$lookup` reads only goes into the documents of these. `undefined` when a `$unionWith` brings documents of its own, from no collection. */
+export function suppliersOfCopy(command: unknown): readonly string[] | undefined {
+  const pipeline = fieldOf(command, 'pipeline');
+  const stages: readonly unknown[] = Array.isArray(pipeline) ? pipeline : [];
+  const suppliers = [fieldOf(command, 'collection')].filter((name) => typeof name === 'string');
+  for (const stage of stages) {
+    const union = fieldOf(stage, 'kind') === 'unionWith' ? stage : fieldOf(stage, '$unionWith');
+    if (union === undefined) continue;
+    const collection =
+      typeof union === 'string' ? union : (fieldOf(union, 'coll') ?? fieldOf(union, 'collection'));
+    if (typeof collection !== 'string') return undefined;
+    const added = suppliersOfCopy({ collection, pipeline: fieldOf(union, 'pipeline') });
+    if (added === undefined) return undefined;
+    suppliers.push(...added);
+  }
+  return [...new Set(suppliers)];
 }
 
 /** Stages that write every document they read under the `_id` it has. */

@@ -131,7 +131,7 @@ import {
   type CopyTarget,
   copyTargetOf,
   copyTargetOfCommand,
-  sourcesOfCopy,
+  suppliersOfCopy,
 } from './mongo-copy-target';
 import { ASIDE_TEXT, dropOfRenamedCollection } from './mongo-dropped-after-rename';
 import { deserializeMongoOps } from './mongo-ops-serializer';
@@ -3136,7 +3136,7 @@ export class MongoMigrationRunner {
     }
   }
 
-  /** The refusal of a `$out` whose sources are all missing while its target holds documents: it would replace what is probably the only copy with nothing. */
+  /** The refusal of a `$out` that finds no document to copy while its target holds some: it would replace what is probably the only copy with nothing. */
   private async emptiedByCopy(
     op: MongoDmlOperation,
   ): Promise<MongoMigrationRunnerResult | undefined> {
@@ -3144,26 +3144,32 @@ export class MongoMigrationRunner {
       const target = copyTargetOfCommand(command);
       if (target?.stage !== '$out') continue;
       const { collection: into } = target;
-      const sources = sourcesOfCopy(command);
-      if (sources.includes(into)) continue;
+      const sources = suppliersOfCopy(command);
+      if (sources === undefined || sources.includes(into)) continue;
       const listed = await this.deps.inspectionExecutor.listCollections(
         new ListCollectionsCommand(),
       );
       const exists = (name: string) => listed.some((each) => each['name'] === name);
-      if (!exists(into) || sources.some(exists)) continue;
+      if (!exists(into)) continue;
+      const holdsDocuments = async (name: string) =>
+        (await this.firstRow(rawAggregate(name, [{ $limit: 1 }]))) !== undefined;
+      const present = sources.filter(exists);
+      if ((await Promise.all(present.map(holdsDocuments))).includes(true)) continue;
       if (target.database !== undefined && target.database !== (await this.databaseOf(into))) {
         continue;
       }
-      if ((await this.firstRow(rawAggregate(into, [{ $limit: 1 }]))) === undefined) continue;
-      const missing = joinedList(sources);
+      if (!(await holdsDocuments(into))) continue;
       const [source = into] = sources;
+      const free = present.includes(source)
+        ? ` MongoDB refuses that while an empty ${source} exists, so drop that one first.`
+        : '';
       return runnerFailure(
         'MIGRATION.PRECHECK_FAILED',
-        `Operation ${op.id} stopped: collection ${missing} does not exist, and the copy would replace the documents of ${into} with nothing`,
+        `Operation ${op.id} stopped: it finds no document in ${joinedList(sources)}, and would replace the documents of ${into} with nothing`,
         {
-          why: `An earlier run has probably copied the documents of ${source} into ${into} and then dropped ${source}, or somebody has renamed a collection since. Then ${into} may hold the only copy, so do not drop it. If ${source} has another name now, rename it back, and run the command again. If ${into} holds the documents of ${source}, and ${op.id} copies them unchanged, rename ${into} to ${source}, and run the command again. If ${op.id} changes them on the way, that would change them twice: restore ${source} from a backup instead. If you need nothing of what ${into} holds, rename it to an unused name. ${ASIDE_TEXT}`,
+          why: `An earlier run has probably copied the documents of ${source} into ${into} and then removed them from ${source}, or somebody has renamed a collection since. Then ${into} may hold the only copy, so do not drop it. First see whether its documents already have the form that ${op.id}, or an operation after it, gives them. If they do, or if you cannot tell, do not run the copy over them, which would change them twice. Restore ${source} from a backup made before the migration first ran, and run the command again, or make the remaining steps of the migration by hand and then run db sign. Only if the documents still have the form they had before the migration, rename ${into} to ${source}, and run the command again.${free} If you need nothing of what ${into} holds, rename it to an unused name. ${ASIDE_TEXT}`,
           meta: {
-            reason: 'copySourceMissing',
+            reason: 'copySourceEmpty',
             operationId: op.id,
             collections: [...sources, into],
           },

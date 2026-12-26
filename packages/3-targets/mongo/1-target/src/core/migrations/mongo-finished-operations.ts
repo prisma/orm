@@ -201,11 +201,11 @@ export function collectionsReplacedSince(
   recorded: readonly CollectionIdentity[],
   finished: readonly FinishedOperation[],
   live: readonly LiveCollection[],
-  interrupted: FinishedOperation | undefined,
+  interrupted: readonly FinishedOperation[],
   database: OwnDatabase,
 ): readonly CollectionIdentity[] {
   const held = collectionsHeldByRecord(finished, database);
-  const inDoubt = new Set(interrupted === undefined ? [] : namesReplacedBy(interrupted, database));
+  const inDoubt = new Set(interrupted.flatMap((each) => namesReplacedBy(each, database)));
   return recorded.filter(
     ({ name, uuid }) =>
       held.has(name) &&

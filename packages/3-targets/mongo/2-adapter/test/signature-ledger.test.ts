@@ -193,6 +193,72 @@ describe('deleteSignature', () => {
   });
 });
 
+describe('introspectSchema', () => {
+  /** A driver whose user may not read `prisma_signatures`, as the server answers then. */
+  const refusing = (code: number, message: string) =>
+    new MongoControlDriver(
+      new Proxy(db, {
+        get: (target, key) => {
+          if (key === 'collection') {
+            return (name: string) =>
+              name === 'prisma_signatures'
+                ? {
+                    aggregate: () => {
+                      throw Object.assign(new Error(message), { code });
+                    },
+                  }
+                : target.collection(name);
+          }
+          const value: unknown = Reflect.get(target, key);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      }),
+      client,
+    );
+
+  it.each([
+    [13, 'not authorized on app to execute command'],
+    [8000, 'user is not allowed to do action [find] on [app.prisma_signatures]'],
+  ])(
+    'reads the collections without the right to read the signatures (%s)',
+    async (code, message) => {
+      await db.createCollection('items');
+
+      const schema = await controlAdapter.introspectSchema(refusing(code, message));
+
+      expect(schema.collectionNames).toEqual(['items']);
+      expect(schema.unfinishedMigrations).toBeUndefined();
+    },
+  );
+
+  it('fails when the read fails for another reason, and so does a read of the signature without the right', async () => {
+    await expect(
+      controlAdapter.introspectSchema(refusing(8000, 'cluster is paused')),
+    ).rejects.toThrow('cluster is paused');
+    await expect(
+      controlAdapter.readAllSignatures(refusing(13, 'not authorized')),
+    ).rejects.toThrow();
+  });
+
+  it('says of a damaged record that it is one', async () => {
+    const updatedAt = new Date();
+    await db.collection<{ _id: string }>('prisma_signatures').insertOne(
+      {
+        _id: APP,
+        ...{ storageHash: 'a', profileHash: 'p', invariants: [], updatedAt },
+        ...{ unfinishedMigration: { form: 1, run: 'r', signedAt: updatedAt } },
+      },
+      { bypassDocumentValidation: true },
+    );
+
+    const schema = await controlAdapter.introspectSchema(driver);
+
+    expect(schema.unfinishedMigrations).toEqual([
+      { space: APP, damaged: true, finishedOperations: [] },
+    ]);
+  });
+});
+
 describe('updateSignature', () => {
   it('succeeds with correct expected hash (CAS)', async () => {
     await controlAdapter.initSignature(driver, APP, {

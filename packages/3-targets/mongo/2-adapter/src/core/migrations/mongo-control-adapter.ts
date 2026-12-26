@@ -243,6 +243,19 @@ function storedOperation({ id, hash, commands, unchecked }: FinishedOperation): 
   };
 }
 
+const MONGO_UNAUTHORIZED = 13;
+const ATLAS_ERROR = 8000;
+
+/** Whether the server refused a read because the user has no right to it. Atlas answers many errors with one code, and says it in the text. */
+function isReadRefused(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const code: unknown = Reflect.get(error, 'code');
+  return (
+    code === MONGO_UNAUTHORIZED ||
+    (code === ATLAS_ERROR && /not (allowed|authorized)/i.test(error.message))
+  );
+}
+
 export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
   readonly familyId = 'mongo' as const;
   readonly targetId = 'mongo' as const;
@@ -767,7 +780,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
     return entries;
   }
 
-  /** The unfinished migrations of every contract space. A record that cannot be read is one, too. */
+  /** The unfinished migrations of every contract space. A record that cannot be read is one, too. None when the server refuses the read: `contract infer` and `db schema` work without the right to it, and a command that changes or signs the database reads the signatures itself, and fails there. */
   async #unfinishedMigrations(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
   ): Promise<readonly UnfinishedMigrationSummary[]> {
@@ -780,7 +793,10 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
           .build(),
         { _id: 1, updatedAt: 1, [RECORD]: 1 },
       ),
-    );
+    ).catch((error: unknown) => {
+      if (isReadRefused(error)) return [];
+      throw error;
+    });
     return docs.flatMap((doc): readonly UnfinishedMigrationSummary[] => {
       if (recordOwnerOf(doc) === null) return [];
       const space = String(doc['_id']);
@@ -789,7 +805,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
         return summary === undefined ? [] : [summary];
       } catch (error) {
         if (!isStructuredError(error)) throw error;
-        return [{ space, finishedOperations: [] }];
+        return [{ space, damaged: true, finishedOperations: [] }];
       }
     });
   }

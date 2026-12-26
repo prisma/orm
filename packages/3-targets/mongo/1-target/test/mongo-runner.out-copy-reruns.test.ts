@@ -87,7 +87,7 @@ const CHECKED_RERUN =
 const UNRECOGNISED = (id: string, into: string, stage: string, rerun: string) =>
   `Operation ${id} writes into collection ${into} with an aggregate that ends in ${stage}, and the error does not show whether it finished: it may have. Before you do anything else, first check that it is no longer running: MongoDB keeps running an aggregate that ends in ${stage} after the connection that sent it drops. In mongosh, connected to this database, db.getSiblingDB("admin").aggregate([{ $currentOp: { allUsers: true } }, { $match: { "command.$db": db.getName(), $expr: { $let: { vars: { last: { $arrayElemAt: [{ $objectToArray: { $last: "$command.pipeline" } }, 0] } }, in: { $and: [{ $in: ["$$last.k", [{ $literal: "$out" }, { $literal: "$merge" }]] }, { $in: [${JSON.stringify(into)}, ["$$last.v", "$$last.v.coll", "$$last.v.into", "$$last.v.into.coll"]] }] } } } } }]) lists the copy while it runs. Wait until it lists nothing, or end the copy with db.killOp(<the opid it lists>) and run the query again until it lists nothing: killOp only marks the copy to end, and it can run on for a moment. Then compare collection ${into} with the collections the operation reads by hand, and settle which documents each should keep. Do not run the command again until you have: ${rerun}, and could write them into collection ${into} a second time. ${REMOVAL_TO_COME} The operations that ran before the failure stay applied.`;
 
-const REMOVAL_TO_COME = `Operation ${deletion.id} is still to delete documents from collection events. What the application writes there from now on can be lost with it, so stop these writes first.`;
+const REMOVAL_TO_COME = `Operation ${deletion.id} is still to delete documents from collection events. Stop the writes to it first: what the application has written there since it was copied, and what it writes from now on, can be lost with it. If an earlier migration copied events, compare events with its copy before the next run, and copy what is missing or newer, because no run looks at that copy again.`;
 
 const MAJORITY_COUNT =
   'Then count the documents of collection measurements that a majority of the replica set has written, which a failover cannot roll back, for example with db.getCollection("measurements").countDocuments({}, { readConcern: { level: "majority" } }) in mongosh.';
@@ -742,7 +742,7 @@ describe('MongoMigrationRunner, a stop after a copy that ends in $out', () => {
       const failure = (await execute(harness, [copy, deletion])).assertNotOk();
 
       expect(failure.cause).toBe(LOST);
-      expect(failure.why).not.toMatch(/a second time|may have finished|compare/);
+      expect(failure.why).not.toMatch(/a second time|may have finished|have compared/);
     },
   );
 

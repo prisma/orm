@@ -12,13 +12,21 @@ import {
   type AnyMongoMigrationOperation,
   CreateCollectionCommand,
   DropCollectionCommand,
+  isMongoDmlOperation,
   RenameCollectionCommand,
 } from '@internal/mongo-query-ast/control';
 import type { MongoMigrationRunnerErrorCode } from '../mongo-target-errors';
 import { commandsRunBy, deletesFrom } from './mongo-pending-removals';
 import { EXTENSION_MIGRATION_TEXT, joinedList, quotedList } from './mongo-plan-text';
 import { migrationNameOf, type PlannedMigration } from './mongo-planned-migrations';
-import type { CopyBehind, DroppedCopy, RepeatedCopy, Resume } from './mongo-resume';
+import type {
+  CopyBehind,
+  DroppedCopy,
+  HeldCopy,
+  OperationToRecord,
+  RepeatedCopy,
+  Resume,
+} from './mongo-resume';
 
 type Refusal = MigrationRunnerFailure & { readonly code: MongoMigrationRunnerErrorCode };
 type ResumeRefusal = Exclude<Resume, { readonly kind: 'resume' }>;
@@ -64,6 +72,8 @@ export interface RefusedRun {
   readonly migrations: readonly PlannedMigration[];
 }
 
+type RecordedRun = RefusedRun & { readonly record: UnfinishedMigration };
+
 /** An operation of the plan by its id, with its migration when that isn't the one that stopped. */
 function planned({ operations, migrations }: RefusedRun, index: number): string {
   const id = operations[index]?.id ?? '';
@@ -81,47 +91,103 @@ function changesText(changedBy: readonly FinishedOperation[]): string {
     : ` Operations ${names} have changed the copied documents since: make their changes to each document you copy.`;
 }
 
-/** How to do by hand what the pending operation would do to the source, so that the next run finds nothing left of it. An update comes last, and only once: some changes, such as a `$mul`, are wrong the second time, and without a filter for what is left the next run could not see that it was made. */
-function removeByHandText(run: RefusedRun, { source, removal }: CopyBehind): string {
+/** The statement that adds operations made by hand to the finished ones of the record. It asks for the run and for how many have finished, so it changes nothing when the record has moved on, or when it has run already. */
+function recordStatements(
+  { space, record }: RecordedRun,
+  toRecord: readonly OperationToRecord[],
+): string {
+  return toRecord
+    .map(({ operation, place }, added) => {
+      const filter = `{ _id: ${JSON.stringify(space)}, "unfinishedMigration.run": ${JSON.stringify(record.run)}, "unfinishedMigration.operations": { $size: ${record.operations.length + added} } }`;
+      return `db.prisma_signatures.updateOne(${filter}, { $push: { "unfinishedMigration.operations": { $each: [${JSON.stringify(operation)}], $position: ${place} } } })`;
+    })
+    .join('; ');
+}
+
+/** What to do by hand before the removal: what the run would have done to the source first. */
+function makeBeforeText(run: RefusedRun, { removal: { before } }: CopyBehind): string {
+  if (before.length === 0) return '';
+  const names = joinedList(before.map((index) => planned(run, index)));
+  return before.length === 1
+    ? ` Operation ${names} has not run yet, or has to run again, and comes first. So make by hand what it would do, only once, as its command in migration.ts shows.`
+    : ` Operations ${names} have not run yet, or have to run again, and come first. So make by hand what they would do, in this order and each only once, as their commands in migration.ts show.`;
+}
+
+/** How to do by hand what the pending operation would do to the source. An update leaves nothing in the documents that shows it, and some, such as a `$mul`, are wrong the second time. So the record has to say that it was made. */
+function removeByHandText(run: RecordedRun, resume: CopyBehind): string {
+  const { source, removal, toRecord } = resume;
   const operation = planned(run, removal.index);
-  const again = 'Then run the command again: it goes on when nothing is left to remove.';
-  const inMigration = (change: string) =>
-    run.space === APP_SPACE_ID
-      ? `${change} in its migration.ts, and run that file with node`
-      : `${change}, which needs a new version of the extension`;
-  const keep = removal.keepsCollection
-    ? ` Keep collection ${source} itself, and its name: the run still needs it.`
-    : '';
-  const moved = ` If it stops here again although nothing is left, ${inMigration(`move ${operation} before the other changes of ${source}`)}.`;
-  switch (removal.kind) {
-    case 'update':
-      return `Then see that ${operation} selects only the documents it still has to change. If it has no such filter, ${inMigration('give it one')}. Only then make its change to ${source} by hand, once. If MongoDB refuses it with "Document failed validation", because the old validator is still in place, pass { bypassDocumentValidation: true } as the option of the update.${keep} ${again}${moved}`;
-    case 'delete':
-      return `Then delete from ${source} the documents that ${operation} would delete.${keep} ${again}${moved}`;
-    case 'replace':
-      return `Then delete every document of ${source}, which ${operation} would replace.${keep} ${again}${moved}`;
-    case 'drop':
-      return `${
-        removal.keepsCollection
-          ? `Then delete every document of ${source}, which ${operation} would drop.${keep}`
-          : `Then drop ${source} yourself, as ${operation} would.`
-      } ${again}${moved}`;
+  const keep =
+    removal.keepsCollection && removal.kind !== 'update'
+      ? ` Keep collection ${source} itself, and its name: the run still needs it.`
+      : '';
+  const one = toRecord.length === 1;
+  const recorded =
+    toRecord.length === 0
+      ? ''
+      : ` Right after that, tell the command which of these it must not make again (${joinedList(toRecord.map(({ operation: { id } }) => id))}), in mongosh with ${recordStatements(run, toRecord)}. ${one ? 'It has' : 'Each has'} to answer modifiedCount: 1. If you have made the changes already, and this message comes again, do not make them again: run only the ${one ? 'statement' : 'statements'}.`;
+  const again = ` Then run the command again${toRecord.length === 0 ? ': it goes on when nothing is left to remove' : ''}.`;
+  return `${makeBeforeText(run, resume)} ${byHand()}${keep}${recorded}${again}`;
+
+  function byHand(): string {
+    switch (removal.kind) {
+      case 'update':
+        return `Then make the change of ${operation} to ${source} by hand, only once. If MongoDB refuses it with "Document failed validation", because the old validator is still in place, pass { bypassDocumentValidation: true } as the option of the update.`;
+      case 'delete':
+        return `Then delete from ${source} the documents that ${operation} would delete.`;
+      case 'replace':
+        return `Then delete every document of ${source}, which ${operation} would replace.`;
+      case 'drop':
+        return removal.keepsCollection
+          ? `Then delete every document of ${source}, which ${operation} would drop.`
+          : `Then drop ${source} yourself, as ${operation} would.`;
+    }
   }
 }
 
-function copyBehindWhy(run: RefusedRun, resume: CopyBehind): string {
-  const { copy, source, heldBy = HOLDER, removal } = resume;
+/** How to bring one finished copy of `source` up to date. */
+function bringUpToDateText({ copy, heldBy = HOLDER, changedBy }: HeldCopy, source: string): string {
+  return `Compare ${source} with ${heldBy}, which ${copy.id} filled, and copy by hand what is missing there or newer in ${source}. If ${copy.id} changes the documents on the way, as its pipeline in migration.ts shows, make the same change to each document you copy.${changesText(changedBy)}`;
+}
+
+/** How to go on when a later migration has the removal: the one that stopped finishes alone, and then the later one runs once, as it is written. */
+function finishAloneText(run: RecordedRun, { source, removal }: CopyBehind): string {
+  const [stopped] = run.migrations;
+  const later = planned(run, removal.index);
+  const keepStopped = `Start the writes to ${source} again only when that has succeeded, because no run looks at the copy again once its migration is recorded.`;
+  if (run.space !== APP_SPACE_ID) {
+    return ` ${later} has no check that could show that its change was made by hand, so do not make it by hand. Install the version of the extension whose last migration is ${JSON.stringify(run.record.migration.name)}, and run the command: it finishes that migration alone. If its author published no such version, only the author can help: ask for one. Then install the present version, and run the command again. ${keepStopped}`;
+  }
+  const { from, to, name } = run.record.migration;
+  const invariants = run.operations
+    .slice(stopped?.start, stopped?.end)
+    .flatMap((operation) => (isMongoDmlOperation(operation) ? (operation.invariantId ?? []) : []));
+  const alone =
+    from === to
+      ? `migration ref set unfinished ${name}, then migration ref invariant add unfinished ${invariants.join(' ')}, then db migrate --to unfinished`
+      : `db migrate --to ${name}`;
+  return ` Leave ${source} itself as it is, and do not do by hand what ${later} would do. Finish the migration that stopped alone first: run ${alone}, with the same --db and --config as before. It runs no later migration. Then run the command that stopped again, which runs the later one. ${keepStopped}`;
+}
+
+function copyBehindWhy(run: RecordedRun, resume: CopyBehind): string {
+  const { copy, source, removal, otherCopies } = resume;
   const removes =
     removal.kind === 'update'
       ? `remove or overwrite values in ${source}`
       : `delete documents of ${source}`;
-  return `Operation ${named(copy)} finished in an earlier run, which then stopped. ${planned(run, removal.index)} would ${removes}, and the application may have written there since. Stop the writes to ${source}, and make a backup. Compare ${source} with ${heldBy}, and bring ${heldBy} up to date by hand: what is missing there, newer in ${source}, or deleted from ${source} since. If ${copy.id} changes the documents on the way, as its pipeline in migration.ts shows, make the same change to each document you copy.${changesText(resume.changedBy)} If the copy is a summary, decide whether it has to be made again before the documents go. ${removeByHandText(run, resume)}`;
+  const copies = [resume, ...otherCopies].map((each) => bringUpToDateText(each, source)).join(' ');
+  const { inLaterMigration: later } = resume;
+  const goOn =
+    later !== undefined && (run.space === APP_SPACE_ID || !later.shown)
+      ? finishAloneText(run, resume)
+      : removeByHandText(run, resume);
+  return `Operation ${named(copy)} finished in an earlier run, which then stopped. ${planned(run, removal.index)} would ${removes}, and the application may have written there since. Stop the writes to ${source}, and make a backup. Fix what stopped that run. ${copies} Do not delete a document from a copy because ${source} lacks it: a finished operation, or you at an earlier stop, may have deleted it there. Delete only what you know the application has deleted from ${source} since the stop. If a copy is a summary, decide whether it has to be made again before the documents go.${goOn}`;
 }
 
 /** The collection a copy went into, when a later operation has dropped it. */
 const HOLDER = 'the collection that holds the copy now';
 
-function reasonOf(resume: ResumeRefusal, name: string, run: RefusedRun) {
+function reasonOf(resume: ResumeRefusal, name: string, run: RecordedRun) {
   const { space } = run;
   switch (resume.kind) {
     case 'operationGone':
@@ -146,12 +212,13 @@ function reasonOf(resume: ResumeRefusal, name: string, run: RefusedRun) {
       const one = names.length === 1;
       return {
         summary: `${one ? 'collection' : 'collections'} ${joinedList(names)} ${one ? 'is' : 'are'} missing or ${one ? 'is not the one' : 'are not those'} that the finished operations left`,
-        why: `Somebody renamed, dropped, replaced or restored ${one ? 'it' : 'them'} since an earlier run stopped, so the finished operations no longer describe the database. If ${one ? 'it was' : 'one was'} renamed, for example back to its old name, undo that rename and run the command again. ${replaced === '' ? '' : `${replaced} `}If none of these fits, change nothing, and compare the database with a backup.`,
+        why: `Somebody renamed, dropped, replaced or restored ${one ? 'it' : 'them'} since an earlier run stopped, so the finished operations no longer describe the database. If ${one ? 'it was' : 'one was'} renamed, for example back to its old name, undo that rename and run the command again. ${replaced === '' ? 'If that does not fit,' : `${replaced} If none of these fits,`} change nothing, and compare the database with a backup.`,
         meta: { collections: names },
       };
     }
     case 'copyBehind': {
-      const { copy, source, target, heldBy = target.collection, removal, changedBy } = resume;
+      const { copy, source, target, removal, changedBy, otherCopies } = resume;
+      const { heldBy = target.collection } = resume;
       return {
         summary: `collection ${heldBy} may lack documents that were written to ${source} after it was copied`,
         why: copyBehindWhy(run, resume),
@@ -159,7 +226,9 @@ function reasonOf(resume: ResumeRefusal, name: string, run: RefusedRun) {
           operationId: copy.id,
           removingOperationId: run.operations[removal.index]?.id,
           changedByOperationIds: changedBy.map(({ id }) => id),
-          collections: [source, heldBy],
+          collections: [
+            ...new Set([source, heldBy, ...otherCopies.flatMap((each) => each.heldBy ?? [])]),
+          ],
         },
       };
     }
@@ -181,23 +250,23 @@ function reasonOf(resume: ResumeRefusal, name: string, run: RefusedRun) {
 /** The failure of a run that can't go on where an earlier one stopped. It has changed nothing. */
 export function resumeRefusal(
   resume: ResumeRefusal,
-  { migration }: Pick<UnfinishedMigration, 'migration'>,
+  record: UnfinishedMigration,
   run: RefusedRun,
 ): Refusal {
   const { space } = run;
   const name = migrationNameOf(run.migrations[0]) ?? '';
-  const { summary, why, meta } = reasonOf(resume, name, run);
+  const { summary, why, meta } = reasonOf(resume, name, { ...run, record });
   const other =
-    migration.name === name
+    record.migration.name === name
       ? ''
-      : ` The earlier run applied it from migration ${quotedList([migration.name])}.`;
+      : ` The earlier run applied it from migration ${quotedList([record.migration.name])}.`;
   return migrationRunnerFailure('MIGRATION.PRECHECK_FAILED', `Nothing was changed: ${summary}`, {
     why: `${why}${other}`,
     meta: { reason: resume.kind, spaceId: space, ...meta },
   });
 }
 
-/** What to say at a stop about the finished copies that the next run makes again: their targets get the values of their sources, so a change made there is lost. */
+/** What to say at a stop about the finished copies that the next run makes again: their targets get the values of their sources, but lose nothing that the sources lack. */
 export function repeatedCopiesText(
   run: RefusedRun,
   copies: readonly RepeatedCopy[],
@@ -206,7 +275,7 @@ export function repeatedCopiesText(
   return copies
     .map(
       ({ copy, source, target, removal }) =>
-        `But the next run makes ${copy.id} again, because ${planned(run, removal.index)} has not run yet, and it writes the values of ${source} over those in ${target}. So change these documents in ${source}, not in ${target}.`,
+        `But the next run makes ${copy.id} again, because ${planned(run, removal.index)} has not run yet, and it writes the values of ${source} over those in ${target}. So make every change to these documents in both collections: one made only in ${target} is overwritten, and one made only in ${source} does not delete a document or a value from ${target}.`,
     )
     .join(' ');
 }
@@ -236,7 +305,7 @@ export function removalsToComeText(
       if (origin !== undefined && !alreadySaid.has(origin) && !texts.has(origin)) {
         texts.set(
           origin,
-          `Operation ${planned(run, index)} is still to ${drops ? 'drop' : 'delete documents from'} collection ${origin}. What the application writes there from now on can be lost with it, so stop these writes first.`,
+          `Operation ${planned(run, index)} is still to ${drops ? 'drop' : 'delete documents from'} collection ${origin}. Stop the writes to it first: what the application has written there since it was copied, and what it writes from now on, can be lost with it. If an earlier migration copied ${origin}, compare ${origin} with its copy before the next run, and copy what is missing or newer, because no run looks at that copy again.`,
         );
       }
     }

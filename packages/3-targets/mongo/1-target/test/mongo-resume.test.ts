@@ -101,7 +101,15 @@ function resume(
       database: DATABASE,
       finds: async (command) =>
         now.some(({ name }) => name === command.collection) && finds(command),
-      checkHolds: async () => checkHolds,
+      checkHolds: async (index) => {
+        const operation = [...migration, ...later][index];
+        return (
+          checkHolds &&
+          operation !== undefined &&
+          'postcheck' in operation &&
+          operation.postcheck.length > 0
+        );
+      },
     },
   );
 }
@@ -272,6 +280,7 @@ describe('resumeOf', () => {
         mayBeRestored: false,
       });
       for (const [done, now] of [
+        [[COPY, unsetField('a', 'n')], gone],
         [[COPY, increment('b')], gone],
         [[COPY], [{ name: 'a', uuid: 'other' }]],
       ] as const) {
@@ -569,9 +578,9 @@ describe('resumeOf', () => {
           checkHolds: false,
         }),
       ).toMatchObject({ kind: 'resume' });
-      expect(await resume([OUT], [CHECKED_DELETE, OUT, STOP], now)).toMatchObject({
-        kind: 'copyBehind',
-      });
+      expect(
+        await resume([OUT], [CHECKED_DELETE, OUT, STOP], now, { checkHolds: false }),
+      ).toMatchObject({ kind: 'copyBehind' });
     });
 
     it('does not count a finished update whose check holds', async () => {
@@ -584,6 +593,48 @@ describe('resumeOf', () => {
       expect(await resume(done, [...done, STOP], now)).toMatchObject({ kind: 'resume' });
       expect(await resume(done, [...done, STOP], now, { checkHolds: false })).toMatchObject({
         kind: 'copyBehind',
+      });
+    });
+
+    it('does not count a pending update that was made by hand, once its check holds or the record has it', async () => {
+      const unchecked = dataTransform('set', {
+        run: () => rawUpdateMany('a', {}, { $set: { n: 2 } }),
+      });
+      const checked = dataTransform('set', {
+        ...CHECK,
+        run: () => rawUpdateMany('a', {}, { $set: { n: 2 } }),
+      });
+
+      expect(await resume([OUT], [OUT, STOP, checked], now)).toMatchObject({ kind: 'resume' });
+      expect(await resume([OUT], [OUT, STOP, checked], now, { checkHolds: false })).toMatchObject({
+        kind: 'copyBehind',
+        toRecord: [],
+      });
+      expect(await resume([OUT], [OUT, STOP, unchecked], now)).toMatchObject({
+        kind: 'copyBehind',
+        toRecord: [{ operation: { id: unchecked.id }, place: 1 }],
+      });
+      expect(await resume([OUT, unchecked], [OUT, STOP, unchecked], now)).toMatchObject({
+        kind: 'resume',
+        finished: new Set([0, 2]),
+        skipped: new Set([0, 2]),
+      });
+    });
+
+    it('may take the database for a restored one also when only the source of the copy is there again, but not when a collection has another name', async () => {
+      const done = [OUT];
+      const from = { before: live('a', 'b') };
+
+      expect(
+        await resume(done, [...done, STOP], [{ name: 'a', uuid: 'other' }], from),
+      ).toMatchObject({ kind: 'collectionsReplaced', mayBeRestored: true });
+      const renamed = [
+        { name: 'a', uuid: 'other' },
+        ...live('b').map((each) => ({ ...each, name: 'c' })),
+      ];
+      expect(await resume(done, [...done, STOP], renamed, from)).toMatchObject({
+        kind: 'collectionsReplaced',
+        mayBeRestored: false,
       });
     });
 

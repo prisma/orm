@@ -118,8 +118,11 @@ function signaturesMovedAfterPolicies(
   return undefined;
 }
 
+const UNFINISHED_LEFTOVER =
+  'A migration of this extension is unfinished, and the signature holds which of its operations have finished. Add the extension to the project again, and run db migrate to finish the migration.';
+
 /**
- * Removes each leftover signature, while it holds the hash given, after the last space; never the Prisma contract space's. Every space has written its signature by then, so a delete that fails does not fail the run: the removal stops there, and the failing row and those after it are reported as not removed, with the cause.
+ * Removes each leftover signature, while it holds the hash given, after the last space; never the Prisma contract space's, nor one that holds the record of an unfinished migration. Every space has written its signature by then, so a delete that fails does not fail the run: the removal stops there, and the failing row and those after it are reported as not removed, with the cause.
  */
 async function removeLeftoverSignatures(
   prismaCollectionOps: PrismaCollectionOperations,
@@ -129,9 +132,15 @@ async function removeLeftoverSignatures(
   readonly signaturesNotRemoved?: readonly LeftoverSignatureNotRemoved[];
 }> {
   const removed: LeftoverSignature[] = [];
+  const kept: LeftoverSignatureNotRemoved[] = [];
   for (const [index, signature] of signatures.entries()) {
     if (isPrismaContractSpace(signature.space)) continue;
     try {
+      const { kind } = await prismaCollectionOps.readUnfinishedMigration(signature.space);
+      if (kind !== 'none') {
+        kept.push({ ...signature, reason: UNFINISHED_LEFTOVER });
+        continue;
+      }
       if (await prismaCollectionOps.deleteSignature(signature.space, signature.storageHash)) {
         removed.push(signature);
       }
@@ -140,21 +149,27 @@ async function removeLeftoverSignatures(
       const reason = error instanceof Error ? error.message : String(error);
       return {
         removedSignatures: removed,
-        signaturesNotRemoved: signatures
-          .slice(index)
-          .filter(({ space }) => !isPrismaContractSpace(space))
-          .map((left, position) =>
-            position === 0
-              ? { ...left, reason }
-              : {
-                  ...left,
-                  reason: `Not attempted: removing the signature of space "${signature.space}" failed first.`,
-                },
-          ),
+        signaturesNotRemoved: [
+          ...kept,
+          ...signatures
+            .slice(index)
+            .filter(({ space }) => !isPrismaContractSpace(space))
+            .map((left, position) =>
+              position === 0
+                ? { ...left, reason }
+                : {
+                    ...left,
+                    reason: `Not attempted: removing the signature of space "${signature.space}" failed first.`,
+                  },
+            ),
+        ],
       };
     }
   }
-  return { removedSignatures: removed };
+  return {
+    removedSignatures: removed,
+    ...(kept.length === 0 ? {} : { signaturesNotRemoved: kept }),
+  };
 }
 
 /** Refuses, before any space runs, a space other than `_prisma` whose destination contract declares a collection reserved for Prisma's own records; the planner refuses such a contract too, so this stops only migrations planned before that, or written by hand. */

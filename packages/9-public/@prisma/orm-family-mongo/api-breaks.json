@@ -104,7 +104,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "96826a91f12a8075",
+    "fingerprint": "c80b9a8fb92d93bc",
     "reason": "Safe for users: the runner this descriptor creates takes `PrismaCollectionOperations`, which gains the methods that keep the record of a migration's finished operations. Only Prisma's own MongoDB adapter implements that interface and only its runner calls it, and the packages are released together."
   },
   {
@@ -113,7 +113,7 @@
     "test": "type",
     "kind": "allowed",
     "lastRelease": "8.0.1",
-    "fingerprint": "96826a91f12a8075",
+    "fingerprint": "c80b9a8fb92d93bc",
     "reason": "Safe for users: the runner this descriptor creates takes `PrismaCollectionOperations`, which gains the methods that keep the record of a migration's finished operations. Only Prisma's own MongoDB adapter implements that interface and only its runner calls it, and the packages are released together."
   }
 ]

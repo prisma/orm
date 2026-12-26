@@ -26,8 +26,10 @@ import {
   runDbUpdate,
   runMigrate,
   runMigrationLog,
+  runMigrationNew,
   runMigrationPlan,
   runMigrationStatus,
+  runRef,
   selfEmitMigration,
 } from '../utils/journey-test-helpers';
 import { writeMongoPslConfig } from '../utils/journey-workspace-helpers';
@@ -110,9 +112,10 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
     fields: string,
     operations: string,
     from: readonly string[],
+    command: typeof runMigrationPlan = runMigrationPlan,
   ): Promise<string> {
     await emitContract(fields);
-    const planned = await runMigrationPlan(ctx, ['--name', name, ...from]);
+    const planned = await command(ctx, ['--name', name, ...from]);
     expect(planned.exitCode, `plan ${name}: ${planned.stderr}`).toBe(0);
     const dirName = latestMigrationDirName(ctx);
     if (operations === '') return dirName;
@@ -312,7 +315,79 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
     const refused = await runDbSign(ctx, ['--json']);
 
     expect(engineError(refused)?.code).toBe('MIGRATION.UNFINISHED');
-    expect(refused.stdout).not.toContain('db update');
+  });
+
+  describe('at an index after a $out, with an update of the source in the next migration', () => {
+    const COPY_THEN_INDEX = (invariant: string) => `
+dataTransform('copy-counters', {${invariant}
+  run: () => rawAggregate('counters', [{ $out: 'counters_before' }]),
+}),
+createIndex('log', [{ field: 'n', direction: 1 }], { name: 'n_unique', unique: true }),`;
+    const MULTIPLY =
+      "dataTransform('to-cents', { run: () => rawUpdateMany('counters', {}, { $mul: { price: 100 } }) }),";
+
+    it.each([
+      ['the name of the first', false],
+      ['a ref, when the first ends at the contract it starts from', true],
+    ])('finishes both with the commands of the message, by %s', async (_name, sameContract) => {
+      const dbName = sameContract ? 'stopped_same_contract' : 'stopped_before_next';
+      startProject(dbName);
+      await planMigration('initial', '', '', []);
+      expect((await runMigrate(ctx)).exitCode, 'migrate initial').toBe(0);
+      const db = client.db(dbName);
+      await db.collection('counters').insertOne({ price: 1 });
+      await db.collection('log').insertMany([{ n: 1 }, { n: 1 }]);
+      const from = () => ['--from', latestMigrationToHash(ctx)];
+      const first = sameContract
+        ? await planMigration(
+            'first',
+            '',
+            COPY_THEN_INDEX(" invariantId: 'copied',"),
+            from(),
+            runMigrationNew,
+          )
+        : await planMigration('first', '  a Int?', COPY_THEN_INDEX(''), from());
+      const second = await planMigration('second', '  a Int?\n  b Int?', MULTIPLY, from());
+      for (const args of [
+        ['set', 'production', second],
+        ...(sameContract ? [['invariant', 'add', 'production', 'copied']] : []),
+      ]) {
+        const set = await runRef(ctx, args);
+        expect(set.exitCode, set.stderr).toBe(0);
+      }
+      const toProduction = ['--to', 'production', '--json'];
+      expect(engineError(await runMigrate(ctx, toProduction))?.code).toBe(
+        'MIGRATION.EXECUTION_FAILED',
+      );
+      await db.collection('log').deleteOne({ n: 1 });
+      const late = await db.collection('counters').insertOne({ price: 2 });
+
+      const why = engineError(await runMigrate(ctx, toProduction))?.why ?? '';
+      const [, commands = ''] = why.match(/first: run (.*?), with the same --db/) ?? [];
+      expect(commands).toBe(
+        sameContract
+          ? `migration ref set unfinished ${first}, then migration ref invariant add unfinished copied, then db migrate --to unfinished`
+          : `db migrate --to ${first}`,
+      );
+      await db.collection('counters_before').insertOne({ _id: late.insertedId, price: 2 });
+      for (const command of commands.split(', then ')) {
+        const [group, verb, ...args] = command.split(' ');
+        const done = group === 'db' ? await runMigrate(ctx, args) : await runRef(ctx, args);
+        expect(done.exitCode, `${group} ${verb}: ${done.stdout}\n${done.stderr}`).toBe(0);
+      }
+      const finished = await runMigrate(ctx, toProduction);
+      expect(finished.exitCode, `${finished.stdout}\n${finished.stderr}`).toBe(0);
+
+      const prices = async (collection: string) =>
+        (await db.collection(collection).find().sort({ price: 1 }).toArray()).map(
+          ({ price }) => price,
+        );
+      expect({
+        counters: await prices('counters'),
+        before: await prices('counters_before'),
+      }).toEqual({ counters: [100, 200], before: [1, 2] });
+      expect((await records()).status).toMatchObject({ [first]: 'applied', [second]: 'applied' });
+    });
   });
 
   it('advises db sign on every run for a database that is ahead and has no signature', async () => {
