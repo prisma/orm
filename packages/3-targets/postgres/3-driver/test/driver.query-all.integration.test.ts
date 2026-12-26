@@ -1,17 +1,10 @@
-import type {
-  SqlExecuteRequest,
-  SqlQueryable,
-  SqlQueryResult,
-} from '@internal/sql-relational-core/ast';
+import type { SqlExecuteRequest, SqlQueryable } from '@internal/sql-relational-core/ast';
 import { createDevDatabase, type DevDatabase, timeouts } from '@repo/test-utils';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { PostgresDriverCreateOptions } from '../src/exports/runtime';
 import postgresRuntimeDriverDescriptor from '../src/exports/runtime';
-import { preparedStatementHandle, queryRows } from './sql-queryable-test-utils';
-
-const records = ({ columns, rows }: SqlQueryResult): Record<string, unknown>[] =>
-  rows.map((row) => Object.fromEntries(columns.map((column, index) => [column, row[index]])));
+import { preparedStatementHandle, queryRows, recordsOf } from './sql-queryable-test-utils';
 
 const outcome = async (run: () => Promise<unknown>): Promise<unknown> => {
   try {
@@ -77,7 +70,7 @@ describe('queryAll()', { timeout: timeouts.databaseOperation }, () => {
     ])('gives what query() gives: %s', async (_name, sql) => {
       const [fromQuery, fromQueryAll] = await withDriver(kind, async (driver) => [
         await outcome(() => queryRows(driver, sql)),
-        await outcome(async () => records(await all(driver, { sql }))),
+        await outcome(async () => recordsOf(await all(driver, { sql }))),
       ]);
 
       expect(fromQueryAll).toEqual(fromQuery);
