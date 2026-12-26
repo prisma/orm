@@ -13,11 +13,11 @@ export type RowResult<Row> = IteratorResult<Row, void>;
 
 export const noMoreRows = { done: true, value: undefined } as const;
 
-/** Whether one of our row sources has to wait for the row. A promise has no `done`, and asking for it is cheaper than asking whether the row is a promise, which happens for each row in each layer. */
+/** Whether a row source has to wait for the row. This runs for each row in each layer, and asking for `done` is cheaper than asking whether the row is a promise. Only a boolean counts, because promises of some libraries have a method `done`. A row whose `done` was left out is waited for, which does it no harm. */
 export function isWaiting<Row>(
   row: RowResult<Row> | Promise<RowResult<Row>>,
 ): row is Promise<RowResult<Row>> {
-  return !('done' in row);
+  return !('done' in row && typeof row.done === 'boolean');
 }
 
 /** The key of the method that gives our own row sources' next row without a promise when nothing has to wait. */

@@ -156,9 +156,17 @@ describe.each(ways)('the rows of %s', (_name, way) => {
   );
 
   it('are rows, not promises, when a library has replaced the global Promise', async () => {
-    vi.stubGlobal('Promise', class extends Promise<unknown> {});
+    vi.stubGlobal(
+      'Promise',
+      class extends Promise<unknown> {
+        done() {}
+      },
+    );
     const looped: unknown[] = [];
-    for await (const row of (await way(setup())).rows) looped.push(row);
+    for await (const row of (await way(setup())).rows) {
+      looped.push(row);
+      if (looped.length > 2) break;
+    }
 
     const expected = [{ name: 'A' }, { name: 'B' }];
     expect({ awaited: await (await way(setup())).rows, looped }).toEqual({

@@ -400,7 +400,12 @@ describe('a promise in a row that a middleware supplies', () => {
 
   describe('when a library has replaced the global Promise', () => {
     beforeEach(() => {
-      vi.stubGlobal('Promise', class extends Promise<unknown> {});
+      vi.stubGlobal(
+        'Promise',
+        class extends Promise<unknown> {
+          done() {}
+        },
+      );
     });
     afterEach(() => {
       vi.unstubAllGlobals();

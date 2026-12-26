@@ -1,4 +1,5 @@
 import { StatementRows } from '@internal/framework-components/runtime';
+import type { SqlMiddleware } from '@internal/sql-runtime';
 import pg from 'pg';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import postgres, { type PostgresClient } from '../src/runtime/postgres';
@@ -15,7 +16,7 @@ interface Sent {
   readonly rowMode?: string;
 }
 
-function setup() {
+function setup(middleware: SqlMiddleware[] = []) {
   const sent: Sent[] = [];
   const row = { id: '1', title: 'Hello', user_id: '1', views: '0', comments: '[]' };
   const client = Object.assign(new pg.Client(), {
@@ -29,7 +30,8 @@ function setup() {
     },
   });
   const pool = Object.assign(new pg.Pool(), { connect: async () => client });
-  return { sent, db: postgres({ contract, pg: pool, verifyContractSignature: false }) };
+  const db = postgres({ contract, pg: pool, verifyContractSignature: false, middleware });
+  return { sent, db };
 }
 
 type Db = PostgresClient<Contract>;
@@ -99,6 +101,52 @@ describe.each(readers)('rows that are %s', (_reader, read) => {
 
     const reads = sent.filter(({ types }) => types !== undefined);
     expect(new Set(reads.map(({ rowMode }) => rowMode))).toEqual(new Set(['array']));
+  });
+});
+
+describe('when a library has replaced the global Promise and a hook waits for each row', () => {
+  const collectors: typeof readers = [
+    ['awaited', async (rows) => await rows],
+    [
+      'looped over',
+      async (rows) => {
+        const read: unknown[] = [];
+        for await (const row of rows) {
+          read.push(row);
+          if (read.length > 3) break;
+        }
+        return read;
+      },
+    ],
+  ];
+  const waits: SqlMiddleware = { name: 'waits', familyId: 'sql', async onRow() {} };
+
+  async function rowsOf(way: (typeof ways)[string], read: (rows: Read) => Promise<unknown>) {
+    let rows: unknown;
+    await way(setup([waits]).db, async (result) => {
+      rows = await read(result);
+    });
+    return rows;
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  describe.each(collectors)('rows that are %s', (_reader, read) => {
+    it.each(Object.entries(ways))('are rows through %s', async (_way, way) => {
+      const expected = await rowsOf(way, read);
+      // The promises of bluebird have a method `done`.
+      vi.stubGlobal(
+        'Promise',
+        class extends Promise<unknown> {
+          done() {}
+        },
+      );
+
+      expect(expected).toEqual([expect.objectContaining({ id: 1 })]);
+      expect(await rowsOf(way, read)).toEqual(expected);
+    });
   });
 });
 

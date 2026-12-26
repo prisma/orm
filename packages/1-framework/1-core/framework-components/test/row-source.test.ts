@@ -1,6 +1,6 @@
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AsyncIterableResult, mapRows } from '../src/execution/async-iterable-result';
 import { type DirectRows, RowSource } from '../src/execution/row-source';
 import { rowsOnFirstRead } from '../src/execution/rows-on-first-read';
@@ -332,25 +332,86 @@ describe('when a library has replaced the global Promise', () => {
     vi.unstubAllGlobals();
   });
 
-  it.each([
-    ['awaited', <T>(rows: AsyncIterableResult<T>) => rows.toArray()],
-    ['looped over', <T>(rows: AsyncIterableResult<T>) => collect(rows)],
-  ])('rows whose reading waits are rows, not promises: %s', async (_name, read) => {
-    vi.stubGlobal('Promise', class extends Promise<unknown> {});
-    const rows = new StatementRows<MockExec, ParamRefMutator, ActivityContext, unknown>({
-      begin: () => ({ middleware: [], plan: exec, context: contextFields(), parent: undefined }),
-      open: (run) =>
-        run.openRows(
-          exec,
-          () => [{ id: 1 }, { id: 2 }],
-          async (row) => row,
-        ),
+  type Rows = AsyncIterableResult<{ readonly id: number }>;
+  const waiting = (): Rows =>
+    new AsyncIterableResult(
+      new StatementRows<MockExec, ParamRefMutator, ActivityContext, { readonly id: number }>({
+        begin: () => ({ middleware: [], plan: exec, context: contextFields(), parent: undefined }),
+        open: (run) =>
+          run.openRows(
+            exec,
+            () => [{ id: 1 }, { id: 2 }],
+            async (row) => ({ id: Number(row['id']) }),
+          ),
+      }),
+    );
+  const mapped = (rows: Rows) => mapRows(rows, ({ id }) => ({ id }));
+  const layers: ReadonlyArray<readonly [string, () => Rows]> = [
+    ['a statement', waiting],
+    ['mapped rows', () => mapped(mapped(waiting()))],
+    ['rows opened on the first read', () => mapped(rowsOnFirstRead(waiting))],
+    ['checked rows', () => mapped(rowsOnFirstRead(waiting, { check: () => undefined }))],
+    ['held rows', () => mapped(rowsOnFirstRead(waiting, { open: async () => undefined }))],
+  ];
+
+  describe.each(layers)('%s whose reading waits', (_name, make) => {
+    beforeEach(() => {
+      // The promises of bluebird and some others have a method `done`.
+      vi.stubGlobal(
+        'Promise',
+        class extends Promise<unknown> {
+          done() {}
+        },
+      );
     });
 
-    expect(await read(mapRows(new AsyncIterableResult(rows), (row) => ({ row })))).toEqual([
-      { row: { id: 1 } },
-      { row: { id: 2 } },
-    ]);
+    it('gives rows, not promises, awaited and looped over', async () => {
+      expect({ awaited: await make().toArray(), looped: await collect(make()) }).toEqual({
+        awaited: [{ id: 1 }, { id: 2 }],
+        looped: [{ id: 1 }, { id: 2 }],
+      });
+    });
+
+    it('gives them to reads that overlap', async () => {
+      const iterator = make()[Symbol.asyncIterator]();
+
+      expect(await Promise.all([iterator.next(), iterator.next(), iterator.next()])).toEqual([
+        { done: false, value: { id: 1 } },
+        { done: false, value: { id: 2 } },
+        done,
+      ]);
+    });
+  });
+});
+
+describe('an iterator that leaves done out of its results', () => {
+  const values = ['a', 'b'];
+  const steps = () => {
+    let index = 0;
+    // As a hand-written iterator may, against the type.
+    return (): IteratorResult<string, void> =>
+      index < values.length ? ({ value: values[index++] } as IteratorResult<string, void>) : done;
+  };
+  const rowsOf = (next: () => unknown) =>
+    new AsyncIterableResult(
+      Object.assign(generatedNothing(), { next }) as AsyncGenerator<string, void, unknown>,
+    );
+  async function* generatedNothing(): AsyncGenerator<string, void, unknown> {}
+
+  it.each([
+    ['promises', (next: () => unknown) => async () => next()],
+    ['plain results', (next: () => unknown) => next],
+  ])('gives its rows when it answers with %s', async (_name, answer) => {
+    const mapped = () =>
+      mapRows(
+        rowsOnFirstRead(() => rowsOf(answer(steps()))),
+        (value) => value,
+      );
+
+    expect({ awaited: await mapped().toArray(), looped: await collect(mapped()) }).toEqual({
+      awaited: values,
+      looped: values,
+    });
   });
 });
 

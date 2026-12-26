@@ -57,7 +57,12 @@ describe.each(answers.flatMap((answer) => ways.map(([name, way]) => [answer, nam
       ])(
         'are rows when a library has replaced the global Promise and a codec %s',
         async (_c, waits) => {
-          vi.stubGlobal('Promise', class extends Promise<unknown> {});
+          vi.stubGlobal(
+            'Promise',
+            class extends Promise<unknown> {
+              done() {}
+            },
+          );
           const setup = setupWith({ ids: [1, 2], waits });
 
           expect(await way(setup, async (query) => read(query()))).toEqual([{ id: 1 }, { id: 2 }]);

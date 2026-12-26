@@ -29,7 +29,12 @@ describe('handleRejections', () => {
     expect(
       await unhandledAfter(() => {
         const rejecting = failing();
-        vi.stubGlobal('Promise', class extends Promise<unknown> {});
+        vi.stubGlobal(
+          'Promise',
+          class extends Promise<unknown> {
+            done() {}
+          },
+        );
         handleRejections([1, null, rejecting]);
         vi.unstubAllGlobals();
       }),
