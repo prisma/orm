@@ -32,7 +32,7 @@ export const KINDS = [
   {
     label: 'Change to undocumented detail',
     detail:
-      'changes detail the reference documentation does not describe, such as the SQL Prisma sends, the order of rows without `orderBy`, human-readable output, or timing. Or improves what an error or warning says, what it suggests next or how Prisma handles the failure, even where the reference documentation describes it.',
+      'changes detail the reference documentation does not describe, such as the SQL Prisma sends, the order of rows without `orderBy`, human-readable output, or timing. Or improves what an error or warning says, what it suggests next or how Prisma handles the failure, even where the reference documentation describes it; if the old one was a mistake, tick Bug fix instead.',
   },
   {
     label: 'Security fix',
