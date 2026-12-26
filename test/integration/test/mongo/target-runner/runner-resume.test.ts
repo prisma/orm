@@ -1127,6 +1127,15 @@ describe('a run of a migration that an earlier one left unfinished', {
   });
 
   it('multiplies every price exactly once when the user follows the message', async () => {
+    await db().createCollection('prices', {
+      validator: {
+        $jsonSchema: {
+          required: ['price'],
+          properties: { _id: {}, price: { bsonType: 'number' } },
+          additionalProperties: false,
+        },
+      },
+    });
     await insert('prices', { price: 1 }, { price: 2 });
     const COPY_PRICES = copyOut('prices', 'prices_before');
     const toCents = (filter: Record<string, unknown>, update: Record<string, unknown>) =>
@@ -1155,6 +1164,10 @@ describe('a run of a migration that an earlier one left unfinished', {
 
     expect((await documents('prices')).map(({ price }) => price)).toEqual([100, 200, 300]);
     expect((await documents('prices_before')).map(({ price }) => price)).toEqual([1, 2, 3]);
+    const updated = await db()
+      .collection('prices')
+      .updateMany({}, { $inc: { price: 1 } });
+    expect(updated.modifiedCount).toBe(3);
   });
 
   it('skips an update that the record says was made by hand also when the run stops before it once more', async () => {
