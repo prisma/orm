@@ -18,6 +18,7 @@ import { name as packageName } from '../package.json'
 import { parseConnectionString } from './connection-string'
 import { isFloatArg, mapArg, mapColumnType, mapIsolationLevel, mapRow } from './conversion'
 import { convertDriverError } from './errors'
+import { ensurePromiseWithResolvers } from './promise-with-resolvers'
 
 const debug = Debug('prisma:driver-adapter:mssql')
 
@@ -219,6 +220,8 @@ export class PrismaMssqlAdapterFactory implements SqlDriverAdapterFactory {
   }
 
   async connect(): Promise<PrismaMssqlAdapter> {
+    ensurePromiseWithResolvers()
+
     const pool = new sql.ConnectionPool(this.#config)
     pool.on('error', (err) => {
       debug('Error from pool client: %O', err)
