@@ -29,14 +29,10 @@ overrides:
   semver@>=7.0.0 <7.8.6: '>=7.8.6 <8'
   source-map-js@<1.2.2: '>=1.2.2 <2'
 
-# No patched release exists for braces and sprintf-js. Neither is reachable with attacker input: fast-glob in
-# client-generator-ts only expands the user's own output path, and tedious only passes its own constant format strings to
-# sprintf-js. The patched tedious (20.4.1) needs Node.js 22 (`Promise.withResolvers`), while Prisma 7 supports Node.js 20.
-# Its infinite loop needs a malicious SQL Server, or somebody who can impersonate one.
+# The patched tedious (20.4.1) needs Node.js 22 (`Promise.withResolvers`), while Prisma 7 supports Node.js 20. Its
+# infinite loop needs a malicious SQL Server, or somebody who can impersonate one.
 auditConfig:
   ignoreGhsas:
-    - GHSA-vfj7-8cjw-p6xm # braces
-    - GHSA-hp3w-g68c-fv3c # sprintf-js
     - GHSA-2mw9-3rwf-qwcg # tedious
 
 peerDependencyRules:
