@@ -780,7 +780,7 @@ function extensionMigrationAdvice(spaceId: string, invocation: CliInvocation): R
 
 function resolveTheCause(invocation: CliInvocation): NextAction {
   return chooseAction(
-    `Resolve the cause the failure names, then run ${dbMigrateAgain(invocation)}`,
+    `Do what the message says, or fix what it names, then run ${dbMigrateAgain(invocation)}`,
   );
 }
 
