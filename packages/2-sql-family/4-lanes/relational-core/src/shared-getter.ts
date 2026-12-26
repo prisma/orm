@@ -17,8 +17,10 @@ export function sharedGetter<Name extends string, State, Value>(
       return read(this[stateKey]);
     },
   };
-  return <T extends object>(target: T, state: State) =>
-    blindCast<T & { readonly [P in Name]: Value }, 'the call defines the property'>(
-      Object.defineProperties(target, { [stateKey]: { value: state }, [name]: property }),
+  return <T extends object>(target: T, state: State) => {
+    Object.defineProperty(target, stateKey, { value: state });
+    return blindCast<T & { readonly [P in Name]: Value }, 'the call defines the property'>(
+      Object.defineProperty(target, name, property),
     );
+  };
 }
