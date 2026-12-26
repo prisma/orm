@@ -131,6 +131,7 @@ Read its evidence critically; the verdict is yours. Write each verdict beside wh
 | prisma/orm#31702 `db update` names and warns when it switches off change stream images | Send once the way out for a project with a Prisma schema is right. A small change, so I read it myself and started no reviewer. Corrected; on Will's list since 25 December | |
 | prisma/orm#31703 `db sign` and `db verify` explain a reserved collection name | Send once its texts are corrected. The rename has to reach the application that still runs with Prisma 6, or it creates the old collection again. A small change, so I read it myself and started no reviewer | |
  Problems go back to the session. When it passes, the session marks it ready, and you give Will the link, what changes for a user, the trade-offs and what can't be undone. Will approves on GitHub, and the session merges. Don't approve, push or merge for a session.
+| prisma/orm#31704 two sentences of the CLI, on every database | Send. Text only, so I read it myself. It touches `packages/1-framework`, but no type, export or concept | |
 | prisma/orm#31696 with prisma/orm#31699 the record of finished operations | Send back once: the page says all four tickets were tested on a server, but the replaced indexes (TML-4578), the only case a planned migration meets, have no test. And its 17 points to accept bury the important ones | |
 
 If you notice that you pass things on without judging them, start a separate review coordinator.
