@@ -200,8 +200,11 @@ withTempDir(({ createTempDir }) => {
             expect(err.code).toBe('MIGRATION.SIGNATURE_NOT_IN_GRAPH');
             expect(err.meta).toMatchObject({
               signature: { storageHash: staleSignature },
-              missingMigrations: [missing],
+              missingMigrations: [],
             });
+            expect(err.why).toContain(
+              `The database applied ${missing}, which is not in this checkout.`,
+            );
             expect(err.meta?.lastGraphHash).toBeUndefined();
             expect(remediation(err)).toMatch(
               /has been changed by migrations\. Unless .* author migrations/,

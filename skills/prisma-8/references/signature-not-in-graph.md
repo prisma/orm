@@ -6,13 +6,13 @@
 
 **Never reset or drop the database, and don't start with `db update`:** it drops what your contract does not have, such as the other branch's tables and rows.
 
-Look at the error's title and `why` first (`--json` has the same in `meta`). If all you have is an older Composer message, run `prisma db migrate --to <ref> --dry-run --db <url>`: it changes nothing and prints the full error. `<url>` is the database that refused.
+Look at the error's title and `why` first (`summary` and `why` with `--json`), and decide by them: `meta.missingMigrations` can be empty although a migration is missing. If all you have is an older Composer message, run `prisma db migrate --to <ref> --dry-run --db <url>`: it changes nothing and prints the full error. `<url>` is the database that refused.
 
 - **The code is `MIGRATION.PATH_UNREACHABLE`:** this page is not for it. The database's contract is known here, so follow the actions it prints, in order. An action that starts with "Only" is not the next step.
 - **"The database has a migration that this checkout does not have":** follow *Bring the missing migration back*.
 - **It names an extension space** (`meta.spaceId` is not `app`): install a version of the extension whose migrations include the database's contract (`prisma migration list --space <space>` lists them), or ask its maintainers.
 - **`why` says that a migration could not be read, or that an earlier release gave the contracts other hashes:** do what the error prints, and nothing from this page.
-- **`why` says "Another branch that is not merged here may have been deployed"** (`meta.missingMigrations` is absent or empty): the ledger could not be read or names no migration, so another branch may still be the cause. Look for one with `git fetch --all`, then `git log --all --source --oneline -- migrations/snapshots/<signed contract hash>`, and merge it as below. If git finds nothing, ask who deployed last, and run no recovery on this page until you know.
+- **`why` says "Another branch that is not merged here may have been deployed"**: the ledger could not be read or names no migration, so another branch may still be the cause. Look for one with `git fetch --all`, then `git log --all --source --oneline -- migrations/snapshots/<signed contract hash>`, and merge it as below. If git finds nothing, ask who deployed last, and run no recovery on this page until you know.
 - **Anything else:** go to *When no migration is missing*.
 
 ## Bring the missing migration back

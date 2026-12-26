@@ -671,7 +671,10 @@ export function errorSignatureOutsideGraph(
         ...ifDefined('lastGraphHash', history?.lastGraphHash),
         ...(found.ledger === undefined
           ? {}
-          : { missingMigrations: [...(history?.missingMigrations ?? [])] }),
+          : {
+              missingMigrations:
+                history?.lastGraphHash === undefined ? [] : [...history.missingMigrations],
+            }),
       },
     },
   );

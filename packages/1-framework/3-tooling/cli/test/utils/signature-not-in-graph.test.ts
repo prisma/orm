@@ -553,7 +553,6 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     expect(envelope).toMatchObject({
       summary: ONE,
       why: `The database applied ${MISSING}, which is not in this checkout. It is usually from another branch that was deployed and is not merged here. ${NOT_IN_GRAPH}`,
-      meta: { missingMigrations: [MISSING] },
     });
   });
 
@@ -687,7 +686,7 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
     { case: 'the first migration here is another one', overrides: {} },
     { case: 'there are no migrations here', overrides: { graph: buildGraph([]) } },
   ])(
-    'names the missing migrations when no ledger entry ends in the graph: $case',
+    'names the missing migrations in the text, and none in meta, when no ledger entry ends in the graph: $case',
     ({ overrides }) => {
       const envelope = mismatch(
         [applied(EARLIER, null, HASH_OTHER), applied(MISSING, HASH_OTHER, HASH_DELETED)],
@@ -700,12 +699,12 @@ describe('errorSignatureOutsideGraph when the database applied a migration this 
         nextActions: [
           FETCH,
           { command: FIND.command },
-          { kind: 'user-choice' },
-          { kind: 'run-command' },
+          choice(`${mergeKeeping('the missing migrations')} ${EMIT}`),
+          { command: PLAN_STEP.command },
           { kind: 'run-command' },
         ],
       });
-      expect(envelope.meta).toEqual({ ...META, missingMigrations: [EARLIER, MISSING] });
+      expect(envelope.meta).toEqual({ ...META, missingMigrations: [] });
     },
   );
 

@@ -246,7 +246,7 @@ describe('executeMigrate with no path to the target', () => {
         signature: { storageHash: DELETED },
         targetHash: APP_HEAD,
         change: ['migrate', 'reconcile'],
-        missingMigrations: ['20260101T0000_initial'],
+        missingMigrations: [],
       },
     });
   });
