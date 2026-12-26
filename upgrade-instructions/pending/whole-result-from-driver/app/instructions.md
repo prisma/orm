@@ -37,3 +37,5 @@ const db = postgres({ contract, pg: pool, cursor: {} });
 ```
 
 Use the option for pg-mem only. On a real server, it makes the client fetch rows in batches through a cursor.
+
+A mock of `pg` that you wrote yourself may go on answering with objects. All rows of one answer then need the same columns; a result in which they differ is refused.
