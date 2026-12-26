@@ -1,10 +1,11 @@
 import mongoRuntimeAdapter from '@internal/adapter-mongo/runtime';
 import mongoRuntimeDriver, { type MongoBinding } from '@internal/driver-mongo/runtime';
-import {
+import type {
   AsyncIterableResult,
-  type RuntimeLog,
-  type RuntimeMode,
+  RuntimeLog,
+  RuntimeMode,
 } from '@internal/framework-components/runtime';
+import { rowsOnFirstRead } from '@internal/framework-components/runtime';
 import type {
   AnyMongoTypeMaps,
   MongoContract,
@@ -79,13 +80,6 @@ export type MongoOptions<
   MongoOptionsBase & {
     readonly contract: TContract;
   };
-
-async function* rowsOnFirstRead<Row>(
-  runtime: () => Promise<MongoRuntime>,
-  plan: MongoQueryPlan<Row>,
-): AsyncGenerator<Row, void, unknown> {
-  yield* (await runtime()).query(plan);
-}
 
 /**
  * Creates a lazy Mongo client. The client infers its contract type from `contract`: a value from
@@ -176,7 +170,7 @@ export default function mongo<
   };
 
   function queryRows<Row>(plan: MongoQueryPlan<Row>): AsyncIterableResult<Row> {
-    return new AsyncIterableResult(rowsOnFirstRead(getRuntime, plan));
+    return rowsOnFirstRead((runtime: MongoRuntime) => runtime.query(plan), { open: getRuntime });
   }
 
   async function executeStats(plan: MongoQueryPlan<unknown>) {

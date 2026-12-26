@@ -15,6 +15,7 @@ import {
   type RuntimeExecuteOptions,
   type RuntimeLog,
   type RuntimeMode,
+  rowsOnFirstRead,
   runtimeError,
   type StartActivity,
   type StatementActivityRun,
@@ -120,7 +121,6 @@ import type {
   PreparedFor,
   PreparedStatement,
 } from './prepared/types';
-import { RowsOnFirstRead, TransactionRows } from './rows-on-first-read';
 import type {
   RuntimeFamilyAdapter,
   RuntimeTelemetryEvent,
@@ -139,6 +139,7 @@ import type { ExecutionContext } from './sql-context';
 import { SqlFamilyAdapter } from './sql-family-adapter';
 import { warnOfCapabilitiesNotProvided } from './stack-capabilities';
 import { validateTransactionTimeout } from './transaction-deadline';
+import { TransactionRows } from './transaction-rows';
 import {
   createTransactionStart,
   settlementOf,
@@ -1797,12 +1798,10 @@ function rowsBeneath<Row>(
   run: ClientActivityRun<ClientActivityKind, SqlMiddlewareContext>,
   rows: () => AsyncIterableResult<Row>,
 ): AsyncIterableResult<Row> {
-  return new AsyncIterableResult(
-    new RowsOnFirstRead(() => {
-      run.assertAcceptsChildren();
-      return rows();
-    }),
-  );
+  return rowsOnFirstRead(() => {
+    run.assertAcceptsChildren();
+    return rows();
+  });
 }
 
 /**

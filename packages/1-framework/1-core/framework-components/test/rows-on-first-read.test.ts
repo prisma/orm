@@ -1,0 +1,304 @@
+import { describe, expect, it, vi } from 'vitest';
+import { AsyncIterableResult, mapRows } from '../src/execution/async-iterable-result';
+import { RowSource } from '../src/execution/row-source';
+import { rowsOnFirstRead } from '../src/execution/rows-on-first-read';
+
+const done = { done: true, value: undefined };
+const row = (value: number) => ({ done: false, value });
+const consumed = { code: 'RUNTIME.ITERATOR_CONSUMED' };
+
+interface Options {
+  readonly rowFailure?: Error;
+  readonly returnFailure?: Error;
+}
+
+/** The rows 1 and 2, and a trace of how they are read. */
+function source(trace: string[], { rowFailure, returnFailure }: Options = {}) {
+  let next = 1;
+  const rows = {
+    async [RowSource]<Out>(map: (value: number) => Out): Promise<Out[]> {
+      trace.push('read whole');
+      if (rowFailure) throw rowFailure;
+      return [map(1), map(2)];
+    },
+    async next() {
+      trace.push('next');
+      if (rowFailure) throw rowFailure;
+      return next > 2
+        ? { done: true as const, value: undefined }
+        : { done: false as const, value: next++ };
+    },
+    async return() {
+      trace.push('returned');
+      if (returnFailure) throw returnFailure;
+      return { done: true as const, value: undefined };
+    },
+    async throw(error: unknown): Promise<never> {
+      trace.push('threw');
+      throw error;
+    },
+    [Symbol.asyncIterator]() {
+      return this;
+    },
+    async [Symbol.asyncDispose]() {},
+  };
+  return new AsyncIterableResult<number>(rows);
+}
+
+interface HeldOptions extends Options {
+  readonly openFailure?: Error;
+  readonly rowsFailure?: Error;
+  readonly closeFailure?: Error;
+}
+
+function held(options: HeldOptions = {}) {
+  const trace: string[] = [];
+  const result = rowsOnFirstRead(
+    (name: string) => {
+      trace.push(`rows of ${name}`);
+      if (options.rowsFailure) throw options.rowsFailure;
+      return source(trace, options);
+    },
+    {
+      open: async () => {
+        trace.push('open');
+        if (options.openFailure) throw options.openFailure;
+        return 'session';
+      },
+      close: async (name, failure) => {
+        trace.push(`close ${name}${failure ? `: ${(failure.error as Error).message}` : ''}`);
+        if (options.closeFailure) throw options.closeFailure;
+      },
+    },
+  );
+  return { result, trace };
+}
+
+function lazy(options: Options = {}) {
+  const trace: string[] = [];
+  const result = rowsOnFirstRead(() => {
+    trace.push('rows');
+    return source(trace, options);
+  });
+  return { result, trace };
+}
+
+const iteratorOf = <Row>(rows: AsyncIterable<Row>) => {
+  const iterator = rows[Symbol.asyncIterator]();
+  return {
+    next: () => iterator.next(),
+    return: async () => iterator.return?.(),
+    throw: async (error: unknown) => iterator.throw?.(error),
+  };
+};
+
+const collect = async (rows: AsyncIterable<number>) => {
+  const read: number[] = [];
+  for await (const value of rows) read.push(value);
+  return read;
+};
+
+describe('rowsOnFirstRead(rows)', () => {
+  it('calls rows on the first read, in the same turn', async () => {
+    const { result, trace } = lazy();
+    expect(trace).toEqual([]);
+
+    const reading = result.toArray();
+
+    expect(trace).toEqual(['rows', 'read whole']);
+    expect(await reading).toEqual([1, 2]);
+  });
+
+  it('gives a loop one row after the other', async () => {
+    const { result, trace } = lazy();
+
+    expect(await collect(result)).toEqual([1, 2]);
+    expect(trace).toEqual(['rows', 'next', 'next', 'next']);
+  });
+
+  it('gives the rows of an array, awaited as a new array', async () => {
+    const rows = [1, 2];
+
+    const awaited = await rowsOnFirstRead(() => rows);
+
+    expect(awaited).toEqual(rows);
+    expect(awaited).not.toBe(rows);
+    expect(await collect(rowsOnFirstRead(() => rows))).toEqual(rows);
+  });
+
+  it.each([
+    ['awaited', (rows: AsyncIterableResult<number>) => rows.toArray()],
+    ['looped over', collect],
+  ])('rejects when rows throws, %s', async (_name, read) => {
+    const failure = new Error('refused');
+    const result = rowsOnFirstRead<number>(() => {
+      throw failure;
+    });
+
+    await expect(read(result)).rejects.toBe(failure);
+  });
+
+  it('is done after rows threw into a loop', async () => {
+    const open = vi.fn((): number[] => {
+      throw new Error('refused');
+    });
+    const iterator = iteratorOf(rowsOnFirstRead(open));
+
+    await expect(iterator.next()).rejects.toThrow('refused');
+
+    expect(await iterator.next()).toEqual(done);
+    expect(open).toHaveBeenCalledOnce();
+  });
+
+  it('never calls rows when the caller stops or throws before the first read', async () => {
+    for (const stop of ['return', 'throw'] as const) {
+      const { result, trace } = lazy();
+      const iterator = iteratorOf(result);
+
+      await iterator[stop](new Error('caller')).catch(() => undefined);
+
+      expect([await iterator.next(), trace]).toEqual([done, []]);
+    }
+  });
+
+  it('passes on that the caller stops or throws', async () => {
+    const stopped = lazy();
+    const first = iteratorOf(stopped.result);
+    await first.next();
+    await first.return();
+
+    const thrown = lazy();
+    const second = iteratorOf(thrown.result);
+    await second.next();
+    await expect(second.throw(new Error('caller'))).rejects.toThrow('caller');
+
+    expect([stopped.trace.at(-1), thrown.trace.at(-1)]).toEqual(['returned', 'threw']);
+  });
+
+  it('refuses a second read, also of rows that were read already', async () => {
+    const { result } = lazy();
+    await result;
+    await expect(collect(result)).rejects.toMatchObject(consumed);
+
+    const read = lazy().result;
+    await read;
+    await expect(rowsOnFirstRead(() => read).toArray()).rejects.toMatchObject(consumed);
+  });
+});
+
+describe('rowsOnFirstRead(rows, { open, close })', () => {
+  it.each([
+    ['awaited', (rows: AsyncIterableResult<number>) => rows.toArray(), ['read whole']],
+    ['looped over', collect, ['next', 'next', 'next']],
+  ])('opens first and closes after the last row, %s', async (_name, read, reads) => {
+    const { result, trace } = held();
+    expect(trace).toEqual([]);
+
+    expect(await read(result)).toEqual([1, 2]);
+
+    expect(trace).toEqual(['open', 'rows of session', ...reads, 'close session']);
+  });
+
+  describe.each([
+    ['awaited', (rows: AsyncIterableResult<number>) => rows.toArray()],
+    ['looped over', collect],
+  ])('%s', (_name, read) => {
+    it('closes nothing when open rejects', async () => {
+      const { result, trace } = held({ openFailure: new Error('not opened') });
+
+      await expect(read(result)).rejects.toThrow('not opened');
+      expect(trace).toEqual(['open']);
+    });
+
+    it.each([
+      ['rows throws', { rowsFailure: new Error('failed') }],
+      ['reading fails', { rowFailure: new Error('failed') }],
+    ])(
+      'tells close when %s, and keeps that error when closing fails too',
+      async (_case, failure) => {
+        const { result, trace } = held({ ...failure, closeFailure: new Error('close') });
+
+        await expect(read(result)).rejects.toThrow('failed');
+        expect(trace.filter((event) => event.startsWith('close'))).toEqual([
+          'close session: failed',
+        ]);
+      },
+    );
+
+    it('rejects with what close rejects with after the last row', async () => {
+      const { result } = held({ closeFailure: new Error('close') });
+
+      await expect(read(result)).rejects.toThrow('close');
+    });
+
+    it('closes when a mapping throws', async () => {
+      const { result, trace } = held();
+      const mapped = mapRows(result, (value) => {
+        if (value === 2) throw new Error('mapping');
+        return value;
+      });
+
+      await expect(read(mapped)).rejects.toThrow('mapping');
+      expect(trace.at(-1)).toMatch(/^close session/);
+    });
+  });
+
+  it('opens and closes nothing when the caller stops before the first read', async () => {
+    for (const stop of ['return', 'throw'] as const) {
+      const { result, trace } = held();
+      const iterator = iteratorOf(result);
+
+      await iterator[stop](new Error('caller')).catch(() => undefined);
+
+      expect([await iterator.next(), trace]).toEqual([done, []]);
+    }
+  });
+
+  it('answers overlapping calls in order, opens once and closes once', async () => {
+    const { result, trace } = held();
+    const iterator = iteratorOf(result);
+
+    expect(
+      await Promise.all([iterator.next(), iterator.next(), iterator.next(), iterator.return()]),
+    ).toEqual([row(1), row(2), done, done]);
+    expect(trace).toEqual(['open', 'rows of session', 'next', 'next', 'next', 'close session']);
+  });
+
+  it('ends the rows before it closes when the caller stops, once', async () => {
+    const { result, trace } = held();
+    const iterator = iteratorOf(result);
+
+    expect(await Promise.all([iterator.next(), iterator.return(), iterator.return()])).toEqual([
+      row(1),
+      done,
+      done,
+    ]);
+    expect(await iterator.next()).toEqual(done);
+    expect(trace.slice(2)).toEqual(['next', 'returned', 'close session']);
+  });
+
+  it('reports an error from ending the rows, and tells close', async () => {
+    const { result, trace } = held({ returnFailure: new Error('ending') });
+    const iterator = iteratorOf(result);
+    await iterator.next();
+
+    await expect(iterator.return()).rejects.toThrow('ending');
+    expect(trace.at(-1)).toBe('close session: ending');
+  });
+
+  it('passes on an error that the caller throws in, and tells close', async () => {
+    const { result, trace } = held({ closeFailure: new Error('close') });
+    const iterator = iteratorOf(result);
+    await iterator.next();
+
+    await expect(iterator.throw(new Error('caller'))).rejects.toThrow('caller');
+    expect(await iterator.next()).toEqual(done);
+    expect(trace.slice(3)).toEqual(['threw', 'close session: caller']);
+  });
+
+  it('needs no close', async () => {
+    const result = rowsOnFirstRead((rows: number[]) => rows, { open: async () => [1, 2] });
+
+    expect(await result).toEqual([1, 2]);
+  });
+});

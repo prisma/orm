@@ -1,5 +1,9 @@
 import type { Contract } from '@internal/contract/types';
-import { AsyncIterableResult } from '@internal/framework-components/runtime';
+import {
+  AsyncIterableResult,
+  mapRows,
+  rowsOnFirstRead,
+} from '@internal/framework-components/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { SqlStatementStats } from '@internal/sql-relational-core/ast';
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
@@ -11,7 +15,7 @@ import {
   consumeRowsWithAttachedIncludes,
   type DescribeCollectionRowsOptions,
 } from '../collection-dispatch';
-import { mapResultRows, rowsOnFirstRead, stripHiddenMappedFields } from '../collection-runtime';
+import { rowsReadBy, stripHiddenMappedFields } from '../collection-runtime';
 import { loadsIncludesPerRelation } from '../include-strategy';
 import { projectTableColumns } from '../mutation-statements';
 import { buildOrmQueryPlan, deriveParamsFromAst } from '../query-plan-meta';
@@ -50,16 +54,7 @@ export function queryGraph<Row>(
     );
     return shapeRows<Row>(graph, id, storageRows, callerRows);
   }
-  return new AsyncIterableResult(rowsOfAllNodes<Row>(graph, ctx, callerRows));
-}
-
-async function* rowsOfAllNodes<Row>(
-  graph: Graph,
-  ctx: Context,
-  callerRows: DescribeCollectionRowsOptions,
-): AsyncGenerator<Row, void, unknown> {
-  const outcome = await runAllNodes<Row>(graph, ctx, callerRows);
-  yield* outcome.rows;
+  return rowsReadBy(async () => (await runAllNodes<Row>(graph, ctx, callerRows)).rows);
 }
 
 export async function executeGraph(graph: Graph, ctx: Context): Promise<SqlStatementStats> {
@@ -161,11 +156,10 @@ function afterChecks(
   ctx: Context,
   rows: () => AsyncIterableResult<StorageRow>,
 ): AsyncIterableResult<StorageRow> {
-  const checkedRows = () => {
+  return rowsOnFirstRead(() => {
     checkNodes(graph, ctx);
     return rows();
-  };
-  return new AsyncIterableResult(rowsOnFirstRead(checkedRows));
+  });
 }
 
 function runOn(ctx: Context, scope: RuntimeScope): Run {
@@ -206,7 +200,7 @@ function shapeRows<Row>(
   if (hiddenColumns.length === 0) {
     return consumeCollectionRows<Row>(callerRows, storageRows);
   }
-  return mapResultRows(consumeCollectionRows<StorageRow>(callerRows, storageRows), (row) => {
+  return mapRows(consumeCollectionRows<StorageRow>(callerRows, storageRows), (row) => {
     stripHiddenMappedFields(contract, namespaceId, modelName, row, hiddenColumns);
     return blindCast<Row, 'the row the read code shaped is the row the caller selected'>(row);
   });

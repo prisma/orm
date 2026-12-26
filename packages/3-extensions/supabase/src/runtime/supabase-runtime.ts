@@ -1,5 +1,6 @@
 import type { Contract } from '@internal/contract/types';
-import { AsyncIterableResult } from '@internal/framework-components/runtime';
+import type { AsyncIterableResult } from '@internal/framework-components/runtime';
+import { rowsOnFirstRead } from '@internal/framework-components/runtime';
 import { Ea_PostgresRuntimeImpl, type PostgresRuntime } from '@internal/postgres/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type {
@@ -194,7 +195,7 @@ export class SupabaseRuntimeImpl<
           plan: SqlOrmPlan<Row>,
           options?: ActivityExecuteOptions,
         ): AsyncIterableResult<Row> {
-          return streamOnSession(open(options), (session) => session.query<Row>(plan, options));
+          return rowsOnSession(open(options), (session) => session.query<Row>(plan, options));
         },
         execute(plan: SqlOrmPlan, options?: ActivityExecuteOptions): Promise<SqlStatementStats> {
           return executeOnSession(open(options), (session) => session.execute(plan, options));
@@ -204,7 +205,7 @@ export class SupabaseRuntimeImpl<
           params: Params,
           options?: ActivityExecuteOptions,
         ): AsyncIterableResult<Row> {
-          return streamOnSession<Row>(open(options), (session) =>
+          return rowsOnSession<Row>(open(options), (session) =>
             session[ea_preparedStatementQuery](statement, params, options),
           );
         },
@@ -281,33 +282,16 @@ export class SupabaseRuntimeImpl<
   }
 }
 
-// Opens a session when the stream is first read, releases it after the stream drains, and destroys it on a mid-stream error.
-function streamOnSession<Row>(
+// Opens a session when the rows are first read, releases it once they are read or the caller stops, and destroys it when anything fails.
+function rowsOnSession<Row>(
   open: () => Promise<BoundSession>,
-  rows: (session: BoundSession) => AsyncIterable<Row>,
+  rows: (session: BoundSession) => AsyncIterableResult<Row>,
 ): AsyncIterableResult<Row> {
-  return new AsyncIterableResult(rowsOnSession(open, rows));
-}
-
-async function* rowsOnSession<Row>(
-  open: () => Promise<BoundSession>,
-  rows: (session: BoundSession) => AsyncIterable<Row>,
-): AsyncGenerator<Row, void, unknown> {
-  const session = await open();
-  let errored = false;
-  try {
-    for await (const row of rows(session)) {
-      yield row;
-    }
-  } catch (err) {
-    errored = true;
-    await session.destroy(err).catch(() => undefined);
-    throw err;
-  } finally {
-    if (!errored) {
-      await session.release();
-    }
-  }
+  return rowsOnFirstRead(rows, {
+    open,
+    close: (session, failure) =>
+      failure === undefined ? session.release() : session.destroy(failure.error),
+  });
 }
 
 async function executeOnSession(

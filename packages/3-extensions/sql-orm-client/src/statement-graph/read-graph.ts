@@ -1,5 +1,5 @@
 import type { Contract } from '@internal/contract/types';
-import { AsyncIterableResult } from '@internal/framework-components/runtime';
+import { rowsOnFirstRead } from '@internal/framework-components/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { ActivitySource } from '@internal/sql-runtime';
 import { isToOneCardinality } from '../collection-contract';
@@ -8,7 +8,6 @@ import {
   type DescribeCollectionRowsOptions,
   describeCollectionQuery,
 } from '../collection-dispatch';
-import { rowsOnFirstRead } from '../collection-runtime';
 import { combineBranchEntries } from '../combine-branches';
 import { loadsIncludesPerRelation } from '../include-strategy';
 import { buildOrmQueryPlan, deriveParamsFromAst } from '../query-plan-meta';
@@ -43,11 +42,10 @@ export function describeGraphRead<Row>(
       selection: options.state.selectedFields,
       includes: includeTree(options.state.includes),
     }),
-    rows: (scope) => {
-      const read = () =>
-        queryGraph<Row>(graphOf(), { runtime: scope, context: options.context }, options);
-      return new AsyncIterableResult(rowsOnFirstRead(read));
-    },
+    rows: (scope) =>
+      rowsOnFirstRead(() =>
+        queryGraph<Row>(graphOf(), { runtime: scope, context: options.context }, options),
+      ),
   };
 }
 

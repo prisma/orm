@@ -1,6 +1,6 @@
-import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import { capabilityUnavailableMessage } from '@internal/sql-contract/capability-messages';
 import type { ProjectionItem, SelectAst } from '@internal/sql-relational-core/ast';
+import { rowsReadBy } from '../collection-runtime';
 import { ormError } from '../orm-errors';
 import { combineWhereExprs } from '../where-utils';
 import type { WrittenRowOwner } from '../written-keys';
@@ -209,14 +209,14 @@ export class WrittenRowCheck extends StatementNode<Keyed> {
       parameters: KEYS_PER_STATEMENT * this.keyColumns.length,
       bytes: Number.POSITIVE_INFINITY,
     });
-    return new AsyncIterableResult(this.#checkedRows(chunks, keys.length, run));
+    return rowsReadBy(() => this.#checkedRows(chunks, keys.length, run));
   }
 
-  async *#checkedRows(
+  async #checkedRows(
     chunks: readonly (readonly StorageRow[])[],
     written: number,
     run: Run,
-  ): AsyncGenerator<StorageRow, void, unknown> {
+  ): Promise<readonly StorageRow[]> {
     const { ast, refusals, otherVariant } = this;
     const found = await this.#rowsOf(ast, chunks, run);
     if (found.length < written) {
@@ -228,7 +228,7 @@ export class WrittenRowCheck extends StatementNode<Keyed> {
       }
       throw refusals.outside(written - found.length, written);
     }
-    yield* found;
+    return found;
   }
 
   async #rowsOf(

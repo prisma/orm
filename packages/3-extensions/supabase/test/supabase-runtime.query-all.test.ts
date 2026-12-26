@@ -1,3 +1,4 @@
+import { StatementRows } from '@internal/framework-components/runtime';
 import type { SqlQueryResult } from '@internal/sql-relational-core/ast';
 import { activitySource, withTransaction } from '@internal/sql-runtime';
 import { describe, expect, it, vi } from 'vitest';
@@ -72,3 +73,18 @@ describe.each(readers)('rows that are %s', (_reader, read) => {
     expect([connection.queryCalls, connection.transaction.queryCalls]).toEqual([[], []]);
   });
 });
+
+it.each(ways)(
+  'rows that are awaited are never asked for one by one through %s',
+  async (_way, way) => {
+    const next = vi.spyOn(StatementRows.prototype, 'next');
+    try {
+      const { runtime } = createTestSetup();
+      await way(runtime.forRole({ role: 'authenticated' }), async (rows) => await rows, runtime);
+
+      expect(next).not.toHaveBeenCalled();
+    } finally {
+      next.mockRestore();
+    }
+  },
+);

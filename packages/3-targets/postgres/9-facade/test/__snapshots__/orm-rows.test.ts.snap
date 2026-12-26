@@ -1,0 +1,361 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a prepared all() > ends when a loop stops at the first row 1`] = `
+"started orm-call | started statement | sent select | sent select | onRow 1 | ended statement stopped 1 | ended orm-call stopped
+[{"id":1,"title":"Hello","userId":1,"views":0}]"
+`;
+
+exports[`a prepared all() > sends the same, tells middleware the same and gives the same when awaited or looped over: ending the call fails 1`] = `
+"started orm-call | started statement | sent select | sent select | onRow 1 | onRow 2 | onRow 3 | ended statement succeeded 3 | ended orm-call succeeded
+rejects: ending failed"
+`;
+
+exports[`a prepared all() > sends the same, tells middleware the same and gives the same when awaited or looped over: every row is read 1`] = `
+"started orm-call | started statement | sent select | sent select | onRow 1 | onRow 2 | onRow 3 | ended statement succeeded 3 | ended orm-call succeeded
+[{"id":1,"title":"Hello","userId":1,"views":0},{"id":2,"title":"Hello","userId":1,"views":0},{"id":3,"title":"Hello","userId":1,"views":0}]"
+`;
+
+exports[`a prepared all() > sends the same, tells middleware the same and gives the same when awaited or looped over: middleware supplies the result of the call 1`] = `
+"started orm-call | ended orm-call succeeded
+[{"id":9,"title":"Hello","userId":1,"views":0}]"
+`;
+
+exports[`a prepared all() > sends the same, tells middleware the same and gives the same when awaited or looped over: middleware supplies the rows of the statement 1`] = `
+"started orm-call | started statement | ended statement succeeded 1 | ended orm-call succeeded
+[{"id":7,"title":"Kept","userId":1,"views":0}]"
+`;
+
+exports[`a prepared all() > sends the same, tells middleware the same and gives the same when awaited or looped over: row 2 cannot be decoded 1`] = `
+"started orm-call | started statement | sent select | sent select | onRow 1 | onRow 2 | ended statement failed 2 | ended orm-call failed
+rejects: RUNTIME.DECODE_FAILED"
+`;
+
+exports[`a prepared all() > sends the same, tells middleware the same and gives the same when awaited or looped over: row 2 is refused by onRow 1`] = `
+"started orm-call | started statement | sent select | sent select | onRow 1 | onRow 2 | ended statement failed 1 | ended orm-call failed
+rejects: onRow refused"
+`;
+
+exports[`a prepared all() > sends the same, tells middleware the same and gives the same when awaited or looped over: there is no row 1`] = `
+"started orm-call | started statement | sent select | sent select | ended statement succeeded 0 | ended orm-call succeeded
+[]"
+`;
+
+exports[`a prepared all() with a relation > ends when a loop stops at the first row 1`] = `
+"started orm-call | started statement | sent select | sent select | onRow 1 | onRow 2 | onRow 3 | ended statement succeeded 3 | ended orm-call stopped
+[{"id":1,"title":"Hello","userId":1,"views":0,"comments":[{"id":5,"body":"Hi","postId":1}]}]"
+`;
+
+exports[`a prepared all() with a relation > sends the same, tells middleware the same and gives the same when awaited or looped over: ending the call fails 1`] = `
+"started orm-call | started statement | sent select | sent select | onRow 1 | onRow 2 | onRow 3 | ended statement succeeded 3 | ended orm-call succeeded
+rejects: ending failed"
+`;
+
+exports[`a prepared all() with a relation > sends the same, tells middleware the same and gives the same when awaited or looped over: every row is read 1`] = `
+"started orm-call | started statement | sent select | sent select | onRow 1 | onRow 2 | onRow 3 | ended statement succeeded 3 | ended orm-call succeeded
+[{"id":1,"title":"Hello","userId":1,"views":0,"comments":[{"id":5,"body":"Hi","postId":1}]},{"id":2,"title":"Hello","userId":1,"views":0,"comments":[{"id":5,"body":"Hi","postId":1}]},{"id":3,"title":"Hello","userId":1,"views":0,"comments":[{"id":5,"body":"Hi","postId":1}]}]"
+`;
+
+exports[`a prepared all() with a relation > sends the same, tells middleware the same and gives the same when awaited or looped over: middleware supplies the result of the call 1`] = `
+"started orm-call | ended orm-call succeeded
+[{"id":9,"title":"Hello","userId":1,"views":0}]"
+`;
+
+exports[`a prepared all() with a relation > sends the same, tells middleware the same and gives the same when awaited or looped over: middleware supplies the rows of the statement 1`] = `
+"started orm-call | started statement | ended statement succeeded 1 | ended orm-call succeeded
+[{"id":7,"title":"Kept","userId":1,"views":0,"comments":[]}]"
+`;
+
+exports[`a prepared all() with a relation > sends the same, tells middleware the same and gives the same when awaited or looped over: row 2 cannot be decoded 1`] = `
+"started orm-call | started statement | sent select | sent select | onRow 1 | onRow 2 | ended statement failed 2 | ended orm-call failed
+rejects: RUNTIME.DECODE_FAILED"
+`;
+
+exports[`a prepared all() with a relation > sends the same, tells middleware the same and gives the same when awaited or looped over: row 2 is refused by onRow 1`] = `
+"started orm-call | started statement | sent select | sent select | onRow 1 | onRow 2 | ended statement failed 1 | ended orm-call failed
+rejects: onRow refused"
+`;
+
+exports[`a prepared all() with a relation > sends the same, tells middleware the same and gives the same when awaited or looped over: there is no row 1`] = `
+"started orm-call | started statement | sent select | sent select | ended statement succeeded 0 | ended orm-call succeeded
+[]"
+`;
+
+exports[`all() > ends when a loop stops at the first row 1`] = `
+"started orm-call | started statement | sent select | sent select | onRow 1 | ended statement stopped 1 | ended orm-call stopped
+[{"id":1,"title":"Hello","userId":1,"views":0}]"
+`;
+
+exports[`all() > sends the same, tells middleware the same and gives the same when awaited or looped over: ending the call fails 1`] = `
+"started orm-call | started statement | sent select | sent select | onRow 1 | onRow 2 | onRow 3 | ended statement succeeded 3 | ended orm-call succeeded
+rejects: ending failed"
+`;
+
+exports[`all() > sends the same, tells middleware the same and gives the same when awaited or looped over: every row is read 1`] = `
+"started orm-call | started statement | sent select | sent select | onRow 1 | onRow 2 | onRow 3 | ended statement succeeded 3 | ended orm-call succeeded
+[{"id":1,"title":"Hello","userId":1,"views":0},{"id":2,"title":"Hello","userId":1,"views":0},{"id":3,"title":"Hello","userId":1,"views":0}]"
+`;
+
+exports[`all() > sends the same, tells middleware the same and gives the same when awaited or looped over: middleware supplies the result of the call 1`] = `
+"started orm-call | ended orm-call succeeded
+[{"id":9,"title":"Hello","userId":1,"views":0}]"
+`;
+
+exports[`all() > sends the same, tells middleware the same and gives the same when awaited or looped over: middleware supplies the rows of the statement 1`] = `
+"started orm-call | started statement | ended statement succeeded 1 | ended orm-call succeeded
+[{"id":7,"title":"Kept","userId":1,"views":0}]"
+`;
+
+exports[`all() > sends the same, tells middleware the same and gives the same when awaited or looped over: row 2 cannot be decoded 1`] = `
+"started orm-call | started statement | sent select | sent select | onRow 1 | onRow 2 | ended statement failed 2 | ended orm-call failed
+rejects: RUNTIME.DECODE_FAILED"
+`;
+
+exports[`all() > sends the same, tells middleware the same and gives the same when awaited or looped over: row 2 is refused by onRow 1`] = `
+"started orm-call | started statement | sent select | sent select | onRow 1 | onRow 2 | ended statement failed 1 | ended orm-call failed
+rejects: onRow refused"
+`;
+
+exports[`all() > sends the same, tells middleware the same and gives the same when awaited or looped over: there is no row 1`] = `
+"started orm-call | started statement | sent select | sent select | ended statement succeeded 0 | ended orm-call succeeded
+[]"
+`;
+
+exports[`all() in a transaction > ends when a loop stops at the first row 1`] = `
+"sent select | started transaction | sent begin | started orm-call | started statement | sent select | onRow 1 | ended statement stopped 1 | ended orm-call stopped | sent commit | ended transaction succeeded
+[{"id":1,"title":"Hello","userId":1,"views":0}]"
+`;
+
+exports[`all() in a transaction > sends the same, tells middleware the same and gives the same when awaited or looped over: ending the call fails 1`] = `
+"sent select | started transaction | sent begin | started orm-call | started statement | sent select | onRow 1 | onRow 2 | onRow 3 | ended statement succeeded 3 | ended orm-call succeeded | sent rollback | ended transaction succeeded
+rejects: ending failed"
+`;
+
+exports[`all() in a transaction > sends the same, tells middleware the same and gives the same when awaited or looped over: every row is read 1`] = `
+"sent select | started transaction | sent begin | started orm-call | started statement | sent select | onRow 1 | onRow 2 | onRow 3 | ended statement succeeded 3 | ended orm-call succeeded | sent commit | ended transaction succeeded
+[{"id":1,"title":"Hello","userId":1,"views":0},{"id":2,"title":"Hello","userId":1,"views":0},{"id":3,"title":"Hello","userId":1,"views":0}]"
+`;
+
+exports[`all() in a transaction > sends the same, tells middleware the same and gives the same when awaited or looped over: middleware supplies the result of the call 1`] = `
+"sent select | started transaction | sent begin | started orm-call | ended orm-call succeeded | sent commit | ended transaction succeeded
+[{"id":9,"title":"Hello","userId":1,"views":0}]"
+`;
+
+exports[`all() in a transaction > sends the same, tells middleware the same and gives the same when awaited or looped over: middleware supplies the rows of the statement 1`] = `
+"sent select | started transaction | sent begin | started orm-call | started statement | ended statement succeeded 1 | ended orm-call succeeded | sent commit | ended transaction succeeded
+[{"id":7,"title":"Kept","userId":1,"views":0}]"
+`;
+
+exports[`all() in a transaction > sends the same, tells middleware the same and gives the same when awaited or looped over: row 2 cannot be decoded 1`] = `
+"sent select | started transaction | sent begin | started orm-call | started statement | sent select | onRow 1 | onRow 2 | ended statement failed 2 | ended orm-call failed | sent rollback | ended transaction succeeded
+rejects: RUNTIME.DECODE_FAILED"
+`;
+
+exports[`all() in a transaction > sends the same, tells middleware the same and gives the same when awaited or looped over: row 2 is refused by onRow 1`] = `
+"sent select | started transaction | sent begin | started orm-call | started statement | sent select | onRow 1 | onRow 2 | ended statement failed 1 | ended orm-call failed | sent rollback | ended transaction succeeded
+rejects: onRow refused"
+`;
+
+exports[`all() in a transaction > sends the same, tells middleware the same and gives the same when awaited or looped over: there is no row 1`] = `
+"sent select | started transaction | sent begin | started orm-call | started statement | sent select | ended statement succeeded 0 | ended orm-call succeeded | sent commit | ended transaction succeeded
+[]"
+`;
+
+exports[`all() with a relation > ends when a loop stops at the first row 1`] = `
+"started orm-call | started statement | sent select | sent select | onRow 1 | onRow 2 | onRow 3 | ended statement succeeded 3 | ended orm-call stopped
+[{"id":1,"title":"Hello","userId":1,"views":0,"comments":[{"id":5,"body":"Hi","postId":1}]}]"
+`;
+
+exports[`all() with a relation > sends the same, tells middleware the same and gives the same when awaited or looped over: ending the call fails 1`] = `
+"started orm-call | started statement | sent select | sent select | onRow 1 | onRow 2 | onRow 3 | ended statement succeeded 3 | ended orm-call succeeded
+rejects: ending failed"
+`;
+
+exports[`all() with a relation > sends the same, tells middleware the same and gives the same when awaited or looped over: every row is read 1`] = `
+"started orm-call | started statement | sent select | sent select | onRow 1 | onRow 2 | onRow 3 | ended statement succeeded 3 | ended orm-call succeeded
+[{"id":1,"title":"Hello","userId":1,"views":0,"comments":[{"id":5,"body":"Hi","postId":1}]},{"id":2,"title":"Hello","userId":1,"views":0,"comments":[{"id":5,"body":"Hi","postId":1}]},{"id":3,"title":"Hello","userId":1,"views":0,"comments":[{"id":5,"body":"Hi","postId":1}]}]"
+`;
+
+exports[`all() with a relation > sends the same, tells middleware the same and gives the same when awaited or looped over: middleware supplies the result of the call 1`] = `
+"started orm-call | ended orm-call succeeded
+[{"id":9,"title":"Hello","userId":1,"views":0}]"
+`;
+
+exports[`all() with a relation > sends the same, tells middleware the same and gives the same when awaited or looped over: middleware supplies the rows of the statement 1`] = `
+"started orm-call | started statement | ended statement succeeded 1 | ended orm-call succeeded
+[{"id":7,"title":"Kept","userId":1,"views":0,"comments":[]}]"
+`;
+
+exports[`all() with a relation > sends the same, tells middleware the same and gives the same when awaited or looped over: row 2 cannot be decoded 1`] = `
+"started orm-call | started statement | sent select | sent select | onRow 1 | onRow 2 | ended statement failed 2 | ended orm-call failed
+rejects: RUNTIME.DECODE_FAILED"
+`;
+
+exports[`all() with a relation > sends the same, tells middleware the same and gives the same when awaited or looped over: row 2 is refused by onRow 1`] = `
+"started orm-call | started statement | sent select | sent select | onRow 1 | onRow 2 | ended statement failed 1 | ended orm-call failed
+rejects: onRow refused"
+`;
+
+exports[`all() with a relation > sends the same, tells middleware the same and gives the same when awaited or looped over: there is no row 1`] = `
+"started orm-call | started statement | sent select | sent select | ended statement succeeded 0 | ended orm-call succeeded
+[]"
+`;
+
+exports[`createAll() > ends when a loop stops at the first row 1`] = `
+"started orm-call | started statement | sent select | sent insert | onRow 1 | ended statement stopped 1 | ended orm-call stopped
+[{"id":1,"title":"Hello","userId":1,"views":0}]"
+`;
+
+exports[`createAll() > sends the same, tells middleware the same and gives the same when awaited or looped over: ending the call fails 1`] = `
+"started orm-call | started statement | sent select | sent insert | onRow 1 | onRow 2 | onRow 3 | ended statement succeeded 3 | ended orm-call succeeded
+rejects: ending failed"
+`;
+
+exports[`createAll() > sends the same, tells middleware the same and gives the same when awaited or looped over: every row is read 1`] = `
+"started orm-call | started statement | sent select | sent insert | onRow 1 | onRow 2 | onRow 3 | ended statement succeeded 3 | ended orm-call succeeded
+[{"id":1,"title":"Hello","userId":1,"views":0},{"id":2,"title":"Hello","userId":1,"views":0},{"id":3,"title":"Hello","userId":1,"views":0}]"
+`;
+
+exports[`createAll() > sends the same, tells middleware the same and gives the same when awaited or looped over: middleware supplies the result of the call 1`] = `
+"started orm-call | ended orm-call succeeded
+[{"id":9,"title":"Hello","userId":1,"views":0}]"
+`;
+
+exports[`createAll() > sends the same, tells middleware the same and gives the same when awaited or looped over: middleware supplies the rows of the statement 1`] = `
+"started orm-call | started statement | ended statement succeeded 1 | ended orm-call succeeded
+[{"id":7,"title":"Kept","userId":1,"views":0}]"
+`;
+
+exports[`createAll() > sends the same, tells middleware the same and gives the same when awaited or looped over: row 2 cannot be decoded 1`] = `
+"started orm-call | started statement | sent select | sent insert | onRow 1 | onRow 2 | ended statement failed 2 | ended orm-call failed
+rejects: RUNTIME.DECODE_FAILED"
+`;
+
+exports[`createAll() > sends the same, tells middleware the same and gives the same when awaited or looped over: row 2 is refused by onRow 1`] = `
+"started orm-call | started statement | sent select | sent insert | onRow 1 | onRow 2 | ended statement failed 1 | ended orm-call failed
+rejects: onRow refused"
+`;
+
+exports[`createAll() > sends the same, tells middleware the same and gives the same when awaited or looped over: there is no row 1`] = `
+"started orm-call | started statement | sent select | sent insert | ended statement succeeded 0 | ended orm-call succeeded
+[]"
+`;
+
+exports[`deleteAll() > ends when a loop stops at the first row 1`] = `
+"started orm-call | started statement | sent select | sent delete | onRow 1 | ended statement stopped 1 | ended orm-call stopped
+[{"id":1,"title":"Hello","userId":1,"views":0}]"
+`;
+
+exports[`deleteAll() > sends the same, tells middleware the same and gives the same when awaited or looped over: ending the call fails 1`] = `
+"started orm-call | started statement | sent select | sent delete | onRow 1 | onRow 2 | onRow 3 | ended statement succeeded 3 | ended orm-call succeeded
+rejects: ending failed"
+`;
+
+exports[`deleteAll() > sends the same, tells middleware the same and gives the same when awaited or looped over: every row is read 1`] = `
+"started orm-call | started statement | sent select | sent delete | onRow 1 | onRow 2 | onRow 3 | ended statement succeeded 3 | ended orm-call succeeded
+[{"id":1,"title":"Hello","userId":1,"views":0},{"id":2,"title":"Hello","userId":1,"views":0},{"id":3,"title":"Hello","userId":1,"views":0}]"
+`;
+
+exports[`deleteAll() > sends the same, tells middleware the same and gives the same when awaited or looped over: middleware supplies the result of the call 1`] = `
+"started orm-call | ended orm-call succeeded
+[{"id":9,"title":"Hello","userId":1,"views":0}]"
+`;
+
+exports[`deleteAll() > sends the same, tells middleware the same and gives the same when awaited or looped over: middleware supplies the rows of the statement 1`] = `
+"started orm-call | started statement | ended statement succeeded 1 | ended orm-call succeeded
+[{"id":7,"title":"Kept","userId":1,"views":0}]"
+`;
+
+exports[`deleteAll() > sends the same, tells middleware the same and gives the same when awaited or looped over: row 2 cannot be decoded 1`] = `
+"started orm-call | started statement | sent select | sent delete | onRow 1 | onRow 2 | ended statement failed 2 | ended orm-call failed
+rejects: RUNTIME.DECODE_FAILED"
+`;
+
+exports[`deleteAll() > sends the same, tells middleware the same and gives the same when awaited or looped over: row 2 is refused by onRow 1`] = `
+"started orm-call | started statement | sent select | sent delete | onRow 1 | onRow 2 | ended statement failed 1 | ended orm-call failed
+rejects: onRow refused"
+`;
+
+exports[`deleteAll() > sends the same, tells middleware the same and gives the same when awaited or looped over: there is no row 1`] = `
+"started orm-call | started statement | sent select | sent delete | ended statement succeeded 0 | ended orm-call succeeded
+[]"
+`;
+
+exports[`updateAll() > ends when a loop stops at the first row 1`] = `
+"started orm-call | started statement | sent select | sent update | onRow 1 | ended statement stopped 1 | ended orm-call stopped
+[{"id":1,"title":"Hello","userId":1,"views":0}]"
+`;
+
+exports[`updateAll() > sends the same, tells middleware the same and gives the same when awaited or looped over: ending the call fails 1`] = `
+"started orm-call | started statement | sent select | sent update | onRow 1 | onRow 2 | onRow 3 | ended statement succeeded 3 | ended orm-call succeeded
+rejects: ending failed"
+`;
+
+exports[`updateAll() > sends the same, tells middleware the same and gives the same when awaited or looped over: every row is read 1`] = `
+"started orm-call | started statement | sent select | sent update | onRow 1 | onRow 2 | onRow 3 | ended statement succeeded 3 | ended orm-call succeeded
+[{"id":1,"title":"Hello","userId":1,"views":0},{"id":2,"title":"Hello","userId":1,"views":0},{"id":3,"title":"Hello","userId":1,"views":0}]"
+`;
+
+exports[`updateAll() > sends the same, tells middleware the same and gives the same when awaited or looped over: middleware supplies the result of the call 1`] = `
+"started orm-call | ended orm-call succeeded
+[{"id":9,"title":"Hello","userId":1,"views":0}]"
+`;
+
+exports[`updateAll() > sends the same, tells middleware the same and gives the same when awaited or looped over: middleware supplies the rows of the statement 1`] = `
+"started orm-call | started statement | ended statement succeeded 1 | ended orm-call succeeded
+[{"id":7,"title":"Kept","userId":1,"views":0}]"
+`;
+
+exports[`updateAll() > sends the same, tells middleware the same and gives the same when awaited or looped over: row 2 cannot be decoded 1`] = `
+"started orm-call | started statement | sent select | sent update | onRow 1 | onRow 2 | ended statement failed 2 | ended orm-call failed
+rejects: RUNTIME.DECODE_FAILED"
+`;
+
+exports[`updateAll() > sends the same, tells middleware the same and gives the same when awaited or looped over: row 2 is refused by onRow 1`] = `
+"started orm-call | started statement | sent select | sent update | onRow 1 | onRow 2 | ended statement failed 1 | ended orm-call failed
+rejects: onRow refused"
+`;
+
+exports[`updateAll() > sends the same, tells middleware the same and gives the same when awaited or looped over: there is no row 1`] = `
+"started orm-call | started statement | sent select | sent update | ended statement succeeded 0 | ended orm-call succeeded
+[]"
+`;
+
+exports[`updateAll() with a relation > ends when a loop stops at the first row 1`] = `
+"started orm-call | sent select | started transaction | sent begin | started statement | sent update | onRow 1 | onRow 2 | onRow 3 | ended statement succeeded 3 | started statement | sent select | onRow 1 | onRow 2 | onRow 3 | ended statement succeeded 3 | sent commit | ended transaction succeeded | ended orm-call stopped
+[{"id":1,"title":"Hello","userId":1,"views":0,"comments":[{"id":5,"body":"Hi","postId":1}]}]"
+`;
+
+exports[`updateAll() with a relation > sends the same, tells middleware the same and gives the same when awaited or looped over: ending the call fails 1`] = `
+"started orm-call | sent select | started transaction | sent begin | started statement | sent update | onRow 1 | onRow 2 | onRow 3 | ended statement succeeded 3 | started statement | sent select | onRow 1 | onRow 2 | onRow 3 | ended statement succeeded 3 | sent commit | ended transaction succeeded | ended orm-call succeeded
+rejects: ending failed"
+`;
+
+exports[`updateAll() with a relation > sends the same, tells middleware the same and gives the same when awaited or looped over: every row is read 1`] = `
+"started orm-call | sent select | started transaction | sent begin | started statement | sent update | onRow 1 | onRow 2 | onRow 3 | ended statement succeeded 3 | started statement | sent select | onRow 1 | onRow 2 | onRow 3 | ended statement succeeded 3 | sent commit | ended transaction succeeded | ended orm-call succeeded
+[{"id":1,"title":"Hello","userId":1,"views":0,"comments":[{"id":5,"body":"Hi","postId":1}]},{"id":2,"title":"Hello","userId":1,"views":0,"comments":[{"id":5,"body":"Hi","postId":1}]},{"id":3,"title":"Hello","userId":1,"views":0,"comments":[{"id":5,"body":"Hi","postId":1}]}]"
+`;
+
+exports[`updateAll() with a relation > sends the same, tells middleware the same and gives the same when awaited or looped over: middleware supplies the result of the call 1`] = `
+"started orm-call | ended orm-call succeeded
+[{"id":9,"title":"Hello","userId":1,"views":0}]"
+`;
+
+exports[`updateAll() with a relation > sends the same, tells middleware the same and gives the same when awaited or looped over: middleware supplies the rows of the statement 1`] = `
+"started orm-call | sent select | started transaction | sent begin | started statement | ended statement succeeded 1 | started statement | ended statement succeeded 1 | sent commit | ended transaction succeeded | ended orm-call succeeded
+[{"id":7,"title":"Kept","userId":1,"views":0,"comments":[]}]"
+`;
+
+exports[`updateAll() with a relation > sends the same, tells middleware the same and gives the same when awaited or looped over: row 2 cannot be decoded 1`] = `
+"started orm-call | sent select | started transaction | sent begin | started statement | sent update | onRow 1 | onRow 2 | onRow 3 | ended statement succeeded 3 | started statement | sent select | onRow 1 | onRow 2 | ended statement failed 2 | sent rollback | ended transaction succeeded | ended orm-call failed
+rejects: RUNTIME.DECODE_FAILED"
+`;
+
+exports[`updateAll() with a relation > sends the same, tells middleware the same and gives the same when awaited or looped over: row 2 is refused by onRow 1`] = `
+"started orm-call | sent select | started transaction | sent begin | started statement | sent update | onRow 1 | onRow 2 | ended statement failed 1 | sent rollback | ended transaction succeeded | ended orm-call failed
+rejects: onRow refused"
+`;
+
+exports[`updateAll() with a relation > sends the same, tells middleware the same and gives the same when awaited or looped over: there is no row 1`] = `
+"started orm-call | sent select | started transaction | sent begin | started statement | sent update | ended statement succeeded 0 | sent commit | ended transaction succeeded | ended orm-call succeeded
+[]"
+`;

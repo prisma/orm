@@ -1,4 +1,3 @@
-import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import type {
   InsertAst,
   ParamRef,
@@ -6,6 +5,7 @@ import type {
   SqlStatementStats,
 } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
+import { rowsReadBy } from '../collection-runtime';
 import type { WrittenRowOwner } from '../written-keys';
 import type { NodeId, StorageRow } from './edge';
 import { withColumns } from './filtered-statement';
@@ -65,7 +65,7 @@ export class Insert extends StatementNode<Payloads> {
     if (this.returns.length === 0) {
       return sumOfCounts(asts, run);
     }
-    return new AsyncIterableResult(rowsOfEach(asts, run));
+    return rowsReadBy(() => rowsOfEach(asts, run));
   }
 
   override checkIfCanRun(graph: Graph, id: NodeId, context: ExecutionContext): void {
@@ -81,13 +81,12 @@ export class Insert extends StatementNode<Payloads> {
   }
 }
 
-async function* rowsOfEach(
-  asts: readonly InsertAst[],
-  run: Run,
-): AsyncGenerator<StorageRow, void, unknown> {
+async function rowsOfEach(asts: readonly InsertAst[], run: Run): Promise<readonly StorageRow[]> {
+  const read: (readonly StorageRow[])[] = [];
   for (const ast of asts) {
-    yield* run.query(ast);
+    read.push(await run.query(ast));
   }
+  return read.flat();
 }
 
 async function sumOfCounts(asts: readonly InsertAst[], run: Run): Promise<SqlStatementStats> {

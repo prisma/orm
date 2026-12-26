@@ -4,7 +4,11 @@ import type {
   MetaBuilder,
   OperationKind,
 } from '@internal/framework-components/runtime';
-import { AsyncIterableResult, createMetaBuilder } from '@internal/framework-components/runtime';
+import {
+  type AsyncIterableResult,
+  createMetaBuilder,
+  rowsOnFirstRead,
+} from '@internal/framework-components/runtime';
 import type { HasCapabilities } from '@internal/sql-contract/capability-providers';
 import type { ExtractCodecTypes, SqlStorage } from '@internal/sql-contract/types';
 import { objectMemberNames } from '@internal/sql-operations/family-wiring';
@@ -79,7 +83,7 @@ import {
   collectionMethodTable,
   createCollectionMethods,
 } from './collection-methods';
-import { assertModelFieldNames, rowsOnFirstRead } from './collection-runtime';
+import { assertModelFieldNames } from './collection-runtime';
 import {
   type CollectionTables,
   createCollectionTables,
@@ -2511,7 +2515,7 @@ export class CollectionBase<
     conflictSkip?: InsertConflictSkip,
   ): (queryable: CollectionQueryable) => AsyncIterableResult<Row> {
     if (data.length === 0) {
-      return () => new AsyncIterableResult(rowsOnFirstRead<Row>(() => []));
+      return () => rowsOnFirstRead<Row>(() => []);
     }
 
     const rows = blindCast<

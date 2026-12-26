@@ -12,7 +12,6 @@ import {
   createStorageRowMapper,
   mapModelDataToStorageRow,
   mapPolymorphicRow,
-  mapResultRows,
   mapStorageRowToModelFields,
   stripHiddenMappedFields,
 } from '../src/collection-runtime';
@@ -98,18 +97,6 @@ describe('collection-runtime', () => {
       raw: { id: 1, user_id: 2 },
       mapped: { id: 1, userId: 2 },
     });
-  });
-
-  it('mapResultRows() maps async iterable rows', async () => {
-    const source = new AsyncIterableResult(
-      (async function* () {
-        yield 1;
-        yield 2;
-      })(),
-    );
-
-    const mapped = mapResultRows(source, (value) => value * 10);
-    expect(await mapped.toArray()).toEqual([10, 20]);
   });
 
   it('acquireRuntimeScope() handles direct runtimes and connection scopes', async () => {

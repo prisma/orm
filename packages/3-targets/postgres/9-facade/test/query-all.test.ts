@@ -1,5 +1,6 @@
+import { StatementRows } from '@internal/framework-components/runtime';
 import pg from 'pg';
-import { describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import postgres, { type PostgresClient } from '../src/runtime/postgres';
 import { contractFromJson } from '../src/static/contract-from-json';
 import type { Contract } from './fixtures/generated/contract';
@@ -70,6 +71,14 @@ const ways: Record<string, (db: Db, read: (rows: Read) => Promise<unknown>) => P
   'an ORM read with a relation': (db, read) => read(db.orm.public.Post.include('comments').all()),
   'an ORM read in a transaction': (db, read) =>
     db.transaction((tx) => read(tx.orm.public.Post.all())),
+  'a prepared ORM read': async (db, read) => {
+    const statement = await db.prepare({}, () => db.orm.public.Post.prepared.all());
+    return read(statement.query(db.runtime(), {}));
+  },
+  'an ORM write that returns its rows': (db, read) =>
+    read(db.orm.public.Post.where({ userId: 1 }).updateAll({ views: 0 })),
+  'an ORM write that returns its rows with a relation': (db, read) =>
+    read(db.orm.public.Post.where({ id: 1 }).include('comments').updateAll({ views: 0 })),
 };
 
 const readers: ReadonlyArray<readonly [string, (rows: Read) => Promise<unknown>]> = [
@@ -89,7 +98,25 @@ describe.each(readers)('rows that are %s', (_reader, read) => {
     await way(db, read);
 
     const reads = sent.filter(({ types }) => types !== undefined);
-    expect(reads.map(({ rowMode }) => rowMode)).toEqual(['array']);
+    expect(new Set(reads.map(({ rowMode }) => rowMode))).toEqual(new Set(['array']));
+  });
+});
+
+describe('rows that are awaited', () => {
+  const next = vi.spyOn(StatementRows.prototype, 'next');
+  afterEach(() => next.mockClear());
+  afterAll(() => next.mockRestore());
+
+  it.each(Object.entries(ways))('are never asked for one by one through %s', async (_way, way) => {
+    await way(setup().db, async (rows) => await rows);
+
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('are asked for one by one in a loop, which the check above would see', async () => {
+    for await (const _row of setup().db.orm.public.Post.all());
+
+    expect(next).toHaveBeenCalled();
   });
 });
 

@@ -16,8 +16,10 @@
 
 import type { Contract } from '@internal/contract/types';
 import {
-  AsyncIterableResult,
+  type AsyncIterableResult,
   isRuntimeError,
+  mapRows,
+  rowsOnFirstRead,
   runtimeError,
 } from '@internal/framework-components/runtime';
 import type { SqlStorage, StorageColumn } from '@internal/sql-contract/types';
@@ -43,10 +45,9 @@ import {
   createPolymorphicRowMapper,
   createStorageRowMapper,
   mapPolymorphicRow,
-  mapResultRows,
   mapStorageRowToModelFields,
   type RowEnvelope,
-  rowsOnFirstRead,
+  rowsReadBy,
   stripHiddenMappedFields,
 } from './collection-runtime';
 import {
@@ -107,28 +108,24 @@ export function consumeCollectionRows<Row>(
     return consumeIncludeRows<Row>(context, state, namespaceId, modelName, rows);
   }
   const polyInfo = resolvePolymorphismInfo(contract, namespaceId, modelName);
-  const mapper = polyInfo
-    ? (rawRow: Record<string, unknown>) =>
-        blindCast<
-          Row,
-          'collection row generic is supplied by the caller and matched to the selected model shape'
-        >(
-          mapPolymorphicRow(
-            contract,
-            namespaceId,
-            modelName,
-            polyInfo,
-            state.tables,
-            rawRow,
-            state.variantValue,
-          ),
+  const mapRow = polyInfo
+    ? (row: Record<string, unknown>) =>
+        mapPolymorphicRow(
+          contract,
+          namespaceId,
+          modelName,
+          polyInfo,
+          state.tables,
+          row,
+          state.variantValue,
         )
-    : (rawRow: Record<string, unknown>) =>
-        blindCast<
-          Row,
-          'collection row generic is supplied by the caller and matched to the selected model shape'
-        >(mapStorageRowToModelFields(contract, namespaceId, modelName, rawRow));
-  return mapResultRows(rows, mapper);
+    : createStorageRowMapper(contract, namespaceId, modelName);
+  return mapRows(rows, (row) =>
+    blindCast<
+      Row,
+      'collection row generic is supplied by the caller and matched to the selected model shape'
+    >(mapRow(row)),
+  );
 }
 
 /** The columns of each level of an include tree that other statements read and the caller did not select, and those of the levels below, by the key their rows are attached under. */
@@ -169,18 +166,14 @@ export function consumeRowsWithAttachedIncludes<Row>(
   rows: AsyncIterableResult<Record<string, unknown>>,
   hidden: HiddenColumns,
 ): AsyncIterableResult<Row> {
-  return new AsyncIterableResult(rowsWithAttachedIncludes<Row>(options, rows, hidden));
-}
-
-async function* rowsWithAttachedIncludes<Row>(
-  { context, state, modelName, namespaceId }: DescribeCollectionRowsOptions,
-  rows: AsyncIterableResult<Record<string, unknown>>,
-  hidden: HiddenColumns,
-): AsyncGenerator<Row, void, unknown> {
-  const shape = await attachedIncludeRowShaper(context, namespaceId, modelName, state, hidden);
-  for await (const row of rows) {
-    yield blindCast<Row, 'collection row generic matches the selected model shape'>(shape(row));
-  }
+  const { context, state, modelName, namespaceId } = options;
+  return rowsOnFirstRead(
+    (shape: RowShaper) =>
+      mapRows(rows, (row) =>
+        blindCast<Row, 'collection row generic matches the selected model shape'>(shape(row)),
+      ),
+    { open: () => attachedIncludeRowShaper(context, namespaceId, modelName, state, hidden) },
+  );
 }
 
 type RowShaper = (row: Record<string, unknown>) => Record<string, unknown>;
@@ -321,25 +314,24 @@ function createPreparedRowsConsumer<Row>(
   const castRow = (row: Record<string, unknown>) =>
     blindCast<Row, 'collection row generic matches the selected model shape'>(row);
   if (includes.length === 0) {
-    return (rows) => mapResultRows(rows, (row) => castRow(mapRow(row)));
+    return (rows) => mapRows(rows, (row) => castRow(mapRow(row)));
   }
-  return (rows) =>
-    new AsyncIterableResult(preparedRowsWithIncludes(rows, mapRow, includes, castRow));
+  return (rows) => rowsReadBy(() => preparedRowsWithIncludes(rows, mapRow, includes, castRow));
 }
 
-async function* preparedRowsWithIncludes<Row>(
+async function preparedRowsWithIncludes<Row>(
   rows: AsyncIterableResult<Record<string, unknown>>,
   mapRow: RowShaper,
   includes: readonly IncludeConsumer[],
   castRow: (row: Record<string, unknown>) => Row,
-): AsyncGenerator<Row, void, unknown> {
+): Promise<readonly Row[]> {
   const parents = (await rows.toArray()).map((raw) => ({ raw, mapped: mapRow(raw) }));
   for (const parent of parents) {
     for (const include of includes) {
       parent.mapped[include.name] = await include.consume(parent.raw[include.alias]);
     }
   }
-  for (const parent of parents) yield castRow(parent.mapped);
+  return parents.map((parent) => castRow(parent.mapped));
 }
 
 function createPreparedIncludeConsumer(
@@ -556,7 +548,7 @@ export function describeCollectionQuery<Row>(
   };
   return {
     hashInput: planHashInput(() => query().plan),
-    rows: (scope) => new AsyncIterableResult(rowsOnFirstRead(() => runQuery(scope, query()))),
+    rows: (scope) => rowsOnFirstRead(() => runQuery(scope, query())),
   };
 }
 
@@ -583,22 +575,20 @@ function consumeIncludeRows<Row>(
   modelName: string,
   rows: AsyncIterableResult<Record<string, unknown>>,
 ): AsyncIterableResult<Row> {
-  return new AsyncIterableResult(
-    rowsWithIncludes<Row>(context, state, namespaceId, modelName, rows),
-  );
+  return rowsReadBy(() => rowsWithIncludes<Row>(context, state, namespaceId, modelName, rows));
 }
 
-async function* rowsWithIncludes<Row>(
+async function rowsWithIncludes<Row>(
   context: CodecExecutionContext,
   state: CollectionState,
   namespaceId: string,
   modelName: string,
   rows: AsyncIterableResult<Record<string, unknown>>,
-): AsyncGenerator<Row, void, unknown> {
+): Promise<readonly Row[]> {
   const { contract } = context;
   const parentRowsRaw = await rows.toArray();
   if (parentRowsRaw.length === 0) {
-    return;
+    return [];
   }
 
   const polyInfo = resolvePolymorphismInfo(contract, namespaceId, modelName);
@@ -630,12 +620,12 @@ async function* rowsWithIncludes<Row>(
     }
   }
 
-  for (const row of parentRows) {
-    yield blindCast<
+  return parentRows.map((row) =>
+    blindCast<
       Row,
       'collection row generic is supplied by the caller and matched to the selected model shape'
-    >(row.mapped);
-  }
+    >(row.mapped),
+  );
 }
 
 /**

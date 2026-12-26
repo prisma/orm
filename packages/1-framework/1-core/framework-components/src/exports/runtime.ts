@@ -37,6 +37,7 @@ export {
 export type { ExecutionPlan, QueryPlan, ResultType } from '../execution/query-plan';
 export { checkAborted, raceAgainstAbort } from '../execution/race-against-abort';
 export { RowSource } from '../execution/row-source';
+export { rowsOnFirstRead } from '../execution/rows-on-first-read';
 export { executeStatement, streamStatement } from '../execution/run-with-middleware';
 export type { RuntimeCoreOptions } from '../execution/runtime-core';
 export { RuntimeCore } from '../execution/runtime-core';

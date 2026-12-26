@@ -1,5 +1,5 @@
 import type { Contract } from '@internal/contract/types';
-import { AsyncIterableResult } from '@internal/framework-components/runtime';
+import { type AsyncIterableResult, rowsOnFirstRead } from '@internal/framework-components/runtime';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { RuntimeScope } from '@internal/sql-relational-core/types';
 import { callerField } from './collection-column-mapping';
@@ -246,27 +246,9 @@ export function mapModelDataToStorageRow(
   return mapped;
 }
 
-export function mapResultRows<TIn, TOut>(
-  result: AsyncIterableResult<TIn>,
-  mapper: (value: TIn) => TOut,
-): AsyncIterableResult<TOut> {
-  return new AsyncIterableResult(mappedRows(result, mapper));
-}
-
-async function* mappedRows<TIn, TOut>(
-  result: AsyncIterableResult<TIn>,
-  mapper: (value: TIn) => TOut,
-): AsyncGenerator<TOut, void, unknown> {
-  for await (const value of result) {
-    yield mapper(value);
-  }
-}
-
-/** The rows of what `open` returns, which is called on the first read. */
-export async function* rowsOnFirstRead<Row>(
-  open: () => AsyncIterable<Row> | Iterable<Row>,
-): AsyncGenerator<Row, void, unknown> {
-  yield* open();
+/** The rows that `read` resolves to. It runs on the first read. */
+export function rowsReadBy<Row>(read: () => Promise<readonly Row[]>): AsyncIterableResult<Row> {
+  return rowsOnFirstRead((rows: readonly Row[]) => rows, { open: read });
 }
 
 export async function acquireRuntimeScope(
