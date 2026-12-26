@@ -188,11 +188,18 @@ Writes other than `create` and `createAll` require a `where`. Updating an embedd
 
 ---
 
+## Planned, not available yet: transactions
+
+Prisma 8 is meant to support transactions on MongoDB, so that changes to several documents are either all stored or not stored at all. The Mongo client does not have them yet: it has no `db.transaction(...)`. The runtime beneath it can run a transaction. Transactions need a replica set or a sharded cluster, because MongoDB itself does not run transactions on a standalone server.
+
+Prisma ORM 6 had transactions on MongoDB. Until the Mongo client has them, an application that uses them has no equivalent in the client to move to.
+
+---
+
 ## What Prisma 8 does NOT promise (for Mongo)
 
 - **Portability between SQL and Mongo.** The contract model is shared, but a SQL contract and a Mongo contract are not interchangeable, and the ORM surfaces differ: the SQL ORM's `where` takes a callback with typed operators, Mongo's takes an object or a filter expression.
 - **Referential integrity.** Prisma 8 does not enforce referential actions on MongoDB: deleting a document does not cascade to, restrict on, or null out the documents that reference it.
-- **`db.transaction(...)`.** The Mongo client does not have it yet. The runtime beneath it can run a transaction.
 - **Change streams.** There is no change-stream surface.
 - **Hiding that it's MongoDB.** Embedded documents, `ObjectId`, array operations and aggregation pipelines are all concepts the user will meet. Prisma 8 makes them type-safe, not invisible.
 - **Field-level encryption.** MongoDB's CSFLE and Queryable Encryption are driver-level concerns that Prisma 8 does not manage.
@@ -201,7 +208,7 @@ Writes other than `create` and `createAll` require a `where`. Updating an embedd
 
 ## Where Prisma 8 sits in the ecosystem
 
-| Concern | Raw `mongodb` driver | Mongoose | Prisma ORM 7 (Mongo) | **Prisma 8** |
+| Concern | Raw `mongodb` driver | Mongoose | Prisma ORM 6 (Mongo) | **Prisma 8** |
 |---|---|---|---|---|
 | Schema definition | ❌ None | 🟡 JS schemas, partial TS | 🟡 PSL (composite types) | ✅ Contract (PSL or TS, value objects for embedded documents) |
 | Type safety (queries) | 🟡 Top-level only | ❌ FilterQuery → any | 🟡 Generated | 🟡 Typed roots, fields and equality filters; operator filters name fields as strings; typed pipeline builder |
