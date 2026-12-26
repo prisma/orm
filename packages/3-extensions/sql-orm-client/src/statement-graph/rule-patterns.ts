@@ -81,7 +81,7 @@ function oneTableReadOf(ast: SelectAst): TableSource | undefined {
     : undefined;
 }
 
-/** The parts of a collection's state that also decide, besides its condition, which rows a read finds or locks. Each is a clause of the read's statement or changes its source, so `foldRule` and `deleteRule` keep such a read. */
+/** The parts of a collection's state that also decide, besides its condition, which rows a read finds or locks. Each is a clause of the read's statement or changes its source, so `foldRule` and `deleteRule` keep such a read. A cursor is not one of them: a read turns it into a part of its condition. */
 export const clausesBesidesCondition = [
   'distinct',
   'distinctOn',

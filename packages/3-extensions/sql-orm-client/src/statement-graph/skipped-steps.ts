@@ -1,8 +1,8 @@
 import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { ProjectionItem } from '@internal/sql-relational-core/ast';
+import { invariant } from '@internal/utils/assertions';
 import { hasContractCapability } from '../collection-contract';
-import { joinsVariantTables } from '../collection-tables';
 import { columnsReadWithoutJoins } from '../query-plan-select';
 import type { CollectionState } from '../types';
 import type { Graph } from './graph';
@@ -39,15 +39,26 @@ export function skipsLookupOfUpdateFirst(
   );
 }
 
-/** The columns that `foldRule` and `deleteRule` would make a delete return in place of the lookup of its rows, when they would fold that lookup. `deleteFirst()` asks only when the call names the row by a unique key: any other lookup has a limit. */
+/**
+ * The columns that `foldRule` and `deleteRule` would make a delete return in place of the lookup of its rows, when they would fold that lookup.
+ *
+ * The delete then removes every row that matches the call's condition. `everyMatch` says whether the call means that: `deleteAll()` always does, `deleteFirst()` only when the condition names one row by a unique key.
+ */
 export function columnsReturnedByDelete(
   contract: Contract<SqlStorage>,
   modelName: string,
   state: CollectionState,
+  everyMatch: boolean,
 ): readonly ProjectionItem[] | undefined {
+  if (!everyMatch) {
+    return undefined;
+  }
+  invariant(
+    state.cursor === undefined,
+    'a delete of every matching row has a cursor, which is not part of its condition, so it would also remove the rows before the cursor; refuse the call or choose the rows with a read',
+  );
   return hasContractCapability(contract, 'db.returning') &&
     state.includes.length === 0 &&
-    !joinsVariantTables(state.tables, state.variantValue) &&
     readsByConditionOnly(state)
     ? columnsReadWithoutJoins(contract, modelName, state)
     : undefined;

@@ -331,7 +331,7 @@ export function deleteAllGraph(collection: DescribeCollectionRowsOptions, return
     return b.graph;
   }
   const where = whereOf(collection);
-  const returned = columnsReturnedByDelete(context.contract, modelName, state);
+  const returned = columnsReturnedByDelete(context.contract, modelName, state, true);
   if (returned !== undefined) {
     b.graph.setResult(deleteRowsReturning(b, state.tables, where, returned));
     return b.graph;
@@ -587,9 +587,7 @@ export function deleteFirstGraph(collection: DescribeCollectionRowsOptions): Gra
   const b = builderOf(collection);
   requireIdentityColumns(collection, 'deleteFirst()');
   const named = namedRowOf(collection);
-  const returned = named.byUniqueKey
-    ? columnsReturnedByDelete(context.contract, modelName, state)
-    : undefined;
+  const returned = columnsReturnedByDelete(context.contract, modelName, state, named.byUniqueKey);
   if (returned !== undefined) {
     b.graph.setResult(deleteRowsReturning(b, state.tables, named.where, returned));
     return b.graph;

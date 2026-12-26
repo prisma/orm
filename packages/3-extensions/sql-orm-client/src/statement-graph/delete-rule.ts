@@ -11,7 +11,7 @@ import type { Rule } from './rules';
  *
  * With `RETURNING` the delete reports the rows it removed, so it takes the place of that read and the call is a single statement.
  *
- * Only a `deleteFirst()` by a unique key with a `limit()` reaches this rule. `columnsReturnedByDelete` recognizes the other deletes whose read this rule would replace, and their read is never built. `skipped-steps-cases.ts` in the tests plans them with it and compares.
+ * Every delete is offered to this rule, but the only one it still changes is a `deleteFirst()` by a unique key with a `limit()`. `columnsReturnedByDelete` recognizes the others whose read this rule would replace, and their read is never built. `skipped-steps-cases.ts` in the tests plans them with it and compares.
  */
 export const deleteRule: Rule = (graph, node, inputs) => {
   if (

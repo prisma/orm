@@ -60,6 +60,7 @@ import {
   buildMtiJoins,
   buildPrimaryKeyJoinOn,
   buildStateWhere,
+  variantsJoinedBy,
   wrapWithRowNumberDedup,
 } from './query-plan-source';
 import { augmentSelectionForJoinColumns } from './selection-shaping';
@@ -1740,10 +1741,13 @@ export function columnsReadWithoutJoins(
   modelName: string,
   state: CollectionState,
 ): readonly ProjectionItem[] | undefined {
-  const { projectionState, joins, projection } = buildRootPolymorphism(contract, state, modelName);
-  return joins.length > 0
-    ? undefined
-    : [...ownColumns(contract, modelName, projectionState), ...projection];
+  const { namespaceId } = state.tables.root.storage;
+  const polyInfo = resolvePolymorphismInfo(contract, namespaceId, modelName);
+  if (polyInfo && variantsJoinedBy(polyInfo, state.variantValue).length > 0) {
+    return undefined;
+  }
+  const { projectionState, projection } = buildRootPolymorphism(contract, state, modelName);
+  return [...ownColumns(contract, modelName, projectionState), ...projection];
 }
 
 function buildRootPolymorphism(

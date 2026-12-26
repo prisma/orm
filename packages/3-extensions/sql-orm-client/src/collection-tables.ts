@@ -22,14 +22,6 @@ export interface CollectionTables {
   readonly variants: ReadonlyMap<string, AliasedTable>;
 }
 
-/** Whether a read of a collection narrowed to `variantValue`, or to no variant, joins tables of variants. */
-export function joinsVariantTables(
-  { variants }: CollectionTables,
-  variantValue: string | undefined,
-): boolean {
-  return variantValue === undefined ? variants.size > 0 : variants.has(variantValue);
-}
-
 function createModelTables(
   contract: Contract<SqlStorage>,
   scope: TableScope,
