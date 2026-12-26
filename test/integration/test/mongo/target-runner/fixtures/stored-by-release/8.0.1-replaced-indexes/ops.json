@@ -1,0 +1,542 @@
+[
+  {
+    "id": "index.orders.drop(a_1)",
+    "label": "Drop index a_1 on orders (a:1)",
+    "operationClass": "widening",
+    "precheck": [
+      {
+        "description": "index a_1 exists on orders with the expected keys and options",
+        "source": {
+          "kind": "listIndexes",
+          "collection": "orders"
+        },
+        "filter": {
+          "kind": "and",
+          "exprs": [
+            {
+              "kind": "field",
+              "field": "name",
+              "op": "$eq",
+              "value": "a_1"
+            },
+            {
+              "kind": "and",
+              "exprs": [
+                {
+                  "kind": "field",
+                  "field": "key",
+                  "op": "$eq",
+                  "value": {
+                    "a": 1
+                  }
+                },
+                {
+                  "kind": "not",
+                  "expr": {
+                    "kind": "field",
+                    "field": "unique",
+                    "op": "$eq",
+                    "value": true
+                  }
+                },
+                {
+                  "kind": "not",
+                  "expr": {
+                    "kind": "field",
+                    "field": "sparse",
+                    "op": "$eq",
+                    "value": true
+                  }
+                },
+                {
+                  "kind": "exists",
+                  "field": "expireAfterSeconds",
+                  "exists": false
+                },
+                {
+                  "kind": "exists",
+                  "field": "partialFilterExpression",
+                  "exists": false
+                },
+                {
+                  "kind": "exists",
+                  "field": "wildcardProjection",
+                  "exists": false
+                },
+                {
+                  "kind": "exists",
+                  "field": "collation",
+                  "exists": false
+                }
+              ]
+            }
+          ]
+        },
+        "expect": "exists",
+        "object": "an index named \"a_1\" in \"orders\""
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop index a_1 on orders",
+        "command": {
+          "kind": "dropIndex",
+          "collection": "orders",
+          "name": "a_1"
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "index a_1 no longer exists on orders",
+        "source": {
+          "kind": "listIndexes",
+          "collection": "orders"
+        },
+        "filter": {
+          "kind": "field",
+          "field": "name",
+          "op": "$eq",
+          "value": "a_1"
+        },
+        "expect": "notExists",
+        "object": "an index named \"a_1\" in \"orders\""
+      }
+    ]
+  },
+  {
+    "id": "index.orders.drop(b_1)",
+    "label": "Drop index b_1 on orders (b:1)",
+    "operationClass": "widening",
+    "precheck": [
+      {
+        "description": "index b_1 exists on orders with the expected keys and options",
+        "source": {
+          "kind": "listIndexes",
+          "collection": "orders"
+        },
+        "filter": {
+          "kind": "and",
+          "exprs": [
+            {
+              "kind": "field",
+              "field": "name",
+              "op": "$eq",
+              "value": "b_1"
+            },
+            {
+              "kind": "and",
+              "exprs": [
+                {
+                  "kind": "field",
+                  "field": "key",
+                  "op": "$eq",
+                  "value": {
+                    "b": 1
+                  }
+                },
+                {
+                  "kind": "not",
+                  "expr": {
+                    "kind": "field",
+                    "field": "unique",
+                    "op": "$eq",
+                    "value": true
+                  }
+                },
+                {
+                  "kind": "not",
+                  "expr": {
+                    "kind": "field",
+                    "field": "sparse",
+                    "op": "$eq",
+                    "value": true
+                  }
+                },
+                {
+                  "kind": "exists",
+                  "field": "expireAfterSeconds",
+                  "exists": false
+                },
+                {
+                  "kind": "exists",
+                  "field": "partialFilterExpression",
+                  "exists": false
+                },
+                {
+                  "kind": "exists",
+                  "field": "wildcardProjection",
+                  "exists": false
+                },
+                {
+                  "kind": "exists",
+                  "field": "collation",
+                  "exists": false
+                }
+              ]
+            }
+          ]
+        },
+        "expect": "exists",
+        "object": "an index named \"b_1\" in \"orders\""
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop index b_1 on orders",
+        "command": {
+          "kind": "dropIndex",
+          "collection": "orders",
+          "name": "b_1"
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "index b_1 no longer exists on orders",
+        "source": {
+          "kind": "listIndexes",
+          "collection": "orders"
+        },
+        "filter": {
+          "kind": "field",
+          "field": "name",
+          "op": "$eq",
+          "value": "b_1"
+        },
+        "expect": "notExists",
+        "object": "an index named \"b_1\" in \"orders\""
+      }
+    ]
+  },
+  {
+    "id": "index.orders.create(a_1)",
+    "label": "Create index a_1 on orders (a:1)",
+    "operationClass": "additive",
+    "precheck": [
+      {
+        "description": "no index named a_1 exists on orders",
+        "source": {
+          "kind": "listIndexes",
+          "collection": "orders"
+        },
+        "filter": {
+          "kind": "field",
+          "field": "name",
+          "op": "$eq",
+          "value": "a_1"
+        },
+        "expect": "notExists",
+        "object": "an index named \"a_1\" in \"orders\""
+      },
+      {
+        "description": "no index with the same keys and options exists on orders",
+        "source": {
+          "kind": "listIndexes",
+          "collection": "orders"
+        },
+        "filter": {
+          "kind": "and",
+          "exprs": [
+            {
+              "kind": "field",
+              "field": "key",
+              "op": "$eq",
+              "value": {
+                "a": 1
+              }
+            },
+            {
+              "kind": "field",
+              "field": "unique",
+              "op": "$eq",
+              "value": true
+            },
+            {
+              "kind": "not",
+              "expr": {
+                "kind": "field",
+                "field": "sparse",
+                "op": "$eq",
+                "value": true
+              }
+            },
+            {
+              "kind": "exists",
+              "field": "expireAfterSeconds",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "partialFilterExpression",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "wildcardProjection",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "collation",
+              "exists": false
+            }
+          ]
+        },
+        "expect": "notExists",
+        "object": "an index on { a: 1 } in \"orders\""
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index a_1 on orders",
+        "command": {
+          "kind": "createIndex",
+          "collection": "orders",
+          "keys": [
+            {
+              "direction": 1,
+              "field": "a"
+            }
+          ],
+          "unique": true,
+          "name": "a_1"
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "index a_1 exists on orders",
+        "source": {
+          "kind": "listIndexes",
+          "collection": "orders"
+        },
+        "filter": {
+          "kind": "and",
+          "exprs": [
+            {
+              "kind": "field",
+              "field": "name",
+              "op": "$eq",
+              "value": "a_1"
+            },
+            {
+              "kind": "and",
+              "exprs": [
+                {
+                  "kind": "field",
+                  "field": "key",
+                  "op": "$eq",
+                  "value": {
+                    "a": 1
+                  }
+                },
+                {
+                  "kind": "field",
+                  "field": "unique",
+                  "op": "$eq",
+                  "value": true
+                },
+                {
+                  "kind": "not",
+                  "expr": {
+                    "kind": "field",
+                    "field": "sparse",
+                    "op": "$eq",
+                    "value": true
+                  }
+                },
+                {
+                  "kind": "exists",
+                  "field": "expireAfterSeconds",
+                  "exists": false
+                },
+                {
+                  "kind": "exists",
+                  "field": "partialFilterExpression",
+                  "exists": false
+                },
+                {
+                  "kind": "exists",
+                  "field": "wildcardProjection",
+                  "exists": false
+                },
+                {
+                  "kind": "exists",
+                  "field": "collation",
+                  "exists": false
+                }
+              ]
+            }
+          ]
+        },
+        "expect": "exists"
+      }
+    ]
+  },
+  {
+    "id": "index.orders.create(b_1)",
+    "label": "Create index b_1 on orders (b:1)",
+    "operationClass": "additive",
+    "precheck": [
+      {
+        "description": "no index named b_1 exists on orders",
+        "source": {
+          "kind": "listIndexes",
+          "collection": "orders"
+        },
+        "filter": {
+          "kind": "field",
+          "field": "name",
+          "op": "$eq",
+          "value": "b_1"
+        },
+        "expect": "notExists",
+        "object": "an index named \"b_1\" in \"orders\""
+      },
+      {
+        "description": "no index with the same keys and options exists on orders",
+        "source": {
+          "kind": "listIndexes",
+          "collection": "orders"
+        },
+        "filter": {
+          "kind": "and",
+          "exprs": [
+            {
+              "kind": "field",
+              "field": "key",
+              "op": "$eq",
+              "value": {
+                "b": 1
+              }
+            },
+            {
+              "kind": "field",
+              "field": "unique",
+              "op": "$eq",
+              "value": true
+            },
+            {
+              "kind": "not",
+              "expr": {
+                "kind": "field",
+                "field": "sparse",
+                "op": "$eq",
+                "value": true
+              }
+            },
+            {
+              "kind": "exists",
+              "field": "expireAfterSeconds",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "partialFilterExpression",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "wildcardProjection",
+              "exists": false
+            },
+            {
+              "kind": "exists",
+              "field": "collation",
+              "exists": false
+            }
+          ]
+        },
+        "expect": "notExists",
+        "object": "an index on { b: 1 } in \"orders\""
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index b_1 on orders",
+        "command": {
+          "kind": "createIndex",
+          "collection": "orders",
+          "keys": [
+            {
+              "direction": 1,
+              "field": "b"
+            }
+          ],
+          "unique": true,
+          "name": "b_1"
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "index b_1 exists on orders",
+        "source": {
+          "kind": "listIndexes",
+          "collection": "orders"
+        },
+        "filter": {
+          "kind": "and",
+          "exprs": [
+            {
+              "kind": "field",
+              "field": "name",
+              "op": "$eq",
+              "value": "b_1"
+            },
+            {
+              "kind": "and",
+              "exprs": [
+                {
+                  "kind": "field",
+                  "field": "key",
+                  "op": "$eq",
+                  "value": {
+                    "b": 1
+                  }
+                },
+                {
+                  "kind": "field",
+                  "field": "unique",
+                  "op": "$eq",
+                  "value": true
+                },
+                {
+                  "kind": "not",
+                  "expr": {
+                    "kind": "field",
+                    "field": "sparse",
+                    "op": "$eq",
+                    "value": true
+                  }
+                },
+                {
+                  "kind": "exists",
+                  "field": "expireAfterSeconds",
+                  "exists": false
+                },
+                {
+                  "kind": "exists",
+                  "field": "partialFilterExpression",
+                  "exists": false
+                },
+                {
+                  "kind": "exists",
+                  "field": "wildcardProjection",
+                  "exists": false
+                },
+                {
+                  "kind": "exists",
+                  "field": "collation",
+                  "exists": false
+                }
+              ]
+            }
+          ]
+        },
+        "expect": "exists"
+      }
+    ]
+  }
+]

@@ -64,7 +64,18 @@ function unfinishedMigrationTexts(
   return {
     summary: `Nothing was ${command === 'db sign' ? 'signed' : 'changed'}: ${migration === undefined ? 'a migration' : `migration ${JSON.stringify(migration.name)}`} is unfinished in contract space "${space}"`,
     why: `An earlier db migrate stopped in it. ${progress} ${consequence}`,
-    fix: `${extension}${finish} To give the migration up instead: its changes to documents that have not run never will, and a collection it copied documents into may hold the only good copy. So make a backup, and make by hand every change to documents that it still has to make. Rename each good copy to the name the contract gives it, because db update drops a collection that no contract has. Only then remove the record in mongosh with ${removeRecordStatement(space)}, and run ${command === 'db sign' ? '`{bin} db sign`' : 'this command'} again. Do not run \`{bin} db migrate\` once the record is removed: it would start the migration from its first operation.`,
+    fix: [
+      `${extension}${finish}`,
+      'Only if you give the migration up: its changes to documents that have not run never will. Do these steps in their order:',
+      ...[
+        'Stop the writes of the application, and make a backup.',
+        'If the migration has copied a collection, compare the two, and copy into the copy what is missing there or newer in the old collection, with the change that the copy makes.',
+        'Make by hand the changes to documents that the migration still has to make.',
+        'If the copy was to take the name of the old collection, rename the old collection to an unused name, and then the copy to the old name. `{bin} db update` drops the collection you set aside, and every other one that no contract has.',
+        `Remove the record of the migration in mongosh. Do not run \`{bin} db migrate\` after that, because it would start the migration from its first operation.\n     ${removeRecordStatement(space)}`,
+        `Run ${command === 'db sign' ? '`{bin} db sign`' : 'this command'} again.`,
+      ].map((step, index) => `  ${index + 1}. ${step}`),
+    ].join('\n'),
     meta: {
       spaceId: space,
       ...(migration === undefined ? {} : { migration, finishedOperations }),

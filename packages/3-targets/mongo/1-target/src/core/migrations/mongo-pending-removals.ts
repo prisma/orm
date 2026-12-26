@@ -46,6 +46,8 @@ export interface RemovalToCome {
   readonly keepsCollection: boolean;
   /** The operations that this run executes before it and that have to be made by hand before the removal is: those that copy documents of the collection, those that make what these copy into, and those that change the collection. */
   readonly before: readonly number[];
+  /** The names that a rename still to come gives the collection before one of these, and by which they call it. */
+  readonly laterNames: readonly string[];
 }
 
 /** What asks the database about a removal. */
@@ -232,6 +234,19 @@ function onlySelectsMissing(filter: Record<string, unknown>, field: string): boo
   );
 }
 
+/** Whether `command`, which writes documents of a source, may leave other values in them than a copy has taken. A delete doesn't, nor does a fill of a field that is missing. */
+export function changesValues(command: unknown): boolean {
+  if (isDelete(command)) return false;
+  if (!isRawUpdate(command)) return true;
+  const fields = operatorsOf(command.update)?.flatMap(([operator, argument]) => [
+    ...fieldsNamedBy(argument),
+    ...(operator === '$rename' ? Object.values(Object(argument)).map(String) : []),
+  ]);
+  return (
+    fields === undefined || !fields.every((field) => onlySelectsMissing(command.filter, field))
+  );
+}
+
 /** Whether an update may remove or overwrite a value that a document has. A fill of a field that is missing doesn't, nor does a `renameField`, whose precheck refuses documents that have the new name already. */
 function mayRemoveValues(
   operation: AnyMongoMigrationOperation,
@@ -321,6 +336,7 @@ export async function removalToCome(
   const affects = (command: unknown, all = false) =>
     finds(findAffected(command, all ? { ...copied, selection: {} } : copied)).catch(() => true);
   const copies = new Map<number, string>();
+  const calledBy = new Map<number, string>();
   const writers = new Set<number>();
   const removal = (index: number, kind: RemovalToCome['kind']): RemovalToCome => {
     const makeTargets = [...copies].flatMap(([copy, target]) =>
@@ -349,6 +365,9 @@ export async function removalToCome(
         copied.source,
       ),
       before,
+      laterNames: [...new Set(before.flatMap((each) => calledBy.get(each) ?? []))].filter(
+        (each) => each !== copied.source,
+      ),
     };
   };
   let name = copied.source;
@@ -370,6 +389,7 @@ export async function removalToCome(
       const target = copyTargetOfCommand(command);
       if (target !== undefined && !finished.has(index) && sourcesOfCopy(command).includes(name)) {
         copies.set(index, target.collection);
+        calledBy.set(index, name);
       }
       if (!writesDocumentsOf(command, name, database)) continue;
       const written = added || changed;
@@ -379,6 +399,7 @@ export async function removalToCome(
         added = true;
         if (update === undefined) {
           writers.add(index);
+          calledBy.set(index, name);
           continue;
         }
       }
@@ -387,6 +408,7 @@ export async function removalToCome(
         return removal(index, update === undefined ? 'delete' : 'update');
       }
       writers.add(index);
+      calledBy.set(index, name);
       if (update !== undefined && !changed) changed = await affects(command, true);
     }
   }

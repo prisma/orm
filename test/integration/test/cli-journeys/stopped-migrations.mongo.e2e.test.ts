@@ -227,7 +227,7 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
     });
     expect(error?.summary).toContain(latestMigrationDirName(ctx));
     expect(refused.stdout).toContain('$unset: { unfinishedMigration:');
-    expect(refused.stdout).toContain('once the record is removed');
+    expect(refused.stdout).toContain('Only if you give the migration up');
     expect(await signatures.find().toArray()).toEqual(before);
 
     await counters.updateOne({}, { $set: { done: true } });
@@ -317,6 +317,52 @@ describe('Journeys (MongoDB): a db migrate of several migrations stops', {
     expect(engineError(refused)?.code).toBe('MIGRATION.UNFINISHED');
   });
 
+  it('gives a stopped rebuild up with the steps of the message, and keeps what was written since', async () => {
+    startProject('given_up');
+    await planMigration('initial', '', '', []);
+    expect((await runMigrate(ctx)).exitCode, 'migrate initial').toBe(0);
+    const db = client.db('given_up');
+    await db.collection('users').insertOne({ name: 'ada' });
+    await db.collection('log').insertMany([{ n: 1 }, { n: 1 }]);
+    await planMigration(
+      'rebuild',
+      '  a Int?',
+      `dataTransform('copy', { run: () => rawAggregate('users', [{ $out: 'users_new' }]) }),
+createIndex('log', [{ field: 'n', direction: 1 }], { name: 'n_unique', unique: true }),`,
+      ['--from', latestMigrationToHash(ctx)],
+    );
+    expect(engineError(await runMigrate(ctx, ['--json']))?.code).toBe('MIGRATION.EXECUTION_FAILED');
+    await db.collection('users').insertOne({ name: 'late' });
+    const refused = await runDbUpdate(ctx, ['--json']);
+    expect(engineError(refused)?.code).toBe('MIGRATION.UNFINISHED');
+    const steps = [
+      'Stop the writes',
+      'compare the two, and copy into the copy',
+      'rename the old collection to an unused name, and then the copy',
+      'Remove the record',
+    ].map((text) => refused.stdout.indexOf(text));
+    expect(steps).toEqual([...steps].sort((a, b) => a - b));
+    expect(steps[0]).toBeGreaterThan(refused.stdout.indexOf('which finishes the migration'));
+
+    await db
+      .collection('users')
+      .aggregate([{ $merge: 'users_new' }])
+      .toArray();
+    await db.collection('users').rename('users_before');
+    await db.collection('users_new').rename('users');
+    expect(engineError(await runDbUpdate(ctx, ['--json']))?.code).toBe('MIGRATION.UNFINISHED');
+    await db
+      .collection<{ _id: string }>('prisma_signatures')
+      .updateOne({ _id: 'app' }, { $unset: { unfinishedMigration: '' } });
+    const done = await runDbUpdate(ctx, ['--delete', 'users_before', '--delete', 'log', '--json']);
+
+    expect(done.exitCode, `${done.stdout}\n${done.stderr}`).toBe(0);
+    expect((await db.collection('users').find().toArray()).map(({ name }) => name).sort()).toEqual([
+      'ada',
+      'late',
+    ]);
+  });
+
   describe('at an index after a $out, with an update of the source in the next migration', () => {
     const COPY_THEN_INDEX = (invariant: string) => `
 dataTransform('copy-counters', {${invariant}
@@ -363,14 +409,21 @@ createIndex('log', [{ field: 'n', direction: 1 }], { name: 'n_unique', unique: t
       const late = await db.collection('counters').insertOne({ price: 2 });
 
       const why = engineError(await runMigrate(ctx, toProduction))?.why ?? '';
-      const [, commands = ''] = why.match(/first: run (.*?), with the same --db/) ?? [];
-      expect(commands).toBe(
+      const commands = [...why.matchAll(/^ {5}prisma ((?:db|migration) .*)$/gm)].map(
+        ([, command = '']) => command,
+      );
+      expect(commands).toEqual(
         sameContract
-          ? `migration ref set unfinished ${first}, then migration ref invariant add unfinished copied, then db migrate --to unfinished`
-          : `db migrate --to ${first}`,
+          ? [
+              `migration ref set unfinished ${first}`,
+              'migration ref invariant add unfinished copied',
+              'db migrate --to unfinished',
+              'migration ref delete unfinished',
+            ]
+          : [`db migrate --to ${first}`],
       );
       await db.collection('counters_before').insertOne({ _id: late.insertedId, price: 2 });
-      for (const command of commands.split(', then ')) {
+      for (const command of commands) {
         const [group, verb, ...args] = command.split(' ');
         const done = group === 'db' ? await runMigrate(ctx, args) : await runRef(ctx, args);
         expect(done.exitCode, `${group} ${verb}: ${done.stdout}\n${done.stderr}`).toBe(0);

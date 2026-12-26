@@ -30,9 +30,15 @@ import {
   type LiveCollection,
 } from './mongo-finished-operations';
 import { outCopySources } from './mongo-out-copy-reruns';
+import { stepsText } from './mongo-plan-text';
 import { migrationNameOf, type PlannedMigration } from './mongo-planned-migrations';
-import { type FinishedPositions, resumeOf } from './mongo-resume';
-import { removalsToComeText, repeatedCopiesText, resumeRefusal } from './mongo-resume-refusals';
+import { type FinishedPositions, madeByHandAt, resumeOf } from './mongo-resume';
+import {
+  copyMadeByHandText,
+  removalsToComeText,
+  repairStep,
+  resumeRefusal,
+} from './mongo-resume-refusals';
 
 export interface UnfinishedMigrationDependencies {
   readonly prismaCollectionOps: PrismaCollectionOperations;
@@ -175,7 +181,11 @@ export async function aboutNextRun(
     progress.finished,
     outCopySources(progress),
   );
-  if (unfinished.finished.size === 0) return removals;
+  const steps = (repairs: readonly string[]) =>
+    removals.length + repairs.length === 0
+      ? undefined
+      : `Before you run the command again:${stepsText([...removals, ...repairs])}`;
+  if (unfinished.finished.size === 0) return steps([]);
   const { start, end } = migration;
   const stored = options.plan.operations.slice(start);
   const finished = stored
@@ -199,14 +209,32 @@ export async function aboutNextRun(
       checkHolds: (index) => dependencies.checkHolds(progress.operations[start + index]),
     },
   );
-  if (resume.kind !== 'resume') return removals;
-  const copies = resume.copies.map(({ removal, ...copy }) => ({
-    ...copy,
-    removal: { ...removal, index: start + removal.index },
-  }));
-  const repeated = repeatedCopiesText({ space, ...progress }, copies);
-  if (repeated === undefined) return removals;
-  return removals === undefined ? repeated : `${repeated} ${removals}`;
+  if (resume.kind === 'copyBehind') {
+    const { source, heldBy, otherCopies } = resume;
+    const copies = [heldBy, ...otherCopies.map((each) => each.heldBy)].flatMap(
+      (name) => name ?? [],
+    );
+    return steps(copies.length === 0 ? [] : [repairStep(source, copies)]);
+  }
+  if (resume.kind !== 'resume') return steps([]);
+  return steps(resume.copies.map(({ source, target }) => repairStep(source, [target])));
+}
+
+/** What to say first when a pending `$out` finds its source empty: how to tell the run that the user has made it by hand. `undefined` when nothing is recorded of its migration. */
+export async function aboutCopyMadeByHand(
+  dependencies: UnfinishedMigrationDependencies,
+  { space, progress, options }: SpaceApply,
+): Promise<string | undefined> {
+  const migration = progress.migrations[progress.current];
+  const read = await dependencies.prismaCollectionOps.readUnfinishedMigration(space);
+  if (migration === undefined || read.kind !== 'found') return undefined;
+  if (read.unfinished.migration.name !== migrationNameOf(migration)) return undefined;
+  const { start, end } = migration;
+  const stored = options.plan.operations.slice(start, end);
+  const live = await liveCollections(dependencies);
+  const database = await ownDatabase(dependencies, stored.map(finishedOperationOf), live);
+  const made = madeByHandAt(read.unfinished, stored, progress.finished - start, database);
+  return made === undefined ? undefined : copyMadeByHandText(space, read.unfinished, made);
 }
 
 /** After operation `operationIndex` of the plan has finished: records it, once an operation of the run has changed the database. `executed` is false for one that was found done or is skipped. */

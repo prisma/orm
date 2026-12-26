@@ -29,6 +29,7 @@ import {
 } from './mongo-finished-operations';
 import {
   changesSelection,
+  changesValues,
   commandsRunBy,
   isOnlyDropped,
   type RemovalQuestions,
@@ -95,6 +96,7 @@ export interface CopyBehind {
   readonly heldBy: string | undefined;
   /** The finished operations that have changed the copied documents since. */
   readonly changedBy: readonly FinishedOperation[];
+  readonly sourceChangedBy: readonly FinishedOperation[];
   readonly removal: RemovalToCome;
   /** The other finished copies of the same source, which the removal would leave behind in the same way. */
   readonly otherCopies: readonly HeldCopy[];
@@ -108,13 +110,16 @@ export interface CopyBehind {
 export interface OperationToRecord {
   readonly operation: FinishedOperation;
   readonly place: number;
+  /** Whether it is the removal itself, and not an operation that has to be made before it. */
+  readonly isRemoval: boolean;
 }
 
-/** A finished copy, the name the collection it went into has now, and the finished operations that have changed the copied documents since. */
+/** A finished copy, the name the collection it went into has now, and the finished operations that have changed the copied documents since, in the copy and in its source. */
 export interface HeldCopy {
   readonly copy: FinishedOperation;
   readonly heldBy: string | undefined;
   readonly changedBy: readonly FinishedOperation[];
+  readonly sourceChangedBy: readonly FinishedOperation[];
 }
 
 /** A finished `$merge` whose check finds documents left to copy, but that must not run again. */
@@ -124,6 +129,7 @@ export interface CopyLeftUndone {
   readonly sources: readonly string[];
   readonly heldBy: string | undefined;
   readonly changedBy: readonly FinishedOperation[];
+  readonly sourceChangedBy: readonly FinishedOperation[];
 }
 
 /** The migration that stopped, as the record sees it, with the whole commands beside it. */
@@ -231,6 +237,22 @@ function named(command: unknown): { kind?: unknown; collection?: string; to?: st
   };
 }
 
+/** The finished operations after a copy that have changed values in its source: what the copy has in their place is older on purpose. */
+function sourceChangedSince(
+  { commands, database }: Migration,
+  finished: ReadonlySet<number>,
+  position: number,
+  sources: readonly string[],
+): readonly number[] {
+  return after(finished, position).filter((later) =>
+    (commands[later] ?? []).some(
+      (command) =>
+        changesValues(command) &&
+        sources.some((source) => writesDocumentsOf(command, source, database)),
+    ),
+  );
+}
+
 /** The finished operations after a copy that have changed the documents of the collection it went into, under whatever name that had, other than by copying more into it. */
 function changedSince(
   { commands, database }: Migration,
@@ -332,8 +354,27 @@ function operationsToRecord(
     })
     .map(({ position, operation }, added) => {
       const earlier = [...places].flatMap(([each, place]) => (each < position ? [place] : []));
-      return { operation, place: Math.max(-1, ...earlier) + 1 + added };
+      return {
+        operation,
+        place: Math.max(-1, ...earlier) + 1 + added,
+        isRemoval: position === removal.index,
+      };
     });
+}
+
+/** The operation at `position` of the migration that the record is about, as one the user has made by hand; `undefined` when the record and the migration don't fit. */
+export function madeByHandAt(
+  { operations: recorded }: UnfinishedMigration,
+  stored: readonly unknown[],
+  position: number,
+  database: OwnDatabase,
+): OperationToRecord | undefined {
+  const operations = stored.map(finishedOperationOf);
+  const operation = operations[position];
+  const found = positionsOf(recorded, { operations, commands: [], database });
+  if ('gone' in found || operation === undefined || found.places.has(position)) return undefined;
+  const earlier = [...found.places].flatMap(([each, place]) => (each < position ? [place] : []));
+  return { operation, place: Math.max(-1, ...earlier) + 1, isRemoval: false };
 }
 
 /** Whether the operation reads or writes documents, and changes no collection, index or validator. */
@@ -466,6 +507,7 @@ export async function resumeOf(
               copy: operation,
               heldBy: heldBy(migration, finished, copy),
               changedBy: at(changedSince(migration, finished, copy)),
+              sourceChangedBy: at(sourceChangedSince(migration, finished, position, [source])),
             })),
           ),
       );
@@ -483,7 +525,9 @@ export async function resumeOf(
         selectsOthersNow(migration, finished, copy, source),
       );
       const mayRepeat =
-        others.length === 0 && mayRunAgain(migration, finished, repeated, copy, sameCollection);
+        others.length === 0 &&
+        sourceChangedSince(migration, finished, position, copy.sources).length === 0 &&
+        mayRunAgain(migration, finished, repeated, copy, sameCollection);
       const holder = heldBy(migration, finished, copy);
       const changedBy = at(changedSince(migration, finished, copy));
       for (const source of copy.sources) {
@@ -511,6 +555,7 @@ export async function resumeOf(
           target: copy.target,
           heldBy: holder,
           changedBy,
+          sourceChangedBy: at(sourceChangedSince(migration, finished, position, [source])),
           removal,
           otherCopies: heldCopiesOf(source).filter((each) => each.copy !== operation),
           ...(removal.index < plan.length
@@ -528,6 +573,7 @@ export async function resumeOf(
           sources: copy.sources,
           heldBy: holder,
           changedBy,
+          sourceChangedBy: at(sourceChangedSince(migration, finished, position, copy.sources)),
         };
       }
     }

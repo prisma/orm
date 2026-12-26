@@ -92,7 +92,7 @@ describe('MongoMigrationRunner, a copy in a data transform that the target colle
           setValidation('members', { bsonType: 'object' }),
         ],
         'members',
-        'Operation documents.users.delete.where({"kind":"user"}) is still to delete documents from collection users. Stop the writes to it first: what the application has written there since it was copied, and what it writes from now on, can be lost with it. If an earlier migration copied users, compare users with its copy before the next run, and copy what is missing or newer, because no run looks at that copy again. ',
+        'Before you run the command again:\n\n  1. Stop the writes to users: documents.users.delete.where({"kind":"user"}) is still to delete documents from it. If an earlier migration copied users, compare it with the copy, and copy what is missing or newer: no run looks at that copy again. ',
       ],
       [
         'the target is renamed between them',

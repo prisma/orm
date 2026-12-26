@@ -354,6 +354,22 @@ export function documentMovesText(moves: readonly DocumentMove[]): string {
   ].join('\n\n');
 }
 
+/** A step, or how it reads after the step of the number given. */
+export type Step = string | ((previous: number) => string);
+
+/** Numbered steps, one action each, as a block of their own in a message. */
+export function stepsText(steps: readonly Step[]): string {
+  return `\n\n${steps.map((step, index) => `  ${index + 1}. ${typeof step === 'string' ? step : step(index)}`).join('\n')}\n\n`;
+}
+
+/** Ways on of which one fits, as a block of their own in a message. */
+export function choicesText(choices: readonly string[]): string {
+  return `\n\n${choices.map((choice) => `  - ${choice}`).join('\n')}\n\n`;
+}
+
+/** A line of a step that holds a command or a statement, so that it can be copied whole. */
+export const codeLine = (code: string): string => `\n     ${code}`;
+
 /**
  * The step after every change of the contract source: commands read the emitted contract, not the
  * source, so a change the user makes there reaches them only once it is emitted.

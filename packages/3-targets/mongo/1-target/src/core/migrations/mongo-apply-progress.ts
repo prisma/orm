@@ -49,6 +49,8 @@ export interface ApplyProgress {
   resumed: boolean;
   /** What a stop has to say about the operations that the next run executes: what they still remove, and which copies are made again. */
   aboutNextRun: (() => Promise<string | undefined>) | undefined;
+  /** What to say first when a pending `$out` finds its source empty. */
+  aboutCopyMadeByHand: (() => Promise<string | undefined>) | undefined;
   /** Whether the run is writing down that an operation has finished. */
   notingOperation: boolean;
   /** Runs once, before the run changes the database: before the first command of an operation, or before the first write of the ledger and the signature when no operation has to run. A failure stops the run. */
@@ -75,6 +77,7 @@ export function newApplyProgress(): ApplyProgress {
     recording: [],
     resumed: false,
     aboutNextRun: undefined,
+    aboutCopyMadeByHand: undefined,
     notingOperation: false,
     beforeFirstChange: undefined,
     changeFoundAfterStop: undefined,
