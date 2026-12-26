@@ -393,7 +393,7 @@ describe('a project whose documents are in a collection whose name is now reserv
 describe('why a declared collection is reported as missing though the database has it', () => {
   it('says that it is there and how to rename it without losing a write', () => {
     expect(unreadCollectionWhy('prisma_locks')).toBe(
-      'The database has this collection, but it is not read, because names that begin with "prisma_" are Prisma\'s. Do not create it: its documents are there. Instead map every model stored in it to one other collection name in the contract source, and run `prisma contract emit`. If an application still runs with Prisma 6, give its schema the new name too. Stop every write to the collection until the application that uses the new name is deployed, because a write would create the old collection again. Then rename the collection: with `prisma migration plan` and `prisma db migrate` when Prisma\'s migrations already change this database, otherwise by hand, with db.getCollection("prisma_locks").renameCollection(<new name>). Then run this command again.',
+      'The database has this collection, but it is not read, because names that begin with "prisma_" are Prisma\'s. Do not create it: its documents are there. Instead map every model stored in it to one other collection name in the contract source, and run `prisma contract emit`. If an application still runs with Prisma 6, give its schema the new name too. Stop every write to the collection, because a later one would create the old collection again. Then rename the collection, before an application that uses the new name runs, because its first write would create the new collection and the rename would fail: with `prisma migration plan` and `prisma db migrate` when Prisma\'s migrations already change this database, otherwise by hand, with db.getCollection("prisma_locks").renameCollection(<new name>). Then run this command again, and deploy the application that uses the new name.',
     );
   });
 
@@ -410,12 +410,18 @@ describe('why a declared collection is reported as missing though the database h
     );
   });
 
-  it.each(['prisma_locks', ...RECORD_NAMES])(
-    'tells the user of an extension that declares %s only what the user can do',
-    (collection) => {
-      expect(unreadCollectionWhy(collection, 'audit')).toBe(
-        'The database has this collection, but it is not read, because names that begin with "prisma_" are Prisma\'s. The contract is that of extension "audit": ask its author for a version that stores its documents in a collection of another name.',
-      );
-    },
-  );
+  const ASK_AUTHOR =
+    'The contract is that of extension "audit": ask its author for a version that stores its documents in a collection of another name.';
+
+  it('tells the user of an extension only what the user can do', () => {
+    expect(unreadCollectionWhy('prisma_locks', 'audit')).toBe(
+      `The database has this collection, but it is not read, because names that begin with "prisma_" are Prisma's. ${ASK_AUTHOR}`,
+    );
+  });
+
+  it.each(RECORD_NAMES)('gives an extension that declares %s its own reason', (collection) => {
+    expect(unreadCollectionWhy(collection, 'audit')).toBe(
+      `Prisma keeps its own records in a collection of this name, so no contract may store a model in it. ${ASK_AUTHOR}`,
+    );
+  });
 });

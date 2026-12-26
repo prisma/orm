@@ -461,7 +461,7 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
         frameworkComponents: options.frameworkComponents,
       });
       const { unreadCollections } = options.schema;
-      if (result.ok || unreadCollections === undefined) return result;
+      if (adapter === undefined || unreadCollections === undefined) return result;
       const controlAdapter = getControlAdapter();
       const extension = extensions.find(
         ({ contractSpace }) => contractSpace?.headRef.hash === contract.storage.storageHash,

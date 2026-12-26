@@ -2,6 +2,7 @@ import type {
   SchemaDiffIssue,
   VerifyDatabaseSchemaResult,
 } from '@internal/framework-components/control';
+import { ifDefined } from '@internal/utils/defined';
 
 /** The result, with an explanation on each issue that reports a collection as missing which the database has: introspection left it out and named it in `unreadCollections`. */
 export function explainUnreadCollections(
@@ -19,8 +20,13 @@ export function explainUnreadCollections(
     const text = isUnread ? explain(collection) : undefined;
     return text === undefined ? issue : { ...issue, explanation: { cause: 'differs', text } };
   };
+  const { warnings } = result.schema;
   return {
     ...result,
-    schema: { ...result.schema, issues: result.schema.issues.map(explained) },
+    schema: {
+      ...result.schema,
+      issues: result.schema.issues.map(explained),
+      ...ifDefined('warnings', warnings && { ...warnings, issues: warnings.issues.map(explained) }),
+    },
   };
 }

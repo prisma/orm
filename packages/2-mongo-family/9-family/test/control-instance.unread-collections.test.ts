@@ -14,10 +14,10 @@ import type { MongoControlExtensionDescriptor } from '../src/core/control-types'
 import { mongoContractJson } from './mongo-contract-json-fixture';
 import { stubMongoTargetDescriptor } from './test-target-descriptor';
 
-function contractOf(collections: readonly string[]) {
+function contractOf(collections: readonly string[], entry: { readonly control?: 'observed' } = {}) {
   const contract = mongoContractJson({
     models: {},
-    storageCollections: Object.fromEntries(collections.map((name) => [name, {}])),
+    storageCollections: Object.fromEntries(collections.map((name) => [name, entry])),
   });
   const { storage } = contract;
   const storageHash = computeStorageHash({ storage, normalizeStorage: normalizeMongoStorage });
@@ -40,7 +40,7 @@ function extensionWith(contract: ReturnType<typeof contractOf>) {
   });
 }
 
-function issuesOf(
+function verify(
   contract: ReturnType<typeof contractOf>,
   {
     extensions = [],
@@ -50,21 +50,22 @@ function issuesOf(
     },
   }: {
     readonly extensions?: readonly MongoControlExtensionDescriptor[];
-    readonly adapter?: Partial<MongoControlAdapter<'mongo'>>;
+    readonly adapter?: Partial<MongoControlAdapter<'mongo'>> | null;
   } = {},
 ) {
+  const stub = blindCast<MongoControlAdapterDescriptor<'mongo'>, 'a stub adapter descriptor'>({
+    kind: 'adapter',
+    id: 'mongo-adapter-stub',
+    familyId: 'mongo',
+    targetId: 'mongo',
+    version: '0.0.1',
+    create: () => adapter,
+  });
   const instance = createMongoFamilyInstance(
     createControlStack({
       family: mongoFamilyDescriptor,
       target: stubMongoTargetDescriptor,
-      adapter: blindCast<MongoControlAdapterDescriptor<'mongo'>, 'a stub adapter descriptor'>({
-        kind: 'adapter',
-        id: 'mongo-adapter-stub',
-        familyId: 'mongo',
-        targetId: 'mongo',
-        version: '0.0.1',
-        create: () => adapter,
-      }),
+      ...(adapter === null ? {} : { adapter: stub }),
       extensions,
     }),
   );
@@ -73,8 +74,10 @@ function issuesOf(
     schema: new MongoSchemaIR([], { fromDatabase: true, unreadCollections: ['prisma_locks'] }),
     strict: false,
     frameworkComponents: [],
-  }).schema.issues;
+  });
 }
+
+const issuesOf = (...args: Parameters<typeof verify>) => verify(...args).schema.issues;
 
 describe('verifySchema when introspection left a declared collection out', () => {
   const missing = (collection: string) => ({ path: [collection] });
@@ -103,8 +106,23 @@ describe('verifySchema when introspection left a declared collection out', () =>
     ]);
   });
 
-  it('adds nothing when the adapter has no explanation', () => {
-    const [issue] = issuesOf(contractOf(['prisma_locks']), { adapter: {} });
+  it('explains the warning about a collection that is only observed', () => {
+    const result = verify(contractOf(['prisma_locks'], { control: 'observed' }));
+
+    expect(result).toMatchObject({
+      ok: true,
+      schema: {
+        issues: [],
+        warnings: { issues: [{ explanation: { text: 'prisma_locks of the application' } }] },
+      },
+    });
+  });
+
+  it.each([
+    { when: 'the adapter has no explanation', adapter: {} },
+    { when: 'the stack has no adapter', adapter: null },
+  ])('adds nothing when $when', ({ adapter }) => {
+    const [issue] = issuesOf(contractOf(['prisma_locks']), { adapter });
 
     expect(issue).toMatchObject(missing('prisma_locks'));
     expect(issue).not.toHaveProperty('explanation');
