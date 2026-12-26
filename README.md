@@ -1,6 +1,6 @@
 # MongoDB GA: what needs you
 
-**28 pull requests to approve, and 3 other things.** Updated 2026-12-26 02:00 UTC.
+**28 pull requests to approve, and 3 other things.** Updated 2026-12-26 02:14 UTC.
 
 ## Pull requests to approve
 
@@ -35,7 +35,7 @@ Best from the top: those hold up the most other work. You can approve one before
 | 25 | [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | Only texts, but on every database, and in the framework folder. `db update` still drops an index without asking | ✅ Ready |  |
 | 26 | [#31704](https://github.com/prisma/orm/pull/31704) | Two clearer sentences of the command line: what to do after a failed migration, and why an apply skipped operations | Only texts, but on every database, and in the framework folder. It can merge at any time | ✅ Ready |  |
 | 27 | [#31698](https://github.com/prisma/orm/pull/31698) | Collection names that begin with `prisma_` are reserved for Prisma on MongoDB, so that an older release never drops a collection a later one adds | A few projects have to rename a collection, and users of an extension with such a name wait for its author. In one case nobody is told that documents stayed in the old collection: the new application was deployed before `db update`, without a copy of the signed contract | ✅ Ready |  |
-| 28 | [#31703](https://github.com/prisma/orm/pull/31703) | `db sign` and `db verify` say that a collection with a reserved name is there, and how to rename it | Only text. The two MongoDB packages publish one function and one optional member more. Merges after [#31698](https://github.com/prisma/orm/pull/31698) | 🔄 Checks running. You can approve | Merges after [#31698](https://github.com/prisma/orm/pull/31698) |
+| 28 | [#31703](https://github.com/prisma/orm/pull/31703) | `db sign` and `db verify` say that a collection with a reserved name is there, and how to rename it | Only text. The two MongoDB packages publish one function and one optional member more. Merges after [#31698](https://github.com/prisma/orm/pull/31698) | ✅ Ready | Merges after [#31698](https://github.com/prisma/orm/pull/31698) |
 
 ## Other things that need you
 
