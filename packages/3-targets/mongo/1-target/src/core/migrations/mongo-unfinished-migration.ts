@@ -97,7 +97,7 @@ function laterFormFailure(space: string): MongoMigrationRunnerFailure {
 /**
  * Before the first migration: reads what an earlier run recorded of it. The record stays the other run's until just before this one changes the database, so that a run which changes nothing doesn't stop one that still works. Then this run takes it over, and the other stops before its next operation.
  *
- * `db update` and `db init` change the application's space in another way than its migrations, so they refuse there. The planner has looked already; this finds a migration that was begun since.
+ * `db update` and `db init` change the application's space in another way than its migrations, so they refuse there. The planner has looked already; this finds a migration that was begun since, or that has made a copy or an operation without a check since.
  */
 export async function openUnfinishedMigration(
   dependencies: UnfinishedMigrationDependencies,
@@ -117,6 +117,13 @@ export async function openUnfinishedMigration(
   const read = await prismaCollectionOps.readUnfinishedMigration(space);
   if (read.kind === 'none') return undefined;
   if (read.kind === 'laterForm') return laterFormFailure(space);
+  const summary = unfinishedMigrationSummary(space, read);
+  if (
+    summary?.copiedOrUnchecked === true &&
+    !run.options.policy.allowedOperationClasses.includes('data')
+  ) {
+    return unfinishedMigrationFailure(summary);
+  }
   const found = read.unfinished;
   unfinished.owner = found.run;
   const { start, end } = first;

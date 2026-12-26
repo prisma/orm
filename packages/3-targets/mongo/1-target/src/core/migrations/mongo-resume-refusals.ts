@@ -300,9 +300,9 @@ function goPastText({ space, record }: RecordedRun, first: string): string {
   return `Only if ${other} stops at the same operation every time, and ${name === first ? 'its new form' : JSON.stringify(first)} was made to go past it, do this instead:${stepsText(
     [
       'Stop the writes of the application, and make a backup.',
-      `If one of the finished operations (${joinedList(record.operations.map(({ id }) => id))}) copied, changed or dropped documents, first follow the steps for documents and copies under "Giving the migration up", in the error reference for MIGRATION.UNFINISHED.`,
-      `Rename back each collection that ${JSON.stringify(first)} expects under its old name.`,
-      `Remove the record of the migration that stopped, in mongosh:${codeLine(removeRecordStatement(space))}`,
+      `Compare the two before you remove the record. Finished already: ${joinedList(record.operations.map(({ id }) => id))}. ${JSON.stringify(first)} makes each of these again that it has, too.`,
+      'Follow "When the migration can never finish" in the error reference for MIGRATION.UNFINISHED, so that no change is made twice or left out. If you cannot make sure of that, stop here, and do not run the new migration.',
+      `Only then remove the record, in mongosh:${codeLine(removeRecordStatement(space))}`,
       `Run this command again, which begins with ${JSON.stringify(first)}.`,
     ],
   )}`;

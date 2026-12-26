@@ -334,6 +334,54 @@ describe('a run of a migration that an earlier one left unfinished', {
       expect(await recorded()).toEqual([increment('a').id]);
     });
 
+    it('and says how a migration that goes past it makes every change once', async () => {
+      const values = () => documents('a');
+      const rename = renameCollection('b', 'c');
+      await insert('a', { n: 5 });
+      await insert('b', { n: 0 });
+      await stop([increment('a'), rename, UNIQUE_N]);
+      const past = [increment('a')];
+
+      const stopped = await run(past);
+      expect(stopped).toMatchObject(refusal('operationGone'));
+      expect(stopped?.why).toContain(`Finished already: ${increment('a').id} and ${rename.id}.`);
+      expect(await values()).toEqual([{ n: 6 }]);
+      await db()
+        .collection('a')
+        .updateMany({}, { $inc: { n: -1 } });
+      expect(await runStatements(stopped?.why)).toEqual([1]);
+
+      expect(await run(past)).toBeUndefined();
+      expect(await values()).toEqual([{ n: 6 }]);
+    });
+
+    it('and a check in the migration that goes past it leaves what is changed already alone', async () => {
+      const unmarked = { label: { $not: { $regex: '^x-' } } };
+      const mark = [{ $set: { label: { $concat: ['x-', '$label'] } } }];
+      const rename = renameCollection('b', 'c');
+      await insert('a', { label: 'old' });
+      await insert('b', { n: 0 });
+      await stop([
+        dataTransform('mark', { run: () => rawUpdateMany('a', {}, mark) }),
+        rename,
+        UNIQUE_N,
+      ]);
+      const past = [
+        dataTransform('mark', {
+          check: { source: () => rawAggregate('a', [{ $match: unmarked }]) },
+          run: () => rawUpdateMany('a', unmarked, mark),
+        }),
+      ];
+      const stopped = await run(past);
+      expect(stopped).toMatchObject(refusal('operationGone'));
+      await insert('a', { label: 'late' });
+      expect(await runStatements(stopped?.why)).toEqual([1]);
+
+      expect(await run(past)).toBeUndefined();
+
+      expect(await documents('a')).toEqual([{ label: 'x-old' }, { label: 'x-late' }]);
+    });
+
     it('when a new operation comes before a finished rename of its collection', async () => {
       await insert('a', { n: 0 });
       const rename = renameCollection('a', 'b');

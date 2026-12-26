@@ -8,6 +8,7 @@ import {
   type DatabasePolicies,
   databasePoliciesMovedFailure,
   isPrismaContractSpace,
+  type MigrationOperationPolicy,
   type MigrationPlan,
   type MigrationRunnerFailure,
   migrationRunnerFailure,
@@ -29,6 +30,7 @@ export interface SpaceApply {
   readonly options: {
     readonly plan: MigrationPlan;
     readonly destinationContract: Pick<MongoContract, 'profileHash'>;
+    readonly policy: MigrationOperationPolicy;
     readonly policiesInForce?: DatabasePolicies;
   };
   readonly space: string;
