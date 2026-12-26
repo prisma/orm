@@ -239,6 +239,7 @@ The framework guarantees one retry path:
 - The driver retries the query exactly once.
 - On retry success, the user observes one `.query()` call that succeeded.
 - On retry failure, the driver surfaces `DRIVER.PREPARE_FAILED`, preserving the originating error as `cause`. The error envelope is defined by [ADR 027 — Error Envelope Stable Codes](./ADR%20027%20-%20Error%20Envelope%20Stable%20Codes.md), which reserves `DRIVER.PREPARE_FAILED` for exactly this surface.
+- The driver does not retry a statement whose transaction or savepoint has begun to end, because `commit()` or `rollback()` was called after the statement was sent: the retry would run outside the transaction. The driver still allocates a fresh handle, for the next use, and the statement rejects with the originating error.
 
 Detection sensitivity is a per-driver tradeoff. Some targets surface a clean signal that says "this prepared plan is gone"; the driver retries narrowly. Others have no such signal; the driver may treat any error originating from a cached query as a candidate for re-prepare. In the second case the false-positive cost is one extra preparation, paid only on otherwise-failing queries — the bound is small and self-correcting. The framework neither prefers nor mandates either policy; it pins the contract (clear, allocate, retry once, surface) and leaves the trigger to the driver (see [design principle #4](#design-principles)).
 

@@ -123,6 +123,7 @@ import type {
 import {
   type OpenTransaction,
   OuterTransaction,
+  resultAfterTransactionClosedError,
   savepointOptionsUnsupportedError,
   TransactionQueryable,
   type TransactionRuntime,
@@ -1987,11 +1988,11 @@ async function* guardedStream<Row>(
   }
   for await (const row of open()) {
     if (isClosed()) {
-      throw transactionClosedError();
+      throw resultAfterTransactionClosedError();
     }
     yield row;
     if (isClosed()) {
-      throw transactionClosedError();
+      throw resultAfterTransactionClosedError();
     }
   }
 }

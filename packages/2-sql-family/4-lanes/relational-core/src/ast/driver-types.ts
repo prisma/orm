@@ -93,7 +93,7 @@ export interface SqlConnection extends SqlQueryable {
 }
 
 /**
- * A transaction begun on a connection. A statement sent on the transaction or on its connection after `commit()` or `rollback()` is called reaches the database after the `COMMIT` or `ROLLBACK`. `commit()` resolves only when the database reported the commit, and rejects when the database answered by rolling the transaction back.
+ * A transaction begun on a connection, or a savepoint in one. The database receives statements in the order of the calls: one sent on the transaction or on its connection before `commit()` or `rollback()` is called runs before the `COMMIT` or `ROLLBACK`, or before the `RELEASE` or `ROLLBACK TO` of a savepoint, and one sent after it runs after it. `query()` counts as sent when its first row is requested. Once `commit()` or `rollback()` is called, a driver that sends a failed statement again must not do so for a statement sent before: it would run outside the transaction. `commit()` resolves only when the database reported the commit, and rejects when the database answered by rolling the transaction back.
  */
 export interface SqlTransaction extends SqlQueryable {
   commit(): Promise<void>;

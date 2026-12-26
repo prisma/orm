@@ -65,9 +65,14 @@ export class Graph {
     const replaced: NodeId[] = [];
     let standing = this.#applyRules(current);
     while (typeof standing !== 'number' && standing !== undefined) {
+      const { standsFor } = standing;
+      if (standsFor !== undefined && replaced.includes(standsFor)) {
+        standing = undefined;
+        break;
+      }
       current = standing;
-      if (standing.standsFor !== undefined) {
-        replaced.push(standing.standsFor);
+      if (standsFor !== undefined) {
+        replaced.push(standsFor);
       }
       standing = this.#applyRules(current);
     }
