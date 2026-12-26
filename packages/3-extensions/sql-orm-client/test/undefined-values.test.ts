@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm';
 import { BinaryExpr, ColumnRef } from '@internal/sql-relational-core/ast';
 import { blindCast } from '@internal/utils/casts';
 import { describe, expect, it } from 'vitest';
@@ -247,6 +248,30 @@ describe('an argument that was passed and is undefined, or is no filter at all',
       ).toEqual(refused('some'));
     },
   );
+
+  it('refuses a Date created in another realm', async () => {
+    const foreignDate = runInNewContext('new Date(0)') as Date;
+    expect(await refusal(({ Post }) => Post.where(foreignDate))).toMatchObject({
+      code: 'ORM.ARGUMENT_INVALID',
+      message: 'Cannot filter Post: where was given a Date, not a filter',
+      meta: { model: 'Post', method: 'where', problem: 'not-a-filter' },
+    });
+  });
+
+  it('refuses a Date whose own constructor is shadowed, without a TypeError', async () => {
+    const foreignDate = runInNewContext('new Date(0)') as Date;
+    Object.defineProperty(foreignDate, 'constructor', { value: undefined });
+    expect(await refusal(({ Post }) => Post.where(foreignDate))).toMatchObject({
+      code: 'ORM.ARGUMENT_INVALID',
+      message: 'Cannot filter Post: where was given a Date, not a filter',
+    });
+  });
+
+  it('keeps a filter object that claims the Date tag', async () => {
+    const client = untyped();
+    const filter = { id: 1, [Symbol.toStringTag]: 'Date' };
+    await client.Post.where(filter as never);
+  });
 
   it('a promise is refused, and the fix says to await it', async () => {
     const buildFilter = async () => ({ id: 1 });
