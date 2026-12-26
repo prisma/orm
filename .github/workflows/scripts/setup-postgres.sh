@@ -12,7 +12,9 @@ fi
 if [ "$RUNNER_OS" = "macOS" ]; then
     export PGDATA="$RUNNER_TEMP/pgdata"
     export PGUSER="$USER"
-    brew install postgresql@14 || true
+    brew install postgresql@17 || true
+    PATH="$(brew --prefix postgresql@17)/bin:$PATH"
+    export PATH
 fi
 
 pg_ctl init
