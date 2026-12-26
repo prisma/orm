@@ -16,12 +16,15 @@ vi.mock('../studio-server', () => ({
 const user = `studio_${randomBytes(4).toString('hex')}`
 const password = randomBytes(8).toString('hex')
 
-// The CI jobs for macOS and Windows have no MySQL server.
-const testWithMySQL = test.skipIf(process.platform !== 'linux')
+function getTestUrl(): URL {
+  const url = new URL(process.env.TEST_MYSQL_URI!)
+  url.pathname = '/information_schema'
+  return url
+}
 
 async function runAsAdmin(...statements: string[]): Promise<void> {
   const connection = await createConnection({
-    uri: process.env.TEST_MYSQL_URI,
+    uri: getTestUrl().toString(),
     ssl: { rejectUnauthorized: false },
   })
 
@@ -33,25 +36,18 @@ async function runAsAdmin(...statements: string[]): Promise<void> {
 }
 
 beforeAll(async () => {
-  if (process.platform === 'linux') {
-    await runAsAdmin(
-      `CREATE USER '${user}'@'%' IDENTIFIED WITH caching_sha2_password BY '${password}'`,
-      `GRANT SELECT ON *.* TO '${user}'@'%'`,
-    )
-  }
+  await runAsAdmin(`CREATE USER '${user}'@'%' IDENTIFIED WITH caching_sha2_password BY '${password}'`)
 })
 
 afterAll(async () => {
-  if (process.platform === 'linux') {
-    await runAsAdmin(`DROP USER IF EXISTS '${user}'@'%'`)
-  }
+  await runAsAdmin(`DROP USER IF EXISTS '${user}'@'%'`)
 })
 
 // The user has to be new: once MySQL has cached a password, it no longer asks for the exchange that newer versions of
 // mysql2 refuse without TLS.
-testWithMySQL('signs in to MySQL without TLS as a user the server has not seen before', async () => {
+test('signs in to MySQL without TLS as a user the server has not seen before', async () => {
   const { Studio } = await import('../Studio')
-  const url = new URL(process.env.TEST_MYSQL_URI!)
+  const url = getTestUrl()
   url.username = user
   url.password = password
 
