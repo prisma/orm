@@ -5,8 +5,10 @@ import { rowsResult } from './run-statement';
 
 type Inputs = { rows: Rows; requires: Requires[] };
 
+const slots = { rows: 'one', requires: 'list' } as const;
+
 export class Assert extends Node<Inputs> {
-  readonly slots = { rows: 'one', requires: 'list' } as const;
+  readonly slots = slots;
   readonly error: Error;
   readonly expected: Readonly<Record<string, unknown>>;
 

@@ -13,9 +13,11 @@ export interface Nest {
 
 type Inputs = { left: WholeRows; children: WholeRows[] };
 
+const slots = { left: 'one', children: 'list' } as const;
+
 /** Attaches to each parent row, under each include's name, the child rows whose parent key equals the parent's identity. The rows of `children` are positionally those of `nests`. */
 export class NestJoin extends Node<Inputs> {
-  readonly slots = { left: 'one', children: 'list' } as const;
+  readonly slots = slots;
   readonly nests: readonly Nest[];
 
   constructor(nests: readonly Nest[]) {

@@ -4,8 +4,10 @@ import { rowsResult } from './run-statement';
 
 type Inputs = { rows: Rows[] };
 
+const slots = { rows: 'list' } as const;
+
 export class UnionAll extends Node<Inputs> {
-  readonly slots = { rows: 'list' } as const;
+  readonly slots = slots;
 
   constructor() {
     super();

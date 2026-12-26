@@ -31,7 +31,8 @@ export function storageOf(source: TableSource): TableStorageCoordinate {
 }
 
 export function tableKey(table: TableStorageCoordinate): string {
-  return JSON.stringify([table.namespaceId, table.tableName]);
+  // No database allows a null character in a name.
+  return `${table.namespaceId}\0${table.tableName}`;
 }
 
 export function changedBy(

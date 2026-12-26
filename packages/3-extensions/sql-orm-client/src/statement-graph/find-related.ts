@@ -23,8 +23,10 @@ type Keyed = { keys: Rows; state: StateEdge[]; requires: Requires[] };
 
 export const RELATED_KEY_LIMITS: ChunkLimits = { parameters: 10_000, bytes: 1024 * 1024 };
 
+const slots = { keys: 'one', state: 'list', requires: 'list' } as const;
+
 export class FindRelated extends StatementNode<Keyed> {
-  readonly slots = { keys: 'one', state: 'list', requires: 'list' } as const;
+  readonly slots = slots;
   readonly ast: SelectAst;
   readonly keyColumns: readonly ColumnMapping[];
   readonly limits: ChunkLimits;

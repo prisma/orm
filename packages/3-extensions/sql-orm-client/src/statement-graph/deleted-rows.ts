@@ -8,9 +8,11 @@ import type { WholeRows } from './whole-rows';
 
 type Inputs = { found: WholeRows; deleted: Rows };
 
+const slots = { found: 'one', deleted: 'one' } as const;
+
 /** The found rows that the delete removed, matched by `identity`, with the values the delete returned. */
 export class DeletedRows extends Node<Inputs> {
-  readonly slots = { found: 'one', deleted: 'one' } as const;
+  readonly slots = slots;
   override readonly passesRowsOf = 'found';
   readonly identity: readonly string[];
 
