@@ -98,6 +98,22 @@ describe.each(['constructed', 'derived'] as const)('the reducers of a %s collect
     expect(posts.limit(2)).toBeInstanceOf(Collection);
   });
 
+  it('work through a Proxy that logs what is read and passes the receiver on', () => {
+    const read: PropertyKey[] = [];
+    const posts = collectionsOf(Collection, getTestContext())[which];
+    const logged = new Proxy(posts, {
+      get(target, key, receiver) {
+        read.push(key);
+        const value: unknown = Reflect.get(target, key, receiver);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+
+    expect(members(logged)['count']?.()).toEqual(members(posts)['count']?.());
+    expect(members(logged)['sum']?.('views')).toEqual(members(posts)['sum']?.('views'));
+    expect(read).toEqual(expect.arrayContaining(['count', 'sum']));
+  });
+
   it('survive that something reads every member of its prototypes', () => {
     const posts = collectionsOf(Collection, context);
     for (

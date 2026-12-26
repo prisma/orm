@@ -31,7 +31,6 @@ import {
   lockWaitPolicyOf,
 } from '@internal/sql-relational-core/family-wiring';
 import type { Preparable } from '@internal/sql-relational-core/plan';
-import { invariant } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import type { SimplifyDeep } from '@internal/utils/simplify-deep';
@@ -377,11 +376,42 @@ type ModelFragmentBody<
     ? Collection<TContract, ModelName>
     : Collection<TContract, ModelName, InferRootRow<TContract, ModelName, NsId>, RootState<NsId>>;
 
-let includeScalarReducer: (
-  collection: object,
+function assertIncludeRefinementMode(includeRefinementMode: boolean, action: string): void {
+  if (includeRefinementMode) return;
+  throw ormError(
+    'ORM.INCLUDE_INVALID',
+    `${action} is only available inside include() refinement callbacks`,
+    { meta: { action } },
+  );
+}
+
+/** What a reducer reads from its collection. No private member is among them, because a `Proxy` around a collection has none. */
+type ReducedCollection = Pick<
+  CollectionBase<Contract<SqlStorage>, string>,
+  'ctx' | 'modelName' | 'namespaceId' | 'state' | 'includeRefinementMode'
+>;
+
+/**
+ * Scalar reducer — reduces a to-many relation to the operation's value over the related rows. Use inside an `include(...)` refinement callback as `include(..., (rel) => rel.count())`; throws if called elsewhere. The parent row's relation field becomes that value instead of an array. A call without a field aggregates over rows; a call with one aggregates the field's storage column.
+ */
+function includeScalarReducer(
+  collection: ReducedCollection,
   operation: string,
   field: string | undefined,
-) => IncludeScalar<unknown>;
+): IncludeScalar<unknown> {
+  assertIncludeRefinementMode(collection.includeRefinementMode, `${operation}()`);
+  const { state } = collection;
+  if (field === undefined) return createIncludeScalar(operation, state);
+  const { table, column } = callerColumn(
+    collection.ctx.context.contract,
+    collection.namespaceId,
+    collection.modelName,
+    state.tables,
+    state.variantValue,
+    field,
+  );
+  return createIncludeScalar(operation, state, table.column(column));
+}
 
 export class CollectionBase<
   TContract extends Contract<SqlStorage>,
@@ -434,38 +464,6 @@ export class CollectionBase<
       );
     this.registry = options.registry ?? new Map<string, CollectionConstructor<TContract>>();
     this.includeRefinementMode = options.includeRefinementMode ?? false;
-  }
-
-  static {
-    includeScalarReducer = (collection, operation, field) => {
-      invariant(#includeScalarReducer in collection, 'Only a collection has aggregate reducers');
-      return collection.#includeScalarReducer(operation, field);
-    };
-  }
-
-  /**
-   * Scalar reducer — reduces a to-many relation to the operation's value over
-   * the related rows. Use inside an `include(...)` refinement callback as
-   * `include(..., (rel) => rel.count())`; throws if called elsewhere. The
-   * parent row's relation field becomes that value instead of an array. A
-   * call without a field aggregates over rows; a call with one aggregates the
-   * field's storage column.
-   */
-  #includeScalarReducer(operation: string, field: string | undefined): IncludeScalar<unknown> {
-    this.#assertIncludeRefinementMode(`${operation}()`);
-    if (field === undefined) {
-      return createIncludeScalar(operation, this.state);
-    }
-    const { tables, variantValue } = this.state;
-    const { table, column } = callerColumn(
-      this.contract,
-      this.namespaceId,
-      this.modelName,
-      tables,
-      variantValue,
-      field,
-    );
-    return createIncludeScalar(operation, this.state, table.column(column));
   }
 
   /**
@@ -1465,7 +1463,7 @@ export class CollectionBase<
         ? CollectionRowOf<Spec[K]>[]
         : never;
   }> {
-    this.#assertIncludeRefinementMode('combine()');
+    assertIncludeRefinementMode(this.includeRefinementMode, 'combine()');
 
     const branches: Record<string, IncludeCombineBranch> = {};
     for (const [name, value] of Object.entries(spec)) {
@@ -3114,18 +3112,6 @@ export class CollectionBase<
     return { ...this.#descriptionOptions(), state: { ...this.state, includes: [] } };
   }
 
-  #assertIncludeRefinementMode(action: string): void {
-    if (this.includeRefinementMode) {
-      return;
-    }
-
-    throw ormError(
-      'ORM.INCLUDE_INVALID',
-      `${action} is only available inside include() refinement callbacks`,
-      { meta: { action } },
-    );
-  }
-
   #lock(strength: LockStrength, options: LockWaitRequest | undefined): this {
     if (this.includeRefinementMode) {
       throw lockIncompatible(
@@ -3301,7 +3287,15 @@ const aggregateReducers = new AggregateReducers({
   base: () => CollectionBase.prototype,
   isMember: (operation) =>
     reservedCollectionMemberNames.has(operation) || objectMemberNames.has(operation),
-  reduce: (collection, operation, field) => includeScalarReducer(collection, operation, field),
+  reduce: (collection, operation, field) =>
+    includeScalarReducer(
+      blindCast<
+        ReducedCollection,
+        'a reducer is read from a collection or from a wrapper that passes on its properties'
+      >(collection),
+      operation,
+      field,
+    ),
 });
 
 /**
