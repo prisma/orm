@@ -3,7 +3,7 @@ import { isExpression } from '@internal/sql-relational-core/expression';
 import { type BuiltinFunctions, isExpressionNode } from '@internal/sql-relational-core/functions';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
-import { isRecord } from '@internal/utils/guards';
+import { isDateValue, isMapValue, isRecord, isSetValue } from '@internal/utils/guards';
 import { ormError } from './orm-errors';
 import type { COMPARISON_METHODS_META } from './types';
 
@@ -149,7 +149,7 @@ export function isFilterObject(value: unknown): value is Readonly<Record<string,
   return (
     isRecord(value) &&
     !isPromise(value) &&
-    !(value instanceof Map || value instanceof Set || value instanceof Date)
+    !(isMapValue(value) || isSetValue(value) || isDateValue(value))
   );
 }
 
@@ -158,9 +158,9 @@ export function describeGiven(value: unknown): string {
   if (typeof value === 'string') return value === '' ? 'an empty string' : 'a string';
   if (Array.isArray(value)) return 'an array';
   if (isPromise(value)) return 'a promise';
-  if (value instanceof Map || value instanceof Set || value instanceof Date) {
-    return `a ${value.constructor.name}`;
-  }
+  if (isDateValue(value)) return 'a Date';
+  if (isMapValue(value)) return 'a Map';
+  if (isSetValue(value)) return 'a Set';
   return typeof value === 'object' ? 'an object' : String(value);
 }
 
