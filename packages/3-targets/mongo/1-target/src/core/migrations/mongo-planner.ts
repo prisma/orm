@@ -76,10 +76,12 @@ import type { OpFactoryCall } from './op-factory-call';
 import { DropCollectionCall, ReplaceStoredValueCall } from './op-factory-call';
 import { PlannerProducedMongoMigration } from './planner-produced-migration';
 import {
+  leftBehindRefusals,
   reservedCollectionMappedBy,
   reservedCollectionSummary,
   reservedCollectionUses,
   reservedCollectionWhy,
+  unreadCollectionWarnings,
 } from './reserved-collections';
 
 export type PlanCallsResult =
@@ -299,13 +301,26 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
           why: reservedCollectionWhy(
             collection,
             reservedCollectionMappedBy(spaceId, collection, options.fromContract),
+            spaceId,
           ),
         })),
       };
     }
+    const unread = {
+      spaceId,
+      from: options.fromContract,
+      to: mongoContractOf(options.contract),
+      schema: mongoSchemaOf(options.schema),
+      statements: options.statements,
+    };
+    const leftBehind = leftBehindRefusals(unread);
+    if (leftBehind.length > 0) return { kind: 'failure', conflicts: leftBehind };
     const statementPlan = this.#statementPlanOf(options);
     if (!statementPlan.ok) return { kind: 'failure', conflicts: statementPlan.failure };
-    return this.#planFrom(options, statementPlan.value);
+    const planned = this.#planFrom(options, statementPlan.value);
+    if (planned.kind === 'failure') return planned;
+    const warnings = [...unreadCollectionWarnings(unread), ...(planned.warnings ?? [])];
+    return { ...planned, ...(warnings.length > 0 ? { warnings } : {}) };
   }
 
   /**

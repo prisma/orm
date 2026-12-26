@@ -189,6 +189,21 @@ describe('introspectSchema', () => {
     const ir = await introspectSchema(db);
 
     expect(ir.collectionNames).toEqual(['users']);
+    expect(ir.unreadCollections).toEqual([
+      '_prisma_migrations',
+      'prisma_config',
+      'prisma_ledger',
+      'prisma_signatures',
+    ]);
+  });
+
+  it("skips a collection a later release may have made, names it, and reads a project's prisma_swap_ collection", async () => {
+    for (const name of ['prisma_later', 'prisma_swap_users']) await db.createCollection(name);
+
+    const ir = await introspectSchema(db);
+
+    expect(ir.collectionNames).toEqual(['prisma_swap_users']);
+    expect(ir.unreadCollections).toEqual(['prisma_later']);
   });
 
   it('skips views', async () => {

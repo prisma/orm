@@ -17,6 +17,8 @@ import { mongoTargetDescriptor } from '../src/core/migrations/control-target';
 import { createCollection } from '../src/core/migrations/migration-factories';
 import { serializeMongoOps } from '../src/core/migrations/mongo-ops-serializer';
 import { MongoMigrationPlanner } from '../src/core/migrations/mongo-planner';
+import { reservedCollectionUses } from '../src/core/migrations/reserved-collections';
+import { contract, renameModel, schemaCollection } from './mongo-statement-fixtures';
 
 function contractWith(collection: string): MongoContract {
   return {
@@ -93,6 +95,29 @@ describe("collections of Prisma's names in a contract", () => {
     expect(why).not.toContain('Prisma release the project used before');
   });
 
+  describe('a name that begins with prisma_ and holds no records yet', () => {
+    const whyOf = (result: ReturnType<typeof plan>) =>
+      result.kind === 'failure' ? result.conflicts.map(({ why }) => why) : undefined;
+    const reserved =
+      'Collection names that begin with "prisma_" are Prisma\'s, so that a later release can add a collection of its own. This command has changed none of the project\'s collections.';
+
+    it('is refused in the application, with how its documents move', () => {
+      expect(whyOf(plan('prisma_locks', 'app', contractWith('prisma_locks')))).toEqual([
+        `${reserved} So map the model to another collection name in the contract source, run \`prisma contract emit\`, and run the command again. If a database already holds documents in "prisma_locks", \`prisma migration plan\` and \`prisma db migrate\` rename the collection with them, and \`prisma db update\` says how to rename it by hand first.`,
+      ]);
+    });
+
+    it('is refused in an extension, whose author has to change it', () => {
+      expect(whyOf(plan('prisma_locks', 'audit'))).toEqual([
+        `${reserved} The contract is that of extension "audit": ask its author for a version that stores its documents in a collection of another name.`,
+      ]);
+    });
+
+    it.each(['prisma_swap_users', 'prismatic', 'Prisma_locks'])('%s is a project name', (name) => {
+      expect(plan(name, 'app').kind).toBe('success');
+    });
+  });
+
   it("the planner plans prisma_config in the Prisma contract space, whose contract declares Prisma's collections", () => {
     expect(plan('prisma_config', PRISMA_CONTRACT_SPACE_ID).kind).toBe('success');
   });
@@ -131,5 +156,263 @@ describe("collections of Prisma's names in a contract", () => {
       meta: { spaceId: 'audit', collection: 'prisma_config' },
     });
     expect(commands).toEqual([]);
+  });
+});
+
+it('an enum or a value object whose name begins with prisma_ is no collection', () => {
+  const base = contractWith('users');
+  const { entries } = base.storage.namespaces['unbound'] ?? { entries: {} };
+  const named = {
+    ...base,
+    storage: {
+      ...base.storage,
+      namespaces: {
+        unbound: {
+          id: 'unbound',
+          entries: {
+            ...entries,
+            valueSet: { prisma_role: {} },
+            valueObject: { prisma_address: {} },
+          },
+        },
+      },
+    },
+  } as unknown as MongoContract;
+
+  expect(reservedCollectionUses('app', named)).toEqual([]);
+});
+
+describe('a project whose documents are in a collection whose name is now reserved', () => {
+  const FIELDS = ['_id', 'name'];
+  const lockIn = (
+    collection: string,
+    { model = 'Lock', control }: { readonly model?: string; readonly control?: 'external' } = {},
+  ) =>
+    contract(
+      `${model} in ${collection}`,
+      { [model]: { collection, fields: FIELDS } },
+      { [collection]: control === undefined ? {} : { control } },
+    );
+  const planMove = (options: {
+    readonly from?: MongoContract | null;
+    readonly to?: MongoContract;
+    readonly live?: readonly string[];
+    readonly unread?: readonly string[];
+    readonly fromDatabase?: boolean;
+    readonly additive?: boolean;
+    readonly statements?: Parameters<MongoMigrationPlanner['plan']>[0]['statements'];
+  }) =>
+    new MongoMigrationPlanner().plan({
+      spaceId: 'app',
+      contract: options.to ?? lockIn('app_locks'),
+      schema: new MongoSchemaIR(
+        (options.live ?? []).map((name) => schemaCollection(name)),
+        {
+          fromDatabase: options.fromDatabase ?? true,
+          unreadCollections: options.unread ?? ['prisma_locks'],
+        },
+      ),
+      policy: {
+        allowedOperationClasses:
+          options.additive === true ? ['additive'] : ['additive', 'widening', 'destructive'],
+      },
+      fromContract: options.from === undefined ? lockIn('prisma_locks') : options.from,
+      origin: null,
+      statements: options.statements ?? [],
+      frameworkComponents: [mongoTargetDescriptor],
+      snapshotsImportPath: '../../snapshots',
+    });
+  const refused = {
+    kind: 'failure',
+    conflicts: [
+      {
+        kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+        summary:
+          'Cannot rename collection "prisma_locks" to "app_locks": the old name is reserved for Prisma\'s own collections',
+        why: 'Collection names that begin with "prisma_" are Prisma\'s, so this command does not read collection "prisma_locks" and cannot rename it. It would create "app_locks" empty and leave the documents behind. Stop the application\'s writes to "prisma_locks", rename it yourself with db.getCollection("prisma_locks").renameCollection("app_locks"), and run this command again.',
+      },
+    ],
+  };
+  const warned = {
+    kind: 'success',
+    warnings: expect.arrayContaining([
+      {
+        kind: 'MIGRATION.COLLECTION_NOT_READ',
+        summary:
+          'Collection "prisma_locks" is not read, because names that begin with "prisma_" are Prisma\'s',
+        why: expect.stringMatching(
+          /^A later release of Prisma may have made it .* leave it alone\. But if an earlier version of this project's contract stored a model in "prisma_locks", its documents are still there and no model reads them now\. The upgrade instructions at https:/,
+        ),
+      },
+    ]),
+  };
+
+  it('a plan from the database refuses to leave the documents behind', () => {
+    expect(planMove({})).toEqual(refused);
+  });
+
+  it('it does so too when the model is renamed with the collection by a statement', () => {
+    expect(
+      planMove({
+        to: lockIn('app_locks', { model: 'AppLock' }),
+        statements: [renameModel('Lock', 'AppLock')],
+      }),
+    ).toEqual(refused);
+  });
+
+  describe('when a rename would not put every document where its model reads it', () => {
+    const stored = (
+      name: string,
+      models: Readonly<Record<string, string>>,
+      external: readonly string[] = [],
+    ) =>
+      contract(
+        name,
+        Object.fromEntries(
+          Object.entries(models).map(([model, collection]) => [
+            model,
+            { collection, fields: FIELDS },
+          ]),
+        ),
+        Object.fromEntries(
+          Object.values(models).map((collection) => [
+            collection,
+            external.includes(collection) ? { control: 'external' as const } : {},
+          ]),
+        ),
+      );
+    const conflictsOf = (result: ReturnType<typeof planMove>) =>
+      result.kind === 'failure' ? result.conflicts : [];
+    const shared = stored('shared', { Lock: 'prisma_locks', Log: 'prisma_locks' });
+
+    it.each([
+      { case: 'both are created', external: [] },
+      { case: 'the first is managed outside Prisma', external: ['locks'] },
+      { case: 'the second is managed outside Prisma', external: ['logs'] },
+    ])('it says to copy a collection that is split, when $case', ({ external }) => {
+      const conflicts = conflictsOf(
+        planMove({ from: shared, to: stored('split', { Lock: 'locks', Log: 'logs' }, external) }),
+      );
+
+      expect(conflicts).toEqual([
+        {
+          kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
+          summary:
+            'Cannot move the documents of collection "prisma_locks" to "locks", "logs": the old name is reserved for Prisma\'s own collections',
+          why: expect.stringMatching(
+            /Do not rename the collection: the contract now stores its models in different collections, .* copy each model's documents into its new collection yourself/,
+          ),
+        },
+      ]);
+      expect(conflicts[0]?.why).not.toContain('renameCollection');
+    });
+
+    it('it says to copy two collections that become one', () => {
+      const conflicts = conflictsOf(
+        planMove({
+          from: stored('apart', { Lock: 'prisma_locks', Log: 'prisma_logs' }),
+          to: stored('merged', { Lock: 'items', Log: 'items' }),
+          unread: ['prisma_locks', 'prisma_logs'],
+        }),
+      );
+
+      expect(conflicts.map(({ summary }) => summary)).toEqual([
+        'Cannot move the documents of collection "prisma_locks" to "items": the old name is reserved for Prisma\'s own collections',
+        'Cannot move the documents of collection "prisma_logs" to "items": the old name is reserved for Prisma\'s own collections',
+      ]);
+      for (const { why } of conflicts) {
+        expect(why).toContain('stores models of other collections in "items" too');
+        expect(why).not.toContain('renameCollection');
+      }
+    });
+
+    it('it refuses a split when only one of the new collections exists', () => {
+      const conflicts = conflictsOf(
+        planMove({
+          from: shared,
+          to: stored('split', { Lock: 'locks', Log: 'logs' }),
+          live: ['locks'],
+        }),
+      );
+
+      expect(conflicts.map(({ summary }) => summary)).toEqual([
+        'Cannot move the documents of collection "prisma_locks" to "locks", "logs": the old name is reserved for Prisma\'s own collections',
+      ]);
+    });
+
+    it('it says to copy when another collection of the project moves to the same one', () => {
+      const conflicts = conflictsOf(
+        planMove({
+          from: stored('apart', { Lock: 'prisma_locks', Log: 'old_logs' }),
+          to: stored('merged', { Lock: 'items', Log: 'items' }),
+          live: ['old_logs'],
+        }),
+      );
+
+      expect(conflicts).toHaveLength(1);
+      expect(conflicts[0]?.why).toContain('stores models of other collections in "items" too');
+      expect(conflicts[0]?.why).not.toContain('renameCollection');
+    });
+
+    it('it renames a collection whose models stay together', () => {
+      const [conflict] = conflictsOf(
+        planMove({ from: shared, to: stored('together', { Lock: 'items', Log: 'items' }) }),
+      );
+
+      expect(conflict?.why).toContain('.renameCollection("items")');
+    });
+  });
+
+  it('a plan from the database prints names with quotes as valid strings', () => {
+    const result = planMove({ to: lockIn('app_"locks') });
+
+    expect(result.kind === 'failure' ? result.conflicts[0]?.why : undefined).toContain(
+      'db.getCollection("prisma_locks").renameCollection("app_\\"locks")',
+    );
+  });
+
+  it.each([
+    { when: 'the signed contract is not known', options: { from: null } },
+    { when: 'db init adds the collection', options: { from: null, additive: true } },
+    {
+      when: 'the model is renamed with no statement',
+      options: { to: lockIn('app_locks', { model: 'AppLock' }) },
+    },
+    { when: 'the new collection exists', options: { live: ['app_locks'] } },
+    {
+      when: 'the new collection is managed outside Prisma',
+      options: { to: lockIn('app_locks', { control: 'external' }) },
+    },
+  ])('a plan from the database warns when $when', ({ options }) => {
+    expect(planMove(options)).toMatchObject(warned);
+  });
+
+  it.each([
+    { when: 'the database no longer has the old collection', options: { unread: [] } },
+    {
+      when: 'the plan creates nothing and the contract is the signed one',
+      options: { from: lockIn('app_locks'), live: ['app_locks'] },
+    },
+    {
+      when: "the starting contract stored a model under a name of Prisma's records",
+      options: {
+        from: lockIn('prisma_config'),
+        unread: ['_prisma_migrations', 'prisma_config', 'prisma_ledger', 'prisma_signatures'],
+      },
+    },
+  ])('it neither refuses nor warns when $when', ({ options }) => {
+    const result = planMove(options);
+
+    expect(result).toMatchObject({ kind: 'success' });
+    expect(result).not.toHaveProperty('warnings');
+  });
+
+  it('a plan from the contracts renames the collection', () => {
+    const result = planMove({ live: ['prisma_locks'], unread: [], fromDatabase: false });
+
+    expect(result).toMatchObject({
+      kind: 'success',
+      plan: { operations: [{ label: 'Rename collection prisma_locks to app_locks' }] },
+    });
   });
 });

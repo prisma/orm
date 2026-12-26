@@ -15,7 +15,7 @@ import ops from '../migrations/20261214T1200_create_prisma_collections/ops.json'
 };
 import contractJson from '../src/contract.json' with { type: 'json' };
 import { deserializeMongoOps } from '../src/core/migrations/mongo-ops-serializer';
-import { PRISMA_COLLECTION_NAMES } from '../src/core/prisma-collections';
+import { isReservedCollectionName, PRISMA_COLLECTION_NAMES } from '../src/core/prisma-collections';
 import { mongoTargetDescriptor } from '../src/exports/control';
 
 function prismaCollectionsSpace() {
@@ -169,6 +169,13 @@ function createdValidator(collection: string) {
 }
 
 describe("the MongoDB target's contract space for Prisma's own collections", () => {
+  it('gives every collection a name earlier releases leave alone, so none that begins with prisma_swap_', () => {
+    const names = Object.keys(collectionsOf(contractJson));
+
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.filter((name) => !isReservedCollectionName(name))).toEqual([]);
+  });
+
   it('describes the collections prisma_signatures, prisma_config and prisma_ledger', () => {
     expect(Object.keys(contractCollections).sort()).toEqual([
       'prisma_config',

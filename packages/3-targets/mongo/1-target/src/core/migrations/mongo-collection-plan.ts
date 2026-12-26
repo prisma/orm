@@ -1,4 +1,4 @@
-import type { Contract, ControlPolicy } from '@internal/contract/types';
+import type { Contract } from '@internal/contract/types';
 import {
   canonicalizeSchemasForVerification,
   contractToMongoSchemaIR,
@@ -17,7 +17,11 @@ import type {
 import { deepEqual, MongoSchemaCollection, MongoSchemaIR } from '@internal/mongo-schema-ir';
 import { ifDefined } from '@internal/utils/defined';
 import { collectionHasOptions, writesCollectionCreate } from './mongo-collection-creates';
-import { type CollectionControl, collectionControlOf } from './mongo-control-policy';
+import {
+  type CollectionControl,
+  collectionControlOf,
+  plansChangesTo,
+} from './mongo-control-policy';
 import type { MongoPlannerConflict } from './mongo-planner-conflict';
 import type { OpFactoryCall } from './op-factory-call';
 import {
@@ -295,17 +299,6 @@ function planCollectionDiff(
     }
   }
   return { collCreates, drops, creates, validatorOps, mutableOptionOps, collDrops, conflicts };
-}
-
-function plansChangesTo(policy: ControlPolicy, collectionExists: boolean): boolean {
-  switch (policy) {
-    case 'managed':
-      return true;
-    case 'tolerated':
-      return !collectionExists;
-    default:
-      return false;
-  }
 }
 
 function planValidatorDiffCall(
