@@ -11,11 +11,14 @@ import {
 
 type Rows<Row> = AsyncIterableResult<Row> | readonly Row[];
 
+/** How the reading ended. `failed` holds the first error, also one that the caller threw in. A mapping function that throws ends the reading as `stopped`, as in a loop. */
+type RowsEnd =
+  | { readonly outcome: 'succeeded' | 'stopped' }
+  | { readonly outcome: 'failed'; readonly error: unknown };
+
 interface Holding<Held> {
-  /** Called on the first read, before `rows`. When it rejects, so does that read, and `close` is not called. */
   open(): Promise<Held>;
-  /** Called once when the last row was read, the caller stopped or anything failed after `open`, which `failure` then holds. The caller gets that first failure, and otherwise what `close` rejects with. */
-  close?(held: Held, failure?: { readonly error: unknown }): Promise<void>;
+  close?(held: Held, end: RowsEnd): Promise<void>;
 }
 
 function isArray<Row>(rows: Rows<Row>): rows is readonly Row[] {
@@ -27,29 +30,31 @@ function sourceOf<Row>(rows: Rows<Row>): AsyncGenerator<Row, void, unknown> {
 }
 
 class ArrayRows<Row> implements RowSource<Row> {
-  readonly #rows: IterableIterator<Row>;
+  #left: Iterator<Row> | undefined;
 
   constructor(rows: readonly Row[]) {
-    this.#rows = rows.values();
+    this.#left = rows.values();
   }
 
   async [RowSource]<Out>(map: (row: Row) => Out): Promise<Out[]> {
     const read: Out[] = [];
-    for (const row of this.#rows) read.push(map(row));
+    for (let next = this.#next(); next.done !== true; next = this.#next()) {
+      read.push(map(next.value));
+    }
     return read;
   }
 
   async next(): Promise<RowResult<Row>> {
-    const next = this.#rows.next();
-    return next.done === true ? noMoreRows : next;
+    return this.#next();
   }
 
   async return(): Promise<RowResult<Row>> {
-    this.#rows.return?.();
+    this.#left = undefined;
     return noMoreRows;
   }
 
   async throw(error: unknown): Promise<RowResult<Row>> {
+    this.#left = undefined;
     throw error;
   }
 
@@ -57,7 +62,16 @@ class ArrayRows<Row> implements RowSource<Row> {
     return this;
   }
 
-  async [Symbol.asyncDispose](): Promise<void> {}
+  async [Symbol.asyncDispose](): Promise<void> {
+    await this.return();
+  }
+
+  #next(): RowResult<Row> {
+    const next = this.#left?.next();
+    if (next !== undefined && next.done !== true) return next;
+    this.#left = undefined;
+    return noMoreRows;
+  }
 }
 
 /** Adds nothing to a read but the first call of `open`: the rows queue overlapping reads and end by themselves. */
@@ -134,12 +148,18 @@ class HeldRows<Resource, Row> implements RowSource<Row> {
     const held = await this.#holding.open();
     this.#held = { resource: held, rows: undefined };
     let read: Out[];
+    let mapping = false;
     try {
-      read = await readAll(sourceOf(this.#rowsOf(held)), map);
+      read = await readAll(sourceOf(this.#rowsOf(held)), (row) => {
+        mapping = true;
+        const mapped = map(row);
+        mapping = false;
+        return mapped;
+      });
     } catch (error) {
-      return this.#endAfter(error);
+      return this.#endAfter(error, mapping ? { outcome: 'stopped' } : undefined);
     }
-    await this.#end();
+    await this.#end({ outcome: 'succeeded' });
     return read;
   }
 
@@ -155,7 +175,7 @@ class HeldRows<Resource, Row> implements RowSource<Row> {
       } catch (error) {
         return this.#endAfter(error);
       }
-      await this.#end();
+      await this.#end({ outcome: 'stopped' });
       return noMoreRows;
     });
   }
@@ -196,26 +216,28 @@ class HeldRows<Resource, Row> implements RowSource<Row> {
   }
 
   readonly #pass = (result: RowResult<Row>): RowResult<Row> | Promise<RowResult<Row>> =>
-    result.done === true ? this.#end().then(() => noMoreRows) : result;
+    result.done === true ? this.#end({ outcome: 'succeeded' }).then(() => noMoreRows) : result;
 
   readonly #fail = (error: unknown): Promise<never> => this.#endAfter(error);
 
-  async #endAfter(error: unknown): Promise<never> {
-    await this.#end({ error }).catch(() => undefined);
+  async #endAfter(error: unknown, end: RowsEnd = { outcome: 'failed', error }): Promise<never> {
+    await this.#end(end).catch(() => undefined);
     throw error;
   }
 
-  async #end(failure?: { readonly error: unknown }): Promise<void> {
+  async #end(end: RowsEnd): Promise<void> {
     const held = this.#held;
     this.#held = undefined;
-    if (held !== undefined) await this.#holding.close?.(held.resource, failure);
+    if (held !== undefined) await this.#holding.close?.(held.resource, end);
   }
 }
 
 /**
  * A result whose rows are opened on its first read: `rows` is called then, once, and never when the caller stops before. When it throws, that read rejects. An awaited result takes the rows of the one it opens in one call.
  *
- * With `holding`, that read first waits for `open`, and `rows` gets what it resolved to. `close` gives it back when the reading has ended, however it ended. `rows` stays a function of its own because a promise can't hold a result: it would read the rows of it.
+ * With `holding`, that read first waits for `open`, and `rows` gets what it resolved to. `rows` stays a function of its own because a promise can't hold a result: it would read the rows of it. When `open` rejects, so does the read, and `close` is not called.
+ *
+ * Otherwise `close` is called once, when the reading has ended, and gets how: `succeeded` after the last row, `stopped` when the caller stopped or a function that maps the rows threw, and `failed` with the error when anything else failed or the caller threw one in. The caller gets the first error; when there is none, what `close` rejects with.
  */
 export function rowsOnFirstRead<Row>(
   rows: () => AsyncIterableResult<Row> | readonly Row[],
@@ -224,7 +246,12 @@ export function rowsOnFirstRead<Row, Held>(
   rows: (held: Held) => AsyncIterableResult<Row> | readonly Row[],
   holding: {
     open(): Promise<Held>;
-    close?(held: Held, failure?: { readonly error: unknown }): Promise<void>;
+    close?(
+      held: Held,
+      end:
+        | { readonly outcome: 'succeeded' | 'stopped' }
+        | { readonly outcome: 'failed'; readonly error: unknown },
+    ): Promise<void>;
   },
 ): AsyncIterableResult<Row>;
 export function rowsOnFirstRead<Row, Held>(

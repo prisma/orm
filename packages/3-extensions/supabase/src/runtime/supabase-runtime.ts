@@ -289,8 +289,8 @@ function rowsOnSession<Row>(
 ): AsyncIterableResult<Row> {
   return rowsOnFirstRead(rows, {
     open,
-    close: (session, failure) =>
-      failure === undefined ? session.release() : session.destroy(failure.error),
+    close: (session, end) =>
+      end.outcome === 'failed' ? session.destroy(end.error) : session.release(),
   });
 }
 
