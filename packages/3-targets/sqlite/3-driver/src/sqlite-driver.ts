@@ -66,6 +66,13 @@ function openConnection(path: string): DatabaseSync {
   }
 }
 
+/**
+ * Whether the statement may be a write that returns rows. SQLite counts such a write as running until its last row is read, and refuses `SAVEPOINT`, `RELEASE` and `COMMIT` until then, so its rows are read at once. It holds all of them in memory anyway, because it makes every change before it returns the first row. A write returns rows only through the keyword `RETURNING`; a read that contains the word is read at once too, with the same rows.
+ */
+function mayWriteAndReturnRows(sql: string): boolean {
+  return /\breturning\b/i.test(sql);
+}
+
 abstract class SqliteQueryable implements SqlQueryable {
   protected readonly db: DatabaseSync;
 
@@ -76,7 +83,11 @@ abstract class SqliteQueryable implements SqlQueryable {
   async *query<Row = Record<string, unknown>>(request: SqlExecuteRequest): AsyncIterable<Row> {
     let rows: Iterator<Record<string, SQLOutputValue>> | undefined;
     try {
-      rows = prepareExact(this.db, request.sql).iterate(...sqliteParams(request.params));
+      const statement = prepareExact(this.db, request.sql);
+      const params = sqliteParams(request.params);
+      rows = mayWriteAndReturnRows(request.sql)
+        ? statement.all(...params).values()
+        : statement.iterate(...params);
       for (let next = rows.next(); next.done !== true; next = rows.next()) {
         yield blindCast<Row, 'SQLite rows follow the caller query shape'>(
           safeIntegersAsNumbers(next.value),
