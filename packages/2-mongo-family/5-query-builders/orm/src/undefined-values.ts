@@ -1,6 +1,7 @@
 import { isPlainRecord } from '@internal/contract/is-plain-record';
 import { MongoParamRef } from '@internal/mongo-value';
 import { ifDefined } from '@internal/utils/defined';
+import { isDateValue, isMapValue, isSetValue } from '@internal/utils/guards';
 import { ormError } from './orm-errors';
 
 /** Where an `undefined` was found inside a value: the dotted path to it, and the index when it is an item of a list. */
@@ -122,9 +123,9 @@ function describeGiven(value: unknown): string {
   if (Array.isArray(value)) return 'an array';
   if (isPromise(value)) return 'a promise';
   if (typeof value === 'function') return 'a function';
-  if (value instanceof Map || value instanceof Set || value instanceof Date) {
-    return `a ${value.constructor.name}`;
-  }
+  if (isDateValue(value)) return 'a Date';
+  if (isMapValue(value)) return 'a Map';
+  if (isSetValue(value)) return 'a Set';
   return typeof value === 'object' ? 'an object' : String(value);
 }
 
@@ -150,7 +151,7 @@ export function assertWhereObject(
     filter !== null &&
     !Array.isArray(filter) &&
     !isPromise(filter) &&
-    !(filter instanceof Map || filter instanceof Set || filter instanceof Date);
+    !(isMapValue(filter) || isSetValue(filter) || isDateValue(filter));
   if (isFilterObject) return;
   throw ormError(
     'ORM.ARGUMENT_INVALID',

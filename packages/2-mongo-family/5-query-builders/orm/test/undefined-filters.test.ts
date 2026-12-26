@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm';
 import { AsyncIterableResult } from '@internal/framework-components/runtime';
 import {
   type AnyMongoCommand,
@@ -185,6 +186,33 @@ describe('the object form of where', () => {
         meta: { model: 'User', method: 'where', problem },
       }),
     );
+  });
+
+  it('refuses a Date created in another realm as the filter', () => {
+    const foreignDate = runInNewContext('new Date(0)') as Date;
+    expect(() => untypedWhere(users(), foreignDate)).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message: 'Cannot filter User: where was given a Date, not a filter',
+        meta: { model: 'User', method: 'where', problem: 'not-a-filter' },
+      }),
+    );
+  });
+
+  it('refuses a Date whose own constructor is shadowed, without a TypeError', () => {
+    const foreignDate = runInNewContext('new Date(0)') as Date;
+    Object.defineProperty(foreignDate, 'constructor', { value: undefined });
+    expect(() => untypedWhere(users(), foreignDate)).toThrow(
+      expect.objectContaining({
+        code: 'ORM.ARGUMENT_INVALID',
+        message: 'Cannot filter User: where was given a Date, not a filter',
+      }),
+    );
+  });
+
+  it('keeps a filter object that claims the Date tag', () => {
+    const filter = { name: 'a', [Symbol.toStringTag]: 'Date' };
+    expect(() => untypedWhere(users(), filter)).not.toThrow();
   });
 
   it('keeps null as a value to compare with', async () => {
