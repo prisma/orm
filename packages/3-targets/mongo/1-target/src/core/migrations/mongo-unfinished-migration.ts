@@ -8,6 +8,7 @@ import type {
   UnfinishedMigration,
 } from '@internal/family-mongo/control-adapter';
 import {
+  APP_SPACE_ID,
   isPrismaContractSpace,
   type MigrationOperationPolicy,
   migrationRunnerFailure,
@@ -171,12 +172,14 @@ export async function cannotFinishMigration(
   );
   if (unfinished === undefined) return undefined;
   if (
-    first === undefined ||
-    migrationNameOf(first) === undefined ||
+    space === APP_SPACE_ID ||
     unfinished.migration === undefined ||
     unfinished.copiedOrUnchecked === true
   ) {
     return unfinishedMigrationFailure(unfinished);
+  }
+  if (first === undefined || migrationNameOf(first) === undefined) {
+    return unfinishedMigrationFailure(unfinished, 'otherVersion');
   }
   const classes = planned.slice(first.start, first.end).map(({ operationClass }) => operationClass);
   if (classes.includes('data')) return unfinishedMigrationFailure(unfinished);

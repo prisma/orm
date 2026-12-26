@@ -3077,12 +3077,23 @@ On MongoDB, `db sign`, `db update` or `db init` was run on a database in which a
 `db update` and `db init` apply the migrations of extensions, too, and go on with one that stopped, also when `db migrate` had begun it. They stop with this error only in these cases:
 
 - The migration is the application's.
-- The extension is no longer in the project.
+- The extension is no longer in the project, or its installed version doesn't have the migration.
 - A finished operation is a copy (a pipeline that ends with `$out` or `$merge`) or has no check.
-- The migration has an operation that the command may not run: a data transform, and for `db init` everything that isn't additive. A dry run doesn't show this case. It stops with this error in the others.
+- The migration has an operation that the command may not run: a data transform, and for `db init` everything that isn't additive.
 - This release can't read what the earlier run recorded.
 
-The message names the command that finishes the migration. For an extension's migration that is `prisma db update` where it can. Otherwise run `prisma db migrate`. If the project has no migrations of its own, `db migrate` refuses, so first make one from the empty contract to the contract the database is at, with `prisma migration plan --name initial --from @empty`. Only if you give the migration up, do this instead. The migration's changes to documents that have not run never will.
+A dry run doesn't show it when the migration has an operation that the command may not run, or when the installed version of the extension doesn't have the migration. In the other cases it stops with this error, too.
+
+**In a project with migrations,** run `prisma db migrate`, which finishes the migration. Don't run `prisma db update` instead, also where it could finish the migration of an extension: it brings the application to its contract without the application's own pending migrations, so their changes to documents never run.
+
+**In a project without migrations,** run `prisma db update`. If that refuses, the message says why. Where only `db migrate` can finish the migration, the project needs a first migration, to the contract the database is at:
+
+1. If the contract has changed since the last `prisma db update` that succeeded, restore the earlier contract source and run `prisma contract emit`.
+2. If you have planned a migration to the new contract already, delete its directory. With it, `db migrate` stops with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`.
+3. Run `prisma migration plan --name initial --from @empty`, and then `prisma db migrate`, which finishes the extension's migration.
+4. Bring the new contract source back, run `prisma contract emit`, and go on as usual.
+
+**Giving the migration up.** Only if you give the migration up, do this instead. The migration's changes to documents that have not run never will.
 
 1. Stop the writes of the application, and make a backup.
 2. If the migration has copied a collection, compare the two, and copy into the copy what is missing there or newer in the old collection, with the change that the copy makes. What the migration itself has changed in the old collection since is not newer. The copy may be the only good one after the next steps.
@@ -3091,7 +3102,7 @@ The message names the command that finishes the migration. For an extension's mi
 5. Remove the record with the `mongosh` statement the message prints. Don't run `prisma db migrate` after that, also when the command then refuses for another reason: it would start the migration from its first operation.
 6. Run the command again.
 
-When the contract space that the message names belongs to an extension that the project no longer uses, no command can finish its migration. Add the extension again and run the same command, or give the migration up. A `db migrate` that applies something keeps the signature of such an extension, and says so.
+When the contract space that the message names belongs to an extension that the project no longer uses, no command can finish its migration. Add the extension again and run the same command, or give the migration up. After a downgrade of the extension, install the version that has the migration, and run the same command. A `db migrate` that applies something keeps the signature of such an extension, and says so.
 
 When the message says that the record is damaged, somebody has changed it, and `db migrate` stops at it too. Restore the document from a backup made after the stop, or give the migration up.
 

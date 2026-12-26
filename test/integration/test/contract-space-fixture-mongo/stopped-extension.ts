@@ -158,6 +158,12 @@ export const extensionVersions = {
   leavesScratch: versionOf(two, [
     migrationOf('20260101T0000_create', null, two, [createCollection('scratch'), ...CREATE_TWO]),
   ]),
+  leavesTimeSeries: versionOf(two, [
+    migrationOf('20260101T0000_create', null, two, [
+      createCollection('readings', { timeseries: { timeField: 'at' } }),
+      ...CREATE_TWO,
+    ]),
+  ]),
   transformsLast: versionOf(two, [
     migrationOf('20260101T0000_create', null, two, [
       ...CREATE_TWO,
