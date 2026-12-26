@@ -126,3 +126,27 @@ describe('a driver that answers with every row at once', () => {
     expect(setup.trace).toEqual(['onRow 1', 'decode 1', 'ended failed 1 driver']);
   });
 });
+
+describe('a row that is a list but did not come from queryAll()', () => {
+  const rows = [[1]] as unknown as Record<string, unknown>[];
+  const listRow = {
+    code: 'RUNTIME.RAW_ROW_COLUMN_MISSING',
+    details: { column: 'id', resultColumns: ['0'] },
+  };
+
+  it('is refused when middleware supplies it', async () => {
+    await expect(first({ onQuery: async () => ({ rows }) })).rejects.toMatchObject(listRow);
+  });
+
+  it.each([
+    ['with an onRow middleware', false],
+    ['without one', true],
+  ])('is refused when query() gives it: %s', async (_case, withoutOnRow) => {
+    const setup = queryRowsSetup({ withoutOnRow });
+    setup.query.mockImplementation(async function* () {
+      yield* rows;
+    });
+
+    await expect(setup.runtime.query(setup.plan).toArray()).rejects.toMatchObject(listRow);
+  });
+});
