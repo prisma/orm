@@ -1,6 +1,6 @@
 # MongoDB GA: what needs you
 
-**29 pull requests to approve, and 3 other things.** Updated 2026-12-26 16:25 UTC.
+**29 pull requests to approve, and 3 other things.** Updated 2026-12-26 16:50 UTC.
 
 ## Pull requests to approve
 
@@ -21,8 +21,8 @@ Best from the top: those hold up the most other work. You can approve one before
 | 11 | [#31628](https://github.com/prisma/orm/pull/31628) | Each model is stored in exactly one place | Some TypeScript contracts that worked are refused until they are changed | ✅ Ready |  |
 | 12 | [#31633](https://github.com/prisma/orm/pull/31633) | The agreed client names: `db.orm.User`, `db.mql`, `db.query(plan)` | Everyone on MongoDB changes code. A few calls still compile but mean something else | ✅ Ready | Merges after [#31621](https://github.com/prisma/orm/pull/31621) |
 | 13 | [#31626](https://github.com/prisma/orm/pull/31626) | Works out which fields each collection's documents hold. Preparation for the contract format | One new public function | ✅ Ready | Merges after [#31628](https://github.com/prisma/orm/pull/31628) |
-| 14 | [#31695](https://github.com/prisma/orm/pull/31695) | `db init` leaves alone what no contract declares, and `db update` no longer says that a removed extension's collections stay | Corrects a recorded decision (ADR 212): `db update` keeps dropping what a removed extension created, and now says so, on every database. Merges after [#31683](https://github.com/prisma/orm/pull/31683) | 🔄 Checks running. You can approve | Merges after [#31683](https://github.com/prisma/orm/pull/31683) |
-| 15 | [#31702](https://github.com/prisma/orm/pull/31702) | `db update` says when it switches off a collection's change stream images, and how to keep them | It still doesn't ask. A project with a Prisma schema can't declare them yet; that is planned before GA. Merges after [#31695](https://github.com/prisma/orm/pull/31695) | 🔄 Checks running. You can approve | Merges after [#31695](https://github.com/prisma/orm/pull/31695) |
+| 14 | [#31695](https://github.com/prisma/orm/pull/31695) | `db init` leaves alone what no contract declares, and `db update` no longer says that a removed extension's collections stay | Corrects a recorded decision (ADR 212): `db update` keeps dropping what a removed extension created, and now says so, on every database. Merges after [#31683](https://github.com/prisma/orm/pull/31683) | ✅ Ready | Merges after [#31683](https://github.com/prisma/orm/pull/31683) |
+| 15 | [#31702](https://github.com/prisma/orm/pull/31702) | `db update` says when it switches off a collection's change stream images, and how to keep them | It still doesn't ask. A project with a Prisma schema can't declare them yet; that is planned before GA. Merges after [#31695](https://github.com/prisma/orm/pull/31695) | ✅ Ready | Merges after [#31695](https://github.com/prisma/orm/pull/31695) |
 | 16 | [#31647](https://github.com/prisma/orm/pull/31647) | The new contract format: Prisma notices when a stored field changes | The format is final at GA. Every MongoDB contract gets a new hash, and a team upgrades together | ✅ Ready | Merges after [#31626](https://github.com/prisma/orm/pull/31626) |
 | 17 | [#31622](https://github.com/prisma/orm/pull/31622) | `db update` works on collections with a collation, and CI tests MongoDB 9.0 | One more required CI job, about four minutes | ✅ Ready |  |
 | 18 | [#31655](https://github.com/prisma/orm/pull/31655) | MongoDB 7.0 is the oldest server we support | Older servers are refused. A team that skips the upgrade notes may find out in a deploy | ✅ Ready | Merges after [#31622](https://github.com/prisma/orm/pull/31622) |
