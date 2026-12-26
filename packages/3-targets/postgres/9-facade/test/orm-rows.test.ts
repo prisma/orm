@@ -22,10 +22,16 @@ interface Scenario {
 /** A client on a stand-in for pg. Its trace holds what is sent, and what middleware sees, in order. */
 function setup({ ids = ['1', '2', '3'], ...scenario }: Scenario) {
   const trace: string[] = [];
+  const sent: (readonly unknown[])[] = [];
   const client = Object.assign(new pg.Client(), {
     release() {},
-    query: async (request: string | { text: string; rowMode?: string }) => {
-      const { text, rowMode } = typeof request === 'string' ? { text: request } : request;
+    query: async (request: string | { text: string; rowMode?: string; values?: unknown[] }) => {
+      const {
+        text,
+        rowMode,
+        values = [],
+      } = typeof request === 'string' ? { text: request } : request;
+      sent.push(values);
       trace.push(`sent ${/^\w+/.exec(text)?.[0].toLowerCase()}`);
       const records = ids.map((id) => ({
         id,
@@ -66,7 +72,7 @@ function setup({ ids = ['1', '2', '3'], ...scenario }: Scenario) {
     verifyContractSignature: false,
     middleware: [middleware],
   });
-  return { db, trace };
+  return { db, trace, sent };
 }
 
 const post = (id: number) => ({ id, title: 'Hello', userId: 1, views: 0 });
@@ -150,4 +156,32 @@ describe.each(Object.keys(calls))('%s', (call) => {
   it('ends when a loop stops at the first row', async () => {
     expect(await run(call, {}, 'stopped')).toMatchSnapshot();
   });
+});
+
+describe('calls that start together in a transaction', () => {
+  const starts: Record<string, (tx: Pick<Db, 'orm'>, id: number) => Promise<unknown>> = {
+    'an awaited all()': (tx, id) => tx.orm.public.Post.where({ id }).all().toArray(),
+    'a looped all()': async (tx, id) => {
+      for await (const _row of tx.orm.public.Post.where({ id }).all());
+    },
+    'an awaited all() with a relation': (tx, id) =>
+      tx.orm.public.Post.where({ id }).include('comments').all().toArray(),
+    'an awaited updateAll()': (tx, id) =>
+      tx.orm.public.Post.where({ id }).updateAll({ views: 0 }).toArray(),
+  };
+  const names = Object.keys(starts);
+
+  it.each(names.flatMap((first) => names.map((second) => [first, second] as const)))(
+    'are sent in the order they start: %s, then %s',
+    async (first, second) => {
+      const { db, sent } = setup({});
+
+      await db.transaction((tx) =>
+        Promise.all([starts[first]!(tx, 701), starts[second]!(tx, 702)]),
+      );
+
+      const ids = sent.flat().filter((value) => value === 701 || value === 702);
+      expect(ids).toEqual([701, 702]);
+    },
+  );
 });

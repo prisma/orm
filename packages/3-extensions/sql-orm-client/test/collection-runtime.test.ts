@@ -99,6 +99,33 @@ describe('collection-runtime', () => {
     });
   });
 
+  it('createStorageRowMapper() maps each row by its own columns', () => {
+    const rows = [
+      { id: 1, user_id: 2 },
+      { id: 3, user_id: 4 },
+      { user_id: 5, id: 6 },
+      { id: 7 },
+      { id: 8, unknown: 'x', user_id: 9 },
+      { id: 10, user_id: 11 },
+      { id: 12 },
+    ];
+
+    const mapped = rows.map(createStorageRowMapper(contract, 'public', 'Post'));
+
+    expect(mapped).toEqual(
+      rows.map((row) => mapStorageRowToModelFields(contract, 'public', 'Post', row)),
+    );
+    expect(mapped.map((row) => Object.keys(row))).toEqual([
+      ['id', 'userId'],
+      ['id', 'userId'],
+      ['userId', 'id'],
+      ['id'],
+      ['id', 'userId'],
+      ['id', 'userId'],
+      ['id'],
+    ]);
+  });
+
   it('acquireRuntimeScope() handles direct runtimes and connection scopes', async () => {
     const directRuntime = {
       query: () => new AsyncIterableResult((async function* () {})()),

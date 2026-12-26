@@ -1,4 +1,8 @@
-import { AsyncIterableResult, defineAnnotation } from '@internal/framework-components/runtime';
+import {
+  AsyncIterableResult,
+  defineAnnotation,
+  mapRows,
+} from '@internal/framework-components/runtime';
 import { describe, expect, it } from 'vitest';
 import {
   modelHashInput,
@@ -231,6 +235,48 @@ describe('streamOrmCall', () => {
       streamOrmCall(runtime, rowsCall(), () => stream([{ id: 1 }], failure)).toArray(),
     ).rejects.toBe(failure);
     expect(calls.map(({ ended }) => ended)).toEqual([{ outcome: 'failed' }]);
+  });
+
+  it.each([
+    ['awaited', async (rows: AsyncIterableResult<unknown>) => await rows],
+    [
+      'looped over',
+      async (rows: AsyncIterableResult<unknown>) => {
+        for await (const _row of rows);
+      },
+    ],
+  ])('ends the call stopped when a function that maps its rows throws, %s', async (_name, read) => {
+    const failure = new Error('mapping failed');
+    for (const endRejects of [undefined, new Error('children open')]) {
+      const { runtime, calls } = createActivityRuntime(endRejects ? { endRejects } : {});
+      const seen: number[] = [];
+      const rows = streamOrmCall(runtime, rowsCall(), () =>
+        stream([{ id: 1 }, { id: 2 }, { id: 3 }]),
+      );
+
+      await expect(
+        read(
+          mapRows(rows, ({ id }) => {
+            seen.push(id);
+            if (id === 2) throw failure;
+          }),
+        ),
+      ).rejects.toBe(failure);
+
+      expect({ seen, ended: calls.map(({ ended }) => ended) }).toEqual({
+        seen: [1, 2],
+        ended: [{ outcome: 'stopped' }],
+      });
+    }
+  });
+
+  it('gives middleware an array of its own', async () => {
+    const { runtime, calls } = createActivityRuntime();
+    const rows = await streamOrmCall(runtime, rowsCall(), () => stream([{ id: 1 }]));
+
+    rows.push({ id: 2 });
+
+    expect(calls[0]?.ended).toEqual({ outcome: 'succeeded', result: [{ id: 1 }] });
   });
 
   it('streams intercepted rows without running and ends the call with no result', async () => {

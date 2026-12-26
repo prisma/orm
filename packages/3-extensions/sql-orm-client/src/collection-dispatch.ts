@@ -45,7 +45,6 @@ import {
   createPolymorphicRowMapper,
   createStorageRowMapper,
   mapPolymorphicRow,
-  mapStorageRowToModelFields,
   type RowEnvelope,
   rowsReadBy,
   stripHiddenMappedFields,
@@ -107,9 +106,24 @@ export function consumeCollectionRows<Row>(
   if (state.includes.length > 0) {
     return consumeIncludeRows<Row>(context, state, namespaceId, modelName, rows);
   }
+  const mapRow = rowMapperOf(contract, state, namespaceId, modelName);
+  return mapRows(rows, (row) =>
+    blindCast<
+      Row,
+      'collection row generic is supplied by the caller and matched to the selected model shape'
+    >(mapRow(row)),
+  );
+}
+
+function rowMapperOf(
+  contract: Contract<SqlStorage>,
+  state: CollectionState,
+  namespaceId: string,
+  modelName: string,
+): StorageRowMapper {
   const polyInfo = resolvePolymorphismInfo(contract, namespaceId, modelName);
-  const mapRow = polyInfo
-    ? (row: Record<string, unknown>) =>
+  return polyInfo
+    ? (row) =>
         mapPolymorphicRow(
           contract,
           namespaceId,
@@ -120,12 +134,6 @@ export function consumeCollectionRows<Row>(
           state.variantValue,
         )
     : createStorageRowMapper(contract, namespaceId, modelName);
-  return mapRows(rows, (row) =>
-    blindCast<
-      Row,
-      'collection row generic is supplied by the caller and matched to the selected model shape'
-    >(mapRow(row)),
-  );
 }
 
 /** The columns of each level of an include tree that other statements read and the caller did not select, and those of the levels below, by the key their rows are attached under. */
@@ -591,21 +599,8 @@ async function rowsWithIncludes<Row>(
     return [];
   }
 
-  const polyInfo = resolvePolymorphismInfo(contract, namespaceId, modelName);
-  const parentRows: RowEnvelope[] = parentRowsRaw.map((row) => {
-    const mapped = polyInfo
-      ? mapPolymorphicRow(
-          contract,
-          namespaceId,
-          modelName,
-          polyInfo,
-          state.tables,
-          row,
-          state.variantValue,
-        )
-      : mapStorageRowToModelFields(contract, namespaceId, modelName, row);
-    return { raw: row, mapped };
-  });
+  const mapRow = rowMapperOf(contract, state, namespaceId, modelName);
+  const parentRows: RowEnvelope[] = parentRowsRaw.map((raw) => ({ raw, mapped: mapRow(raw) }));
 
   const bindings: IncludedColumnBindings = new WeakMap();
   for (const parent of parentRows) {

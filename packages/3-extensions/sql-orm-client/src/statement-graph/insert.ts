@@ -84,7 +84,7 @@ export class Insert extends StatementNode<Payloads> {
 async function rowsOfEach(asts: readonly InsertAst[], run: Run): Promise<readonly StorageRow[]> {
   const read: (readonly StorageRow[])[] = [];
   for (const ast of asts) {
-    read.push(await run.query(ast));
+    read.push(await run.query(ast).toArray());
   }
   return read.flat();
 }

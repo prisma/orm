@@ -71,8 +71,36 @@ export function createStorageRowMapper(
   namespaceId: string,
   modelName: string,
 ): (row: Record<string, unknown>) => Record<string, unknown> {
-  const columnToField = getModelColumnFields(contract, namespaceId, modelName);
-  return (row) => mapKnownColumnNames(row, columnToField);
+  return columnRenamer(getModelColumnFields(contract, namespaceId, modelName));
+}
+
+/** Does what {@link mapKnownColumnNames} does, for many rows. The rows of a result have the same columns, so their fields are looked up for the first row, and again only when a row has other columns. */
+function columnRenamer(
+  columnToField: Readonly<Record<string, string>>,
+): (row: Record<string, unknown>) => Record<string, unknown> {
+  let known: readonly string[] = [];
+  let renames: readonly { readonly column: string; readonly field: string }[] = [];
+  return (row) => {
+    const columns = Object.keys(row);
+    if (!sameNames(columns, known)) {
+      known = columns;
+      renames = columns.flatMap((column) => {
+        const field = Object.hasOwn(columnToField, column) ? columnToField[column] : undefined;
+        return field === undefined ? [] : [{ column, field }];
+      });
+    }
+    const mapped: Record<string, unknown> = {};
+    for (const { column, field } of renames) mapped[field] = row[column];
+    return mapped;
+  };
+}
+
+function sameNames(names: readonly string[], others: readonly string[]): boolean {
+  if (names.length !== others.length) return false;
+  for (let index = 0; index < names.length; index++) {
+    if (names[index] !== others[index]) return false;
+  }
+  return true;
 }
 
 const mergedColumnToFieldCache = new WeakMap<object, Map<string, Record<string, string>>>();
@@ -192,8 +220,7 @@ function captureColumnMapper(
   resolve: () => Readonly<Record<string, string>>,
 ): (row: Record<string, unknown>) => Record<string, unknown> {
   try {
-    const columns = resolve();
-    return (row) => mapKnownColumnNames(row, columns);
+    return columnRenamer(resolve());
   } catch (error) {
     return () => {
       throw error;

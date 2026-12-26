@@ -1706,6 +1706,8 @@
 ./components/runtime: function isRuntimeError(error: unknown): error is RuntimeErrorEnvelope
 ./components/runtime: function mapRows<Row, Out>(result: AsyncIterableResult<Row>, map: (row: Row) => Out): AsyncIterableResult<Out>
 ./components/runtime: function raceAgainstAbort<T>(work: Promise<T>, signal: AbortSignal | undefined, phase: RuntimeAbortedPhase): Promise<T>
+./components/runtime: function rowsOnFirstRead<Row, Held>(rows: (held: Held) => AsyncIterableResult<Row> | readonly Row[], holding: { open(): Promise<Held>; close?(held: Held, failure?: { readonly error: unknown; }): Promise<void>; }): AsyncIterableResult<Row>
+./components/runtime: function rowsOnFirstRead<Row>(rows: () => AsyncIterableResult<Row> | readonly Row[]): AsyncIterableResult<Row>
 ./components/runtime: function runtimeError(code: string, message: string, details?: Record<string, unknown>): RuntimeErrorEnvelope
 ./components/runtime: function startClientActivity<K extends ClientActivityKind, TContext extends ActivityContext = ActivityContext>(activity: StartActivity<K>, options: ClientActivityOptions<TContext>): Promise<ClientActivityRun<K, TContext>>
 ./components/runtime: function startTransactionActivity<TContext extends ActivityContext>(options: TransactionActivityOptions<TContext>): Promise<TransactionActivityRun<TContext>>
@@ -2173,6 +2175,8 @@
 ./components: function resolveEnumCodecId(block: ParsedPslExtensionBlock, ctx: AuthoringEntityContext): undefined | { readonly codecId: string; readonly codecSpan: PslSpan; }
 ./components: function resolveTemplateTagEscapes(raw: string): string
 ./components: function resolveTypeAliasGenerators(input: { readonly path: string; readonly descriptor: AuthoringTypeAliasDescriptor; readonly generatorFunctions: GeneratorFunctionRegistry; readonly length: number | undefined; }): ExecutionMutationDefaultPhases | undefined
+./components: function rowsOnFirstRead<Row, Held>(rows: (held: Held) => AsyncIterableResult<Row> | readonly Row[], holding: { open(): Promise<Held>; close?(held: Held, failure?: { readonly error: unknown; }): Promise<void>; }): AsyncIterableResult<Row>
+./components: function rowsOnFirstRead<Row>(rows: () => AsyncIterableResult<Row> | readonly Row[]): AsyncIterableResult<Row>
 ./components: function runtimeError(code: string, message: string, details?: Record<string, unknown>): RuntimeErrorEnvelope
 ./components: function sameContractSignatureHashes(a: ContractSignatureHashes | null, b: ContractSignatureHashes | null): boolean
 ./components: function schemaCheckWhy(issues: readonly SchemaDiffIssue[]): string

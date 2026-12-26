@@ -194,6 +194,7 @@ class OrmCallRows<Row> implements RowSource<Row> {
     this.#run = run;
   }
 
+  // It waits as often as a loop does before it sends, so that calls that start together are sent in the order they start. `await` on a result instead of `toArray()` would wait once more.
   async [RowSource]<Out>(map: (row: Row) => Out): Promise<Out[]> {
     if (this.#state !== 'idle') throw new InvariantError('The rows of a call are read once');
     await this.#start();
@@ -213,7 +214,7 @@ class OrmCallRows<Row> implements RowSource<Row> {
         const mapped = map(row);
         failedAs = 'failed';
         return mapped;
-      });
+      }).toArray();
     } catch (error) {
       if (failedAs === 'failed') await endFailed(handle, error);
       else await handle.end({ outcome: 'stopped' }).catch(() => undefined);

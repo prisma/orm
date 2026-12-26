@@ -59,7 +59,7 @@ export class FindRelated extends StatementNode<Keyed> {
   ): Promise<readonly StorageRow[]> {
     const read: (readonly StorageRow[])[] = [];
     for (const chunk of chunks) {
-      read.push(await run.query(this.#statementFor(chunk)));
+      read.push(await run.query(this.#statementFor(chunk)).toArray());
     }
     return read.flat();
   }
