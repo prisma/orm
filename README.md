@@ -1,6 +1,6 @@
 # MongoDB GA: what needs you
 
-**30 pull requests to approve, and 3 other things.** Updated 2026-12-26 15:15 UTC.
+**30 pull requests to approve, and 3 other things.** Updated 2026-12-26 15:20 UTC.
 
 ## Pull requests to approve
 
@@ -25,7 +25,7 @@ Best from the top: those hold up the most other work. You can approve one before
 | 15 | [#31695](https://github.com/prisma/orm/pull/31695) | `db init` leaves alone what no contract declares, and `db update` no longer says that a removed extension's collections stay | Corrects a recorded decision (ADR 212): `db update` keeps dropping what a removed extension created, and now says so, on every database. Merges after [#31683](https://github.com/prisma/orm/pull/31683) | ✅ Ready | Merges after [#31683](https://github.com/prisma/orm/pull/31683) |
 | 16 | [#31702](https://github.com/prisma/orm/pull/31702) | `db update` says when it switches off a collection's change stream images, and how to keep them | It still doesn't ask. A project with a Prisma schema can't declare them yet; that is planned before GA. Merges after [#31695](https://github.com/prisma/orm/pull/31695) | ✅ Ready | Merges after [#31695](https://github.com/prisma/orm/pull/31695) |
 | 17 | [#31647](https://github.com/prisma/orm/pull/31647) | The new contract format: Prisma notices when a stored field changes | The format is final at GA. Every MongoDB contract gets a new hash, and a team upgrades together | ✅ Ready | Merges after [#31626](https://github.com/prisma/orm/pull/31626) |
-| 18 | [#31622](https://github.com/prisma/orm/pull/31622) | `db update` works on collections with a collation, and CI tests MongoDB 9.0 | One more required CI job, about four minutes | 🔧 Conflict, being fixed. You can still approve |  |
+| 18 | [#31622](https://github.com/prisma/orm/pull/31622) | `db update` works on collections with a collation, and CI tests MongoDB 9.0 | One more required CI job, about four minutes | 🔄 Checks running. You can approve |  |
 | 19 | [#31655](https://github.com/prisma/orm/pull/31655) | MongoDB 7.0 is the oldest server we support | Older servers are refused. A team that skips the upgrade notes may find out in a deploy | ✅ Ready | Merges after [#31622](https://github.com/prisma/orm/pull/31622) |
 | 20 | [#31641](https://github.com/prisma/orm/pull/31641) | Safer advice when a migration's copy loses its connection | Prisma prints instructions and doesn't find or end the copy itself. On Atlas Free and Flex only the instructions protect the data | ✅ Ready | Merges after [#31622](https://github.com/prisma/orm/pull/31622) |
 | 21 | [#31627](https://github.com/prisma/orm/pull/31627) | Transactions in the MongoDB runtime | Final at GA: no nesting, no automatic retry, a failed statement ends the transaction, a standalone server is refused | ✅ Ready |  |
