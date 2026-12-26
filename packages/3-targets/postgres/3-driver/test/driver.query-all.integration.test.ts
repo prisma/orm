@@ -150,28 +150,44 @@ describe('queryAll()', { timeout: timeouts.databaseOperation }, () => {
     ).toBeUndefined();
   });
 
-  it('reads the records of a client that ignores the array mode', async () => {
-    const answer = {
-      rows: [
-        { id: '1', name: null },
-        { id: '2', name: 'x' },
-      ],
-      fields: [],
-    };
-    const client = Object.assign(new pg.Client(), {
-      release() {},
-      query: async ({ text }: { text: string }) => (text === '' ? { rows: [] } : answer),
-    });
-    const pool = Object.assign(new pg.Pool(), { connect: async () => client });
-    const driver = postgresRuntimeDriverDescriptor.create({ cursor: { disabled: true } });
-    await driver.connect({ kind: 'pgPool', pool, ownedByDriver: false });
+  describe('with a client that ignores the array mode', () => {
+    async function answeredWith(rows: readonly Record<string, unknown>[]) {
+      const client = Object.assign(new pg.Client(), {
+        release() {},
+        query: async ({ text }: { text: string }) => ({
+          rows: text === '' ? [] : rows,
+          fields: [],
+        }),
+      });
+      const pool = Object.assign(new pg.Pool(), { connect: async () => client });
+      const driver = postgresRuntimeDriverDescriptor.create({ cursor: { disabled: true } });
+      await driver.connect({ kind: 'pgPool', pool, ownedByDriver: false });
+      return all(driver, { sql: 'select id, name from t' });
+    }
 
-    expect(await all(driver, { sql: 'select id, name from t' })).toEqual({
-      columns: ['id', 'name'],
-      rows: [
-        ['1', null],
-        ['2', 'x'],
-      ],
+    it('reads its records, in whichever order their columns are', async () => {
+      const rows = [
+        { id: '1', name: null },
+        { name: 'x', id: '2' },
+      ];
+
+      expect(await answeredWith(rows)).toEqual({
+        columns: ['id', 'name'],
+        rows: [
+          ['1', null],
+          ['2', 'x'],
+        ],
+      });
+    });
+
+    it.each([
+      ['lacks a column', { id: '2' }],
+      ['has a column more', { id: '2', name: 'x', city: 'Oslo' }],
+      ['has another column', { id: '2', city: 'Oslo' }],
+    ])('refuses a record that %s', async (_case, second) => {
+      await expect(answeredWith([{ id: '1', name: 'x' }, second])).rejects.toThrow(
+        'Row 2 of the result has the columns',
+      );
     });
   });
 });
