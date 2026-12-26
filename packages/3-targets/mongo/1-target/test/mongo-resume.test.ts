@@ -640,6 +640,22 @@ describe('resumeOf', () => {
       });
     });
 
+    it('makes a $merge again before a fill, but not when a pipeline has filled a nested field', async () => {
+      const MERGE_A = copy('a', { $merge: 'b' });
+      const pipeline = nested([{ $set: { 'x.y': 1 } }]);
+      const plain = nested({ $set: { 'x.y': 1 } });
+
+      expect(await resume([MERGE_A, plain], [MERGE_A, plain, STOP, drop], now)).toMatchObject({
+        kind: 'resume',
+        repeated: new Set([0]),
+      });
+      expect(await resume([MERGE_A, pipeline], [MERGE_A, pipeline, STOP, drop], now)).toMatchObject(
+        {
+          kind: 'copyBehind',
+        },
+      );
+    });
+
     it('may take the database for a restored one also when only the source of the copy is there again, but not when a collection has another name', async () => {
       const done = [OUT];
       const from = { before: live('a', 'b') };
@@ -657,6 +673,10 @@ describe('resumeOf', () => {
       });
     });
 
+    const nested = (update: Parameters<typeof rawUpdateMany>[2]) =>
+      dataTransform('nested', {
+        run: () => rawUpdateMany('a', { 'x.y': { $exists: false } }, update),
+      });
     const rename = (filter: Record<string, unknown>) =>
       dataTransform('rename', { run: () => rawUpdateMany('a', filter, { $rename: { x: 'y' } }) });
     it.each([
@@ -670,6 +690,16 @@ describe('resumeOf', () => {
         'leaves out renameField, whose precheck refuses such documents',
         renameField('a', 'x', 'y'),
         'resume',
+      ],
+      [
+        'leaves out a plain $set of a missing nested field, which fails where it would replace a value',
+        nested({ $set: { 'x.y': 1 } }),
+        'resume',
+      ],
+      [
+        'counts a pipeline that sets a missing nested field',
+        nested([{ $set: { 'x.y': 1 } }]),
+        'copyBehind',
       ],
     ])('%s', async (_name, operation, kind) => {
       expect(await resume([OUT], [OUT, STOP, operation], now)).toMatchObject({ kind });

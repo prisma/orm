@@ -241,6 +241,11 @@ function onlySelectsMissing(filter: Record<string, unknown>, field: string): boo
   );
 }
 
+/** Whether an update of `field` leaves every value a document has. A pipeline that sets a nested field doesn't: MongoDB replaces a parent that is no object, such as a number, with an object. A plain `$set` fails there instead. */
+function onlyFills({ filter, update }: RawUpdate, field: string): boolean {
+  return !(Array.isArray(update) && field.includes('.')) && onlySelectsMissing(filter, field);
+}
+
 /** Whether `command`, which writes documents of a source, may leave other values in them than a copy has taken. A delete doesn't, nor does a fill of a field that is missing. */
 export function changesValues(command: unknown): boolean {
   if (isDelete(command)) return false;
@@ -249,9 +254,7 @@ export function changesValues(command: unknown): boolean {
     ...fieldsNamedBy(argument),
     ...(operator === '$rename' ? Object.values(Object(argument)).map(String) : []),
   ]);
-  return (
-    fields === undefined || !fields.every((field) => onlySelectsMissing(command.filter, field))
-  );
+  return fields === undefined || !fields.every((field) => onlyFills(command, field));
 }
 
 /** Whether an update may remove or overwrite a value that a document has. A fill of a field that is missing doesn't, nor does a `renameField`, whose precheck refuses documents that have the new name already. */
@@ -262,9 +265,7 @@ function mayRemoveValues(
   if (!isRawUpdate(command)) return true;
   if (isRenameField(operation, command)) return false;
   const fields = fieldsChangedBy(command.update);
-  return (
-    fields === undefined || !fields.every((field) => onlySelectsMissing(command.filter, field))
-  );
+  return fields === undefined || !fields.every((field) => onlyFills(command, field));
 }
 
 function isRenameField(operation: AnyMongoMigrationOperation, command: RawUpdate): boolean {

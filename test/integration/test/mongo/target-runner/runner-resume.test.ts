@@ -798,6 +798,46 @@ describe('a run of a migration that an earlier one left unfinished', {
       expect((await documents('orders')).at(-1)).toEqual({ code: 'late', tags: [null, 'keep'] });
     });
 
+    describe('and then fills a nested field with an update written by hand', () => {
+      const MISSING = { 'a.b': { $exists: false } };
+      const fill = (update: Parameters<typeof rawUpdateMany>[2]) =>
+        dataTransform('fill a.b', { run: () => rawUpdateMany('orders', MISSING, update) });
+
+      it.each([
+        ['a number', 5],
+        ['a list', ['x']],
+      ])('stops before a pipeline that replaces %s', async (_name, a) => {
+        const operations = [OUT, UNIQUE_N, fill([{ $set: { 'a.b': 1 } }])];
+        await stop(operations);
+        await insert('orders', { code: 'late', a });
+
+        const stopped = await run(operations);
+
+        expect((await documents('orders')).at(-1)).toEqual({ code: 'late', a });
+        expect(stopped).toMatchObject(BEHIND);
+      });
+
+      it('goes on with a plain $set, which MongoDB refuses where it would replace a value', async () => {
+        const operations = [OUT, UNIQUE_N, fill({ $set: { 'a.b': 1 } })];
+        await stop(operations);
+        await insert('orders', { code: 'late', a: { c: 1 } });
+
+        expect(await run(operations)).toBeUndefined();
+
+        expect((await documents('orders')).at(-1)).toEqual({ code: 'late', a: { c: 1, b: 1 } });
+      });
+
+      it('keeps the value when MongoDB refuses a plain $set', async () => {
+        const operations = [OUT, UNIQUE_N, fill({ $set: { 'a.b': 1 } })];
+        await stop(operations);
+        await insert('orders', { code: 'late', a: 5 });
+
+        expect(await run(operations)).toMatchObject({ code: 'MIGRATION.EXECUTION_FAILED' });
+
+        expect((await documents('orders')).at(-1)).toEqual({ code: 'late', a: 5 });
+      });
+    });
+
     it('copies documents that only a $unionWith brings', async () => {
       await insert('copies', { code: 'old' });
       const copy = dataTransform('copy both', {
