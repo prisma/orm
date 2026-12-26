@@ -27,7 +27,7 @@ import {
   runMigrationStatus,
   selfEmitMigration,
 } from '../utils/journey-test-helpers';
-import { writeMongoPslConfig } from '../utils/journey-workspace-helpers';
+import { mongoQueryAstModule, writeMongoPslConfig } from '../utils/journey-workspace-helpers';
 
 interface Event {
   _id: number;
@@ -226,7 +226,7 @@ describe('Journeys (MongoDB): correcting a migration that one database has appli
           .replace(
             /^import /m,
             () =>
-              `import { dataTransform, rawAggregate, rawUpdateMany } from '${module}';\nimport { MongoFieldFilter } from '@internal/mongo-query-ast/execution';\nimport `,
+              `import { dataTransform, rawAggregate, rawUpdateMany } from '${module}';\nimport { MongoFieldFilter } from '${mongoQueryAstModule}';\nimport `,
           )
           .replace('return [', () => `return [\n${transform(invariant, source)},\n`),
         'utf-8',
