@@ -117,7 +117,7 @@ const SUPPORTED_FIELD_OPERATORS: ReadonlySet<string> = new Set([
 ]);
 
 const LET_MONGODB_COMPARE =
-  "In migration.ts, put the condition in the $match of the check's query, where MongoDB evaluates it, and run the file again. If another database has applied this migration, that changes its hash, and `migration status` no longer shows it as applied there.";
+  "In migration.ts, put the condition in the $match of the check's query, where MongoDB evaluates it, and run the file again. If another database has applied this migration, that changes its hash, and `migration status` no longer shows it as applied there. Keep the invariantId of its data transform, if it has one: when a ref requires a new one, `db migrate` to that ref runs the migration again on that database, or refuses.";
 
 function unsupported(message: string, operator: string) {
   return mongoTargetError('MIGRATION.OPERATION_UNSUPPORTED', message, {

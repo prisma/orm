@@ -48,8 +48,8 @@ interface Correction {
 
 const INVARIANT = 'events-done';
 
-const transform = (invariant: boolean, options: string) =>
-  `dataTransform('events', { ${invariant ? `invariantId: '${INVARIANT}', ` : ''}${options} })`;
+const transform = (invariantId: string | undefined, options: string) =>
+  `dataTransform('events', { ${invariantId === undefined ? '' : `invariantId: '${invariantId}', `}${options} })`;
 
 /** 8.0.1 wrote `{ name: undefined }` as `{}`, which selects every document. */
 const LOST_VALUE: Correction = {
@@ -158,13 +158,8 @@ describe('Journeys (MongoDB): correcting a migration that one database has appli
       .map((event) => JSON.parse(JSON.stringify(event)))
       .toArray();
 
-  it.each([
-    ['a lost value, with an invariantId', LOST_VALUE, true, false],
-    ['a lost value, without an invariantId', LOST_VALUE, false, false],
-    ['a lost value, in a migration that changes only data', LOST_VALUE, true, true],
-    ['a check that stops db migrate, with an invariantId', STOPPING_CHECK, true, false],
-    ['a check that stops db migrate, without an invariantId', STOPPING_CHECK, false, false],
-  ] as const)('%s: runs nothing again', async (_name, correction, invariant, onlyData) => {
+  /** A project whose migration `values` holds the transform, with a database that applies it and another that does not. */
+  async function projectWith(invariant: string | undefined, onlyData: boolean) {
     const id = Math.random().toString(36).slice(2);
     const [appliedDb, otherDb] = [`corrected_${id}`, `corrected_other_${id}`];
     const testDir = join(fixtureAppDir, `test-mongo-corrected-${id}`);
@@ -184,6 +179,7 @@ describe('Journeys (MongoDB): correcting a migration that one database has appli
       writeFileSync(join(testDir, 'contract.prisma'), contract(fields), 'utf-8');
       await ok(runContractEmit(ctx));
     };
+    let required = invariant;
     /** `db migrate` to a ref that requires the invariant, if there is one. */
     const migrate = (dbName: string) => {
       const refs = join(testDir, 'migrations/app/refs');
@@ -191,7 +187,7 @@ describe('Journeys (MongoDB): correcting a migration that one database has appli
       const ref = {
         formatVersion: 1,
         hash: latestMigrationToHash(ctx),
-        invariants: invariant ? [INVARIANT] : [],
+        invariants: required === undefined ? [] : [required],
       };
       writeFileSync(join(refs, 'production.json'), JSON.stringify(ref), 'utf-8');
       return runMigrate(ctx, ['--to', 'production', '--db', urlOf(dbName), '--json']);
@@ -219,7 +215,8 @@ describe('Journeys (MongoDB): correcting a migration that one database has appli
     const migrationTs = join(dir, 'migration.ts');
     const scaffold = readFileSync(migrationTs, 'utf-8');
     const module = scaffold.match(/from ['"]([^'"]*\/migration)['"]/)?.[1];
-    const write = async (source: string) => {
+    const write = async (source: string, invariantId = invariant) => {
+      required = invariantId;
       writeFileSync(
         migrationTs,
         scaffold
@@ -228,7 +225,7 @@ describe('Journeys (MongoDB): correcting a migration that one database has appli
             () =>
               `import { dataTransform, rawAggregate, rawUpdateMany } from '${module}';\nimport { MongoFieldFilter } from '${mongoQueryAstModule}';\nimport `,
           )
-          .replace('return [', () => `return [\n${transform(invariant, source)},\n`),
+          .replace('return [', () => `return [\n${transform(invariantId, source)},\n`),
         'utf-8',
       );
       await ok(selfEmitMigration(ctx, ['--dir', dir, '--config', ctx.configPath]));
@@ -249,7 +246,41 @@ describe('Journeys (MongoDB): correcting a migration that one database has appli
         ({ dirName }) => dirName === values,
       )?.status;
     };
+    return {
+      appliedDb,
+      otherDb,
+      ctx,
+      ok,
+      emitContract,
+      migrate,
+      migratedBy,
+      initial,
+      values,
+      write,
+      statusOf,
+    };
+  }
 
+  it.each([
+    ['a lost value, with an invariantId', LOST_VALUE, true, false],
+    ['a lost value, without an invariantId', LOST_VALUE, false, false],
+    ['a lost value, in a migration that changes only data', LOST_VALUE, true, true],
+    ['a check that stops db migrate, with an invariantId', STOPPING_CHECK, true, false],
+    ['a check that stops db migrate, without an invariantId', STOPPING_CHECK, false, false],
+  ] as const)('%s: runs nothing again', async (_name, correction, invariant, onlyData) => {
+    const {
+      appliedDb,
+      otherDb,
+      ctx,
+      ok,
+      emitContract,
+      migrate,
+      migratedBy,
+      initial,
+      values,
+      write,
+      statusOf,
+    } = await projectWith(invariant ? INVARIANT : undefined, onlyData);
     const events = client.db(appliedDb).collection<Event>('events');
     const otherEvents = client.db(otherDb).collection<Event>('events');
     await events.insertMany([...correction.applied.before]);
@@ -284,5 +315,32 @@ describe('Journeys (MongoDB): correcting a migration that one database has appli
     expect((await migratedBy(otherDb)).slice(-2)).toEqual([values, later]);
     await ok(runDbVerify(ctx, ['--db', urlOf(otherDb)]));
     expect(await eventsIn(otherEvents)).toEqual(correction.other.after);
+  });
+
+  it.each([
+    ['runs a migration that changes only data again', true],
+    ['refuses a migration that also changes the contract', false],
+  ] as const)('with another invariantId, db migrate %s', async (_name, onlyData) => {
+    const { appliedDb, migrate, migratedBy, initial, values, write } = await projectWith(
+      INVARIANT,
+      onlyData,
+    );
+    const { asStored, corrected, applied, late } = STOPPING_CHECK;
+    const events = client.db(appliedDb).collection<Event>('events');
+    await events.insertMany([...applied.before]);
+    await write(asStored);
+    expect(await migratedBy(appliedDb)).toEqual([initial, values]);
+    await events.insertOne(late);
+
+    await write(corrected, `${INVARIANT}-corrected`);
+    if (onlyData) {
+      expect(await migratedBy(appliedDb)).toEqual([values]);
+      expect(await eventsIn(events)).toEqual([...applied.after, { ...late, done: true }]);
+    } else {
+      const refused = await migrate(appliedDb);
+      expect(refused.exitCode).not.toBe(0);
+      expect(`${refused.stdout}\n${refused.stderr}`).toContain('MIGRATION.NO_INVARIANT_PATH');
+      expect(await eventsIn(events)).toEqual([...applied.after, late]);
+    }
   });
 });
