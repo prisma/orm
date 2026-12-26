@@ -23,6 +23,7 @@ import {
   activitySource,
   type HashablePlan,
 } from './activity-handle';
+import { InFlightOperations } from './in-flight-operations';
 import type { SqlMiddlewareContext } from './middleware/sql-middleware';
 import {
   type PreparedStatementExecuteTarget,
@@ -48,6 +49,8 @@ export interface OpenTransaction {
   readonly activity: TransactionRun;
   readonly assertAcceptsStatements: () => void;
   readonly assertOpen: () => void;
+  /** Records a statement sent at this level; the returned callback records that the database answered it, or that it will not be sent. A savepoint opens only when none is left. */
+  readonly beginStatement: () => () => void;
   readonly transactionBeneath: (parent: ActivityParent) => Promise<RuntimeTransaction>;
 }
 
@@ -83,6 +86,7 @@ abstract class TransactionBase
   protected readonly entry: StackEntry;
   protected readonly openTransaction: OpenTransaction;
   private readonly route: ActivityRoute;
+  private readonly unanswered = new InFlightOperations();
 
   constructor(
     runtime: TransactionRuntime,
@@ -100,6 +104,7 @@ abstract class TransactionBase
       activity,
       assertAcceptsStatements: () => this.assertAcceptsStatements(),
       assertOpen: () => this.assertOpen(),
+      beginStatement: () => this.unanswered.begin(),
       transactionBeneath: (parent) => this.transactionBeneath(parent),
     };
     this.route = runtime.route(driverTx, this.openTransaction);
@@ -198,7 +203,14 @@ abstract class TransactionBase
     entry.activity = activity;
     let driverSavepoint: SqlTransaction;
     try {
-      driverSavepoint = await this.runtime.trackInFlight(() => this.driverTx.savepoint(name));
+      driverSavepoint = await this.runtime.trackInFlight(async () => {
+        if (this.unanswered.active) {
+          this.assertOpen();
+          await this.statementsAnswered();
+          this.assertOpen();
+        }
+        return this.driverTx.savepoint(name);
+      });
     } catch (error) {
       this.stack.pop();
       await activity.end({ by: 'rollback', outcome: 'failed', commitAttempted: false });
@@ -212,6 +224,21 @@ abstract class TransactionBase
       entry,
       this.rootTransaction,
     );
+  }
+
+  /** Waits for the statements accepted before the savepoint, or for the transaction's timeout. One that reached the database after the `SAVEPOINT` would be undone by a rollback to it. */
+  private async statementsAnswered(): Promise<void> {
+    const { signal } = this;
+    let stopWaiting = () => {};
+    const aborted = new Promise<void>((resolve) => {
+      stopWaiting = resolve;
+      signal.addEventListener('abort', stopWaiting, { once: true });
+    });
+    try {
+      await Promise.race([this.unanswered.drained(), aborted]);
+    } finally {
+      signal.removeEventListener('abort', stopWaiting);
+    }
   }
 
   protected logDroppedError(error: unknown): void {

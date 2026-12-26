@@ -934,7 +934,7 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     });
   }
 
-  // Called synchronously when an operation enters the runtime; returns the callback that ends its in-flight record. Work on the driver is runtime-scope work and throws once refusal has begun, unless it belongs to an open activity, which was admitted when it started and keeps close() waiting until it ends. Work on any other queryable holds a connection, so it is never refused, but it is recorded, so the runtime counts as busy while it runs.
+  // Called synchronously when an operation enters the runtime; returns the callback that ends its in-flight record. Work on the driver is runtime-scope work and throws once refusal has begun, unless it belongs to an open activity, which was admitted when it started and keeps close() waiting until it ends. Work on any other queryable holds a connection, so it is never refused, but it is recorded, so the runtime counts as busy while it runs. Work on an open transaction is recorded there too, because a savepoint waits for it.
   private beginOperation(
     queryable: SqlQueryable,
     options?: Pick<ActivityExecuteOptions, 'activityParent'>,
@@ -943,7 +943,13 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
     if (queryable === this.driver && this.#refusing && !admittedParent) {
       throw runtimeClosedError();
     }
-    return this.#inFlight.begin();
+    const endInFlight = this.#inFlight.begin();
+    const endStatement = this.#transactions.get(queryable)?.beginStatement();
+    if (endStatement === undefined) return endInFlight;
+    return () => {
+      endStatement();
+      endInFlight();
+    };
   }
 
   // A statement sent through an activity handle is the activity's child; one sent on an open transaction, or on its connection, is the transaction's.

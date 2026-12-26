@@ -126,4 +126,72 @@ describe('tx.transaction on sqlite', () => {
       ],
     });
   });
+
+  it.each(['is rolled back', 'commits'] as const)(
+    'stores a write sent before a nested transaction whenever it was reported as done, when the nested one %s',
+    async (nested) => {
+      const failure = new Error('undo');
+      const done: number[] = [];
+      for (let id = 0; id < 80; id++) {
+        await db.transaction(async (tx) => {
+          const write = Promise.resolve(
+            tx.orm.Post.createAndCount([{ id, title: `${id}`, userId: 1, views: 0 }]),
+          ).then(
+            () => done.push(id),
+            (error: unknown) =>
+              expect(error).toMatchObject({ code: 'RUNTIME.TRANSACTION_SUSPENDED' }),
+          );
+          for (let turn = 0; turn < id; turn++) await undefined;
+          await tx
+            .transaction(async () => {
+              await write;
+              if (nested === 'is rolled back') throw failure;
+            })
+            .catch((error: unknown) => expect(error).toBe(failure));
+        });
+      }
+
+      const stored = await db.orm.Post.select('id')
+        .orderBy((post) => post.id.asc())
+        .all();
+      expect(done).toContain(79);
+      expect(stored.map(({ id }) => id)).toEqual(done);
+    },
+  );
+
+  it('lets a loop over rows of the transaction run a nested transaction and a nested create for each row', async () => {
+    await db.transaction(async (tx) => {
+      await create(tx, 1, 'A');
+      await create(tx, 2, 'B');
+      const rows = tx.orm.Post.select('id')
+        .where((post) => post.id.lte(2))
+        .all();
+      for await (const { id } of rows) {
+        await tx.transaction((inner) => create(inner, 10 + id, `C${id}`));
+        await createWithAuthor(tx, 20 + id, `D${id}`, id);
+      }
+    });
+
+    expect(await titles(db)).toEqual(['A', 'B', 'C1', 'C2', 'D1', 'D2']);
+  });
+
+  it('runs a create beside a nested create, however far apart they start, and a nested create for each row of a write', async () => {
+    for (let id = 1; id <= 40; id++) {
+      await db.transaction(async (tx) => {
+        const written = create(tx, id, `A${id}`);
+        const settled = Promise.allSettled([written]);
+        for (let turn = 1; turn < id; turn++) await undefined;
+        await createWithAuthor(tx, 100 + id, `B${id}`, id);
+        expect(await settled).toEqual([{ status: 'fulfilled', value: { id } }]);
+      });
+    }
+    await db.transaction(async (tx) => {
+      const rows = tx.orm.Post.select('id')
+        .where((post) => post.id.lte(2))
+        .updateAll({ views: 1 });
+      for await (const { id } of rows) await createWithAuthor(tx, 200 + id, `C${id}`, 200 + id);
+    });
+
+    expect((await titles(db)).length).toBe(82);
+  });
 });

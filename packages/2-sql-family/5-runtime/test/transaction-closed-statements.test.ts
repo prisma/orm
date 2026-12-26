@@ -411,13 +411,12 @@ describe('a statement on a savepoint, still in middleware when the savepoint or 
     },
   );
 
-  it('refuses it when a failed ROLLBACK TO above it closes the transaction', async () => {
+  it('refuses it when the savepoint rollback fails and closes the transaction', async () => {
     const { held, setup, connection, savepoint, pending } = await beginHeld({
       failures: { rollbackToSavepoint: new Error('rollback to failed') },
     });
-    const inner = await savepoint.transaction();
 
-    await expect(inner.rollback()).rejects.toThrow('rollback to failed');
+    await expect(savepoint.rollback()).rejects.toThrow('rollback to failed');
     held.resume.resolve();
 
     expect(await pending).toMatchObject(transactionClosed);
