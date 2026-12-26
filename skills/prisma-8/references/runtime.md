@@ -13,7 +13,7 @@ This skill covers the **runtime entry point** — `db.ts` — and how to compose
 - User wants to switch between the Postgres, SQLite, and Mongo package.
 - User wants to wrap operations in `db.transaction(...)` (Postgres, SQLite, MySQL, MariaDB and Supabase role-bound clients).
 - User is running a one-off script (`tsx my-script.ts`, Node CLI, CI task) and the process won't exit after queries finish, or they need script teardown (`db.close()`, `await using`).
-- User is deploying to a per-request runtime (Cloudflare Workers + Hyperdrive, AWS Lambda, Vercel Edge, Bun edge) and needs `postgresServerless()` with `postgres.connect({ url })` per request.
+- User is deploying to a per-request runtime and needs to know when to use `postgresServerless()` or how to reach Prisma Postgres over HTTP or WebSockets.
 - User mentions: *db.ts, postgres(), mongo(), middleware, cache, query log, slow query, DATABASE_URL, .env, connection pool, poolOptions, dev vs prod, transactions, read replicas, multi-database, script won't exit, hangs, db.close, db.end, close connection, pool.end, await using, serverless, edge, Cloudflare Workers, Hyperdrive, postgresServerless, connect per request*.
 
 ## When Not to Use
@@ -27,9 +27,9 @@ This skill covers the **runtime entry point** — `db.ts` — and how to compose
 
 ## Key Concepts
 
-- **`db.ts` is the runtime entry point.** Imports the runtime factory from the `@prisma/orm-<target>` package (`@prisma/orm-postgres/runtime`, `@prisma/orm-sqlite/runtime`, or `@prisma/orm-mongo/runtime`), `contractFromJson` from the same database package's `/static` entry point, the contract artefacts (`contract.json` + the `Contract` type from `contract.d.ts`), and any middleware. Exports the typed `contract` and a `db` value the rest of your app imports. On a per-request runtime, `db.ts` imports `postgresServerless` from `@prisma/orm-postgres/serverless` instead and exports the serverless client `postgres`; see *Workflow — Serverless and per-request runtimes*.
-- **`db.ts` imports only from the database package's `/runtime` and `/static` entry points.** Each factory is a *default* export. For Postgres: `import postgres from '@prisma/orm-postgres/runtime'`; SQLite: `import sqlite from '@prisma/orm-sqlite/runtime'`; Mongo: `import mongo from '@prisma/orm-mongo/runtime'`. The factory takes one options object and no type argument: it infers the contract type from `contract`. Turn the emitted JSON into a typed value once with `contractFromJson<Contract>(contractJson)` from the database package's `/static` entry point (`@prisma/orm-postgres/static`, `@prisma/orm-sqlite/static`, `@prisma/orm-mongo/static`; Supabase uses the Postgres one). That call is the only place you write the `Contract` type argument. A contract written in TypeScript with `defineContract` is already a typed value and goes to `{ contract }` directly. A contract value is validated once, however many clients use it.
-- **Lazy connect.** The factory does not connect to the database synchronously. `db.sql` and `db.orm` are available immediately; the driver / pool is instantiated on the first call that needs a runtime (or when you explicitly call `await db.connect({ url })`, which binds the client to that URL), and the pool opens its first database connection on the first query. This is why `db.ts` can be imported in modules that load before the env is ready.
+- **`db.ts` is the runtime entry point.** Imports the runtime factory from the `@prisma/orm-<target>` package (`@prisma/orm-postgres/runtime`, `@prisma/orm-sqlite/runtime`, or `@prisma/orm-mongo/runtime`), `contractFromJson` from the same database package's `/static` entry point, the contract artefacts (`contract.json` + the `Contract` type from `contract.d.ts`), and any middleware. Exports the typed `contract` and a `db` value the rest of your app imports. On a per-request runtime with PostgreSQL TCP support, `db.ts` imports `postgresServerless` from `@prisma/orm-postgres/serverless` instead and exports the serverless client `postgres`; see *Workflow — Serverless and per-request runtimes*.
+- **`db.ts` uses `/static` for the contract and `/runtime` for the client factory, or `/serverless` for `postgresServerless`.** Each factory is a *default* export. For Postgres: `import postgres from '@prisma/orm-postgres/runtime'`; SQLite: `import sqlite from '@prisma/orm-sqlite/runtime'`; Mongo: `import mongo from '@prisma/orm-mongo/runtime'`. The factory takes one options object and no type argument: it infers the contract type from `contract`. Turn the emitted JSON into a typed value once with `contractFromJson<Contract>(contractJson)` from the database package's `/static` entry point (`@prisma/orm-postgres/static`, `@prisma/orm-sqlite/static`, `@prisma/orm-mongo/static`; Supabase uses the Postgres one). That call is the only place you write the `Contract` type argument. A contract written in TypeScript with `defineContract` is already a typed value and goes to `{ contract }` directly. A contract value is validated once, however many clients use it.
+- **Lazy connect for `postgres()`.** The factory does not connect to the database synchronously. `db.sql` and `db.orm` are available immediately; the driver / pool is instantiated on the first call that needs a runtime (or when you explicitly call `await db.connect({ url })`, which binds the client to that URL), and the pool opens a database connection when a query, transaction or explicit connection request first needs one. This is why `db.ts` can be imported in modules that load before the env is ready.
 - **Middleware composes in order.** Every hook runs in the order of the `middleware: [...]` array — the first middleware's `beforeEncode` sees the statement first, and `intercept.onQuery` handlers are consulted in registration order with the first non-`undefined` result winning. Register a cache first so it gets first claim on a hit. Every middleware's `activityEnded` still fires on a cache hit, with `result.source: 'middleware'`.
 - **`prisma.config.ts` vs `.env`.** The config (`definePrismaConfig({ orm: ormConfig({ contract, db, extensions, migrations }) })` — see `references/contract.md`) is for static project shape: contract path, installed extensions, migrations directory, default connection string. `.env` is for per-environment values (`DATABASE_URL`, secrets). Nothing reads `.env` on its own: the scaffolded `prisma.config.ts` starts with `import 'dotenv/config'`, and that import is what loads `.env` into `process.env` before the config (and the CLI running it) reads `process.env['DATABASE_URL']`. Keep the import; a config without it sees no `.env` values. Hardcoding `DATABASE_URL` in the config file leaks credentials and bypasses per-env overrides.
 - **Build-system / dev-server integration is a separate skill.** `vite dev` auto-emit lives in `references/build.md`. The runtime side (this skill) reads `contract.json` / `contract.d.ts` regardless of how they got onto disk, so the two skills compose cleanly.
@@ -98,9 +98,9 @@ console.log(user);
 
 ### `await using` on a `postgres()` client is **block-scoped** — do not put it inside a request handler
 
-This rule is about the long-lived `postgres()` client. On a per-request runtime, `await using db = await postgres.connect({ url })` inside the handler is the correct pattern; see *Workflow — Serverless and per-request runtimes* below.
+This rule is about the long-lived `postgres()` client. For a per-request runtime with PostgreSQL TCP support, create `const postgres = postgresServerless({ contract })` at module scope. Inside the handler, use `await using db = await postgres.connect({ url })` as shown in *Workflow — Serverless and per-request runtimes*.
 
-This is the most important rule in this section. `await using db = postgres(...)` disposes when the *enclosing block* exits. In a script module, that block is the module body and disposal fires at process exit — fine. In a request handler, the enclosing block is the handler function, so disposal fires **after every request** — a fresh `pg.Pool` per call, TCP-connect storm, hot loop tearing connections up and down.
+This is the most important rule in this section. `await using db = postgres(...)` disposes when the *enclosing block* exits. At the top level of a script, disposal runs when the module body finishes. In a request handler, the enclosing block is the handler function, so disposal fires **after every request** — a fresh `pg.Pool` per call, TCP-connect storm, hot loop tearing connections up and down.
 
 ```typescript
 // DO NOT do this — closes the pool after every request.
@@ -126,7 +126,7 @@ app.get('/users', async (req, res) => {
 });
 ```
 
-Servers (HTTP handlers, workers in a request loop) **do not call `db.close()`** at all in steady state. The pool stays open for the process lifetime. `db.close()` and `await using` are for short-lived scripts — `tsx my-script.ts`, Node CLI commands, CI tasks, one-off seed runs — not for code that runs inside a request loop.
+For a long-lived `postgres()` client, keep the pool open across requests. Use `db.close()` or `await using` to release that client at the end of a short-lived script, such as a CLI command or a seed run. The per-request **connection** below has a different lifetime.
 
 **Semantics:**
 
@@ -139,7 +139,15 @@ Servers (HTTP handlers, workers in a request loop) **do not call `db.close()`** 
 
 ## Workflow — Serverless and per-request runtimes
 
-The concept: a per-request runtime (Cloudflare Workers + Hyperdrive, AWS Lambda, Vercel Edge, Bun edge) must not keep a database connection at module scope. Use `postgresServerless()` from `@prisma/orm-postgres/serverless`. It returns a **serverless client**; name it `postgres`. It holds no database connection. In each request, open a **connection** named `db` with `await using db = await postgres.connect({ url })`. A connection owns one database connection, a `pg.Client`, and `await using` closes it when the handler returns. `db` has the members of a `postgres()` client except `connect`.
+**Check the transport first.** A long-lived Node.js process that can reuse a pool across requests can use `postgres()`. For a runtime that requires a new connection per request, Prisma 8's `postgresServerless()` needs PostgreSQL TCP support to reach a remote database. Each `postgres.connect({ url })` call opens a fresh `pg.Client` before it resolves. The factory accepts no Prisma 7 driver adapters such as `@prisma/adapter-ppg`.
+
+- **[Cloudflare Workers](https://www.prisma.io/docs/guides/deployment/cloudflare-workers)** — Enable `nodejs_compat` and leave `cursor` unset behind Hyperdrive to avoid hanging reads. The example below uses a Hyperdrive binding named `HYPERDRIVE`. If Hyperdrive connects to Prisma Postgres, configure its origin with the [direct connection string](https://www.prisma.io/docs/postgres/database/connection-pooling).
+- **Prisma Postgres on Workers without Hyperdrive** — Enable `nodejs_compat`. Use the pooled connection string as `DATABASE_URL` in a gitignored `.dev.vars` locally and as a [Worker secret](https://developers.cloudflare.com/workers/configuration/secrets/) in production. Replace the `HYPERDRIVE` field in `Env` with `DATABASE_URL: string` and replace `env.HYPERDRIVE.connectionString` below with `env.DATABASE_URL`.
+- **No PostgreSQL TCP support** — On Vercel Edge, move the ORM query to a Node.js function. For raw SQL against Prisma Postgres from the edge, use the separate [`@prisma/ppg` driver](https://www.prisma.io/docs/postgres/database/serverless-driver) with the direct connection string. It uses HTTP and WebSockets and cannot be passed to `postgresServerless()`.
+
+On a TCP-capable per-request runtime, create the **serverless client** `postgres` at module scope. It holds no database connection. Inside the handler, `await using db = await postgres.connect({ url })` opens a **connection** and closes it when the handler returns. `db` has the members of a `postgres()` client except `connect`.
+
+The Worker example assumes a contract with a `User` model. Install `temporal-polyfill` for the import below. Omit the import if the runtime provides `Temporal` or the Worker never uses it, including through fields such as `DateTime(as: temporal)`. If your code names `Temporal` directly and TypeScript lacks its declarations, include the [example's type reference](https://github.com/prisma/orm/blob/main/examples/prisma-8-cloudflare-worker/src/temporal-global.d.ts).
 
 ```typescript
 // src/prisma/db.ts — the serverless client: module scope, built once per isolate, holds no database connection
@@ -152,18 +160,33 @@ export const contract = contractFromJson<Contract>(contractJson);
 export const postgres = postgresServerless({ contract });
 
 // src/worker.ts
+import 'temporal-polyfill/full/global';
 import { postgres } from './prisma/db';
+
+interface Env {
+  HYPERDRIVE: { connectionString: string };
+}
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
+    if (new URL(request.url).pathname !== '/users') {
+      return new Response('Not found', { status: 404 });
+    }
+
     await using db = await postgres.connect({ url: env.HYPERDRIVE.connectionString });
-    const users = await db.orm.public.User.all();
+    const users = await db.orm.public.User.limit(1).all();
     return Response.json(users);
   },
 };
 ```
 
-The rule to remember: inside a request, `db` does everything the `db` from `postgres()` does, so any documented `db.orm...`, `db.sql...`, `db.raw...`, `db.transaction(...)`, `db.prepare(...)` or `db.query(...)` snippet works unchanged. Await every query before the `await using` scope ends. The connection's `close()` waits until the runtime has been idle for one turn of the event loop (a `setTimeout(0)`), then refuses new work. A lazy ORM read such as `db.orm.public.User.all()`, or `db.query(plan)`, returned from the scope without `await` starts only when the caller awaits it, after the scope has closed, so it rejects with `DRIVER.NOT_CONNECTED` ("Runtime is closed"), whose `fix` names the missing `await`. Work that keeps the runtime busy from the close onward completes: a `first()`, `execute()` or `transaction()`, an ORM write and its reload, including `include(...).create()` and a nested `create()`, and an async helper whose steps go through `db.orm`, `db.transaction()` or `db.prepare()`; a transaction commits. Such work is never refused because of the close; if it fails for its own reason, it rejects like any unawaited promise. A helper that calls `db.runtime()` after the scope has ended throws "Postgres connection is closed" at that call. Work that starts after the runtime was idle for a turn is refused. Whether a query sent after waiting on something other than the database counts as idle depends on when that callback runs relative to the timer, so do not rely on it. An unawaited promise that fails then, or fails for its own reason, rejects like any unawaited promise, and Node reports it as unhandled. Write `return await db.orm...`, not `return db.orm...`.
+Inside the handler, a connection supports the same query methods as a `postgres()` client. Any documented `db.orm...`, `db.sql...`, `db.raw...`, `db.transaction(...)`, `db.prepare(...)` or `db.query(...)` snippet works unchanged. Await every query before the `await using` scope ends. The connection's `close()` waits until the runtime has been idle for one turn of the event loop (a `setTimeout(0)`), then refuses new work.
+
+- If you return `db.orm.public.User.all()` or `db.query(plan)` without `await`, the lazy read starts after disposal. It rejects with `DRIVER.NOT_CONNECTED` ("Runtime is closed"). The error's `fix` points to the missing `await`.
+- Work already keeping the runtime busy can finish. This includes a `first()`, `execute()` or `transaction()`, an ORM write and its reload, including `include(...).create()` and a nested `create()`, and an async helper whose steps go through `db.orm`, `db.transaction()` or `db.prepare()`. Closing the connection lets a running transaction finish. If the callback throws, the transaction rolls back. A failure in unawaited work still rejects its promise.
+- A helper that calls `db.runtime()` after the scope has ended throws "Postgres connection is closed" at that call. Work that starts after the runtime was idle for a turn is refused. Whether a query sent after waiting on something other than the database counts as idle depends on when that callback runs relative to the timer, so do not rely on it.
+
+An unawaited promise that fails then, or fails for its own reason, rejects like any unawaited promise, and Node reports it as unhandled. Write `return await db.orm...`, not `return db.orm...`.
 
 - **`connect` connects before it returns.** When the database refuses the connection, rejects the credentials, or does not answer within 20 seconds, or a `password` function throws or rejects, `postgres.connect({ url })` (or `{ url, password }`) rejects with `DRIVER.CONNECTION_FAILED` and leaves nothing open; an empty URL, a string that is not a URL, a scheme other than `postgres://` or `postgresql://`, a `password` that is neither a string nor a function, or a `password` with a URL that already has one rejects with `RUNTIME.BINDING_INVALID`. `postgres.connect({ url, password })` takes the same `password` as `postgres()` (see *Workflow — Configure the connection*); the `pg` library calls a `password` function on every `connect` when the server asks for a password. Handle an unreachable database at the `connect` call, not at the first query. Answer a request that needs no query, such as an unknown route, before `connect`, because `connect` opens a database connection whether or not a query follows.
 - **Never call `connect` at module scope.** A connection opened there is shared by every request in the isolate, and fails in four ways: its database connection goes stale after the isolate idles, concurrent requests queue behind each other on one `pg.Client`, nothing closes it when a request ends, and Cloudflare Workers reject a socket used across requests.
@@ -264,7 +287,15 @@ Order matters: `beforeEncode` runs in registration order for every middleware be
 
 ## Workflow — Configure the connection
 
-The concept: the runtime takes one of three binding shapes — `url`, `pg` (a pre-constructed `pg.Pool` or `pg.Client`), or `binding` (an explicit kind tag). They're mutually exclusive. A `url`, given as `url`, as `binding: { kind: 'url', url }` or to `db.connect(...)`, can come with `password` when the URL has none: a string, or a function that returns the password or a promise of it, for short-lived tokens such as AWS RDS IAM auth tokens. The `pg` library calls the function each time the pool opens a new connection and the server asks for a password; nothing is cached, and an open connection stays logged in after its token expires. A `password` that is neither a string nor a function, or a `password` next to `pg`, next to any `binding` (put it inside `binding: { kind: 'url', url, password }`), inside a `pgPool` or `pgClient` binding, with no database input, or with a URL that already has a password, fails with `RUNTIME.BINDING_INVALID`. The `pg` form is for projects that already manage their own pool (e.g. a Lambda layer); `url` is the default. Pool tuning is `poolOptions.connectionTimeoutMillis` / `poolOptions.idleTimeoutMillis` / `poolOptions.max` (pool size, 10 by default) — *not* `driverOptions`. Behind a server-side connection pooler, `poolOptions: { max: 1 }` keeps one connection; queries then take turns on it, so a query waits while a transaction is open. Inside `db.transaction(async (tx) => …)` send every query through `tx`: with one connection, a query through `db` waits for the connection its own transaction holds and fails after `connectionTimeoutMillis`. Reads are buffered by default; setting `cursor` (`{ batchSize: 100 }`; `{}` or `{ batchSize: undefined }` for batches of 100; a `batchSize` that is not a positive integer fails the factory call) makes them stream through a server-side cursor, and there is no flag that turns cursors off (see `references/queries.md` § *Streaming*). `postgresServerless()` takes the same `cursor` option. Pass `log` (an object with `info`, `warn`, `error` and an optional `debug`; `console` works, and the type is `RuntimeLog` from `@prisma/orm-postgres/components/runtime`) to receive what the runtime logs: the contract-signature-verification warnings `CONTRACT.SIGNATURE_MISSING` and `CONTRACT.SIGNATURE_MISMATCH` from the client's first use of the database (its first query, connection or transaction), and the errors a middleware's `activityEnded` or `activityFinalized` hook throws, which the runtime logs and swallows. If `log` has a `debug` method, it also receives debug events, for example when a middleware intercepts a statement. Without `log`, the runtime logs to the console: errors to `console.error` and warnings to `console.warn`, which in Node write to standard error, info events to `console.info`, and debug events nowhere. To silence it, pass a logger that does nothing: `log: { info() {}, warn() {}, error() {} }`. `postgresServerless()`, `sqlite()` and `supabase()` take the same option.
+With `postgresServerless()`, pass `url` and an optional `password` to `postgres.connect()` inside the handler. The `url` must omit the password if you pass `password` separately.
+
+With a long-lived `postgres()` client, choose one of three binding shapes — `url`, `pg` (a pre-constructed `pg.Pool` or `pg.Client`), or `binding` (an explicit kind tag). They're mutually exclusive. A `url`, given as `url`, as `binding: { kind: 'url', url }` or to `db.connect(...)`, can come with `password` when the URL has none: a string, or a function that returns the password or a promise of it, for short-lived tokens such as AWS RDS IAM auth tokens. The `pg` library calls the function each time the pool opens a new connection and the server asks for a password; nothing is cached, and an open connection stays logged in after its token expires. A `password` that is neither a string nor a function, or a `password` next to `pg`, next to any `binding` (put it inside `binding: { kind: 'url', url, password }`), inside a `pgPool` or `pgClient` binding, with no database input, or with a URL that already has a password, fails with `RUNTIME.BINDING_INVALID`. The `pg` form is for projects that already manage their own pool (e.g. a Lambda layer); `url` is the default.
+
+Pool tuning is `poolOptions.connectionTimeoutMillis` / `poolOptions.idleTimeoutMillis` / `poolOptions.max` (pool size, 10 by default) — *not* `driverOptions`. Behind a server-side connection pooler, `poolOptions: { max: 1 }` allows at most one open connection. Queries then take turns on it, so a query waits while a transaction is open. Inside `db.transaction(async (tx) => …)` send every query through `tx`: with one connection, a query through `db` waits for the connection its own transaction holds and fails after `connectionTimeoutMillis`.
+
+Reads are buffered by default; setting `cursor` (`{ batchSize: 100 }`; `{}` or `{ batchSize: undefined }` for batches of 100; a `batchSize` that is not a positive integer fails the factory call) makes them stream through a server-side cursor, and there is no flag that turns cursors off (see `references/queries.md` § *Streaming*). `postgresServerless()` takes the same `cursor` option. Leave `cursor` unset behind Cloudflare Hyperdrive because cursor reads can hang there.
+
+Pass `log` (an object with `info`, `warn`, `error` and an optional `debug`; `console` works, and the type is `RuntimeLog` from `@prisma/orm-postgres/components/runtime`) to receive what the runtime logs: the contract-signature-verification warnings `CONTRACT.SIGNATURE_MISSING` and `CONTRACT.SIGNATURE_MISMATCH` from the client's first use of the database (its first query, connection or transaction), and the errors a middleware's `activityEnded` or `activityFinalized` hook throws, which the runtime logs and swallows. If `log` has a `debug` method, it also receives debug events, for example when a middleware intercepts a statement. Without `log`, the runtime logs to the console: errors to `console.error` and warnings to `console.warn`, which in Node write to standard error, info events to `console.info`, and debug events nowhere. To silence it, pass a logger that does nothing: `log: { info() {}, warn() {}, error() {} }`. `postgresServerless()`, `sqlite()` and `supabase()` take the same option.
 
 ```typescript
 // Default — URL string, factory constructs the pool.
@@ -291,13 +322,13 @@ const signer = new Signer({ hostname: 'app.abc123.eu-west-1.rds.amazonaws.com', 
 postgres({ contract, url: process.env['DATABASE_URL']!, password: () => signer.getAuthToken() });
 ```
 
-The `url` and `pg` keys are mutually exclusive at the type level; passing both errors.
+Passing both `url` and `pg` to `postgres()` fails with `RUNTIME.BINDING_INVALID`.
 
-`DATABASE_URL` lives in `.env`. The CLI reads it for emit / verify / migration commands; the runtime reads it through `process.env` at `db.ts` load time.
+For local CLI commands, keep `DATABASE_URL` in `.env`. The generated `prisma.config.ts` reads it for database commands such as `db verify` and `db migrate`. For Prisma Postgres migrations, give the CLI the direct URL. A long-lived Node client can read `process.env.DATABASE_URL` when `db.ts` loads. A Worker reads its own secret or Hyperdrive binding inside the handler.
 
 ## Workflow — Per-environment config (dev vs prod)
 
-The concept: one `DATABASE_URL` per environment; the rest of the `db.ts` shape is the same. For middleware divergence (e.g. a lower slow-query threshold in dev), branch in `db.ts` on `process.env['NODE_ENV']`.
+A long-lived Node client can use the same `db.ts` with a separate `DATABASE_URL` for each environment. For middleware divergence (e.g. a lower slow-query threshold in dev), branch in `db.ts` on `process.env['NODE_ENV']`.
 
 ```typescript
 const isProd = process.env['NODE_ENV'] === 'production';
@@ -393,7 +424,7 @@ The runtime side (this skill) is the same regardless: `db.ts` reads `contract.js
 4. **Middleware order matters.** Registration order is hook order; put the cache first so its `intercept.onActivity` and `intercept.onQuery` are consulted first.
 5. **Importing middleware from a non-existent package or subpath.** The Postgres package has no `middleware` subpath, and there is no telemetry middleware package. The `SqlMiddleware` type comes from `@prisma/orm-postgres/family-runtime`; the cache comes from `@prisma/orm-extension-middleware-cache`; a query log or telemetry hook is a custom `activityEnded` middleware (above).
 6. **Switching targets without re-emitting.** The contract artefacts are target-shaped; emit after the target change.
-7. **Script hangs after queries finish on Postgres.** The `pg.Pool` keeps Node's event loop alive. Solution: `await db.close()` before the script returns, or `await using db = postgres({ contract, ... })` at the top of a script module. Do not put `await using db = postgres(...)` inside a request handler — it's block-scoped and would close the pool after every request. The right server pattern is a module-level singleton in `db.ts` that lives for the process lifetime. On a per-request runtime, use `postgresServerless()` and `await using db = await postgres.connect({ url })` in the handler instead (see *Workflow — Serverless and per-request runtimes*).
+7. **Script hangs after queries finish on Postgres.** The `pg.Pool` keeps Node's event loop alive. Solution: `await db.close()` before the script returns, or `await using db = postgres({ contract, ... })` at the top of a script module. Do not put `await using db = postgres(...)` inside a request handler — it's block-scoped and would close the pool after every request. The right server pattern is a module-level singleton in `db.ts` that lives for the process lifetime. On a per-request runtime with PostgreSQL TCP support, call `postgresServerless()` at module scope and use `await using db = await postgres.connect({ url })` in the handler (see *Workflow — Serverless and per-request runtimes*).
 
 ## What Prisma 8 doesn't do yet
 
@@ -408,10 +439,11 @@ This skill is intentionally body-only; `prisma orm init --help`, the target `def
 
 ## Checklist
 
-- [ ] `db.ts` imports the runtime factory from `@prisma/orm-<target>/runtime` (`postgres`, `sqlite`, or `mongo`), `contractFromJson` from `@prisma/orm-<target>/static`, and the `Contract` type from `./contract.d`.
+- [ ] `db.ts` imports the runtime factory from `@prisma/orm-<target>/runtime` (`postgres`, `sqlite`, or `mongo`) or `@prisma/orm-postgres/serverless` (`postgresServerless`), `contractFromJson` from `@prisma/orm-<target>/static`, and the `Contract` type from `./contract.d`.
+- [ ] For `postgresServerless()`, confirm the runtime supports PostgreSQL over TCP. Create `postgres` at module scope. In the handler, use `await using db = await postgres.connect({ url })` and await each query before leaving the scope.
 - [ ] `with { type: 'json' }` on the contract JSON import.
 - [ ] `Contract` is named once, on `contractFromJson<Contract>(contractJson)`, and the client gets `{ contract }` with no type argument.
-- [ ] `DATABASE_URL` lives in `.env`, not in `prisma.config.ts`.
+- [ ] Keep database credentials out of `prisma.config.ts`. Use `.env` for the local CLI and the runtime's secret or binding for the Worker.
 - [ ] Middleware ordered intentionally (cache first when used).
 - [ ] Per-env divergence (if any) gated by `NODE_ENV` or similar.
 - [ ] Did NOT hardcode credentials in any committed file.
