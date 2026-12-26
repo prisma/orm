@@ -252,7 +252,7 @@ The fourth is how a query of the typed query builder is stored ([ADR 188](ADR%20
 | `8.0.1` wrote a migration with | `db migrate` of any release, on that file | Running the unchanged `migration.ts` with a later release |
 | --- | --- | --- |
 | For example a date or an ObjectId | Refuses it. `8.0.1` took the hash from the value in memory and then stored a string, so the file does not match its hash | Repairs it. No database has applied it |
-| For example a regular expression or a `Long` | Applies it, with the wrong value | Writes another hash, so do not do it for a migration a database has applied, apart from the first exception under rule 3 |
+| For example a regular expression with a flag MongoDB knows, or a `Long` | Applies it, with the wrong value | Writes another hash, so do not do it for a migration a database has applied, apart from the first exception under rule 3 |
 | `undefined`, such as `{ _id: undefined }` | Applies it without the key; a filter that loses its only key selects every document | Is refused, and writes nothing until the author writes the missing value. That gives another hash, so do not do it for a migration a database has applied, apart from the first exception under rule 3 |
 | A check that reads with the typed query builder, and holds only values JSON holds | Applies it correctly | Writes another hash once, because `ops.json` now holds the query as the raw command it stands for, and no `resultShape`. Do not do it for a migration a database has applied |
 | `{ $date: '…' }` written by hand in an update | Applies it, and stores a subdocument | Is refused, and writes nothing |
