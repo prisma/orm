@@ -241,6 +241,18 @@ function onlySelectsMissing(filter: Record<string, unknown>, field: string): boo
   );
 }
 
+/**
+ * Whether an update of `field` leaves every value a document has. Two forms don't, although their filter names the field as missing:
+ *
+ * - A pipeline that sets a nested field. MongoDB replaces a parent that is no object, such as a number, with an object. A plain `$set` fails there instead.
+ * - A path through the elements of a list, such as `items.$[].qty`. The filter reads `$[]` as the name of a field, which no document has, so it selects every document.
+ */
+function onlyFills({ filter, update }: RawUpdate, field: string): boolean {
+  const names = field.split('.');
+  if (Array.isArray(update) && names.length > 1) return false;
+  return !names.some((name) => name.startsWith('$')) && onlySelectsMissing(filter, field);
+}
+
 /** Whether `command`, which writes documents of a source, may leave other values in them than a copy has taken. A delete doesn't, nor does a fill of a field that is missing. */
 export function changesValues(command: unknown): boolean {
   if (isDelete(command)) return false;
@@ -249,9 +261,7 @@ export function changesValues(command: unknown): boolean {
     ...fieldsNamedBy(argument),
     ...(operator === '$rename' ? Object.values(Object(argument)).map(String) : []),
   ]);
-  return (
-    fields === undefined || !fields.every((field) => onlySelectsMissing(command.filter, field))
-  );
+  return fields === undefined || !fields.every((field) => onlyFills(command, field));
 }
 
 /** Whether an update may remove or overwrite a value that a document has. A fill of a field that is missing doesn't, nor does a `renameField`, whose precheck refuses documents that have the new name already. */
@@ -262,9 +272,7 @@ function mayRemoveValues(
   if (!isRawUpdate(command)) return true;
   if (isRenameField(operation, command)) return false;
   const fields = fieldsChangedBy(command.update);
-  return (
-    fields === undefined || !fields.every((field) => onlySelectsMissing(command.filter, field))
-  );
+  return fields === undefined || !fields.every((field) => onlyFills(command, field));
 }
 
 function isRenameField(operation: AnyMongoMigrationOperation, command: RawUpdate): boolean {
