@@ -21,8 +21,6 @@ The commonest case is a database whose signature names a contract that is not in
 
 Here the error gives `db update`, because this database's change policy permits it and `db update` can reach the target; on a database that changes only through migrations, the error says instead to author migrations from 9f1e02ab… to the database's contract and on to the target, and to deploy again.
 
-The rule isn't limited to migration, contract signature and contract problems: Prisma never tells a user to drop, empty or reset their database. When no other way out seems to exist, our tools have failed the user. That is a fault in Prisma to report and repair, not a reason for an exception. A scratch database that somebody creates only for a check, such as a deploy rehearsal, may still be dropped afterwards.
-
 ## Why
 
 A reset loses data that no migration needs to lose. When any text allows one, an agent that has run out of ideas reaches for it, and a database whose data mattered is lost.
