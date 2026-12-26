@@ -31,13 +31,14 @@ import {
   lockWaitPolicyOf,
 } from '@internal/sql-relational-core/family-wiring';
 import type { Preparable } from '@internal/sql-relational-core/plan';
+import { invariant } from '@internal/utils/assertions';
 import { blindCast } from '@internal/utils/casts';
 import { ifDefined } from '@internal/utils/defined';
 import type { SimplifyDeep } from '@internal/utils/simplify-deep';
 import { createAggregateBuilder, isAggregateSelector } from './aggregate-builder';
 import { resolveAggregate } from './aggregate-codecs';
 import { emptyAggregateResult } from './aggregate-empty-result';
-import { aggregateOperationNames } from './aggregate-operations';
+import { AggregateReducers } from './aggregate-reducers';
 import {
   callerColumn,
   mapCursorValuesToColumns,
@@ -376,6 +377,12 @@ type ModelFragmentBody<
     ? Collection<TContract, ModelName>
     : Collection<TContract, ModelName, InferRootRow<TContract, ModelName, NsId>, RootState<NsId>>;
 
+let includeScalarReducer: (
+  collection: object,
+  operation: string,
+  field: string | undefined,
+) => IncludeScalar<unknown>;
+
 export class CollectionBase<
   TContract extends Contract<SqlStorage>,
   ModelName extends string,
@@ -422,42 +429,14 @@ export class CollectionBase<
       );
     this.registry = options.registry ?? new Map<string, CollectionConstructor<TContract>>();
     this.includeRefinementMode = options.includeRefinementMode ?? false;
-    this.#installAggregateReducers();
+    aggregateReducers.addTo(this, ctx.context.aggregateDescriptors);
   }
 
-  /**
-   * Install one include-scalar reducer per operation the composed registry contributes — the runtime mirror of the contract's emitted aggregate map, which types the reducers as {@link AggregateIncludeReducers} on the public {@link Collection} surface. The reducers live on the instance because their names are the registry's, not the class declaration's.
-   *
-   * A name in {@link reservedCollectionMemberNames} gets no reducer; ORM composition refuses it with `ORM.AGGREGATE_OPERATION_RESERVED`. So does a name in {@link objectMemberNames}, which ORM composition refuses too. A member a custom collection class declares, at any depth, keeps its name, and the operation gets no reducer there. A method of this class that is not reserved, which a later 8.x release may add, is shadowed by the reducer, so an extension that already used the name keeps working; such a member must be a method, because an instance field is already the instance's own property here and keeps its name.
-   */
-  #installAggregateReducers(): void {
-    for (const operation of aggregateOperationNames(this.ctx.context.aggregateDescriptors)) {
-      if (
-        reservedCollectionMemberNames.has(operation) ||
-        objectMemberNames.has(operation) ||
-        Object.hasOwn(this, operation) ||
-        this.#declaredByCustomClass(operation)
-      ) {
-        continue;
-      }
-      Object.defineProperty(this, operation, {
-        value: (field?: string) => this.#includeScalarReducer(operation, field),
-        writable: true,
-        enumerable: false,
-        configurable: true,
-      });
-    }
-  }
-
-  #declaredByCustomClass(name: string): boolean {
-    for (
-      let prototype: unknown = Object.getPrototypeOf(this);
-      typeof prototype === 'object' && prototype !== null && prototype !== CollectionBase.prototype;
-      prototype = Object.getPrototypeOf(prototype)
-    ) {
-      if (Object.hasOwn(prototype, name)) return true;
-    }
-    return false;
+  static {
+    includeScalarReducer = (collection, operation, field) => {
+      invariant(#includeScalarReducer in collection, 'Only a collection has aggregate reducers');
+      return collection.#includeScalarReducer(operation, field);
+    };
   }
 
   /**
@@ -3190,13 +3169,19 @@ export class CollectionBase<
       Collection<TContract, ModelName, NextRow, NextState>,
       'runtime collection cloning erases projected row and state generics'
     >(
-      new Ctor(this.ctx, this.modelName, {
-        tableName: this.tableName,
-        namespaceId: this.namespaceId,
-        state,
-        registry: this.registry,
-        includeRefinementMode: this.includeRefinementMode,
-      }),
+      aggregateReducers.construct(
+        Ctor,
+        this.ctx.context.aggregateDescriptors,
+        this.ctx,
+        this.modelName,
+        {
+          tableName: this.tableName,
+          namespaceId: this.namespaceId,
+          state,
+          registry: this.registry,
+          includeRefinementMode: this.includeRefinementMode,
+        },
+      ),
     );
   }
 
@@ -3233,13 +3218,19 @@ export class CollectionBase<
       Collection<TContract, ModelNameInner, RowInner, StateInner>,
       'runtime related collection construction erases model row and state generics'
     >(
-      new Ctor(this.ctx, modelName, {
-        tableName: options.tableName,
-        namespaceId: options.namespaceId,
-        state: options.state,
-        registry: options.registry ?? this.registry,
-        includeRefinementMode: options.includeRefinementMode ?? this.includeRefinementMode,
-      }),
+      aggregateReducers.construct(
+        Ctor,
+        this.ctx.context.aggregateDescriptors,
+        this.ctx,
+        modelName,
+        {
+          tableName: options.tableName,
+          namespaceId: options.namespaceId,
+          state: options.state,
+          registry: options.registry ?? this.registry,
+          includeRefinementMode: options.includeRefinementMode ?? this.includeRefinementMode,
+        },
+      ),
     );
   }
 
@@ -3313,6 +3304,13 @@ export type ReservedCollectionMemberName = (typeof reservedCollectionMembers)[nu
 export const reservedCollectionMemberNames: ReadonlySet<string> = new Set(
   reservedCollectionMembers,
 );
+
+const aggregateReducers = new AggregateReducers({
+  base: () => CollectionBase.prototype,
+  isMember: (operation) =>
+    reservedCollectionMemberNames.has(operation) || objectMemberNames.has(operation),
+  reduce: (collection, operation, field) => includeScalarReducer(collection, operation, field),
+});
 
 /**
  * The public collection surface: the chainable builder and terminal methods
