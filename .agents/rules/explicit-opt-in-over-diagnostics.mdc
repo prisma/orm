@@ -30,7 +30,7 @@ The principle:
 - The user has no realistic path to "yes, I meant that" — the diagnostic is the only signalling mechanism.
 - The cost of a false positive is low (one-time fix or suppression).
 
-Before you add a warning, check that every user it reaches can follow its advice: [Warnings the user can act on](../../docs/Architecture%20Overview.md#warnings-the-user-can-act-on).
+Before you add a warning, check that every user it reaches can follow its advice: [Advice the user can follow](../../docs/Architecture%20Overview.md#advice-the-user-can-follow).
 
 **Both opt-in and diagnostic** — rare, and usually wrong:
 
