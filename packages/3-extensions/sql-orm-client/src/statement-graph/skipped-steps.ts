@@ -2,6 +2,7 @@ import type { Contract } from '@internal/contract/types';
 import type { SqlStorage } from '@internal/sql-contract/types';
 import type { ProjectionItem } from '@internal/sql-relational-core/ast';
 import { hasContractCapability } from '../collection-contract';
+import { joinsVariantTables } from '../collection-tables';
 import { columnsReadWithoutJoins } from '../query-plan-select';
 import type { CollectionState } from '../types';
 import type { Graph } from './graph';
@@ -46,6 +47,7 @@ export function columnsReturnedByDelete(
 ): readonly ProjectionItem[] | undefined {
   return hasContractCapability(contract, 'db.returning') &&
     state.includes.length === 0 &&
+    !joinsVariantTables(state.tables, state.variantValue) &&
     readsByConditionOnly(state)
     ? columnsReadWithoutJoins(contract, modelName, state)
     : undefined;

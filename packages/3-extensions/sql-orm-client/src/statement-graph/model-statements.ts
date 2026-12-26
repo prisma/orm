@@ -7,7 +7,7 @@ import {
 } from '@internal/sql-relational-core/ast';
 import type { ExecutionContext } from '@internal/sql-relational-core/execution-context';
 import { resolveRowIdentityColumns, supportsDefaultInInsert } from '../collection-contract';
-import type { CollectionTables } from '../collection-tables';
+import { type CollectionTables, joinsVariantTables } from '../collection-tables';
 import { loadsIncludesPerRelation } from '../include-strategy';
 import {
   deleteAst,
@@ -231,11 +231,11 @@ export function readBack(
 ): NodeId {
   const { graph, context } = b;
   const { contract } = context;
-  const { root, variants } = model.tables;
+  const { root } = model.tables;
   const { selectedFields, variantValue } = shape;
   const perRelation = loadsIncludesPerRelation(contract, shape.includes);
   const includes = perRelation ? [] : shape.includes;
-  const variantJoins = variantValue === undefined ? variants.size > 0 : variants.has(variantValue);
+  const variantJoins = joinsVariantTables(model.tables, variantValue);
   const readsTableOnly = includes.length === 0 && !variantJoins;
   const mappings = projectTableColumns(contract, root, keyColumns).map(
     (column): ColumnMapping => [column, column],
