@@ -119,6 +119,28 @@ it('throws error if prisma.config.ts with folder is used but schema files cannot
   )
 })
 
+it('throws error if folder provided by prisma.config.ts does not contain any schema files', async () => {
+  const res = await testSchemaPath({
+    fixtureName: 'folder-without-schema-files',
+    schemaPathFromConfig: path.resolve(FIXTURE_CWD, 'folder-without-schema-files', 'db'),
+  })
+
+  expect(res).toMatchInlineSnapshot(
+    `[Error: Could not load schema from \`./__fixtures__/getSchema/folder-without-schema-files/db\` provided by the Prisma config file: no \`.prisma\` files found in the directory]`,
+  )
+})
+
+it('throws error if folder provided by --schema does not contain any schema files', async () => {
+  const res = await testSchemaPath({
+    fixtureName: 'folder-without-schema-files',
+    schemaPathFromArgs: path.resolve(FIXTURE_CWD, 'folder-without-schema-files', 'db'),
+  })
+
+  expect(res).toMatchInlineSnapshot(
+    `[Error: Could not load \`--schema\` from provided path \`db\`: no \`.prisma\` files found in the directory]`,
+  )
+})
+
 it('finds the conventional prisma/schema path without configuration', async () => {
   const res = await testSchemaPath({ fixtureName: 'conventional-path' })
 
