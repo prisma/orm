@@ -52,6 +52,13 @@ export interface RemovalToCome {
   readonly alreadyMade: readonly number[];
 }
 
+/** What the run would still do to the source of a finished copy. */
+export interface SourceToCome {
+  readonly removal: RemovalToCome | undefined;
+  /** The updates that change values in it, up to the removal, that have not finished. An earlier run may have begun one: MongoDB keeps what an update has changed before it stops at a document. */
+  readonly openUpdates: readonly number[];
+}
+
 /** What asks the database about a removal. */
 export interface RemovalQuestions {
   readonly database: string | undefined;
@@ -326,20 +333,21 @@ interface Finished {
 }
 
 /**
- * The first of `operations` that this run executes and that still removes documents that a finished copy selects from its source, or values in them; `undefined` when none does. The collection is followed through the renames that are still to come. The database says whether a removal would remove anything now. When another operation of the run may write to the collection first, the answer is that it does. A finished operation before the copy is no removal: in a run that isn't interrupted it comes first, too.
+ * The first of `operations` that this run executes and that still removes documents that a finished copy selects from its source, or values in them; none when none does. The collection is followed through the renames that are still to come. The database says whether a removal would remove anything now. When another operation of the run may write to the collection first, the answer is that it does. A finished operation before the copy is no removal: in a run that isn't interrupted it comes first, too.
  */
 export async function removalToCome(
   operations: readonly AnyMongoMigrationOperation[],
   { finished, skipped }: Finished,
   copied: CopiedSource,
   { database, finds, checkHolds }: RemovalQuestions,
-): Promise<RemovalToCome | undefined> {
+): Promise<SourceToCome> {
   const executed = (index: number) => !skipped.has(index);
   const affects = (command: unknown, all = false) =>
     finds(findAffected(command, all ? { ...copied, selection: {} } : copied)).catch(() => true);
   const copies = new Map<number, string>();
   const calledBy = new Map<number, string>();
   const alreadyMade: number[] = [];
+  const openUpdates: number[] = [];
   const writers = new Set<number>();
   const removal = (index: number, kind: RemovalToCome['kind']): RemovalToCome => {
     const makeTargets = [...copies].flatMap(([copy, target]) =>
@@ -388,7 +396,10 @@ export async function removalToCome(
       }
       if (endsCollection(command, name, database)) {
         const kind = copyTargetOfCommand(command) === undefined ? 'drop' : 'replace';
-        return added || (await affects(command)) ? removal(index, kind) : undefined;
+        return {
+          removal: added || (await affects(command)) ? removal(index, kind) : undefined,
+          openUpdates,
+        };
       }
       const target = copyTargetOfCommand(command);
       if (target !== undefined && !finished.has(index) && sourcesOfCopy(command).includes(name)) {
@@ -412,14 +423,25 @@ export async function removalToCome(
           continue;
         }
       }
+      if (
+        update !== undefined &&
+        !finished.has(index) &&
+        changesValues(update) &&
+        !openUpdates.includes(index)
+      ) {
+        openUpdates.push(index);
+      }
       const removes = update === undefined || mayRemoveValues(operation, update);
       if (removes && !beforeCopy && (written || (await affects(command)))) {
-        return removal(index, update === undefined ? 'delete' : 'update');
+        return {
+          removal: removal(index, update === undefined ? 'delete' : 'update'),
+          openUpdates,
+        };
       }
       writers.add(index);
       calledBy.set(index, name);
       if (update !== undefined && !changed) changed = await affects(command, true);
     }
   }
-  return undefined;
+  return { removal: undefined, openUpdates };
 }

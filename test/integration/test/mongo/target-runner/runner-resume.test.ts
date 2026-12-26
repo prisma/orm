@@ -825,7 +825,7 @@ describe('a run of a migration that an earlier one left unfinished', {
       expect(stopped?.message).toContain('collections copies and archive may lack documents');
       expect(stopped?.why).toContain('Compare orders with copies');
       expect(stopped?.why).toContain('Compare orders with archive');
-      expect(stopped?.why).toContain('Delete nothing from a copy because orders lacks it');
+      expect(stopped?.why).toContain('Delete nothing from the copy because orders lacks it');
 
       const missing = await db().collection('orders').findOne({ code: 'late' });
       await db()
@@ -1072,6 +1072,9 @@ describe('a run of a migration that an earlier one left unfinished', {
       );
       expect(stopped?.why).toContain('\n     prisma db migrate --to 000_before\n');
       expect(stopped?.why).not.toContain('Put the operation back');
+      expect(stopped?.why?.indexOf('Compare orders with copies')).toBeLessThan(
+        stopped?.why?.indexOf('Run the db migrate that stopped again') ?? -1,
+      );
     });
 
     describe('when the operation that removes documents is in the next migration', () => {
@@ -1121,6 +1124,29 @@ describe('a run of a migration that an earlier one left unfinished', {
           copies: ['a', 'b', 'late'],
           orders: [],
         });
+      });
+
+      it('finishes a copy that has not run with the first, and then drops the source', async () => {
+        const operations = [OUT, UNIQUE_N, copyOut('orders', 'second')];
+        const later = [drop];
+        await stop(operations, { later });
+        await late();
+
+        const stopped = await run(operations, { later });
+        expect(stopped?.why).toMatch(/^An earlier run finished/);
+        expect(stopped?.why).not.toContain('undefined');
+        expect(stopped?.why).toContain('\n     prisma db migrate --to 001_change\n');
+
+        await db()
+          .collection('orders')
+          .aggregate([{ $merge: 'copies' }])
+          .toArray();
+        expect(await run(operations, { later, onlyFirst: true })).toBeUndefined();
+        expect(await run(operations, { later })).toBeUndefined();
+        for (const copy of ['copies', 'second']) {
+          expect(await codes(copy)).toEqual(['a', 'b', 'late']);
+        }
+        expect(await codes('orders')).toEqual([]);
       });
 
       it('names a removal of the first migration before one of the next', async () => {
@@ -1499,31 +1525,38 @@ describe('a run of a migration that an earlier one left unfinished', {
   );
 
   it.each([
-    ['$merge', { $merge: 'prices_before' }],
-    ['$out', { $out: 'prices_before' }],
+    ['$merge', { $merge: 'prices_before' }, []],
+    ['$out', { $out: 'prices_before' }, []],
+    [
+      '$merge, and the user put a validator change before the update',
+      { $merge: 'prices_before' },
+      [
+        collMod('prices', {
+          validator: { $jsonSchema: { properties: { price: { maximum: 500_000 } } } },
+        }),
+      ],
+    ],
   ])(
-    'keeps the old prices in a %s copy when an update of the source stopped half way',
-    async (_name, stage) => {
+    'keeps the old prices in a copy when an update of the source stopped half way: %s',
+    async (_name, stage, inserted) => {
       await insert('prices', { price: 1 }, { price: 2 }, { price: 1000 });
       const TO_CENTS = dataTransform('to cents', {
         run: () => rawUpdateMany('prices', {}, { $mul: { price: 100 } }),
       });
-      const operations = [
-        dataTransform('copy prices', { run: () => rawAggregate('prices', [stage]) }),
-        TO_CENTS,
-      ];
+      const COPY = dataTransform('copy prices', { run: () => rawAggregate('prices', [stage]) });
+      const operations = [COPY, ...inserted, TO_CENTS];
       await db().command({
         collMod: 'prices',
         validator: { $jsonSchema: { properties: { price: { maximum: 5000 } } } },
       });
-      expect((await run(operations))?.code).toBe('MIGRATION.EXECUTION_FAILED');
+      expect((await run([COPY, TO_CENTS]))?.code).toBe('MIGRATION.EXECUTION_FAILED');
       expect((await documents('prices')).map(({ price }) => price)).toEqual([100, 200, 1000]);
 
       const stopped = await run(operations);
 
       expect(stopped).toMatchObject({ meta: { reason: 'copyBehind' } });
       expect(stopped?.why).toContain(
-        `${TO_CENTS.id} may have changed a part of prices before it stopped, which is not newer either.`,
+        `${TO_CENTS.id} may have changed a part of prices before the stop, which is not newer either.`,
       );
       expect(stopped?.why).toContain('leave those as they are');
       await db()

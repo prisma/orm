@@ -45,7 +45,13 @@ ${fields}
 }
 `;
 
-const FACTORIES = ['createIndex', 'dataTransform', 'rawAggregate', 'rawUpdateMany'];
+const FACTORIES = [
+  'createIndex',
+  'dataTransform',
+  'dropCollection',
+  'rawAggregate',
+  'rawUpdateMany',
+];
 
 const countRun = (name: string) =>
   `dataTransform('count-${name}', { run: () => rawUpdateMany('counters', {}, { $inc: { ${name}: 1 } }) }),`;
@@ -371,6 +377,83 @@ dataTransform('copy-counters', {${invariant}
 createIndex('log', [{ field: 'n', direction: 1 }], { name: 'n_unique', unique: true }),`;
     const MULTIPLY =
       "dataTransform('to-cents', { run: () => rawUpdateMany('counters', {}, { $mul: { price: 100 } }) }),";
+
+    it.each([
+      ['the same --to', true],
+      ['the commands that the message prints', false],
+    ])(
+      'keeps late writes when the next command leaves the --to out, and goes on with %s',
+      async (_name, sameTo) => {
+        const dbName = `left_out_${sameTo}`;
+        startProject(dbName);
+        await planMigration('initial', '', '', []);
+        expect((await runMigrate(ctx)).exitCode, 'migrate initial').toBe(0);
+        const db = client.db(dbName);
+        await db.collection('counters').insertOne({ price: 1 });
+        await db.collection('log').insertMany([{ n: 1 }, { n: 1 }]);
+        const from = () => ['--from', latestMigrationToHash(ctx)];
+        const first = await planMigration(
+          'first',
+          '',
+          COPY_THEN_INDEX(" invariantId: 'copied',"),
+          from(),
+          runMigrationNew,
+        );
+        const second = await planMigration(
+          'second',
+          '  a Int?',
+          "dropCollection('counters'),",
+          from(),
+        );
+        await runRef(ctx, ['set', 'production', second]);
+        await runRef(ctx, ['invariant', 'add', 'production', 'copied']);
+        const toProduction = ['--to', 'production', '--json'];
+        expect(engineError(await runMigrate(ctx, toProduction))?.code).toBe(
+          'MIGRATION.EXECUTION_FAILED',
+        );
+        await db.collection('log').deleteOne({ n: 1 });
+        await db.collection('counters').updateOne({ price: 1 }, { $set: { price: 5 } });
+        await db.collection('counters').insertOne({ price: 2 });
+        const runCommands = async (why: string) => {
+          const commands = [...why.matchAll(/^ {5}prisma ((?:db|migration) .*)$/gm)];
+          expect(commands).toHaveLength(4);
+          for (const [, command = ''] of commands) {
+            const [group, , ...args] = command
+              .replace('<each invariantId in its migration.ts>', 'copied')
+              .split(' ');
+            const done = group === 'db' ? await runMigrate(ctx, args) : await runRef(ctx, args);
+            expect(done.exitCode, `${command}: ${done.stdout}\n${done.stderr}`).toBe(0);
+          }
+        };
+
+        const refused = engineError(await runMigrate(ctx, ['--json']));
+        expect(refused?.summary).toContain(`migration "${first}" is unfinished`);
+        const why = refused?.why ?? '';
+        expect(why).toContain('Compare counters with counters_before');
+        await db
+          .collection('counters')
+          .aggregate([{ $merge: 'counters_before' }])
+          .toArray();
+        if (sameTo) {
+          const again = engineError(await runMigrate(ctx, toProduction));
+          expect(again?.summary).toContain('collection counters_before may lack documents');
+          await runCommands(again?.why ?? '');
+          expect((await runMigrate(ctx, toProduction)).exitCode).toBe(0);
+        } else {
+          await runCommands(why);
+        }
+        const finished = await runMigrate(ctx);
+        expect(finished.exitCode, `${finished.stdout}\n${finished.stderr}`).toBe(0);
+
+        expect(
+          (await db.collection('counters_before').find().sort({ price: 1 }).toArray()).map(
+            ({ price }) => price,
+          ),
+        ).toEqual([2, 5]);
+        expect(await db.listCollections({ name: 'counters' }).toArray()).toEqual([]);
+        expect((await records()).status).toMatchObject({ [first]: 'applied', [second]: 'applied' });
+      },
+    );
 
     it.each([
       ['the name of the first', false],

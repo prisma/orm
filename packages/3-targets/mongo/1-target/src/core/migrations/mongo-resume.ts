@@ -100,8 +100,8 @@ export interface CopyBehind {
   readonly removal: RemovalToCome;
   /** The other finished copies of the same source, which the removal would leave behind in the same way. */
   readonly otherCopies: readonly HeldCopy[];
-  /** The operation at which the earlier run stopped, when it changes values in the source: it may have changed them in a part of the documents. */
-  readonly halfMade: FinishedOperation | undefined;
+  /** The operations of the migration that stopped that change values in the source and have not finished: the earlier run may have changed them in a part of the documents. */
+  readonly mayBeHalfMade: readonly FinishedOperation[];
   /** Set when the removal belongs to a later migration than the one that stopped, about which the record says nothing. `shown` tells whether the checks of what the user would make by hand show it, so that the run doesn't make it again. */
   readonly inLaterMigration?: { readonly shown: boolean };
   /** The operations that the user makes by hand and whose checks can't show it, so that the record has to say it. */
@@ -495,7 +495,7 @@ export async function resumeOf(
     (collections.find((each) => each.name === name)?.uuid ?? undefined);
 
   const at = (positions: readonly number[]) => positions.flatMap((each) => operations[each] ?? []);
-  /** What a run may have changed: MongoDB keeps what an update has changed before it stops at a document. */
+  /** What an earlier run has finished, and the operation at which it may have stopped. */
   const begun = firstOpen === -1 ? finished : new Set([...finished, firstOpen]);
   const replacedAfter = (position: number) =>
     new Set(at(after(finished, position)).flatMap((later) => namesReplacedBy(later, database)));
@@ -528,7 +528,7 @@ export async function resumeOf(
       const others = copy.sources.filter((source) =>
         selectsOthersNow(migration, finished, copy, source),
       );
-      const mayRepeat =
+      let mayRepeat =
         others.length === 0 &&
         sourceChangedSince(migration, begun, position, copy.sources).length === 0 &&
         mayRunAgain(migration, finished, repeated, copy, sameCollection);
@@ -536,7 +536,7 @@ export async function resumeOf(
       const changedBy = at(changedSince(migration, finished, copy));
       for (const source of copy.sources) {
         if (replacedSince.has(source)) continue;
-        const removal = await removalToCome(
+        const { removal, openUpdates } = await removalToCome(
           plan.operations,
           { finished, skipped },
           {
@@ -546,6 +546,8 @@ export async function resumeOf(
           },
           questions,
         );
+        const mayHaveBegun = openUpdates.filter((index) => index < plan.length);
+        if (mayHaveBegun.length > 0) mayRepeat = false;
         if (removal === undefined) continue;
         if (mayRepeat) {
           repeated.add(position);
@@ -564,11 +566,14 @@ export async function resumeOf(
             ...removal.alreadyMade,
           ]),
           removal,
-          halfMade: at(
-            sourceChangedSince(migration, begun, position, [source]).filter(
-              (each) => !finished.has(each),
-            ),
-          )[0],
+          mayBeHalfMade: at([
+            ...new Set([
+              ...mayHaveBegun,
+              ...sourceChangedSince(migration, begun, position, [source]).filter(
+                (each) => !finished.has(each),
+              ),
+            ]),
+          ]),
           otherCopies: heldCopiesOf(source)
             .filter((each) => each.copy !== operation)
             .map((each) => ({

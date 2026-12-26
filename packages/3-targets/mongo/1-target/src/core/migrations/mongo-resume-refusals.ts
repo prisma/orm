@@ -122,8 +122,7 @@ function makeBeforeSteps(run: RecordedRun, resume: CopyBehind): readonly Step[] 
       ? ''
       : ` In migration.ts ${before.length === 1 ? 'it names' : 'they name'} the collection ${joinedList(laterNames)}, which is still called ${source}: use that name.`;
   const made = toRecord.filter(({ isRemoval }) => !isRemoval);
-  const halfMade =
-    resume.halfMade !== undefined && before.some((index) => isHalfMade(run, resume, index));
+  const halfMade = before.some((index) => mayBeHalfMade(run, resume, index));
   return [
     `Make by hand, only once${before.length === 1 ? '' : ' and in this order'}, what ${joinedList(before.map((index) => inMigrationTs(run, index)))} would do.${now}${halfMade ? HALF_MADE : ''}`,
     ...(made.length === 0 ? [] : [tellText(recordStatements(run, made))]),
@@ -131,12 +130,16 @@ function makeBeforeSteps(run: RecordedRun, resume: CopyBehind): readonly Step[] 
 }
 
 const HALF_MADE =
-  ' The earlier run may have made it for a part of the documents, and then stopped: leave those as they are.';
+  ' The earlier run may have made it for some documents already: leave those as they are.';
 
-/** Whether the earlier run stopped in the operation at `index` of the plan, and may have changed a part of the documents. */
-function isHalfMade(run: RefusedRun, { halfMade }: CopyBehind, index: number): boolean {
-  const { id } = run.operations[index] ?? {};
-  return halfMade !== undefined && halfMade.id === id;
+/** Whether the earlier run may have changed a part of the documents with the operation at `index` of the plan. */
+function mayBeHalfMade(
+  run: RefusedRun,
+  { mayBeHalfMade: half }: CopyBehind,
+  index: number,
+): boolean {
+  const id = run.operations[index]?.id;
+  return half.some((each) => each.id === id);
 }
 
 function tellText(statements: readonly string[]): Step {
@@ -166,7 +169,7 @@ function removeByHandSteps(run: RecordedRun, resume: CopyBehind): readonly Step[
   function byHand(): string {
     switch (removal.kind) {
       case 'update':
-        return `Make by hand, only once, the change of ${operation} to ${source}. If MongoDB answers "Document failed validation", pass { bypassDocumentValidation: true } as its option.${isHalfMade(run, resume, removal.index) ? HALF_MADE : ''}`;
+        return `Make by hand, only once, the change of ${operation} to ${source}. If MongoDB answers "Document failed validation", pass { bypassDocumentValidation: true } as its option.${mayBeHalfMade(run, resume, removal.index) ? HALF_MADE : ''}`;
       case 'delete':
         return `Delete from ${source} the documents that ${operation} would delete.`;
       case 'replace':
@@ -194,8 +197,8 @@ function bringUpToDateText(
   return `Compare ${source} with ${heldBy}, and copy what is missing there or newer in ${source}, with the change that the pipeline of ${copy.id} in migration.ts makes.${changesText(changedBy)}${sourceChangesText(sourceChangedBy, source)}`;
 }
 
-const DELETE_ONLY_KNOWN = (source: string) =>
-  `Delete nothing from a copy because ${source} lacks it, unless you know that the application has deleted it since the stop.`;
+const deleteOnlyKnown = (source: string) =>
+  `Delete nothing from the copy because ${source} lacks it, unless you know that the application has deleted it since the stop.`;
 
 /** The commands that finish one migration of the application alone. One that ends at the contract it starts from can only be named by a ref that requires its invariants. */
 function finishAloneCommands(
@@ -237,11 +240,13 @@ function finishAloneSteps(run: RecordedRun, { source, removal }: CopyBehind): re
 
 /** What to say first to a user who made a change by hand and ran the command before the statement: compared again, what they changed would look newer than the copy. */
 function alreadyMadeText({ toRecord }: CopyBehind, steps: readonly Step[]): string {
+  // Another way on, such as finishing the migration alone, has no statement, and no comparison to skip.
   const statements = steps.flatMap((step, index) => (typeof step === 'string' ? [] : [index + 1]));
   const groups = [
     toRecord.filter(({ isRemoval }) => !isRemoval),
     toRecord.filter(({ isRemoval }) => isRemoval),
   ].filter((group) => group.length > 0);
+  if (statements.length === 0) return '';
   return groups
     .map(
       (group, index) =>
@@ -251,7 +256,14 @@ function alreadyMadeText({ toRecord }: CopyBehind, steps: readonly Step[]): stri
 }
 
 function copyBehindWhy(run: RecordedRun, resume: CopyBehind): string {
-  const { copy, source, removal, otherCopies, halfMade, inLaterMigration: later } = resume;
+  const {
+    copy,
+    source,
+    removal,
+    otherCopies,
+    mayBeHalfMade: half,
+    inLaterMigration: later,
+  } = resume;
   const removes =
     removal.kind === 'update' ? `overwrite values in ${source}` : `delete documents of ${source}`;
   const steps: readonly Step[] = [
@@ -259,9 +271,8 @@ function copyBehindWhy(run: RecordedRun, resume: CopyBehind): string {
     `Fix what stopped that run. If that changes documents, change them in ${source} and in its ${otherCopies.length === 0 ? 'copy' : 'copies'}.`,
     ...[resume, ...otherCopies].map(
       (each) =>
-        `${bringUpToDateText(each, source)}${halfMade === undefined ? '' : ` ${halfMade.id} may have changed a part of ${source} before it stopped, which is not newer either.`}`,
+        `${bringUpToDateText(each, source)}${half.length === 0 ? '' : ` ${joinedList(half.map(({ id }) => id))} may have changed a part of ${source} before the stop, which is not newer either.`} ${deleteOnlyKnown(source)}`,
     ),
-    DELETE_ONLY_KNOWN(source),
     ...(later !== undefined && (run.space === APP_SPACE_ID || !later.shown)
       ? finishAloneSteps(run, resume)
       : removeByHandSteps(run, resume)),
@@ -342,16 +353,53 @@ function reasonOf(resume: ResumeRefusal, name: string, run: RecordedRun) {
   }
 }
 
-/** The reason when the run doesn't begin with the migration that stopped, as after a `db migrate --to` whose target the next command leaves out. A migration that was planned again under another name has the same operations and doesn't get here. */
-function otherMigrationFirst({ migration }: UnfinishedMigration, first: string) {
-  const { from, to, name } = migration;
+/** The finished copies of a record whose source is still there, with the name that each copy has now. The record alone tells, because the plan at hand doesn't have the migration. */
+function copiesOfRecord({ operations }: UnfinishedMigration): readonly {
+  readonly id: string;
+  readonly source: string;
+  readonly heldBy: string;
+}[] {
+  return operations.flatMap(({ id, commands }, position) =>
+    commands.flatMap(({ collection: source, copiesInto }) => {
+      if (source === undefined || copiesInto === undefined || source === copiesInto.collection) {
+        return [];
+      }
+      let sourceIsLeft = true;
+      let heldBy: string | undefined = copiesInto.collection;
+      for (const later of operations.slice(position + 1).flatMap((each) => each.commands)) {
+        const ends = later.kind === 'dropCollection' || later.kind === 'renameCollection';
+        if (ends && later.collection === source) sourceIsLeft = false;
+        if (ends && later.collection === heldBy) heldBy = later.to;
+      }
+      return sourceIsLeft && heldBy !== undefined ? [{ id, source, heldBy }] : [];
+    }),
+  );
+}
+
+/** The reason when the run doesn't begin with the migration that stopped, as after a `db migrate --to` whose target the next command leaves out. A migration that was planned again under another name has the same operations and doesn't get here. A later migration may remove what was copied, and no run looks at a copy again once its migration is recorded, so the comparison comes first. */
+function otherMigrationFirst(record: UnfinishedMigration, first: string) {
+  const { from, to, name } = record.migration;
+  const copies = copiesOfRecord(record);
+  const sources = joinedList([...new Set(copies.map(({ source }) => source))]);
   return {
     summary: `migration ${JSON.stringify(name)} is unfinished, but this run begins with ${JSON.stringify(first)}`,
     why: `An earlier run stopped in ${JSON.stringify(name)}, probably a db migrate with another --to. Do not change ${first}.${stepsText(
       [
         `If the directory ${name} is gone, restore it from version control.`,
-        `Finish that migration with the db migrate that stopped, with the same --to, or with ${from === to ? 'these commands' : 'this command'} and the same --db:${finishAloneCommands(migration, '<each invariantId of its migration.ts>').map(codeLine).join('')}`,
+        ...(copies.length === 0
+          ? []
+          : [
+              `Stop the writes to ${sources}, and make a backup.`,
+              ...copies.map(
+                ({ id, source, heldBy }) =>
+                  `Compare ${source} with ${heldBy}, and copy what is missing there or newer in ${source}, with the change that the pipeline of ${id} in the migration.ts of ${name} makes. What the migration itself has changed in ${source} since is not newer. ${deleteOnlyKnown(source)}`,
+              ),
+            ]),
+        `Run the db migrate that stopped again, with the same --to, and follow what it says. Only if you no longer have that --to, for example because its ref is gone, finish the migration with ${from === to ? 'these commands' : 'this command'} and the same --db:${finishAloneCommands(record.migration, '<each invariantId in its migration.ts>').map(codeLine).join('')}`,
         'Run this command again.',
+        ...(copies.length === 0
+          ? []
+          : [`Only when that has succeeded, start the writes to ${sources} again.`]),
       ],
     )}`,
     meta: {},

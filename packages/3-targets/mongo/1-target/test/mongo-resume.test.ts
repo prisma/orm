@@ -346,15 +346,19 @@ describe('resumeOf', () => {
       ['a finished delete that its check runs again', [CHECKED_DELETE, STOP], []],
     ];
 
-    describe.each(REMOVALS)('with %s', (_name, rest, later) => {
+    describe.each(REMOVALS)('with %s', (name, rest, later) => {
       const finishedToo = rest[0] === CHECKED_DELETE ? [CHECKED_DELETE] : [];
       const after = (done: Operations) =>
         resume([...done, ...finishedToo], [...done, ...rest], now, { later, checkHolds: false });
 
-      it('makes a $merge that keeps the _id again', async () => {
+      it('makes a $merge that keeps the _id again, unless the run may have begun an update', async () => {
         const resumed = await after([MERGE]);
 
-        expect(resumed).toMatchObject({ kind: 'resume', repeated: new Set([0]) });
+        expect(resumed).toMatchObject(
+          name.startsWith('an update')
+            ? { kind: 'copyBehind', mayBeHalfMade: [{ id: rest.at(-1)?.id }] }
+            : { kind: 'resume', repeated: new Set([0]) },
+        );
       });
 
       it('stops at a $out, with a check or without', async () => {
