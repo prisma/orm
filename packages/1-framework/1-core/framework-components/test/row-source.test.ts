@@ -2,7 +2,8 @@ import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AsyncIterableResult, mapRows } from '../src/execution/async-iterable-result';
-import { RowSource } from '../src/execution/row-source';
+import { type DirectRows, RowSource } from '../src/execution/row-source';
+import { rowsOnFirstRead } from '../src/execution/rows-on-first-read';
 import type {
   ActivityContext,
   ParamRefMutator,
@@ -71,7 +72,7 @@ function statement({ ids = [1, 2, 3], closeError, driverError, supplied }: Optio
     open: (run) => run.openRows(exec, driver, (row) => ({ id: Number(row['id']) })),
     ended: (outcome) => trace.push(`rows ${outcome}`),
     closed: () => trace.push('done'),
-  });
+  }) satisfies DirectRows<Row>;
   return { rows, trace };
 }
 
@@ -170,6 +171,35 @@ describe('StatementRows', () => {
     const results = await Promise.all(ids.map(() => rows.next()));
 
     expect(results.map((result) => result.value?.id)).toEqual(ids);
+  });
+});
+
+describe('a loop over a result made from others', () => {
+  /** How many turns of the microtask queue a row takes that is already there. */
+  async function turnsPerRow(rows: AsyncIterableResult<number>): Promise<number> {
+    const iterator = rows[Symbol.asyncIterator]();
+    await iterator.next();
+    let arrived = false;
+    const reading = iterator.next().then(() => {
+      arrived = true;
+    });
+    let turns = 0;
+    for (; !arrived && turns < 100; turns++) await undefined;
+    await reading;
+    return turns;
+  }
+
+  it('gets a row in as many turns as over one result', async () => {
+    const one = () => rowsOnFirstRead(() => [1, 2, 3]);
+    let many = one();
+    for (let layer = 0; layer < 3; layer++) {
+      const inner = many;
+      const checked = rowsOnFirstRead(() => inner, { check: () => undefined });
+      const mapped = mapRows(checked, (value) => value + 1);
+      many = rowsOnFirstRead(() => mapped, { open: async () => undefined });
+    }
+
+    expect(await turnsPerRow(many)).toBe(await turnsPerRow(one()));
   });
 });
 

@@ -139,7 +139,6 @@ import type { ExecutionContext } from './sql-context';
 import { SqlFamilyAdapter } from './sql-family-adapter';
 import { warnOfCapabilitiesNotProvided } from './stack-capabilities';
 import { validateTransactionTimeout } from './transaction-deadline';
-import { TransactionRows } from './transaction-rows';
 import {
   createTransactionStart,
   settlementOf,
@@ -1928,6 +1927,12 @@ function guardedTransactionContext(
   PreparedStatementQueryTarget &
   PreparedStatementExecuteTarget &
   ActivitySourceTarget {
+  const refusal = {
+    check: () => {
+      if (isClosed()) throw transactionClosedError();
+    },
+  };
+
   function guardedQueryable(
     target: RuntimeScope,
   ): RuntimeScope & PreparedStatementQueryTarget & PreparedStatementExecuteTarget {
@@ -1936,9 +1941,7 @@ function guardedTransactionContext(
         plan: (SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>) & { readonly _row?: Row },
         options?: RuntimeExecuteOptions,
       ): AsyncIterableResult<Row> {
-        return new AsyncIterableResult(
-          new TransactionRows(isClosed, () => target.query<Row>(plan, options)),
-        );
+        return rowsOnFirstRead(() => target.query<Row>(plan, options), refusal);
       },
       async execute(
         plan: SqlExecutionPlan<unknown> | SqlQueryPlan<unknown>,
@@ -1952,9 +1955,7 @@ function guardedTransactionContext(
         params: Params,
         options?: RuntimeExecuteOptions,
       ): AsyncIterableResult<Row> {
-        return new AsyncIterableResult(
-          new TransactionRows(isClosed, () => runPreparedQuery(target, ps, params, options)),
-        );
+        return rowsOnFirstRead(() => runPreparedQuery(target, ps, params, options), refusal);
       },
       async [preparedStatementExecute]<Params>(
         ps: PreparedExecution<Params>,

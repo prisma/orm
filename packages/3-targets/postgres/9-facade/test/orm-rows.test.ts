@@ -158,6 +158,66 @@ describe.each(Object.keys(calls))('%s', (call) => {
   });
 });
 
+type RowIterator = AsyncIterator<{ readonly id: number }, void, unknown>;
+
+/** What a caller may do with the rows one by one. `note` puts what it got into the trace, between what middleware saw. */
+const readings: Record<
+  string,
+  (rows: RowIterator, note: (got: PromiseLike<unknown>) => Promise<void>) => Promise<unknown>
+> = {
+  'one after the other': async (rows, note) => {
+    for (let n = 0; n < 5; n++) await note(rows.next());
+  },
+  'overlapping, then stopped': (rows, note) =>
+    Promise.all([
+      note(rows.next()),
+      note(rows.next()),
+      note(rows.return?.() ?? Promise.resolve()),
+      note(rows.next()),
+    ]),
+  'overlapping past the end': (rows, note) =>
+    Promise.all(Array.from({ length: 5 }, () => note(rows.next()))),
+  'with an error thrown in after the first': async (rows, note) => {
+    await note(rows.next());
+    await note(rows.throw?.(new Error('caller failed')) ?? Promise.resolve());
+    await note(rows.next());
+  },
+  'stopped twice': async (rows, note) => {
+    await note(rows.next());
+    await Promise.all([
+      note(rows.return?.() ?? Promise.resolve()),
+      note(rows.return?.() ?? Promise.resolve()),
+    ]);
+  },
+};
+
+describe.each(Object.keys(calls))('the rows of %s, read by hand', (call) => {
+  it.each(
+    Object.keys(readings).flatMap((reading) => [
+      [reading, 'every row can be read', {}] as const,
+      [reading, 'row 2 is refused by onRow', { onRow: refuseRow2 }] as const,
+    ]),
+  )('%s, when %s', async (reading, _when, scenario) => {
+    const { db, trace } = setup(scenario);
+    const note = async (got: PromiseLike<unknown>) => {
+      const outcome = await got.then(
+        (result) => {
+          const { done, value } = result as IteratorResult<{ id: number }>;
+          return done ? 'done' : `row ${value.id}`;
+        },
+        (error: Error) => error.message,
+      );
+      trace.push(`got ${outcome}`);
+    };
+
+    await calls[call]!(db, async (rows) =>
+      readings[reading]!(rows[Symbol.asyncIterator]() as RowIterator, note),
+    );
+
+    expect(trace.join(' | ')).toMatchSnapshot();
+  });
+});
+
 describe('calls that start together in a transaction', () => {
   const starts: Record<string, (tx: Pick<Db, 'orm'>, id: number) => Promise<unknown>> = {
     'an awaited all()': (tx, id) => tx.orm.public.Post.where({ id }).all().toArray(),

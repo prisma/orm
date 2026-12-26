@@ -1,4 +1,3 @@
-import { isThenable } from '@internal/utils/promise';
 import { type RuntimeErrorEnvelope, runtimeError } from './runtime-error';
 
 /** The key of the method that makes a generator a {@link RowSource}. */
@@ -13,6 +12,34 @@ export interface RowSource<Row> extends AsyncGenerator<Row, void, unknown> {
 export type RowResult<Row> = IteratorResult<Row, void>;
 
 export const noMoreRows = { done: true, value: undefined } as const;
+
+/** Whether one of our row sources has to wait for the row. A promise has no `done`, and asking for it is cheaper than asking whether the row is a promise, which happens for each row in each layer. */
+export function isWaiting<Row>(
+  row: RowResult<Row> | Promise<RowResult<Row>>,
+): row is Promise<RowResult<Row>> {
+  return !('done' in row);
+}
+
+/** The key of the method that gives our own row sources' next row without a promise when nothing has to wait. */
+export const nextRow: unique symbol = Symbol('nextRow');
+
+/**
+ * Rows that are read by one reader, which asks for a row only after it got the one before, as each of our row sources reads the one it is built on. So a row passes through all of them in one call, and only the outermost, which the caller holds, queues overlapping reads and makes a promise.
+ */
+export interface DirectRows<Row> extends RowSource<Row> {
+  [nextRow](): RowResult<Row> | Promise<RowResult<Row>>;
+}
+
+function readsDirectly<Row>(rows: AsyncGenerator<Row, void, unknown>): rows is DirectRows<Row> {
+  return nextRow in rows;
+}
+
+/** The next row of `rows`, for its only reader. */
+export function nextRowOf<Row>(
+  rows: AsyncGenerator<Row, void, unknown>,
+): RowResult<Row> | Promise<RowResult<Row>> {
+  return readsDirectly(rows) ? rows[nextRow]() : rows.next();
+}
 
 function isRowSource<Row>(rows: AsyncGenerator<Row, void, unknown>): rows is RowSource<Row> {
   return RowSource in rows;
@@ -83,7 +110,7 @@ export class ReadQueue<Row> {
     } catch (error) {
       return Promise.reject(error);
     }
-    if (!isThenable(result)) return Promise.resolve(result);
+    if (!isWaiting(result)) return Promise.resolve(result);
     this.#busy = true;
     return Promise.resolve(result).then(this.#pass, this.#fail);
   }
@@ -114,7 +141,7 @@ export class ReadQueue<Row> {
         reject(error);
         continue;
       }
-      if (isThenable(result)) {
+      if (isWaiting(result)) {
         Promise.resolve(result).then(this.#pass, this.#fail).then(resolve, reject);
         return;
       }
@@ -125,7 +152,7 @@ export class ReadQueue<Row> {
 }
 
 /** `rows`, each passed through `map`. When `map` throws, or the caller throws in, `rows` is closed as when a loop stops. */
-export class MappedRows<In, Out> implements RowSource<Out> {
+export class MappedRows<In, Out> implements DirectRows<Out> {
   readonly #rows: AsyncGenerator<In, void, unknown>;
   readonly #map: (row: In) => Out;
   readonly #queue = new ReadQueue<Out>();
@@ -139,6 +166,12 @@ export class MappedRows<In, Out> implements RowSource<Out> {
   [RowSource]<Mapped>(map: (row: Out) => Mapped): Promise<Mapped[]> {
     const first = this.#map;
     return readAll(this.#rows, (row) => map(first(row)));
+  }
+
+  [nextRow](): RowResult<Out> | Promise<RowResult<Out>> {
+    if (this.#finished) return noMoreRows;
+    const row = nextRowOf(this.#rows);
+    return isWaiting(row) ? Promise.resolve(row).then(this.#mapped) : this.#mapped(row);
   }
 
   next(): Promise<RowResult<Out>> {
@@ -165,8 +198,7 @@ export class MappedRows<In, Out> implements RowSource<Out> {
     await this.return();
   }
 
-  readonly #read = (): RowResult<Out> | Promise<RowResult<Out>> =>
-    this.#finished ? noMoreRows : this.#rows.next().then(this.#mapped);
+  readonly #read = (): RowResult<Out> | Promise<RowResult<Out>> => this[nextRow]();
 
   readonly #mapped = (result: RowResult<In>): RowResult<Out> | Promise<RowResult<Out>> => {
     if (result.done === true) return result;

@@ -203,6 +203,93 @@ describe('rowsOnFirstRead(rows)', () => {
   });
 });
 
+describe('mapRows over rows that go on after return()', () => {
+  it.each(['a map that throws', 'return()'])('reads none after %s', async (stop) => {
+    const trace: string[] = [];
+    const mapped = mapRows(source(trace), (value) => {
+      if (stop !== 'return()') throw new Error('map failed');
+      return value;
+    });
+    const iterator = iteratorOf(mapped);
+    await iterator.next().catch(() => undefined);
+    if (stop === 'return()') await iterator.return();
+
+    expect(await iterator.next()).toEqual(done);
+    expect(trace).toEqual(['next', 'returned']);
+  });
+});
+
+describe('rowsOnFirstRead(rows, { check })', () => {
+  /** Refuses at the given call of `check`. */
+  function checked(refusedAt: number, options: Options = {}) {
+    const trace: string[] = [];
+    let calls = 0;
+    const result = rowsOnFirstRead(
+      () => {
+        trace.push('rows');
+        return source(trace, options);
+      },
+      {
+        check: () => {
+          trace.push('check');
+          calls += 1;
+          if (calls === refusedAt) throw new Error('refused');
+        },
+      },
+    );
+    return { result, trace };
+  }
+
+  it('checks before the rows, when each arrives and before a loop asks on', async () => {
+    const looped = checked(0);
+    expect(await collect(looped.result)).toEqual([1, 2]);
+    expect(looped.trace).toEqual([
+      ...['check', 'rows', 'next', 'check'],
+      ...['check', 'next', 'check'],
+      ...['check', 'next'],
+    ]);
+
+    const awaited = checked(0);
+    expect(await awaited.result).toEqual([1, 2]);
+    expect(awaited.trace).toEqual(['check', 'rows', 'read whole', 'check', 'check']);
+  });
+
+  it.each([
+    ['before the rows', 1, ['check']],
+    ['when a row arrives', 2, ['check', 'rows', 'next', 'check', 'returned']],
+    ['before the next row', 3, ['check', 'rows', 'next', 'check', 'check', 'threw']],
+  ])('ends the reading when it refuses %s', async (_when, refusedAt, expected) => {
+    const { result, trace } = checked(refusedAt, { returnFailure: new Error('not closed') });
+    const iterator = iteratorOf(result);
+    const read = async () => {
+      while (!(await iterator.next()).done);
+    };
+
+    await expect(read()).rejects.toThrow('refused');
+
+    expect(await iterator.next()).toEqual(done);
+    expect(trace).toEqual(expected);
+  });
+
+  it('refuses awaited rows, before the rows and when one arrives', async () => {
+    const before = checked(1);
+    await expect(before.result.toArray()).rejects.toThrow('refused');
+    expect(before.trace).toEqual(['check']);
+
+    await expect(checked(3).result.toArray()).rejects.toThrow('refused');
+  });
+
+  it('checks nothing once the caller has stopped', async () => {
+    const { result, trace } = checked(3);
+    const iterator = iteratorOf(result);
+    await iterator.next();
+    await iterator.return();
+
+    expect(await iterator.next()).toEqual(done);
+    expect(trace).toEqual(['check', 'rows', 'next', 'check', 'returned']);
+  });
+});
+
 describe('rowsOnFirstRead(rows, { open, close })', () => {
   it.each([
     ['awaited', (rows: AsyncIterableResult<number>) => rows.toArray(), ['read whole']],

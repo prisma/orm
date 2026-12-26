@@ -103,20 +103,31 @@ describe.each(readers)('rows that are %s', (_reader, read) => {
 });
 
 describe('rows that are awaited', () => {
-  const next = vi.spyOn(StatementRows.prototype, 'next');
-  afterEach(() => next.mockClear());
-  afterAll(() => next.mockRestore());
+  const [nextRow] = Object.getOwnPropertySymbols(StatementRows.prototype).filter(
+    ({ description }) => description === 'nextRow',
+  );
+  const asked = [
+    vi.spyOn(StatementRows.prototype, 'next'),
+    vi.spyOn(StatementRows.prototype, nextRow as unknown as 'next'),
+  ];
+  const timesAsked = () => asked.reduce((sum, { mock }) => sum + mock.calls.length, 0);
+  afterEach(() => {
+    for (const spy of asked) spy.mockClear();
+  });
+  afterAll(() => {
+    for (const spy of asked) spy.mockRestore();
+  });
 
   it.each(Object.entries(ways))('are never asked for one by one through %s', async (_way, way) => {
     await way(setup().db, async (rows) => await rows);
 
-    expect(next).not.toHaveBeenCalled();
+    expect(timesAsked()).toBe(0);
   });
 
   it('are asked for one by one in a loop, which the check above would see', async () => {
     for await (const _row of setup().db.orm.public.Post.all());
 
-    expect(next).toHaveBeenCalled();
+    expect(timesAsked()).toBeGreaterThan(0);
   });
 });
 

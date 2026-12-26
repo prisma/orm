@@ -1,8 +1,9 @@
 import { InvariantError } from '@internal/utils/invariant-error';
-import { isThenable } from '@internal/utils/promise';
 import type { ExecutionPlan } from './query-plan';
 import {
+  isWaiting,
   iteratorConsumedError,
+  nextRow,
   noMoreRows,
   ReadQueue,
   type RowResult,
@@ -89,7 +90,7 @@ export class StatementRows<
     try {
       while (true) {
         const step = steps.next();
-        const result = isThenable(step) ? await step : step;
+        const result = isWaiting(step) ? await step : step;
         if (result.done === true) break;
         failedAs = 'stopped';
         read.push(map(result.value));
@@ -100,6 +101,11 @@ export class StatementRows<
     }
     await this.#end('succeeded');
     return read;
+  }
+
+  /** For the row sources built on this one, see `DirectRows`. @internal */
+  [nextRow](): RowResult<Row> | Promise<RowResult<Row>> {
+    return this.#read();
   }
 
   next(): Promise<IteratorResult<Row, void>> {
@@ -141,7 +147,7 @@ export class StatementRows<
     } catch (error) {
       return this.#endAfter(error, 'failed');
     }
-    return isThenable(step) ? Promise.resolve(step).then(this.#pass, this.#fail) : this.#pass(step);
+    return isWaiting(step) ? Promise.resolve(step).then(this.#pass, this.#fail) : this.#pass(step);
   };
 
   readonly #pass = (result: RowResult<Row>): RowResult<Row> | Promise<RowResult<Row>> =>
