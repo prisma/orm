@@ -137,7 +137,9 @@ A statement that a level accepted before `transaction()` was called belongs in f
 
 A query counts as answered when its first row arrives, so a `for await` loop over rows of the enclosing transaction can run a nested one for each row. Where the driver streams rows, with `cursor` on PostgreSQL or `stream` on MySQL and MariaDB, it accepts no other statement on the connection until the loop ends, so there a nested transaction inside the loop waits for the loop, as any other statement does.
 
-The outer transaction's timeout ends the wait. One use waits for itself until then, or for ever when there is no timeout: a middleware hook of a statement that awaits `transaction()` on the transaction the statement runs on. The runtime gives a middleware no transaction, so this needs a hook that got hold of one elsewhere.
+The outer transaction's timeout ends the wait. A middleware hook that runs before its statement is answered, such as `beforeEncode`, waits for itself when it awaits something that happens only after the savepoint has opened: `transaction()` or an ORM write of several statements on the same transaction, or work that the nested callback does. It waits until the timeout, or for ever when there is none. A hook that runs after the answer doesn't, such as `onRow`, or `activityEnded` of a statement that was sent. When an `activityStarted` hook throws, the statement counts until its `activityEnded` hooks have run.
+
+The outermost transaction follows the same rule on a connection the caller holds: `connection.transaction()` sends `BEGIN` only after the database has answered the statements sent on that connection before the call. No timeout covers this wait, because a transaction's timeout starts after `BEGIN`.
 
 A level that is closed reports `RUNTIME.TRANSACTION_CLOSED`, not `RUNTIME.TRANSACTION_SUSPENDED`. A savepoint is closed once it has settled, or once the outer transaction has settled, timed out or been invalidated.
 
@@ -171,7 +173,7 @@ When the enclosing callback throws while such a nested call is still running, it
 
 ### 9. Middleware sees each savepoint as a transaction activity
 
-A savepoint is a `'transaction'` activity beneath the activity it was opened on: the enclosing transaction or savepoint, or the activity handle that opened it. Its `SAVEPOINT`, `RELEASE` and `ROLLBACK TO` statements are sent by the driver and never reach middleware as statement activities. A middleware recognizes a savepoint with `activity.kind === 'transaction' && ctx.inTransaction()`; `TransactionActivity` has no field for it.
+A savepoint is a `'transaction'` activity beneath the activity it was opened on: the enclosing transaction or savepoint, or the activity handle that opened it. Its `SAVEPOINT`, `RELEASE` and `ROLLBACK TO` statements are sent by the driver and never reach middleware as statement activities. A middleware recognizes a savepoint with `activity.kind === 'transaction' && ctx.inTransaction()`; `TransactionActivity` has no field for it. The activity starts when `transaction()` is called, before the wait for earlier statements (§ 6), so it can overlap those statements, and its duration includes the wait.
 
 A released savepoint and its activities are finalized with the outermost transaction's outcome when that transaction ends. A rolled-back savepoint and its activities are finalized `rolled-back` at once, and its failed statements do not make the outer commit `unknown`. [ADR 271](ADR%20271%20-%20The%20runtime%20middleware%20observes%20a%20tree%20of%20activities%2C%20each%20started%2C%20ended%20and%20finalized.md) § "When an activity is finalized" records these rules and why they differ.
 

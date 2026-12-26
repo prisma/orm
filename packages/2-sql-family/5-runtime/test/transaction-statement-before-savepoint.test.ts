@@ -32,6 +32,10 @@ async function begin() {
     setup.events.push({ name: sql });
     return { affectedRows: 1 };
   });
+  vi.mocked(driverTransaction.query).mockImplementation(async function* ({ sql }) {
+    setup.events.push({ name: sql });
+    yield { id: 1 };
+  });
   const connection = await setup.runtime.connection();
   const transaction = await connection.transaction();
   return { ...setup, held, connection, transaction };
@@ -53,6 +57,42 @@ describe('a statement still being prepared when a savepoint opens above it', () 
 
     expect(trace(events)).toMatch(
       /insert outer, SAVEPOINT sp_1, ROLLBACK TO SAVEPOINT sp_1, commit$/,
+    );
+  });
+
+  it('is sent before the SAVEPOINT when it returns rows', async () => {
+    const { held, events, transaction } = await begin();
+    const reading = transaction.query(rawPlan('insert outer')).toArray();
+    await held.entered.promise;
+
+    const opening = transaction.transaction();
+    await turns(100);
+    held.resume.resolve();
+    await (await opening).rollback();
+    expect(await reading).toEqual([{ id: 1 }]);
+    await transaction.commit();
+
+    expect(trace(events)).toMatch(
+      /insert outer, SAVEPOINT sp_1, ROLLBACK TO SAVEPOINT sp_1, commit$/,
+    );
+  });
+
+  it('is sent before a second SAVEPOINT when it was sent on the first', async () => {
+    const { held, events, transaction } = await begin();
+    const first = await transaction.transaction();
+    const written = first.execute(rawPlan('insert outer'));
+    await held.entered.promise;
+
+    const opening = first.transaction();
+    await turns(100);
+    held.resume.resolve();
+    await (await opening).rollback();
+    await written;
+    await first.commit();
+    await transaction.commit();
+
+    expect(trace(events)).toMatch(
+      /SAVEPOINT sp_1, insert outer, insert outer, SAVEPOINT sp_2, ROLLBACK TO SAVEPOINT sp_2, RELEASE SAVEPOINT sp_1, commit$/,
     );
   });
 
@@ -84,31 +124,38 @@ describe('a statement still being prepared when a savepoint opens above it', () 
     expect(trace(setup.events)).not.toContain('SAVEPOINT');
   });
 
-  it('does not start to wait after the timeout has passed', async () => {
-    const held = holdInMiddleware('insert outer');
-    const slowStart = deferred();
-    const setup = createSetup({
-      middleware: [
-        held.middleware,
-        {
-          name: 'slow-start',
-          familyId: 'sql',
-          async activityStarted(activity, ctx) {
-            if (activity.kind === 'transaction' && ctx.inTransaction()) await slowStart.promise;
+  it.each(['with', 'without'] as const)(
+    'sends no SAVEPOINT when the timeout passed before it was due, %s an unanswered statement',
+    async (statement) => {
+      const held = holdInMiddleware('insert outer');
+      const slowStart = deferred();
+      const setup = createSetup({
+        middleware: [
+          held.middleware,
+          {
+            name: 'slow-start',
+            familyId: 'sql',
+            async activityStarted(activity, ctx) {
+              if (activity.kind === 'transaction' && ctx.inTransaction()) await slowStart.promise;
+            },
           },
-        },
-      ],
-    });
-    const connection = await setup.runtime.connection();
-    const transaction = await connection.transaction({ timeout: 20 });
-    const written = transaction.execute(rawPlan('insert outer'));
-    const opening = transaction.transaction();
-    transaction.signal.addEventListener('abort', () => slowStart.resolve());
+        ],
+      });
+      const connection = await setup.runtime.connection();
+      const transaction = await connection.transaction({ timeout: 20 });
+      const written =
+        statement === 'with'
+          ? Promise.allSettled([transaction.execute(rawPlan('insert outer'))])
+          : undefined;
+      const opening = transaction.transaction();
+      transaction.signal.addEventListener('abort', () => slowStart.resolve());
 
-    await expect(opening).rejects.toMatchObject({ code: 'RUNTIME.TRANSACTION_TIMEOUT' });
-    held.resume.resolve();
-    await expect(written).rejects.toMatchObject({ code: 'RUNTIME.TRANSACTION_TIMEOUT' });
-  });
+      await expect(opening).rejects.toMatchObject({ code: 'RUNTIME.TRANSACTION_TIMEOUT' });
+      held.resume.resolve();
+      await written;
+      expect(trace(setup.events)).not.toContain('SAVEPOINT');
+    },
+  );
 
   it('lets the savepoint open when it fails before it is sent', async () => {
     const setup = createSetup({

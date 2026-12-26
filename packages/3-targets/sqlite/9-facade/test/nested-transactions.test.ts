@@ -127,15 +127,22 @@ describe('tx.transaction on sqlite', () => {
     });
   });
 
-  it.each(['is rolled back', 'commits'] as const)(
-    'stores a write sent before a nested transaction whenever it was reported as done, when the nested one %s',
-    async (nested) => {
+  it.each([
+    ['createAndCount()', 'is rolled back'],
+    ['createAndCount()', 'commits'],
+    ['create()', 'is rolled back'],
+    ['create()', 'commits'],
+  ] as const)(
+    'stores a %s sent before a nested transaction whenever it was reported as done, when the nested one %s',
+    async (method, nested) => {
       const failure = new Error('undo');
       const done: number[] = [];
       for (let id = 0; id < 80; id++) {
         await db.transaction(async (tx) => {
-          const write = Promise.resolve(
-            tx.orm.Post.createAndCount([{ id, title: `${id}`, userId: 1, views: 0 }]),
+          const write = Promise.resolve<unknown>(
+            method === 'create()'
+              ? create(tx, id, `${id}`)
+              : tx.orm.Post.createAndCount([{ id, title: `${id}`, userId: 1, views: 0 }]),
           ).then(
             () => done.push(id),
             (error: unknown) =>
@@ -193,5 +200,30 @@ describe('tx.transaction on sqlite', () => {
     });
 
     expect((await titles(db)).length).toBe(82);
+  });
+
+  it('keeps a statement sent on a held connection before a transaction that rolls back there', async () => {
+    const connection = await db.runtime().connection();
+    const done: number[] = [];
+    try {
+      for (let id = 0; id < 80; id++) {
+        const write = connection
+          .execute(
+            db.raw.sql`INSERT INTO posts (id, title, user_id, views) VALUES (${id}, 'a', 1, 0)`
+              .affectedCount()
+              .build(),
+          )
+          .then(() => done.push(id));
+        for (let turn = 0; turn < id; turn++) await undefined;
+        const transaction = await connection.transaction();
+        await write;
+        await transaction.rollback();
+      }
+    } finally {
+      await connection.release();
+    }
+
+    expect(done.length).toBe(80);
+    expect((await titles(db)).length).toBe(80);
   });
 });

@@ -204,8 +204,8 @@ abstract class TransactionBase
     let driverSavepoint: SqlTransaction;
     try {
       driverSavepoint = await this.runtime.trackInFlight(async () => {
+        this.assertOpen();
         if (this.unanswered.active) {
-          this.assertOpen();
           await this.statementsAnswered();
           this.assertOpen();
         }

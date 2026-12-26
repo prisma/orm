@@ -187,5 +187,66 @@ export function describeNestedTransactions(server: LiveServer): void {
         ]);
       });
     });
+
+    it('with stream, runs a nested transaction after a loop left with break, and ends a loop that waits for itself at the timeout', async () => {
+      await withSeededDatabase(server, exampleDatabase, async (url) => {
+        await using db = server.client({
+          url,
+          verifyContractSignature: false,
+          poolOptions: { max: 1 },
+          stream: true,
+        });
+        await db.transaction(async (tx) => {
+          for await (const _ of tx.orm.User.select('id').all()) break;
+          await tx.transaction((inner) => create(inner, 10, 'a@nested.example'));
+        });
+        await expect(
+          db.transaction(
+            async (tx) => {
+              for await (const { id } of tx.orm.User.select('id').all()) {
+                await tx.transaction((inner) => create(inner, 20 + id, `b${id}@nested.example`));
+              }
+            },
+            { timeout: 300 },
+          ),
+        ).rejects.toMatchObject({ code: 'RUNTIME.TRANSACTION_TIMEOUT' });
+
+        expect(await emails(db)).toEqual(['a@nested.example']);
+      });
+    });
+
+    it('keeps a statement sent on a held connection before a transaction that rolls back there', async () => {
+      await withSeededDatabase(server, exampleDatabase, async (url) => {
+        await using db = server.client({
+          url,
+          verifyContractSignature: false,
+          poolOptions: { max: 2 },
+        });
+        const connection = await db.runtime().connection();
+        const done: string[] = [];
+        try {
+          for (let turns = 0; turns < 80; turns++) {
+            const email = `${100 + turns}@nested.example`;
+            const write = connection
+              .execute(
+                db.raw
+                  .sql`INSERT INTO User (id, email, role) VALUES (${100 + turns}, ${email}, 'USER')`
+                  .affectedCount()
+                  .build(),
+              )
+              .then(() => done.push(email));
+            for (let turn = 0; turn < turns; turn++) await undefined;
+            const transaction = await connection.transaction();
+            await write;
+            await transaction.rollback();
+          }
+        } finally {
+          await connection.release();
+        }
+
+        expect(done.length).toBe(80);
+        expect(await emails(db)).toEqual(done);
+      });
+    });
   });
 }
