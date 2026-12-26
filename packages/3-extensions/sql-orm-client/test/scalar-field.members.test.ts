@@ -14,8 +14,9 @@ const codecIds = [...context.codecDescriptors.values()].map(({ codecId }) => cod
 
 const outcomeOf = (call: () => unknown): string => {
   try {
-    return JSON.stringify(call(), (_key, value: unknown) =>
-      typeof value === 'function' ? '[function]' : value,
+    const answer = call() as { returnType?: unknown; buildAst?: () => unknown };
+    return JSON.stringify(
+      answer.buildAst === undefined ? answer : [answer.returnType, answer.buildAst()],
     );
   } catch (error) {
     return `throws ${(error as { code?: string }).code}: ${(error as Error).message}`;
