@@ -94,6 +94,8 @@ Nobody coordinates the releases of `prisma/orm`: whoever runs the `publish-npm-v
 | prisma/orm#31696, prisma/orm#31707 | A value that the application wrote after a stopped migration can be replaced without a message | 1.2 (ceres-98) |
 | prisma/orm#31683, prisma/orm#31647, prisma/orm#31650 (its branch contains the commits of prisma/orm#31647) | The upgrade sends people to `db update`, which drops the collections of extensions. Index filters with dates or ids are misread | 1.1 (kurtz-37), with the owners of the other two |
 
+The third group merges after the first. The steps in prisma/orm#31683 for a database that stopped say that it goes on from where it is, which is true only with prisma/orm#31646.
+
 ## 2. The release
 
 | # | Item | Check |
