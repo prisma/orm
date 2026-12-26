@@ -416,6 +416,106 @@ describe('transaction connection management', () => {
     expect(conn.listenerCount('error')).toBe(0)
   })
 
+  function startTransactionOn(conn: ReturnType<typeof makePoolConn>) {
+    const pool = {
+      getConnection: vi.fn().mockResolvedValue(conn),
+      query: vi.fn().mockResolvedValue([['8.0.13']]),
+    } as unknown as mariadb.Pool
+    return new PrismaMariaDbAdapter(pool, { supportsRelationJoins: false }).startTransaction()
+  }
+
+  const closed = { name: 'DriverAdapterError', cause: { kind: 'TransactionAlreadyClosed' } }
+
+  test.each(['commit', 'rollback'] as const)(
+    'a second close after %s sends no SQL and does not release the connection again',
+    async (first) => {
+      const conn = makePoolConn()
+      const tx = await startTransactionOn(conn)
+
+      await tx[first]()
+      conn.query.mockClear()
+      await tx.commit()
+      await tx.rollback()
+
+      expect(conn.query).not.toHaveBeenCalled()
+      expect(conn.release).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  test('a close or statement issued while COMMIT is running sends no SQL', async () => {
+    const conn = makePoolConn()
+    let finishCommit!: () => void
+    conn.query.mockImplementation(({ sql }: { sql: string }) =>
+      sql === 'COMMIT' ? new Promise<void>((resolve) => (finishCommit = resolve)) : Promise.resolve([]),
+    )
+    const tx = await startTransactionOn(conn)
+
+    const commit = tx.commit()
+    await tx.rollback()
+    await expect(tx.executeRaw({ sql: 'SELECT 1', args: [], argTypes: [] })).rejects.toMatchObject(closed)
+    finishCommit()
+    await commit
+
+    expect(conn.query.mock.calls.map(([{ sql }]) => sql)).toEqual(['BEGIN', 'COMMIT'])
+    expect(conn.execute).not.toHaveBeenCalled()
+    expect(conn.release).toHaveBeenCalledTimes(1)
+  })
+
+  test.each([
+    ['commit', 'COMMIT'],
+    ['rollback', 'ROLLBACK'],
+  ] as const)('a failing %s surfaces the error and releases the connection once', async (close, sql) => {
+    const conn = makePoolConn()
+    const tx = await startTransactionOn(conn)
+    const lostConnection = Object.assign(new Error('Lost connection'), {
+      errno: 2013,
+      sqlMessage: 'Lost connection to server during query',
+      sqlState: 'HY000',
+    })
+    conn.query.mockImplementation(({ sql: sent }: { sql: string }) =>
+      sent === sql ? Promise.reject(lostConnection) : Promise.resolve([]),
+    )
+
+    await expect(tx[close]()).rejects.toMatchObject({
+      name: 'DriverAdapterError',
+      cause: { originalCode: '2013', originalMessage: 'Lost connection to server during query' },
+    })
+    conn.query.mockClear()
+    await tx.commit()
+    await tx.rollback()
+
+    expect(conn.query).not.toHaveBeenCalled()
+    expect(conn.release).toHaveBeenCalledTimes(1)
+  })
+
+  test('the connection is released even when removing the error listener throws', async () => {
+    const conn = makePoolConn()
+    const tx = await startTransactionOn(conn)
+    vi.spyOn(conn, 'off').mockImplementationOnce(() => {
+      throw new Error('off failed')
+    })
+
+    await expect(tx.commit()).rejects.toThrow('off failed')
+
+    expect(conn.release).toHaveBeenCalledTimes(1)
+  })
+
+  test('statements and savepoint calls after close are rejected without reaching the driver', async () => {
+    const conn = makePoolConn()
+    const tx = await startTransactionOn(conn)
+
+    await tx.rollback()
+    conn.query.mockClear()
+
+    await expect(tx.executeRaw({ sql: 'SELECT 1', args: [], argTypes: [] })).rejects.toMatchObject(closed)
+    await expect(tx.queryRaw({ sql: 'SELECT 1', args: [], argTypes: [] })).rejects.toMatchObject(closed)
+    await expect(tx.createSavepoint!('sp')).rejects.toMatchObject(closed)
+    await expect(tx.rollbackToSavepoint!('sp')).rejects.toMatchObject(closed)
+    await expect(tx.releaseSavepoint!('sp')).rejects.toMatchObject(closed)
+    expect(conn.query).not.toHaveBeenCalled()
+    expect(conn.execute).not.toHaveBeenCalled()
+  })
+
   test('falls back to end() for non-pool connections (no release method)', async () => {
     const conn = makePoolConn()
     const connNoRelease = { ...conn, release: undefined as unknown as typeof conn.release }
@@ -429,5 +529,81 @@ describe('transaction connection management', () => {
     await tx.commit()
 
     expect(connNoRelease.end).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('transaction rolled back by the server', () => {
+  const sqlError = (errno: number, sqlMessage: string) =>
+    Object.assign(new Error(sqlMessage), { errno, sqlMessage, sqlState: '40001' })
+
+  function setup(failure: Error) {
+    const conn = {
+      on: vi.fn(),
+      off: vi.fn(),
+      release: vi.fn().mockResolvedValue(undefined),
+      query: vi.fn().mockResolvedValue({ meta: [], affectedRows: 0 }),
+      execute: vi.fn().mockRejectedValueOnce(failure).mockResolvedValue({ meta: [], affectedRows: 1 }),
+    }
+    const pool = { getConnection: vi.fn().mockResolvedValue(conn) } as unknown as mariadb.Pool
+    const adapter = new PrismaMariaDbAdapter(pool, { supportsRelationJoins: true })
+    const sentQueries = () => conn.query.mock.calls.map(([req]) => req.sql)
+    return { adapter, conn, sentQueries }
+  }
+
+  const update = { sql: 'UPDATE account SET balance = balance - 10 WHERE id = 2', args: [], argTypes: [] }
+  const insert = { sql: 'INSERT INTO item (name) VALUES ("after")', args: [], argTypes: [] }
+
+  test.each([
+    [1213, 'Deadlock found when trying to get lock; try restarting transaction'],
+    [1206, 'The total number of locks exceeds the lock table size'],
+  ])('after error %i, refuses further statements and fails the commit', async (errno, message) => {
+    const { adapter, conn, sentQueries } = setup(sqlError(errno, message))
+    const tx = await adapter.startTransaction()
+
+    await expect(tx.executeRaw(update)).rejects.toMatchObject({ cause: { originalCode: String(errno) } })
+    await expect(tx.executeRaw(insert)).rejects.toMatchObject({ cause: { originalCode: String(errno) } })
+    await expect(tx.createSavepoint?.('s1')).rejects.toMatchObject({ cause: { originalCode: String(errno) } })
+    await expect(tx.commit()).rejects.toMatchObject({ cause: { originalCode: String(errno) } })
+
+    expect(conn.execute).toHaveBeenCalledTimes(1)
+    expect(sentQueries()).toEqual(['BEGIN'])
+    expect(conn.release).toHaveBeenCalledTimes(1)
+  })
+
+  test('a statement sent while a deadlocking statement is running is not executed', async () => {
+    const { adapter, conn } = setup(
+      sqlError(1213, 'Deadlock found when trying to get lock; try restarting transaction'),
+    )
+    const tx = await adapter.startTransaction()
+
+    const [first, second] = await Promise.allSettled([tx.executeRaw(update), tx.executeRaw(insert)])
+
+    expect(first).toMatchObject({ status: 'rejected', reason: { cause: { originalCode: '1213' } } })
+    expect(second).toMatchObject({ status: 'rejected', reason: { cause: { originalCode: '1213' } } })
+    expect(conn.execute).toHaveBeenCalledTimes(1)
+  })
+
+  test('a statement-level error leaves the transaction usable', async () => {
+    const { adapter, conn, sentQueries } = setup(sqlError(1062, "Duplicate entry '1' for key 'PRIMARY'"))
+    const tx = await adapter.startTransaction()
+
+    await expect(tx.executeRaw(update)).rejects.toMatchObject({ cause: { kind: 'UniqueConstraintViolation' } })
+    await expect(tx.executeRaw(insert)).resolves.toBe(1)
+    await tx.commit()
+
+    expect(conn.execute).toHaveBeenCalledTimes(2)
+    expect(sentQueries()).toEqual(['BEGIN', 'COMMIT'])
+  })
+
+  test('rollback after the server rolled back still releases the connection', async () => {
+    const { adapter, conn } = setup(
+      sqlError(1213, 'Deadlock found when trying to get lock; try restarting transaction'),
+    )
+    const tx = await adapter.startTransaction()
+
+    await expect(tx.executeRaw(update)).rejects.toMatchObject({ cause: { kind: 'TransactionWriteConflict' } })
+    await tx.rollback()
+
+    expect(conn.release).toHaveBeenCalledTimes(1)
   })
 })

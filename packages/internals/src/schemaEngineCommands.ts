@@ -46,9 +46,12 @@ export interface ConnectionError {
   code: DatabaseErrorCodes
 }
 
-function parseJsonFromStderr(stderr: string): SchemaEngineLogLine[] {
+export function parseJsonFromStderr(stderr: string): SchemaEngineLogLine[] {
   // split by new line
-  const lines = stderr.split(/\r?\n/).slice(1) // Remove first element
+  const lines = stderr
+    .split(/\r?\n/)
+    .slice(1) // Remove first element
+    .filter((line) => line.trim() !== '') // A trailing newline leaves a blank line that isn't valid JSON
   const logs: any = []
 
   for (const line of lines) {
@@ -62,6 +65,23 @@ function parseJsonFromStderr(stderr: string): SchemaEngineLogLine[] {
   }
 
   return logs
+}
+
+/**
+ * Builds the text of a "Schema engine error". When the engine logged no error message
+ * (`parseJsonFromStderr` drops the first stderr line, normally the INFO line "Starting
+ * schema engine CLI"), reports the exit code or signal and the raw stderr instead.
+ */
+export function formatSchemaEngineError(
+  logs: SchemaEngineLogLine[],
+  { stderr, exitCode, signal }: Pick<ExecaError, 'stderr' | 'exitCode' | 'signal'>,
+): string {
+  const messages = logs.map((log) => log.fields.message).filter((message) => Boolean(message?.trim()))
+  if (messages.length > 0) {
+    return messages.join('\n')
+  }
+  const exit = signal ? `signal ${signal}` : `exit code ${exitCode}`
+  return `The schema engine stopped with ${exit} and logged no error message. Its stderr was:\n${stderr}`
 }
 
 // could be refactored with engines using JSON RPC instead and just passing the schema
@@ -94,7 +114,7 @@ export async function canConnectToDatabase(
           message: error.fields.message,
         }
       } else {
-        throw new Error(`Schema engine error:\n${logs.map((log) => log.fields.message).join('\n')}`)
+        throw new Error(`Schema engine error:\n${formatSchemaEngineError(logs, e)}`)
       }
     } else {
       throw new Error(`Schema engine exited. ${_e}`)
@@ -132,7 +152,7 @@ export async function createDatabase(connectionString: string, cwd = process.cwd
       if (error && error.fields.error_code && error.fields.message) {
         throw new Error(`${error.fields.error_code}: ${error.fields.message}`)
       } else {
-        throw new Error(`Schema engine error:\n${logs.map((log) => log.fields.message).join('\n')}`)
+        throw new Error(`Schema engine error:\n${formatSchemaEngineError(logs, e)}`)
       }
     } else {
       throw new Error(`Schema engine exited. ${_e}`)
@@ -158,7 +178,7 @@ export async function dropDatabase(connectionString: string, cwd = process.cwd()
     if (e.stderr) {
       const logs = parseJsonFromStderr(e.stderr)
 
-      throw new Error(`Schema engine error:\n${logs.map((log) => log.fields.message).join('\n')}`)
+      throw new Error(`Schema engine error:\n${formatSchemaEngineError(logs, e)}`)
     } else {
       throw new Error(`Schema engine exited. ${e}`)
     }
@@ -194,13 +214,13 @@ export async function execaCommand({
     const e = _e as ExecaError
 
     if (e.message) {
-      e.message = e.message.replace(connectionString, '<REDACTED>')
+      e.message = e.message.replaceAll(connectionString, '<REDACTED>')
     }
     if (e.stdout) {
-      e.stdout = e.stdout.replace(connectionString, '<REDACTED>')
+      e.stdout = e.stdout.replaceAll(connectionString, '<REDACTED>')
     }
     if (e.stderr) {
-      e.stderr = e.stderr.replace(connectionString, '<REDACTED>')
+      e.stderr = e.stderr.replaceAll(connectionString, '<REDACTED>')
     }
     throw e
   }

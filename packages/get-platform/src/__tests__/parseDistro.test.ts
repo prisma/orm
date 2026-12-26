@@ -72,6 +72,21 @@ ID=alpine
       },
     },
     {
+      name: 'alpine derivative, ID_LIKE',
+      content: `
+NAME="Docker Hardened Images (Alpine)"
+ID="dhi"
+ID_LIKE="alpine"
+VERSION_ID="3.24"
+PRETTY_NAME="Docker Hardened Images/Alpine Linux v3.24"
+      `,
+      expect: {
+        targetDistro: 'musl',
+        familyDistro: 'alpine',
+        originalDistro: 'dhi',
+      },
+    },
+    {
       name: 'amazon linux 1',
       content: `
 NAME="Amazon Linux AMI"
@@ -222,6 +237,23 @@ ID_LIKE="opensuse suse"
         targetDistro: 'rhel',
         familyDistro: 'rhel',
         originalDistro: 'opensuse-tumbleweed',
+      },
+    },
+    {
+      name: 'nixos',
+      content: `
+NAME=NixOS
+VERSION="26.05 (Yarara)"
+ID=nixos
+ID_LIKE=""
+PRETTY_NAME="NixOS 26.05 (Yarara)"
+VERSION_ID="26.05"
+VERSION_CODENAME=yarara
+      `,
+      expect: {
+        targetDistro: 'debian',
+        familyDistro: 'nixos',
+        originalDistro: 'nixos',
       },
     },
     {

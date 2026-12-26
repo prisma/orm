@@ -210,3 +210,21 @@ test('rethrowAsUserFacing forwards the violated table for unique constraint viol
     }),
   )
 })
+
+test('rethrowAsUserFacing maps a check constraint violation to P2004', () => {
+  const error = makeDriverAdapterError({
+    kind: 'CheckConstraintViolation',
+    constraint: { index: 't_sum_check' },
+    originalCode: '23514',
+    originalMessage: 'new row for relation "t" violates check constraint "t_sum_check"',
+  })
+
+  expect(() => rethrowAsUserFacing(error)).toThrow(UserFacingError)
+  expect(() => rethrowAsUserFacing(error)).toThrow(
+    expect.objectContaining({
+      code: 'P2004',
+      message: 'Check constraint failed on the constraint: `t_sum_check`',
+      meta: expect.objectContaining({ driverAdapterError: error }),
+    }),
+  )
+})

@@ -82,9 +82,38 @@ class MariaDbQueryable<Connection extends mariadb.Pool | mariadb.Connection> imp
   }
 }
 
+/**
+ * Server errors after which InnoDB has rolled back the whole transaction, not
+ * only the failing statement: a deadlock (1213) and a full lock table (1206).
+ * A lock wait timeout (1205) does so only with `innodb_rollback_on_timeout=ON`,
+ * so it is not included.
+ */
+const TRANSACTION_ROLLED_BACK_ERRNOS = new Set(['1213', '1206'])
+
 // All transaction operations use `client.query` instead of `client.execute` to avoid using the
 // binary protocol, which does not support transactions in the MariaDB driver.
 class MariaDbTransaction extends MariaDbQueryable<mariadb.Connection> implements Transaction {
+  /**
+   * Set on entry to `commit()` or `rollback()`, before either sends SQL. Once the pool has lent the
+   * connection to a new owner, a second close would send `COMMIT` or `ROLLBACK` into that owner's
+   * session and release the connection twice, so the transaction closes at most once and sends
+   * nothing afterwards.
+   */
+  private closed = false
+
+  /**
+   * The error with which the server rolled back this transaction. Once set, the connection is no
+   * longer in a transaction: further statements would each commit on their own, so they are
+   * refused, and `commit()` fails with it.
+   */
+  private rolledBackBy: DriverAdapterError | undefined
+
+  /**
+   * The last statement or command sent on this transaction. They run one at a time, so each one
+   * sees whether the previous one ended the transaction before it is sent.
+   */
+  private lastOperation: Promise<unknown> = Promise.resolve()
+
   constructor(
     readonly conn: mariadb.Connection,
     mariadbOptions: PrismaMariadbOptions | undefined,
@@ -94,42 +123,97 @@ class MariaDbTransaction extends MariaDbQueryable<mariadb.Connection> implements
     super(conn, mariadbOptions)
   }
 
+  protected override performIO(query: SqlQuery): Promise<ArrayModeResult> {
+    return this.serialize(async () => {
+      this.assertOpen()
+      try {
+        return await super.performIO(query)
+      } catch (error) {
+        if (
+          error instanceof DriverAdapterError &&
+          TRANSACTION_ROLLED_BACK_ERRNOS.has(String(error.cause.originalCode))
+        ) {
+          this.rolledBackBy = error
+        }
+        throw error
+      }
+    })
+  }
+
   async commit(): Promise<void> {
     debug(`[js::commit]`)
 
-    try {
-      await this.client.query({ sql: 'COMMIT' })
-    } catch (err) {
-      this.onError(err)
-    } finally {
-      this.cleanup?.()
-      await releaseConnection(this.client)
-    }
+    await this.close('COMMIT')
   }
 
   async rollback(): Promise<void> {
     debug(`[js::rollback]`)
 
-    try {
-      await this.client.query({ sql: 'ROLLBACK' })
-    } catch (err) {
-      this.onError(err)
-    } finally {
-      this.cleanup?.()
-      await releaseConnection(this.client)
-    }
+    await this.close('ROLLBACK')
   }
 
   async createSavepoint(name: string): Promise<void> {
-    await this.client.query({ sql: `SAVEPOINT ${name}` }).catch(this.onError.bind(this))
+    await this.sendTransactionControl(`SAVEPOINT ${name}`)
   }
 
   async rollbackToSavepoint(name: string): Promise<void> {
-    await this.client.query({ sql: `ROLLBACK TO ${name}` }).catch(this.onError.bind(this))
+    await this.sendTransactionControl(`ROLLBACK TO ${name}`)
   }
 
   async releaseSavepoint(name: string): Promise<void> {
-    await this.client.query({ sql: `RELEASE SAVEPOINT ${name}` }).catch(this.onError.bind(this))
+    await this.sendTransactionControl(`RELEASE SAVEPOINT ${name}`)
+  }
+
+  private async close(sql: 'COMMIT' | 'ROLLBACK'): Promise<void> {
+    if (this.closed) {
+      return
+    }
+    this.closed = true
+    // Let a statement that is still running finish, so a server rollback it causes is known here.
+    await this.lastOperation
+
+    try {
+      if (sql === 'COMMIT' && this.rolledBackBy) {
+        throw this.rolledBackBy
+      }
+      await this.client.query({ sql })
+    } catch (err) {
+      if (err === this.rolledBackBy) {
+        throw err
+      }
+      this.onError(err)
+    } finally {
+      try {
+        this.cleanup?.()
+      } finally {
+        await releaseConnection(this.client)
+      }
+    }
+  }
+
+  private sendTransactionControl(sql: string): Promise<void> {
+    return this.serialize(async () => {
+      this.assertOpen()
+      await this.client.query({ sql }).catch(this.onError.bind(this))
+    })
+  }
+
+  private serialize<T>(operation: () => Promise<T>): Promise<T> {
+    const result = this.lastOperation.then(operation)
+    this.lastOperation = result.catch(() => undefined)
+    return result
+  }
+
+  private assertOpen(): void {
+    if (this.closed) {
+      throw new DriverAdapterError({
+        kind: 'TransactionAlreadyClosed',
+        cause: 'The transaction has already been committed or rolled back',
+      })
+    }
+    if (this.rolledBackBy) {
+      throw this.rolledBackBy
+    }
   }
 }
 

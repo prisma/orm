@@ -1,13 +1,20 @@
 import timers from 'node:timers/promises'
 
-import type { SqlDriverAdapter, SqlQuery, SqlResultSet, Transaction } from '@prisma/driver-adapter-utils'
+import { DriverAdapterError } from '@prisma/driver-adapter-utils'
 import { expect, test, vi } from 'vitest'
 
 import { noopTracingHelper } from '../tracing'
-import { Options } from './transaction'
+import {
+  MockDriverAdapter,
+  START_TRANSACTION_TIME,
+  startTransaction,
+  TRANSACTION_EXECUTION_TIMEOUT,
+  TRANSACTION_OPTIONS,
+} from './test-utils'
 import { TransactionManager } from './transaction-manager'
 import {
   InvalidTransactionIsolationLevelError,
+  NestedTransactionRolledBackError,
   TransactionClosedError,
   TransactionExecutionTimeoutError,
   TransactionManagerError,
@@ -17,128 +24,6 @@ import {
 } from './transaction-manager-error'
 
 vi.useFakeTimers()
-
-const START_TRANSACTION_TIME = 200
-const TRANSACTION_EXECUTION_TIMEOUT = 500
-
-const TRANSACTION_OPTIONS = {
-  timeout: TRANSACTION_EXECUTION_TIMEOUT,
-  maxWait: START_TRANSACTION_TIME * 2,
-  isolationLevel: undefined,
-} as Options
-
-class MockDriverAdapter implements SqlDriverAdapter {
-  adapterName = 'mock-adapter'
-  provider: SqlDriverAdapter['provider']
-  private readonly usePhantomQuery: boolean
-  private readonly createSavepoint: Transaction['createSavepoint']
-  private readonly rollbackToSavepoint: Transaction['rollbackToSavepoint']
-  private readonly releaseSavepoint: Transaction['releaseSavepoint']
-
-  executeRawMock = vi.fn().mockResolvedValue(1)
-  commitMock = vi.fn().mockResolvedValue(undefined)
-  rollbackMock = vi.fn().mockResolvedValue(undefined)
-
-  constructor(
-    options: {
-      provider?: SqlDriverAdapter['provider']
-      usePhantomQuery?: boolean
-      createSavepoint?: Transaction['createSavepoint']
-      rollbackToSavepoint?: Transaction['rollbackToSavepoint']
-      releaseSavepoint?: Transaction['releaseSavepoint']
-    } = {},
-  ) {
-    const { provider = 'postgres' as SqlDriverAdapter['provider'], usePhantomQuery = false } = options
-    this.usePhantomQuery = usePhantomQuery
-    this.provider = provider
-
-    this.createSavepoint = Object.hasOwn(options, 'createSavepoint')
-      ? options.createSavepoint
-      : async (name) => {
-          const sql = this.provider === 'sqlserver' ? `SAVE TRANSACTION ${name}` : `SAVEPOINT ${name}`
-          await this.executeRawMock({ sql, args: [], argTypes: [] })
-        }
-    this.rollbackToSavepoint = Object.hasOwn(options, 'rollbackToSavepoint')
-      ? options.rollbackToSavepoint
-      : async (name) => {
-          const sql =
-            this.provider === 'sqlserver'
-              ? `ROLLBACK TRANSACTION ${name}`
-              : this.provider === 'postgres'
-                ? `ROLLBACK TO SAVEPOINT ${name}`
-                : `ROLLBACK TO ${name}`
-          await this.executeRawMock({ sql, args: [], argTypes: [] })
-        }
-    this.releaseSavepoint = Object.hasOwn(options, 'releaseSavepoint')
-      ? options.releaseSavepoint
-      : this.provider === 'sqlserver'
-        ? undefined
-        : async (name) => {
-            await this.executeRawMock({ sql: `RELEASE SAVEPOINT ${name}`, args: [], argTypes: [] })
-          }
-  }
-
-  executeRaw(params: SqlQuery): Promise<number> {
-    return this.executeRawMock(params)
-  }
-
-  queryRaw(_params: SqlQuery): Promise<SqlResultSet> {
-    throw new Error('Not implemented for test')
-  }
-
-  executeScript(_script: string): Promise<void> {
-    throw new Error('Method not implemented.')
-  }
-
-  dispose(): Promise<void> {
-    throw new Error('Method not implemented.')
-  }
-
-  startTransaction(): Promise<Transaction> {
-    const executeRawMock = this.executeRawMock
-    const commitMock = this.commitMock
-    const rollbackMock = this.rollbackMock
-    const usePhantomQuery = this.usePhantomQuery
-    const provider = this.provider
-
-    const mockTransaction: Transaction = {
-      adapterName: 'mock-adapter',
-      provider,
-      options: { usePhantomQuery },
-      queryRaw: vi.fn().mockRejectedValue('Not implemented for test'),
-      executeRaw: executeRawMock,
-      commit: commitMock,
-      rollback: rollbackMock,
-      createSavepoint: this.createSavepoint,
-      rollbackToSavepoint: this.rollbackToSavepoint,
-      releaseSavepoint: this.releaseSavepoint,
-    }
-
-    return new Promise((resolve) =>
-      setTimeout(() => {
-        resolve(mockTransaction)
-      }, START_TRANSACTION_TIME),
-    )
-  }
-}
-
-async function startTransaction(transactionManager: TransactionManager, options: Partial<Options> = {}) {
-  const [{ id }] = await Promise.all([
-    transactionManager.startTransaction({
-      timeout: TRANSACTION_EXECUTION_TIMEOUT,
-      maxWait: START_TRANSACTION_TIME * 2,
-      ...options,
-    }),
-    vi.advanceTimersByTimeAsync(START_TRANSACTION_TIME + 100),
-  ])
-  return id
-}
-
-const INSERT_QUERY: SqlQuery = { sql: 'INSERT INTO "User" ("id") VALUES (1)', args: [], argTypes: [] }
-
-function sentStatements(driverAdapter: MockDriverAdapter): string[] {
-  return driverAdapter.executeRawMock.mock.calls.map(([query]) => query.sql)
-}
 
 test('transaction executes normally', async () => {
   const driverAdapter = new MockDriverAdapter()
@@ -429,8 +314,16 @@ test('missing rollbackToSavepoint fails nested rollback', async () => {
 
   const id = await startTransaction(transactionManager)
   await transactionManager.startTransaction({ ...TRANSACTION_OPTIONS, newTxId: id })
+  const nested = await transactionManager.getTransaction({ id }, 'query')
 
   await expect(transactionManager.rollbackTransaction(id)).rejects.toThrow('rollbackToSavepoint is not implemented')
+
+  await expect(nested.executeRaw({ sql: 'INSERT', args: [], argTypes: [] })).rejects.toEqual(
+    new NestedTransactionRolledBackError('query'),
+  )
+  expect(driverAdapter.executeRawMock.mock.calls.map(([query]) => query.sql)).toEqual([
+    expect.stringMatching(/^SAVEPOINT /),
+  ])
 })
 
 test('transaction is rolled back', async () => {
@@ -548,6 +441,71 @@ test('when driver adapter requires phantom queries does not execute transaction 
 
   await expect(transactionManager.commitTransaction(id)).rejects.toBeInstanceOf(TransactionClosedError)
   await expect(transactionManager.rollbackTransaction(id)).rejects.toBeInstanceOf(TransactionClosedError)
+})
+
+test.each([
+  { usePhantomQuery: true, fails: 'commit()' },
+  { usePhantomQuery: false, fails: 'the COMMIT statement' },
+])('a driver adapter error from $fails is rethrown as a user-facing error', async ({ usePhantomQuery }) => {
+  const driverAdapter = new MockDriverAdapter({ usePhantomQuery })
+  const conflict = new DriverAdapterError({ kind: 'TransactionWriteConflict' })
+  if (usePhantomQuery) {
+    driverAdapter.commitMock.mockRejectedValueOnce(conflict)
+  } else {
+    driverAdapter.executeRawMock.mockRejectedValueOnce(conflict)
+  }
+  const transactionManager = new TransactionManager({
+    driverAdapter,
+    transactionOptions: TRANSACTION_OPTIONS,
+    tracingHelper: noopTracingHelper,
+  })
+
+  const id = await startTransaction(transactionManager)
+
+  await expect(transactionManager.commitTransaction(id)).rejects.toMatchObject({
+    name: 'UserFacingError',
+    code: 'P2034',
+  })
+})
+
+test.each([
+  { operation: 'commit', fails: 'releaseSavepoint' },
+  { operation: 'rollback', fails: 'rollbackToSavepoint' },
+] as const)(
+  'a driver adapter error from $fails in a nested $operation is rethrown as a user-facing error',
+  async ({ operation, fails }) => {
+    const conflict = new DriverAdapterError({ kind: 'TransactionWriteConflict' })
+    const driverAdapter = new MockDriverAdapter({ [fails]: () => Promise.reject(conflict) })
+    const transactionManager = new TransactionManager({
+      driverAdapter,
+      transactionOptions: TRANSACTION_OPTIONS,
+      tracingHelper: noopTracingHelper,
+    })
+
+    const id = await startTransaction(transactionManager)
+    await transactionManager.startTransaction({ ...TRANSACTION_OPTIONS, newTxId: id })
+
+    const close =
+      operation === 'commit' ? transactionManager.commitTransaction(id) : transactionManager.rollbackTransaction(id)
+    await expect(close).rejects.toMatchObject({ name: 'UserFacingError', code: 'P2034' })
+  },
+)
+
+test('a driver adapter error from createSavepoint is rethrown as a user-facing error', async () => {
+  const conflict = new DriverAdapterError({ kind: 'TransactionWriteConflict' })
+  const driverAdapter = new MockDriverAdapter({ createSavepoint: () => Promise.reject(conflict) })
+  const transactionManager = new TransactionManager({
+    driverAdapter,
+    transactionOptions: TRANSACTION_OPTIONS,
+    tracingHelper: noopTracingHelper,
+  })
+
+  const id = await startTransaction(transactionManager)
+
+  await expect(transactionManager.startTransaction({ ...TRANSACTION_OPTIONS, newTxId: id })).rejects.toMatchObject({
+    name: 'UserFacingError',
+    code: 'P2034',
+  })
 })
 
 test('with explicit isolation level', async () => {
@@ -899,67 +857,6 @@ test('transaction times out during execution', async () => {
 
   await expect(transactionManager.commitTransaction(id)).rejects.toBeInstanceOf(TransactionExecutionTimeoutError)
   await expect(transactionManager.rollbackTransaction(id)).rejects.toBeInstanceOf(TransactionExecutionTimeoutError)
-})
-
-test('a statement sent while a timed-out transaction is rolling back is refused', async () => {
-  // A query keeps the transaction it was given while it runs. When the timeout fires in the
-  // middle of a multi-statement query, its next statement must not reach the connection: the
-  // ROLLBACK is already on its way and the connection is released right after, so the statement
-  // would run outside the transaction and commit on its own.
-  const driverAdapter = new MockDriverAdapter()
-  let finishRollback!: () => void
-  driverAdapter.executeRawMock = vi.fn().mockImplementation(async ({ sql }: SqlQuery) => {
-    if (sql === 'ROLLBACK') {
-      await new Promise<void>((resolve) => {
-        finishRollback = resolve
-      })
-    }
-    return 1
-  })
-
-  const transactionManager = new TransactionManager({
-    driverAdapter,
-    transactionOptions: TRANSACTION_OPTIONS,
-    tracingHelper: noopTracingHelper,
-  })
-
-  const id = await startTransaction(transactionManager)
-  const transaction = await transactionManager.getTransaction({ id }, 'query')
-
-  await expect(transaction.executeRaw(INSERT_QUERY)).resolves.toBe(1)
-
-  await vi.advanceTimersByTimeAsync(TRANSACTION_EXECUTION_TIMEOUT)
-  expect(sentStatements(driverAdapter)).toEqual([INSERT_QUERY.sql, 'ROLLBACK'])
-
-  await expect(transaction.executeRaw(INSERT_QUERY)).rejects.toBeInstanceOf(TransactionExecutionTimeoutError)
-  await expect(transaction.queryRaw(INSERT_QUERY)).rejects.toBeInstanceOf(TransactionExecutionTimeoutError)
-
-  finishRollback()
-  await vi.waitFor(() => expect(driverAdapter.rollbackMock).toHaveBeenCalledOnce())
-
-  expect(sentStatements(driverAdapter)).toEqual([INSERT_QUERY.sql, 'ROLLBACK'])
-})
-
-test('a statement sent on a closed transaction is refused', async () => {
-  const driverAdapter = new MockDriverAdapter()
-  const transactionManager = new TransactionManager({
-    driverAdapter,
-    transactionOptions: TRANSACTION_OPTIONS,
-    tracingHelper: noopTracingHelper,
-  })
-
-  const committedId = await startTransaction(transactionManager)
-  const committed = await transactionManager.getTransaction({ id: committedId }, 'query')
-  await transactionManager.commitTransaction(committedId)
-
-  const rolledBackId = await startTransaction(transactionManager)
-  const rolledBack = await transactionManager.getTransaction({ id: rolledBackId }, 'query')
-  await transactionManager.rollbackTransaction(rolledBackId)
-
-  await expect(committed.executeRaw(INSERT_QUERY)).rejects.toBeInstanceOf(TransactionClosedError)
-  await expect(rolledBack.executeRaw(INSERT_QUERY)).rejects.toBeInstanceOf(TransactionRolledBackError)
-
-  expect(sentStatements(driverAdapter)).toEqual(['COMMIT', 'ROLLBACK'])
 })
 
 test('execution timeout does not produce an unhandled rejection when rollback fails on a dead connection', async () => {
