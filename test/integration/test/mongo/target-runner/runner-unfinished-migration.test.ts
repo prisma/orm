@@ -14,6 +14,7 @@ import {
   serializeMongoOps,
 } from '@internal/target-mongo/control';
 import {
+  createCollection,
   createIndex,
   dataTransform,
   dropCollection,
@@ -554,6 +555,99 @@ describe('the record of the operations that have finished', {
 
       await removeDuplicate();
       expect(await run([UNIQUE_CODE], command)).toBe('ok');
+    });
+
+    it('refuse when db migrate finishes a copy between the check of the record and its use', async () => {
+      const operations = [createCollection('notes'), UNIQUE_CODE];
+      await sign(EXTENSION_SPACE);
+      await run(operations, { space: EXTENSION_SPACE });
+      await removeDuplicate();
+      const signatures = db().collection<{
+        _id: string;
+        unfinishedMigration: { operations: object[] };
+      }>('prisma_signatures');
+      const family = createMongoFamilyInstance(
+        createControlStack({
+          family: mongoFamilyDescriptor,
+          target: mongoTargetDescriptor,
+          adapter: mongoAdapterDescriptor,
+        }),
+      );
+      const dependencies = adapter.createRunnerDependencies(driver);
+      const { readUnfinishedMigration } = dependencies.prismaCollectionOps;
+      let reads = 0;
+      const runner = mongoTargetDescriptor.migrations.createRunner({
+        ...family,
+        createRunnerDependencies: () => ({
+          ...dependencies,
+          prismaCollectionOps: {
+            ...dependencies.prismaCollectionOps,
+            readUnfinishedMigration: async (space) => {
+              const read = await readUnfinishedMigration(space);
+              reads += 1;
+              if (reads === 1) {
+                await signatures.updateOne(
+                  { _id: EXTENSION_SPACE },
+                  {
+                    $push: {
+                      'unfinishedMigration.operations': {
+                        id: COPY.id,
+                        hash: 'copy',
+                        commands: [
+                          {
+                            kind: 'rawAggregate',
+                            collection: 'items',
+                            copiesInto: { stage: '$out', collection: 'items_new' },
+                          },
+                        ],
+                        unchecked: true,
+                      },
+                    },
+                  },
+                );
+              }
+              return read;
+            },
+          },
+        }),
+      });
+
+      const result = await runner.execute({
+        driver,
+        perSpaceOptions: [
+          {
+            space: EXTENSION_SPACE,
+            driver,
+            plan: {
+              targetId: 'mongo',
+              spaceId: EXTENSION_SPACE,
+              origin: { storageHash: START },
+              destination: { storageHash: END },
+              operations: JSON.parse(serializeMongoOps(operations)),
+            },
+            migrationEdges: [
+              {
+                dirName: '001_rebuild',
+                migrationHash: 'h1',
+                from: START,
+                to: END,
+                operationCount: operations.length,
+              },
+            ],
+            destinationContract: contract(END, {}, {}),
+            policy: { allowedOperationClasses: ['additive', 'widening', 'destructive'] },
+            frameworkComponents: [],
+            strictVerification: false,
+          },
+        ],
+      });
+
+      expect(reads).toBeGreaterThan(1);
+      expect(result.assertNotOk()).toMatchObject({
+        code: 'MIGRATION.UNFINISHED',
+        meta: { databaseUnchanged: true, finishedOperations: [operations[0]?.id, COPY.id] },
+      });
+      expect(await signatureDocument(EXTENSION_SPACE)).toMatchObject({ storageHash: START });
     });
 
     it('find it in the introspected schema, in every contract space, whatever its form', async () => {
