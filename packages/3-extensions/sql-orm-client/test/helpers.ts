@@ -336,6 +336,7 @@ function without<Key extends string, Removed extends Key>(
 // The capabilities a contract gets from `requiredCapabilities: [...postgres18]` with some left out. With `withCapabilities`, a test gives a contract one of these, with a type that matches it.
 const postgres18 = postgresCapabilitiesByVersion[18];
 export const statedCapabilities = {
+  returning: postgres18,
   perRelation: without(postgres18, oneQueryIncludeKeys),
   withoutReturning: without(postgres18, ['db.returning']),
   perRelationWithoutReturning: without(postgres18, [...oneQueryIncludeKeys, 'db.returning']),
