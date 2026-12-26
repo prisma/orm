@@ -50,6 +50,16 @@ model Post {
   @@map("posts")
 }
 `;
+/** The same model, in a contract that leaves collections alone that it does not declare. */
+const TOLERANT_CONTRACT = `import { defineContract, field, model, type } from '@internal/mongo/contract-builder';
+
+const User = model('User', {
+  collection: 'users',
+  fields: { _id: field.scalar(type.ObjectId()), name: field.scalar(type.String()) },
+});
+
+export const contract = defineContract({ defaultControlPolicy: 'tolerated', models: { User } });
+`;
 const COMMANDS = [
   ['db update', runDbUpdate],
   ['db init', runDbInit],
@@ -104,7 +114,10 @@ describe('Journeys (MongoDB): the migration of an extension stops', {
     succeeded(await runContractEmit(ctx, ['--json']));
   }
 
-  async function startProject(version: Version): Promise<void> {
+  async function startProject(
+    version: Version,
+    { tolerant = false }: { readonly tolerant?: boolean } = {},
+  ): Promise<void> {
     projects += 1;
     const url = new URL(replSet.getUri());
     url.pathname = `/ext_${projects}`;
@@ -116,6 +129,10 @@ describe('Journeys (MongoDB): the migration of an extension stops', {
     writeFileSync(join(testDir, 'contract.prisma'), contract(), 'utf-8');
     const configPath = writeMongoPslConfig(testDir, url.toString());
     plainConfig = readFileSync(configPath, 'utf-8');
+    if (tolerant) {
+      writeFileSync(join(testDir, 'contract.ts'), TOLERANT_CONTRACT, 'utf-8');
+      plainConfig = plainConfig.replace("'./contract.prisma'", "'./contract.ts'");
+    }
     ctx = { testDir, configPath, outputDir: join(testDir, 'output') };
     await install(version);
   }
@@ -184,10 +201,24 @@ describe('Journeys (MongoDB): the migration of an extension stops', {
     succeeded(await runDbVerify(ctx, ['--json']));
   }
 
-  /** The database as the first version of the extension left it, with two documents of the same `n`. */
-  async function startWithEntries(): Promise<void> {
+  /** The database as the first version of the extension left it, with two documents of the same `n`. By default it permits the loss of data, so that a planned drop would not even be asked about. */
+  async function startWithEntries(
+    dataLoss: 'data-loss-permitted' | 'data-loss-with-consent' = 'data-loss-permitted',
+  ): Promise<void> {
     await startProject('entries');
     succeeded(await runDbUpdate(ctx, ['--json']));
+    await db.collection<{ _id: number }>('prisma_config').updateOne(
+      { _id: 1 },
+      {
+        $set: {
+          policies: {
+            change: ['migrate', 'reconcile'],
+            dataProtection: { dataLoss, accessWidening: 'access-widening-with-consent' },
+          },
+        },
+      },
+      { upsert: true },
+    );
     await db.collection<{ _id: number; n: number }>('entries').insertMany([
       { _id: 1, n: 1 },
       { _id: 2, n: 1 },
@@ -218,16 +249,16 @@ describe('Journeys (MongoDB): the migration of an extension stops', {
   });
 
   it('finishes with db update once a collection of the same name has the right options', async () => {
-    await startProject('createsCapped');
+    await startProject('createsCapped', { tolerant: true });
     await db.createCollection('events');
-    const stopped = await runDbUpdate(ctx, ['--json', '--delete', 'events']);
+    const stopped = await runDbUpdate(ctx, ['--json']);
     expect(engineError(stopped)?.code, stopped.stdout).toBe('MIGRATION.PRECHECK_FAILED');
     await db.collection('events').drop();
     await db.createCollection('events', { capped: true, size: 4096 });
 
-    succeeded(await runDbUpdate(ctx, ['--json', '--delete', 'events']));
+    succeeded(await runDbUpdate(ctx, ['--json']));
 
-    expect(await finishedOperations()).toBeUndefined();
+    await expectFinished(['audit_meta', 'events', 'users']);
   });
 
   it.each([
@@ -249,7 +280,7 @@ describe('Journeys (MongoDB): the migration of an extension stops', {
   it('does not drop a collection under the name that a finished rename gave it', async () => {
     await startWithEntries();
     await install('setsAside');
-    const stopped = await runDbUpdate(ctx, ['--json', '--delete', 'entries']);
+    const stopped = await runDbUpdate(ctx, ['--json']);
     expect(engineError(stopped)?.code, stopped.stdout).toBe('MIGRATION.EXECUTION_FAILED');
     await removeDuplicate('entries_aside');
 
@@ -263,7 +294,7 @@ describe('Journeys (MongoDB): the migration of an extension stops', {
   it('finishes after a fill', async () => {
     await startWithEntries();
     await install('fills');
-    const stopped = await runDbUpdate(ctx, ['--json', '--delete', 'entries']);
+    const stopped = await runDbUpdate(ctx, ['--json']);
     expect(engineError(stopped)?.code, stopped.stdout).toBe('MIGRATION.EXECUTION_FAILED');
     await removeDuplicate('entries');
 
@@ -277,7 +308,7 @@ describe('Journeys (MongoDB): the migration of an extension stops', {
   });
 
   it('asks again before a drop still to come, and shows it in a dry run', async () => {
-    await startWithEntries();
+    await startWithEntries('data-loss-with-consent');
     await install('replacesEntries');
     const stopped = await stoppingAtEvents(() =>
       runDbUpdate(ctx, ['--json', '--delete', 'entries']),
@@ -325,7 +356,7 @@ describe('Journeys (MongoDB): the migration of an extension stops', {
   it('names the version to install after a downgrade, which then finishes', async () => {
     await startWithEntries();
     await install('setsAside');
-    await runDbUpdate(ctx, ['--json', '--delete', 'entries']);
+    await runDbUpdate(ctx, ['--json']);
     await removeDuplicate('entries_aside');
     await install('entries');
 
@@ -380,7 +411,7 @@ describe('Journeys (MongoDB): the migration of an extension stops', {
     it('refuses db init when it may not run an operation still to come', async () => {
       await startWithEntries();
       await install('setsAside');
-      await runDbUpdate(ctx, ['--json', '--delete', 'entries']);
+      await runDbUpdate(ctx, ['--json']);
 
       const refused = await runDbInit(ctx, ['--json']);
 
@@ -410,7 +441,7 @@ describe('Journeys (MongoDB): the migration of an extension stops', {
     it('finishes a copy with a first migration of the project', async () => {
       await startWithEntries();
       await install('copiesAsWidening');
-      await runDbUpdate(ctx, ['--json', '--delete', 'entries']);
+      await runDbUpdate(ctx, ['--json']);
       await removeDuplicate('entries_new');
       expectFirstMigrationAdvised(await runDbUpdate(ctx, ['--json']));
 
@@ -425,7 +456,7 @@ describe('Journeys (MongoDB): the migration of an extension stops', {
       await startWithEntries();
       await install('copiesAsWidening');
       await changeContract(POSTS);
-      await runDbUpdate(ctx, ['--json', '--delete', 'entries']);
+      await runDbUpdate(ctx, ['--json']);
       await removeDuplicate('entries_new');
       expectFirstMigrationAdvised(await runDbUpdate(ctx, ['--json']));
       await planFirstMigration();
