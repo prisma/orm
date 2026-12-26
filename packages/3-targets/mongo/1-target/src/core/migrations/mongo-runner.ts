@@ -2191,9 +2191,14 @@ export class MongoMigrationRunner {
     }
     if (result.ok) return ok({ ...result.value, changedDatabase: progress.changedDatabase });
     const { failure } = result;
+    const databaseUnchanged =
+      options.databaseChangedBefore !== true &&
+      !progress.changedDatabase &&
+      !progress.recordWriteUnresolved &&
+      !(progress.inFlight && progress.inFlightMayHaveWritten);
     if (failure.meta?.['reason'] === COPY_SOURCE_EMPTY) {
       const madeByHand = await textOrNone(progress.aboutCopyMadeByHand);
-      return notOk(withDatabaseUnchanged(withLead(failure, madeByHand), !progress.changedDatabase));
+      return notOk(withDatabaseUnchanged(withLead(failure, madeByHand), databaseUnchanged));
     }
     const nextRun = await textOrNone(progress.aboutNextRun);
     return notOk(
@@ -2202,10 +2207,7 @@ export class MongoMigrationRunner {
           withLead(failure, adviceBeforeRepair(failure, progress, space, options.policiesInForce)),
           adviceAfterStop(progress, space, concurrentChangeOf(failure), nextRun),
         ),
-        options.databaseChangedBefore !== true &&
-          !progress.changedDatabase &&
-          !progress.recordWriteUnresolved &&
-          !(progress.inFlight && progress.inFlightMayHaveWritten),
+        databaseUnchanged,
       ),
     );
   }

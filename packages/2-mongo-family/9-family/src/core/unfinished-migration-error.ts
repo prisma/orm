@@ -71,7 +71,7 @@ function unfinishedMigrationTexts(
         'Stop the writes of the application, and make a backup.',
         'If the migration has copied a collection, compare the two, and copy into the copy what is missing there or newer in the old collection, with the change that the copy makes. What the migration itself has changed in the old collection since is not newer.',
         'Make by hand the changes to documents that the migration still has to make.',
-        'If the copy was to take the name of the old collection, rename the old collection to an unused name, and then the copy to the old name. `{bin} db update` drops the collection you set aside, and every other one that no contract has.',
+        'If the copy was to take the name of the old collection, make the renames that have not run: the old collection, if it still exists, to an unused name, and then the copy to the old name. `{bin} db update` drops the collection you set aside, and every other one that no contract has.',
         `Remove the record of the migration in mongosh. Do not run \`{bin} db migrate\` after that, because it would start the migration from its first operation.\n     ${removeRecordStatement(space)}`,
         `Run ${command === 'db sign' ? '`{bin} db sign`' : 'this command'} again.`,
       ].map((step, index) => `  ${index + 1}. ${step}`),

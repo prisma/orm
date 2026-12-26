@@ -85,6 +85,10 @@ describe('a run of a migration that an earlier one left unfinished', {
   interface RunOptions {
     /** The operations of a second pending migration. */
     readonly later?: readonly AnyMongoMigrationOperation[] | undefined;
+    /** What another command does just before this run takes the record over. */
+    readonly beforeTakeOver?: () => Promise<unknown>;
+    /** Whether an earlier contract space of the command has changed the database. */
+    readonly databaseChangedBefore?: boolean;
     /** Leaves out the second migration, as `--to` with the name of the first does. */
     readonly onlyFirst?: boolean;
     /** The process dies after it has run the operation with this id, before it is recorded. */
@@ -93,10 +97,16 @@ describe('a run of a migration that an earlier one left unfinished', {
 
   async function run(
     operations: readonly AnyMongoMigrationOperation[],
-    { later, onlyFirst = false, diesAfter }: RunOptions = {},
+    {
+      later,
+      onlyFirst = false,
+      diesAfter,
+      beforeTakeOver,
+      databaseChangedBefore = false,
+    }: RunOptions = {},
   ): Promise<MongoMigrationRunnerFailure | undefined> {
     const dependencies = adapter.createRunnerDependencies(driver);
-    const { addFinishedOperation } = dependencies.prismaCollectionOps;
+    const { addFinishedOperation, takeOverUnfinishedMigration } = dependencies.prismaCollectionOps;
     const origin = (await adapter.readSignature(driver, APP_SPACE_ID))?.storageHash ?? START;
     const migrations = [
       {
@@ -114,6 +124,10 @@ describe('a run of a migration that an earlier one left unfinished', {
       ...dependencies,
       prismaCollectionOps: {
         ...dependencies.prismaCollectionOps,
+        takeOverUnfinishedMigration: async (...args) => {
+          await beforeTakeOver?.();
+          return takeOverUnfinishedMigration(...args);
+        },
         addFinishedOperation: (...args) =>
           args[2].id === diesAfter
             ? Promise.reject(new Error('the process died'))
@@ -140,6 +154,7 @@ describe('a run of a migration that an earlier one left unfinished', {
       policy: { allowedOperationClasses: ['additive', 'widening', 'destructive', 'data'] },
       frameworkComponents: [],
       strictVerification: false,
+      databaseChangedBefore,
     });
     return result.ok ? undefined : result.failure;
   }
@@ -742,6 +757,47 @@ describe('a run of a migration that an earlier one left unfinished', {
       expect(await codes('copies')).toEqual(['only']);
     });
 
+    it('does not say that nothing changed when an earlier contract space has changed the database', async () => {
+      await insert('copies', { code: 'only' });
+      await db().collection('orders').deleteMany({});
+
+      expect(await run([OUT], { databaseChangedBefore: true })).toMatchObject({
+        meta: { reason: 'copySourceEmpty', databaseUnchanged: false },
+      });
+    });
+
+    it('stops when the other run has gone on to its next migration before this one takes the record over', async () => {
+      await stop([OUT, UNIQUE_N]);
+
+      const stopped = await run([OUT, UNIQUE_N], {
+        beforeTakeOver: () =>
+          db()
+            .collection<{ _id: string }>('prisma_signatures')
+            .updateOne(
+              { _id: APP_SPACE_ID },
+              { $set: { 'unfinishedMigration.migration.name': '002_next' } },
+            ),
+      });
+
+      expect(stopped).toMatchObject({ code: 'MIGRATION.CONCURRENT_CHANGE' });
+      expect((await db().collection('duplicates').indexes()).length).toBe(1);
+    });
+
+    it('stops before an update that takes a list with a null for a missing value', async () => {
+      const operations = [
+        OUT,
+        UNIQUE_N,
+        dataTransform('fill tags', {
+          run: () => rawUpdateMany('orders', { tags: null }, { $set: { tags: [] } }),
+        }),
+      ];
+      await stop(operations);
+      await insert('orders', { code: 'late', tags: [null, 'keep'] });
+
+      expect(await run(operations)).toMatchObject(BEHIND);
+      expect((await documents('orders')).at(-1)).toEqual({ code: 'late', tags: [null, 'keep'] });
+    });
+
     it('copies documents that only a $unionWith brings', async () => {
       await insert('copies', { code: 'old' });
       const copy = dataTransform('copy both', {
@@ -1057,7 +1113,7 @@ describe('a run of a migration that an earlier one left unfinished', {
     });
 
     it('names the migration that stopped when the next run begins with another one', async () => {
-      await stop([OUT, UNIQUE_N, drop]);
+      await stop([OUT, increment('copies'), UNIQUE_N, drop]);
       await db()
         .collection<{ _id: string }>('prisma_signatures')
         .updateOne(
@@ -1071,6 +1127,9 @@ describe('a run of a migration that an earlier one left unfinished', {
         'migration "000_before" is unfinished, but this run begins with "001_change"',
       );
       expect(stopped?.why).toContain('\n     prisma db migrate --to 000_before\n');
+      expect(stopped?.why).toContain(
+        'Make the change of data_transform.increment copies to each of them, too.',
+      );
       expect(stopped?.why).not.toContain('Put the operation back');
       expect(stopped?.why?.indexOf('Compare orders with copies')).toBeLessThan(
         stopped?.why?.indexOf('Run the db migrate that stopped again') ?? -1,

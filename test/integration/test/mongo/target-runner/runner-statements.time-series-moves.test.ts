@@ -48,7 +48,7 @@ const RERUN_COPIES = (source: string) =>
 const SETTLE_BY_HAND = (source: string) =>
   `delete nothing from either collection, and do not run the command again, until you have compared collections measurements and ${source} by hand and settled which documents each should keep: only you can tell which of their documents are which. ${RERUN_COPIES(source)}`;
 const UNSURE = (source: string) =>
-  `If you cannot be sure that ${UNCHANGED}, ${SETTLE_BY_HAND(source)} Otherwise`;
+  `If you cannot be sure that ${UNCHANGED}, compare collections measurements and ${source} first, and copy into collection measurements by hand what is missing there or newer in collection ${source}. Then`;
 const WRITES_STOPPED =
   'Writes to collections measurements and events must still be stopped: that delete also removes any document written to collection events since the copy, which the copy did not take.';
 const STOPPED = `${WRITES_STOPPED} ${UNSURE('events')}`;

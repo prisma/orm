@@ -3079,7 +3079,7 @@ Run `prisma db migrate`, which finishes the migration. Only if you give the migr
 1. Stop the writes of the application, and make a backup.
 2. If the migration has copied a collection, compare the two, and copy into the copy what is missing there or newer in the old collection, with the change that the copy makes. What the migration itself has changed in the old collection since is not newer. The copy may be the only good one after the next steps.
 3. Make by hand the changes to documents that the migration still has to make.
-4. If the copy was to take the name of the old collection, rename the old collection to an unused name, and then the copy to the old name. MongoDB refuses the second rename before the first. `db update` drops the collection you set aside, and every other one that no contract has, and asks before it does.
+4. If the copy was to take the name of the old collection, look at the names first: the migration may have dropped the old collection or renamed the copy already. Make only the renames that are left. Rename the old collection, if it still exists, to an unused name, and then the copy to the old name. MongoDB refuses the second rename before the first. `db update` drops the collection you set aside, and every other one that no contract has, and asks before it does.
 5. Remove the record with the `mongosh` statement the message prints. Don't run `prisma db migrate` after that, also when the command then refuses for another reason: it would start the migration from its first operation.
 6. Run the command again.
 

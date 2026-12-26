@@ -344,7 +344,7 @@ createIndex('log', [{ field: 'n', direction: 1 }], { name: 'n_unique', unique: t
     const steps = [
       'Stop the writes',
       'compare the two, and copy into the copy',
-      'rename the old collection to an unused name, and then the copy',
+      'make the renames that have not run',
       'Remove the record',
     ].map((text) => refused.stdout.indexOf(text));
     expect(steps).toEqual([...steps].sort((a, b) => a - b));

@@ -625,6 +625,21 @@ describe('resumeOf', () => {
       });
     });
 
+    it('puts one made by hand before the later operations whose order counts, also when a checked one has moved', async () => {
+      const made = dataTransform('set', { run: () => rawUpdateMany('a', {}, { $set: { n: 2 } }) });
+      const moved = createIndex('c', [{ field: 'n', direction: 1 }]);
+      const dropped = dropCollection('d');
+
+      expect(
+        await resume([OUT, dropped, moved], [OUT, moved, STOP, made, dropped], now, {
+          before: [...now, ...live('c')],
+        }),
+      ).toMatchObject({
+        kind: 'copyBehind',
+        toRecord: [{ operation: { id: made.id }, place: 1 }],
+      });
+    });
+
     it('may take the database for a restored one also when only the source of the copy is there again, but not when a collection has another name', async () => {
       const done = [OUT];
       const from = { before: live('a', 'b') };

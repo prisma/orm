@@ -136,14 +136,12 @@ async function removeLeftoverSignatures(
   for (const [index, signature] of signatures.entries()) {
     if (isPrismaContractSpace(signature.space)) continue;
     try {
-      const { kind } = await prismaCollectionOps.readUnfinishedMigration(signature.space);
-      if (kind !== 'none') {
-        kept.push({ ...signature, reason: UNFINISHED_LEFTOVER });
-        continue;
-      }
       if (await prismaCollectionOps.deleteSignature(signature.space, signature.storageHash)) {
         removed.push(signature);
+        continue;
       }
+      const { kind } = await prismaCollectionOps.readUnfinishedMigration(signature.space);
+      if (kind !== 'none') kept.push({ ...signature, reason: UNFINISHED_LEFTOVER });
     } catch (error) {
       if (isInvariantError(error)) throw error;
       const reason = error instanceof Error ? error.message : String(error);

@@ -225,13 +225,11 @@ export function changesSelection(command: unknown, filter: Record<string, unknow
   return written.some((field) => compared.some((each) => overlap(field, each)));
 }
 
+/** Whether the filter selects only documents without a value of `field`. `{ field: null }` doesn't: it also matches a list that holds a null. */
 function onlySelectsMissing(filter: Record<string, unknown>, field: string): boolean {
-  const forms = [
-    documentsMissingOrNull(field),
-    { [field]: null },
-    { [field]: { $exists: false } },
-    { [field]: { $eq: null } },
-  ].map((form) => JSON.stringify(form));
+  const forms = [documentsMissingOrNull(field), { [field]: { $exists: false } }].map((form) =>
+    JSON.stringify(form),
+  );
   if (forms.includes(JSON.stringify(filter))) return true;
   if (Object.hasOwn(filter, field) && forms.includes(JSON.stringify({ [field]: filter[field] }))) {
     return true;

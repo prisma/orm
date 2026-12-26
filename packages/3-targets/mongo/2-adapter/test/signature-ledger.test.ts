@@ -191,6 +191,24 @@ describe('deleteSignature', () => {
       left: [...(await controlAdapter.readAllSignatures(driver)).keys()],
     }).toEqual({ stale: false, matched: true, absent: false, left: [APP] });
   });
+
+  it('keeps one that holds the record of an unfinished migration', async () => {
+    await controlAdapter.initSignature(driver, EXT, { storageHash: 'ext1', profileHash: 'p' });
+    await controlAdapter.writeUnfinishedMigration(
+      driver,
+      EXT,
+      { storageHash: 'ext1', recordOwner: null },
+      {
+        run: 'r',
+        migration: { name: '001', from: 'ext1', to: 'ext2' },
+        operations: [],
+        collections: [],
+      },
+    );
+
+    expect(await controlAdapter.deleteSignature(driver, EXT, 'ext1')).toBe(false);
+    expect([...(await controlAdapter.readAllSignatures(driver)).keys()]).toEqual([EXT]);
+  });
 });
 
 describe('introspectSchema', () => {

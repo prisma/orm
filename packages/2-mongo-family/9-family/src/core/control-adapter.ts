@@ -131,7 +131,7 @@ export interface PrismaCollectionOperations {
     from: string,
     run: string,
   ): Promise<UnfinishedMigrationRead>;
-  /** Deletes the signature of `space` while it holds `storageHash`; see `MongoControlAdapter.deleteSignature`. */
+  /** Deletes the signature of `space` while it holds `storageHash` and no record of an unfinished migration; see `MongoControlAdapter.deleteSignature`. */
   deleteSignature(space: string, storageHash: string): Promise<boolean>;
   /** Records the database's policies; see `MongoControlAdapter.recordDatabasePolicies`. */
   recordDatabasePolicies(
@@ -280,7 +280,7 @@ export interface MongoControlAdapter<TTarget extends string = string>
   ): Promise<UnfinishedMigrationRead>;
 
   /**
-   * Deletes the signature document of `space` while it holds `storageHash`, with one filtered delete. Returns `true` when it deleted the document, `false` when there was none or it held another hash.
+   * Deletes the signature document of `space` while it holds `storageHash` and no record of an unfinished migration, with one filtered delete. Returns `true` when it deleted the document, `false` when there was none, or it held another hash or such a record.
    */
   deleteSignature(
     driver: ControlDriverInstance<'mongo', TTarget>,

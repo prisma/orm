@@ -146,15 +146,17 @@ export async function openUnfinishedMigration(
     );
     if (taken.kind !== 'found') return takenOverFailure(run);
     unfinished.owner = unfinished.runId;
-    // The other run may have added an operation since this one read the record and decided by it.
-    if (taken.unfinished.operations.length !== found.operations.length)
-      return takenOverFailure(run);
+    // The other run may have added an operation, or gone on to its next migration, since this one read the record and decided by it.
+    if (progressOf(taken.unfinished) !== progressOf(found)) return takenOverFailure(run);
     return resume.finished.size < found.operations.length
       ? rewriteRecord(dependencies, run, first)
       : undefined;
   };
   return undefined;
 }
+
+const progressOf = ({ migration: { name, from, to }, operations }: UnfinishedMigration): string =>
+  JSON.stringify([name, from, to, operations.map(({ hash }) => hash)]);
 
 function goOnAt(
   { unfinished }: SpaceApply,

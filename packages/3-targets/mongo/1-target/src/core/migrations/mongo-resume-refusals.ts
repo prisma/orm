@@ -16,6 +16,7 @@ import {
   RenameCollectionCommand,
 } from '@internal/mongo-query-ast/control';
 import type { MongoMigrationRunnerErrorCode } from '../mongo-target-errors';
+import { writesDocumentsOf } from './mongo-copy-target';
 import { commandsRunBy, deletesFrom } from './mongo-pending-removals';
 import {
   choicesText,
@@ -358,6 +359,7 @@ function copiesOfRecord({ operations }: UnfinishedMigration): readonly {
   readonly id: string;
   readonly source: string;
   readonly heldBy: string;
+  readonly changedBy: readonly FinishedOperation[];
 }[] {
   return operations.flatMap(({ id, commands }, position) =>
     commands.flatMap(({ collection: source, copiesInto }) => {
@@ -366,12 +368,23 @@ function copiesOfRecord({ operations }: UnfinishedMigration): readonly {
       }
       let sourceIsLeft = true;
       let heldBy: string | undefined = copiesInto.collection;
-      for (const later of operations.slice(position + 1).flatMap((each) => each.commands)) {
-        const ends = later.kind === 'dropCollection' || later.kind === 'renameCollection';
-        if (ends && later.collection === source) sourceIsLeft = false;
-        if (ends && later.collection === heldBy) heldBy = later.to;
+      const changedBy: FinishedOperation[] = [];
+      for (const each of operations.slice(position + 1)) {
+        for (const later of each.commands) {
+          const ends = later.kind === 'dropCollection' || later.kind === 'renameCollection';
+          if (ends && later.collection === source) sourceIsLeft = false;
+          if (ends && later.collection === heldBy) heldBy = later.to;
+          else if (
+            heldBy !== undefined &&
+            later.copiesInto === undefined &&
+            !changedBy.includes(each) &&
+            writesDocumentsOf(later, heldBy, undefined)
+          ) {
+            changedBy.push(each);
+          }
+        }
       }
-      return sourceIsLeft && heldBy !== undefined ? [{ id, source, heldBy }] : [];
+      return sourceIsLeft && heldBy !== undefined ? [{ id, source, heldBy, changedBy }] : [];
     }),
   );
 }
@@ -391,8 +404,8 @@ function otherMigrationFirst(record: UnfinishedMigration, first: string) {
           : [
               `Stop the writes to ${sources}, and make a backup.`,
               ...copies.map(
-                ({ id, source, heldBy }) =>
-                  `Compare ${source} with ${heldBy}, and copy what is missing there or newer in ${source}, with the change that the pipeline of ${id} in the migration.ts of ${name} makes. What the migration itself has changed in ${source} since is not newer. ${deleteOnlyKnown(source)}`,
+                ({ id, source, heldBy, changedBy }) =>
+                  `Compare ${source} with ${heldBy}, and copy what is missing there or newer in ${source}, with the change that the pipeline of ${id} in the migration.ts of ${name} makes.${changesText(changedBy)} What the migration itself has changed in ${source} since is not newer. ${deleteOnlyKnown(source)}`,
               ),
             ]),
         `Run the db migrate that stopped again, with the same --to, and follow what it says. Only if you no longer have that --to, for example because its ref is gone, finish the migration with ${from === to ? 'these commands' : 'this command'} and the same --db:${finishAloneCommands(record.migration, '<each invariantId in its migration.ts>').map(codeLine).join('')}`,

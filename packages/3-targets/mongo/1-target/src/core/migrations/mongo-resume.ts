@@ -141,11 +141,13 @@ interface Migration {
   readonly database: OwnDatabase;
 }
 
-/** The positions of the finished operations in the migration, each with its place in the record. Those about which the record decides have to be there in the same order. */
+/** The positions of the finished operations in the migration, each with its place in the record; `ordered` holds only those about which the record decides, whose places are in the order of the migration. Those about which the record decides have to be there in the same order. */
 function positionsOf(
   finished: readonly FinishedOperation[],
   { operations, database }: Migration,
-): { readonly places: ReadonlyMap<number, number> } | { readonly gone: FinishedOperation } {
+):
+  | { readonly places: ReadonlyMap<number, number>; readonly ordered: ReadonlyMap<number, number> }
+  | { readonly gone: FinishedOperation } {
   const positions = new Map<number, number>();
   const others: [number, FinishedOperation][] = [];
   let from = 0;
@@ -161,13 +163,14 @@ function positionsOf(
     positions.set(position, index);
     from = position + 1;
   }
+  const ordered = new Map(positions);
   for (const [index, { hash }] of others) {
     const position = operations.findIndex(
       (operation, candidate) => !positions.has(candidate) && operation.hash === hash,
     );
     if (position !== -1) positions.set(position, index);
   }
-  return { places: positions };
+  return { places: positions, ordered };
 }
 
 function insertedBefore(
@@ -343,9 +346,15 @@ function shownByChecks({ operations }: ResumedPlan, removal: RemovalToCome): boo
   });
 }
 
+/** The place in the record behind every operation before `position` whose order counts. The others may have moved in the migration since. */
+function placeOf(position: number, ordered: ReadonlyMap<number, number>): number {
+  const earlier = [...ordered].flatMap(([each, place]) => (each < position ? [place] : []));
+  return Math.max(-1, ...earlier) + 1;
+}
+
 function operationsToRecord(
   { operations }: Migration,
-  places: ReadonlyMap<number, number>,
+  ordered: ReadonlyMap<number, number>,
   removal: RemovalToCome,
 ): readonly OperationToRecord[] {
   return madeByHand(removal)
@@ -355,10 +364,9 @@ function operationsToRecord(
       return operation === undefined || shown ? [] : [{ position, operation }];
     })
     .map(({ position, operation }, added) => {
-      const earlier = [...places].flatMap(([each, place]) => (each < position ? [place] : []));
       return {
         operation,
-        place: Math.max(-1, ...earlier) + 1 + added,
+        place: placeOf(position, ordered) + added,
         isRemoval: position === removal.index,
       };
     });
@@ -375,8 +383,7 @@ export function madeByHandAt(
   const operation = operations[position];
   const found = positionsOf(recorded, { operations, commands: [], database });
   if ('gone' in found || operation === undefined || found.places.has(position)) return undefined;
-  const earlier = [...found.places].flatMap(([each, place]) => (each < position ? [place] : []));
-  return { operation, place: Math.max(-1, ...earlier) + 1, isRemoval: false };
+  return { operation, place: placeOf(position, found.ordered), isRemoval: false };
 }
 
 /** Whether the operation reads or writes documents, and changes no collection, index or validator. */
@@ -583,7 +590,7 @@ export async function resumeOf(
           ...(removal.index < plan.length
             ? {}
             : { inLaterMigration: { shown: shownByChecks(plan, removal) } }),
-          toRecord: operationsToRecord(migration, found.places, removal),
+          toRecord: operationsToRecord(migration, found.ordered, removal),
         };
         if (behind.inLaterMigration === undefined) return behind;
         inLater ??= behind;

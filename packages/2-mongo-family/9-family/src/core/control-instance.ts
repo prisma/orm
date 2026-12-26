@@ -299,7 +299,7 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
   }
 
   /**
-   * Puts back, while each still holds what this sign wrote, the signatures it moved from an earlier contract, when the policies changed between its check and its writes: under the changed policies it would have been refused. A signature it created has no earlier contract to go back to, and stays.
+   * Puts back, while each still holds what this sign wrote, the signatures it moved from an earlier contract, when the policies changed between its check and its writes: under the changed policies it would have been refused. A signature it created has no earlier contract to go back to, and stays. So does one on which a migration has begun since: its record belongs to the contract signed here.
    */
   async function undoUpdatedSignatures(
     driver: ControlDriverInstance<'mongo', 'mongo'>,
@@ -311,12 +311,18 @@ export function createMongoFamilyInstance(controlStack: ControlStack): MongoCont
         kept.push(outcome);
         continue;
       }
-      await getControlAdapter().updateSignature(
+      const adapter = getControlAdapter();
+      const restored = await adapter.updateSignature(
         driver,
         outcome.space,
-        outcome.contract,
+        { ...outcome.contract, recordOwner: null },
         outcome.previous,
       );
+      if (restored) continue;
+      const found = await adapter.readSignature(driver, outcome.space);
+      if (found !== null && sameContractSignatureHashes(found, outcome.contract)) {
+        kept.push(outcome);
+      }
     }
     return kept;
   }

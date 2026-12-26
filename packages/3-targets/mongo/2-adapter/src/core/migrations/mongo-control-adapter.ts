@@ -612,6 +612,7 @@ export class MongoControlAdapterImpl implements MongoControlAdapter<'mongo'> {
       this.#signatures
         .match((f) => f._id.eq(space))
         .match((f) => f.storageHash.eq(storageHash))
+        .match(() => MongoExprFilter.of(recordBelongsTo(null)))
         .deleteOne(),
     );
     return result?.['deletedCount'] === 1;

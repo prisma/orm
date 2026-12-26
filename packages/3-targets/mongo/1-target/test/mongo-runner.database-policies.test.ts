@@ -532,6 +532,9 @@ describe('MongoMigrationRunner database policies', () => {
         ...dependencies,
         prismaCollectionOps: {
           ...dependencies.prismaCollectionOps,
+          deleteSignature: async (space, storageHash) =>
+            space !== 'audit' &&
+            dependencies.prismaCollectionOps.deleteSignature(space, storageHash),
           readUnfinishedMigration: async (space) => ({
             kind: space === 'audit' ? 'laterForm' : 'none',
           }),

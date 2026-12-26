@@ -307,14 +307,17 @@ describe('createMongoFamilyInstance', () => {
     const migrateOnly = { ...DEFAULT_DATABASE_POLICIES, change: ['migrate'] as const };
     const expected = { storageHash: 'old', profileHash: 'old-profile' };
 
-    function policiesStore(options: { readonly policiesAfterCheck?: unknown } = {}) {
+    function policiesStore(
+      options: { readonly policiesAfterCheck?: unknown; readonly keepsNewSignature?: true } = {},
+    ) {
       const writes: unknown[][] = [];
       let policies: unknown = recorded;
       const adapter = {
         missingPrismaCollections: async () => [],
         readUnfinishedMigration: async () => ({ kind: 'none' }),
         readAllSignatures: async () => new Map(),
-        readSignature: async () => expected,
+        readSignature: async () =>
+          options.keepsNewSignature && writes.length > 0 ? writes[0]?.at(-1) : expected,
         readDatabaseConfig: async () => {
           const read = { policies };
           if (options.policiesAfterCheck !== undefined) policies = options.policiesAfterCheck;
@@ -326,7 +329,7 @@ describe('createMongoFamilyInstance', () => {
         },
         updateSignature: async (...args: unknown[]) => {
           writes.push(['update', ...args.slice(1)]);
-          return true;
+          return !options.keepsNewSignature || writes.length === 1;
         },
         deleteSignature: async (...args: unknown[]) => {
           writes.push(['delete', ...args.slice(1)]);
@@ -419,9 +422,27 @@ describe('createMongoFamilyInstance', () => {
         ],
         writes: [
           ['update', 'app', { ...expected, recordOwner: null }, contractHashes],
-          ['update', 'app', contractHashes, expected],
+          ['update', 'app', { ...contractHashes, recordOwner: null }, expected],
         ],
       });
+    });
+
+    it('reports a signature as updated that it could not put back, because a migration has begun on it', async () => {
+      const { instance, contract, driver, contractHashes } = policiesStore({
+        policiesAfterCheck: { change: ['reconcile'] },
+        keepsNewSignature: true,
+      });
+
+      const { outcomes } = await instance.signSpaces({
+        driver,
+        spaces: [{ space: 'app', contract, expected }],
+        expectedDatabasePolicies: migrateOnly,
+      });
+
+      expect(outcomes).toMatchObject([
+        { status: 'updated', space: 'app', contract: contractHashes },
+        { status: 'conflict', reason: 'databasePolicies' },
+      ]);
     });
 
     it('signs an extension space without the application space, checking the policies all the same', async () => {
