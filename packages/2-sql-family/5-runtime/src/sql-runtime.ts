@@ -1030,8 +1030,12 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
             checkAborted(codecCtx, 'stream');
 
             let fromDriver = false;
-            let columns: readonly string[] = [];
-            let decodeValues: RowDecoder<readonly unknown[]> | undefined;
+            let whole:
+              | {
+                  readonly columns: readonly string[];
+                  readonly decode: RowDecoder<readonly unknown[]>;
+                }
+              | undefined;
             const steps = await run.openRows(
               exec,
               (): DriverAnswer | Promise<DriverAnswer> => {
@@ -1040,30 +1044,33 @@ export abstract class SqlRuntimeBase<TContract extends Contract<SqlStorage> = Co
                 const result = queryable.queryAll?.(request);
                 if (result === undefined) return queryable.query<SqlRecord>(request);
                 return result.then((all) => {
-                  columns = all.columns;
-                  decodeValues = valuesDecoder(
+                  const { columns, rows } = all;
+                  const decode = valuesDecoder(
                     columns,
                     decodeContext,
                     codecCtx,
                     this.getListDecoder(),
                   );
-                  return all.rows;
+                  whole = { columns, decode };
+                  return rows;
                 });
               },
               (row) => {
                 // The first row is here, so close() no longer waits for the statement.
                 endOperation();
-                const decoded = isValues(row)
-                  ? decodeValues?.(row)
-                  : fromDriver
-                    ? decodeRow(row)
-                    : awaitRowValues(row, decodeContext, codecCtx).then(decodeRow);
+                const decoded =
+                  whole !== undefined && isValues(row)
+                    ? whole.decode(row)
+                    : fromDriver
+                      ? decodeRow(asRecord(row))
+                      : awaitRowValues(asRecord(row), decodeContext, codecCtx).then(decodeRow);
                 return blindCast<
                   Row | Promise<Row>,
                   'decoded SQL rows match the query plan result type'
                 >(decoded);
               },
-              (row) => (isValues(row) ? recordOf(columns, row) : row),
+              (row) =>
+                whole !== undefined && isValues(row) ? recordOf(whole.columns, row) : asRecord(row),
             );
 
             let readBefore = false;
@@ -1750,6 +1757,11 @@ type DriverAnswer = AsyncIterable<SqlRecord> | ReadonlyArray<SqlRecord | readonl
 
 function isValues(row: SqlRecord | readonly unknown[]): row is readonly unknown[] {
   return Array.isArray(row);
+}
+
+/** A list that `queryAll()` did not give is read like any other row, so that its missing columns are reported. */
+function asRecord(row: SqlRecord | readonly unknown[]): SqlRecord {
+  return blindCast<SqlRecord, 'a driver row that is not a list of values is a record'>(row);
 }
 
 function isConnectionFailure(error: unknown): error is Error {
