@@ -1,6 +1,6 @@
 /** `db update` and `db init` go on with an extension's migration that stopped, when they could have begun it themselves, and refuse otherwise. */
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { timeouts } from '@repo/test-utils';
@@ -49,16 +49,6 @@ model Post {
 
   @@map("posts")
 }
-`;
-/** The same model, in a contract that leaves collections alone that it does not declare. */
-const TOLERANT_CONTRACT = `import { defineContract, field, model, type } from '@internal/mongo/contract-builder';
-
-const User = model('User', {
-  collection: 'users',
-  fields: { _id: field.scalar(type.ObjectId()), name: field.scalar(type.String()) },
-});
-
-export const contract = defineContract({ defaultControlPolicy: 'tolerated', models: { User } });
 `;
 const COMMANDS = [
   ['db update', runDbUpdate],
@@ -130,7 +120,10 @@ describe('Journeys (MongoDB): the migration of an extension stops', {
     const configPath = writeMongoPslConfig(testDir, url.toString());
     plainConfig = readFileSync(configPath, 'utf-8');
     if (tolerant) {
-      writeFileSync(join(testDir, 'contract.ts'), TOLERANT_CONTRACT, 'utf-8');
+      copyFileSync(
+        join(fixtureAppDir, 'fixtures/mongo-cli-journeys/contract-tolerant.ts'),
+        join(testDir, 'contract.ts'),
+      );
       plainConfig = plainConfig.replace("'./contract.prisma'", "'./contract.ts'");
     }
     ctx = { testDir, configPath, outputDir: join(testDir, 'output') };
