@@ -296,14 +296,17 @@ const HOLDER = 'the collection that holds the copy now';
 /** The way on when the migration that stopped can never finish, and the one that this run begins with was made to go past it. */
 function goPastText({ space, record }: RecordedRun, first: string): string {
   const { name } = record.migration;
-  const other = name === first ? 'the migration as it was' : JSON.stringify(name);
-  return `Only if ${other} stops at the same operation every time, and ${name === first ? 'its new form' : JSON.stringify(first)} was made to go past it, do this instead:${stepsText(
+  const finished = joinedList(record.operations.map(({ id }) => id));
+  const [old, next] =
+    name === first
+      ? ['the migration as it was', 'its new form']
+      : [JSON.stringify(name), JSON.stringify(first)];
+  return `Only if ${old} stops at the same operation every time, and ${next} was made to go past it: put the operations that have finished (${finished}) at the start of ${next}, unchanged and in the same order, and run this command again, which goes on after them. Do not remove the record.\n\nOnly if ${next} cannot keep them:${stepsText(
     [
       'Stop the writes of the application, and make a backup.',
-      `Compare the two before you remove the record. Finished already: ${joinedList(record.operations.map(({ id }) => id))}. ${JSON.stringify(first)} makes each of these again that it has, too.`,
-      'Follow "When the migration can never finish" in the error reference for MIGRATION.UNFINISHED, so that no change is made twice or left out. If you cannot make sure of that, stop here, and do not run the new migration.',
+      `Before you remove the record, follow "When the migration can never finish" in the error reference for MIGRATION.UNFINISHED for each of these operations. If you cannot make sure that no change is made twice or left wrong, stop here, and do not run ${next}.`,
       `Only then remove the record, in mongosh:${codeLine(removeRecordStatement(space))}`,
-      `Run this command again, which begins with ${JSON.stringify(first)}.`,
+      'Run this command again.',
     ],
   )}`;
 }
