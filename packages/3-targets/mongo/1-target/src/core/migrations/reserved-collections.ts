@@ -80,6 +80,8 @@ interface LeftBehindCollection {
   readonly from: string;
   /** Every collection the destination stores a model of `from` in. */
   readonly to: readonly string[];
+  /** Whether the destination also stores a model of another collection in one of `to`. */
+  readonly merged: boolean;
 }
 
 interface UnreadCollectionsInput {
@@ -97,7 +99,7 @@ function unknownCollections(schema: MongoSchemaIR): readonly string[] {
 }
 
 /**
- * The unread collections of the database that certainly hold documents of the project which the plan would leave behind: the starting contract stores a model there, and the plan would create the collection the destination stores that model in. It would create it empty instead of renaming the old one, which it does not see.
+ * The unread collections of the database that certainly hold documents of the project which the plan would leave behind: the starting contract stores a model there, and the plan would create a collection the destination stores such a model in. It would create it empty instead of renaming the old one, which it does not see.
  */
 function collectionsLeftBehind({
   from,
@@ -117,31 +119,31 @@ function collectionsLeftBehind({
   const models = Object.keys(mongoModelsOf(from.domain, UNBOUND_NAMESPACE_ID));
   const collectionIn = (contract: Contract, model: string) =>
     collectionOfModel(contract.domain, { namespaceId: UNBOUND_NAMESPACE_ID, model });
+  const moves = models.flatMap((model) => {
+    const source = collectionIn(from, model);
+    const target = collectionIn(destination, renamed.get(model) ?? model);
+    return source === undefined || target === undefined ? [] : [{ source, target }];
+  });
   return unknown.flatMap((collection) => {
-    const targets = models
-      .filter((model) => collectionIn(from, model) === collection)
-      .flatMap((model) => collectionIn(destination, renamed.get(model) ?? model) ?? []);
-    const to = [...new Set(targets)];
-    const wouldBeCreated = to.some((target) =>
-      plansChangesTo(collectionControlOf(destination, from, target).policy, false),
+    const to = [
+      ...new Set(moves.flatMap(({ source, target }) => (source === collection ? [target] : []))),
+    ];
+    const createsOne = to.some(
+      (target) =>
+        schema.collection(target) === undefined &&
+        plansChangesTo(collectionControlOf(destination, from, target).policy, false),
     );
-    return wouldBeCreated && to.every((target) => schema.collection(target) === undefined)
-      ? [{ from: collection, to }]
-      : [];
+    const merged = moves.some(({ source, target }) => source !== collection && to.includes(target));
+    return createsOne ? [{ from: collection, to, merged }] : [];
   });
 }
 
 export function leftBehindRefusals(input: UnreadCollectionsInput): readonly MongoPlannerConflict[] {
-  const leftBehind = collectionsLeftBehind(input);
-  return leftBehind.map(({ from, to }) => {
+  return collectionsLeftBehind(input).map(({ from, to, merged }) => {
     const names = to.map((name) => `"${name}"`).join(', ');
     const [only, ...others] = to;
-    const isRename =
-      only !== undefined &&
-      others.length === 0 &&
-      leftBehind.filter((each) => each.to.includes(only)).length === 1;
     const unread = `Collection names that begin with "${PRISMA_COLLECTION_PREFIX}" are Prisma's, so this command does not read collection "${from}"`;
-    return isRename
+    return only !== undefined && others.length === 0 && !merged
       ? {
           kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
           summary: `Cannot rename collection "${from}" to "${only}": the old name is reserved for Prisma's own collections`,
@@ -150,7 +152,7 @@ export function leftBehindRefusals(input: UnreadCollectionsInput): readonly Mong
       : {
           kind: 'MIGRATION.CHANGE_CANNOT_BE_PLANNED',
           summary: `Cannot move the documents of collection "${from}" to ${names}: the old name is reserved for Prisma's own collections`,
-          why: `${unread} and cannot move its documents. It would leave them behind. Do not rename the collection: ${others.length > 0 ? 'the contract now stores its models in different collections' : `the contract now stores models of other collections in ${names} too`}, so a rename would not put every document where its model reads it. Stop the application's writes to "${from}", copy each model's documents into its new collection yourself, and run this command again. The upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say how.`,
+          why: `${unread} and cannot move its documents. It would leave them behind. Do not rename the collection: ${others.length > 0 ? 'the contract now stores its models in different collections' : `the contract now stores models of other collections in ${names} too`}, so a rename would not put every document where its model reads it. Stop the application's writes to "${from}", copy each model's documents into its new collection yourself, drop "${from}" when you have checked them, and run this command again. The upgrade instructions at ${APP_UPGRADE_GUIDES_URL} say how.`,
         };
   });
 }
