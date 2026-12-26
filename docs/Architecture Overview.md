@@ -44,6 +44,9 @@ All packages are modular and composable with strict tree‑shakability: only imp
 ### Feedback before execution
 Fast, targeted feedback at authoring, planning, and execution time. Offline artifact checks in CI and contract signature checks catch risks early and explain what to fix. The SQL runtime's contract signature check only warns; `prisma db verify` in the deploy is what stops on a mismatch (ADR 021, ADR 333)
 
+### Warnings the user can act on
+Prisma gives no warning whose advice the user it reaches can't follow. Nothing they do would make it go away, and it teaches them to ignore the warnings that matter. An error is still reported, and so is a fault the user can deal with in another way, with advice that names that way. Prisma also still says what it left out or could not check, because the user would otherwise take the result for complete.
+
 ## Architecture at a Glance
 
 Prisma 8 is organized around two planes that share the contract, including the capabilities it requires
