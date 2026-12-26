@@ -14,6 +14,13 @@ changes:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
         - '\.transaction\([\s\S]*\.catch\('
+  - id: connection-released-before-its-transaction-ended
+    summary: |
+      A connection from `db.runtime().connection()` that is released while `connection.transaction()` is pending, or before its transaction has been committed or rolled back, is now closed. Before, it went back to the pool with the transaction open, and on PostgreSQL the writes of the next caller were reported as done and never stored. A PostgreSQL client that has only one connection, because it was given a single `pg.Client` or comes from the serverless entry point, is closed with it: every later call fails with `DRIVER.NOT_CONNECTED`. Commit or roll back before `release()`.
+    detection:
+      glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+      matches:
+        - '\.connection\([\s\S]*\.release\('
 ---
 
 ## `savepoint-waits-for-earlier-statements`
@@ -50,3 +57,35 @@ await tx.transaction((inner) => inner.orm.public.Item.create(other));
 ```
 
 SQLite, MySQL and MariaDB keep the transaction after such an error, so nothing changes there.
+
+## `connection-released-before-its-transaction-ended`
+
+In each file matched by `detection`, look for a connection from `connection()` on which the code calls `transaction()`. On every path to `release()`, also when a statement fails, await `transaction()` first, and then `commit()` or `rollback()`:
+
+```ts
+// before
+const connection = await db.runtime().connection();
+try {
+  const tx = await connection.transaction();
+  await tx.execute(plan); // when this fails, the transaction is still open at release()
+  await tx.commit();
+} finally {
+  await connection.release();
+}
+// after
+const connection = await db.runtime().connection();
+try {
+  const tx = await connection.transaction();
+  try {
+    await tx.execute(plan);
+  } catch (error) {
+    await tx.rollback();
+    throw error;
+  }
+  await tx.commit();
+} finally {
+  await connection.release();
+}
+```
+
+If the code needs the connection only for the transaction, `db.transaction()` does all of this. A client that was closed this way can't be used again: create a new one, with a new `pg.Client` if you passed one.
