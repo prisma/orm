@@ -27,7 +27,7 @@ it('passes the pattern for the staged package folders to depcruise unchanged', (
   }
   writeFileSync(
     join(bin, 'pnpm'),
-    `#!${process.execPath}\nrequire('node:fs').appendFileSync(${JSON.stringify(log)}, JSON.stringify(process.argv.slice(2)) + '\\n');\n`,
+    `#!/usr/bin/env node\nrequire('node:fs').appendFileSync(${JSON.stringify(log)}, JSON.stringify(process.argv.slice(2)) + '\\n');\n`,
   );
   chmodSync(join(bin, 'pnpm'), 0o755);
   copyFileSync(SCRIPT_PATH, join(repo, 'scripts/lint-deps-focused.mjs'));
