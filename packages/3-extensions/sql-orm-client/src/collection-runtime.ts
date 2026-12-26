@@ -53,25 +53,40 @@ export function createStorageRowMapper(
   return columnRenamer(getModelColumnFields(contract, namespaceId, modelName));
 }
 
-/** Maps rows from columns to fields; a column no field maps is dropped. The rows of a result have the same columns, so their fields are looked up for the first row, and again only when a row has other columns. */
+interface Renaming {
+  readonly columns: readonly string[];
+  readonly renames: readonly { readonly column: string; readonly field: string }[];
+}
+
+const noRenaming: Renaming = { columns: [], renames: [] };
+const lastRenamings = new WeakMap<Readonly<Record<string, string>>, Renaming>();
+
+/** Maps rows from columns to fields; a column no field maps is dropped. The rows of a result have the same columns, and most queries of a model return those of the query before, so their fields are looked up only when a row has other columns. */
 function columnRenamer(
   columnToField: Readonly<Record<string, string>>,
 ): (row: Record<string, unknown>) => Record<string, unknown> {
-  let known: readonly string[] = [];
-  let renames: readonly { readonly column: string; readonly field: string }[] = [];
+  let renaming = lastRenamings.get(columnToField) ?? noRenaming;
   return (row) => {
     const columns = Object.keys(row);
-    if (!sameNames(columns, known)) {
-      known = columns;
-      renames = columns.flatMap((column) => {
-        const field = Object.hasOwn(columnToField, column) ? columnToField[column] : undefined;
-        return field === undefined ? [] : [{ column, field }];
-      });
+    if (!sameNames(columns, renaming.columns)) {
+      renaming = renamingOf(columns, columnToField);
+      lastRenamings.set(columnToField, renaming);
     }
     const mapped: Record<string, unknown> = {};
-    for (const { column, field } of renames) mapped[field] = row[column];
+    for (const { column, field } of renaming.renames) mapped[field] = row[column];
     return mapped;
   };
+}
+
+function renamingOf(
+  columns: readonly string[],
+  columnToField: Readonly<Record<string, string>>,
+): Renaming {
+  const renames = columns.flatMap((column) => {
+    const field = Object.hasOwn(columnToField, column) ? columnToField[column] : undefined;
+    return field === undefined ? [] : [{ column, field }];
+  });
+  return { columns, renames };
 }
 
 function sameNames(names: readonly string[], others: readonly string[]): boolean {
