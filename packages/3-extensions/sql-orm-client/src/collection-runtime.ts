@@ -45,27 +45,6 @@ export function stripHiddenMappedFields(
   }
 }
 
-export function createRowEnvelope(
-  contract: Contract<SqlStorage>,
-  namespaceId: string,
-  modelName: string,
-  raw: Record<string, unknown>,
-): RowEnvelope {
-  return {
-    raw,
-    mapped: mapStorageRowToModelFields(contract, namespaceId, modelName, raw),
-  };
-}
-
-export function mapStorageRowToModelFields(
-  contract: Contract<SqlStorage>,
-  namespaceId: string,
-  modelName: string,
-  row: Record<string, unknown>,
-): Record<string, unknown> {
-  return mapKnownColumnNames(row, getModelColumnFields(contract, namespaceId, modelName));
-}
-
 export function createStorageRowMapper(
   contract: Contract<SqlStorage>,
   namespaceId: string,
@@ -74,7 +53,7 @@ export function createStorageRowMapper(
   return columnRenamer(getModelColumnFields(contract, namespaceId, modelName));
 }
 
-/** Does what {@link mapKnownColumnNames} does, for many rows. The rows of a result have the same columns, so their fields are looked up for the first row, and again only when a row has other columns. */
+/** Maps rows from columns to fields; a column no field maps is dropped. The rows of a result have the same columns, so their fields are looked up for the first row, and again only when a row has other columns. */
 function columnRenamer(
   columnToField: Readonly<Record<string, string>>,
 ): (row: Record<string, unknown>) => Record<string, unknown> {
@@ -148,35 +127,6 @@ function variantTableOf(
   return variant.strategy === 'mti' ? requireVariantTable(tables, variant.value) : undefined;
 }
 
-export function mapPolymorphicRow(
-  contract: Contract<SqlStorage>,
-  namespaceId: string,
-  baseModelName: string,
-  polyInfo: PolymorphismInfo,
-  tables: CollectionTables,
-  row: Record<string, unknown>,
-  variantValue?: string,
-): Record<string, unknown> {
-  const discriminatorValue =
-    ownValue(row, polyInfo.discriminatorColumn) ?? row[POLYMORPHIC_DISCRIMINATOR_ALIAS];
-  const selectedValue = variantValue ?? discriminatorValue;
-  const variant =
-    typeof selectedValue === 'string' ? polyInfo.variants.get(selectedValue) : undefined;
-
-  if (!variant) {
-    return mapKnownColumnNames(row, getModelColumnFields(contract, namespaceId, baseModelName));
-  }
-
-  const mergedMap = getMergedColumnToFieldMap(
-    contract,
-    namespaceId,
-    baseModelName,
-    variant,
-    variantTableOf(tables, variant),
-  );
-  return mapKnownColumnNames(row, mergedMap);
-}
-
 export function createPolymorphicRowMapper(
   contract: Contract<SqlStorage>,
   namespaceId: string,
@@ -191,7 +141,7 @@ export function createPolymorphicRowMapper(
   const mappersByValue = new Map<string, typeof baseMapper>();
   let pinnedMapper = baseMapper;
   for (const [value, variant] of polyInfo.variants) {
-    if (variantValue && value !== variantValue) continue;
+    if (variantValue !== undefined && value !== variantValue) continue;
     const mapper = captureColumnMapper(() =>
       getMergedColumnToFieldMap(
         contract,
@@ -201,18 +151,15 @@ export function createPolymorphicRowMapper(
         variantTableOf(tables, variant),
       ),
     );
-    if (variantValue) pinnedMapper = mapper;
+    if (variantValue !== undefined) pinnedMapper = mapper;
     mappersByValue.set(value, mapper);
   }
+  if (variantValue !== undefined) return pinnedMapper;
   const discriminatorColumn = polyInfo.discriminatorColumn;
   return (row) => {
     const value = ownValue(row, discriminatorColumn) ?? row[POLYMORPHIC_DISCRIMINATOR_ALIAS];
-    const mapper = variantValue
-      ? pinnedMapper
-      : typeof value === 'string'
-        ? (mappersByValue.get(value) ?? baseMapper)
-        : baseMapper;
-    return mapper(row);
+    const mapper = typeof value === 'string' ? mappersByValue.get(value) : undefined;
+    return (mapper ?? baseMapper)(row);
   };
 }
 
@@ -226,21 +173,6 @@ function captureColumnMapper(
       throw error;
     };
   }
-}
-
-/** Maps a row from columns to fields. A column no field maps is dropped. */
-function mapKnownColumnNames(
-  row: Record<string, unknown>,
-  columns: Readonly<Record<string, string>>,
-): Record<string, unknown> {
-  const mapped: Record<string, unknown> = {};
-  for (const [col, val] of Object.entries(row)) {
-    const field = Object.hasOwn(columns, col) ? columns[col] : undefined;
-    if (field !== undefined) {
-      mapped[field] = val;
-    }
-  }
-  return mapped;
 }
 
 /** Refuses any name in `data` with a value that is not a field of the model, as `mapModelDataToStorageRow` would, before anything reads or writes a row. */
