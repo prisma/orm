@@ -69,6 +69,11 @@ describe('SQLite savepoints', () => {
     ['UPDATE', 'UPDATE items SET value = value + 10 RETURNING value', [11, 12]],
     ['DELETE', 'DELETE FROM items RETURNING value', [1, 2]],
     [
+      'a comment and a quoted name directly around',
+      'UPDATE items SET "value"="value"+10/**/RETURNING"value"',
+      [11, 12],
+    ],
+    [
       'a placeholder directly before',
       'UPDATE items SET value = value + 10 WHERE value < ?1RETURNING value',
       [11, 12],
@@ -124,5 +129,25 @@ describe('SQLite savepoints', () => {
       if (row.value < 3) db.exec(`INSERT INTO items VALUES (${row.value + 1})`);
     }
     expect(values).toEqual([1, 2, 3]);
+  });
+
+  it.each([
+    ['a column whose name contains the word', 'SELECT value AS returning_customer FROM items'],
+    ['a quoted column of that name', 'SELECT value AS "returning" FROM items'],
+    ['a string', "SELECT value AS n, 'it''s returning' AS note FROM items"],
+    ['comments', '/* returning */ SELECT value AS n FROM items -- returning'],
+    [
+      'a read that starts with WITH',
+      'WITH s AS (SELECT value AS [returning], 1 AS `returning` FROM items) SELECT * FROM s',
+    ],
+  ])('reads a SELECT one row at a time that has RETURNING only in %s', async (_, sql) => {
+    const { db, connection } = setup();
+    db.exec('INSERT INTO items VALUES (1)');
+    let rows = 0;
+    for await (const _row of connection.query({ sql })) {
+      rows += 1;
+      if (rows < 3) db.exec('INSERT INTO items VALUES (1)');
+    }
+    expect(rows).toBe(3);
   });
 });
