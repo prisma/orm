@@ -11,7 +11,7 @@ import { Update } from './update';
  *
  * With `RETURNING` the write reports the rows it changed itself, so the keys are not needed: the write runs on the caller's condition alone. When another node already reads the found rows, not only waits for them, the call reports those rows, so the write keeps their keys.
  *
- * This rule decides for `deleteAll()`, for `deleteFirst()` by a unique key, and for `updateFirst()` by a unique key with nested writes that only wait for the row. `updateAll()` and other calls of `updateFirst()` by a unique key do not build the lookup this rule would fold: see `skipped-steps.ts`.
+ * This rule decides for `updateFirst()` by a unique key with nested writes that only wait for the row, and for `deleteFirst()` by a unique key with a `limit()`. `updateAll()`, `deleteAll()` and other calls of `updateFirst()` and `deleteFirst()` by a unique key do not build the lookup this rule would fold: see `skipped-steps.ts`.
  */
 export function foldRule(contract: Contract<SqlStorage>): Rule {
   return (graph, node, inputs) => {

@@ -60,6 +60,8 @@ interface Chain {
   updateFirst(data: unknown): Promise<unknown>;
   updateAll(data: unknown): PromiseLike<unknown>;
   upsert(input: Data): Promise<unknown>;
+  deleteFirst(): Promise<unknown>;
+  deleteAll(): PromiseLike<unknown>;
 }
 
 interface Subject {
@@ -71,6 +73,8 @@ interface Subject {
   /** Each names one row by a unique key. */
   readonly keys: readonly Data[];
   readonly field: string;
+  /** A field that only the variant has. */
+  readonly variantField?: string;
   readonly relation?: string;
   readonly nested: readonly Data[];
 }
@@ -81,11 +85,18 @@ const task = { id: 1, title: 'A' };
 
 const text = () => field.column(textColumn);
 
-/** Tables without a primary key: one whose identity is its unique key, and two with none. */
-const withoutPrimaryKey = defineContract({
+/** Tables without a primary key: one whose identity is its unique key, and two with none. `Seat` has a primary key beside a unique key that can be null. */
+const smallTables = defineContract({
   models: {
     Slot: model('Slot', { fields: { code: text().unique(), label: text() } }),
     Badge: model('Badge', { fields: { code: text().optional().unique(), label: text() } }),
+    Seat: model('Seat', {
+      fields: {
+        id: field.column(int4Column).id(),
+        code: text().optional().unique(),
+        label: text(),
+      },
+    }),
     Log: model('Log', { fields: { code: field.column(int4Column), label: text() } }),
   },
 });
@@ -130,6 +141,7 @@ const subjects: readonly Subject[] = [
     row: { id: 1, name: 'Ada', email: 'a', role: 'r', accountId: 3 },
     keys: [{ id: 1 }],
     field: 'name',
+    variantField: 'role',
     relation: 'account',
     nested: [],
   },
@@ -145,6 +157,7 @@ const subjects: readonly Subject[] = [
           : { ...task, ownerId: 3, priority: 1, estimate: 2, label: 'l', assigneeId: 4 },
       keys: [{ id: 1 }],
       field: 'title',
+      variantField: variant === 'bug' ? 'severity' : 'priority',
       relation: 'comments',
       nested: [],
     }),
@@ -157,12 +170,22 @@ const subjects: readonly Subject[] = [
     row: { id: 1, name: 'Ada', teamId: 3 },
     keys: [{ id: 1 }],
     field: 'name',
+    variantField: 'teamId',
     nested: [{ team: (teams: Chain) => teams.connect({ id: 2 }) }],
+  },
+  {
+    model: 'Seat',
+    contract: smallTables,
+    variants: [],
+    row: { id: 1, code: 'A', label: 'before' },
+    keys: [{ id: 1 }, { code: 'A' }],
+    field: 'label',
+    nested: [],
   },
   ...['Slot', 'Badge', 'Log'].map(
     (name): Subject => ({
       model: name,
-      contract: withoutPrimaryKey,
+      contract: smallTables,
       variants: [],
       row: { code: name === 'Log' ? 1 : 'A', label: 'before' },
       keys: name === 'Log' ? [] : [{ code: 'A' }],
@@ -210,7 +233,13 @@ const statesOf = {
       : [(c: Chain) => c.where((fields: Fields) => fieldOf(fields, relation).some())]),
   ],
   variantValue: ({ variants }) => variants.map((variant) => (c) => c.variant(variant)),
-  selectedFields: ({ field }) => [(c) => c.select(field), (c) => c.select()],
+  selectedFields: ({ field, variantField }) => [
+    (c) => c.select(field),
+    (c) => c.select(),
+    ...(variantField === undefined
+      ? []
+      : [(c: Chain) => c.select(variantField), (c: Chain) => c.select(variantField, field)]),
+  ],
   includes: ({ relation, field }) =>
     relation === undefined
       ? []
@@ -290,6 +319,8 @@ export const operations: Record<string, (subject: Subject) => readonly Call[]> =
   },
   updateFirst: (subject) => updatesOf(subject).map((data) => (c) => c.updateFirst(data)),
   updateAll: (subject) => updatesOf(subject).map((data) => (c) => c.updateAll(data)),
+  deleteFirst: () => [(c) => c.deleteFirst()],
+  deleteAll: () => [(c) => c.deleteAll()],
 };
 
 function updatesOf({ row, keys, field, nested }: Subject): readonly unknown[] {
@@ -424,4 +455,6 @@ export const stepsLeftOutBy: Record<string, readonly Step[]> = {
   upsert: ['readBack'],
   updateFirst: ['lookupOfUpdateFirst', 'readBack'],
   updateAll: ['lookupOfUpdateAll', 'readBack'],
+  deleteFirst: ['lookupOfDelete'],
+  deleteAll: ['lookupOfDelete'],
 };
