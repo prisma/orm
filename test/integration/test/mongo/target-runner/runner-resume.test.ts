@@ -1208,7 +1208,7 @@ describe('a run of a migration that an earlier one left unfinished', {
       );
       expect(stopped?.why).toContain('\n     prisma db migrate --to 000_before\n');
       expect(stopped?.why).toContain(
-        'Make the change of data_transform.increment copies to each of them, too.',
+        'Then do to the documents you copied, and only to these, what data_transform.increment copies did to the copy, with the same filter.',
       );
       expect(stopped?.why).not.toContain('Put the operation back');
       expect(stopped?.why?.indexOf('Compare orders with copies')).toBeLessThan(
