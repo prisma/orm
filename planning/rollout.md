@@ -82,6 +82,7 @@ First version 2026-12-24, from the PostgreSQL checklist (`planning/rollout-8.0.m
 | 67 | `db sign` and `db verify` say why a contract with a collection `prisma_…` fails, and the Prisma 6 guide says to rename it. Today they say that the collection is missing, though it is there. A team from Prisma 6 meets this first | 1.2, prisma/orm#31703 (TML-4599); 2.1 for the guide | A test of both commands, and the published guide |
 | 68 | A Prisma schema can declare a collection's options, such as `changeStreamPreAndPostImages`. Without it, `db update` switches change stream images off and such a project can't keep them. The warning of prisma/orm#31702 and its entry in the error reference then no longer say "only a TypeScript contract" | 2.2 | `db update` leaves the images on for a Prisma schema that declares them |
 | 69 | `db update` and `db init` refuse while a migration is unfinished. Otherwise they can drop the only good copy of the documents and report success. A stopped `db update` doesn't block the next one | 1.2, prisma/orm#31696 and prisma/orm#31699, which merge together | A test on a real server of both cases |
+| 70 | After a stopped migration, a hand-written pipeline update that fills a nested field such as `a.b` doesn't replace a value of another shape that the application wrote after the copy. Found by reading, not tried | 1.2, its own pull request after prisma/orm#31696 (TML-4606) | A test on a real server |
 
 ## 2. The release
 
