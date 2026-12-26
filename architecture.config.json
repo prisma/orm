@@ -1351,6 +1351,12 @@
       "plane": "shared"
     },
     {
+      "glob": "packages/3-targets/sqlite/3-driver/src/returning.ts",
+      "domain": "targets",
+      "layer": "drivers",
+      "plane": "shared"
+    },
+    {
       "glob": "packages/3-targets/sqlite/3-driver/src/sqlite-driver.ts",
       "domain": "targets",
       "layer": "drivers",
