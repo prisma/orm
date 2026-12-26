@@ -301,10 +301,10 @@ function goPastText({ space, record }: RecordedRun, first: string): string {
     name === first
       ? ['the migration as it was', 'its new form']
       : [JSON.stringify(name), JSON.stringify(first)];
-  return `Only if ${old} stops at the same operation every time, and ${next} was made to go past it: put the operations that have finished (${finished}) at the start of ${next}, unchanged and in the same order, and run this command again, which goes on after them. Do not remove the record.\n\nOnly if ${next} cannot keep them:${stepsText(
+  return `Only if ${old} stops at the same operation every time, and ${next} was made to go past it: put the operations that have finished (${finished}) at the start of ${next}, unchanged and in the same order. Do not remove the record. If ${old} stopped at an operation that changes documents, and not at one such as a create or an index, that operation may have changed a part of them already. Whether or not ${next} makes the same change, deal with those documents first, as step 2 under "When the migration can never finish" in the error reference for MIGRATION.UNFINISHED says. Then run this command again, which goes on after the finished ones.\n\nOnly if ${next} cannot keep them:${stepsText(
     [
       'Stop the writes of the application, and make a backup.',
-      `Before you remove the record, follow "When the migration can never finish" in the error reference for MIGRATION.UNFINISHED for each of these operations. If you cannot make sure that no change is made twice or left wrong, stop here, and do not run ${next}.`,
+      `Before you remove the record, follow the same section for each of these operations. If you cannot make sure that no change is made twice or left wrong, stop here, and do not run ${next}.`,
       `Only then remove the record, in mongosh:${codeLine(removeRecordStatement(space))}`,
       'Run this command again.',
     ],
