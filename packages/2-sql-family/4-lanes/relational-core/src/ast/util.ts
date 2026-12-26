@@ -10,15 +10,26 @@ export function compact<T extends Record<string, unknown>>(o: T): T {
   return out as T;
 }
 
+const orderedParamRefs = new WeakMap<AnyQueryAst, ReadonlyArray<AnyParamRef>>();
+
 /**
  * Walks an AST's parameter references in first-encounter order and dedupes
  * by ParamRef identity. The single canonical helper used by every consumer
  * that aligns `plan.params` with metadata-by-index — the SQL builder lane,
  * the SQL ORM client, the SQL runtime encoder, and the Postgres `$N` and
  * SQLite `?N` renderers' index maps — so the walks cannot drift in dedupe
- * semantics.
+ * semantics. They walk the same tree for one query, so the refs of a frozen
+ * tree are collected once.
  */
 export function collectOrderedParamRefs(ast: AnyQueryAst): ReadonlyArray<AnyParamRef> {
+  const known = orderedParamRefs.get(ast);
+  if (known !== undefined) return known;
+  const refs = walkParamRefs(ast);
+  if (Object.isFrozen(ast)) orderedParamRefs.set(ast, refs);
+  return refs;
+}
+
+function walkParamRefs(ast: AnyQueryAst): ReadonlyArray<AnyParamRef> {
   const seen = new Set<AnyParamRef>();
   const ordered: AnyParamRef[] = [];
   for (const ref of ast.collectParamRefs()) {
