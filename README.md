@@ -1,6 +1,6 @@
 # MongoDB GA: what needs you
 
-**28 pull requests to approve, and 3 other things.** Updated 2026-12-26 20:22 UTC.
+**28 pull requests to approve, and 3 other things.** Updated 2026-12-26 21:09 UTC.
 
 ## Pull requests to approve
 
@@ -49,7 +49,7 @@ Best from the top: those hold up the most other work. You can approve one before
 
 | Pull request | What changes | State |
 | --- | --- | --- |
-| [#31696](https://github.com/prisma/orm/pull/31696) | A MongoDB migration that stopped in the middle can be finished by running `db migrate` again, without losing documents | In work: the review bot found that new advice in an error could make a change to documents twice |
+| [#31696](https://github.com/prisma/orm/pull/31696) | A MongoDB migration that stopped in the middle can be finished by running `db migrate` again, without losing documents | The review bot reads the corrected advice, and then it comes to you |
 | [#31707](https://github.com/prisma/orm/pull/31707) | After a stopped migration, a hand-written update of a nested field no longer replaces a value that the application wrote | Passed my check. Comes to you together with [#31696](https://github.com/prisma/orm/pull/31696) |
 | [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Passed my check. Waits for [#31624](https://github.com/prisma/orm/pull/31624) to merge |
 | [#31625](https://github.com/prisma/orm/pull/31625) | Each relation gets an index | Waits for [#31619](https://github.com/prisma/orm/pull/31619), [#31637](https://github.com/prisma/orm/pull/31637) and your permission above |
