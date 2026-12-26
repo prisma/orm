@@ -9,11 +9,13 @@ import { mongoTargetDescriptor } from '../src/core/migrations/control-target';
 import { createCollection } from '../src/core/migrations/migration-factories';
 import { serializeMongoOps } from '../src/core/migrations/mongo-ops-serializer';
 
-/** Dependencies with no members: the runner refuses the plan before it calls any. */
-const noDependencies = {} as MongoRunnerDependencies;
+/** The runner refuses the plan before it calls anything but this. */
+const dependencies = {
+  prismaCollectionOps: { readUnfinishedMigration: async () => ({ kind: 'none' }) },
+} as unknown as MongoRunnerDependencies;
 
 const family = {
-  createRunnerDependencies: () => noDependencies,
+  createRunnerDependencies: () => dependencies,
 } as unknown as MongoControlFamilyInstance;
 
 const plan: MigrationPlan = {
