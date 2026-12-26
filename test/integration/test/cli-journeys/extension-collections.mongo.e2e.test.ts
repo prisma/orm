@@ -6,7 +6,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { timeouts } from '@repo/test-utils';
-import { MongoClient } from 'mongodb';
+import { type Db, MongoClient } from 'mongodb';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { fixtureAppDir, writeProjectManifest } from '../utils/cli-test-helpers';
@@ -335,32 +335,43 @@ describe('Journey: MongoDB collections an extension declares', {
       return { ctx, db, planPastOldCreate };
     }
 
-    async function stopAtOldCreate(ctx: JourneyContext): Promise<void> {
+    /** Runs `db migrate` until it stops, and gives the application's and the extension's collection a document each. */
+    async function stopAtOldCreate(ctx: JourneyContext, db: Db): Promise<void> {
       expect(engineError(await runMigrate(ctx, ['--json']))).toMatchObject({
         code: 'MIGRATION.PRECHECK_FAILED',
         summary: expect.stringContaining('collection audit_events already exists'),
       });
+      await db.collection('users').insertOne({ email: 'ada@example.com' });
+      await db.collection('audit_events').insertOne({ tenant: 'acme' });
+    }
+
+    async function expectDocumentsKept(db: Db): Promise<void> {
+      const projection = { _id: 0 };
+      expect({
+        users: await db.collection('users').find({}, { projection }).toArray(),
+        auditEvents: await db.collection('audit_events').find({}, { projection }).toArray(),
+      }).toEqual({ users: [{ email: 'ada@example.com' }], auditEvents: [{ tenant: 'acme' }] });
     }
 
     it('db update moves a database on which db migrate stopped at the old create', async () => {
-      const { ctx } = await setupRenamedBeforeExtension();
-      await stopAtOldCreate(ctx);
+      const { ctx, db } = await setupRenamedBeforeExtension();
+      await stopAtOldCreate(ctx, db);
 
       expectSuccess(await runDbUpdate(ctx, ['--no-interactive']), 'db update');
 
       expectSuccess(await runDbVerify(ctx, ['--strict']), 'db verify --strict');
+      await expectDocumentsKept(db);
     });
 
     it('a migration past the old create moves such a database with db migrate', async () => {
       const { ctx, db, planPastOldCreate } = await setupRenamedBeforeExtension();
-      await stopAtOldCreate(ctx);
-      await db.collection('users').insertOne({ email: 'ada@example.com' });
+      await stopAtOldCreate(ctx, db);
 
       await planPastOldCreate();
       expectSuccess(await runMigrate(ctx), 'db migrate');
 
       expectSuccess(await runDbVerify(ctx, ['--strict']), 'db verify --strict');
-      expect(await db.collection('users').countDocuments()).toBe(1);
+      await expectDocumentsKept(db);
     });
 
     it('a migration past the old create lets db migrate create a new database', async () => {
