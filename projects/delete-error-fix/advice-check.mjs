@@ -153,7 +153,7 @@ function printPlace(
     print(
       says.length === 0
         ? `    The advice of ${calledBy(caller)} changes in the same way as the advice above. It only has other commands or names in it.`
-        : `    ${calledBy(caller)} also gets advice from this place. That advice is the same in the old and the new version: ${[...new Set(says)].map(shown).join(' | ')}`,
+        : `    The code above also sets the advice for errors of ${calledBy(caller)}. Its text is the same in the old and the new version, so only the conditions above are left to compare: ${[...new Set(says)].map(shown).join(' | ')}`,
     );
   }
   for (const { sentence, reason } of recorded) print(`    recorded: ${sentence} (${reason})`);

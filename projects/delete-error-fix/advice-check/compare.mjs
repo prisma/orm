@@ -102,7 +102,7 @@ function sharedNameWords(a, b) {
 }
 
 /**
- * Some functions build an error from another one and copy its `fix`. When such an error loses its `fix`, or copied `nextActions` in the old version too, it must copy `nextActions` in the new version. One that copied `fix` but not `nextActions` may stay as it is, because it isn't converted yet. The check compares the number of errors in each function, so it also notices when only one of several doesn't copy `nextActions`.
+ * Some functions build an error from another one and copy its `fix`. In the new version, such an error must copy `nextActions`. The one exception is an error that isn't converted yet: it copied only `fix` in the old version, and still does. For each function, the check compares how many errors must copy `nextActions` with how many do, so it also notices when only one of several doesn't.
  */
 function checkCopies(old, current, result) {
   const passesOn = (entry) => /\.nextActions\b/.test(entry.source) || entry.texts.some(isCopy);
