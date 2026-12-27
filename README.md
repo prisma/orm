@@ -1,6 +1,6 @@
 # MongoDB GA: what needs you
 
-**16 pull requests to approve, and 4 other things.** Updated 2026-12-27 08:25 UTC.
+**16 pull requests to approve, and 4 other things.** Updated 2026-12-27 08:30 UTC.
 
 ## Pull requests to approve
 
@@ -8,8 +8,8 @@ Best from the top: those hold up the most other work. You can approve one before
 
 |  | Pull request | What changes | What to weigh | State | Order |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [#31624](https://github.com/prisma/orm/pull/31624) | Migrations keep dates, ids and other special values | **Urgent:** [#31646](https://github.com/prisma/orm/pull/31646), the next one, waits for it. How they are stored is final at GA. A database below GA may change its part of a file format without a new version number. One exception to a recorded decision (ADR 331): when 8.0.1 lost a value in a MongoDB migration, or Prisma can't evaluate its hand-written check, we advise to correct that migration, although it gets a new hash and some databases have applied it | ✅ Ready |  |
-| 2 | [#31646](https://github.com/prisma/orm/pull/31646) | A second `db migrate` no longer repeats finished migrations | **Urgent:** in 8.0.1 the repeat can delete a collection's documents. A database that 8.0.1 has already stopped stays in danger until somebody corrects it by hand; the upgrade instructions say how. New: when a finished migration written by hand has copied a collection and a later one drops it, documents written after a stop are lost, because the copy isn't repeated any more | ✅ Ready | Merges after [#31624](https://github.com/prisma/orm/pull/31624) |
+| 1 | [#31646](https://github.com/prisma/orm/pull/31646) | A second `db migrate` no longer repeats finished migrations | **Urgent:** in 8.0.1 the repeat can delete a collection's documents. A database that 8.0.1 has already stopped stays in danger until somebody corrects it by hand; the upgrade instructions say how. New: when a finished migration written by hand has copied a collection and a later one drops it, documents written after a stop are lost, because the copy isn't repeated any more | ✅ Ready | Merges after [#31624](https://github.com/prisma/orm/pull/31624) |
+| 2 | [#31686](https://github.com/prisma/orm/pull/31686) | `db migrate` stops before it drops a collection that 8.0.1 already renamed into place | Has to ship in the same release as [#31646](https://github.com/prisma/orm/pull/31646). It also stops some healthy projects: a team that rebuilds a collection in two deploys has to rename one collection by hand. Some databases in danger are still not caught, mostly in projects without validators | ✅ Ready | Merges after [#31646](https://github.com/prisma/orm/pull/31646) |
 | 3 | [#31696](https://github.com/prisma/orm/pull/31696) | A MongoDB migration that stopped in the middle can be finished by running `db migrate` again, without losing documents | `db verify` fails on every MongoDB database after the upgrade until one command has changed it. Nobody may run `db migrate` of 8.0.1 while a migration is unfinished. `db sign`, `db update` and `db init` refuse while a migration of the application is unfinished. After some stops somebody has to do a step by hand. Rare losses remain with copies written by hand. One of them is new here, and [#31707](https://github.com/prisma/orm/pull/31707) fixes it, so both have to ship in the same release. Merges after [#31686](https://github.com/prisma/orm/pull/31686) and [#31683](https://github.com/prisma/orm/pull/31683) | 🔧 Conflict, being fixed. You can still approve | Merges after [#31686](https://github.com/prisma/orm/pull/31686) |
 | 4 | [#31707](https://github.com/prisma/orm/pull/31707) | After a stopped migration, a hand-written update of a nested field no longer replaces a value that the application wrote | Has to ship in the same release as [#31696](https://github.com/prisma/orm/pull/31696), which brings this loss. Such updates now also stop the second run where no value is in danger, and the user makes the change by hand. Migrations that Prisma plans aren't affected | ✅ Ready | Merges after [#31696](https://github.com/prisma/orm/pull/31696) |
 | 5 | [#31621](https://github.com/prisma/orm/pull/31621) | `upsert` stores the `create` values when it inserts | Existing code still compiles but stores different data. One `upsert` can now send its command twice, an exception to our principle of no hidden extra round trips. Also stops `upsert` from overwriting some stored documents | ✅ Ready |  |
@@ -45,8 +45,8 @@ Best from the top: those hold up the most other work. You can approve one before
 
 | Pull request | What changes | State |
 | --- | --- | --- |
+| [#31624](https://github.com/prisma/orm/pull/31624) | Migrations keep dates, ids and other special values | Back in work. Please skip it for now |
 | [#31648](https://github.com/prisma/orm/pull/31648) | `db migrate` waits for an unfinished index build before it signs | Back in work. Please skip it for now |
-| [#31686](https://github.com/prisma/orm/pull/31686) | `db migrate` stops before it drops a collection that 8.0.1 already renamed into place | Back in work. Please skip it for now |
 | [#31647](https://github.com/prisma/orm/pull/31647) | The new contract format: Prisma notices when a stored field changes | Back in work. Please skip it for now |
 | [#31650](https://github.com/prisma/orm/pull/31650) | An index filter can hold dates and ids | Back in work. Please skip it for now |
 | [#31660](https://github.com/prisma/orm/pull/31660) | Rules added by hand to a validator are reported, and `db migrate` stops before it removes one | Back in work. Please skip it for now |
