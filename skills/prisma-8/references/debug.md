@@ -20,9 +20,9 @@ When a Prisma 8 call fails, the framework returns a **structured envelope**. The
 
 ## Key Concepts
 
-### Two envelope shapes
+### Three error shapes
 
-Prisma 8 emits **two distinct envelopes** depending on which seam threw. Read which one you have *before* routing.
+An error arrives in one of **three shapes**, depending on where it was raised. Find out which one you have *before* routing.
 
 **1. CLI envelope** — produced by `prisma ...` commands (emit, db init/update/verify/sign/schema, migration plan/status/show, init). With `--json` a command prints one envelope on stdout; when it failed, `ok` is `false` and `error` holds one diagnostic:
 
@@ -37,13 +37,18 @@ Prisma 8 emits **two distinct envelopes** depending on which seam threw. Read wh
     "severity": "error",
     "summary": "Unfilled migration placeholder",
     "why": "...",
-    "nextActions": [],
+    "nextActions": [
+      {
+        "kind": "user-choice",
+        "label": "Open migration.ts and replace the `placeholder(...)` call with your actual query."
+      }
+    ],
     "where": { "path": "...", "line": 42 },
     "meta": { "slot": "..." },
     "docsUrl": "https://www.prisma.io/docs/orm/reference/error-reference/MIGRATION.UNFILLED_PLACEHOLDER"
   },
   "diagnostics": [],
-  "nextActions": []
+  "nextActions": [ ... ]
 }
 ```
 
@@ -59,18 +64,32 @@ Every code is a dotted `NAMESPACE.SUBCODE`; the namespace is the prefix (`CONFIG
 
 `category` is the prefix of `code` (`PLAN`, `CONTRACT`, `RUNTIME`, `ORM`, …). `details` holds the structured context (`details` is the runtime envelope's equivalent of the CLI envelope's `meta`). Recognise a thrown runtime error with `isStructuredError`, imported from the database package's `runtime` (`import { isStructuredError } from '@prisma/orm-postgres/runtime'`), and match on `error.code` — never `instanceof`. The CLI envelope is JSON output, with `summary` and no `message`, so `isStructuredError` does not recognise it; a script reads `code` from the parsed JSON instead.
 
+**3. SQL driver errors** — surface as `SqlQueryError` / `SqlConnectionError` (see `packages/2-sql-family/1-core/errors/`). Fields on `SqlQueryError`: `kind: 'sql_query'`, `sqlState` (Postgres SQLSTATE, e.g. `'23505'`), `constraint`, `table`, `column`, `detail`, `cause`. These carry no dotted code — route on `sqlState` and the constraint metadata. ORM calls, SQL builder queries and raw SQL all reject with them directly, so `error.sqlState` is on the caught error. The exceptions are a failed commit or rollback of a transaction: `RUNTIME.TRANSACTION_COMMIT_FAILED` has the commit error in `cause`; `RUNTIME.TRANSACTION_ROLLBACK_FAILED` has the callback's error in `cause` and the rollback error in `details.rollbackError`.
+
 ### What the error advises
 
-`nextActions` is a list of steps, in order. Read all labels before you act: a label can start with a condition ("If an earlier release wrote the file, ...") or with "Or", and then only the steps that fit apply. Each step has a `label` and a `kind`:
+A command and a thrown error advise in `nextActions`, a list. A failed command has it in `error.nextActions`; the `nextActions` at the top of the envelope repeats it. A completed run, such as a `db verify` or `migration check` that exits `4`, has it in each entry of `diagnostics`. The row for the code in the table below says what the error means and which reference to read; the actions have the exact commands for this project.
 
-- `run-command`: run its `command`. Fill in anything in `<angle brackets>`. On an error your code caught, `{bin}` in a label, a command or `fix` stands for the CLI, so `{bin} db sign` is `prisma db sign`. The CLI's own output already has the name.
+**Read all labels before you act.** The actions are steps in order, or a choice, and the labels show which:
+
+- "Then ..." continues the step before it.
+- "Or ..." and "Otherwise ..." are alternatives to the step before it: do one of them.
+- A label with a condition ("If an earlier release wrote the file, ...") applies only when the condition holds.
+- Labels that name different ways to the same goal, such as "Plan from staging" and "Plan from production", are alternatives too, also without an "Or". Choose the one that matches what the user wants, or ask them.
+
+Each action has a `kind`:
+
+- `run-command`: do first what the label says to do before the command, such as deleting a folder. Then run `command`, or each of `commands` in order. Fill in anything in `<angle brackets>`. The label also says what the command changes; some change a database or a ref. No action overrides the rule never to reset or drop a database.
 - `open-url`: read the page at its `url`.
 - `edit-file`: change the file that the label names.
 - `user-choice`: the label says it all. When it needs a decision, ask the user.
+- `done`: nothing is left to do.
 
-A thrown error without `nextActions` can still have its advice as text in `fix`. It can also have both, and then `fix` can say more, so read it too. The CLI's output never has `fix`: it turns that text into `nextActions`.
+A `reason` says why an action is there.
 
-**3. SQL driver errors** — surface as `SqlQueryError` / `SqlConnectionError` (see `packages/2-sql-family/1-core/errors/`). Fields on `SqlQueryError`: `kind: 'sql_query'`, `sqlState` (Postgres SQLSTATE, e.g. `'23505'`), `constraint`, `table`, `column`, `detail`, `cause`. These carry no dotted code — route on `sqlState` and the constraint metadata. ORM calls, SQL builder queries and raw SQL all reject with them directly, so `error.sqlState` is on the caught error. The exceptions are a failed commit or rollback of a transaction: `RUNTIME.TRANSACTION_COMMIT_FAILED` has the commit error in `cause`; `RUNTIME.TRANSACTION_ROLLBACK_FAILED` has the callback's error in `cause` and the rollback error in `details.rollbackError`.
+**`fix` can hold advice too.** On a thrown error, read `nextActions` first, then `fix` if the error has one: it can stand alone, or say more than the actions. The output of a `prisma` command never has `fix`. For an error that has only `fix`, it shows that text as `nextActions`.
+
+**`{bin}` stands for `prisma`,** so `{bin} db sign` is `prisma db sign`. You meet it on an error your code caught, and in what `node migration.ts` prints, which shows the text of `fix` as it is when the error has one. The output of a `prisma` command already has the name.
 
 ### Migration apply failures
 
@@ -103,7 +122,7 @@ The single source of truth: read the envelope, find the row by `code`, follow th
 | `CONTRACT.VALIDATION_FAILED` | `contract emit`, `db *` | Re-run `pnpm prisma contract emit` after fixing the contract source named in `where.path`; `meta.errors` lists the issues. See `references/contract.md`. |
 | `CONFIG.DB_CONNECTION_REQUIRED` | `db *`, `db migrate`, `migration status` / `log`, `contract infer` | Pass `--db <url>` or set `db.connection` in `prisma.config.ts`. If the connection string is missing or there is no database yet, follow [`database-connection.md`](database-connection.md). |
 | `DRIVER.CONNECTION_FAILED` | CLI commands that connect (`db *`, `migration status` / `log`, `contract infer`); serverless `connect({ url })` | Read `why`, `cause`, `nextActions` and `fix`, then follow [`database-connection.md`](database-connection.md). |
-| `CONFIG.MISSING_EXTENSION_PACKS` | `contract emit` (e.g. contract uses `pgvector.Vector(...)` but config does not list the pgvector descriptor) | Add the descriptors named in `meta.missingExtensionPacks` to `extensions` in `prisma.config.ts`. See `references/contract.md`. |
+| `CONFIG.MISSING_EXTENSION_PACKS` | `contract emit` (e.g. contract uses `pgvector.Vector(...)` but config does not list the pgvector descriptor) | Add the descriptors named in `meta.missingExtensions` to `extensions` in `prisma.config.ts`. See `references/contract.md`. |
 | `MIGRATION.PLANNING_FAILED` | `db init`, `db update`, `migration plan` | Inspect `meta.conflicts`. Recovery is per-conflict — chain to `references/migrations.md`. When `migration plan` raises it for a first migration whose contract describes nothing to create (conflict kind `nothingToCreate`), the conflict's `why` gives the next step: `migration new`, with the operations written by hand. A plan from an earlier contract with no operations is not refused: it is written, and `db migrate` moves the contract signature. |
 | `CLI.INIT_MISSING_FLAGS` / `CLI.INIT_INVALID_FLAG_VALUE` / `CLI.INIT_REINIT_NEEDS_FORCE` / `CLI.INIT_*` | `prisma orm init` | Re-run with the flags listed in `meta.missingFlags` or `meta.allowed`; a re-init needs `--confirm <directory name>`. `CLI.INIT_INSTALL_FAILED` and `CLI.INIT_EMIT_FAILED` fail the run at exit 2; what init already changed is in the error's `meta` (`filesWritten`, `filesDeleted`, `filesRenamed`, and after an install `packagesInstalled`). Fix the cause and run the step the next action names. |
 | `MIGRATION.UNFILLED_PLACEHOLDER` | `node <package dir>/migration.ts` (self-emit) or `db migrate` | Edit `migration.ts`, replace the `placeholder("<slot>")` named by `meta.slot` with a real query closure, self-emit. See `references/migrations.md`. |
@@ -158,7 +177,7 @@ The single source of truth: read the envelope, find the row by `code`, follow th
 | TypeScript error mentioning a capability (e.g. `returning()` not on the type, `include` of a many-relation off a many-load) | Authoring-time, before any envelope fires | A method is offered only when the contract requires its capability. The error message names the key to add. Add it where the contract's list is written: a Prisma 8 schema in its `capabilities` block, or, if the project keeps it in the config (until 9.0), in `requiredCapabilities` beside the contract path; a Prisma 7 schema in the `requiredCapabilities` of its `prisma7Schema` options; a TypeScript contract in `defineContract`. A schema's list is in the block or the config, never both. Route to `references/contract.md` for the list and to `references/queries.md` for which method gates on which capability. Re-emit (`pnpm prisma contract emit`) after adding it. |
 | TypeScript error mentioning a missing field/method on `db.orm.<ns>.<Model>` or a stale `Contract` shape | Authoring-time | Re-emit (`pnpm prisma contract emit`); confirm `db.ts` builds its contract with `contractFromJson<Contract>(contractJson)` and passes it to `postgres({ contract })` (the client infers the contract types from it). See `references/runtime.md` and `references/contract.md`. |
 
-If the envelope's `code` is not in this table, follow its `nextActions` (see *What the error advises*). When there are none, or they do not help, escalate via `references/feedback.md`.
+If the envelope's `code` is not in this table, follow its advice: `nextActions`, and `fix` when the error has one (see *What the error advises*). When it has neither, or the advice does not help, escalate via `references/feedback.md`.
 
 ## Common Pitfalls
 
