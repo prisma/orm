@@ -80,6 +80,41 @@ function summaries(result: ReturnType<typeof plan>) {
 }
 
 describe('MysqlMigrationPlanner', () => {
+  it('plans nothing between a raw column and the data type of the same database type, and refuses another type', () => {
+    type Column = Readonly<Record<string, unknown>>;
+    const raw = (sql: string) => ({
+      ...int,
+      dataType: 'sql/raw',
+      codecId: 'sql/raw@1',
+      typeParams: { sql },
+    });
+    const decimal = { ...int, dataType: 'mysql/decimal', codecId: 'mysql/decimal@1' };
+    const decimalWithParams = { ...decimal, typeParams: { precision: 10, scale: 0 } };
+    const change = (from: Column, to: Column) => {
+      const table = (value: Column) => ({
+        Item: { columns: { id: int, value }, primaryKey: { columns: ['id'] } },
+      });
+      const result = plan(contractOf('from', table(from)), contractOf('to', table(to)));
+      return result.kind === 'success' ? result.plan.operations.length : summaries(result);
+    };
+
+    expect({
+      toInt: change(raw('int'), int),
+      toRaw: change(int, raw('int')),
+      toDecimal: change(raw('decimal(10,0)'), decimal),
+      toDecimalWithParams: change(raw('decimal(10,0)'), decimalWithParams),
+      anotherType: change(raw('bigint'), int),
+    }).toEqual({
+      toInt: 0,
+      toRaw: 0,
+      toDecimal: 0,
+      toDecimalWithParams: 0,
+      anotherType: [
+        "Changing a column's type is not yet supported by the migration planner (Item.value)",
+      ],
+    });
+  });
+
   it('adds and drops unique constraints, indexes and foreign keys, dropping foreign keys first, and refuses changing one', async () => {
     const from = contractOf('from', {
       User: { ...user, uniques: [{ columns: ['email'], name: 'User_email_key' }] },
