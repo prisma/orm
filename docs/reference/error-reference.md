@@ -1853,7 +1853,7 @@ Until the next step, `UPDATE "Invoice" SET "total" = b."total" FROM "Invoice_mon
 ALTER TABLE "Invoice" ALTER COLUMN "total" SET DEFAULT '50.00'::money;
 ```
 
-7. **Start the programs again,** and delete the copy when all is well.
+7. Enter the amounts that step 3 told you to calculate again, on a new connection that shows `C`. Then **start the programs again,** and delete the copy when all is well.
 
 Entering an amount again before the switch doesn't replace the correction, because the old setting stores it in the old way again. A fraction that the locale rounded off is lost: `1234.56` becomes `1235.00`.
 
