@@ -167,28 +167,14 @@ describe('resolveFromForPlan', () => {
         chooseAction(
           "Point the db ref at the contract your database is at with `{bin} migration ref set db <contract>`, replacing <contract> with a contract `{bin} migration list` shows (`{bin} migration status` shows the contract the database's signature names), then plan again",
         ),
-        runCommandAction(
-          'Or, on a database whose migration history does not need to be kept, advance the db ref, then plan again',
-          '{bin} db update',
-        ),
         runCommandAction('Or plan from staging', '{bin} migration plan --from staging'),
         runCommandAction(
           'Or plan from an empty database deliberately',
           '{bin} migration plan --from @empty',
         ),
-      ]);
-      expect(result.failure.nextActions).toEqual([
-        chooseAction(
-          "Point the db ref at the contract your database is at with `{bin} migration ref set db <contract>`, replacing <contract> with a contract `{bin} migration list` shows (`{bin} migration status` shows the contract the database's signature names), then plan again",
-        ),
         runCommandAction(
-          'Or, on a database whose migration history does not need to be kept, advance the db ref, then plan again',
-          '{bin} db update',
-        ),
-        runCommandAction('Or plan from staging', '{bin} migration plan --from staging'),
-        runCommandAction(
-          'Or plan from an empty database deliberately',
-          '{bin} migration plan --from @empty',
+          'Or, on a database whose migration history does not need to be kept, bring the database and the db ref to the emitted contract; this writes no migration, so to write one afterwards, pass --from the migration that it follows',
+          '{bin} db update --advance-ref db',
         ),
       ]);
       expect(result.failure.meta).not.toHaveProperty('graphTipHash');
@@ -207,16 +193,16 @@ describe('resolveFromForPlan', () => {
         chooseAction(
           'Point the db ref at the contract your database is at with `{bin} migration ref set db <contract>`, replacing <contract> with `aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`, then plan again',
         ),
-        runCommandAction(
-          'Or, on a database whose migration history does not need to be kept, advance the db ref, then plan again',
-          '{bin} db update',
-        ),
         chooseAction(
           'Or plan from an explicit origin with `{bin} migration plan --from aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa`. No `db` ref and no --from say where the plan starts.',
         ),
         runCommandAction(
           'Or plan from an empty database deliberately',
           '{bin} migration plan --from @empty',
+        ),
+        runCommandAction(
+          'Or, on a database whose migration history does not need to be kept, bring the database and the db ref to the emitted contract; this writes no migration, so to write one afterwards, pass --from the migration that it follows',
+          '{bin} db update --advance-ref db',
         ),
       ]);
     }

@@ -198,14 +198,18 @@ describe('migration new', () => {
   });
 
   it.each([
-    { config: 'has no value', overrides: {}, update: '{bin} db update --db <url>' },
+    {
+      config: 'has no value',
+      overrides: {},
+      update: '{bin} db update --advance-ref db --db <url>',
+    },
     {
       config: 'has a value',
       overrides: { db: { connection: 'postgres://localhost/app' } },
-      update: '{bin} db update',
+      update: '{bin} db update --advance-ref db',
     },
   ])(
-    'advises $update to advance the db ref when db.connection in the config $config',
+    'advises $update, which moves the db ref, when db.connection in the config $config',
     async ({ overrides, update }) => {
       const project = await createOfflineProject({ storageHash: HASH_TO });
       await seedMigrationPackage({
@@ -227,7 +231,7 @@ describe('migration new', () => {
 
       expect(result.ok ? undefined : result.failure.nextActions).toContainEqual(
         runCommandAction(
-          'Or, on a database whose migration history does not need to be kept, advance the db ref, then plan again',
+          'Or, on a database whose migration history does not need to be kept, bring the database and the db ref to the emitted contract; this writes no migration, so to write one afterwards, pass --from the migration that it follows',
           update,
         ),
       );
