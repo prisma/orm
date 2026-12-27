@@ -1,6 +1,6 @@
 {
-  "before": "2ced4d8f0a68769ec488e26ab42d03f7e9640eba",
-  "after": "b5c9cdd3ea7e32d5e170e964995c0659d6026a05",
+  "before": "5c42417482d930014feb84cea8b9b07bfa319427",
+  "after": "0bae7c7704a2228f228856f1b1b168d7b603093b",
   "moved": [
     {
       "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/contract-space-aggregate-loader.ts#mapIntegrityViolations",
@@ -30,10 +30,7 @@
     {
       "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/migration-new.ts#executeMigrationNewCommand",
       "sentence": "Pass --from a contract a migration records; … shows them.",
-      "now": [
-        "See the contracts migrations record",
-        "Then pass --from a contract a migration records"
-      ],
+      "now": ["See the contracts that migrations record", "Then pass one of them as --from"],
       "reason": "the command that shows them is an action of its own"
     },
     {
@@ -63,7 +60,7 @@
       "now": [
         "find the commit that deleted the snapshot of extension",
         "Then restore the snapshot of extension",
-        "Then run the command again, which then removes the record"
+        "Then run the command that gave this error again, which then removes the record"
       ],
       "reason": "one action for each command"
     },
@@ -109,6 +106,54 @@
       "sentence": "List the space's migrations with …",
       "now": "List the migrations of extension space",
       "reason": "the action that the error already had says it in better words"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/migrate.ts#executeMigrate",
+      "sentence": "…opy any code you wrote in the migration.ts of …",
+      "now": [
+        "opy any code you wrote in the migration.ts of",
+        "then plan the migration again with"
+      ],
+      "reason": "unchanged; the script pairs the names in it with others"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/migrate.ts#executeMigrate",
+      "sentence": "… then add the code you copied to the migration.ts that plan writes, …",
+      "now": "then add the code you copied to the migration.ts that plan writes",
+      "reason": "unchanged; the script pairs the names in it with others"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/migrate.ts#executeMigrate",
+      "sentence": "… changes field … cast …",
+      "now": [
+        "with a cast the database does not have between these types: replace it with your own conversion of the values",
+        "with the database's cast"
+      ],
+      "reason": "unchanged; the script pairs the names in it with others"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/migrate.ts#executeMigrate",
+      "sentence": "Make that change in …",
+      "now": "Make that change in",
+      "reason": "unchanged; the script pairs the names in it with others"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/migrate.ts#executeMigrate",
+      "sentence": "Fix the conversion in …",
+      "now": "Fix the conversion in",
+      "reason": "unchanged; the script pairs the names in it with others"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/migrate.ts#executeMigrate",
+      "sentence": "Check how … converts the values of field …",
+      "now": "converts the values of field",
+      "reason": "unchanged; the script pairs the names in it with others"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/migrate.ts#executeMigrate",
+      "sentence": "… give the existing rows a value for … the migration itself, …",
+      "now": "in the migration itself",
+      "reason": "unchanged; the script pairs the names in it with others"
     }
   ]
 }
