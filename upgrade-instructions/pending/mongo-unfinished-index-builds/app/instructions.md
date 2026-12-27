@@ -75,17 +75,29 @@ Create the index in `mongosh`. `prisma db update` would also drop an index that 
    ```js
    db.users.aggregate(
      [
-       { $group: { _id: { email: { $ifNull: ['$email', null] } }, ids: { $addToSet: '$_id' } } },
-       { $match: { 'ids.1': { $exists: true } } },
+       { $group: { _id: { email: { $ifNull: ['$email', null] } }, ids: { $push: '$_id' }, count: { $sum: 1 } } },
+       { $match: { count: { $gt: 1 } } },
      ],
      { allowDiskUse: true },
    );
    ```
 
-   If the index has a `collation`, put it beside `allowDiskUse`, or the query misses values that differ only in case, for example. Documents without the field count as holding `null`, so two of them repeat a value, unless the index is `sparse`. If the index has a `partialFilterExpression`, put `{ $match: <that expression> }` first: only those documents matter. If a field holds lists, a unique index refuses two documents whose lists share one element, so put these two stages before `$group`. The first keeps an empty list apart from a missing field, as the index does:
+   If the index has a `collation`, put it beside `allowDiskUse`, or the query misses values that differ only in case, for example. Documents without the field count as holding `null`, so two of them repeat a value, unless the index is `sparse`. If the index has a `partialFilterExpression`, put `{ $match: <that expression> }` first: only those documents matter. If a field holds lists, a unique index refuses two documents whose lists share one element, so put these two stages before `$group`. The first keeps an empty list apart from a missing field, and counts an element once that a document repeats, as the index does:
 
    ```js
-   { $set: { email: { $cond: [{ $eq: ['$email', []] }, [[]], '$email'] } } },
+   {
+     $set: {
+       email: {
+         $switch: {
+           branches: [
+             { case: { $eq: ['$email', []] }, then: [[]] },
+             { case: { $isArray: '$email' }, then: { $setUnion: ['$email'] } },
+           ],
+           default: '$email',
+         },
+       },
+     },
+   },
    { $unwind: { path: '$email', preserveNullAndEmptyArrays: true } },
    ```
 3. **If there are any, let the user decide** which documents to change, and how. Show them the whole documents, and name the `_id` of each one that would change and its new value, after you have checked that no other document has that value. Never delete or change one on your own. The `_id`s of two documents made in the same second don't show which is older. The application should stop writing repeated values too, or new ones appear until the index is there.
