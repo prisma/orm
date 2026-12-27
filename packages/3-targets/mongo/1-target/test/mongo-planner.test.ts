@@ -311,6 +311,45 @@ describe('MongoMigrationPlanner', () => {
         expect(planSuccess(planner, contract, live).operations).toEqual([]);
       });
 
+      it('plans nothing when the index has the default collation, and a number in its filter another type', () => {
+        const collation = { locale: 'en', strength: 2 };
+        const reported = { ...collation, caseLevel: false, numericOrdering: false };
+        const index = { name: 'by_1', keys: [{ field: 'by', direction: 1 as const }] };
+        const inheriting = makeContract({
+          items: {
+            documentShapes: [],
+            options: { collation },
+            indexes: [
+              {
+                ...index,
+                partialFilterExpression: { ...written, n: { $gte: { $numberLong: '5' } } },
+              },
+            ],
+          },
+        });
+        const live = new MongoSchemaIR(
+          [
+            new MongoSchemaCollection({
+              name: 'items',
+              options: new MongoSchemaCollectionOptions({ collation: reported }),
+              indexes: [
+                new MongoSchemaIndex({
+                  ...index,
+                  collation: reported,
+                  partialFilterExpression: schemaIndexFilter({
+                    by: { $gte: new ObjectId('64b000000000000000000001') },
+                    n: { $gte: 5 },
+                  }),
+                }),
+              ],
+            }),
+          ],
+          { fromDatabase: true },
+        );
+
+        expect(planSuccess(planner, inheriting, live).operations).toEqual([]);
+      });
+
       it('replaces an index that compares with the object 8.0.1 sent for it', () => {
         const live = liveWith({ $oid: '64b000000000000000000001' });
         expect(planSuccess(planner, contract, live).operations.map(({ id }) => id)).toEqual([
