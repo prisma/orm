@@ -154,7 +154,7 @@ Will asked on 2026-12-25 for one place that shows what needs his attention and s
 | Merged | Tell |
 | --- | --- |
 | prisma/orm#31632, #31640, #31619, #31621, #31625 | neville-65 (2.1) |
-| prisma/orm#31622, #31655, when approved | parmenides-35 (1.8) |
+| prisma/orm#31655, #31641, when approved | parmenides-35 (1.8), who turns on auto-merge once the resolved conflicts have been looked at. prisma/orm#31622 merged on 27 December |
 | prisma/orm#31637, #31648, #31650 | geronimo-11 (1.11) starts TML-4560 |
 
 Every message that asks him for an approval links to it: he had to ask where the list is although it existed.

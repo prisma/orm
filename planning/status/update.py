@@ -71,7 +71,7 @@ def page(items, prs):
         elif p["state"] == "CLOSED":
             continue
         elif approved(p):
-            going.append([link(p), what, "Back in work" if p["isDraft"] else after or "Merging"])
+            going.append([link(p), what, "Back in work" if p["isDraft"] else after or linked(item.get("next", ""), prs) or "Merging"])
         elif item.get("asked") and not p["isDraft"]:
             needs.append([str(len(needs) + 1), link(p), what, linked(item["weigh"], prs), condition(p), after])
         elif item.get("asked"):
