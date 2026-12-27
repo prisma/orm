@@ -45,7 +45,7 @@ describe('mapIntegrityViolations', () => {
     const failure = integrityViolationToCheckFailure(
       { kind: 'contractUnreadable', spaceId: 'ext', detail: 'zzz must be removed', hash: HEAD },
       '/work/migrations',
-      '/work',
+      { cwd: '/work', configPath: undefined, dbGiven: false },
     );
     expect(failure).toEqual({
       space: 'ext',
@@ -179,7 +179,7 @@ describe('mapIntegrityViolations', () => {
       const check = integrityViolationToCheckFailure(
         { kind: 'orphanSpaceDir', spaceId: 'pgvector' },
         migrationsDir,
-        migrationsDir,
+        { cwd: migrationsDir, configPath: undefined, dbGiven: false },
         new Set(['pgvector']),
       );
       expect({
@@ -203,7 +203,7 @@ describe('mapIntegrityViolations', () => {
         integrityViolationToCheckFailure(
           { kind: 'orphanSpaceDir', spaceId },
           migrationsDir,
-          migrationsDir,
+          { cwd: migrationsDir, configPath: undefined, dbGiven: false },
           new Set(),
         ).nextActions;
       expect({ pinned: actions('pgvector'), other: actions('seeds') }).toMatchObject({

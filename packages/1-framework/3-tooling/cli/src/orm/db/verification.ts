@@ -116,6 +116,8 @@ export function requireVerifyConnection(inputs: {
   readonly config: PrismaConfig;
   readonly db: string | undefined;
   readonly commandLine: string;
+  /** The command the missing-connection error suggests, with the flags of the run. */
+  readonly retryCommand: string;
 }): Result<unknown, CliStructuredError> {
   const dbConnection = inputs.db ?? inputs.config.db?.connection;
   if (dbConnection === undefined || dbConnection === '') {
@@ -124,7 +126,7 @@ export function requireVerifyConnection(inputs: {
         errorDatabaseConnectionRequired({
           why: `Database connection is required for ${inputs.commandLine} (set db.connection in prisma.config.ts, or pass --db <url>)`,
           missingFlags: ['--db'],
-          retryCommand: `{bin} ${inputs.commandLine} --db <url>`,
+          retryCommand: inputs.retryCommand,
         }),
       ),
     );

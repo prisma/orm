@@ -21,6 +21,7 @@ import {
   mapRefResolutionError,
   requireLiveDatabase,
 } from '../../utils/cli-errors';
+import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 
 export interface RefResolutionContext {
   readonly graph: MigrationGraph;
@@ -46,23 +47,24 @@ export function resolveMigrationRef(
   return result.ok ? ok(result.value) : notOk(mapRefResolutionError(result.failure));
 }
 
-/** The command a missing-connection error suggests: the user's flags as given, and `--db`. */
+/** The command a missing-connection error suggests: the user's flags as given, the `--config` of the run, and `--db`. */
 export function retryCommandFor(args: {
+  readonly invocation: Pick<CliInvocation, 'cwd' | 'configPath'>;
   readonly commandName: string;
   readonly to?: string | undefined;
   /** The other flags the user gave, which the retry repeats after `--to`. */
   readonly rerunArgs?: readonly string[] | undefined;
 }): string {
-  return [
-    `{bin} ${args.commandName}`,
+  const command = cliCommand({ ...args.invocation, dbGiven: false }, args.commandName, [
     ...(args.to === undefined ? [] : [`--to ${args.to}`]),
     ...(args.rerunArgs ?? []),
-    '--db $DATABASE_URL',
-  ].join(' ');
+  ]);
+  return `${command} --db <url>`;
 }
 
 /** The missing-connection error for a command that reads where the database is, or `null` when it can connect. */
 export function requireDatabaseToRead(args: {
+  readonly invocation: Pick<CliInvocation, 'cwd' | 'configPath'>;
   readonly to: string | undefined;
   readonly dbConnection: unknown;
   readonly hasDriver: boolean;
@@ -81,8 +83,12 @@ export function requireDatabaseToRead(args: {
     commandName: args.commandName,
     retryCommand: retryCommandFor(
       args.rerunArgs === undefined
-        ? { commandName: args.commandName, to: args.to }
-        : { commandName: args.commandName, rerunArgs: args.rerunArgs },
+        ? { invocation: args.invocation, commandName: args.commandName, to: args.to }
+        : {
+            invocation: args.invocation,
+            commandName: args.commandName,
+            rerunArgs: args.rerunArgs,
+          },
     ),
   });
 }

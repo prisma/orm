@@ -711,7 +711,7 @@ describe('migration status', () => {
           {
             kind: 'run-command',
             label: 'Run this command',
-            command: `prisma-test migration status --to ${HASH_HEAD} --db $DATABASE_URL`,
+            command: `prisma-test migration status --to ${HASH_HEAD} --db <url>`,
           },
           {
             kind: 'edit-file',

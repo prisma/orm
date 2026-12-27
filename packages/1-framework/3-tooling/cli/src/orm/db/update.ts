@@ -440,6 +440,7 @@ export function createDbUpdateCommand(
         createClient,
         retryCommand: () =>
           retryCommandFor({
+            invocation: ctx,
             commandName: args.flags.dryRun ? 'db update --dry-run' : 'db update',
             rerunArgs: [
               ...rerunFlags(args.flags),
@@ -657,7 +658,7 @@ export function createDbUpdateCommand(
  * when the database cannot be read, the user chooses where the plan starts, told why.
  */
 async function migrationPlanIfReachable(
-  inputs: Parameters<typeof prepareMigrationRun>[0],
+  inputs: Omit<Parameters<typeof prepareMigrationRun>[0], 'retryCommand'>,
   destination: ResolveContractRefToSnapshotSuccess | undefined,
   invocation: CliInvocation,
 ): Promise<MigrationPlanArguments> {
@@ -667,7 +668,10 @@ async function migrationPlanIfReachable(
       : destination.ref !== undefined
         ? { kind: 'ref', name: destination.ref.name }
         : { kind: 'contract', hash: destination.hash };
-  const prepared = await prepareMigrationRun(inputs);
+  const prepared = await prepareMigrationRun({
+    ...inputs,
+    retryCommand: () => cliCommand(invocation, 'db update'),
+  });
   if (!prepared.ok) {
     return {
       from: migrationPlanChoice(

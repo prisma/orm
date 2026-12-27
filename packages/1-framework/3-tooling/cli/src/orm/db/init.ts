@@ -9,6 +9,7 @@ import { notOk, ok } from '@prisma/cli-engine/protocol';
 import { errorFromCaught } from '../../control-api/operations/caught-errors';
 import { contractStoringOfConfig } from '../../control-api/operations/contract-storing';
 import type { RefPointerWriter } from '../../control-api/operations/ref-advancement';
+import { retryCommandFor } from '../../control-api/operations/ref-resolution';
 import type { CreateControlClient, DbInitSuccess } from '../../control-api/types';
 import {
   CliStructuredError,
@@ -179,20 +180,6 @@ export function createDbInitCommand(
         return notOk(normalizeError(storing.failure));
       }
       const startedAt = Date.now();
-      const prepared = await prepareMigrationRun({
-        config: ctx.config,
-        cwd: ctx.cwd,
-        db: args.flags.db,
-        commandName: 'db init',
-        createClient,
-      });
-      if (!prepared.ok) {
-        return notOk(prepared.failure);
-      }
-      const { client, contractJson, contractPath, dbConnection, migrationsDir, refsDir } =
-        prepared.value;
-
-      const decision = refAdvancementDecision(args.flags, ctx.isCI, false);
       const rerunWith = (refFlags: { advanceRef?: string; noAdvanceRef?: boolean }) =>
         rerunFlags({
           to: undefined,
@@ -205,6 +192,26 @@ export function createDbInitCommand(
         ...ifDefined('advanceRef', args.flags.advanceRef),
         ...ifDefined('noAdvanceRef', args.flags.noAdvanceRef),
       });
+      const prepared = await prepareMigrationRun({
+        config: ctx.config,
+        cwd: ctx.cwd,
+        db: args.flags.db,
+        commandName: 'db init',
+        createClient,
+        retryCommand: () =>
+          retryCommandFor({
+            invocation: ctx,
+            commandName: args.flags.dryRun ? 'db init --dry-run' : 'db init',
+            rerunArgs: refFlags,
+          }),
+      });
+      if (!prepared.ok) {
+        return notOk(prepared.failure);
+      }
+      const { client, contractJson, contractPath, dbConnection, migrationsDir, refsDir } =
+        prepared.value;
+
+      const decision = refAdvancementDecision(args.flags, ctx.isCI, false);
       const refusal = refAdvancementRefusal(decision, () =>
         cliCommand(cliInvocation(ctx, args.flags.db), 'db init', rerunWith({ noAdvanceRef: true })),
       );

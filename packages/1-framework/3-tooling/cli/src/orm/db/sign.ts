@@ -31,6 +31,7 @@ import {
   type ContractIR,
   preflightRefAdvancement,
 } from '../../control-api/operations/ref-advancement';
+import { retryCommandFor } from '../../control-api/operations/ref-resolution';
 import { shellQuoted } from '../../control-api/statements/statement-flag';
 import type { SignatureNotRemovedReport } from '../../control-api/types';
 import {
@@ -707,15 +708,6 @@ export function createDbSignCommand(
         advancement = { name: refName, contractIR: preflight.value };
       }
 
-      const connection = requireVerifyConnection({
-        config: ctx.config,
-        db: args.flags.db,
-        commandLine: 'db sign',
-      });
-      if (!connection.ok) {
-        return notOk(connection.failure);
-      }
-      const dbConnection = connection.value;
       const invocation: CliInvocation = {
         ...cliInvocation(ctx, args.flags.db),
         rerunArgs: signRerunArgs({
@@ -725,6 +717,20 @@ export function createDbSignCommand(
           force: args.flags.force,
         }),
       };
+      const connection = requireVerifyConnection({
+        config: ctx.config,
+        db: args.flags.db,
+        commandLine: 'db sign',
+        retryCommand: retryCommandFor({
+          invocation: ctx,
+          commandName: 'db sign',
+          rerunArgs: invocation.rerunArgs,
+        }),
+      });
+      if (!connection.ok) {
+        return notOk(connection.failure);
+      }
+      const dbConnection = connection.value;
       const rerun = rerunCommand(invocation);
 
       const header = headerBlock({

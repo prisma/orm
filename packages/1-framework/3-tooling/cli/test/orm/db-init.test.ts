@@ -436,6 +436,26 @@ describe('db init', () => {
     });
   });
 
+  it('repeats --config and the flags in the command it suggests when no connection is configured', async () => {
+    const run = await harness(ormConfig({ db: undefined })).run(
+      ['db', 'init', '--advance-ref', 'staging', '--config', 'staging.config.ts', '--json'],
+      { cwd: projectDir },
+    );
+
+    expect(run.envelope).toMatchObject({
+      error: {
+        nextActions: [
+          {
+            kind: 'run-command',
+            command:
+              'prisma-test db init --advance-ref staging --config staging.config.ts --db <url>',
+          },
+          { kind: 'edit-file' },
+        ],
+      },
+    });
+  });
+
   it('errors when the target has no migration runner', async () => {
     const run = await harness(
       ormConfig({ target: { ...DESCRIPTOR, kind: 'target', id: 'postgres' } }),

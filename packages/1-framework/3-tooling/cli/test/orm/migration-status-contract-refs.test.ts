@@ -218,7 +218,7 @@ describe('migration status with reserved contract references', () => {
           {
             kind: 'run-command',
             label: 'Run this command',
-            command: 'prisma-test migration status --to @db --db $DATABASE_URL',
+            command: 'prisma-test migration status --to @db --db <url>',
           },
           {
             kind: 'edit-file',

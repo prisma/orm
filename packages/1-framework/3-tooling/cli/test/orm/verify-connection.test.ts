@@ -15,6 +15,7 @@ describe('the connection db verify and db sign take', () => {
         config: configWith(connection),
         db: undefined,
         commandLine: 'db verify',
+        retryCommand: '{bin} db verify --db <url>',
       }),
     ).toEqual({ ok: true, value: connection });
   });
@@ -26,6 +27,7 @@ describe('the connection db verify and db sign take', () => {
           config: configWith(connection),
           db: undefined,
           commandLine: 'db verify',
+          retryCommand: '{bin} db verify --db <url>',
         }),
       ).toMatchObject({ ok: false, failure: { code: 'CONFIG.DB_CONNECTION_REQUIRED' } });
     }

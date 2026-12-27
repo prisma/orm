@@ -678,6 +678,8 @@ describe('db update questions', () => {
         'Legacy',
         '--allow',
         'User',
+        '--config',
+        'staging.config.ts',
         '--json',
       ],
       { cwd: projectDir },
@@ -691,7 +693,7 @@ describe('db update questions', () => {
             kind: 'run-command',
             label: 'Run this command',
             command:
-              'prisma-test db update --rename Profile:User --delete Legacy --allow User --db $DATABASE_URL',
+              'prisma-test db update --rename Profile:User --delete Legacy --allow User --config staging.config.ts --db <url>',
           },
           {
             kind: 'edit-file',

@@ -101,7 +101,7 @@ describe('migrate --dry-run', () => {
           {
             kind: 'run-command',
             label: 'Run this command',
-            command: 'prisma-test db migrate --dry-run --db $DATABASE_URL',
+            command: 'prisma-test db migrate --dry-run --db <url>',
           },
           {
             kind: 'edit-file',
@@ -204,7 +204,7 @@ describe('migrate --dry-run', () => {
             kind: 'run-command',
             label: 'Run this command',
             command:
-              'prisma-test db migrate --dry-run --to production --advance-ref staging --permit-policy-change --db $DATABASE_URL',
+              'prisma-test db migrate --dry-run --to production --advance-ref staging --permit-policy-change --db <url>',
           },
           {
             kind: 'edit-file',
@@ -386,7 +386,7 @@ describe('migrate --dry-run', () => {
             {
               kind: 'run-command',
               label: 'Run this command',
-              command: 'prisma-test db migrate --dry-run --to @db --db $DATABASE_URL',
+              command: 'prisma-test db migrate --dry-run --to @db --db <url>',
             },
             {
               kind: 'edit-file',

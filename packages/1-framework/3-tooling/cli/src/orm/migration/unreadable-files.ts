@@ -3,6 +3,7 @@ import type { Diagnostic } from '@prisma/cli-engine/protocol';
 import { unreadableFiles } from '../../control-api/operations/contract-space-aggregate-loader';
 import { integrityViolationToCheckFailure } from '../../utils/integrity-violation-to-check-failure';
 import { runCommandAction } from '../../utils/next-actions';
+import type { CliInvocation } from '../../utils/printed-command';
 
 function leftOutText(file: ReturnType<typeof unreadableFiles>[number]): string {
   return file.kind === 'packageUnloadable'
@@ -16,10 +17,10 @@ function leftOutText(file: ReturnType<typeof unreadableFiles>[number]): string {
 export function unreadableFileDiagnostics(
   aggregate: ContractSpaceAggregate,
   migrationsDir: string,
-  cwd: string,
+  invocation: CliInvocation,
 ): readonly Diagnostic[] {
   return unreadableFiles(aggregate).map((file) => {
-    const failure = integrityViolationToCheckFailure(file, migrationsDir, cwd);
+    const failure = integrityViolationToCheckFailure(file, migrationsDir, invocation);
     return {
       code:
         file.kind === 'packageUnloadable'

@@ -5,6 +5,7 @@ import type { Block, Presentations, Span, TreeNode } from '@prisma/cli-engine';
 import { noDataLines } from '@prisma/cli-engine';
 import { notOk, ok } from '@prisma/cli-engine/protocol';
 import { errorFromCaught } from '../../control-api/operations/caught-errors';
+import { retryCommandFor } from '../../control-api/operations/ref-resolution';
 import type { CreateControlClient } from '../../control-api/types';
 import { errorDatabaseConnectionRequired, errorDriverRequired } from '../../utils/cli-errors';
 import { closeQuietly, maskConnectionUrl } from '../../utils/command-helpers';
@@ -86,6 +87,7 @@ export function createDbSchemaCommand(createClient: CreateControlClient) {
             errorDatabaseConnectionRequired({
               why: 'Database connection is required for db schema (set db.connection in prisma.config.ts, or pass --db <url>)',
               commandName: 'db schema',
+              retryCommand: retryCommandFor({ invocation: ctx, commandName: 'db schema' }),
               missingFlags: ['--db'],
             }),
           ),

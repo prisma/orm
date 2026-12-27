@@ -568,6 +568,28 @@ describe('db sign', () => {
       });
     });
 
+    it('repeats --config and the flags in the command it suggests when no connection is configured', async () => {
+      const dir = await projectDir();
+
+      const run = await harness(ormConfig({ db: undefined })).run(
+        ['db', 'sign', '--advance-ref', 'staging', '--config', 'staging.config.ts', '--json'],
+        { cwd: dir },
+      );
+
+      expect(run.envelope).toMatchObject({
+        error: {
+          nextActions: [
+            {
+              kind: 'run-command',
+              command:
+                'prisma-test db sign --advance-ref staging --config staging.config.ts --db <url>',
+            },
+            { kind: 'edit-file' },
+          ],
+        },
+      });
+    });
+
     it('errors at exit 2 when no driver is configured', async () => {
       const dir = await projectDir();
 

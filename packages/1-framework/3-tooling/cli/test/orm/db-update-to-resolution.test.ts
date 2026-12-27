@@ -228,7 +228,7 @@ describe('db update --to bundle resolution', () => {
             {
               kind: 'run-command',
               label: 'Run this command',
-              command: `prisma-test ${command} --to ${to}${after} --db $DATABASE_URL`,
+              command: `prisma-test ${command} --to ${to}${after} --db <url>`,
             },
             {
               kind: 'edit-file',

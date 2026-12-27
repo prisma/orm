@@ -98,6 +98,12 @@ function v7Command(
   };
 }
 
+/** The replacements that change a database as they stand. A redirect doesn't know the `--db` and `--config` that were given, so the optional placeholders say to repeat them, and keep a program from running the command against the database of the default config. */
+const CHANGES_DATABASE = {
+  migrate: '{bin} db migrate [--db <url>] [--config <path>]',
+  update: '{bin} db update [--db <url>] [--config <path>]',
+} as const;
+
 /**
  * The invocations the ORM retired, and the Prisma 7 commands, so an old command line gets the replacement or a link to the docs rather than a spelling suggestion. Replacements name the binary as `{bin}`; the engine substitutes the shell's own name.
  *
@@ -106,7 +112,7 @@ function v7Command(
 const redirects: readonly RedirectSpec[] = [
   {
     from: 'migration apply',
-    replacement: '{bin} db migrate --to <contract>',
+    replacement: '{bin} db migrate --to <contract> [--db <url>] [--config <path>]',
     reason: 'Applying a migration is a move to a target contract, not a verb of its own.',
   },
   {
@@ -154,14 +160,14 @@ const redirects: readonly RedirectSpec[] = [
       'migration status reports where a database stands, so it reads that database. Point --db at it, and use --to for another target. For the migration graph alone, run migration graph.',
   },
   v7Command('migrate dev', {
-    replacement: ['{bin} contract emit', '{bin} migration status', '{bin} db migrate'],
+    replacement: ['{bin} contract emit', '{bin} migration status', CHANGES_DATABASE.migrate],
     reason:
       'Prisma 8 emits the contract, plans the migration and applies it in separate steps: run `contract emit`, then `migration status`, which prints the `migration plan` that plans it from where the database is, and run that plan, fill in any placeholders it leaves and run the `node` command it prints (for `--create-only`, stop here), then `db migrate`. When migrations on disk already lead to the new contract, `migration status` prints no plan, and `db migrate` applies them. For a database that is not empty and that Prisma 8 has not signed, `migration status` also says how to adopt it with `db sign`, which comes before `db migrate`.',
     whileMigrationsStayOnPrisma7: true,
     help: 'contract emit',
   }),
   v7Command('migrate deploy', {
-    replacement: '{bin} db migrate',
+    replacement: CHANGES_DATABASE.migrate,
     reason: '`db migrate` applies the planned migrations.',
     whileMigrationsStayOnPrisma7: true,
     help: 'db migrate',
@@ -180,14 +186,14 @@ const redirects: readonly RedirectSpec[] = [
     help: 'db update',
   }),
   v7Command('migrate reset', {
-    replacement: '{bin} db update',
+    replacement: CHANGES_DATABASE.update,
     reason:
       'Prisma 8 has no reset: `db update` moves the database to the contract without a reset, and asks before losing data unless the database permits it, on a database whose migration history does not need to be kept; a database that changes only through migrations is moved with `db migrate`.',
     whileMigrationsStayOnPrisma7: true,
     help: 'db update',
   }),
   v7Command('migrate resolve', {
-    replacement: '{bin} db sign <migration>',
+    replacement: '{bin} db sign <migration> [--db <url>] [--config <path>]',
     reason:
       "`db sign <migration>` checks that the database already has that migration's schema and moves the database's contract signature to that migration's contract, so `db migrate` continues after it; `migration status` does not list the migration as applied. Use it where you would run `migrate resolve --applied` after applying a migration's changes by hand.",
     whileMigrationsStayOnPrisma7: true,
@@ -218,7 +224,7 @@ const redirects: readonly RedirectSpec[] = [
       '`contract infer` reads the live database, named with `--db <url>`, and writes its schema as a PSL contract file. Run `contract emit` afterwards to write the contract files the ORM reads, then `db sign` to record that the database matches the contract, so queries can run against it.',
   }),
   v7Command('db push', {
-    replacement: '{bin} db update',
+    replacement: CHANGES_DATABASE.update,
     help: 'db update',
     reason:
       '`db update` changes the database to match the contract directly, without migration files, and asks before any change that would lose data. On a new database, `db init` creates what the contract declares and never removes or changes anything already there. Both read the contract files `contract emit` writes, so run `contract emit` after changing the schema.',

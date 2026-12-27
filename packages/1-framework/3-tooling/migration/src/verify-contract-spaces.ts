@@ -205,7 +205,7 @@ export function verifyContractSpaces(
       violations.push({
         kind: 'declaredButUnmigrated',
         spaceId,
-        remediation: `Extension '${spaceId}' is declared in extensions but has not been emitted; run \`{bin} db migrate\`.`,
+        remediation: `Extension '${spaceId}' is declared in extensions but has not been emitted; run \`{bin} db migrate\`, with the --db and --config that you gave, if any.`,
       });
       continue;
     }
@@ -222,7 +222,7 @@ export function verifyContractSpaces(
         spaceId,
         priorHeadHash: head.hash,
         signatureHash: signature.storageHash,
-        remediation: `Contract signature row for space '${spaceId}' is keyed at ${signature.storageHash}, but the on-disk ${join('migrations', spaceId, 'contract.json')} resolves to ${head.hash}. Run \`{bin} db update\` to advance the database, or \`{bin} db migrate\` if the descriptor was bumped without re-emitting.`,
+        remediation: `Contract signature row for space '${spaceId}' is keyed at ${signature.storageHash}, but the on-disk ${join('migrations', spaceId, 'contract.json')} resolves to ${head.hash}. Run \`{bin} db update\` to advance the database, or \`{bin} db migrate\` if the descriptor was bumped without re-emitting, with the --db and --config that you gave, if any.`,
       });
       continue;
     }
@@ -236,7 +236,7 @@ export function verifyContractSpaces(
         spaceId,
         onDiskInvariants,
         signatureInvariants: [...signature.invariants].sort(),
-        remediation: `Contract signature row for space '${spaceId}' is missing invariants [${missing.map((s) => JSON.stringify(s)).join(', ')}]. Run \`{bin} db update\` to apply the corresponding data-transform migrations.`,
+        remediation: `Contract signature row for space '${spaceId}' is missing invariants [${missing.map((s) => JSON.stringify(s)).join(', ')}]. Run \`{bin} db update\`, with the --db and --config that you gave, if any, to apply the corresponding data-transform migrations.`,
       });
     }
   }

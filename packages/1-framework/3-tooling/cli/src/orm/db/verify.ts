@@ -15,6 +15,7 @@ import { flag, noDataLines } from '@prisma/cli-engine';
 import type { Diagnostic, Result } from '@prisma/cli-engine/protocol';
 import { CliStructuredError, notOk, ok } from '@prisma/cli-engine/protocol';
 import { createControlClient } from '../../control-api/client';
+import { retryCommandFor } from '../../control-api/operations/ref-resolution';
 import type { DbVerifyMode } from '../../control-api/types';
 import {
   ActionableCliError,
@@ -34,7 +35,7 @@ import {
   configuredExtensionIdsOf,
   leftoverExtensionClause,
 } from '../../utils/leftover-extension';
-import { chooseAction } from '../../utils/next-actions';
+import { chooseAction, runCommandAction } from '../../utils/next-actions';
 import { type CliInvocation, cliCommand, cliInvocation } from '../../utils/printed-command';
 import { defineOrmCommand } from '../define-command';
 import { dbFlag } from '../flags';
@@ -157,7 +158,11 @@ function signatureDriftDiagnostic(drift: unknown): Diagnostic {
 
 function signatureFindingError(result: VerifyDatabaseResult, invocation: CliInvocation) {
   if (result.code === VERIFY_CODE_SIGNATURE_MISSING) {
-    return errorSignatureMissing();
+    const { code, message, why } = errorSignatureMissing();
+    return new ActionableCliError(code, message, {
+      ...ifDefined('why', why),
+      nextActions: [runCommandAction('Sign the database', cliCommand(invocation, 'db sign'))],
+    });
   }
   if (result.code === VERIFY_CODE_SIGNATURE_MISMATCH) {
     const storageMatch = result.signature?.storageHash === result.contract.storageHash;
@@ -607,6 +612,7 @@ export function createDbVerifyCommand(
         config: ctx.config,
         db: args.flags.db,
         commandLine: command,
+        retryCommand: retryCommandFor({ invocation: ctx, commandName: command }),
       });
       if (!connection.ok) {
         return notOk(connection.failure);

@@ -271,6 +271,26 @@ describe('db verify', () => {
       expect(run.envelope).toMatchObject({ ok: true, exitCode: 4 });
     });
 
+    it('advises signing a database without a signature with the --db and --config of the run', async () => {
+      const dir = await projectDir();
+      mocks.verify.mockResolvedValue(
+        verified({ ok: false, code: 'CONTRACT.SIGNATURE_MISSING', summary: 'No signature found' }),
+      );
+
+      const run = await harness(ormConfig()).run(
+        ['db', 'verify', '--db', 'postgres://other/db', '--config', 'staging.config.ts', '--json'],
+        { cwd: dir },
+      );
+
+      expect(diagnosticsOf(run)[0]?.nextActions).toEqual([
+        {
+          kind: 'run-command',
+          label: 'Sign the database',
+          command: 'prisma-test db sign --config staging.config.ts --db <url>',
+        },
+      ]);
+    });
+
     it('reports a hash mismatch under its own code', async () => {
       const dir = await projectDir();
       mocks.verify.mockResolvedValue(

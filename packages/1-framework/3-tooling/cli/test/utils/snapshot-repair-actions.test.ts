@@ -16,7 +16,7 @@ function place(spaceId: string, hash: string, headReachedByMigration = true) {
     headHash: HEAD,
     headReachedByMigration,
     migrationsDir: '/work/migrations',
-    cwd: '/work',
+    invocation: { cwd: '/work', configPath: undefined, dbGiven: false },
   };
 }
 
@@ -30,7 +30,6 @@ describe('snapshotRewrite', () => {
     expect(snapshotRewrite(place('app', HEAD))).toEqual({
       snapshotDirectory: `migrations/snapshots/${HEAD}`,
       command: '{bin} db migrate --advance-ref db',
-      changesDatabase: true,
       effect:
         'applies any pending migrations to the configured database, then moves the db ref to contract.json and writes the snapshot again from it',
     });
@@ -40,7 +39,6 @@ describe('snapshotRewrite', () => {
     expect(snapshotRewrite(place('app', HEAD, false))).toEqual({
       snapshotDirectory: `migrations/snapshots/${HEAD}`,
       command: '{bin} db sign',
-      changesDatabase: true,
       effect:
         'checks that the configured database matches contract.json and records that in the database, then moves the db ref to contract.json and writes the snapshot again from it',
     });
@@ -50,7 +48,6 @@ describe('snapshotRewrite', () => {
     expect(snapshotRewrite(place('pgvector', HEAD, false))).toEqual({
       snapshotDirectory: `migrations/snapshots/${HEAD}`,
       command: '{bin} contract emit',
-      changesDatabase: false,
       effect:
         'emits contract.json from the contract source and writes the snapshot again from the installed extension',
     });
@@ -82,8 +79,9 @@ describe('snapshotRepairActions', () => {
         url: APP_UPGRADE_GUIDES_URL,
       },
       {
-        kind: 'user-choice',
-        label: `Or delete migrations/snapshots/${HEAD} and write it again, which applies any pending migrations to the configured database, then moves the db ref to contract.json and writes the snapshot again from it, with \`{bin} db migrate --advance-ref db\`, and the --db and --config that you gave, if any`,
+        kind: 'run-command',
+        label: `Or delete migrations/snapshots/${HEAD} and run this command, which applies any pending migrations to the configured database, then moves the db ref to contract.json and writes the snapshot again from it`,
+        command: '{bin} db migrate --advance-ref db',
       },
     ]);
   });
