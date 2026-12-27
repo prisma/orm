@@ -85,13 +85,16 @@ export type GetCountResult<A> = A extends { select: infer S } ? (S extends true 
 
 export type Aggregate = '_count' | '_max' | '_min' | '_avg' | '_sum'
 
+// `Compute` makes editors show the resulting object instead of the unresolved
+// `GetAggregateResult<$ModelPayload<...>, ...>`, which is what model methods of
+// an extended client return.
 // prettier-ignore
-export type GetAggregateResult<P extends OperationPayload, A> = {
+export type GetAggregateResult<P extends OperationPayload, A> = Compute<{
   [K in keyof A as K extends Aggregate ? K : never]:
     K extends '_count'
     ? A[K] extends true ? number : Count<A[K]>
     : { [J in keyof A[K] & string]: P['scalars'][J] | null }
-}
+}>
 
 export type GetBatchResult = { count: number }
 
