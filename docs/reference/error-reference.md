@@ -1808,7 +1808,7 @@ If the result is written differently from the amount in the error message, such 
 
 #### Correct the stored amounts
 
-1. **Stop every program that writes to the `money` columns.**
+1. **Stop every program that uses the `money` columns.**
 2. **Copy the columns inside the database,** for each table that has one. A dump holds the amounts as text in the old locale and can't be restored after the switch.
 
 ```sql
@@ -1884,7 +1884,7 @@ ALTER ROLE <role> SET lc_monetary = 'C';
 ```
 
 - **The most specific setting wins:** one made for the role in one database (`ALTER ROLE <role> IN DATABASE <database> SET …`) over the role's, and the role's over the database's.
-- **Only new connections get it.** Restart every program, and replace the server connections of a connection pooler. Then check `SHOW lc_monetary` on a new connection of each role.
+- **Only new connections get it.** Restart every program, but if you stopped them for a correction, only in [its step 7](#correct-the-stored-amounts). Replace the server connections of a connection pooler. Then check `SHOW lc_monetary` on a new connection of each role.
 - **On a direct connection** you can instead add `options=-c%20lc_monetary%3DC` to the connection URL, for each program. A per-transaction pooler, such as the pooled address of Prisma Postgres, refuses it.
 
 #### If you have already changed the setting

@@ -15,7 +15,7 @@ const correctStoredAmountsFirst = [
   {
     kind: 'user-choice',
     label:
-      'Stop every program that writes to the money columns, and copy the columns inside the database. This locale stores money in whole units or in thousandths (1234.56 is stored as 1235 under ja_JP), so once lc_monetary is C, the amounts written under this locale read back wrong, with no error.',
+      'Stop every program that uses the money columns, and copy the columns inside the database. This locale stores money in whole units or in thousandths (1234.56 is stored as 1235 under ja_JP), so once lc_monetary is C, the amounts written under this locale read back wrong, with no error.',
   },
   {
     kind: 'user-choice',
