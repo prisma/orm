@@ -434,7 +434,7 @@ Keep the class and the contract imports of the rendered file; the example is a f
 
   For several documents, write one such transform for each. That is right in every database, also where some of the documents exist or a run stopped half way.
 
-  Use `insertMany` only for documents that no database has yet. It has one check for all of them: if that finds the first document, the next run after a stop half way skips the rest, and nothing reports it. So give every document a fixed `_id`, and let the check find the last one, because MongoDB inserts them in order. After a stop half way, the next run then stops with a duplicate key, and somebody has to delete the documents that were inserted before it can go on.
+  Use `insertMany` only for documents that no database has yet, and that nothing but this migration inserts. It has one check for all of them: if that finds the first document, the next run after a stop half way skips the rest, and nothing reports it. So give every document a fixed `_id`, and let the check find the last one, because MongoDB inserts them in order. After a stop half way, the next run then stops with a duplicate key, and somebody has to delete the documents that were inserted before it can go on.
 
   An upsert that must also change documents that are already there needs two transforms: this one, and an `updateMany` with the usual check.
 - **`run` can be any query the builder makes:** `updateMany`, `updateAll`, `upsertOne`, `insertMany`, `deleteMany`, an update that reads the document's own values, `updateMany((f) => [f.stage.set({ note: fn.concat(f.state, f.city).node })])`, or a pipeline that ends in `out(…)` or `merge(…)`. [queries-mongo.md](queries-mongo.md) has the builder.
