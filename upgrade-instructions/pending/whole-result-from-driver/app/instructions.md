@@ -2,12 +2,13 @@
 changes:
   - id: postgres-driver-query-all
     summary: |
-      On PostgreSQL and Supabase, a client without a `cursor` option reads rows through the driver's new method `queryAll()`, no longer through `query()`. Tests that count or replace the driver's `query()`, and code that replaces `Client.prototype.query` of `pg` and reads the rows, have to follow. The rows your queries return are the same.
+      On PostgreSQL and Supabase, a client without a `cursor` option reads rows through the driver's new method `queryAll()`, no longer through `query()`. Tests that count or replace the driver's `query()`, code that replaces `Client.prototype.query` of `pg` and reads the rows, and a hook of a tracing tool that reads them, such as `responseHook` of OpenTelemetry's instrumentation of `pg`, have to follow. The rows your queries return are the same.
     detection:
       glob: "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
       matches:
         - "spyOn\\([^)]*['\"]query['\"]"
         - "[dD]river\\.query\\b"
+        - "(?<![\\s\\S])(?=[\\s\\S]*(?:\\bPgInstrumentation\\b|\\binstrumentation-pg\\b))[\\s\\S]*\\bresponseHook\\b"
         - "\\bClient\\.prototype\\.query\\s*=(?![=>])"
         - "\\bClient\\.prototype\\s*,\\s*(?:['\"]query['\"]|\\{[^}]*\\bquery\\b)"
 ---
@@ -28,6 +29,18 @@ expect(sent).toHaveBeenCalledTimes(1);
 
 A spy on `query()` of the Prisma runtime, or of a `pg` client or pool, still sees every query. To log or measure queries outside tests, use middleware, which is not affected.
 
-- **Code that replaces `query` for all clients of `pg`** (`Client.prototype.query`) **and reads the values in the rows**, such as a response hook of a tracing tool. In the result of a query, `result.rows` now holds a list of values for each row, in the order of `result.fields`, and no longer an object. `result.rowCount`, `result.rows.length` and `result.fields` are as before.
+- **Code that replaces `query` for all clients of `pg`** (`Client.prototype.query`) **and reads the values in the rows**, or a hook that you give to a tool that does this, such as `responseHook` of OpenTelemetry's `PgInstrumentation`. In the result of a query, `result.rows` now holds a list of values for each row, in the order of `result.fields`, and no longer an object. `result.rowCount`, `result.rows.length` and `result.fields` are as before. A hook that reads a column by its name gets `undefined`, without an error:
+
+```ts
+// Before
+responseHook: (span, { data }) => span.setAttribute('user.id', data.rows[0].id),
+// After
+responseHook: (span, { data }) => {
+  const id = data.fields.findIndex((field) => field.name === 'id');
+  if (id !== -1 && data.rows.length > 0) span.setAttribute('user.id', data.rows[0][id]);
+},
+```
+
+A client with the `cursor` option still gives objects there.
 
 Code that sets `query` on a single client, a subclass of `Client`, pg-mem and a stand-in for `pg` in a test get and give the rows as objects, as before.

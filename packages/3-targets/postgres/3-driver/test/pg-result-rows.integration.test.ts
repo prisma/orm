@@ -216,7 +216,7 @@ describe('the rows in the result of pg', { timeout: timeouts.databaseOperation }
       },
     );
 
-    it('says in a log what became of the rows, and lets nobody take that text for one', async () => {
+    it('says in console.log what became of the rows, and lets nobody take that text for one', async () => {
       const results: QueryResult[] = [];
       replaceQuery((run) => async (statement) => {
         const result = await run(statement);
@@ -260,6 +260,9 @@ describe('the rows in the result of pg', { timeout: timeouts.databaseOperation }
         },
         remove: () => Reflect.deleteProperty(rows, 0),
         define: () => Object.defineProperty(rows, 0, { value: {} }),
+        freeze: () => Object.freeze(rows),
+        preventExtensions: () => Object.preventExtensions(rows),
+        setPrototypeOf: () => Object.setPrototypeOf(rows, null),
       };
       const answered = Object.keys(attempts).filter((name) => {
         try {

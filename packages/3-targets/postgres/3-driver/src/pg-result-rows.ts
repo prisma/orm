@@ -17,7 +17,7 @@ function refuse(): never {
   throw rowsTakenError();
 }
 
-/** Stands where the rows were. An empty array would look like a query without rows to code that keeps results. A log shows the text, and everything else that reads or changes the array throws. */
+/** Stands where the rows were. An empty array would look like a query without rows to code that keeps results. `console.log` shows the text, and everything that reads or changes the array throws. */
 const takenRows: QueryResult['rows'] = new Proxy(
   ['taken by Prisma, see DRIVER.RESULT_ROWS_TAKEN'],
   {
@@ -28,6 +28,8 @@ const takenRows: QueryResult['rows'] = new Proxy(
     set: refuse,
     defineProperty: refuse,
     deleteProperty: refuse,
+    preventExtensions: refuse,
+    setPrototypeOf: refuse,
   },
 );
 

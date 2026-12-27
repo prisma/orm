@@ -1949,7 +1949,7 @@ A prepared statement failed again after the PostgreSQL driver discarded a stale 
 
 ### DRIVER.RESULT_ROWS_TAKEN
 
-Code read the rows of a `pg` result after the PostgreSQL driver had taken them out of it, which it does so that they don't stay in memory. This only happens to code that replaces the `query` method of `pg`'s `Client` class (`Client.prototype.query`) for the clients that Prisma uses. Either it reads `result.rows` after it has returned the result, or it returns a result a second time, for example from a cache; then Prisma's own read raises the error, and the query rejects with it. A log of such a result shows `rows: [ 'taken by Prisma, see DRIVER.RESULT_ROWS_TAKEN' ]`.
+Code read the rows of a `pg` result after the PostgreSQL driver had taken them out of it, which it does so that they don't stay in memory. This only happens to code that replaces the `query` method of `pg`'s `Client` class (`Client.prototype.query`) for the clients that Prisma uses. Either it reads `result.rows` after it has returned the result, or it returns a result a second time, for example from a cache; then Prisma's own read raises the error, and the query rejects with it. `console.log` of such a result shows `rows: [ 'taken by Prisma, see DRIVER.RESULT_ROWS_TAKEN' ]`. Turning it into JSON, as many loggers do, throws the error.
 
 Read the rows, keep the `rows` array, or copy the result (`{ ...result }`) before you return the result. Or replace `query` on each client instead, for example in the pool's `connect` event: Prisma leaves the rows in the results of a client whose own `query` was replaced.
 
