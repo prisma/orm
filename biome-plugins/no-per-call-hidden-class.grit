@@ -9,7 +9,8 @@
 // - generator functions written inside a function or as a class field's value,
 //   which get one once they are called;
 // - functions assigned straight to a property inside a function, such as
-//   `query.callback = () => {}`, which V8 allocates in long-lived memory.
+//   `query.callback = () => {}`, which V8 allocates in long-lived memory, also
+//   when parentheses, `satisfies` or `as` stand around the function.
 //
 // "What a call may leave behind" in docs/architecture docs/subsystems/4. Runtime
 // & Middleware Framework.md explains why this matters, what to write instead,
@@ -18,9 +19,6 @@
 // Not reported: a descriptor stored in a variable first, a getter function
 // created during the call and passed by name, and a class declared inside a
 // function.
-//
-// `createGeneratorHelpers` is exempt from the last form, because it runs once,
-// while a contract is written.
 //
 // An object made once per client or contract may do any of these. Name it with
 // `// biome-ignore lint/plugin/no-per-call-hidden-class: <when it is made>`.
@@ -51,10 +49,19 @@ or {
   },
   JsAssignmentExpression(
     left=or { JsStaticMemberAssignment(), JsComputedMemberAssignment() },
-    right=or { JsArrowFunctionExpression(), JsFunctionExpression() }
+    right=or {
+      JsArrowFunctionExpression(),
+      JsFunctionExpression(),
+      JsParenthesizedExpression(expression=or { JsArrowFunctionExpression(), JsFunctionExpression() }),
+      TsSatisfiesExpression(
+        expression=JsParenthesizedExpression(expression=or { JsArrowFunctionExpression(), JsFunctionExpression() })
+      ),
+      TsAsExpression(
+        expression=JsParenthesizedExpression(expression=or { JsArrowFunctionExpression(), JsFunctionExpression() })
+      )
+    }
   ) as $member where {
     $member <: within or { JsFunctionBody(), JsArrowFunctionExpression() },
-    $filename <: not r".*/framework-components/src/shared/generator-helpers\.ts",
     $message = "no-per-call-hidden-class: V8 allocates a function that is assigned straight to a property in long-lived memory. If this happens during a call, the function keeps everything it refers to until a full garbage collection. Give it a name first, then assign it: const onRow = () => {}; target.onRow = onRow. If it happens once, name that above the line: // biome-ignore lint/plugin/no-per-call-hidden-class: <when it is made>"
   }
 } where {

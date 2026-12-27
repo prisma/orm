@@ -114,8 +114,14 @@ export class Rows {
   }
 }
 export const arrow = (target: Target) => (target.run = () => target);
+export function wrapped(target: Target, value: number) {
+  target.run = (() => value) satisfies () => number;
+  target.run = (() => value) as () => number;
+  // biome-ignore format: the parentheses are what is tested
+  target.run = (() => value);
+}
 `;
-    assert.deepEqual(reportedLines(source), [3, 4, 7, 12, 15]);
+    assert.deepEqual(reportedLines(source), [3, 4, 7, 12, 15, 17, 18, 20]);
   });
 
   it('accepts a function that has a name before it is assigned, and one assigned at module level', () => {
@@ -130,21 +136,13 @@ export function assign(target: Target, value: number, given: () => number) {
   target.run = run;
   target.made = given;
   target.made = [value].map((one) => () => one);
+  target.made = run satisfies () => number;
   let settle = () => {};
   settle = () => {};
   return { run: () => value, settle };
 }
 `;
     assert.deepEqual(reportedLines(source), []);
-  });
-
-  it('exempts the helpers for contract authoring from the rule on assigned functions', () => {
-    const source =
-      'export function build(target: { run?: unknown }) {\n  target.run = () => target;\n}\n';
-    const shared = 'packages/1-framework/1-core/framework-components/src/shared';
-    assert.deepEqual(reportedLines(source, `${shared}/file.ts`), [2]);
-    rmSync(join(directory, `${shared}/file.ts`));
-    assert.deepEqual(reportedLines(source, `${shared}/generator-helpers.ts`), []);
   });
 
   it('accepts a shared getter function, a plain value and a descriptor at module level', () => {
