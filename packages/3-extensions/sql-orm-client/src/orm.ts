@@ -176,7 +176,9 @@ function assertAggregateOperationsNotReserved(registry: SqlAggregateDescriptorRe
       `Aggregate operation '${operation}' is reserved: the name is a member every collection has.`,
       {
         why: 'Aggregate operations surface as reducer methods on the collection, in one namespace with the query-builder members; a same-named operation would shadow the member it collides with.',
-        fix: 'Rename the contributed aggregate operation.',
+        nextActions: [
+          { kind: 'user-choice', label: 'Rename the contributed aggregate operation.' },
+        ],
         meta: { operation },
       },
     );
@@ -325,7 +327,12 @@ export function checkCollectionClasses<
         `'${key}' is a variant of '${base.model}': register the collection class for '${base.model}'`,
         {
           why: `A collection class is registered for the base model; a variant is reached through it with variant('${variantValue}').`,
-          fix: `Register the class for '${base.model}': collections: { ${base.model}: ... }.`,
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: `Register the class for '${base.model}': collections: { ${base.model}: ... }.`,
+            },
+          ],
           meta: { method: 'orm', argument: 'collections', key, base: base.model },
         },
       );

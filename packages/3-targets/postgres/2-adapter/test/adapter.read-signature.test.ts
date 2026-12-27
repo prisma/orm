@@ -73,7 +73,13 @@ describe('runtime Postgres adapter readSignature', () => {
     await expect(adapter.profile.readSignature(database.queryable)).rejects.toMatchObject({
       code: 'CONTRACT.SIGNATURE_READ_FAILED',
       why: 'The role that runs this command may not read the table prisma.signatures, which records the contract signatures: permission denied for table signatures',
-      fix: 'Grant the role that runs this command SELECT on the table prisma.signatures, or run the command as a role that has it.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Grant the role that runs this command SELECT on the table prisma.signatures, or run the command as a role that has it.',
+        },
+      ],
       meta: { spaceId: 'app' },
       cause: denied,
     });

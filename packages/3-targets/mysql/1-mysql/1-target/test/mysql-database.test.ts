@@ -181,7 +181,7 @@ describe('mysqlCreateNamespace', () => {
         code: 'CONTRACT.NAMESPACE_INVALID',
         message:
           'MySQL and MariaDB do not support namespaces, but the contract puts a model in namespace "app".',
-        fix: 'Remove `namespace` from the model.',
+        nextActions: [{ kind: 'user-choice', label: 'Remove `namespace` from the model.' }],
         meta: { received: 'app' },
       }),
     );

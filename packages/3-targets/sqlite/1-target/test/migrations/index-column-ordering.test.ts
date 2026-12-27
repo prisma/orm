@@ -25,7 +25,9 @@ describe('indexColumnList', () => {
         message:
           'Index "item_idx" orders nulls in column "price", but SQLite cannot order nulls in an index.',
         why: 'SQLite has no NULLS FIRST or NULLS LAST for an index column: nulls sort first in an ascending column and last in a descending one.',
-        fix: 'Remove `nulls` from column "price" of index "item_idx".',
+        nextActions: [
+          { kind: 'user-choice', label: 'Remove `nulls` from column "price" of index "item_idx".' },
+        ],
         meta: { indexName: 'item_idx', column: 'price' },
       }),
     );

@@ -141,7 +141,7 @@ export default function postgres<
   const closedError = () =>
     postgresError('DRIVER.NOT_CONNECTED', 'Postgres client is closed', {
       why: 'close() was called on this client.',
-      fix: 'Create a new postgres(...) client.',
+      nextActions: [{ kind: 'user-choice', label: 'Create a new postgres(...) client.' }],
       meta: { extension: 'postgres' },
     });
 
@@ -241,7 +241,13 @@ export default function postgres<
         if (bindingInput !== undefined) {
           throw postgresError('DRIVER.ALREADY_CONNECTED', 'Postgres client is already bound', {
             why: 'connect() was given options after the client was bound to a database.',
-            fix: 'Call connect() without options, or create a new client for another database.',
+            nextActions: [
+              {
+                kind: 'user-choice',
+                label:
+                  'Call connect() without options, or create a new client for another database.',
+              },
+            ],
             meta: { extension: 'postgres' },
           });
         }

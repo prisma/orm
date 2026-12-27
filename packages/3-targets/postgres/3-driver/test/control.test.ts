@@ -207,8 +207,8 @@ describe('@internal/driver-postgres control', () => {
         .catch((caught: unknown) => caught);
 
       expect(error).toMatchObject({ code: 'RUNTIME.BINDING_INVALID', meta: { reason } });
-      const { message, why, fix, meta } = error as Record<string, unknown>;
-      const text = JSON.stringify({ message, why, fix, meta });
+      const { message, why, nextActions, meta } = error as Record<string, unknown>;
+      const text = JSON.stringify({ message, why, nextActions, meta });
       for (const value of ['hunter2-secret', 'url-secret', 'db.example.com']) {
         expect(text).not.toContain(value);
       }

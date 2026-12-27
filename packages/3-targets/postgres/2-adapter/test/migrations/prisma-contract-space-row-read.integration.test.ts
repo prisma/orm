@@ -16,17 +16,16 @@ const headHash = postgresTargetDescriptor.contractSpace?.headRef.hash;
 const outcome = async (read: () => Promise<unknown>) =>
   read().then(
     (value) => ({ read: value }),
-    (error: { code?: string; fix?: string; nextActions?: readonly NextAction[] }) => ({
+    (error: { code?: string; nextActions?: readonly NextAction[] }) => ({
       failed: error.code,
-      fix: error.fix,
       nextActions: error.nextActions,
     }),
   );
 
-const refusedConfig = {
+const refusedConfig = (advice: string) => ({
   failed: 'CONTRACT.DATABASE_POLICIES_READ_FAILED',
-  fix: expect.stringContaining('prisma.config'),
-};
+  nextActions: [{ kind: 'user-choice', label: advice }],
+});
 
 /**
  * A later major of Prisma may add to `prisma.signatures` and reshape or drop everything else of Prisma's own tables. Every release of Prisma 8 must still recognise the Prisma contract space's own row, so it reads that row through `space`, `core_hash`, `profile_hash` and `invariants` alone.
@@ -118,7 +117,9 @@ describe('reading the policies as a role that may read prisma.signatures and not
     }).toEqual({
       app: 'app-hash',
       all: [PRISMA_CONTRACT_SPACE_ID, APP_SPACE_ID].sort(),
-      config: refusedConfig,
+      config: refusedConfig(
+        'Grant the role that runs this command SELECT on the table prisma.config, or run the command as a role that has it.',
+      ),
     });
   });
 });
@@ -158,7 +159,13 @@ describe('reading the policies as a role that row-level security on prisma.confi
       visibleRows: (await driver.query('select * from prisma.config')).rows.length,
       app: (await controlAdapter.readSignature(driver, APP_SPACE_ID))?.storageHash,
       config: await outcome(() => controlAdapter.readDatabaseConfig(driver)),
-    }).toEqual({ visibleRows: 0, app: 'app-hash', config: refusedConfig });
+    }).toEqual({
+      visibleRows: 0,
+      app: 'app-hash',
+      config: refusedConfig(
+        "Run the command as a role that row-level security does not apply to on the table prisma.config, such as the table's owner, or disable row-level security on that table.",
+      ),
+    });
   });
 });
 
@@ -190,7 +197,13 @@ describe('reading the applied migrations as a role that may read prisma.signatur
     await expect(controlAdapter.readLedger(driver)).rejects.toMatchObject({
       code: 'CONTRACT.LEDGER_READ_FAILED',
       message: 'Could not read the ledger of applied migrations',
-      fix: 'Grant the role that runs this command SELECT on the table prisma.ledger, or run the command as a role that has it.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Grant the role that runs this command SELECT on the table prisma.ledger, or run the command as a role that has it.',
+        },
+      ],
     });
   });
 });

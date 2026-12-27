@@ -137,7 +137,13 @@ describe('the cursor option is checked when the factory is called', () => {
     expect.objectContaining({
       code: 'RUNTIME.ARGUMENT_INVALID',
       message: 'Invalid cursor option',
-      fix: expect.stringContaining('leave cursor unset'),
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Pass cursor: {} or cursor: { batchSize: <positive integer> } to read through a server-side cursor, or leave cursor unset to read without one.',
+        },
+      ],
       meta: { extension: 'postgres', helper, argument: 'cursor', received },
     });
 

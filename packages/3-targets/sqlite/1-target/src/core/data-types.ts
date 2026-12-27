@@ -90,7 +90,9 @@ export function sqliteBlobFromHexText(text: string): string {
       `"${text}" is not hex text: write two hexadecimal digits for each byte, as in blob\`68656c6c6f\`.`,
       {
         why: 'The blob tag reads bytes as hex text, two digits for each byte.',
-        fix: 'Write the bytes in hex, as in blob`68656c6c6f`.',
+        nextActions: [
+          { kind: 'user-choice', label: 'Write the bytes in hex, as in blob`68656c6c6f`.' },
+        ],
       },
     );
   }
@@ -205,7 +207,9 @@ export function sqliteDurationText(text: string): string {
     `sqlite/duration cannot read "${text}". Write an ISO 8601 duration, as in "PT1H30M".`,
     {
       why: 'sqlite/duration holds an ISO 8601 duration as Temporal.Duration writes it: an optional sign, P, then years, months, weeks and days, then T and hours, minutes and seconds. A sign on each component instead is read too.',
-      fix: 'Write the duration in ISO 8601, as in "P1Y2M3DT4H5M6.5S".',
+      nextActions: [
+        { kind: 'user-choice', label: 'Write the duration in ISO 8601, as in "P1Y2M3DT4H5M6.5S".' },
+      ],
     },
   );
 }
@@ -220,7 +224,9 @@ export function sqliteDecimalText(text: string): string {
     `sqlite/decimal cannot read "${text}". Write decimal text, as in "12.50".`,
     {
       why: 'sqlite/decimal holds decimal text: an optional minus sign, digits, and an optional fraction, with no exponent.',
-      fix: 'Write the decimal as text, as in "12.50" or "-3".',
+      nextActions: [
+        { kind: 'user-choice', label: 'Write the decimal as text, as in "12.50" or "-3".' },
+      ],
     },
   );
 }

@@ -178,7 +178,7 @@ for (const { label, command, url } of error.nextActions ?? []) {
 }
 ```
 
-**Upgrade instructions for applications,** in `upgrade-instructions/pending/<name>/app/`: how to find code that reads `fix` from an error of Prisma ORM, and the same example. A `fix` that belongs to something else must not match.
+**Upgrade instructions for applications,** in `upgrade-instructions/pending/<name>/app/`: how to find code that reads `fix` from an error of Prisma ORM, and the same example. The search is wide on purpose: a missed file costs the user the advice, and a needless one costs a look. The text says to leave a `fix` that belongs to something else as it is.
 
 They merge with the first conversion or before it, because from then on `error.fix` can be `undefined`. Until the last pull request they say to fall back to `fix`, too.
 
@@ -236,7 +236,7 @@ The rule in prisma/orm#31718, that removing a field of an error is a breaking ch
 
 ## Non-goals
 
-- New or better advice. An error that has no advice today gets none, and wrong advice is a separate change.
+- New or better advice. An error that has no advice today gets none, and wrong advice is a separate change. The exception is wrong advice that the conversion would turn into a `run-command`: it is corrected in the same pull request, in a commit of its own, because a program may run it.
 - Making the command line print `reason` or `commands`.
 - Replacing `{bin}` in the data of an error that code catches.
 

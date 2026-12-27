@@ -296,8 +296,13 @@ const scheduleTimer = globalThis.setTimeout;
 
 function runtimeClosedError(): StructuredError {
   return structuredError('DRIVER.NOT_CONNECTED', 'Runtime is closed', {
-    why: 'close() was called on this runtime, or on the client or connection that owns it. An await using scope calls close() when it ends.',
-    fix: 'Await every query, transaction and prepared statement before close(). The usual cause is a query returned without await from an await using scope.',
+    why: 'close() was called on this runtime, or on the client or connection that owns it. An await using scope calls close() when it ends. The usual cause is a query returned without await from an await using scope.',
+    nextActions: [
+      {
+        kind: 'user-choice',
+        label: 'Await every query, transaction and prepared statement before close().',
+      },
+    ],
   });
 }
 

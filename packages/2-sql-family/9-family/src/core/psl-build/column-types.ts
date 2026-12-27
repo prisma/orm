@@ -191,8 +191,18 @@ export async function inferColumnTypes(input: {
         ...columns.map((line) => `  ${line}`),
       ].join('\n'),
       {
-        why: 'Prisma 8 reads a column type only through a data type that the target or an extension pack declares.',
-        fix: `No configured pack has a type for these columns. If a type comes from a database extension that has a Prisma 8 pack, add the pack to extensions in prisma.config.ts. Otherwise, to keep such a column, write the schema by hand and declare its field as Raw(sql\`<type>\`) with the type as listed, or change the column's type or remove the column from the database.`,
+        why: 'Prisma 8 reads a column type only through a data type that the target or an extension pack declares. No configured pack has a type for these columns.',
+        nextActions: [
+          {
+            kind: 'edit-file',
+            label:
+              'If a type comes from a database extension that has a Prisma 8 pack, add the pack to extensions in prisma.config.ts.',
+          },
+          {
+            kind: 'user-choice',
+            label: `Otherwise, to keep such a column, write the schema by hand and declare its field as Raw(sql\`<type>\`) with the type as listed, or change the column's type or remove the column from the database.`,
+          },
+        ],
         meta: { columns },
       },
     );

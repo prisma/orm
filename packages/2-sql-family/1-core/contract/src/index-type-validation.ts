@@ -59,7 +59,12 @@ function assertColumnOrder(
     `Index "${index.name}" of type "${entry.type}" orders the column "${column}", but an index of this type has no column order.`,
     {
       why: `An index of type "${entry.type}" is created with the access method "${accessMethodOf(entry)}", which has no column order, so the database would refuse the index.`,
-      fix: `Remove the ordering from the column "${column}", use an ordered index type such as "btree", or leave out \`type\`.`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `Remove the ordering from the column "${column}", use an ordered index type such as "btree", or leave out \`type\`.`,
+        },
+      ],
       meta: { indexType: entry.type, index: index.name, column },
     },
   );
@@ -85,7 +90,12 @@ function assertColumnTraits(
       `Index "${index.name}" of type "${entry.type}" covers the column "${column}", stored as \`${codecId}\`, which lacks the trait ${missingList} the type requires.`,
       {
         why: `An index of type "${entry.type}" can only cover columns whose codec carries ${required.map((trait) => `"${trait}"`).join(', ')}.`,
-        fix: 'Index a column of a type this index type supports, or use another index type.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Index a column of a type this index type supports, or use another index type.',
+          },
+        ],
         meta: { indexType: entry.type, index: index.name, column, codecId, missingTraits: missing },
       },
     );

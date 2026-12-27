@@ -36,7 +36,7 @@ describe('typescriptContractFromPath with the target the config is for', () => {
               code: Object(error).code,
               message: Object(error).message,
               why: Object(error).why,
-              fix: Object(error).fix,
+              nextActions: Object(error).nextActions,
               meta: Object(error).meta,
             },
           }),
@@ -59,7 +59,12 @@ describe('typescriptContractFromPath with the target the config is for', () => {
           message:
             'The TypeScript contract "./contract.ts" was built for target "mysql", but the config is for target "postgres".',
           why: 'The contract file imports defineContract from the package for target "mysql".',
-          fix: 'Import defineContract from @prisma/orm-postgres/contract-builder.',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: 'Import defineContract from @prisma/orm-postgres/contract-builder.',
+            },
+          ],
           meta: { contract: './contract.ts', expected: 'postgres', actual: 'mysql' },
         },
       });
@@ -85,7 +90,13 @@ describe('typescriptContractFromPath with the target the config is for', () => {
             message:
               'The TypeScript contract "./contract.ts" exports a value that is not a SQL contract.',
             why: 'A contract file must export the contract that defineContract returns, and this export is something else.',
-            fix: 'Import defineContract from @prisma/orm-postgres/contract-builder and export the contract it returns as the default export or as `export const contract`.',
+            nextActions: [
+              {
+                kind: 'user-choice',
+                label:
+                  'Import defineContract from @prisma/orm-postgres/contract-builder and export the contract it returns as the default export or as `export const contract`.',
+              },
+            ],
             meta: { path: expect.stringMatching(/contract\.ts$/), reason: 'not-a-contract' },
           },
         },
@@ -156,7 +167,12 @@ describe('typescriptContractFromPath with the target the config is for', () => {
           message:
             'The TypeScript contract "./contract.ts" was built for target "mongo", but the config is for target "postgres".',
           why: 'The contract file imports defineContract from the package for target "mongo".',
-          fix: 'Import defineContract from @prisma/orm-postgres/contract-builder.',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: 'Import defineContract from @prisma/orm-postgres/contract-builder.',
+            },
+          ],
           meta: { contract: './contract.ts', expected: 'postgres', actual: 'mongo' },
         },
       });

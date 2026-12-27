@@ -180,9 +180,14 @@ function createVariantAwareMutator<
           `Cannot disconnect ${nameOf(related)}: disconnect takes a list of criteria, and was given ${describeGiven(criteria)}`,
           {
             why: 'Without criteria, disconnect unlinks every related row.',
-            fix: isPromise(criteria)
-              ? 'Await the promise, and pass its result.'
-              : `${isRecord(criteria) ? 'Pass a list, as in disconnect([{ id: 1 }]).' : 'Check the criteria before the call.'} Where the relation allows it, disconnect() without an argument unlinks every related row.`,
+            nextActions: [
+              {
+                kind: 'user-choice',
+                label: isPromise(criteria)
+                  ? 'Await the promise, and pass its result.'
+                  : `${isRecord(criteria) ? 'Pass a list, as in disconnect([{ id: 1 }]).' : 'Check the criteria before the call.'} Where the relation allows it, disconnect() without an argument unlinks every related row.`,
+              },
+            ],
             meta: {
               model: nameOf(related),
               method: 'disconnect',

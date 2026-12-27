@@ -74,7 +74,9 @@ const sqliteDriverDescriptor: ControlDriverDescriptor<'sql', 'sqlite', SqliteCon
     } catch (error) {
       throw errorRuntime('DRIVER.CONNECTION_FAILED', 'Database connection failed', {
         why: error instanceof Error ? error.message : String(error),
-        fix: 'Verify the database file path exists and is accessible',
+        nextActions: [
+          { kind: 'user-choice', label: 'Verify the database file path exists and is accessible' },
+        ],
         meta: {
           path: pathOrMemory,
         },

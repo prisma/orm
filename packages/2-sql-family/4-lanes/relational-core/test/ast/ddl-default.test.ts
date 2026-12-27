@@ -135,7 +135,17 @@ describe('encodeLiteralDefault', () => {
         message:
           'Column "posts"."title" has a default its codec test/text@1 refuses: test/text JSON value must be a string',
         why: "A contract.json that an earlier version emitted, or a migration.ts it planned, can hold a default that this version's codec refuses, and so can either file after a hand edit.",
-        fix: 'If contract.json holds the default, emit the contract again with this version, and correct the default in the contract source if emit refuses it. If a migration.ts sets it, correct it in that file.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'If contract.json holds the default, emit the contract again with this version, and correct the default in the contract source if emit refuses it.',
+          },
+          {
+            kind: 'edit-file',
+            label: 'If a migration.ts sets the default, correct it in that file.',
+          },
+        ],
         meta: {
           table: 'posts',
           column: 'title',

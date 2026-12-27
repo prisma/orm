@@ -208,7 +208,9 @@ export function mysqlDecimalText(text: string): string {
     `"${text}" is not a decimal number. Write decimal text, as in "12.50".`,
     {
       why: 'A Decimal field holds an exact decimal number, written as an optional minus sign, digits, and an optional point and digits after it.',
-      fix: 'Write the value as decimal text, as in "12.50" or "-3".',
+      nextActions: [
+        { kind: 'user-choice', label: 'Write the value as decimal text, as in "12.50" or "-3".' },
+      ],
     },
   );
 }
@@ -276,7 +278,9 @@ export function mysqlLongblobFromHexText(text: string): string {
     `"${text}" is not hex text: write two hexadecimal digits for each byte, as in longblob\`68656c6c6f\`.`,
     {
       why: 'A Bytes value is written as hex text, two hexadecimal digits for each byte.',
-      fix: 'Write the bytes as hex text, as in longblob`68656c6c6f`.',
+      nextActions: [
+        { kind: 'user-choice', label: 'Write the bytes as hex text, as in longblob`68656c6c6f`.' },
+      ],
     },
   );
 }
@@ -398,7 +402,9 @@ export function mysqlDurationText(text: string): string {
     `mysql/duration cannot read "${text}". Write an ISO 8601 duration, as in "PT1H30M".`,
     {
       why: 'mysql/duration holds an ISO 8601 duration as Temporal.Duration writes it: an optional sign, P, then years, months, weeks and days, then T and hours, minutes and seconds. A sign on each component instead is read too.',
-      fix: 'Write the duration in ISO 8601, as in "P1Y2M3DT4H5M6.5S".',
+      nextActions: [
+        { kind: 'user-choice', label: 'Write the duration in ISO 8601, as in "P1Y2M3DT4H5M6.5S".' },
+      ],
     },
   );
 }
@@ -522,7 +528,12 @@ export function renderMysqlEnumType(values: readonly string[] | undefined): stri
       'An enum column type on MySQL or MariaDB needs at least one member.',
       {
         why: 'A native enum column is written with its members, and this column has none.',
-        fix: 'Type the column with a PSL enum or an enumType() that declares its members.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Type the column with a PSL enum or an enumType() that declares its members.',
+          },
+        ],
         meta: { dataType: 'mysql/enum' },
       },
     );

@@ -13,7 +13,7 @@ import { acquireClientQueryLock } from '../client-query-lock';
 import { mysqlConnectionOptions } from '../connection-options';
 import { mysqlDriverDescriptorMetaFor } from '../descriptor-meta';
 import {
-  connectionFix,
+  connectionAdvice,
   connectionLost,
   isFatal,
   MYSQL_CHECK_VIOLATION_ERRORS,
@@ -141,9 +141,14 @@ async function connectControlDriver<Driver>(
     const normalized = normalizeMysqlError(error, server);
     throw errorRuntime('DRIVER.CONNECTION_FAILED', 'Database connection failed', {
       why: normalized instanceof Error ? normalized.message : String(normalized),
-      fix:
-        connectionFix(error) ??
-        'Verify the database URL, ensure the database is reachable, and confirm credentials/permissions',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            connectionAdvice(error) ??
+            'Verify the database URL, ensure the database is reachable, and confirm credentials/permissions',
+        },
+      ],
       meta: { ...redactDatabaseUrl(url) },
       cause: error,
     });

@@ -220,7 +220,12 @@ describe('resolveOptionalPostgresBinding with a narrowed list of kinds', () => {
       expect.objectContaining({
         code: 'RUNTIME.BINDING_INVALID',
         message: "The binding option must have kind 'url' or 'pgPool'",
-        fix: "Pass binding: { kind: 'url', url } or { kind: 'pgPool', pool }.",
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: "Pass binding: { kind: 'url', url } or { kind: 'pgPool', pool }.",
+          },
+        ],
         meta: {
           extension: 'test-client',
           reason: 'unknown binding kind',
@@ -258,7 +263,13 @@ describe('resolveOptionalPostgresBinding with a narrowed list of kinds', () => {
       expect.objectContaining({
         code: 'RUNTIME.BINDING_INVALID',
         message: 'The pg option is a pg.Client, which this client does not take',
-        fix: "Pass a pg.Pool as pg, or binding: { kind: 'url', url } or { kind: 'pgPool', pool }.",
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              "Pass a pg.Pool as pg, or binding: { kind: 'url', url } or { kind: 'pgPool', pool }.",
+          },
+        ],
         meta: { extension: 'test-client', reason: 'refused pg input', receivedKind: 'pgClient' },
       }),
     );

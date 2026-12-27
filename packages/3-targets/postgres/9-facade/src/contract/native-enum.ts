@@ -45,7 +45,9 @@ function buildNativeEnumHandle<
       'CONTRACT.ENUM_INVALID',
       `nativeEnum("${name}"): the Postgres type name must be a non-empty string.`,
       {
-        fix: 'Pass a non-empty Postgres type name to .map(typeName).',
+        nextActions: [
+          { kind: 'user-choice', label: 'Pass a non-empty Postgres type name to .map(typeName).' },
+        ],
         meta: { enumName: name, reason: 'empty type name' },
       },
     );
@@ -92,7 +94,12 @@ export function nativeEnum<
 >(name: Name, ...members: Members): NativeEnumHandle<Name, Name, Members> {
   if (name.trim().length === 0) {
     throw postgresError('CONTRACT.ENUM_INVALID', 'nativeEnum(): name must be a non-empty string.', {
-      fix: 'Pass a non-empty entity name as the first argument to nativeEnum().',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: 'Pass a non-empty entity name as the first argument to nativeEnum().',
+        },
+      ],
       meta: { enumName: name, reason: 'empty name' },
     });
   }
@@ -102,7 +109,9 @@ export function nativeEnum<
       `nativeEnum("${name}"): must have at least one member.`,
       {
         why: 'Postgres rejects CREATE TYPE ... AS ENUM () with no labels.',
-        fix: 'Declare at least one member value after the name.',
+        nextActions: [
+          { kind: 'user-choice', label: 'Declare at least one member value after the name.' },
+        ],
         meta: { enumName: name, reason: 'zero members' },
       },
     );
@@ -115,7 +124,7 @@ export function nativeEnum<
         'CONTRACT.ENUM_INVALID',
         `nativeEnum("${name}"): duplicate member value "${value}". Member values must be unique.`,
         {
-          fix: 'Remove the duplicate member value.',
+          nextActions: [{ kind: 'user-choice', label: 'Remove the duplicate member value.' }],
           meta: { enumName: name, member: value, reason: 'duplicate member value' },
         },
       );

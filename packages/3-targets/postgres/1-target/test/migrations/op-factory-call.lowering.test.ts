@@ -394,7 +394,13 @@ describe('AlterColumnTypeCall', () => {
   it('advises parentheses when USING is refused', () => {
     expect(() => alter({ using: { kind: 'sql', sql: '"age" FROM "user"' } })).toThrow(
       expect.objectContaining({
-        fix: expect.stringContaining('wrap it in parentheses'),
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Write using as one SQL expression over the column, such as "age"::int8. If it holds a comma or a keyword such as FROM outside parentheses, wrap it in parentheses.',
+          },
+        ],
       }),
     );
   });

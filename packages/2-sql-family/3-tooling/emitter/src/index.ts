@@ -68,7 +68,12 @@ function generateAggregateTypes(options?: GenerateContractTypesOptions): string 
       `Aggregate '${ambiguity.operation}' has no single result type over codec '${ambiguity.codecId}': traits ${ambiguity.traits.join(', ')} all claim it.`,
       {
         why: 'Emitted result types must name one codec per aggregate and input.',
-        fix: `Contribute an exact descriptor for '${ambiguity.operation}' over '${ambiguity.codecId}', or narrow the overlapping trait contributions.`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: `Contribute an exact descriptor for '${ambiguity.operation}' over '${ambiguity.codecId}', or narrow the overlapping trait contributions.`,
+          },
+        ],
         meta: {
           operation: ambiguity.operation,
           codecId: ambiguity.codecId,
@@ -119,7 +124,7 @@ function renderAggregateResult(
       `Aggregate '${descriptor.operation}' declares its own input's codec as its result but answers calls that carry no input.`,
       {
         why: 'A result that reuses its input needs an input to reuse.',
-        fix: 'Name the result codec on the descriptor.',
+        nextActions: [{ kind: 'user-choice', label: 'Name the result codec on the descriptor.' }],
         meta: { operation: descriptor.operation },
       },
     );
@@ -130,7 +135,12 @@ function renderAggregateResult(
       `Aggregate '${descriptor.operation}' names result codec '${output}', which the stack does not contribute.`,
       {
         why: 'An emitted result type names a codec in the contract codec map; a codec the stack does not contribute has no emitted type to name.',
-        fix: 'Contribute the codec, or declare a result codec the stack contributes.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Contribute the codec, or declare a result codec the stack contributes.',
+          },
+        ],
         meta: { operation: descriptor.operation, outputCodecId: output },
       },
     );
@@ -354,7 +364,13 @@ function generateDocumentScopedStorageTypesType(types: SqlStorage['types']): str
         `Unknown storage type kind for "${typeName}" in document-scoped storage.types; expected a codec-instance triple.`,
         {
           why: 'A storage.types entry is not a codec-instance triple, so its column type cannot be emitted.',
-          fix: 'Regenerate the contract from its authoring source; storage.types entries must carry codecId and dataType.',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                'Regenerate the contract from its authoring source; storage.types entries must carry codecId and dataType.',
+            },
+          ],
           meta: { type: typeName },
         },
       );
@@ -400,7 +416,13 @@ function namespaceSerializedKind(ns: Namespace): string {
     `Namespace '${ns.id}' has no string kind — all namespaces must be target concretions with a defined kind property.`,
     {
       why: 'The namespace is not a target concretion, so the emitter cannot serialize its kind.',
-      fix: 'Regenerate the contract with a target pack that materializes every namespace as a target concretion.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Regenerate the contract with a target pack that materializes every namespace as a target concretion.',
+        },
+      ],
       meta: { namespace: ns.id },
     },
   );

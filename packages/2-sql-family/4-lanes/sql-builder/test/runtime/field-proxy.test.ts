@@ -76,7 +76,12 @@ describe('createFieldProxy', () => {
       expect.objectContaining({
         code: 'ORM.COLUMN_AMBIGUOUS',
         message: 'Column "id" is in more than one joined table (users, posts)',
-        fix: 'Name the table the column comes from: f.users.id or f.posts.id',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Name the table the column comes from: f.users.id or f.posts.id',
+          },
+        ],
         meta: { column: 'id', candidates: ['users', 'posts'] },
       }),
     );
@@ -95,7 +100,13 @@ describe('createFieldProxy', () => {
     expect(() => proxy['display name']).toThrow(
       expect.objectContaining({
         code: 'ORM.COLUMN_AMBIGUOUS',
-        fix: "Name the table the column comes from: f['user-profiles']['display name'] or f.users['display name']",
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              "Name the table the column comes from: f['user-profiles']['display name'] or f.users['display name']",
+          },
+        ],
       }),
     );
   });
@@ -112,7 +123,13 @@ describe('createFieldProxy', () => {
     const proxy = createFieldProxy(scope) as Record<string, unknown>;
     expect(() => proxy['id']).toThrow(
       expect.objectContaining({
-        fix: "Name the table the column comes from: f['user\\u000aprofiles'].id or f.users.id",
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              "Name the table the column comes from: f['user\\u000aprofiles'].id or f.users.id",
+          },
+        ],
       }),
     );
   });

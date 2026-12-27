@@ -67,13 +67,19 @@ export function errorPostgresMigrationStackMissing(operation: string): CliStruct
     `PostgresMigration.${operation} requires a control adapter`,
     {
       why: `PostgresMigration.${operation} was invoked on an instance constructed without a ControlStack, so the stored controlAdapter is undefined and the operation cannot lower its plan.`,
-      fix: 'Construct the migration via the migration CLI entrypoint (which assembles a ControlStack from the loaded prisma.config.ts), or pass a ControlStack containing a Postgres adapter to the migration constructor in test fixtures.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Construct the migration via the migration CLI entrypoint (which assembles a ControlStack from the loaded prisma.config.ts), or pass a ControlStack containing a Postgres adapter to the migration constructor in test fixtures.',
+        },
+      ],
       meta: { operation },
     },
   );
 }
 
-const TEMPORAL_UNAVAILABLE_FIX =
+const TEMPORAL_UNAVAILABLE_ADVICE =
   'Run on a runtime with Temporal available, install a Temporal polyfill before creating the client, or write the column as a convenience type at its default, which needs no Temporal: `DateTime` reads a JavaScript `Date`, and `Date`, `Time` and `Duration` read ISO 8601 strings.';
 
 export function errorTemporalUnavailable(codecId: string, operation: string): StructuredError {
@@ -82,7 +88,7 @@ export function errorTemporalUnavailable(codecId: string, operation: string): St
     `Codec '${codecId}' cannot ${operation} a value because this runtime has no global Temporal implementation.`,
     {
       why: 'Temporal-backed codecs read and write their values through the global Temporal API, which this runtime does not provide.',
-      fix: TEMPORAL_UNAVAILABLE_FIX,
+      nextActions: [{ kind: 'user-choice', label: TEMPORAL_UNAVAILABLE_ADVICE }],
       meta: { codecId, operation },
     },
   );
@@ -94,7 +100,7 @@ export function errorTemporalUnavailableForDefault(generatorId: string): Structu
     `Mutation default generator '${generatorId}' cannot produce a value because this runtime has no global Temporal implementation.`,
     {
       why: 'The generator answers a Temporal-backed column, so the value it produces is a Temporal value, which this runtime cannot construct.',
-      fix: TEMPORAL_UNAVAILABLE_FIX,
+      nextActions: [{ kind: 'user-choice', label: TEMPORAL_UNAVAILABLE_ADVICE }],
       meta: { generatorId },
     },
   );
@@ -115,7 +121,12 @@ export function errorTemporalUnrepresentable(options: {
     `Codec '${codecId}' cannot represent the value ${direction}: ${JSON.stringify(value)} — ${detail}. Use ${stringType} to carry this column as ISO 8601 text.`,
     {
       why: `${detail}. Temporal is the authoritative parser and range check for this codec, so a value it cannot express has no representation on this column.`,
-      fix: `Author the column as ${stringType} to read and write it as ISO 8601 text, which holds every value the database accepts.`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `Author the column as ${stringType} to read and write it as ISO 8601 text, which holds every value the database accepts.`,
+        },
+      ],
       meta: { codecId, operation, value, stringType },
       ...(options.cause === undefined ? {} : { cause: options.cause }),
     },
@@ -133,7 +144,12 @@ export function errorTemporalWrongType(
     `Codec '${codecId}' encodes a ${temporalTag}, but received ${received}.`,
     {
       why: "The codec serializes through the Temporal value's own toString(). A different type reaches PostgreSQL in a spelling it does not accept, and the resulting error names the column rather than the codec.",
-      fix: `Pass a ${temporalTag}, or author the column with its ${stringType} type to write ISO 8601 text.`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `Pass a ${temporalTag}, or author the column with its ${stringType} type to write ISO 8601 text.`,
+        },
+      ],
       meta: { codecId, temporalTag, stringType, received },
     },
   );
@@ -145,7 +161,13 @@ export function errorBigNumberWrongType(codecId: string, received: string): Stru
     `Codec '${codecId}' writes a BigNumber, but received ${received}.`,
     {
       why: 'The codec writes the decimal text a BigNumber prints, which keeps every digit. A number holds only about 16 significant digits, so the field does not accept one, and it does not accept decimal text, which Decimal(as: string) reads and writes.',
-      fix: 'Pass a BigNumber imported from @prisma/orm-postgres/runtime, such as new BigNumber("12.50"), or author the field as Decimal(as: string) to write decimal text.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Pass a BigNumber imported from @prisma/orm-postgres/runtime, such as new BigNumber("12.50"), or author the field as Decimal(as: string) to write decimal text.',
+        },
+      ],
       meta: { codecId, received },
     },
   );
@@ -158,7 +180,13 @@ export function errorDateStyleNotIso(codecId: string, received: string): Structu
     `Codec '${codecId}' read ${JSON.stringify(received)}, which PostgreSQL prints only when the connection's DateStyle is not ISO: the driver could not ensure the DateStyle=ISO the PostgreSQL target requires. Prisma reads dates and times only in DateStyle ISO.`,
     {
       why: 'PostgreSQL prints a date or timestamp in the DateStyle of the connection. The PostgreSQL driver ensures DateStyle=ISO on every connection it uses: it starts each connection it opens with it, and sets it on a connection the application supplies before first use. A statement that sets DateStyle on a connection undoes that, and so does a connection pooler between Prisma and PostgreSQL that drops the startup option or runs each statement on another server connection. A write that returns its row, such as create(), gets the row from the same statement, and Prisma decodes it only after PostgreSQL has run the statement: a single statement outside a transaction is already committed when this error is raised, and a transaction that ends with this error is rolled back.',
-      fix: "Do not change DateStyle on a connection Prisma uses. Behind a connection pooler, set DateStyle on the role or database (ALTER ROLE <role> SET DateStyle = 'ISO'), so every server connection holds it.",
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            "Do not change DateStyle on a connection Prisma uses. Behind a connection pooler, set DateStyle on the role or database (ALTER ROLE <role> SET DateStyle = 'ISO'), so every server connection holds it.",
+        },
+      ],
       meta: { codecId, received: received.slice(0, 100) },
     },
   );
@@ -170,7 +198,7 @@ export function errorLcMonetaryNotC(
   received: string,
   { twoFractionDigits }: { readonly twoFractionDigits: boolean },
 ): StructuredError {
-  const fix =
+  const advice =
     "Set lc_monetary to C for the role or the database: ALTER ROLE <role> SET lc_monetary = 'C', or ALTER DATABASE <database> SET lc_monetary = 'C'. This applies to server connections opened afterwards; a connection pooler's existing server connections keep the old value until they are replaced. On a direct connection, not through a pooler, you can instead add options=-c%20lc_monetary%3DC to the connection URL.";
   const scaledRowsWarning =
     'Warning: this locale stores money in whole units or in thousandths, so money values Prisma wrote while it was in effect are stored in its units (1234.56 is stored as 1235 under ja_JP). After lc_monetary is changed to C, those rows read back as wrong amounts, with no error. Check or correct the money rows written while this locale was in effect before you change the setting.';
@@ -179,7 +207,12 @@ export function errorLcMonetaryNotC(
     `Codec '${codecId}' read ${JSON.stringify(received)}, which is money as a locale other than C prints it. Prisma reads money only in the form the C locale prints, as in $1,234.56 and -$1,234.56.`,
     {
       why: "PostgreSQL prints a money value in the lc_monetary locale of the connection, with that locale's currency symbol, separators and sign. PostgreSQL takes lc_monetary from the server's configuration, the database, the role, a startup option or a SET statement; Prisma does not set it, and here it prints another locale's form. A write that returns its row, such as create(), gets the row from the same statement, and Prisma decodes it only after PostgreSQL has run the statement: a single statement outside a transaction is already committed when this error is raised, and a transaction that ends with this error is rolled back.",
-      fix: twoFractionDigits ? fix : `${fix} ${scaledRowsWarning}`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: twoFractionDigits ? advice : `${advice} ${scaledRowsWarning}`,
+        },
+      ],
       meta: { codecId, received: received.slice(0, 100) },
     },
   );
@@ -192,7 +225,13 @@ export function errorTimestampTextWrongType(codecId: string, received: string): 
     `Codec '${codecId}' writes ISO 8601 text, but received ${received}.`,
     {
       why: "The codec sends its value to PostgreSQL unchanged. A Date would be sent in the process's local time zone, and a timestamp column without a time zone would store the wrong wall-clock time.",
-      fix: 'Pass the timestamp as ISO 8601 text, such as "2024-01-02T03:04:05.678". If the value came from a generated default, emit the contract again: a contract emitted by an earlier version pairs this column with timestampNow, which generates a Date.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Pass the timestamp as ISO 8601 text, such as "2024-01-02T03:04:05.678". If the value came from a generated default, emit the contract again: a contract emitted by an earlier version pairs this column with timestampNow, which generates a Date.',
+        },
+      ],
       meta: { codecId, received },
     },
   );
@@ -204,7 +243,13 @@ export function errorTemporalNonIsoCalendar(codecId: string, calendarId: string)
     `Codec '${codecId}' accepts only the iso8601 calendar, but the value carries '${calendarId}'.`,
     {
       why: 'PostgreSQL stores no calendar alongside a date, so a non-ISO calendar would be discarded on write and the value would read back as a different date than the one authored.',
-      fix: 'Convert the value with .withCalendar("iso8601") before writing if the ISO projection is what you mean to store.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Convert the value with .withCalendar("iso8601") before writing if the ISO projection is what you mean to store.',
+        },
+      ],
       meta: { codecId, calendarId },
     },
   );

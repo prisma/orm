@@ -629,7 +629,12 @@ function refuseUnsafeCopyExpressions(
       `${call}: ${option}.${column} ${JSON.stringify(expression.sql)} holds ${refused}, which could end or extend the INSERT … SELECT statement it is written into`,
       {
         why: 'A copy expression or a temporary value is written into the SELECT that copies the rows into the rebuilt table. The check refuses a semicolon, a SQL comment, dollar quoting, and a comma or a statement keyword outside parentheses, since each could end or extend that statement; it does not check that the text is valid SQL.',
-        fix: `Write ${option}.${column} as one SQL expression over the old table's columns, such as CAST("${column}" AS INTEGER). If it holds a comma or a keyword such as FROM outside parentheses, wrap it in parentheses.`,
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: `Write ${option}.${column} as one SQL expression over the old table's columns, such as CAST("${column}" AS INTEGER). If it holds a comma or a keyword such as FROM outside parentheses, wrap it in parentheses.`,
+          },
+        ],
         meta: { call, field: `${option}.${column}`, expression: expression.sql, refused },
       },
     );
@@ -661,7 +666,12 @@ function refuseUnknownCopyExpressionColumns(
     `${call}: ${unknown.option} names no column of the new table. Its columns are ${columns.map((column) => JSON.stringify(column)).join(', ')}.`,
     {
       why: 'Each key of copyExpressions and temporaryValues, and each entry of retypedColumns, names a column of the new table. One that names no column applies to nothing, so the column meant would be copied unchanged or left without a value, or its values would go unchecked.',
-      fix: 'Name a column in contractTable.columns, with the same letters and case.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: 'Name a column in contractTable.columns, with the same letters and case.',
+        },
+      ],
       meta: { call, key: unknown.key, columns },
     },
   );
@@ -686,7 +696,12 @@ function refuseMisplacedTemporaryValues(
         `${call}: temporaryValues.${column} names a column the old table already has, so the copy would replace every value of it.`,
         {
           why: 'A temporary value fills a new column in the existing rows. A column the old table has keeps its values through the copy, or is converted by a copy expression.',
-          fix: `Remove temporaryValues.${column}. To change the values of "${column}", write a conversion in copyExpressions.${column} instead.`,
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: `Remove temporaryValues.${column}. To change the values of "${column}", write a conversion in copyExpressions.${column} instead.`,
+            },
+          ],
           meta: { call, column, reason: 'existingColumn' },
         },
       );
@@ -697,7 +712,12 @@ function refuseMisplacedTemporaryValues(
         `${call}: "${column}" is named in both copyExpressions and temporaryValues, so it would be filled twice.`,
         {
           why: 'A column is filled either by the conversion in copyExpressions or by a temporary value, not both.',
-          fix: `Keep one of copyExpressions.${column} and temporaryValues.${column}.`,
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: `Keep one of copyExpressions.${column} and temporaryValues.${column}.`,
+            },
+          ],
           meta: { call, column, reason: 'alsoConverted' },
         },
       );

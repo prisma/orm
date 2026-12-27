@@ -31,7 +31,13 @@ function buildPostgresCodecRegistry(
         `Codec "${descriptor.codecId}" represents data type "${descriptor.dataType}", which no component registers.`,
         {
           why: 'A parameter of this codec is written with a cast named by its data type.',
-          fix: 'Pass the data type beside the codec: in `dataTypes` of createPostgresAdapter, or in the `dataTypes` of the extension that contributes the codec.',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                'Pass the data type beside the codec: in `dataTypes` of createPostgresAdapter, or in the `dataTypes` of the extension that contributes the codec.',
+            },
+          ],
           meta: { codecId: descriptor.codecId, dataType: descriptor.dataType },
         },
       );

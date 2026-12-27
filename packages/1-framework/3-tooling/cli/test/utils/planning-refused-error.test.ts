@@ -1,5 +1,6 @@
 import { asNamespaceId } from '@internal/contract/types';
 import type { ResolvedEnumValueRenameStatement } from '@internal/framework-components/control';
+import { ifDefined } from '@internal/utils/defined';
 import { describe, expect, it } from 'vitest';
 import { errorMigrationPlanningFailed } from '../../src/utils/cli-errors';
 import { planningRefusedError } from '../../src/utils/planning-refused-error';
@@ -88,29 +89,35 @@ describe('a planning refusal that can be written by hand', () => {
     ]);
   });
 
-  it('gives the general advice as an alternative after the plan when no conflict has advice of its own', () => {
-    const { why: _, ...unadvised } = conflict;
-    const { nextActions } = planningRefusedError([unadvised], {
-      invocation: PROJECT,
-      migrationPlan: { from: reference('sha256:0123'), to: { kind: 'default' } },
-      statements: [{ verb: 'rename', text: 'Status.ACTIVE:Status.X' }],
-      resolved: [active],
-      targetId: 'postgres',
-    });
+  it.each([
+    ['has no why', undefined],
+    ['has an empty why', ' \n'],
+  ])(
+    'gives the general advice as an alternative after the plan when the conflict %s',
+    (_name, why) => {
+      const { why: _, ...unadvised } = conflict;
+      const { nextActions } = planningRefusedError([{ ...unadvised, ...ifDefined('why', why) }], {
+        invocation: PROJECT,
+        migrationPlan: { from: reference('sha256:0123'), to: { kind: 'default' } },
+        statements: [{ verb: 'rename', text: 'Status.ACTIVE:Status.X' }],
+        resolved: [active],
+        targetId: 'postgres',
+      });
 
-    expect(nextActions).toEqual([
-      {
-        kind: 'user-choice',
-        label: expect.stringContaining('To write the rewrites by hand, plan the change without'),
-      },
-      {
-        kind: 'run-command',
-        label: 'Or inspect conflicts',
-        command: '{bin} db verify --schema-only',
-      },
-      { kind: 'user-choice', label: 'Or ensure the database is empty' },
-    ]);
-  });
+      expect(nextActions).toEqual([
+        {
+          kind: 'user-choice',
+          label: expect.stringContaining('To write the rewrites by hand, plan the change without'),
+        },
+        {
+          kind: 'run-command',
+          label: 'Or inspect conflicts',
+          command: '{bin} db verify --schema-only',
+        },
+        { kind: 'user-choice', label: 'Or ensure the database is empty' },
+      ]);
+    },
+  );
 
   it('gives the same general advice as the planning failure itself, as an alternative', () => {
     const { why: _, ...unadvised } = conflict;

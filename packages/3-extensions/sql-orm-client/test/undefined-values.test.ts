@@ -172,24 +172,43 @@ describe('an object filter with a field whose value is undefined', () => {
     expect(await refusal(call)).toEqual(undefinedFilter(model, field, method));
   });
 
-  it('names the field, the reason and both fixes', async () => {
+  it('names the field, the reason and both ways out', async () => {
     expect(await refusal(({ Post }) => Post.where({ title: undefined }))).toMatchObject({
       message: 'Cannot filter Post on title: its value is undefined',
       why: 'Leaving the field out would match rows the filter does not name.',
-      fix: 'If title is required, check it before the query. If the filter is optional, write .with((q) => title !== undefined && q.where({ title })), which matches more rows when there is no value. To match rows that have no value, pass null.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'If title is required, check it before the query. If the filter is optional, write .with((q) => title !== undefined && q.where({ title })), which matches more rows when there is no value. To match rows that have no value, pass null.',
+        },
+      ],
     });
   });
 
-  it.each<[string, (client: Client) => unknown]>([
-    ['first', ({ Post }) => Post.first({ title: undefined })],
-    ['firstOrThrow', ({ Post }) => Post.firstOrThrow({ title: undefined })],
-    ['whereUnique', ({ Post }) => Post.whereUnique({ id: undefined })],
+  it.each<[string, (client: Client) => unknown, string]>([
+    [
+      'first',
+      ({ Post }) => Post.first({ title: undefined }),
+      'Check title before the query: without it, first could return any row. To match rows that have no value, pass null.',
+    ],
+    [
+      'firstOrThrow',
+      ({ Post }) => Post.firstOrThrow({ title: undefined }),
+      'Check title before the query: without it, firstOrThrow could return any row. To match rows that have no value, pass null.',
+    ],
+    [
+      'whereUnique',
+      ({ Post }) => Post.whereUnique({ id: undefined }),
+      'Check id before the call: whereUnique names one row by its values. Leave the field out if it is not one of them.',
+    ],
     [
       'connect',
       ({ User }) =>
         User.where({ id: 1 }).updateFirst({
           posts: (posts: LooseRelationMutator) => posts.connect({ id: undefined }),
         }),
+      'Check id before the call: connect names one row by its values. Leave the field out if it is not one of them.',
     ],
     [
       'a nested where',
@@ -197,10 +216,11 @@ describe('an object filter with a field whose value is undefined', () => {
         User.where({ id: 1 }).updateFirst({
           posts: (posts: LooseRelationMutator) => posts.where({ id: undefined }).deleteAll(),
         }),
+      'If id is required, check it before the query. If the filter is optional, call where only when there is a value, as in id !== undefined ? rows.where({ id }).deleteAll() : rows.deleteAll(), which writes every related row when there is no value; return [] in its place to write none. To match rows that have no value, pass null.',
     ],
-  ])('%s does not suggest with, which is wrong or missing there', async (_name, call) => {
+  ])('%s does not suggest with, which is wrong or missing there', async (_name, call, advice) => {
     expect(await refusal(call)).toMatchObject({
-      fix: expect.not.stringContaining('.with('),
+      nextActions: [{ kind: 'user-choice', label: advice }],
     });
   });
 
@@ -210,7 +230,13 @@ describe('an object filter with a field whose value is undefined', () => {
         User.where((user: Row) => user['posts']?.['some']?.({ title: undefined })),
       ),
     ).toMatchObject({
-      fix: 'If title is required, check it before the query. If the filter is optional, put the whole relation condition inside with: .with((q) => title !== undefined && q.where((row) => row.posts.some({ title }))). To match rows that have no value, pass null.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'If title is required, check it before the query. If the filter is optional, put the whole relation condition inside with: .with((q) => title !== undefined && q.where((row) => row.posts.some({ title }))). To match rows that have no value, pass null.',
+        },
+      ],
     });
   });
 
@@ -248,11 +274,11 @@ describe('an argument that was passed and is undefined, or is no filter at all',
     },
   );
 
-  it('a promise is refused, and the fix says to await it', async () => {
+  it('a promise is refused, and the advice says to await it', async () => {
     const buildFilter = async () => ({ id: 1 });
     expect(await refusal(({ Post }) => Post.where(buildFilter()))).toMatchObject({
       message: 'Cannot filter Post: where was given a promise, not a filter',
-      fix: 'Await the promise, and pass its result.',
+      nextActions: [{ kind: 'user-choice', label: 'Await the promise, and pass its result.' }],
       meta: { model: 'Post', method: 'where', problem: 'not-a-filter' },
     });
     expect(
@@ -352,8 +378,10 @@ describe('an argument that was passed and is undefined, or is no filter at all',
         }),
       'If id is required, check it before the query. If the filter is optional, call where only when there is a value, as in id !== undefined ? rows.where({ id }).deleteAll() : rows.deleteAll(), which writes every related row when there is no value; return [] in its place to write none. To match rows that have no value, pass null.',
     ],
-  ])('the fix for %s', async (_name, call, fix) => {
-    expect(await refusal(call)).toMatchObject({ fix });
+  ])('the advice for %s', async (_name, call, advice) => {
+    expect(await refusal(call)).toMatchObject({
+      nextActions: [{ kind: 'user-choice', label: advice }],
+    });
   });
 
   it.each<[string, (client: Client) => unknown]>([
@@ -444,14 +472,14 @@ describe('cursor', () => {
       'Pass an object with a value for each field of the order, as in cursor({ id: lastId }).',
       'not-a-filter',
     ],
-  ])('refuses %s', async (_name, values, fix, problem) => {
+  ])('refuses %s', async (_name, values, advice, problem) => {
     expect(
       await refusal((client) =>
         ordered(client).cursor(blindCast<Filter, 'a JavaScript caller'>(values)),
       ),
     ).toMatchObject({
       code: 'ORM.ARGUMENT_INVALID',
-      fix,
+      nextActions: [{ kind: 'user-choice', label: advice }],
       meta: { model: 'Post', method: 'cursor', problem },
     });
   });

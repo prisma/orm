@@ -768,7 +768,13 @@ describe('PostgresMigration op-builder methods with a ControlStack', () => {
         code: 'MIGRATION.COLUMN_TYPE_UNREADABLE',
         message:
           'alterColumnType({ schema: "public", table: "User", column: "age" }): it has no `type`',
-        fix: 'Pass `{ schema, table, column, type, using? }`, with `type` written as a migration writes it, such as int4 or varchar(20).',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Pass `{ schema, table, column, type, using? }`, with `type` written as a migration writes it, such as int4 or varchar(20).',
+          },
+        ],
       }),
     );
   });

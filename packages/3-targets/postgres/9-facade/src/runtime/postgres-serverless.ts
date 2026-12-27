@@ -68,7 +68,9 @@ export type PostgresServerlessOptions<
 function closedConnectionError() {
   return postgresError('DRIVER.NOT_CONNECTED', 'Postgres connection is closed', {
     why: 'close() was called on this connection, or the await using scope that held it has ended.',
-    fix: 'Call connect({ url }) again to open a new connection.',
+    nextActions: [
+      { kind: 'user-choice', label: 'Call connect({ url }) again to open a new connection.' },
+    ],
     meta: { extension: 'postgres' },
   });
 }
@@ -76,7 +78,13 @@ function closedConnectionError() {
 function connectionFailedError(url: string, cause: unknown) {
   return postgresError('DRIVER.CONNECTION_FAILED', 'Database connection failed', {
     why: cause instanceof Error ? cause.message : String(cause),
-    fix: 'Verify the database URL, ensure the database is reachable, and confirm credentials/permissions',
+    nextActions: [
+      {
+        kind: 'user-choice',
+        label:
+          'Verify the database URL, ensure the database is reachable, and confirm credentials/permissions',
+      },
+    ],
     meta: { extension: 'postgres', ...redactDatabaseUrl(url) },
     cause,
   });

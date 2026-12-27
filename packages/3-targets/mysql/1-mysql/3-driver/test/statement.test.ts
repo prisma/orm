@@ -43,7 +43,7 @@ describe('statementFor', () => {
     },
   );
 
-  it('says the driver could not confirm utf8mb4, and gives a fix for a changed character set and for a server that does not report it', () => {
+  it('says the driver could not confirm utf8mb4, and gives advice for a changed character set and for a server that does not report it', () => {
     expect(() =>
       statementFor(
         connectionReading({ charset: 'latin1', maxLength: 1 }),
@@ -57,9 +57,13 @@ describe('statementFor', () => {
           /^The driver could not confirm that MySQL reads this connection's statements as utf8mb4/,
         ),
         why: expect.not.stringContaining('so a statement on this connection changed it'),
-        fix: expect.stringMatching(
-          /SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci.*character_set_client back to the server's session_track_system_variables/s,
-        ),
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              "If a statement changed the character set: do not change it on a connection Prisma uses. A raw SET run outside a transaction stays on whichever pooled connection ran it; restart the client to close that connection. A statement that needs another character set must run in a transaction or on a connection you hold, which must set it back before it is released, with SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci. If no statement changed it: add character_set_client back to the server's session_track_system_variables, as in MySQL's default, and restart the client.",
+          },
+        ],
       }),
     );
   });

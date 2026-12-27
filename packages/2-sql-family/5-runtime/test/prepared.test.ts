@@ -371,7 +371,13 @@ describe('runtime.prepare', () => {
       code: 'RUNTIME.PREPARE_MISSING_PARAM',
       message: "Prepared statement parameter 'userId' is undefined",
       meta: { name: 'userId', problem: 'undefined-param-value' },
-      fix: 'Pass a value for \'userId\'. To write no value, pass null. null is a value, not "no filter": it never removes the condition. If the filter is optional, prepare a second statement without the parameter, and run it when there is no value.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Pass a value for \'userId\'. To write no value, pass null. null is a value, not "no filter": it never removes the condition. If the filter is optional, prepare a second statement without the parameter, and run it when there is no value.',
+        },
+      ],
     });
     expect(driver.__spies.query).not.toHaveBeenCalled();
     expect(driver.__spies.execute).not.toHaveBeenCalled();

@@ -124,13 +124,19 @@ export function errorSqliteMigrationStackMissing(operation: string): CliStructur
     `SqliteMigration.${operation} requires a control adapter`,
     {
       why: `SqliteMigration.${operation} was invoked on an instance constructed without a ControlStack, so the stored controlAdapter is undefined and the operation cannot lower its DDL node.`,
-      fix: 'Construct the migration via the migration CLI entrypoint (which assembles a ControlStack from the loaded prisma.config.ts), or pass a ControlStack containing a SQLite adapter to the migration constructor in test fixtures.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Construct the migration via the migration CLI entrypoint (which assembles a ControlStack from the loaded prisma.config.ts), or pass a ControlStack containing a SQLite adapter to the migration constructor in test fixtures.',
+        },
+      ],
       meta: { operation },
     },
   );
 }
 
-const TEMPORAL_UNAVAILABLE_FIX =
+const TEMPORAL_UNAVAILABLE_ADVICE =
   'Run on a runtime with Temporal available, install a Temporal polyfill before creating the client, or write the column as a convenience type at its default, which needs no Temporal: `DateTime` reads a JavaScript `Date`, and `Date`, `Time` and `Duration` read ISO 8601 strings.';
 
 export function errorTemporalUnavailable(codecId: string, operation: string): StructuredError {
@@ -139,7 +145,7 @@ export function errorTemporalUnavailable(codecId: string, operation: string): St
     `Codec '${codecId}' cannot ${operation} a value because this runtime has no global Temporal implementation.`,
     {
       why: 'Temporal-backed codecs read and write their values through the global Temporal API, which this runtime does not provide.',
-      fix: TEMPORAL_UNAVAILABLE_FIX,
+      nextActions: [{ kind: 'user-choice', label: TEMPORAL_UNAVAILABLE_ADVICE }],
       meta: { codecId, operation },
     },
   );
@@ -151,7 +157,7 @@ export function errorTemporalUnavailableForDefault(generatorId: string): Structu
     `Mutation default generator '${generatorId}' cannot produce a value because this runtime has no global Temporal implementation.`,
     {
       why: 'The generator answers a Temporal-backed column, so the value it produces is a Temporal value, which this runtime cannot construct.',
-      fix: TEMPORAL_UNAVAILABLE_FIX,
+      nextActions: [{ kind: 'user-choice', label: TEMPORAL_UNAVAILABLE_ADVICE }],
       meta: { generatorId },
     },
   );
@@ -168,7 +174,12 @@ export function errorTemporalWrongType(
     `Codec '${codecId}' encodes a ${temporalTag}, but received ${received}.`,
     {
       why: "The codec writes the Temporal value's own ISO 8601 text. A value of another type has no text the column holds.",
-      fix: `Pass a ${temporalTag}, or author the column with its ${stringType} type to write ISO 8601 text.`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `Pass a ${temporalTag}, or author the column with its ${stringType} type to write ISO 8601 text.`,
+        },
+      ],
       meta: { codecId, temporalTag, stringType, received },
     },
   );
@@ -180,7 +191,13 @@ export function errorTemporalNonIsoCalendar(codecId: string, calendarId: string)
     `Codec '${codecId}' accepts only the iso8601 calendar, but the value carries '${calendarId}'.`,
     {
       why: 'SQLite stores no calendar alongside a date, so a non-ISO calendar would be discarded on write and the value would read back as a different date than the one authored.',
-      fix: 'Convert the value with .withCalendar("iso8601") before writing if the ISO projection is what you mean to store.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Convert the value with .withCalendar("iso8601") before writing if the ISO projection is what you mean to store.',
+        },
+      ],
       meta: { codecId, calendarId },
     },
   );
@@ -199,7 +216,13 @@ export function errorDateTimeUnreadable(options: {
     `Codec '${codecId}' cannot read the value SQLite returned: ${JSON.stringify(value)}. ${detail}`,
     {
       why: "SQLite stores dates and times as text and checks none of it, so a row written outside Prisma can hold text that is not a value of the column's type.",
-      fix: 'Rewrite the row in the form the column stores, or read the column with a type that holds its text, such as String.',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Rewrite the row in the form the column stores, or read the column with a type that holds its text, such as String.',
+        },
+      ],
       meta: { codecId, value: value.slice(0, 100) },
       ...ifDefined('cause', options.cause),
     },
@@ -219,7 +242,9 @@ export function errorDateTimeUnwritable(options: {
     `Codec '${codecId}' cannot write ${received}. ${detail}`,
     {
       why: 'SQLite stores dates and times as text in one form for each value, so the column sorts and compares by the text. A value that form cannot hold is refused rather than changed.',
-      fix: 'Write a value the column holds, as the message shows.',
+      nextActions: [
+        { kind: 'user-choice', label: 'Write a value the column holds, as the message shows.' },
+      ],
       meta: { codecId, received: received.slice(0, 100) },
       ...ifDefined('cause', options.cause),
     },

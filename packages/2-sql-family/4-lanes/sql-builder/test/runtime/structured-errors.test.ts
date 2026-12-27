@@ -88,15 +88,21 @@ describe('sql() builder structured error codes', () => {
         distinctOn(...args: string[]): unknown;
       };
 
-    it('raises ORM.COLUMN_AMBIGUOUS in select, with a fix that lists the tables and leaves the choice to the user', () => {
+    it('raises ORM.COLUMN_AMBIGUOUS in select, with advice that lists the tables and leaves the choice to the user', () => {
       expect(capture(() => joined().select('id' as never))).toMatchObject({
         ...sharedId,
         message: 'Column "id" is in more than one joined table (users, posts, profiles)',
-        fix: "Name the table the column comes from (users, posts or profiles); name any other columns in a separate select call: select('id', (f) => f.<table>.id)",
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              "Name the table the column comes from (users, posts or profiles); name any other columns in a separate select call: select('id', (f) => f.<table>.id)",
+          },
+        ],
       });
     });
 
-    it('raises ORM.COLUMN_AMBIGUOUS in orderBy, groupBy and distinctOn, with a callback over a placeholder table as its fix', () => {
+    it('raises ORM.COLUMN_AMBIGUOUS in orderBy, groupBy and distinctOn, with a callback over a placeholder table as its advice', () => {
       expect({
         orderBy: capture(() => selected().orderBy('id')),
         groupBy: capture(() => selected().groupBy('id')),
@@ -106,23 +112,41 @@ describe('sql() builder structured error codes', () => {
           ...sharedId,
           message:
             'Column "id" in orderBy is in more than one joined table (users, posts, profiles)',
-          fix: 'Name the table the column comes from (users, posts or profiles); keep its options: orderBy((f) => f.<table>.id)',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                'Name the table the column comes from (users, posts or profiles); keep its options: orderBy((f) => f.<table>.id)',
+            },
+          ],
         },
         groupBy: {
           ...sharedId,
           message:
             'Column "id" in groupBy is in more than one joined table (users, posts, profiles)',
-          fix: 'Name the table the column comes from (users, posts or profiles); name any other columns in a separate groupBy call: groupBy((f) => f.<table>.id)',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                'Name the table the column comes from (users, posts or profiles); name any other columns in a separate groupBy call: groupBy((f) => f.<table>.id)',
+            },
+          ],
         },
         distinctOn: {
           ...sharedId,
           message:
             'Column "id" in distinctOn is in more than one joined table (users, posts, profiles)',
-          fix: 'Name the table the column comes from (users, posts or profiles); name any other columns in a separate distinctOn call: distinctOn((f) => f.<table>.id)',
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label:
+                'Name the table the column comes from (users, posts or profiles); name any other columns in a separate distinctOn call: distinctOn((f) => f.<table>.id)',
+            },
+          ],
         },
       });
     });
-    it('inside a lateral subquery, the fix does not name a parent table as the answer', () => {
+    it('inside a lateral subquery, the advice does not name a parent table as the answer', () => {
       const d = db();
       const error = capture(() =>
         joined().lateralJoin('profile', (lateral) =>
@@ -131,7 +155,13 @@ describe('sql() builder structured error codes', () => {
       );
       expect(error).toMatchObject({
         ...sharedId,
-        fix: "Name the table the column comes from (users, posts or profiles); name any other columns in a separate select call: select('id', (f) => f.<table>.id)",
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              "Name the table the column comes from (users, posts or profiles); name any other columns in a separate select call: select('id', (f) => f.<table>.id)",
+          },
+        ],
       });
     });
 
@@ -146,7 +176,13 @@ describe('sql() builder structured error codes', () => {
       expect(error).toMatchObject({
         code: 'ORM.COLUMN_AMBIGUOUS',
         meta: { column: 'email', candidates: ['u-1', 'u-2'] },
-        fix: "Name the table the column comes from (u-1 or u-2); name any other columns in a separate select call: select('email', (f) => f['<table>'].email)",
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              "Name the table the column comes from (u-1 or u-2); name any other columns in a separate select call: select('email', (f) => f['<table>'].email)",
+          },
+        ],
       });
     });
 
@@ -161,7 +197,13 @@ describe('sql() builder structured error codes', () => {
       expect(error).toMatchObject({
         code: 'ORM.COLUMN_AMBIGUOUS',
         meta: { column: 'email', candidates: ['inviter', 'u-2'] },
-        fix: "Name the table the column comes from (inviter or u-2); name any other columns in a separate select call: select('email', (f) => f['<table>'].email)",
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              "Name the table the column comes from (inviter or u-2); name any other columns in a separate select call: select('email', (f) => f['<table>'].email)",
+          },
+        ],
       });
     });
   });

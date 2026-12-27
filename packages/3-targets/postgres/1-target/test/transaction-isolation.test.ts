@@ -14,7 +14,12 @@ describe('PostgreSQL isolation validation', () => {
         expect.objectContaining({
           code: 'RUNTIME.ARGUMENT_INVALID',
           why: expect.any(String),
-          fix: expect.any(String),
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: 'Use ReadUncommitted, ReadCommitted, RepeatableRead, or Serializable.',
+            },
+          ],
           meta: { argument: 'isolationLevel', received: value },
         }),
       );

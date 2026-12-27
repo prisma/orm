@@ -31,7 +31,7 @@ const asNumber: Cast = (value) => {
   if (Number.isFinite(converted)) return converted;
   throw structuredError('CONTRACT.CAST_REFUSED', `${String(value)} is out of range.`, {
     why: 'The floating-point types store a double.',
-    fix: 'Write a number a double holds.',
+    nextActions: [{ kind: 'user-choice', label: 'Write a number a double holds.' }],
   });
 };
 
@@ -241,7 +241,7 @@ function readBoolean(text: string): JsonValue {
   if (text === 'true' || text === 'false') return text === 'true';
   throw structuredError('CONTRACT.CAST_REFUSED', `"${text}" is not a boolean.`, {
     why: 'A boolean is written as true or false.',
-    fix: 'Write true or false.',
+    nextActions: [{ kind: 'user-choice', label: 'Write true or false.' }],
   });
 }
 
@@ -252,7 +252,10 @@ function parseJson(text: string): JsonValue {
     throw structuredError(
       'CONTRACT.INVALID_JSON_LITERAL',
       error instanceof Error ? error.message : String(error),
-      { why: 'The text is not a JSON document.', fix: 'Write a JSON document.' },
+      {
+        why: 'The text is not a JSON document.',
+        nextActions: [{ kind: 'user-choice', label: 'Write a JSON document.' }],
+      },
     );
   }
 }

@@ -327,7 +327,13 @@ describe('postgres target query operations', () => {
     ])('rejects minWords %i against maxWords %i', (minWords, maxWords) => {
       expect(() =>
         buildOpAst('fullTextHeadline', TEXT_COLUMN, 'p', { minWords, maxWords }),
-      ).toThrow(expect.objectContaining({ code: 'RUNTIME.ARGUMENT_INVALID' }));
+      ).toThrow(
+        expect.objectContaining({
+          code: 'RUNTIME.ARGUMENT_INVALID',
+          why: 'The option is written into the SQL as an inline literal, not a bound parameter, so it is checked before the statement is built. Postgres requires MinWords strictly below MaxWords, and defaults them to 15 and 35.',
+          nextActions: [{ kind: 'user-choice', label: 'Lower minWords, or raise maxWords.' }],
+        }),
+      );
     });
 
     it.each([{ minWords: 35 }, { maxWords: 15 }])(
@@ -353,7 +359,11 @@ describe('postgres target query operations', () => {
 
     it.each(['', 'a,b', 'a=b', 'a"b', 'a b', 'a\\b'])('rejects the marker %o', (startSel) => {
       expect(() => buildOpAst('fullTextHeadline', TEXT_COLUMN, 'p', { startSel })).toThrow(
-        expect.objectContaining({ code: 'RUNTIME.ARGUMENT_INVALID' }),
+        expect.objectContaining({
+          code: 'RUNTIME.ARGUMENT_INVALID',
+          why: 'The option is written into the SQL as an inline literal, not a bound parameter, so it is checked before the statement is built. ts_headline parses its options as a quoted, comma-separated list of Key=Value pairs, and the whole list reaches SQL as one literal, so a marker carrying those characters cannot survive either step.',
+          nextActions: [{ kind: 'user-choice', label: 'Use markup such as <mark> or <b>.' }],
+        }),
       );
     });
 

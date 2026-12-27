@@ -294,7 +294,7 @@ interface KeyWrite {
   readonly from: 'key-holder' | 'key-target';
 }
 
-function discriminatorFix({ from, variantValue }: KeyWrite): string {
+function discriminatorAdvice({ from, variantValue }: KeyWrite): string {
   if (from === 'key-target') {
     return variantValue === undefined
       ? 'Call variant(value) on the relation, with the key of the row being written as the value.'
@@ -335,7 +335,7 @@ function addDiscriminatorCheck(
         : `${kind}() on relation "${relation}" would set the discriminator "${field}" of model "${model.modelName}" to another value than "${variantValue}"`,
       {
         why: `The foreign key of "${relation}" holds the discriminator, so the row would become a row of another variant.`,
-        fix: discriminatorFix(write),
+        nextActions: [{ kind: 'user-choice', label: discriminatorAdvice(write) }],
         meta: {
           model: model.modelName,
           field,
@@ -896,7 +896,12 @@ function rejectWriteWithoutCondition(
         `Cannot ${kind} ${model} through the relation ${name}: it has no filter`,
         {
           why: `${name} holds many rows, and ${kind} changes one of them. A nested write has no order, so only a condition can choose which; without one, it would change an arbitrary row.${state.variantFilter === undefined ? '' : ' A variant names a kind of row, and does not count as a condition.'}`,
-          fix: `Call where with a condition that names the related row to change, such as where({ id }), before ${kind}. where(all()) names no row.`,
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: `Call where with a condition that names the related row to change, such as where({ id }), before ${kind}. where(all()) names no row.`,
+            },
+          ],
           meta,
         },
       );
@@ -909,7 +914,12 @@ function rejectWriteWithoutCondition(
       `Cannot ${kind} ${model} through the relation ${name}: its where has no conditions`,
       {
         why: `A where with no conditions is most likely a filter that came out empty. Without a where, ${kind} changes every row related to this one.`,
-        fix: 'Add a condition to the where. To change every related row, remove the where.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: 'Add a condition to the where. To change every related row, remove the where.',
+          },
+        ],
         meta,
       },
     );

@@ -61,7 +61,13 @@ describe('pg/numeric-bignumber@1', () => {
       await expect(codec.toWire(wrongTyped(value), {})).rejects.toMatchObject({
         code: 'RUNTIME.ENCODE_FAILED',
         message: `Codec 'pg/numeric-bignumber@1' writes a BigNumber, but received ${received}.`,
-        fix: 'Pass a BigNumber imported from @prisma/orm-postgres/runtime, such as new BigNumber("12.50"), or author the field as Decimal(as: string) to write decimal text.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Pass a BigNumber imported from @prisma/orm-postgres/runtime, such as new BigNumber("12.50"), or author the field as Decimal(as: string) to write decimal text.',
+          },
+        ],
       });
     });
   });

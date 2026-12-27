@@ -420,6 +420,7 @@ describe('writeMigrationPackage + readMigrationPackage', () => {
   it('throws MIGRATION.HASH_MISMATCH when ops.json is tampered post-write', async () => {
     const dir = join(tmpDir, '20260225T1430_tampered_ops');
     const { metadata, ops } = await writeTestPackage(dir);
+    await writeFile(join(dir, 'migration.ts'), '');
 
     const tamperedOps = [
       ...ops,
@@ -439,12 +440,13 @@ describe('writeMigrationPackage + readMigrationPackage', () => {
       const relativeDir = relative(process.cwd(), dir);
       expect(mte.why).toContain(relativeDir);
       expect(mte.nextActions).toEqual([
+        { kind: 'user-choice', label: 'Restore the migration package from version control' },
         {
           kind: 'run-command',
-          label: 'Re-emit the package, adding the `--config <path>` you gave this command, if any',
+          label:
+            'Or, if no database has applied the migration, run this command, which writes migration.json and ops.json again and can give the migration a new hash; add the `--config <path>` that you gave the command that failed, if any',
           command: `node "${relativeDir}/migration.ts"`,
         },
-        { kind: 'user-choice', label: 'Or restore the directory from version control.' },
       ]);
       return true;
     });
@@ -453,6 +455,7 @@ describe('writeMigrationPackage + readMigrationPackage', () => {
   it('throws MIGRATION.HASH_MISMATCH when a non-migrationHash field in migration.json is tampered', async () => {
     const dir = join(tmpDir, '20260225T1430_tampered_manifest');
     const { metadata } = await writeTestPackage(dir);
+    await writeFile(join(dir, 'migration.ts'), '');
 
     const manifestPath = join(dir, 'migration.json');
     const content = JSON.parse(await readFile(manifestPath, 'utf-8'));
@@ -471,12 +474,13 @@ describe('writeMigrationPackage + readMigrationPackage', () => {
       const relativeDir = relative(process.cwd(), dir);
       expect(mte.why).toContain(relativeDir);
       expect(mte.nextActions).toEqual([
+        { kind: 'user-choice', label: 'Restore the migration package from version control' },
         {
           kind: 'run-command',
-          label: 'Re-emit the package, adding the `--config <path>` you gave this command, if any',
+          label:
+            'Or, if no database has applied the migration, run this command, which writes migration.json and ops.json again and can give the migration a new hash; add the `--config <path>` that you gave the command that failed, if any',
           command: `node "${relativeDir}/migration.ts"`,
         },
-        { kind: 'user-choice', label: 'Or restore the directory from version control.' },
       ]);
       return true;
     });

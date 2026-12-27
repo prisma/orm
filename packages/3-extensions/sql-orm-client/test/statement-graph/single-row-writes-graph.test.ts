@@ -377,7 +377,12 @@ describe('rejections of updateFirst() and deleteFirst() on a relation', () => {
         expect.objectContaining({
           code: 'ORM.WHERE_MISSING',
           message: `Cannot ${method} ${model} through the relation ${relation}: it has no filter`,
-          fix: `Call where with a condition that names the related row to change, such as where({ id }), before ${method}. where(all()) names no row.`,
+          nextActions: [
+            {
+              kind: 'user-choice',
+              label: `Call where with a condition that names the related row to change, such as where({ id }), before ${method}. where(all()) names no row.`,
+            },
+          ],
           meta: { model, method, relation },
         }),
       );
