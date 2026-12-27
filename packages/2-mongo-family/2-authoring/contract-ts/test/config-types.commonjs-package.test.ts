@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
+import { timeouts } from '@repo/test-utils';
 import { join, resolve } from 'pathe';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
@@ -22,7 +23,9 @@ afterEach(async () => {
  * does: Vitest loads modules itself, so in this process it would not show how Node treats the
  * package's `type`.
  */
-it('loads a TypeScript contract from a package whose type is commonjs', async () => {
+it('loads a TypeScript contract from a package whose type is commonjs', {
+  timeout: timeouts.typeScriptCompilation,
+}, async () => {
   await writeFile(join(dir, 'package.json'), '{ "type": "commonjs" }\n', 'utf-8');
   await writeFile(
     join(dir, 'storage.ts'),

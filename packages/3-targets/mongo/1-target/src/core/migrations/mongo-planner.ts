@@ -227,6 +227,7 @@ function planMongoCalls(
     const plan = collectionPlanOf(collName, schemas, {
       contract,
       fromContract: options.fromContract,
+      renamedCollections: options.statementCalls?.renamedCollections ?? new Map(),
     });
     if (plan.kind === 'leftOut') {
       warnings.push(
@@ -747,6 +748,7 @@ export class MongoMigrationPlanner implements MigrationPlanner<'mongo', 'mongo'>
       ...options,
       statementCalls: {
         schema,
+        renamedCollections,
         collectionRenames,
         rewrites: orderedRewrites.map(({ call }) => call),
       },
