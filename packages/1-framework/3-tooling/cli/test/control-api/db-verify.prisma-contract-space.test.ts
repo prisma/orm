@@ -90,22 +90,19 @@ describe('db verify and the Prisma contract space', () => {
       why: 'The records Prisma keeps for itself in this database are at contract first, and the installed release keeps them at contract second.',
       nextActions: [
         {
-          kind: 'run-command',
+          kind: 'user-choice',
           label:
-            'In a project that applies migrations, run this command, which brings the records Prisma keeps for itself up to date before it does its usual work',
-          command: '{bin} db migrate',
+            'In a project that applies migrations, bring the records Prisma keeps for itself up to date, which the command does before its usual work, with `{bin} db migrate`, and the --db and --config that you gave, if any',
         },
         {
-          kind: 'run-command',
+          kind: 'user-choice',
           label:
-            'In a project that changes its database with db update, run this command, which brings the records Prisma keeps for itself up to date before it does its usual work',
-          command: '{bin} db update',
+            'In a project that changes its database with db update, bring the records Prisma keeps for itself up to date, which the command does before its usual work, with `{bin} db update`, and the --db and --config that you gave, if any',
         },
         {
-          kind: 'run-command',
+          kind: 'user-choice',
           label:
-            'In a project that only signs its database, run this command, which brings the records Prisma keeps for itself up to date before it does its usual work',
-          command: '{bin} db sign',
+            'In a project that only signs its database, bring the records Prisma keeps for itself up to date, which the command does before its usual work, with `{bin} db sign`, and the --db and --config that you gave, if any',
         },
       ],
       meta: { spaceId: PRISMA_CONTRACT_SPACE_ID },

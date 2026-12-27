@@ -50,12 +50,12 @@ export function errorSignatureMismatch(options?: {
         {
           kind: 'user-choice',
           label:
-            "If migrations on disk lead to this contract and the database's change policy permits migrate, run `{bin} db migrate`",
+            "If migrations on disk lead to this contract and the database's change policy permits migrate, apply them with `{bin} db migrate`, and the --db and --config that you gave, if any",
         },
         {
           kind: 'user-choice',
           label:
-            "If this contract is the one the database should be at, no migration leads to it, and the database's change policy permits reconcile, change the database to it with `{bin} db update`",
+            "If this contract is the one the database should be at, no migration leads to it, and the database's change policy permits reconcile, change the database to it with `{bin} db update`, and the --db and --config that you gave, if any",
         },
         {
           kind: 'user-choice',
