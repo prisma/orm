@@ -1,6 +1,6 @@
 # MongoDB GA: what needs you
 
-**19 pull requests to approve, and 4 other things.** Updated 2026-12-27 09:20 UTC.
+**20 pull requests to approve, and 4 other things.** Updated 2026-12-27 09:25 UTC.
 
 ## Pull requests to approve
 
@@ -24,9 +24,10 @@ Best from the top: those hold up the most other work. You can approve one before
 | 14 | [#31641](https://github.com/prisma/orm/pull/31641) | Safer advice when a migration's copy loses its connection | Prisma prints instructions and doesn't find or end the copy itself. On Atlas Free and Flex only the instructions protect the data | ✅ Ready |  |
 | 15 | [#31652](https://github.com/prisma/orm/pull/31652) | `db update` accepts a renamed model in a shared collection | It offers less help when a model there loses a field | ✅ Ready | Merges after [#31626](https://github.com/prisma/orm/pull/31626) |
 | 16 | [#31657](https://github.com/prisma/orm/pull/31657) | Data changes in migrations can use the typed query builder | `dataTransform` returns a promise from now on, final at GA. One aggregation workaround in ordinary queries gives another result, without an error | ✅ Ready | Merges after [#31624](https://github.com/prisma/orm/pull/31624) |
-| 17 | [#31660](https://github.com/prisma/orm/pull/31660) | Rules added by hand to a validator are reported, and `db migrate` stops before it removes one | A deploy can stop where 8.0.1 deleted the rule. The new option `removeConditions` is stored with a migration and is final at GA. `db update` still removes the rule, and prints it | ✅ Ready | Merges after [#31646](https://github.com/prisma/orm/pull/31646) |
-| 18 | [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | Only texts, but on every database, and in the framework folder. `db update` still drops an index without asking. A script that runs the first next action of `db init` now gets a dry run and no update | ✅ Ready |  |
-| 19 | [#31698](https://github.com/prisma/orm/pull/31698) | Collection names that begin with `prisma_` are reserved for Prisma on MongoDB, so that an older release never drops a collection a later one adds | A few projects have to rename a collection, and users of an extension with such a name wait for its author. In one case nobody is told that documents stayed in the old collection: the new application was deployed before `db update`, without a copy of the signed contract. Widens a recorded decision (ADR 339): within Prisma 8, Prisma may also add a collection of its own on MongoDB, as it may add tables on the other databases | ✅ Ready |  |
+| 17 | [#31650](https://github.com/prisma/orm/pull/31650) | An index filter can hold dates and ids | The stored form is final at GA. After the upgrade a unique index can be missing until repeated values are repaired. Merges straight after [#31647](https://github.com/prisma/orm/pull/31647), whose commits it contains | 🔄 Checks running. You can approve | Merges after [#31624](https://github.com/prisma/orm/pull/31624) |
+| 18 | [#31660](https://github.com/prisma/orm/pull/31660) | Rules added by hand to a validator are reported, and `db migrate` stops before it removes one | A deploy can stop where 8.0.1 deleted the rule. The new option `removeConditions` is stored with a migration and is final at GA. `db update` still removes the rule, and prints it | ✅ Ready | Merges after [#31646](https://github.com/prisma/orm/pull/31646) |
+| 19 | [#31700](https://github.com/prisma/orm/pull/31700) | When `db init` refuses, its advice says what else `db update` would drop, and names the dry run first | Only texts, but on every database, and in the framework folder. `db update` still drops an index without asking. A script that runs the first next action of `db init` now gets a dry run and no update | ✅ Ready |  |
+| 20 | [#31698](https://github.com/prisma/orm/pull/31698) | Collection names that begin with `prisma_` are reserved for Prisma on MongoDB, so that an older release never drops a collection a later one adds | A few projects have to rename a collection, and users of an extension with such a name wait for its author. In one case nobody is told that documents stayed in the old collection: the new application was deployed before `db update`, without a copy of the signed contract. Widens a recorded decision (ADR 339): within Prisma 8, Prisma may also add a collection of its own on MongoDB, as it may add tables on the other databases | ✅ Ready |  |
 
 ## Other things that need you
 
@@ -49,7 +50,6 @@ Best from the top: those hold up the most other work. You can approve one before
 | Pull request | What changes | State |
 | --- | --- | --- |
 | [#31648](https://github.com/prisma/orm/pull/31648) | `db migrate` waits for an unfinished index build before it signs | Back in work. Please skip it for now |
-| [#31650](https://github.com/prisma/orm/pull/31650) | An index filter can hold dates and ids | Back in work. Please skip it for now |
 | [#31647](https://github.com/prisma/orm/pull/31647) | The new contract format: Prisma notices when a stored field changes | A few texts are being changed. Please skip it for now |
 | [#31627](https://github.com/prisma/orm/pull/31627) | Transactions in the MongoDB runtime | Waits for your answer about nested transactions, see above |
 | [#31620](https://github.com/prisma/orm/pull/31620) | A read fails when a stored value doesn't match its type | Passed my check. Waits for [#31624](https://github.com/prisma/orm/pull/31624) to merge |
