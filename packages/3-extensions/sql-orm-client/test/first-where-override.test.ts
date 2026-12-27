@@ -92,7 +92,13 @@ describe('first and firstOrThrow on a collection class that overrides where', ()
     );
     await expect(Post.first(() => undefined)).rejects.toMatchObject({
       meta: { method: 'first', problem: 'not-a-condition' },
-      fix: expect.not.stringContaining('.with('),
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Return a condition from the function. Check the value before the query: without it, first could return any row. To read the first row, call first() without an argument.',
+        },
+      ],
     });
     expect(runtime.executions).toHaveLength(0);
   });

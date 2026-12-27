@@ -20,7 +20,12 @@ const variantRequired = (method: string) =>
   expect.objectContaining({
     code: 'ORM.VARIANT_REQUIRED',
     message: `${method}() on polymorphic model "Task" needs a variant: call variant(value) first`,
-    fix: `Call variant(value) before ${method}(). The values are "bug", "epic" and "feature".`,
+    nextActions: [
+      {
+        kind: 'user-choice',
+        label: `Call variant(value) before ${method}(). The values are "bug", "epic" and "feature".`,
+      },
+    ],
     meta: {
       method,
       model: 'Task',

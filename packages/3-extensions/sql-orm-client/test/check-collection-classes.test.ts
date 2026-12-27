@@ -81,7 +81,12 @@ describe('checkCollectionClasses', () => {
         code: 'ORM.ARGUMENT_INVALID',
         message: "'Bug' is a variant of 'Task': register the collection class for 'Task'",
         why: "A collection class is registered for the base model; a variant is reached through it with variant('bug').",
-        fix: "Register the class for 'Task': collections: { Task: ... }.",
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: "Register the class for 'Task': collections: { Task: ... }.",
+          },
+        ],
         meta: { method: 'orm', argument: 'collections', key: 'Bug', base: 'Task' },
       }),
     );
@@ -93,7 +98,12 @@ describe('checkCollectionClasses', () => {
         code: 'ORM.ARGUMENT_INVALID',
         message: "'Admin' is a variant of 'User': register the collection class for 'User'",
         why: "A collection class is registered for the base model; a variant is reached through it with variant('admin').",
-        fix: "Register the class for 'User': collections: { User: ... }.",
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label: "Register the class for 'User': collections: { User: ... }.",
+          },
+        ],
         meta: { method: 'orm', argument: 'collections', key: 'Admin', base: 'User' },
       }),
     );

@@ -63,7 +63,7 @@ function relationCondition(
   return `row.${root.relation}.${root.method}(${argument})`;
 }
 
-/** How a fix names the missing value in prose and in code, and a filter on it in each form. */
+/** How the advice names the missing value in prose and in code, and a filter on it in each form. */
 interface AdviceExample {
   readonly prose: string;
   readonly code: string;
@@ -101,7 +101,7 @@ function missingValueAdvice(place: CallPlace, example: AdviceExample): string {
 
 const passNull = 'To match rows that have no value, pass null.';
 
-function filterFix(place: FilterPlace, field: string): string {
+function filterAdvice(place: FilterPlace, field: string): string {
   const { method } = place;
   if (method === 'whereUnique' || method === 'connect' || method === 'disconnect') {
     return `Check ${field} before the call: ${method} names one row by its values. Leave the field out if it is not one of them.`;
@@ -114,7 +114,7 @@ function filterFix(place: FilterPlace, field: string): string {
   return `${advice} ${passNull}`;
 }
 
-function argumentFix(filter: unknown, { method, nestedWrite, relation }: FilterPlace): string {
+function argumentAdvice(filter: unknown, { method, nestedWrite, relation }: FilterPlace): string {
   if (isPromise(filter)) return 'Await the promise, and pass its result.';
   if (method === 'connect' || method === 'disconnect') {
     return `Pass an object with the values of a key, as in ${method === 'connect' ? 'connect({ id: 1 })' : 'disconnect([{ id: 1 }])'}, and check it before the call if it may be missing.`;
@@ -177,7 +177,7 @@ export function assertFilter(
       `Cannot filter ${model}: ${method} was given ${describeGiven(filter)}, not a filter`,
       {
         why: 'An argument that is not a filter would add no condition, and the query would match rows it was meant to leave out.',
-        fix: argumentFix(filter, place),
+        nextActions: [{ kind: 'user-choice', label: argumentAdvice(filter, place) }],
         meta: {
           ...meta,
           problem: filter === undefined ? 'undefined-filter-value' : 'not-a-filter',
@@ -192,7 +192,7 @@ export function assertFilter(
     `Cannot filter ${model} on ${field}: its value is undefined`,
     {
       why: 'Leaving the field out would match rows the filter does not name.',
-      fix: filterFix(place, field),
+      nextActions: [{ kind: 'user-choice', label: filterAdvice(place, field) }],
       meta: { ...meta, field, problem: 'undefined-filter-value' },
     },
   );
@@ -207,7 +207,7 @@ export interface ComparisonPlace extends CallPlace {
 
 const nestedWriteCollections = new WeakSet<object>();
 
-/** Marks a collection as the related rows of a nested write, so its filters print fixes that do not use `with`. */
+/** Marks a collection as the related rows of a nested write, so its filters print advice that does not use `with`. */
 export function markNestedWrite(collection: object): void {
   nestedWriteCollections.add(collection);
 }
@@ -279,7 +279,7 @@ function operandSubject({ model, field, aggregate }: ComparisonPlace, operator: 
     : `Cannot filter ${model} with fns.${operator}`;
 }
 
-function operandFix(operator: string, place: ComparisonPlace): string {
+function operandAdvice(operator: string, place: ComparisonPlace): string {
   const { field, method } = place;
   if (method === 'having') {
     return 'Check the value before the query, and call having only when there is one.';
@@ -322,9 +322,14 @@ function undefinedOperand(operator: string, place: ComparisonPlace, item?: numbe
       why: listItem
         ? 'An undefined item has no value to compare with, so the list would not say which rows were meant.'
         : 'A comparison with undefined would match no row, or rows the filter does not name.',
-      fix: listItem
-        ? 'Remove undefined items before the call, as in values.filter((v) => v !== undefined).'
-        : operandFix(operator, place),
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: listItem
+            ? 'Remove undefined items before the call, as in values.filter((v) => v !== undefined).'
+            : operandAdvice(operator, place),
+        },
+      ],
       meta: {
         ...ifDefined('model', model),
         ...ifDefined('field', field),
@@ -395,7 +400,7 @@ export type ConditionCallbackMethod =
   | 'having'
   | RelationFilterMethod;
 
-function returnedConditionFix(
+function returnedConditionAdvice(
   place: CallPlace & { readonly method: ConditionCallbackMethod },
 ): string {
   const returnOne = 'Return a condition from the function.';
@@ -430,7 +435,7 @@ export function assertReturnedCondition(
     `Cannot filter ${model}: the function given to ${method} returned ${describeGiven(value)}, not a condition`,
     {
       why: 'A function that returns no condition would add none, and the query would match rows it was meant to leave out.',
-      fix: returnedConditionFix(place),
+      nextActions: [{ kind: 'user-choice', label: returnedConditionAdvice(place) }],
       meta: { model, method, problem: 'not-a-condition' },
     },
   );
@@ -444,10 +449,15 @@ export function assertConditionPart(value: unknown, method: 'and' | 'or' | 'not'
     `${method}() takes conditions, and was given ${describeGiven(value)}`,
     {
       why: `A part that is not a condition would change what ${method}() matches.`,
-      fix:
-        method === 'not'
-          ? 'Call not only when there is a condition.'
-          : `Add an optional part only when there is a value: ${method}(...(value !== undefined ? [row.field.eq(value)] : [])).`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            method === 'not'
+              ? 'Call not only when there is a condition.'
+              : `Add an optional part only when there is a value: ${method}(...(value !== undefined ? [row.field.eq(value)] : [])).`,
+        },
+      ],
       meta: { method, problem: 'not-a-condition' },
     },
   );
@@ -465,7 +475,12 @@ export function assertArgumentsGiven(
     `Cannot call ${method} on ${model}: argument ${argument} is undefined`,
     {
       why: 'A contributed method builds its own condition, and an undefined argument would drop it or match rows the call does not name.',
-      fix: `Leave an optional argument out instead of passing undefined. If the value is required, check it before the call. If the whole call is optional, write .with((q) => value !== undefined && q.using.${method}(value)), which matches more rows when there is no value.`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `Leave an optional argument out instead of passing undefined. If the value is required, check it before the call. If the whole call is optional, write .with((q) => value !== undefined && q.using.${method}(value)), which matches more rows when there is no value.`,
+        },
+      ],
       meta: { model, method, argument, problem: 'undefined-argument' },
     },
   );

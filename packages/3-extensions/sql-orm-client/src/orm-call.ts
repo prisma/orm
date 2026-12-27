@@ -113,7 +113,13 @@ function activitySourceOf(queryable: RuntimeScope, method: string): ActivitySour
       'ORM.ACTIVITY_SOURCE_MISSING',
       `${method}() runs as an orm-call activity, and the queryable it was given has no activity source`,
       {
-        fix: 'Pass the ORM a runtime, connection or transaction from the SQL runtime, or a wrapper that keeps its [activitySource] member.',
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              'Pass the ORM a runtime, connection or transaction from the SQL runtime, or a wrapper that keeps its [activitySource] member.',
+          },
+        ],
         meta: { method },
       },
     );
