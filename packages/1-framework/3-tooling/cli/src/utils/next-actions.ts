@@ -100,6 +100,7 @@ export function snapshotRewrite(place: SnapshotPlace): SnapshotRewrite | undefin
 export interface SnapshotRewrite {
   readonly snapshotDirectory: string;
   readonly command: string;
+  readonly changesDatabase: boolean;
   readonly effect: string;
 }
 
@@ -119,6 +120,7 @@ export function snapshotRewriteAt(
     return {
       snapshotDirectory,
       command: cliCommand(invocation, 'contract emit'),
+      changesDatabase: false,
       effect:
         'emits contract.json from the contract source and writes the snapshot again from the installed extension',
     };
@@ -130,11 +132,13 @@ export function snapshotRewriteAt(
     ? {
         snapshotDirectory,
         command: cliCommand(invocation, 'db migrate', ['--advance-ref', 'db']),
+        changesDatabase: true,
         effect: `applies any pending migrations to ${database}, then moves the db ref to contract.json and writes the snapshot again from it`,
       }
     : {
         snapshotDirectory,
         command: cliCommand(invocation, 'db sign'),
+        changesDatabase: true,
         effect: `checks that ${database} matches contract.json and records that in the database, then moves the db ref to contract.json and writes the snapshot again from it`,
       };
 }
@@ -147,7 +151,7 @@ export const REF_MOVE_EFFECT =
   'The ref then names a different contract, so whatever uses the ref, such as a deploy that migrates a database to it, changes with it';
 
 /**
- * How a contract snapshot this release cannot read is put right: restoring a file edited by hand, the application's upgrade instructions when an earlier release wrote it, writing it again when a command does, and moving each ref that names it other than the `db` ref. An extension's snapshot comes from the extension, so the application's upgrade instructions are not offered for it.
+ * How a contract snapshot this release cannot read is put right: restoring a file edited by hand, the application's upgrade instructions when an earlier release wrote it, writing it again when a command does, and moving each ref that names it other than the `db` ref. An extension's snapshot comes from the extension, so the application's upgrade instructions are not offered for it. A command that changes a database is in the text of a choice, because this function doesn't know the `--db` and `--config` of the run, and a program that ran the bare command could change another database.
  */
 export function snapshotRepairActions(
   place: SnapshotPlace,
@@ -169,10 +173,14 @@ export function snapshotRepairActions(
     ...(rewrite === undefined
       ? []
       : [
-          runCommandAction(
-            `Or delete ${rewrite.snapshotDirectory} and run this command, which ${rewrite.effect}`,
-            rewrite.command,
-          ),
+          rewrite.changesDatabase
+            ? chooseAction(
+                `Or delete ${rewrite.snapshotDirectory} and write it again, which ${rewrite.effect}, with \`${rewrite.command}\`, and the --db and --config that you gave, if any`,
+              )
+            : runCommandAction(
+                `Or delete ${rewrite.snapshotDirectory} and run this command, which ${rewrite.effect}`,
+                rewrite.command,
+              ),
         ]),
     ...(options?.refNames ?? [])
       .filter((name) => name !== DATABASE_REF)

@@ -135,9 +135,8 @@ describe('contract snapshot content verification', () => {
         label: 'If the file was edited by hand, restore it from version control',
       },
       {
-        kind: 'run-command',
-        label: `Or delete migrations/snapshots/${GENUINE_HASH} and run this command, which applies any pending migrations to the configured database, then moves the db ref to contract.json and writes the snapshot again from it`,
-        command: 'prisma-test db migrate --advance-ref db',
+        kind: 'user-choice',
+        label: `Or delete migrations/snapshots/${GENUINE_HASH} and write it again, which applies any pending migrations to the configured database, then moves the db ref to contract.json and writes the snapshot again from it, with \`prisma-test db migrate --advance-ref db\`, and the --db and --config that you gave, if any`,
       },
     ]);
   });
