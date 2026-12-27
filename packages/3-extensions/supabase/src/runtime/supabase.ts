@@ -211,7 +211,7 @@ interface SupabaseRuntimes<TContract extends Contract<SqlStorage>> {
 function closedClientError() {
   return structuredError('DRIVER.NOT_CONNECTED', 'Runtime is closed', {
     why: 'close() was called on this client.',
-    fix: 'Create a new supabase(...) client.',
+    nextActions: [{ kind: 'user-choice', label: 'Create a new supabase(...) client.' }],
     meta: { extension: 'supabase' },
   });
 }
@@ -310,7 +310,13 @@ function resolveSupabaseBinding(options: SupabaseBindingOptions): SupabaseBindin
       'Supabase takes a pg.Pool or a url, not a pg.Client',
       {
         why: 'Each role-bound query needs a connection of its own, which a single pg.Client cannot give.',
-        fix: "Pass a pg.Pool as pg, a url, or binding: { kind: 'pgPool', pool } or { kind: 'url', url }.",
+        nextActions: [
+          {
+            kind: 'user-choice',
+            label:
+              "Pass a pg.Pool as pg, a url, or binding: { kind: 'pgPool', pool } or { kind: 'url', url }.",
+          },
+        ],
         meta: { reason: 'the database input is a pg.Client' },
       },
     );

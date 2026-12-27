@@ -89,7 +89,7 @@ interface Call {
   readonly method: string;
 }
 
-const optionsFix =
+const optionsAdvice =
   "Pass distance as 'cosine', 'l2', 'innerProduct' or 'l1', precision as 'half', and maxDistance as a number (Infinity for no limit), or leave an option out.";
 
 function invalidOption(
@@ -99,7 +99,7 @@ function invalidOption(
   received: unknown,
 ) {
   return pgVectorError('ORM.ARGUMENT_INVALID', `Cannot call ${method} on ${model}: ${message}`, {
-    fix: optionsFix,
+    nextActions: [{ kind: 'user-choice', label: optionsAdvice }],
     meta: {
       model,
       method,
@@ -136,7 +136,12 @@ function undefinedOption({ model, method }: Call, field: string) {
     `Cannot call ${method} on ${model}: option ${field} is undefined`,
     {
       why: 'An undefined maxDistance would drop the filter and return rows at any distance.',
-      fix: `Leave ${field} out to search without a limit. If the limit may be missing, check it before the call.`,
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label: `Leave ${field} out to search without a limit. If the limit may be missing, check it before the call.`,
+        },
+      ],
       meta: { model, method, argument: 1, field, problem: 'undefined-argument' },
     },
   );

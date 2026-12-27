@@ -34,7 +34,7 @@ function elementNumber(element: JsonValue): number {
     `A vector holds finite numbers, and ${JSON.stringify(element)} is not one.`,
     {
       why: 'A vector element is a finite number; NaN and the two infinities have no place in one.',
-      fix: 'Use a finite number for every element.',
+      nextActions: [{ kind: 'user-choice', label: 'Use a finite number for every element.' }],
     },
   );
 }
