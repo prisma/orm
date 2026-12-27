@@ -2136,7 +2136,7 @@ Another process changed the database's contract signature or its policies while 
 
 ### MIGRATION.CONTRACT_DESERIALIZATION_FAILED
 
-A contract JSON on disk failed to deserialize into a valid contract: either a snapshot-store entry read while migration tooling resolved a contract at a ref or hash, or the emitted `contract.json` read as the fallback source by `db sign` / `db update --to` (invalid JSON, or a value that is not a JSON object). Re-emit the owning migration package (or re-run `prisma contract emit` for the emitted contract), or restore the file from version control. Payload: `filePath`, `message`. Also raised by `migration new` when the emitted `contract.json` fails to deserialize; that site has no meta and attaches the deserialization failure as `cause`.
+A contract JSON on disk failed to deserialize into a valid contract: either a snapshot-store entry read while migration tooling resolved a contract at a ref or hash, or the emitted `contract.json` read as the fallback source by `db sign` / `db update --to` (invalid JSON, or a value that is not a JSON object). For a snapshot, restore a file edited by hand from version control, follow the upgrade instructions when an earlier release wrote it, or, for the snapshot of the emitted contract or the head snapshot of an extension, delete its folder and write it again with the command that the next actions name. For the emitted contract, run `prisma contract emit` again. Payload: `filePath`, `message`. Also raised by `migration new` when the emitted `contract.json` fails to deserialize; that site has no meta and attaches the deserialization failure as `cause`.
 
 ### MIGRATION.CONTRACT_SNAPSHOT_CONTENT_MISMATCH
 
@@ -2322,7 +2322,7 @@ A MongoDB `renameField`, `unsetField`, `renameStoredKey`, `removeStoredKey`, `fi
 
 ### MIGRATION.FILE_MISSING
 
-A required migration file is absent: either an on-disk package is missing `migration.json`/`ops.json` (migration-tools loader; re-emit via the package's `migration.ts`), or a `migration.ts` source file was expected at a package directory and not found (scaffold one with `migration new` or `migration plan`). Payload: `file`, `dir` (loader variant) or `dir` (source-file variant).
+A required migration file is absent: either an on-disk package is missing `migration.json`/`ops.json` (migration-tools loader; restore the package from version control, or, if no database has applied the migration, write the files again with its `migration.ts`), or a `migration.ts` source file was expected at a package directory and not found (scaffold one with `migration new` or `migration plan`). Payload: `file`, `dir` (loader variant) or `dir` (source-file variant).
 
 ### MIGRATION.FOREIGN_KEY_VIOLATION
 
@@ -2338,7 +2338,7 @@ A `migration.json` or a ref file is in a format version higher than any this rel
 
 ### MIGRATION.HASH_MISMATCH
 
-A migration package on disk is corrupt: the `migrationHash` stored in `migration.json` does not match the hash recomputed from the package contents. Raised whenever migration tooling loads packages (plan, list, apply). Re-emit the package via its `migration.ts` or restore from version control. Payload: `dir`, `storedHash`, `computedHash`.
+A migration package on disk is corrupt: the `migrationHash` stored in `migration.json` does not match the hash recomputed from the package contents. Raised whenever migration tooling loads packages (plan, list, apply). Restore the package from version control. If no database has applied the migration, its `migration.ts` can write the files again instead; that can give it a new hash, which the ledger of a database that applied it does not know. A migration that came with an extension has no `migration.ts`: delete its folder and run `prisma contract emit`, which writes it again from the installed extension. Payload: `dir`, `storedHash`, `computedHash`.
 
 ### MIGRATION.HASH_NOT_IN_GRAPH
 
@@ -2399,11 +2399,11 @@ An `invariantId` on a `dataTransform` is empty or contains whitespace/control ch
 
 ### MIGRATION.INVALID_JSON
 
-A migration file (`migration.json` or `ops.json`) exists but is not parseable JSON. Re-emit the package via its `migration.ts` or restore from version control. Payload: `filePath`, `parseError`.
+A file under the migrations folder exists but is not parseable JSON: the `migration.json` or `ops.json` of a migration, a contract snapshot, or an extension's `refs/head.json`. Restore it from version control. The next actions name the command that can write that file again. For a migration no database has applied, that is its `migration.ts`, after you delete a `migration.json` that is not JSON, because `migration.ts` reads it first. Payload: `filePath`, `parseError`.
 
 ### MIGRATION.INVALID_MANIFEST
 
-A `migration.json` manifest parsed as JSON but failed schema validation, or an `ops.json` holds a check whose `expectation` (on MongoDB, `object`) has the wrong shape. Re-emit the package or restore from version control. Payload: `filePath`, `reason`.
+A `migration.json` manifest parsed as JSON but failed schema validation, or an `ops.json` holds a check whose `expectation` (on MongoDB, `object`) has the wrong shape. Restore the package from version control. If no database has applied the migration, its `migration.ts` can write the files again instead; that can give it a new hash, which the ledger of a database that applied it does not know. Delete a `migration.json` that is not valid first. When the file is in the package of an extension, install another version of the extension. Payload: `filePath`, `reason`.
 
 ### MIGRATION.INVALID_NAME
 
@@ -2770,7 +2770,7 @@ On MongoDB the runner checks for the collections `prisma_signatures`, `prisma_co
 
 ### MIGRATION.PROVIDED_INVARIANTS_MISMATCH
 
-The `providedInvariants` stored in `migration.json` disagrees with the canonical value derived from `ops.json`: the manifest was likely hand-edited without re-emitting (a same-ids-different-order case is called out explicitly). Re-emit the package. Payload: `filePath`, `stored`, `derived`, `difference` (`{missing, extra}`).
+The `providedInvariants` stored in `migration.json` disagrees with the canonical value derived from `ops.json`: the manifest was likely hand-edited without re-emitting (a same-ids-different-order case is called out explicitly). Restore the package from version control. If no database has applied the migration, its `migration.ts` can write the files again instead; that can give it a new hash, which the ledger of a database that applied it does not know. Payload: `filePath`, `stored`, `derived`, `difference` (`{missing, extra}`).
 
 ### MIGRATION.REF_AMBIGUOUS
 

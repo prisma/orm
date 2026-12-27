@@ -90,7 +90,21 @@ describe('contractSpaceFromJson', () => {
         migrations: [{ dirName: 'm', metadata: { formatVersion: 1, ...metadata, x: 1 }, ops: [] }],
       }),
     );
-    expect(error).toMatchObject({ code: 'MIGRATION.INVALID_MANIFEST' });
+    expect(error).toMatchObject({
+      code: 'MIGRATION.INVALID_MANIFEST',
+      nextActions: [
+        {
+          kind: 'user-choice',
+          label:
+            'Install another version of the extension, or ask its author to publish a correct one',
+        },
+        {
+          kind: 'user-choice',
+          label:
+            "Or, if you are the extension's author, run its contract-space build again and publish a new version",
+        },
+      ],
+    });
     expect(JSON.stringify(error)).toContain('the extension \\"vectors\\"');
   });
 
