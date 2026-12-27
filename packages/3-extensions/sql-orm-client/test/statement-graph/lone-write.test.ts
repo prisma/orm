@@ -6,14 +6,22 @@ import { State } from '../../src/statement-graph/state';
 import { createCollectionFor } from '../collection-fixtures';
 import { getTestContract, statedCapabilities, withCapabilities } from '../helpers';
 
-type Contracts = keyof typeof statedCapabilities;
+const capabilitiesOf = {
+  ...statedCapabilities,
+  /** As on SQLite: rows with other fields need a statement each. */
+  withoutDefaultInInsert: statedCapabilities.returning.filter(
+    (capability) => capability !== 'db.defaultInInsert',
+  ),
+};
+
+type Contracts = keyof typeof capabilitiesOf;
 
 const ada = { id: 1, name: 'Ada', email: 'ada@example.com' };
 const row = { ...ada, invited_by_id: null, address: null };
 
-function usersOn(capabilities: Contracts) {
+function usersWithRuntime(capabilities: Contracts) {
   const contract: Contract<SqlStorage> = withCapabilities(getTestContract(), [
-    ...statedCapabilities[capabilities],
+    ...capabilitiesOf[capabilities],
     'conn.interactiveTransactions',
   ]);
   const { collection, runtime } = createCollectionFor('User', contract);
@@ -21,8 +29,10 @@ function usersOn(capabilities: Contracts) {
     transaction: (run: (tx: unknown) => unknown) => run(runtime),
   });
   scope.setNextResults([[row], [row], [row]]);
-  return collection;
+  return { collection, runtime };
 }
+
+const usersOn = (capabilities: Contracts) => usersWithRuntime(capabilities).collection;
 
 type Users = ReturnType<typeof usersOn>;
 
@@ -37,6 +47,28 @@ async function stepsRunBy(call: (users: Users) => PromiseLike<unknown>, capabili
   });
   await call(usersOn(capabilities));
   return ran;
+}
+
+/** How many turns of the microtask queue pass before each statement of a call is sent, and before the call ends. */
+async function turnsOf(call: (users: Users) => PromiseLike<unknown>, capabilities: Contracts) {
+  const { collection, runtime } = usersWithRuntime(capabilities);
+  const turns: string[] = [];
+  let turn = 0;
+  let ended = false;
+  for (const method of ['query', 'execute'] as const) {
+    const send = runtime[method];
+    vi.spyOn(runtime, method).mockImplementation((...args: Parameters<typeof send>) => {
+      turns.push(`sent in turn ${turn}`);
+      return Reflect.apply(send, runtime, args);
+    });
+  }
+  const work = Promise.resolve(call(collection)).then(() => {
+    turns.push(`ended in turn ${turn}`);
+    ended = true;
+  });
+  for (; !ended && turn < 1000; turn++) await undefined;
+  await work;
+  return turns;
 }
 
 afterEach(() => vi.restoreAllMocks());
@@ -76,5 +108,32 @@ describe('the states of the tables that a call writes', () => {
     const [steps] = await stepsRunBy(call, capabilities);
 
     expect(steps).toContain(State.name);
+  });
+});
+
+/** Of calls that start together, for example in one `Promise.all` on a transaction, the one that waits fewer turns is sent first. */
+describe('a call whose states are not made', () => {
+  const bea = { id: 2, name: 'Bea', email: 'bea@example.com', invitedById: 1 };
+  const byName = (users: Users) => users.where({ name: 'Ada' });
+
+  it.each<[string, (users: Users) => PromiseLike<unknown>]>([
+    ['create()', (users) => users.create(ada)],
+    ['createAll()', (users) => users.createAll([ada])],
+    ['createAll() of rows with other fields', (users) => users.createAll([ada, bea])],
+    ['createAndCount()', (users) => users.createAndCount([ada])],
+    ['createAndCount() of rows with other fields', (users) => users.createAndCount([ada, bea])],
+    ['upsert()', (users) => users.upsert({ create: ada, update: { name: 'Bea' } })],
+    ['updateFirst()', (users) => users.where({ id: 1 }).updateFirst({ name: 'Bea' })],
+    ['updateAll()', (users) => byName(users).updateAll({ name: 'Bea' })],
+    ['updateAndCount()', (users) => byName(users).updateAndCount({ name: 'Bea' })],
+    ['deleteFirst()', (users) => users.where({ id: 1 }).deleteFirst()],
+    ['deleteAll()', (users) => byName(users).deleteAll()],
+    ['deleteAndCount()', (users) => byName(users).deleteAndCount()],
+  ])('sends its statements and ends as late as with them: %s', async (name, call) => {
+    const turns = await turnsOf(call, 'withoutDefaultInInsert');
+    vi.spyOn(Graph.prototype, 'addLone').mockReturnValue(undefined);
+
+    expect(turns).toEqual(await turnsOf(call, 'withoutDefaultInInsert'));
+    expect(turns).toHaveLength(name.endsWith('other fields') ? 3 : 2);
   });
 });

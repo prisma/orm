@@ -119,7 +119,12 @@ async function runNodesInOrder<Row>(
   const collected: (readonly StorageRow[] | SqlStatementStats)[] = [];
   let rows: readonly Row[] = [];
   let count = 0;
+  const [first] = entries;
+  const leftOut =
+    first?.inputs === nothingTaken ? graph.statesLeftOutBy(first) : { before: 0, after: 0 };
 
+  // Waits as often as for the states themselves: of calls that start together, the one that waits less is sent first.
+  for (let state = 0; state < leftOut.before; state++) await rowsResult([]);
   for (const { id, node, inputs } of entries) {
     const executed = await node.execute(outputsOf(inputs, collected), run);
     collected[id] = executed;
@@ -132,6 +137,7 @@ async function runNodesInOrder<Row>(
       rows = await shapeRows<Row>(graph, id, rowsResult(storageRows), callerRows).toArray();
     }
   }
+  for (let state = 0; state < leftOut.after; state++) await rowsResult([]);
 
   return { rows, count };
 }

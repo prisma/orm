@@ -221,6 +221,12 @@ export class Graph {
       : [{ id, node, inputs: nothingTaken }];
   }
 
+  /** How many states a write that is the only step goes without. It has as many places before it as it reads tables. */
+  statesLeftOutBy({ id, node }: Entry): { readonly before: number; readonly after: number } {
+    const statements = node instanceof StatementNode ? node.statements : [];
+    return { before: id, after: this.#tablesWrittenBy(statements).length };
+  }
+
   inputsOf(id: NodeId): Slots {
     this.#joinLone();
     return this.#inputsAt(this.#present(id));
