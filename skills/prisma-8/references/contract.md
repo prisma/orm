@@ -7,7 +7,7 @@ The data contract is the single source of truth for your data layer. You edit a 
 
 1. **You edit your data contract.**
 2. **The system plans the migrations for you.** (`references/migrations.md`)
-3. **If you need a data migration, you write a `dataTransform` in `migration.ts` and execute it.** Inserts, updates and deletes never go in a `rawSql` step. (`references/migrations.md`)
+3. **If you need a data migration, you write a `dataTransform` in `migration.ts` and execute it.** Inserts, updates and deletes go there, not in a `rawSql` step; the reference has the exception for SQLite and MySQL. (`references/migrations.md`)
 
 Behind step 1 the agent runs `prisma contract emit` after every contract edit (or installs the Vite plugin so the bundler runs it on save — see `references/build.md`). Emit reads the contract source through the provider the database package picks from `contract:` in `prisma.config.ts`: a `.prisma` path, alone or in an entry with a `path`, goes to the Prisma schema provider, and a `.ts` path to the TypeScript one, then writes two artefacts colocated with the source:
 
@@ -134,7 +134,10 @@ If `contract:` is an entry, or a string ending in `.prisma`, the source is PSL: 
 
 ## Workflow — Edit a model / field / relation (PSL)
 
-The concept: PSL models lower to tables (or collections, on Mongo); fields lower to columns; `@relation(...)` declares the FK side. The other model gets a relation, and something to `include` from, only when it declares the back-reference itself with no `fields`/`references`: a list field (`posts Post[]`), or an optional singular field for a one-to-one (`profile Profile?`). A singular back-reference needs the FK fields to be unique (`@unique`, or `@@unique([...])` on the FK side); otherwise emit fails with `PSL_NON_UNIQUE_BACKRELATION`.
+The concept: PSL models lower to tables (or collections, on Mongo); fields lower to columns; `@relation(...)` declares the FK side. The other model gets a relation to `include` only when it declares a back-reference, which has no `fields`/`references`: a list field (`posts Post[]`), or an optional singular field for a one-to-one (`profile Profile?`). A singular back-reference expects the FK to be unique:
+
+- **On a SQL database**, the FK fields need `@unique`, or `@@unique([...])` on the FK side; otherwise emit fails with `PSL_NON_UNIQUE_BACKRELATION`.
+- **On MongoDB**, emit does not check it. Without a unique key several documents can match, and `include` returns any one of them. Put `@unique` on the FK field if it is required. Not if it is optional: MongoDB counts a missing or null key as a value, so a second document without one could not be stored. For an optional field, use an index that leaves such documents out, which names the field as it is stored: `@@unique([userId], filter: "{\"userId\": {\"$type\": \"objectId\"}}", map: "userId_unique")` for an `ObjectId?` field. It needs the `map`, because the relation gets an index of its own named `userId_1` (*MongoDB — the index of a relation* below).
 
 ```prisma
 model User {
@@ -521,6 +524,7 @@ To read and write variants, see *Workflow — Polymorphic models* in `references
 On MongoDB, a relation written with `fields:` (`rel.belongsTo` in TypeScript) gets an index on those fields, named like `authorId_1`, so that `include` from the other side does not read the whole collection. The contract and the migration show it. Don't write `@@index([authorId])` for the relation yourself, except in the cases below. One that is already in the schema can stay.
 
 - **An index of yours serves the relation** when it begins with the relation's fields in the same order and all its keys are ascending or descending, for example `@@index([authorId, sort(createdAt, Desc)])` or `@@unique([authorId])`. So does `@@index([authorId], type: "hashed")`. The relation then gets no index of its own. An index does not serve it when it has `sparse: true`, a `filter:`, a wildcard key, or a collation other than the collection's own.
+- **When the two collections have different default collations and the relation joins on text**, the relation's index does not speed up `include`, which compares by the collation of the collection it starts from. Add a second index with that collation, or `simple` when that collection has none: `index({ authorId: 1 }, { name: 'authorId_include', collation: { locale: 'simple' } })`.
 - **To leave the index out**, write `index: false`: `@relation(fields: [authorId], references: [id], index: false)`, or `rel.belongsTo(User, { from: 'authorId', to: User.ref('id'), index: false })`. Do this only when nothing reads the relation from the other side, or when the user says that the collection must not get another index. Unlike on SQL, `index:` takes no index name (`PSL_INVALID_RELATION_ATTRIBUTE`).
 - **When an index of yours has the name `authorId_1` and does not serve the relation**, emit refuses the relation with `PSL_INVALID_INDEX`, or `CONTRACT.NAME_DUPLICATE` with `meta.reason: 'relation-index-name-taken'` in TypeScript. The message says what to write:
   - An index that is not unique, such as `@@index([authorId], sparse: true)`: give it a name with `map:` (the index option `name` in TypeScript). Prisma then adds `authorId_1` beside it. The migration drops your index and creates it under the new name.

@@ -40,6 +40,8 @@ A **variant** is a model with `@@base`, stored in the collection of its base mod
 
 You can keep an `@@index([authorId])` you wrote for a relation of the same model: it serves the relation, and nothing changes.
 
+**If a TypeScript contract sets a default collation** (`collectionOptions: { collation }`) on one of the two collections and not the same one on the other, and the relation joins on text, the new index does not speed up the include. MongoDB compares by the collation of the collection the include starts from, here `users`. If the include has to be fast, keep the relation's index and add a second one with the collation of `users`, or `simple` when `users` has none: `index({ authorId: 1 }, { name: 'authorId_include', collation: { locale: 'simple' } })`.
+
 1. **Emit the contract:** `prisma contract emit`. If it refuses a relation with `PSL_INVALID_INDEX` or `CONTRACT.NAME_DUPLICATE`, saying that the relation "implies the index" and that another index "has that name and does not serve the relation", find that index here, make the change and emit again:
 
    | The index that has the name | What to write | What the migration does |

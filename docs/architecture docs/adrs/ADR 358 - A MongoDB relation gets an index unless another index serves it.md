@@ -64,7 +64,7 @@ The [vision](../../design/00-purpose/vision.md) asks for explicit behaviour, nev
 MongoDB runs an include as a `$lookup`, a stage that finds the documents whose join field equals the parent's key. It has to be able to use the index for every document it looks for: a sparse index, for example, leaves out documents without the field. So an index serves a relation when both of these hold:
 
 - **Its keys fit.** Either its first keys are the relation's join fields, in the same order, and all its keys are ascending or descending, with no wildcard key such as `title.$**`. Or it is a hashed index on the relation's one join field.
-- **It holds the documents and compares them alike.** It is not sparse and has no filter. It has the same collation as its collection, the rule MongoDB compares text by. An index that writes no collation takes its collection's, and the locale `simple` is the same as no collation.
+- **It holds the documents and compares them alike.** It is not sparse and has no filter. It has the same collation as its collection, the rule MongoDB compares text by. An index that writes no collation takes its collection's, and the locale `simple` is the same as no collation. An option written with a default that holds for every locale (`strength: 3`, `caseLevel: false`, `numericOrdering: false`, `maxVariable: 'punct'`) is the same as one left out: MongoDB would refuse the relation's index beside such an index.
 
 One filter is allowed. An index the user writes on a variant holds only that variant's documents, and it serves that variant's relation, because an include of that relation looks only for them (see "A relation on a variant").
 
@@ -77,7 +77,9 @@ One filter is allowed. An index the user writes on a variant holds only that var
 | `@@index([createdAt, authorId])` | No, `authorId` is not its first key |
 | `@@index([authorId], sparse: true)` | No. In our runs, where some parents had no key, MongoDB 8.0 and 8.3 did not use it for the `$lookup` of an include. 7.0 and 9.0 used it, but read the whole collection for each parent whose key is null or missing |
 | `@@index([authorId], filter: "{\"status\": \"live\"}")` | No. It leaves out the documents with another `status`, and an include has to find those too |
-| `@@index([authorId], collationLocale: "en")` | No, when the collection has another collation or none. An include compares by the collection's collation, and none of 7.0, 8.0, 8.3 and 9.0 uses the index to look up text. 8.3 and 9.0 do not use it for an ObjectId either |
+| `@@index([authorId], collationLocale: "en")` | No, when the collection has another collation or none. None of 7.0, 8.0, 8.3 and 9.0 can look up text in it, and 8.3 and 9.0 do not use it for an ObjectId either when the parent's key is its `_id` |
+
+**An include compares text by the default collation of the collection it starts from,** here `users`, not by that of `posts`. When both have the same one, or none, the relation's index serves the include. When they differ and the join fields hold text, it does not: MongoDB then reads the whole index or collection for each parent. The rule does not look at the parent's collation. The relation's index still serves queries on `posts` itself, which compare by the collation of `posts`. For the include, write a second index on the same fields, with a name and the collation of `users`, or `simple` when `users` has none. MongoDB 7.0, 8.0, 8.3 and 9.0 then use that one.
 
 **A longer index is enough,** because an index that is only the beginning of another one costs writes and serves nothing the longer one does not. If the user later removes the longer index, the next plan creates the relation's own. The index of another relation counts too: when one relation joins on `orgId` and `userId`, a second relation on `orgId` alone gets no index of its own.
 

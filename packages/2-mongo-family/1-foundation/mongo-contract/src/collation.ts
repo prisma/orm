@@ -6,8 +6,11 @@ export const FALSE_BY_DEFAULT_COLLATION_FLAGS: ReadonlySet<string> = new Set([
   'numericOrdering',
 ]);
 
-/** MongoDB's default `strength`, for every locale. */
-const DEFAULT_STRENGTH = 3;
+/** The other collation options whose default is the same for every locale, with that default. */
+const DEFAULT_FOR_EVERY_LOCALE: ReadonlyMap<string, unknown> = new Map<string, unknown>([
+  ['strength', 3],
+  ['maxVariable', 'punct'],
+]);
 
 /** Whether a collation is the `simple` one, which MongoDB reports as no collation. */
 export function isSimpleCollation(value: { readonly locale: string } | undefined): boolean {
@@ -21,7 +24,7 @@ function writtenContent(collation: { readonly locale: string }): string {
         ([option, value]) =>
           value !== undefined &&
           !(value === false && FALSE_BY_DEFAULT_COLLATION_FLAGS.has(option)) &&
-          !(value === DEFAULT_STRENGTH && option === 'strength'),
+          value !== DEFAULT_FOR_EVERY_LOCALE.get(option),
       ),
     ),
   );

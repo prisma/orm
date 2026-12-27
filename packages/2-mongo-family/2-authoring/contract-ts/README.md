@@ -17,7 +17,7 @@ It also holds the builder every MongoDB contract source calls ([ADR 306](../../.
 - `prepareIndexes(definition, codecLookup, dataTypes)` (`src/prepare-indexes.ts`) settles the indexes of a definition a Prisma 8 source wrote. `defineContract` and Mongo PSL call it before the builder; the Prisma 6 reader does not, because its contract describes a database as it is. It takes an `AuthoredContractDefinition`, whose relations can say `index: true` or `index: false`, and returns the `ContractDefinition` the builder takes, the relations it refuses, and which written indexes it removed. It runs three steps in order:
   1. `nameIndexes` (`src/name-indexes.ts`) names each index written without a name after its stored keys and directions, such as `email_1`, as MongoDB names an index created without one. In `defineContract`, the index option `name` names an index: `index({ email: 1 }, { sparse: true, name: 'email_sparse' })`.
   2. `addRelationIndexes` (`src/add-relation-indexes.ts`) gives each relation that holds the join fields, on a model stored in a collection, an index named like `authorId_1`. It adds none when the relation says `index: false`, its only field is stored as `_id`, a document of one model of the collection can hold more than one of its fields as a list, or another index serves it. It adds a warning for each index on a `tolerated` collection for a relation that does not say `index: true`, and refuses each relation whose index name another index has. `external` and `observed` collections get no such index without `index: true`. See [ADR 358](../../../../docs/architecture%20docs/adrs/ADR%20358%20-%20A%20MongoDB%20relation%20gets%20an%20index%20unless%20another%20index%20serves%20it.md).
-  3. `mergeRedundantIndexes` (`src/merge-redundant-indexes.ts`) removes the indexes another index with the same name in the same collection makes unnecessary: the later of two identical indexes, or a non-unique index beside a unique one that is otherwise identical. It compares storage indexes with `indexLookupKey`, after variant scoping, and leaves indexes the builder refuses for the builder.
+  3. `mergeRedundantIndexes` (`src/merge-redundant-indexes.ts`) removes the indexes another index with the same name in the same collection makes unnecessary: the later of two identical indexes, or a non-unique index beside a unique one that is otherwise identical. It compares storage indexes with `effectiveIndexLookupKey`, which reads an index's collation together with its collection's default one, after variant scoping, and leaves an index that the builder refuses by itself, such as one on an unknown field, for the builder.
 - The entry `relation-indexes` holds what only our own sources use and is not published: `missingRelationIndexesOf`, with which the Prisma 6 reader warns about the indexes its relations lack, and `suggestedIndexNameOf`, the name a refusal's message suggests.
 
 ## Current Slice
@@ -26,7 +26,7 @@ The current implementation supports:
 
 - aggregate roots and collection-backed models
 - typed reference relations via `rel.belongsTo`, `rel.hasOne`, and `rel.hasMany`; on a model stored in a collection, `rel.belongsTo` gives its `from` fields an index unless it says `index: false` or does not need one (see `addRelationIndexes` above)
-- owned models via `owner` plus parent `storageRelations`
+- owned models via `owner` plus parent `storageRelations`; a relation without `{ from, to }` embeds its target, which must name the embedding model as its `owner` (the rules are in [Embedded documents](../../../../docs/architecture%20docs/subsystems/10.%20MongoDB%20Family.md#embedded-documents))
 - discriminator-based polymorphism via `base`, `discriminator`, and `variants`
 - top-level value objects referenced from fields
 - Mongo collection index authoring via model-local `indexes`
@@ -107,9 +107,16 @@ How it loads:
 
 - On Node, it uses `module.registerHooks`, which Node 24 marks as experimental.
 - While the contract loads, every `.ts` file the contract reaches, directly or through other files, loads as an ES module. That includes a file reached through a module an earlier contract load cached.
+- The first load in a process is a plain import, so a command that loads one contract shares every module with the rest of the process.
+- Every later load reads and runs the contract module and the project's files it imports again: TypeScript, ES modules in JavaScript, and JSON. So a process that lives long, such as a Vite dev server, sees edits to them, and their top-level code repeats. The files are those imported by a path or a `#` import, and the TypeScript files of workspace packages.
+- ES modules in packages are loaded once per process. CommonJS files keep their first exports, because Node caches those by path. One that throws runs again on the next load, unless an ES module of a package imports it.
+- A CommonJS package that throws ends the process in two cases: on a later load, when its `package.json` has no `"type"`, or on the first load, when the process had already imported it, as the Vite plugin does. Node then lets the contract import it without its exports, and raises the package's error afterwards, where nothing can catch it.
+- On a later load, a project file that the contract imports, and that a CommonJS file or a package also imports, exists twice: the contract has the new copy, the other the old one.
+- Node keeps the modules of earlier loads, because it has no way to drop an ES module. A contract of 40 models costs about 140 KB per load, one of 200 about 660 KB.
+- After the first load, `import.meta.url` in these files ends in a query, which `fileURLToPath` ignores. Errors thrown while the contract loads name the real file.
 - `.cts` files and everything else load as Node decides.
 - The hook is removed when the load ends.
-- Where `node:module` has no `registerHooks`, as on Bun, the module is imported as it is: Bun loads TypeScript as an ES module whatever the package's type.
+- Where `node:module` has no `registerHooks`, as on Bun, the module is imported as it is: Bun loads TypeScript as an ES module whatever the package's type. Only the contract module itself is read and run again on every load there, not the files it imports.
 
 ## Notes
 

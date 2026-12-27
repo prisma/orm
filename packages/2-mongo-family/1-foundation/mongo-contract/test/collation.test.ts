@@ -9,7 +9,7 @@ describe('writtenCollationsMatch', () => {
     ['simple and none', { locale: 'simple' }, undefined],
     [
       'defaults that hold for every locale, written and left out',
-      { ...en, strength: 3, caseLevel: false, numericOrdering: false },
+      { ...en, strength: 3, caseLevel: false, numericOrdering: false, maxVariable: 'punct' },
       en,
     ],
     ['one collation in another key order', { strength: 2, locale: 'en' }, { ...en, strength: 2 }],

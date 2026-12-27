@@ -1,7 +1,7 @@
 import type { DataTypeSupport } from '@internal/framework-components/authoring';
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
-import { indexLookupKey } from '@internal/mongo-contract';
 import { blindCast } from '@internal/utils/casts';
+import { collationsByCollection, effectiveIndexLookupKey } from './build-collections';
 import type { BuildRefusal } from './build-refusals';
 import { checkedModelsOf } from './checked-models';
 import type { ContractDefinition, ModelNode } from './contract-definition';
@@ -29,21 +29,19 @@ function positionKey({ model, position }: RemovedIndex): string {
 }
 
 /**
- * Removes each identical or redundant index in a collection, which `prepareIndexes` calls last. Two indexes match when they have the same name and their storage indexes, variant scope applied, have the same `indexLookupKey` with `unique` left out. Indexes with different names are both kept: the user named them apart, and the builder refuses two identical ones. Of a matching pair the first is kept, unless only the later one is unique; then the later one is kept and the earlier removed. Indexes the builder refuses are left for it to refuse. A source that reports the builder's refusals by index position maps them back through `removedIndexes`.
+ * Removes each identical or redundant index in a collection, which `prepareIndexes` calls last. Two indexes match when they have the same name and their storage indexes, variant scope applied, have the same `effectiveIndexLookupKey` with `unique` left out. Indexes with different names are both kept: the user named them apart, and the builder refuses two identical ones. Of a matching pair the first is kept, unless only the later one is unique; then the later one is kept and the earlier removed. Indexes the builder refuses are left for it to refuse. A source that reports the builder's refusals by index position maps them back through `removedIndexes`.
  */
 export function mergeRedundantIndexes(
   definition: ContractDefinition,
   codecLookup: CodecLookupWithDescriptors,
   dataTypes: DataTypeSupport,
 ): MergedIndexes {
+  const checkedModels = checkedModelsOf(definition, codecLookup, dataTypes);
+  const collationByCollection = collationsByCollection(checkedModels.map(({ model }) => model));
   const heldByCollection = new Map<string, HeldIndex[]>();
   const removedIndexes: RemovedIndex[] = [];
 
-  for (const { model, collection, indexes } of checkedModelsOf(
-    definition,
-    codecLookup,
-    dataTypes,
-  )) {
+  for (const { model, collection, indexes } of checkedModels) {
     const held = heldByCollection.get(collection) ?? [];
     heldByCollection.set(collection, held);
     indexes.forEach((checked, position) => {
@@ -51,7 +49,10 @@ export function mergeRedundantIndexes(
       const index: HeldIndex = {
         model: model.modelName,
         position,
-        lookupKey: indexLookupKey({ ...checked.index, unique: undefined }),
+        lookupKey: effectiveIndexLookupKey(
+          { ...checked.index, unique: undefined },
+          collationByCollection.get(collection),
+        ),
         name: checked.index.name,
         unique: checked.index.unique === true,
       };

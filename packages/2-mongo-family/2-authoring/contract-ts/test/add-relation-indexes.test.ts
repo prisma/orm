@@ -2,6 +2,7 @@ import { type ControlPolicy, UNBOUND_NAMESPACE_ID } from '@internal/contract/typ
 import { assembleDataTypeSupport } from '@internal/framework-components/authoring';
 import { extractCodecLookup } from '@internal/framework-components/control';
 import type { MongoCollationOptionsInput } from '@internal/mongo-contract';
+import { ifDefined } from '@internal/utils/defined';
 import { describe, expect, it } from 'vitest';
 import { missingRelationIndexesOf, suggestedIndexNameOf } from '../src/add-relation-indexes';
 import { buildMongoContractFromDefinition } from '../src/build-contract';
@@ -274,17 +275,36 @@ describe('the relation indexes of prepareIndexes', () => {
     ).toEqual(['authorId_1', 'authorId_lookup']);
   });
 
-  it.each<[string, MongoCollationOptionsInput | undefined, MongoCollationOptionsInput]>([
-    ["the collection's collation", { locale: 'en' }, { locale: 'en', strength: 3 }],
-    ['the simple collation, on a collection without one', undefined, { locale: 'simple' }],
-  ])('adds none beside an index with %s', (_, collectionCollation, collation) => {
+  it.each<[string, MongoCollationOptionsInput | undefined, MongoCollationOptionsInput | undefined]>(
+    [
+      ['no collation, on a collection with one', { locale: 'en' }, undefined],
+      ['no collation, on a collection with the simple one', { locale: 'simple' }, undefined],
+      [
+        "the collection's collation, with defaults of every locale written out",
+        { locale: 'en' },
+        {
+          locale: 'en',
+          strength: 3,
+          caseLevel: false,
+          numericOrdering: false,
+          maxVariable: 'punct',
+        },
+      ],
+      ['the simple collation, on a collection without one', undefined, { locale: 'simple' }],
+    ],
+  )('adds none beside an index with %s', (_, collectionCollation, collation) => {
     expect(
       indexNamesOf([
         post({
           ...(collectionCollation === undefined
             ? {}
             : { collectionOptions: { collation: collectionCollation } }),
-          indexes: [{ fields: { authorId: 1 }, options: { name: 'own', collation } }],
+          indexes: [
+            {
+              fields: { authorId: 1 },
+              options: { name: 'own', ...ifDefined('collation', collation) },
+            },
+          ],
         }),
       ]),
     ).toEqual(['own']);

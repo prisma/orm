@@ -130,6 +130,14 @@ model Profile {
     expect(refusalsOf(profile('@@index([userId], map: "userId_lookup")'))).toEqual([]);
   });
 
+  it('is not raised for a unique index with a filter and a name, as the prisma-8 skill writes it', () => {
+    const schema = profile('').replace(
+      '@@unique([userId], sparse: true)',
+      String.raw`@@unique([userId], filter: "{\"userId\": {\"$type\": \"objectId\"}}", map: "userId_unique")`,
+    );
+    expect(refusalsOf(schema)).toEqual([]);
+  });
+
   it('offers each variant an index with a name of its own, and both are accepted together', () => {
     const variants = (article: string, video: string) => `model User {
   id ObjectId @id @map("_id")

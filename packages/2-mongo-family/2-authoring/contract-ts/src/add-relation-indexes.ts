@@ -8,7 +8,12 @@ import {
   type PolymorphicIndexScope,
   writtenCollationsMatch,
 } from '@internal/mongo-contract';
-import { defaultIndexNameOf, isWildcardKey } from './build-collections';
+import {
+  collationsByCollection,
+  defaultIndexNameOf,
+  effectiveCollation,
+  isWildcardKey,
+} from './build-collections';
 import { storedFieldNameIn } from './build-models';
 import type { IndexKey, RelationKey } from './build-refusals';
 import { type CheckedModel, checkedModelsOf } from './checked-models';
@@ -172,24 +177,24 @@ function beginsWith(fields: readonly string[], start: readonly string[]): boolea
 }
 
 function heldIndexes(checkedModels: readonly CheckedModel[]): readonly HeldIndex[] {
-  const collectionCollation = checkedModels.find(
-    ({ model }) => model.collectionOptions?.collation !== undefined,
-  )?.model.collectionOptions?.collation;
-  return checkedModels.flatMap(({ model, indexes }) =>
-    indexes.flatMap((checked, position): HeldIndex[] =>
+  const collationByCollection = collationsByCollection(checkedModels.map(({ model }) => model));
+  return checkedModels.flatMap(({ model, collection, indexes }) => {
+    const collectionCollation = collationByCollection.get(collection);
+    return indexes.flatMap((checked, position): HeldIndex[] =>
       checked.kind === 'accepted'
         ? [
             {
               key: { kind: 'index', model: model.modelName, position },
               index: checked.index,
-              hasOtherCollation:
-                checked.index.collation !== undefined &&
-                !writtenCollationsMatch(checked.index.collation, collectionCollation),
+              hasOtherCollation: !writtenCollationsMatch(
+                effectiveCollation(checked.index.collation, collectionCollation),
+                effectiveCollation(undefined, collectionCollation),
+              ),
             },
           ]
         : [],
-    ),
-  );
+    );
+  });
 }
 
 /** The indexes the relations need beside the held ones, longest first, so that one index serves every relation whose fields it begins with. */
