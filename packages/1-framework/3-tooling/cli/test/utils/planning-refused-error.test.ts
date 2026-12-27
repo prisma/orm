@@ -1,6 +1,7 @@
 import { asNamespaceId } from '@internal/contract/types';
 import type { ResolvedEnumValueRenameStatement } from '@internal/framework-components/control';
 import { describe, expect, it } from 'vitest';
+import { errorMigrationPlanningFailed } from '../../src/utils/cli-errors';
 import { planningRefusedError } from '../../src/utils/planning-refused-error';
 import { NOT_RECORDED, reference } from './plan-origins';
 
@@ -26,6 +27,8 @@ const conflict = {
   refusedStatement: active,
   leaveOut: cycle,
 };
+
+const withoutOr = (label: string) => label.replace(/^Or /, '').toLowerCase();
 
 describe('a planning refusal that can be written by hand', () => {
   it('prints the plan without the statements to leave out, keeping the run statements and --from', () => {
@@ -107,6 +110,24 @@ describe('a planning refusal that can be written by hand', () => {
       },
       { kind: 'user-choice', label: 'Or ensure the database is empty' },
     ]);
+  });
+
+  it('gives the same general advice as the planning failure itself, as an alternative', () => {
+    const { why: _, ...unadvised } = conflict;
+    const general = errorMigrationPlanningFailed({ conflicts: [unadvised] }).nextActions ?? [];
+    const [, ...afterThePlan] =
+      planningRefusedError([unadvised], {
+        invocation: PROJECT,
+        migrationPlan: { from: reference('sha256:0123'), to: { kind: 'default' } },
+        statements: [{ verb: 'rename', text: 'Status.ACTIVE:Status.X' }],
+        resolved: [active],
+        targetId: 'postgres',
+      }).nextActions ?? [];
+
+    expect(general).toHaveLength(2);
+    expect(afterThePlan.map((action) => ({ ...action, label: withoutOr(action.label) }))).toEqual(
+      general.map((action) => ({ ...action, label: withoutOr(action.label) })),
+    );
   });
 
   it('is the plain planning failure when no conflict can be written by hand', () => {

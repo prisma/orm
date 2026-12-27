@@ -27,7 +27,7 @@ export function errorSignatureMissing(options?: { readonly why?: string }): CliS
 }
 
 /**
- * The database is signed with a different contract than this one.
+ * The database is signed with a different contract than this one. Whoever raises it has not read the database's change policy, so a command that depends on the policy stands in the label of a choice: a program that runs the first `run-command` action must not change a database that forbids it.
  */
 export function errorSignatureMismatch(options?: {
   readonly why?: string;
@@ -48,16 +48,14 @@ export function errorSignatureMismatch(options?: {
           command: '{bin} migration status',
         },
         {
-          kind: 'run-command',
+          kind: 'user-choice',
           label:
-            "If migrations on disk lead to this contract and the database's change policy permits migrate, run this command",
-          command: '{bin} db migrate',
+            "If migrations on disk lead to this contract and the database's change policy permits migrate, run `{bin} db migrate`",
         },
         {
-          kind: 'run-command',
+          kind: 'user-choice',
           label:
-            'If this contract is the one the database should be at, no migration leads to it, and the policy permits reconcile, change the database to it',
-          command: '{bin} db update',
+            "If this contract is the one the database should be at, no migration leads to it, and the database's change policy permits reconcile, change the database to it with `{bin} db update`",
         },
         {
           kind: 'user-choice',
@@ -97,7 +95,7 @@ export function errorTargetMismatch(
 }
 
 /**
- * Signature row exists but column values fail schema validation. The `db sign` that writes a fresh signature fails the same way until the row is deleted, so the action that names it says to delete the row first.
+ * Signature row exists but column values fail schema validation. The `db sign` that writes a fresh signature fails the same way until the row is deleted, so the action that names it says to delete the row first. That action is a choice and not a `run-command`, because it depends on the database's change policy, which has not been read.
  */
 export function errorSignatureRowCorrupt(options: {
   readonly why: string;
@@ -115,10 +113,9 @@ export function errorSignatureRowCorrupt(options: {
       ),
       nextActions: [
         {
-          kind: 'run-command',
+          kind: 'user-choice',
           label:
-            "Where the database's change policy permits reconcile, delete the row, then write a fresh signature",
-          command: '{bin} db sign --db <url>',
+            "Where the database's change policy permits reconcile, delete the row, then run `{bin} db sign --db <url>` to write a fresh signature",
         },
         {
           kind: 'user-choice',

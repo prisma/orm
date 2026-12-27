@@ -210,7 +210,7 @@ export function errorConfigVersionMarkerMissing(configPath?: string): CliStructu
       why: 'The config module evaluated, but its default export was not created by a current definePrismaConfig',
       nextActions: [
         {
-          kind: 'edit-file',
+          kind: 'user-choice',
           label:
             "Create the config with definePrismaConfig from 'prisma/config', nest your settings under its `orm` section, and export its return value directly",
         },
