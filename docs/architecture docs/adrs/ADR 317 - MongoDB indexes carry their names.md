@@ -132,7 +132,7 @@ Both factories accept a call without a name. Then the index is named after its k
 - An index's name is part of the contract's storage section, so it is part of the storage hash. Renaming an index changes the hash.
 - A schema with two unnamed indexes on the same keys and different options is refused until one of them is named, unless one makes the other redundant and they merge. Naming one keeps both apart; the builder still refuses them if their content is identical.
 - The schema IR's index, `MongoSchemaIndex`, carries `name`, and its `id` is the name. Introspection reads it from `listIndexes`.
-- A collation field the contract does not write may hold any value in the database, because the rewrite compares only the written fields. Removing a field from a contract's collation, such as `strength`, is seen by `migration plan`, which compares two contracts, but not by `db update` or `db verify`.
+- A field that the contract does not write in an index's collation may hold any value in the database, because the rewrite compares only the written fields. Removing a field from the collation of an index, such as `strength`, is seen by `migration plan`, which compares two contracts, but not by `db update` or `db verify`. For the collation of a collection, `db update` has [a stricter rule](../subsystems/10.%20MongoDB%20Family.md#changes-to-a-collections-options).
 - An index must write each collation field in which it differs from another index on the same keys. Take these two in a collection with the default `{ locale: 'en', strength: 2 }`:
 
   ```ts
