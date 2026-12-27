@@ -1,0 +1,269 @@
+import { setTimeout as sleep } from 'node:timers/promises';
+import type { PreparedStatementHandle, SqlQueryable } from '@internal/sql-relational-core/ast';
+import { timeouts } from '@repo/test-utils';
+import { inCi } from '@repo/test-utils/ci';
+import pg from 'pg';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createBoundDriverFromBinding } from '../src/postgres-driver';
+
+const serverUrl =
+  process.env['DATABASE_URL'] ?? 'postgres://postgres:postgres@localhost:5432/postgres';
+const QUERY_TIMEOUT_MILLIS = 250;
+const TIMED_OUT = 'Query read timeout';
+
+async function connectAdmin(): Promise<pg.Client | undefined> {
+  const client = new pg.Client({
+    connectionString: serverUrl,
+    connectionTimeoutMillis: timeouts.databaseOperation,
+  });
+  try {
+    await client.connect();
+    return client;
+  } catch {
+    return undefined;
+  }
+}
+
+const admin = await connectAdmin();
+
+it.runIf(inCi)('has a PostgreSQL server to run against when it runs in CI', () => {
+  expect(
+    admin,
+    'No PostgreSQL server answers at DATABASE_URL, or at localhost:5432 when it is unset, so the tests of statements sent once were skipped',
+  ).toBeDefined();
+});
+
+function preparedHandle(): PreparedStatementHandle {
+  let name: unknown;
+  return {
+    get: () => name,
+    set: (value) => {
+      name = value;
+    },
+  };
+}
+
+describe.runIf(admin !== undefined)('a statement is sent once', () => {
+  let tables = 0;
+  let table = '';
+  const cleanups: (() => Promise<unknown>)[] = [];
+
+  const ask = async (sql: string) => {
+    if (admin === undefined) throw new Error('No PostgreSQL server');
+    return (await admin.query(sql)).rows;
+  };
+  const stored = async () =>
+    (await ask(`SELECT value FROM ${table} ORDER BY id`)).map((row) => row.value);
+
+  afterAll(async () => {
+    await admin?.end();
+  }, timeouts.databaseOperation);
+
+  // A table for each test, so that a statement one test leaves behind cannot hold up the next.
+  beforeEach(async () => {
+    table = `sent_once_${process.pid}_${tables++}`;
+    await ask(`CREATE TABLE ${table} (id serial PRIMARY KEY, value text)`);
+  }, timeouts.databaseOperation);
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await settleAll();
+    await ask(`DROP TABLE ${table} CASCADE`);
+  }, timeouts.databaseOperation);
+
+  async function settleAll(): Promise<void> {
+    for (const cleanup of cleanups.splice(0)) await cleanup();
+  }
+
+  function open(
+    kind: 'pool' | 'client',
+    cursor: { batchSize: number } | { disabled: true },
+    config: pg.PoolConfig = {},
+  ) {
+    const connection = { connectionString: serverUrl, application_name: table, ...config };
+    const driver = createBoundDriverFromBinding(
+      kind === 'pool'
+        ? { kind: 'pgPool', pool: new pg.Pool({ ...connection, max: 1 }), ownedByDriver: true }
+        : { kind: 'pgClient', client: new pg.Client(connection), ownedByDriver: true },
+      cursor,
+    );
+    cleanups.push(() => driver.close());
+    return driver;
+  }
+
+  const insert = async (on: SqlQueryable, prepared = false) => {
+    const values: unknown[] = [];
+    const rows = on.query<{ value: string }>({
+      sql: `INSERT INTO ${table} (value) VALUES ($1) RETURNING value`,
+      params: ['written'],
+      ...(prepared ? { preparedStatementHandle: preparedHandle() } : {}),
+    });
+    for await (const row of rows) values.push(row.value);
+    return values;
+  };
+
+  /** Holds the table so that a write waits, for longer than the time limit of the statement. */
+  async function holdTable(): Promise<void> {
+    const holder = new pg.Client({ connectionString: serverUrl });
+    await holder.connect();
+    await holder.query(`BEGIN; LOCK TABLE ${table} IN EXCLUSIVE MODE`);
+    const freed = sleep(3 * QUERY_TIMEOUT_MILLIS)
+      .then(() => holder.query('COMMIT'))
+      .then(() => holder.end());
+    cleanups.push(() => freed);
+  }
+
+  /** The rows once the server has finished everything the driver sent, a statement the driver stopped waiting for included. */
+  async function storedInTheEnd(): Promise<unknown[]> {
+    await settleAll();
+    await vi.waitFor(async () => {
+      const sessions = `SELECT FROM pg_stat_activity WHERE application_name = '${table}'`;
+      expect(await ask(sessions)).toEqual([]);
+    }, timeouts.databaseOperation);
+    return stored();
+  }
+
+  describe.each(['pool', 'client'] as const)('on a %s', (kind) => {
+    describe.each([
+      ['a cursor', { batchSize: 1 }, false],
+      ['a cursor on a prepared statement', { batchSize: 1 }, true],
+      ['no cursor', { disabled: true }, false],
+    ] as const)('with %s', (_, cursor, prepared) => {
+      it(
+        'when query_timeout ends the wait for a write',
+        async () => {
+          const driver = open(kind, cursor, { query_timeout: QUERY_TIMEOUT_MILLIS });
+          await holdTable();
+
+          await expect(insert(driver, prepared)).rejects.toThrow(TIMED_OUT);
+
+          expect(await storedInTheEnd()).toEqual(['written']);
+        },
+        timeouts.databaseOperation,
+      );
+
+      it(
+        'when query_timeout ends the wait for a write in a transaction',
+        async () => {
+          const driver = open(kind, cursor, { query_timeout: 2 * QUERY_TIMEOUT_MILLIS });
+          const connection = await driver.acquireConnection();
+          const tx = await connection.beginTransaction();
+          await holdTable();
+
+          await expect(insert(tx, prepared)).rejects.toThrow(TIMED_OUT);
+          await tx.rollback();
+          await connection.release();
+
+          expect(await storedInTheEnd()).toEqual([]);
+        },
+        timeouts.databaseOperation,
+      );
+    });
+
+    it(
+      'when query_timeout passes while the caller reads the rows of a cursor',
+      async () => {
+        const driver = open(kind, { batchSize: 1 }, { query_timeout: QUERY_TIMEOUT_MILLIS });
+        const read: unknown[] = [];
+
+        const reading = (async () => {
+          for await (const row of driver.query<{ n: string }>({
+            sql: 'SELECT n FROM generate_series(1, 3) n',
+          })) {
+            read.push(row.n);
+            if (read.length === 1) await sleep(2 * QUERY_TIMEOUT_MILLIS);
+          }
+        })();
+
+        await expect(reading).rejects.toThrow(TIMED_OUT);
+        expect(read).toEqual(['1']);
+      },
+      timeouts.databaseOperation,
+    );
+
+    it(
+      'when the caller throws into the rows of a cursor',
+      async () => {
+        const driver = open(kind, { batchSize: 1 });
+        const rows = driver
+          .query({ sql: `INSERT INTO ${table} (value) VALUES ('a'), ('b') RETURNING value` })
+          [Symbol.asyncIterator]();
+        await rows.next();
+
+        await expect(rows.throw?.(new Error('the caller gave up'))).rejects.toThrow(
+          'the caller gave up',
+        );
+
+        expect(await storedInTheEnd()).toEqual(['a', 'b']);
+      },
+      timeouts.databaseOperation,
+    );
+
+    it(
+      'when query_timeout ends the wait for the COMMIT of a cursor outside a transaction',
+      async () => {
+        await ask(
+          `CREATE FUNCTION ${table}_slow() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(${(1.5 * QUERY_TIMEOUT_MILLIS) / 1000}); RETURN NULL; END $$`,
+        );
+        await ask(
+          `CREATE CONSTRAINT TRIGGER slow AFTER INSERT ON ${table} DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION ${table}_slow()`,
+        );
+        cleanups.push(async () => {
+          await ask(`DROP FUNCTION ${table}_slow() CASCADE`);
+        });
+        const driver = open(kind, { batchSize: 1 }, { query_timeout: QUERY_TIMEOUT_MILLIS });
+
+        await expect(insert(driver)).rejects.toThrow(TIMED_OUT);
+
+        expect(await storedInTheEnd()).toEqual(['written']);
+      },
+      timeouts.databaseOperation,
+    );
+  });
+
+  it.each(['0A000', '26000'])(
+    'when a prepared CALL commits its work and then fails with %s inside the procedure',
+    async (code) => {
+      await ask(
+        `CREATE PROCEDURE ${table}_commits() LANGUAGE plpgsql AS $$ BEGIN INSERT INTO ${table} (value) VALUES ('committed'); COMMIT; RAISE EXCEPTION 'refused' USING ERRCODE = '${code}'; END $$`,
+      );
+      cleanups.push(() => ask(`DROP PROCEDURE ${table}_commits()`));
+      const driver = open('pool', { disabled: true });
+
+      await expect(
+        driver.execute({
+          sql: `CALL ${table}_commits()`,
+          preparedStatementHandle: preparedHandle(),
+        }),
+      ).rejects.toMatchObject({ message: 'refused', sqlState: code });
+
+      expect(await storedInTheEnd()).toEqual(['committed']);
+    },
+    timeouts.databaseOperation,
+  );
+
+  it(
+    'when a tracing library replaces the cursor with a plain copy of it',
+    async () => {
+      const query = pg.Client.prototype.query;
+      vi.spyOn(pg.Client.prototype, 'query').mockImplementation(function (
+        this: pg.Client,
+        config: unknown,
+        ...rest: unknown[]
+      ) {
+        const copied =
+          typeof config === 'object' && config !== null && 'text' in config
+            ? { ...config, text: `${config.text} /*traced*/` }
+            : config;
+        return Reflect.apply(query, this, [copied, ...rest]);
+      } as typeof query);
+      const driver = open('pool', { batchSize: 1 });
+
+      const written = await insert(driver);
+
+      expect(written).toEqual(['written']);
+      expect(await storedInTheEnd()).toEqual(['written']);
+    },
+    timeouts.databaseOperation,
+  );
+});

@@ -147,7 +147,12 @@ function isStalePreparedStatementError(error: unknown): boolean {
   // 26000 — invalid_sql_statement_name (server lost the named statement,
   //         e.g. after DEALLOCATE ALL).
   // 0A000 — cached plan invalidated by DDL (row shape changed).
-  return code === '26000' || code === '0A000';
+  // The server refuses these before the statement runs. A function or procedure the statement calls can fail with the same codes, after a procedure has committed work of its own; the server then says where.
+  return (code === '26000' || code === '0A000') && !wasRaisedInsideFunction(error.cause);
+}
+
+function wasRaisedInsideFunction(cause: unknown): boolean {
+  return isPostgresError(cause) && cause.where !== undefined;
 }
 
 class AsyncMutex {
@@ -391,15 +396,12 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
 
   private async *runQuery<Row>(request: SqlExecuteRequest, name?: string): AsyncIterable<Row> {
     const client = this.heldClient() ?? (await this.acquireClient());
-    const endings = transactionEndingsOn(this.heldClient());
-    let cursorFailure: unknown;
     let rows: ReadonlyArray<Record<string, unknown>>;
     try {
       if (!this.options.cursorDisabled) {
         // A cursor occupies the connection for the stream's whole lifetime,
         // so the lock spans it (BEGIN…COMMIT included); released in `finally`
-        // on completion, stream error, and consumer abandonment — and before
-        // the buffered fallback below, which takes its own per-statement lock.
+        // on completion, stream error, and consumer abandonment.
         const releaseLock = await acquireClientQueryLock(client);
         const stream = this.streamWithPortalProtection(
           client,
@@ -441,25 +443,11 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
           }
           firstFailureSinceLastSuccess.delete(client);
           return;
-        } catch (cursorError) {
-          // Non-pg cursor-specific errors fall through to the buffered path;
-          // real pg errors and errors from a lost connection propagate.
-          if (
-            hasLostConnection(client) ||
-            !(cursorError instanceof Error) ||
-            isPostgresError(cursorError)
-          ) {
-            throw cursorError;
-          }
-          cursorFailure = cursorError;
         } finally {
           await close();
         }
       }
 
-      if (transactionEndingsOn(this.heldClient()) !== endings) {
-        throw cursorFailure;
-      }
       rows = await this.executeBuffered(client, request.sql, request.params, name);
     } catch (error) {
       throw normalizeStatementError(client, error);
@@ -565,15 +553,29 @@ abstract class PostgresQueryable<C extends PoolClient | Client = PoolClient | Cl
       'pg cursor types require a mutable array but pg does not mutate execution params'
     >(params ?? []);
     const config = { types: serverTextTypes };
-    const cursor = client.query(
+    const query =
       name === undefined
-        ? new Cursor(sql, values, config)
-        : new NamedCursor({ name, text: sql, values, config }),
-    );
+        ? new Cursor<Record<string, unknown>>(sql, values, config)
+        : new NamedCursor<Record<string, unknown>>({ name, text: sql, values, config });
+    // A cursor that fails between two reads, as when `query_timeout` passes, answers the next read as if there were no more rows, and says why only in this event.
+    let failure: { readonly error: unknown } | undefined;
+    query.on('error', (error: unknown) => {
+      failure ??= { error };
+    });
+    const cursor: unknown = client.query(Object.assign(query, config));
+    if (!isOpenCursor(cursor)) {
+      const { rows } = await blindCast<
+        Promise<PgQueryResult<Record<string, unknown>>>,
+        'a client that does not open the cursor takes it as the config of a query, and answers as it does for any other'
+      >(cursor);
+      yield* rows;
+      return;
+    }
 
     try {
       while (true) {
         const rows = await readCursor(cursor, cursorBatchSize);
+        if (failure !== undefined) throw failure.error;
         if (rows.length === 0) {
           break;
         }
@@ -1278,6 +1280,11 @@ async function ensureSessionSettings(
   } finally {
     releaseLock();
   }
+}
+
+/** Whether `client.query` opened the cursor it was given. A client that does not know cursors, such as pg-mem's, or a tracing library that passes on a plain copy of it, runs the statement at once instead. */
+function isOpenCursor(answer: unknown): answer is Cursor<Record<string, unknown>> {
+  return typeof answer === 'object' && answer !== null && 'read' in answer && 'close' in answer;
 }
 
 function readCursor<Row>(cursor: Cursor<Row>, size: number): Promise<Row[]> {

@@ -86,6 +86,14 @@ The control driver passes `controlTextTypes` instead. Control-plane queries read
 
 The policies are scoped to each driver query; caller-owned clients and the global `pg` type parsers keep their defaults.
 
+### A statement is sent once
+
+The driver sends a caller's statement once, whatever goes wrong with it, because it cannot tell whether the server ran it ([ADR 337](../../../../docs/architecture%20docs/adrs/ADR%20337%20-%20A%20SQL%20driver%20does%20not%20resend%20a%20statement%20after%20its%20connection%20fails.md)).
+
+- **A cursor that fails** passes its error to the caller. The driver does not try again without a cursor.
+- **`query_timeout`**, an option of `pg`, does not stop the statement on the server. The caller gets `pg`'s error, `Query read timeout`, and outside a transaction a write that timed out may still be stored, so check before you run it again. Without a cursor the caller gets the error when the time is over. With a cursor the caller gets it only once the server has finished the statement, and the time also runs while the caller works on the rows: a read that takes longer in all fails, and the rows not read yet are lost. To limit a statement on the server, set PostgreSQL's `statement_timeout`.
+- **The one exception** is a prepared statement that the server lost, or whose plan it refuses after a schema change (SQLSTATE `26000` and `0A000`). The server refuses it before it runs, so the driver prepares it again and sends it. The same codes from inside a function or procedure go to the caller, because a procedure may have committed work before it failed.
+
 ### Liveness check of a pooled connection
 
 A `pg.Pool` notices that an idle connection died only when it emits `error`, and a dead socket emits nothing until the process writes to it. The pool removes an idle connection for other reasons too, such as `idleTimeoutMillis`, but until one applies, a connection that died silently stays eligible for checkout. So after a paused process resumes, or after a NAT or load balancer drops a connection without telling the client, the pool can hand out the dead connection. The pooled driver checks it before it uses it.
@@ -153,7 +161,7 @@ When a direct driver gives up a supplied client (for example after a failed roll
 
 The driver ensures the session settings the stack's target declares on every connection it uses; the PostgreSQL target declares `DateStyle=ISO`, which every date and time codec that reads a date or timestamp needs. It also changes how the application's own raw SQL prints dates on those connections. The target declares only settings a connection pooler accepts at connection start; it does not declare `lc_monetary`, which the `money` codec needs to be `C` and the database must provide. A pool or client made by `createPgPool` or `createPgClient`, as a `url` binding's pool is, starts each session with the settings as startup options, after any `options` the URL or `PGOPTIONS` gives, and reads its connection string, `PGOPTIONS` and certificate files when it opens each connection, as pg does. A `password` given in the config next to `connectionString`, a string or a function, is kept when the url has no password; pg reads an empty password from such a url, and that empty password does not replace the one given. A url that has a password still sets it. On any other pool or client, the driver sets the settings with one statement on each connection before first use, and again after a connection from `acquireConnection()` is released.
 
-With `cursor: { disabled: true }` (or buffered cursor fallback), driver-level pool queries return their connection after fetching, before yielding buffered rows for decoding or consumption. Cursor streams retain the connection until completion or iterator cleanup. Queries on caller-owned connections and transactions never release the caller's lease.
+With `cursor: { disabled: true }`, driver-level pool queries return their connection after fetching, before yielding buffered rows for decoding or consumption. Cursor streams retain the connection until completion or iterator cleanup. Queries on caller-owned connections and transactions never release the caller's lease.
 
 ## Exports
 
