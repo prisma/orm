@@ -30,6 +30,15 @@ function stored(name: string, file: string): unknown {
   return JSON.parse(readFileSync(new URL(`./8.0.1/${name}/${file}`, import.meta.url), 'utf8'));
 }
 
+/** Stored operations with the check after a `collMod` as Prisma writes it now: of the whole validator, where 8.0.1 checked its `$jsonSchema` alone. Everything else stays as 8.0.1 stored it. */
+function checkingTheWholeValidator(operations: unknown): unknown {
+  return JSON.parse(JSON.stringify(operations), (_key, value) =>
+    value?.kind === 'field' && value.field === 'options.validator.$jsonSchema'
+      ? { ...value, field: 'options.validator', value: { $jsonSchema: value.value } }
+      : value,
+  );
+}
+
 async function operationsBetween(from: MongoContract | null, to: MongoContract): Promise<unknown> {
   const planner = mongoTargetDescriptor.migrations.createPlanner(mongoAdapterControl.create(stack));
   const result = planner.plan({
@@ -112,9 +121,9 @@ describe.each(cases)('a contract 8.0.1 stored: $name', ({ name, root, row, store
     );
   });
 
-  it('is planned to the next contract as 8.0.1 planned it', async () => {
+  it('is planned to the next contract as 8.0.1 planned it, with a check of the whole validator', async () => {
     expect(await operationsBetween(read('contract.json'), read('next/contract.json'))).toEqual(
-      stored(name, 'migrations/app/add-note/ops.json'),
+      checkingTheWholeValidator(stored(name, 'migrations/app/add-note/ops.json')),
     );
   });
 
