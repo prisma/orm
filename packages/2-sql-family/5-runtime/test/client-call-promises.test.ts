@@ -268,6 +268,16 @@ describe('startOwnCall()', () => {
     expect(await isUnobserved(sourceOf(runtime))).toBe(false);
   });
 
+  it('leaves the full form to startActivityOn(), whose handle a client may spread', async () => {
+    const { runtime, plan } = setup({ ids: [1] });
+    const handle = await startActivityOn(runtime, testCall);
+    const copy = { ...handle };
+
+    expect(handle).not.toBeInstanceOf(UnobservedCall);
+    expect(await copy.query(plan)).toEqual([{ id: 1 }]);
+    await copy.end({ outcome: 'succeeded' });
+  });
+
   it('gives the full form on a connection and in a transaction', async () => {
     const { runtime } = setup();
     const connection = await runtime.connection();
