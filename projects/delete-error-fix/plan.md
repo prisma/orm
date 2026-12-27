@@ -24,8 +24,8 @@ Each slice is one pull request.
 | 3. CLI, first part | The same for the errors of `init` and those in `cli-errors.ts` of `packages/1-framework/3-tooling/cli`. | 1; merges after 2 |
 | 3b. CLI, second part | The same for all other errors of that package. | 3 |
 | 4. SQL | The same for the SQL family, the PostgreSQL, SQLite, MySQL and MariaDB targets, and the SQL ORM client. | 1; merges after 2 |
-| 5. MongoDB and extensions | The same for the MongoDB family and target, and for pgvector, PostGIS, Supabase and the query cache. | 1; merges after 2 |
-| 6. The field goes | No error and no public type has `fix`. Docs, skills, rules and comments describe the finished state. | 2 to 5 with 3b, and the open question |
+| 5. MongoDB and extensions | The same for the MongoDB family and target, and for pgvector, PostGIS, Supabase and the query cache. | 4 |
+| 6. The field goes | No error and no public type has `fix`. Docs, skills, rules and comments describe the finished state. | 2 to 5 with 3b |
 | 7. Wrong advice | Advice that was wrong before this work, and that the conversions found, is right. | 6 |
 
 Slices 2 to 5 touch different packages, so they are built two at a time. Each starts from `main` once slice 1 has merged, or from slice 1's branch until then.
@@ -66,13 +66,16 @@ Slices 2 to 5 touch different packages, so they are built two at a time. Each st
 The conversions move text and don't judge it. What they find wrong on the way is corrected here, in one pull request after slice 6, with a test for each. The exception is a wrong text that the conversion would turn into a `run-command`, because a program may run it: that is corrected with its conversion. Slice 2 does so for the errors that advise emitting a migration again.
 
 - `CONTRACT.SIGNATURE_ROW_CORRUPT` in the SQL family's `verify.ts` advises `db sign`, which fails the same way until the row is deleted. Users see this text only where a log prints the `cause`.
-- `MIGRATION.INVALID_OPERATION_ENTRY` advises changing `migration.ts` and emitting the migration again, without saying that this is right only if no database has applied it.
+- `MIGRATION.INVALID_OPERATION_ENTRY`, in the SQL family and in `mongo-ops-serializer.ts`, advises changing `migration.ts` and emitting the migration again, without saying that this is right only if no database has applied it.
+- Failures in `mongo-runner.ts` and in the SQL family's `variant-storage-moves.ts` say in `why` to change and run `migration.ts`, without that condition.
+- `RUNTIME.LC_MONETARY_NOT_C` first says to change the setting, and only at the end that stored amounts have to be corrected before that. Whoever follows the order gets wrong amounts without an error.
+- The CLI advises running `migration.ts` without the condition when `createdAt` is a string (`migrationTsKeepsItsHash`), although an edited `createdAt` or `migration.ts` gives another hash.
 
 ## After slice 7
 
 - [ ] Manual check of the built CLI, a `migration.ts` run and the editor.
 - [ ] Delete `projects/delete-error-fix/` with the script, in a small pull request of its own after the manual check.
-- [ ] Open a ticket for the errors whose actions hold a command only inside a label, from the report of slice 3.
+- [ ] Open a ticket for the errors whose actions hold a command only inside a label, from the report of slice 3, and for the SQL errors that say "emit the contract again" without naming the command.
 - [ ] After the release, check that the hosted error reference describes `nextActions` and not `fix`, and close TML-4613 and TML-4069.
 
 ## Status

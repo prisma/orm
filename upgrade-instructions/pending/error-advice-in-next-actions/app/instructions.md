@@ -8,8 +8,8 @@ changes:
       matches:
         - '[\w$)\]!?]\.fix\b(?!\s*(?:\(|=(?!=)))'
         - '[\w$)\]!?.]\[[''"]fix[''"]\]|[''"]fix[''"]\s+in\s|[\w$)],\s*[''"]fix[''"]\s*\)|\btoHaveProperty\(\s*[''"]fix[''"]'
-        - '\bfix\b(?:\s*[,:=](?:[^{}]|\{[^{}]{0,200}\}){0,200})?\s*\}\s*(?:=(?![=>])|:\s*[\w$.]*Error\b|\)\s*(?:=>|\{))'
-        - '[''"`](?:CLI|CONFIG|CONTRACT|DRIVER|MIGRATION|ORM|PLAN|RUNTIME)\.[A-Z][A-Z_0-9]*[''"`][\s\S]{0,1000}\bfix\s*:|\bfix\s*:[\s\S]{0,1000}[''"`](?:CLI|CONFIG|CONTRACT|DRIVER|MIGRATION|ORM|PLAN|RUNTIME)\.[A-Z]'
+        - '\bfix\b(?:\s*[,:=](?:[^{}]|\{[^{}]{0,200}\}){0,200})?\s*\}\s*(?:=(?![=>])|of\b|:\s*[\w$.]*Error\b|\)\s*(?:=>|\{))'
+        - '[''"`](?:CLI|CONFIG|CONTRACT|DRIVER|MIGRATION|ORM|PLAN|POSTGIS|PSL|RUNTIME|SUPABASE)\.[A-Z][A-Z_0-9]*[''"`][\s\S]{0,1000}\bfix\s*:|\bfix\s*:[\s\S]{0,1000}[''"`](?:CLI|CONFIG|CONTRACT|DRIVER|MIGRATION|ORM|PLAN|POSTGIS|PSL|RUNTIME|SUPABASE)\.[A-Z]'
 ---
 
 ## `error-advice-in-next-actions`
