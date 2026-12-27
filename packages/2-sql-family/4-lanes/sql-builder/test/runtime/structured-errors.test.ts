@@ -102,7 +102,7 @@ describe('sql() builder structured error codes', () => {
       });
     });
 
-    it('raises ORM.COLUMN_AMBIGUOUS in orderBy, groupBy and distinctOn, with a callback over a placeholder table as its fix', () => {
+    it('raises ORM.COLUMN_AMBIGUOUS in orderBy, groupBy and distinctOn, with a callback over a placeholder table as its advice', () => {
       expect({
         orderBy: capture(() => selected().orderBy('id')),
         groupBy: capture(() => selected().groupBy('id')),
