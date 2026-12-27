@@ -28,7 +28,7 @@
     "@swc-node/register": "1.10.9",
     "@types/cross-spawn": "6.0.6",
     "@types/node": "~20.19.24",
-    "cross-spawn": "7.0.6",
+    "cross-spawn": "7.1.2",
     "kleur": "4.1.5",
     "typescript": "5.4.5"
   },
