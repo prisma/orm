@@ -1,6 +1,6 @@
 {
   "before": "ec1aace70710d9342aeecdcb123464b36202efad",
-  "after": "0dbce74041b7e998e515d2be88a356a178231dee",
+  "after": "2ec9f96247709d5f209af36ba9da6b14a41cb86a",
   "moved": [
     {
       "where": "packages/1-framework/3-tooling/cli/src/commands/init/errors.ts#errorInitMissingFlags",
@@ -80,12 +80,12 @@
     },
     {
       "sentence": "Plan without them from the end of your migration graph with …",
-      "now": "Plan without the statements from the end of your migration graph",
+      "now": "Plan from the end of your migration graph, without the statements",
       "reason": "\"them\" are the statements"
     },
     {
       "sentence": "Plan without them from the end this branch builds on, …",
-      "now": "plan without the statements from that end",
+      "now": "plan from that end, without the statements",
       "reason": "one action for each end, which its label names"
     },
     {
@@ -97,17 +97,17 @@
     {
       "where": "packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts#dbRefNotInGraphAdvice",
       "sentence": "… a migration to the emitted contract from the end this branch builds on, …",
-      "now": "a migration to the emitted contract from that end",
+      "now": "a migration from that end to the emitted contract",
       "reason": "one action for each end, which its label names"
     },
     {
       "sentence": "Plan the migration that reaches the contract the `${refName}` ref points at from the end of your migration graph with …",
-      "now": "Plan a migration to the contract the ${refName} ref points at from the end of your migration graph, which adds that contract to the graph",
+      "now": "Plan a migration from the end of your migration graph to the contract the ${refName} ref points at, which adds that contract to the graph",
       "reason": "the action that the error already had says it in better words"
     },
     {
       "sentence": "Plan the migration that reaches the contract the `${refName}` ref points at from the end this branch builds on, …",
-      "now": "plan a migration to the contract the ${refName} ref points at from that end, which adds that contract to the graph",
+      "now": "plan a migration from that end to the contract the ${refName} ref points at, which adds that contract to the graph",
       "reason": "one action for each end, which its label names"
     },
     {
@@ -115,7 +115,7 @@
       "sentence": "Pass --from a contract a migration ends at, such as …",
       "now": [
         "Plan from",
-        "Or pass --from another contract a migration ends at, which this command shows"
+        "Or list the contracts migrations end at, and pass --from another one of them"
       ],
       "reason": "one action for each example, and one for the others"
     },
@@ -201,7 +201,7 @@
       "where": "packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts#errorStatementOriginUnknown",
       "sentence": "Replace any `<url>` with the URL of the database, run …",
       "now": [
-        "Check that it plans no operations",
+        "Run this command, and check that it plans no operations",
         "Replace any <url> with the URL of the database"
       ],
       "reason": "the action that the error already had says it in better words; what only `fix` said is added"

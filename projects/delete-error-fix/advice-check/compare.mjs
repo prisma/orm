@@ -89,7 +89,7 @@ function inSamePlace(entry, entries, { old, current }) {
   return best.there;
 }
 
-/** Whether `where` is the same error, read without the callers that `other` was read with. It then holds for each of them. */
+/** Whether `where` and `other` are the same error, but `where` names fewer of the callers that lead to it. Advice found at `where` then holds whichever of those callers raises the error. */
 const isReadWithoutCaller = (where, other) =>
   where.length < other.length && where.every((key, i) => key === other[i]);
 
@@ -268,7 +268,7 @@ const recordedSentence = remembering(
     ),
 );
 
-/** The script reads an error in the function that raises it, and again with what each caller gives it, as long as that adds words. So it can read `fix` with a caller, and the new actions without. The same text then has other names in it for what is known only at run time. This compares the two as they are without that caller, and every sentence of that reading must be there. */
+/** The script reads an error in the function that raises it, and again with what each caller gives it, as long as that adds words. So it can read the old `fix` with a caller, and the new actions without. The names that stand for values known only at run time then differ, and the same sentence doesn't match. So this reads the old `fix` without the caller too, and returns whether the new actions say each sentence of it, or advice-moved/ has an entry for it. */
 function saysAllWithoutCaller(entry, candidate, moved) {
   const reading = entry.readings.find(
     ({ where }) =>
