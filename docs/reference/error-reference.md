@@ -1792,59 +1792,67 @@ The `arktype-json` codec rejected a JSON value that does not satisfy the column'
 
 The PostgreSQL `money` codec (`pg/money@1`) read a value in a form other than the one PostgreSQL prints under `lc_monetary` `C`, such as `1.234,56 €` under a German locale. The codec reads only the `C` form, `$1,234.56` and `-$1,234.56`, and Prisma does not set `lc_monetary`: PostgreSQL takes it from the server's configuration, the database, the role, a startup option or a `SET` statement. `C`, `POSIX` and `en_US` print the form the codec reads; other locales, `en_GB` among them, do not.
 
-**Do you see no error, only wrong prices, since `lc_monetary` was changed to `C`?** Go to [If you have already changed the setting](#if-you-have-already-changed-the-setting).
+**No error, only prices that are wrong since `lc_monetary` was changed to `C`?** Go to [If you have already changed the setting](#if-you-have-already-changed-the-setting).
 
-**Do you see this error now?** Don't change the setting yet, because it can make every stored price read back wrong. First run this as the application's role:
+**You see this error now?** Don't change the setting yet. First run this on a connection opened with the application's own URL:
 
 ```sql
 SELECT 1::numeric::money;
 ```
 
-- **It shows two fraction digits,** such as `1,00 €`: your stored amounts are right and stay right. Go to [Set `lc_monetary` to `C`](#set-lc_monetary-to-c).
-- **It shows none,** such as `￥1` under `ja_JP`: your stored amounts are right today, but read back 100 times too small once you switch, with no error. Go to [Correct the stored amounts](#correct-the-stored-amounts).
-- **It shows three,** such as `د.ك. 1.000` under `ar_KW`: your stored amounts are right today, but read back 10 times too large once you switch, with no error. Go to [Correct the stored amounts](#correct-the-stored-amounts).
+- **Two fraction digits,** such as `1,00 €`: the stored amounts stay right. [Set `lc_monetary` to `C`](#set-lc_monetary-to-c), and you are done.
+- **None,** such as `￥1` under `ja_JP`: once you switch, the amounts read 100 times too small, with no error. [Correct the stored amounts](#correct-the-stored-amounts) first.
+- **Three,** such as `د.ك. 1.000` under `ar_KW`: once you switch, they read 10 times too large, with no error. [Correct the stored amounts](#correct-the-stored-amounts) first.
 
-PostgreSQL stores `money` as a whole number, in the smallest unit that the locale prints. `1234.56` is stored as 1235 under `ja_JP`, as 1234560 under `ar_KW`, and as 123456 under `C`.
+If the result is written differently from the amount in the error message, such as `$1.00` and `￥1,235`, this connection has another setting, and the test doesn't count. Run it as the program or role that raised the error.
 
 #### Correct the stored amounts
 
-This is for a locale with none or three fraction digits. Do the steps in this order.
-
-1. **Stop every program that writes to the `money` columns.** An amount written between the next steps would be wrong, and nothing marks it.
-2. **Copy the columns inside the database.** A dump holds the amounts as text in the old locale, so it can only be restored while the old setting is active. The copy can be put back under either setting, with `UPDATE "Invoice" SET "total" = b."total" FROM "Invoice_money_backup" AS b WHERE b."id" = "Invoice"."id"`.
+1. **Stop every program that writes to the `money` columns.**
+2. **Copy the columns inside the database,** for each table that has one. A dump holds the amounts as text in the old locale and can't be restored after the switch.
 
 ```sql
 CREATE TABLE "Invoice_money_backup" AS SELECT "id", "total" FROM "Invoice";
 ```
 
-3. **Find the amounts that are right already,** in [Amounts to leave out](#amounts-to-leave-out). The correction would spoil them.
-4. **Correct the others, once,** and look at the result before you keep it. A second run spoils the amounts again. For a locale with no fraction digits:
+3. **Find out which amounts need the correction,** by how each one reads today, compared with what it should be:
+
+   - It reads right, apart from a fraction that a locale with no fraction digits doesn't keep: correct it.
+   - It reads 100 times too large in a locale with no fraction digits, or 10 times too small in one with three: leave it out. It will be right after the switch.
+   - It is wrong in another way, even by a little: leave it out, calculate it again, and enter it after the switch. No factor repairs it, because amounts of both kinds went into it.
+
+   For many rows, see [Telling the amounts apart](#telling-the-amounts-apart).
+4. **Correct them, once,** and look at the result before you keep it. A second run spoils the amounts. Put every `money` column into the same transaction. If all amounts need the correction, leave out the `WHERE`. For a locale with no fraction digits:
 
 ```sql
 BEGIN;
 UPDATE "Invoice" SET "total" = "total" * 100
-  WHERE "id" NOT IN (7, 12); -- the amounts to leave out
+  WHERE <the amounts that need it>;
 SET LOCAL lc_monetary = 'C';
 SELECT "id", "total" FROM "Invoice" ORDER BY "id";
 ```
 
-For a locale with three, the same with this `UPDATE`. It rounds the third digit, which `"total" / 10` would cut off.
+For a locale with three, use this `UPDATE`. It rounds the third digit, which `"total" / 10` would cut off:
 
 ```sql
 UPDATE "Invoice" SET "total" = ("total"::numeric / 10)::money
-  WHERE "id" NOT IN (7, 12); -- the amounts to leave out
+  WHERE <the amounts that need it>;
 ```
 
-Put the `UPDATE` of every `money` column into the same transaction. The `SELECT` shows the amounts as they will read after the switch. Compare some that you know, old and new ones and some that you left out. If all are right, run `COMMIT`. If one is wrong, run `ROLLBACK`, and nothing has changed.
+The `SELECT` shows the amounts as they read after the switch. Compare some that you know, corrected ones and others. If they are right, run `COMMIT`, otherwise `ROLLBACK`.
 
-5. **[Set `lc_monetary` to `C`](#set-lc_monetary-to-c).** Until then, the corrected amounts look wrong: `￥123,500` for `1235.00` is what you should see under `ja_JP`. Don't correct them again.
-6. **Start the programs again,** once each of them has the new setting. When all is well, delete the copy.
+5. **[Set `lc_monetary` to `C`](#set-lc_monetary-to-c).** Until then, a corrected `1235.00` shows as `￥123,500` under `ja_JP`. Don't correct it again.
+6. **Check the column defaults,** on a new connection that shows `C`. `\d "Invoice"` lists them. If a quoted one reads wrong, such as `'$0.50'::money` for 50, it goes on storing wrong amounts. Set it again:
 
-Three things to know:
+```sql
+ALTER TABLE "Invoice" ALTER COLUMN "total" SET DEFAULT '50.00'::money;
+```
 
-- **Entering an amount again instead of correcting it doesn't help** while the old setting is active, because PostgreSQL stores it in the old unit again.
-- **A locale with no fraction digits has lost the fraction.** `1234.56` becomes `1235.00`. The fraction can come only from another source.
-- **A list of `money` can't be multiplied as a whole.** Use this form, with `(x::numeric / 10)::money` for a locale with three digits:
+7. **Start the programs again,** and delete the copy when all is well. Until you do, `UPDATE "Invoice" SET "total" = b."total" FROM "Invoice_money_backup" AS b WHERE b."id" = "Invoice"."id"` puts the old amounts back.
+
+Entering an amount again before the switch doesn't replace the correction, because the old setting stores it in the old way again. A fraction that the locale rounded off is lost: `1234.56` becomes `1235.00`.
+
+A list of `money` can't be multiplied as a whole. Use this form, with `(x::numeric / 10)::money` for a locale with three digits:
 
 ```sql
 UPDATE "Invoice" SET "parts" = ARRAY(
@@ -1852,34 +1860,31 @@ UPDATE "Invoice" SET "parts" = ARRAY(
 ) WHERE "parts" IS NOT NULL;
 ```
 
-#### Amounts to leave out
+#### Telling the amounts apart
 
-These were stored under `C`, so they are right already. Under the old setting they look wrong: 100 times too large with no fraction digits, 10 times too small with three.
+PostgreSQL stores `money` as a whole number in the smallest unit that the locale prints, and doesn't record which locale that was. So no query can tell, only a comparison with what the amount should be. A column such as `updatedAt` proves nothing about the amount, because it also changes with other columns.
 
-- **Amounts that a release candidate of Prisma 8 before `8.0.0-rc.25` wrote.** Those releases set `lc_monetary` to `C` on their own connections.
-- **Amounts that a migration of Prisma 8 wrote.** It runs under `C`. SQL that you ran yourself does not count.
-- **Amounts from a column default that a migration of Prisma 8 created,** when `\d "Invoice"` shows the default as a quoted value with `::money`, such as `'￥1,234'::money`. PostgreSQL fixed such an amount when the default was created. A default that it shows as a number or another expression, such as `12.5`, as Prisma 7 writes it, was stored in the old unit at each insert, so correct those amounts.
+- **By size,** if your amounts leave room for it. If every invoice is between 500 and 20,000, one that reads 50,000 or more under `ja_JP` is 100 times too large. Then `WHERE "total" < 50000::numeric::money` selects those to correct.
+- **By another record of the same payment,** such as the one of your payment provider, when amounts are too different in size.
 
-What counts is when an amount was last written, not when its row was created. PostgreSQL doesn't record the setting an amount was written under, so compare with prices that you know.
-
-A quoted default that something else created under the old setting is itself in the old unit. After the switch, check the defaults with `\d "Invoice"`, and set one that reads wrong again, with `ALTER TABLE "Invoice" ALTER COLUMN "total" SET DEFAULT 12.34;`.
+Look first at amounts from migrations, column defaults, release candidates of Prisma 8 before `8.0.0-rc.25`, and Prisma 6 and earlier. These can be stored as `C` stores them already.
 
 #### Set `lc_monetary` to `C`
 
-Every role and every program that writes to the `money` columns needs the new value, an admin tool or a nightly job too. Set it for the database, or for each role:
+Set it for the database, or for every role that uses the `money` columns, such as that of an admin tool or a nightly job:
 
 ```sql
 ALTER DATABASE <database> SET lc_monetary = 'C';
 ALTER ROLE <role> SET lc_monetary = 'C';
 ```
 
-- **PostgreSQL uses the most specific setting.** One made for the role in one database (`ALTER ROLE <role> IN DATABASE <database> SET …`) wins over the role's, and the role's wins over the database's.
-- **Only new connections get it.** Restart the application, and replace the server connections of a connection pooler. Then check the result with `SHOW lc_monetary` on a new connection of each role.
-- **On a direct connection** you can instead add `options=-c%20lc_monetary%3DC` to the connection URL. That covers only the programs that use this URL. A per-transaction pooler, such as the pooled address of Prisma Postgres, refuses the option.
+- **The most specific setting wins:** one made for the role in one database (`ALTER ROLE <role> IN DATABASE <database> SET …`) over the role's, and the role's over the database's.
+- **Only new connections get it.** Restart every program, and replace the server connections of a connection pooler. Then check `SHOW lc_monetary` on a new connection of each role.
+- **On a direct connection** you can instead add `options=-c%20lc_monetary%3DC` to the connection URL, for each program. A per-transaction pooler, such as the pooled address of Prisma Postgres, refuses it.
 
 #### If you have already changed the setting
 
-`SELECT 1::numeric::money` now shows `$1.00`, whatever the old locale was. To see how the old one stored amounts, name it, here `ja_JP.UTF-8`:
+To see how the old locale stored amounts, name it, here `ja_JP.UTF-8`:
 
 ```sql
 BEGIN;
@@ -1888,12 +1893,13 @@ SELECT 1::numeric::money;
 ROLLBACK;
 ```
 
-With two fraction digits, the setting didn't change any amount. With none, the old amounts are now 100 times too small, and with three, 10 times too large. Then follow steps 1 to 4 and 6 of [Correct the stored amounts](#correct-the-stored-amounts), with the same statements. Correct only the amounts that were last written under the old setting, and leave out:
+If it shows two fraction digits, the change didn't spoil any amount. Otherwise follow [Correct the stored amounts](#correct-the-stored-amounts), but with step 3 the other way round:
 
-- **All amounts from the list above,** under [Amounts to leave out](#amounts-to-leave-out).
-- **Amounts last written under the new setting,** also in an old row. A program whose connection stayed open went on under the old setting after the change.
+- An amount that reads right today: leave it out.
+- One that reads 100 times too small (no fraction digits) or 10 times too large (three): correct it, also when it was written after the change, such as a copy or a sum of wrong amounts.
+- One that is wrong in another way, even by a little, such as a new payment added to an old balance: leave it out, calculate it again, and enter it.
 
-**An amount that was calculated from a wrong one is wrong, too,** such as an order total since the change. If only wrong amounts went into it, it needs the same correction. If wrong and right ones went into it, such as a payment added to an old balance, no factor repairs it, and you have to calculate it again.
+In step 5, make sure that every role and program has the new setting. In the example of the sizes, an invoice that reads below 500 is now 100 times too small, so `WHERE "total" < 500::numeric::money` selects those to correct.
 
 #### When a write has already been saved
 

@@ -15,17 +15,21 @@ const correctStoredAmountsFirst = [
   {
     kind: 'user-choice',
     label:
-      'Back up the money columns, and stop every write to them. This locale stores money in whole units or in thousandths (1234.56 is stored as 1235 under ja_JP), so once lc_monetary is C, the amounts written under this locale read back wrong, with no error.',
+      'Stop every program that writes to the money columns, and copy the columns inside the database. This locale stores money in whole units or in thousandths (1234.56 is stored as 1235 under ja_JP), so once lc_monetary is C, the amounts written under this locale read back wrong, with no error.',
   },
   {
     kind: 'user-choice',
     label:
-      'Then correct the stored amounts in SQL, once and not twice, before you change lc_monetary: multiply them by 100 if the locale has no fraction digits, or divide them by 10 if it has three. Some amounts are right already and must be left out: the error reference says which, and has the statements. Entering an amount again under this locale stores it wrong again.',
+      'Then correct the stored amounts in SQL, once and not twice, before you change lc_monetary: multiply them by 100 if the locale has no fraction digits, or divide them by 10 if it has three. Correct only amounts that read right today: one that reads 100 times too large, or 10 times too small, is right after the change. The error reference has the statements. Entering an amount again under this locale stores it wrong again.',
   },
-  { kind: 'user-choice', label: `Then set ${setToC}` },
   {
     kind: 'user-choice',
-    label: 'Then allow writes again, once every server connection has the new value.',
+    label: `Then, for every role that writes to these columns, set ${setToC}`,
+  },
+  {
+    kind: 'user-choice',
+    label:
+      'Then check the column defaults, and start the programs again once every connection has the new value.',
   },
 ];
 
