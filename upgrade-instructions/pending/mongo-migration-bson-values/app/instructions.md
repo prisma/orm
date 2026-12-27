@@ -53,7 +53,7 @@ A migration that holds values of both groups belongs to group 1.
 
 ### Repair group 1
 
-Do this first, because `db migrate`, `migration status`, `migration plan` and `migration new` refuse the project while one of these is in it. Run `node <migration folder>/migration.ts` with the new release, and commit the `ops.json` and `migration.json` it writes. 8.0.1 refuses the repaired files too, so everyone has to be upgraded first. If it stops with `MIGRATION.INVALID_OPERATION_ENTRY`, the message names the value and what to write instead: for a `DBRef`, the document `{ $ref: '…', $id: … }`, and for a `BigNumber`, `new Decimal128(value.toFixed())`.
+Do this first, because `db migrate`, `migration status`, `migration plan` and `migration new` refuse the project while one of these is in it. Run `node <migration folder>/migration.ts` with the new release, and commit the `ops.json` and `migration.json` it writes. 8.0.1 refuses the repaired files too, so everyone has to be upgraded first. If it stops with `MIGRATION.INVALID_OPERATION_ENTRY`, the message names the value and what to write instead: for a `DBRef`, the document `{ $ref: '…', $id: … }`, with its `$db` and other fields if it has them, and for a `BigNumber`, `new Decimal128(value.toFixed())`.
 
 ### Repair group 2
 
