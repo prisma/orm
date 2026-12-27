@@ -1100,7 +1100,7 @@ export function errorStatementNeedsMigrationFile(
     );
   }
   if (plan.kind === 'none' && plan.applyFirst !== undefined) {
-    const { command, runs, text: applyText, adoptFirst } = plan.applyFirst;
+    const { command, emptyOnly, runs, text: applyText, adoptFirst } = plan.applyFirst;
     return new ActionableCliError(
       'MIGRATION.STATEMENT_NEEDS_MIGRATION_FILE',
       `db update cannot carry out ${listed}`,
@@ -1110,7 +1110,7 @@ export function errorStatementNeedsMigrationFile(
           ...(adoptFirst === undefined ? [] : [adoptFirstAction(adoptFirst)]),
           runs
             ? runCommandAction(
-                'Apply the migrations on disk the database has not applied, then run the command again',
+                `${emptyOnly ? 'On an empty database, apply' : 'Apply'} the migrations on disk the database has not applied, then run the command again`,
                 command,
               )
             : chooseAction(applyText),
@@ -1286,24 +1286,32 @@ function inPlaceOfNoAdvanceRef(invocation: CliInvocation | undefined, quote: str
     : '';
 }
 
-/** The last step of a recovery that stored the contract the database is at: back to the new contract, and the refused command again. */
-function rerunWithNewContractAction(invocation: CliInvocation | undefined): NextAction {
-  return chooseAction(
-    `Put the new contract source back; then run contract emit; then run the refused command again with --advance-ref db${inPlaceOfNoAdvanceRef(invocation, '')}, or with the ref name you used above`,
-  );
+const emitItAction = (invocation: CliInvocation | undefined): NextAction =>
+  runCommandAction('Then emit it', cliCommand(invocation, 'contract emit'));
+
+/** The last steps of a recovery that stored the contract the database is at: back to the new contract, and the refused command again. */
+function rerunWithNewContractActions(invocation: CliInvocation | undefined): readonly NextAction[] {
+  return [
+    chooseAction('Then put the new contract source back'),
+    emitItAction(invocation),
+    chooseAction(
+      `Then run the refused command again with --advance-ref db${inPlaceOfNoAdvanceRef(invocation, '')}, or with the ref name you used above`,
+    ),
+  ];
 }
 
-/** {@link noSignatureSteps} as next actions, each step its own, since a command's error reaches the user through its next actions. The first is a choice: the contract source is the user's to write. */
+/** {@link noSignatureSteps} as next actions, one for each command and one for each change of the contract source. */
 function noSignatureActions(invocation: CliInvocation | undefined): readonly NextAction[] {
   return [
     chooseAction(
-      'Or keep the data of what was renamed: write the contract source so that it describes the database as it is now, before your change, and declares each model or field whose data you want to keep, stored under the name it has in the database, and emit it',
+      'Or keep the data of what was renamed: write the contract source so that it describes the database as it is now, before your change, and declares each model or field whose data you want to keep, stored under the name it has in the database',
     ),
+    emitItAction(invocation),
     runCommandAction(
-      `Record it as the contract the database is at and store its snapshot: db sign checks that the database has everything that contract declares. ${REPLACE_URL_PLACEHOLDER}. ${REF_NAME_ACTION_ADVICE}. If it reports that the database lacks something your application's contract declares, change the contract source until it does not; an extension it reports as not signed is set up by the last step`,
+      `Then record it as the contract the database is at and store its snapshot: db sign checks that the database has everything that contract declares. ${REPLACE_URL_PLACEHOLDER}. ${REF_NAME_ACTION_ADVICE}. If it reports that the database lacks something your application's contract declares, change the contract source until it does not; an extension it reports as not signed is set up by the last step`,
       cliCommand(invocation, 'db sign', ['--advance-ref', 'db']),
     ),
-    rerunWithNewContractAction(invocation),
+    ...rerunWithNewContractActions(invocation),
   ];
 }
 
@@ -1321,24 +1329,23 @@ export function storeOriginSnapshotSteps(invocation: CliInvocation | undefined):
   ];
 }
 
-/** {@link storeOriginSnapshotSteps} as next actions: each `db update` is one of its own, and the changes of the contract source stand in the ones before and after them. `lead` opens the first one and says what the steps are for. */
+/** {@link storeOriginSnapshotSteps} as next actions, one for each command and one for each change of the contract source. `lead` opens the first one and says what the steps are for. */
 function storeOriginSnapshotActions(
   invocation: CliInvocation | undefined,
   lead: string,
 ): readonly NextAction[] {
   return [
-    chooseAction(
-      `${lead}: put the contract source back to the version the database is at, and emit it`,
-    ),
+    chooseAction(`${lead}: put the contract source back to the version the database is at`),
+    emitItAction(invocation),
     runCommandAction(
-      `Run this command, and check that it plans no operations; if it does plan any, the database has drifted from that contract, so settle that before you go on. ${REPLACE_URL_PLACEHOLDER}. ${REF_NAME_ACTION_ADVICE}`,
+      `Then run this command, and check that it plans no operations; if it does plan any, the database has drifted from that contract, so settle that before you go on. ${REPLACE_URL_PLACEHOLDER}. ${REF_NAME_ACTION_ADVICE}`,
       cliCommand(invocation, 'db update', ['--advance-ref', 'db', '--dry-run']),
     ),
     runCommandAction(
       'Then store its snapshot, which changes nothing in the database, because the database matches that contract',
       cliCommand(invocation, 'db update', ['--advance-ref', 'db']),
     ),
-    rerunWithNewContractAction(invocation),
+    ...rerunWithNewContractActions(invocation),
   ];
 }
 
@@ -1383,9 +1390,12 @@ export function errorStatementOriginUnknown(
         why: `The contract snapshot for hash "${origin.hash}" in ${origin.snapshotDirectory} could not be read: ${origin.unreadable}`,
         nextActions: [
           chooseAction('Restore migrations/snapshots/ from version control'),
+          chooseAction(
+            `Or, if no good copy exists, move ${origin.snapshotDirectory} out of migrations/snapshots/, because a snapshot that is there is never replaced`,
+          ),
           ...storeOriginSnapshotActions(
             invocation,
-            'Or, if no good copy exists, store the snapshot again from the contract the database is at',
+            'Then store the snapshot again from the contract the database is at',
           ),
         ],
         meta,

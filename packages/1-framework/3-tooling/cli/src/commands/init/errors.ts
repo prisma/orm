@@ -575,7 +575,7 @@ export const IF_SOMETHING_PINS_IT =
 
 const WITHOUT_YARN_PLUG_N_PLAY: readonly NextAction[] = [
   editFileAction(
-    "`prisma orm init` does not support Yarn Plug'n'Play: set `nodeLinker: node-modules` in `.yarnrc.yml`",
+    "If the project uses Yarn Plug'n'Play, which `prisma orm init` does not support, set `nodeLinker: node-modules` in `.yarnrc.yml`",
   ),
   runCommandAction('Then run this command', 'yarn install'),
   RUN_INIT_AGAIN,
@@ -724,11 +724,11 @@ export function errorInitTargetPackageNotVerified(
       case 'not-found':
         return {
           summary: `${packageName} was not found`,
-          why: `No package named ${packageName} was found on ${options.registry}. Nothing was changed.`,
+          why: `No package named ${packageName} was found on ${options.registry}. init asks only that registry and sends no credentials, so a package on another registry, or one that needs credentials, is not found there. Nothing was changed.`,
           nextActions: [
             checkName,
             runCommandAction(
-              `init asks only ${options.registry} and sends no credentials, so a package on another registry, or one that needs credentials, is not found there; install it yourself`,
+              'If the package is on another registry or needs credentials, install it yourself',
               installCommand,
             ),
             runCommandAction(

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  errorInitContributionUnavailable,
   errorInitInvalidTsconfig,
   errorInitMissingFlags,
   errorInitPrisma7ConfigCollision,
   errorInitPrisma7ProviderUnsupported,
   errorInitPrisma7SchemaInvalid,
+  errorInitPrisma7SourceUnavailable,
   errorInitWriteFailed,
 } from '../../../src/commands/init/errors';
 import { chooseAction, editFileAction, runCommandAction } from '../../../src/utils/next-actions';
@@ -91,6 +93,38 @@ describe('the advice of init errors', () => {
         ),
         RERUN,
       ],
+    ]);
+  });
+
+  it('says to run init again after a reinstall, for each module that could not be loaded', () => {
+    const reinstall = chooseAction('Reinstall acmedb with your package manager');
+    const again = runCommandAction('Then run this command again', '{bin} orm init');
+
+    expect([
+      errorInitContributionUnavailable({
+        packageName: 'acmedb',
+        reason: 'unloadable',
+        detail: 'boom',
+        unlisted: false,
+        missingPeers: [],
+        missingPeersCommand: undefined,
+      }).nextActions,
+      errorInitPrisma7SourceUnavailable({
+        packageName: 'acmedb',
+        schemaPath: 'prisma/schema.prisma',
+        reason: 'unloadable',
+        module: 'acmedb/config',
+        cause: 'boom',
+      }).nextActions,
+    ]).toEqual([
+      [
+        reinstall,
+        again,
+        editFileAction(
+          'Or write prisma.config.ts by hand, with the defineConfig import the README of acmedb shows.',
+        ),
+      ],
+      [reinstall, again],
     ]);
   });
 });

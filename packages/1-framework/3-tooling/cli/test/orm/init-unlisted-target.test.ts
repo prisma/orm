@@ -480,11 +480,11 @@ describe('an unlisted package that does not list the Prisma 8 keyword', () => {
         error: {
           code: 'CLI.INIT_TARGET_PACKAGE_NOT_VERIFIED',
           summary: 'acmedb was not found',
-          why: `${TAKEN('acmedb')} No package named acmedb was found on ${REGISTRY}. Nothing was changed.`,
+          why: `${TAKEN('acmedb')} No package named acmedb was found on ${REGISTRY}. init asks only that registry and sends no credentials, so a package on another registry, or one that needs credentials, is not found there. Nothing was changed.`,
           nextActions: [
             CHECK_THE_NAME,
             runCommandAction(
-              `init asks only ${REGISTRY} and sends no credentials, so a package on another registry, or one that needs credentials, is not found there; install it yourself`,
+              'If the package is on another registry or needs credentials, install it yourself',
               'pnpm add acmedb',
             ),
             runCommandAction(
@@ -607,11 +607,11 @@ describe('an unlisted package that does not list the Prisma 8 keyword', () => {
 
       expect(run.envelope).toMatchObject({
         error: {
-          why: `${TAKEN('acmedb')} No package named acmedb was found on https://registry.example. Nothing was changed.`,
+          why: `${TAKEN('acmedb')} No package named acmedb was found on https://registry.example. init asks only that registry and sends no credentials, so a package on another registry, or one that needs credentials, is not found there. Nothing was changed.`,
           nextActions: [
             CHECK_THE_NAME,
             runCommandAction(
-              'init asks only https://registry.example and sends no credentials, so a package on another registry, or one that needs credentials, is not found there; install it yourself',
+              'If the package is on another registry or needs credentials, install it yourself',
               'pnpm add acmedb',
             ),
             runCommandAction(

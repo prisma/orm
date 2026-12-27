@@ -10,7 +10,7 @@ export interface ParsedConsent extends StatementText {
   readonly verb: ConsentVerb;
 }
 
-function formsFix(verb: ConsentVerb): string {
+function formsAdvice(verb: ConsentVerb): string {
   return verb === 'delete'
     ? 'Write the statement as --delete <name>, where the name is Model, namespace.Model, Model.field or namespace.Model.field, or the storage name the refusal gave, for example --delete Legacy or --delete User.nickname.'
     : 'Write the statement as --allow <name>, where the name is the model the refusal gave, for example --allow User.';
@@ -27,7 +27,7 @@ export function parseConsentStatement(
 ): Result<ParsedConsent, CliStructuredError> {
   if (statement.text.trim() === '') {
     return notOk(
-      errorStatementInvalid(statement, 'The statement names nothing.', formsFix(statement.verb)),
+      errorStatementInvalid(statement, 'The statement names nothing.', formsAdvice(statement.verb)),
     );
   }
   return ok({ verb: statement.verb, text: statement.text });

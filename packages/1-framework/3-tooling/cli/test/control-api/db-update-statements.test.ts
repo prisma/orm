@@ -99,18 +99,24 @@ describe('executeDbUpdate with statements', () => {
       nextActions: [
         chooseAction('Restore migrations/snapshots/ from version control'),
         chooseAction(
-          'Or, if no good copy exists, store the snapshot again from the contract the database is at: put the contract source back to the version the database is at, and emit it',
+          `Or, if no good copy exists, move ${contractSnapshotDir(migrationsDir, ORIGIN_HASH)} out of migrations/snapshots/, because a snapshot that is there is never replaced`,
         ),
+        chooseAction(
+          'Then store the snapshot again from the contract the database is at: put the contract source back to the version the database is at',
+        ),
+        runCommandAction('Then emit it', '{bin} contract emit'),
         runCommandAction(
-          'Run this command, and check that it plans no operations; if it does plan any, the database has drifted from that contract, so settle that before you go on. Replace any <url> with the URL of the database. db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to, such as production',
+          'Then run this command, and check that it plans no operations; if it does plan any, the database has drifted from that contract, so settle that before you go on. Replace any <url> with the URL of the database. db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to, such as production',
           '{bin} db update --advance-ref db --dry-run',
         ),
         runCommandAction(
           'Then store its snapshot, which changes nothing in the database, because the database matches that contract',
           '{bin} db update --advance-ref db',
         ),
+        chooseAction('Then put the new contract source back'),
+        runCommandAction('Then emit it', '{bin} contract emit'),
         chooseAction(
-          'Put the new contract source back; then run contract emit; then run the refused command again with --advance-ref db, or with the ref name you used above',
+          'Then run the refused command again with --advance-ref db, or with the ref name you used above',
         ),
       ],
       meta: { unreadable: expect.stringContaining('Failed to parse') },
@@ -190,18 +196,21 @@ describe('executeDbUpdate with statements', () => {
       },
       nextActions: [
         chooseAction(
-          'Store the snapshot of the contract the database is at, then run the rename: put the contract source back to the version the database is at, and emit it',
+          'Store the snapshot of the contract the database is at, then run the rename: put the contract source back to the version the database is at',
         ),
+        runCommandAction('Then emit it', '{bin} contract emit'),
         runCommandAction(
-          'Run this command, and check that it plans no operations; if it does plan any, the database has drifted from that contract, so settle that before you go on. Replace any <url> with the URL of the database. db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to, such as production',
+          'Then run this command, and check that it plans no operations; if it does plan any, the database has drifted from that contract, so settle that before you go on. Replace any <url> with the URL of the database. db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to, such as production',
           '{bin} db update --advance-ref db --dry-run',
         ),
         runCommandAction(
           'Then store its snapshot, which changes nothing in the database, because the database matches that contract',
           '{bin} db update --advance-ref db',
         ),
+        chooseAction('Then put the new contract source back'),
+        runCommandAction('Then emit it', '{bin} contract emit'),
         chooseAction(
-          'Put the new contract source back; then run contract emit; then run the refused command again with --advance-ref db, or with the ref name you used above',
+          'Then run the refused command again with --advance-ref db, or with the ref name you used above',
         ),
       ],
     });
@@ -222,10 +231,13 @@ describe('executeDbUpdate with statements', () => {
       code: 'MIGRATION.STATEMENT_ORIGIN_UNKNOWN',
       nextActions: [
         expect.objectContaining({ kind: 'user-choice' }),
+        expect.objectContaining({ command: '{bin} contract emit' }),
         expect.objectContaining({
           command: '{bin} db update --advance-ref db --dry-run --db <url>',
         }),
         expect.objectContaining({ command: '{bin} db update --advance-ref db --db <url>' }),
+        expect.objectContaining({ kind: 'user-choice' }),
+        expect.objectContaining({ command: '{bin} contract emit' }),
         expect.objectContaining({ kind: 'user-choice' }),
       ],
     });
@@ -248,14 +260,17 @@ describe('executeDbUpdate with statements', () => {
           'Leave out the statements. If the database already holds data under the old names, preview the plan with --dry-run first. A plan made without statements drops the storage of each renamed model or field with its data and creates it again under the new name, and asks for consent before it does.',
         ),
         chooseAction(
-          'Or keep the data of what was renamed: write the contract source so that it describes the database as it is now, before your change, and declares each model or field whose data you want to keep, stored under the name it has in the database, and emit it',
+          'Or keep the data of what was renamed: write the contract source so that it describes the database as it is now, before your change, and declares each model or field whose data you want to keep, stored under the name it has in the database',
         ),
+        runCommandAction('Then emit it', '{bin} contract emit'),
         runCommandAction(
-          "Record it as the contract the database is at and store its snapshot: db sign checks that the database has everything that contract declares. Replace any <url> with the URL of the database. db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to, such as production. If it reports that the database lacks something your application's contract declares, change the contract source until it does not; an extension it reports as not signed is set up by the last step",
+          "Then record it as the contract the database is at and store its snapshot: db sign checks that the database has everything that contract declares. Replace any <url> with the URL of the database. db is the ref for your development database: for any other database, give in this and the next steps a ref name no ref in your migrations uses yet, never a ref a deploy runs to, such as production. If it reports that the database lacks something your application's contract declares, change the contract source until it does not; an extension it reports as not signed is set up by the last step",
           '{bin} db sign --advance-ref db',
         ),
+        chooseAction('Then put the new contract source back'),
+        runCommandAction('Then emit it', '{bin} contract emit'),
         chooseAction(
-          'Put the new contract source back; then run contract emit; then run the refused command again with --advance-ref db, or with the ref name you used above',
+          'Then run the refused command again with --advance-ref db, or with the ref name you used above',
         ),
       ],
     });

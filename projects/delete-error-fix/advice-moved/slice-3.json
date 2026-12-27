@@ -1,6 +1,6 @@
 {
   "before": "ec1aace70710d9342aeecdcb123464b36202efad",
-  "after": "d2d6c0d4d81cc8b62f4130a29a2fd905cbf11593",
+  "after": "9d6662cc8de70088b2b5a428ff9145dcaf141bce",
   "moved": [
     {
       "where": "packages/1-framework/3-tooling/cli/src/commands/init/errors.ts#errorInitMissingFlags",
@@ -25,6 +25,17 @@
       "sentence": "${wording.fix} To use a database package from the list instead…",
       "now": "To use a database package from the list instead",
       "reason": "`wording.fix` is `wording.nextActions` now"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/orm/init-target-package.ts#checkTargetPackageKeyword",
+      "sentence": "Check the package name. init asks only … and init reads it from disk.",
+      "now": [
+        "Check the package name",
+        "init asks only that registry and sends no credentials, so a package on another registry, or one that needs credentials, is not found there",
+        "If the package is on another registry or needs credentials, install it yourself",
+        "Then run this command again, and init reads it from disk"
+      ],
+      "reason": "a cause, which `why` says now, and one action for each command, with its condition"
     },
     {
       "where": "packages/1-framework/3-tooling/cli/src/commands/init/errors.ts#errorInitContributionUnavailable",
@@ -77,16 +88,6 @@
         "Set the ref to the `to` hash of one of them"
       ],
       "reason": "the action that the error already had says it in better words"
-    },
-    {
-      "sentence": "Plan without them from the end of your migration graph with …",
-      "now": "Plan from the end of your migration graph, without the statements",
-      "reason": "\"them\" are the statements"
-    },
-    {
-      "sentence": "Plan without them from the end this branch builds on, …",
-      "now": "plan from that end, without the statements",
-      "reason": "one action for each end, which its label names"
     },
     {
       "where": "packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts#dbRefNotInGraphAdvice",
@@ -160,6 +161,38 @@
       "reason": "the action that the error already had says it in better words"
     },
     {
+      "sentence": "Plan the change with …",
+      "now": [
+        "Plan the change into a migration file to fill in",
+        "Then fill in the migration.ts that plan writes",
+        "Then add to it",
+        "Then run the migration.ts that plan writes",
+        "Then run this command"
+      ],
+      "reason": "one action for each step"
+    },
+    {
+      "sentence": "… then fill in the migration.ts that plan writes; …",
+      "now": [
+        "Then fill in the migration.ts that plan writes",
+        "Then add to it",
+        "Then run the migration.ts that plan writes",
+        "Then run this command"
+      ],
+      "reason": "one action for each step"
+    },
+    {
+      "sentence": "A database that is not empty needs adopting first: emit the contract … then plan from there.",
+      "now": "A database that is not empty needs adopting first",
+      "reason": "unchanged; the script reads the names in the command differently"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/control-api/operations/plan-resolution.ts#resolveFromForPlan",
+      "sentence": "Then run … again.",
+      "now": "Then run the command again",
+      "reason": "unchanged; the script reads the names in the command differently"
+    },
+    {
       "sentence": "Or leave out these statements: db update then asks before it loses any data.",
       "now": "Or run db update without these statements; it then asks before it loses any data",
       "reason": "the action that the error already had says it in better words"
@@ -168,6 +201,15 @@
       "sentence": "Leave out these statements: db update then asks before it loses any data.",
       "now": "Run db update without these statements; it then asks before it loses any data",
       "reason": "the action that the error already had says it in better words"
+    },
+    {
+      "where": "packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts#errorStatementOriginUnknown",
+      "sentence": "If no good copy exists, store the snapshot again:",
+      "now": [
+        "Or, if no good copy exists, move ${origin.snapshotDirectory} out of migrations/snapshots/",
+        "Then store the snapshot again from the contract the database is at"
+      ],
+      "reason": "corrected: a snapshot that exists is never replaced, so the damaged one has to be moved away first"
     },
     {
       "where": "packages/1-framework/3-tooling/cli/src/utils/cli-errors.ts#errorStatementOriginUnknown",

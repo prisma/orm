@@ -306,7 +306,7 @@ describe('advice that reaches an error through other code', () => {
     assert.deepEqual(check(before, now('Check it.')).missing, ['Check the second name.']);
   });
 
-  it('is compared without the caller when only the old `fix` was read with it', () => {
+  describe('and is read with a caller only in the old version', () => {
     const errors = (none, some) => `
       function errorNoPlan(reason: string, name: string | undefined, starts: number) {
         if (starts === 0) return structuredError('A.B', 'None', { ${none} });
@@ -321,18 +321,72 @@ describe('advice that reaches an error through other code', () => {
       "why: 'No plan.', fix: `Delete ${resolve(name)}. ${reason}`",
     );
     const label = (text) => `nextActions: [{ kind: 'user-choice', label: \`${text}\` }]`;
+    const reasonInWhy = (text) => errors(none, `why: \`No plan. \${reason}\`, ${label(text)}`);
 
+    it('is compared without the caller when the function itself says it', () => {
+      assert.deepEqual(
+        check(before, reasonInWhy('Delete ${resolve(name)}')).missing.filter((sentence) =>
+          sentence.startsWith('Delete'),
+        ),
+        [],
+      );
+      assert.ok(
+        check(before, reasonInWhy('Open it')).missing.some((sentence) =>
+          sentence.startsWith('Delete'),
+        ),
+      );
+    });
+  });
+
+  it('is missing when a caller no longer passes it, whatever an entry says about the parameter', () => {
+    const errors = (parameter, first, second) => `
+      function errorUnresolved(text: string, ${parameter}) {
+        return structuredError('A.B', \`Can not resolve \${text}\`, { ${parameter} });
+      }
+      export const errorOldName = (text: string) => errorUnresolved(text, ${first});
+      export const errorNewName = (text: string) => errorUnresolved(text, ${second});`;
+    const choice = (text) => `[{ kind: 'user-choice', label: '${text}' }]`;
+    const before = errors('fix', "'Write the old name first.'", "'Choose a free name.'");
+    const entry = { sentence: '${fix}', now: '${nextActions}', reason: 'the parameter' };
+    const after = (first) => errors('nextActions', first, choice('Choose a free name'));
+
+    assert.deepEqual(check(before, after(choice('Write the old name first')), [entry]).missing, []);
+    assert.deepEqual(check(before, after('[]'), [entry]).missing, ['Write the old name first.']);
+  });
+
+  it('is counted for each call, so one of two calls in a function that loses it is found', () => {
+    const errors = (advice, first, second) => `
+      function errorUnresolved(text: string, advice: Advice) {
+        return structuredError('A.B', \`Can not resolve \${text}\`, { ${advice} });
+      }
+      export function resolve(text: string, isOld: boolean) {
+        if (isOld) return errorUnresolved(text, ${first});
+        return errorUnresolved(text, ${second});
+      }`;
+    const text = "'Check the names.'";
+    const choice = "[{ kind: 'user-choice', label: 'Check the names' }]";
+    const before = errors('fix: advice', text, text);
+
+    assert.deepEqual(check(before, errors('nextActions: advice', choice, choice)).missing, []);
+    assert.deepEqual(check(before, errors('nextActions: advice', choice, '[]')).missing, [
+      'Check the names.',
+    ]);
+  });
+
+  it('is missing when only texts that never stand together have its words', () => {
+    const before = raise("fix: 'Fill in the file; then start the server.'");
+    const after = (last) =>
+      raise(`nextActions: [
+        { kind: 'user-choice', label: file === '' ? 'Fill in the file' : 'Or start the server' },
+        ${last}
+      ]`);
+
+    assert.deepEqual(check(before, after('')).missing, [
+      'Fill in the file; then start the server.',
+    ]);
     assert.deepEqual(
-      check(
-        before,
-        errors(none, `why: \`No plan. \${reason}\`, ${label('Delete ${resolve(name)}')}`),
-      ).missing,
+      check(before, after("{ kind: 'user-choice', label: 'Then start the server' }")).missing,
       [],
-    );
-    assert.equal(
-      check(before, errors(none, `why: \`No plan. \${reason}\`, ${label('Open it')}`)).missing
-        .length > 0,
-      true,
     );
   });
 

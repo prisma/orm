@@ -18,19 +18,20 @@ const REF_NAME =
 
 function storeOriginSnapshot(lead: string) {
   return [
-    chooseAction(
-      `${lead}: put the contract source back to the version the database is at, and emit it`,
-    ),
+    chooseAction(`${lead}: put the contract source back to the version the database is at`),
+    runCommandAction('Then emit it', '{bin} contract emit'),
     runCommandAction(
-      `Run this command, and check that it plans no operations; if it does plan any, the database has drifted from that contract, so settle that before you go on. ${REPLACE_URL}. ${REF_NAME}`,
+      `Then run this command, and check that it plans no operations; if it does plan any, the database has drifted from that contract, so settle that before you go on. ${REPLACE_URL}. ${REF_NAME}`,
       '{bin} db update --advance-ref db --dry-run',
     ),
     runCommandAction(
       'Then store its snapshot, which changes nothing in the database, because the database matches that contract',
       '{bin} db update --advance-ref db',
     ),
+    chooseAction('Then put the new contract source back'),
+    runCommandAction('Then emit it', '{bin} contract emit'),
     chooseAction(
-      'Put the new contract source back; then run contract emit; then run the refused command again with --advance-ref db, or with the ref name you used above',
+      'Then run the refused command again with --advance-ref db, or with the ref name you used above',
     ),
   ];
 }
@@ -51,6 +52,10 @@ describe('errorStatementOriginUnknown', () => {
       ),
     ).toEqual([
       {
+        command: '{bin} contract emit --config app/prisma.config.ts',
+        namesUrl: false,
+      },
+      {
         command:
           '{bin} db update --advance-ref db --dry-run --config app/prisma.config.ts --db <url>',
         namesUrl: true,
@@ -59,6 +64,19 @@ describe('errorStatementOriginUnknown', () => {
         command: '{bin} db update --advance-ref db --config app/prisma.config.ts --db <url>',
         namesUrl: false,
       },
+      { command: '{bin} contract emit --config app/prisma.config.ts', namesUrl: false },
+    ]);
+  });
+
+  it('repeats --config in every command for a database with no signature', () => {
+    const error = errorStatementOriginUnknown(
+      { hash: null, snapshotDirectory: DIR, unreadable: undefined },
+      { cwd: '/work', configPath: 'app/prisma.config.ts', dbGiven: false },
+    );
+    expect(error.nextActions.flatMap(({ command }) => command ?? [])).toEqual([
+      '{bin} contract emit --config app/prisma.config.ts',
+      '{bin} db sign --advance-ref db --config app/prisma.config.ts',
+      '{bin} contract emit --config app/prisma.config.ts',
     ]);
   });
 
@@ -128,9 +146,10 @@ describe('errorStatementOriginUnknown', () => {
   it('says how to store an unreadable snapshot again when no good copy exists', () => {
     expect(variants['unreadable snapshot'].nextActions).toEqual([
       chooseAction('Restore migrations/snapshots/ from version control'),
-      ...storeOriginSnapshot(
-        'Or, if no good copy exists, store the snapshot again from the contract the database is at',
+      chooseAction(
+        `Or, if no good copy exists, move ${DIR} out of migrations/snapshots/, because a snapshot that is there is never replaced`,
       ),
+      ...storeOriginSnapshot('Then store the snapshot again from the contract the database is at'),
     ]);
   });
 
@@ -138,9 +157,12 @@ describe('errorStatementOriginUnknown', () => {
     const envelope = variants['no signature'].toEnvelope();
     expect((envelope.nextActions ?? []).map(({ label }) => label)).toEqual([
       'Leave out the statements. If the database already holds data under the old names, preview the plan with --dry-run first. A plan made without statements drops the storage of each renamed model or field with its data and creates it again under the new name, and asks for consent before it does.',
-      'Or keep the data of what was renamed: write the contract source so that it describes the database as it is now, before your change, and declares each model or field whose data you want to keep, stored under the name it has in the database, and emit it',
-      `Record it as the contract the database is at and store its snapshot: db sign checks that the database has everything that contract declares. ${REPLACE_URL}. ${REF_NAME}. If it reports that the database lacks something your application's contract declares, change the contract source until it does not; an extension it reports as not signed is set up by the last step`,
-      'Put the new contract source back; then run contract emit; then run the refused command again with --advance-ref db, or with the ref name you used above',
+      'Or keep the data of what was renamed: write the contract source so that it describes the database as it is now, before your change, and declares each model or field whose data you want to keep, stored under the name it has in the database',
+      'Then emit it',
+      `Then record it as the contract the database is at and store its snapshot: db sign checks that the database has everything that contract declares. ${REPLACE_URL}. ${REF_NAME}. If it reports that the database lacks something your application's contract declares, change the contract source until it does not; an extension it reports as not signed is set up by the last step`,
+      'Then put the new contract source back',
+      'Then emit it',
+      'Then run the refused command again with --advance-ref db, or with the ref name you used above',
     ]);
   });
 
@@ -161,7 +183,7 @@ describe('errorStatementOriginUnknown', () => {
       ).toEnvelope();
 
       expect((envelope.nextActions ?? []).at(-1)?.label).toBe(
-        'Put the new contract source back; then run contract emit; then run the refused command again with --advance-ref db in place of --no-advance-ref, or with the ref name you used above',
+        'Then run the refused command again with --advance-ref db in place of --no-advance-ref, or with the ref name you used above',
       );
     },
   );
@@ -290,6 +312,41 @@ describe('errorStatementNeedsMigrationFile', () => {
         },
       ],
     });
+  });
+
+  it('says that applying them first fits only an empty database, when db sign is refused there', () => {
+    const B = 'b'.repeat(64);
+    const error = errorStatementNeedsMigrationFile(
+      [{ verb: 'convert', text: 'User.years' }],
+      [{ verb: 'convert', text: 'User.years' }],
+      undefined,
+      {
+        ...migrationPlanForDatabase(
+          {
+            graph: buildGraph([entry(EMPTY_CONTRACT_HASH, B, 'm1')]),
+            refs: {},
+            emittedHash: 'c'.repeat(64),
+          },
+          null,
+          { kind: 'emitted' },
+          '{bin} db sign',
+        ),
+        signRefused: true,
+      },
+    );
+
+    expect(error.nextActions).toEqual([
+      chooseAction(
+        "The database has no contract signature, so `db migrate` applies the migrations on disk from the first one, which fits only an empty database. This database's change policy permits only migrations, so `db sign` cannot adopt it: if it is not empty, report it to whoever owns the database.",
+      ),
+      runCommandAction(
+        'On an empty database, apply the migrations on disk the database has not applied, then run the command again',
+        `{bin} db migrate --to ${B}`,
+      ),
+      chooseAction(
+        'Or run db update without these statements; it then asks before it loses any data',
+      ),
+    ]);
   });
 
   it('names the refused statements, and gives migration plan every statement it accepts, in the order given', () => {

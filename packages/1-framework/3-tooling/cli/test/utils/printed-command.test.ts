@@ -289,6 +289,7 @@ describe('printedWayToTarget', () => {
 
   it('prints no plan that carries a statement past migrations the database has not applied, and says to apply them first', () => {
     const applyFirst = {
+      emptyOnly: false,
       command: `{bin} db migrate --to ${B} --db <url>`,
       runs: true,
       text: APPLY_FIRST,
@@ -331,6 +332,7 @@ describe('printedWayToTarget', () => {
         kind: 'none',
         reason: `${UNAPPLIED}. ${APPLY_FIRST}`,
         applyFirst: {
+          emptyOnly: false,
           command: `{bin} db migrate --to ${B} --db <url>`,
           runs: true,
           text: APPLY_FIRST,
@@ -340,6 +342,7 @@ describe('printedWayToTarget', () => {
         kind: 'none',
         reason: `${UNAPPLIED}. Apply them first with \`{bin} db migrate --to <contract> --db <url>\`, replacing <contract> with one of \`${B}\`, \`${D}\`, which names the migration.ts to change if one of them fails, then run the command again`,
         applyFirst: {
+          emptyOnly: false,
           command: '{bin} db migrate --to <contract> --db <url>',
           runs: false,
           text: `Apply them first with \`{bin} db migrate --to <contract> --db <url>\`, replacing <contract> with one of \`${B}\`, \`${D}\`, which names the migration.ts to change if one of them fails, then run the command again`,

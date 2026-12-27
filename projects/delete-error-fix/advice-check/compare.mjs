@@ -204,19 +204,28 @@ function checkSentence(group, old, current, moved, result) {
       }
     }
   }
+  const records = new Set();
+  let isSaidByItself = false;
   if (kept.size + found.size < errors.size) {
     for (const candidate of candidates) {
-      if (!found.has(candidate.error) && saysAllWithoutCaller(entry, candidate, moved))
-        found.set(candidate.error, { candidate });
+      if (found.has(candidate.error)) continue;
+      const match = matchWithoutCaller(sentence, entry, candidate, moved);
+      if (match === undefined) continue;
+      // The function writes this sentence itself, so the errors of all its callers have it, and one match is enough.
+      isSaidByItself = true;
+      if (match.record !== undefined) records.add(match.record);
     }
   }
-  if (kept.size + found.size >= errors.size) {
+  const isFound = isSaidByItself || kept.size + found.size >= errors.size;
+  if (isFound && records.size === 0) {
     group.state = 'said';
     return;
   }
-  const record = recordOf(moved, sentence, outermost(entry));
+  if (!isFound) records.clear();
+  const own = isFound ? undefined : recordOf(moved, sentence, outermost(entry));
+  if (own !== undefined) records.add(own);
   const line = `${entry.line} (${entry.where.join(' <- ')})`;
-  if (record === undefined) {
+  if (records.size === 0) {
     group.state = 'missing';
     result.missing.push({
       line,
@@ -233,17 +242,38 @@ function checkSentence(group, old, current, moved, result) {
     return;
   }
   group.state = 'moved';
-  result.used.add(record);
-  const said = candidates.flatMap((candidate) => [
-    ...candidate.lists.flat(),
-    ...candidate.said.flat(),
-    ...candidate.where.flatMap((key) => current.saidWhereUsed(key).flat(2)),
-  ]);
-  for (const now of [record.now].flat()) {
-    if (!said.some((text) => plain(text).includes(plain(now)))) {
-      result.problems.push(
-        `${line}: the entry in advice-moved/ for "${shown(sentence)}" says that this advice is now "${now}", but the new version doesn't have that text here. Correct "now" in the entry.`,
-      );
+  const saidBy = new Map(
+    candidates.map((candidate) => [
+      candidate,
+      [
+        ...candidate.lists.flat(2),
+        ...candidate.said.flat(),
+        ...candidate.where.flatMap((key) => current.saidWhereUsed(key).flat(2)),
+      ].map(plain),
+    ]),
+  );
+  // If the new actions were read without the callers, that one reading covers the errors of every caller, so all of them count.
+  const errorsWith = (now) => {
+    const having = candidates.filter((candidate) =>
+      saidBy.get(candidate).some((text) => text.includes(plain(now))),
+    );
+    return having.some(({ where }) => where.length < entry.where.length)
+      ? errors.size
+      : new Set(having.map(({ error }) => error)).size;
+  };
+  for (const record of records) {
+    result.used.add(record);
+    for (const now of [record.now].flat()) {
+      const having = errorsWith(now);
+      if (having === 0) {
+        result.problems.push(
+          `${line}: the entry in advice-moved/ for "${shown(sentence)}" says that this advice is now "${now}", but the new version doesn't have that text here. Correct "now" in the entry.`,
+        );
+      } else if (having < errors.size - kept.size) {
+        result.problems.push(
+          `${line}: ${errors.size} errors said "${shown(sentence)}" here, and the entry in advice-moved/ says that this advice is now "${now}", but only ${having} of the new ones have that text.`,
+        );
+      }
     }
   }
 }
@@ -268,36 +298,49 @@ const recordedSentence = remembering(
     ),
 );
 
-/** Whether the new actions say every sentence of the old `fix`, when both are read without the caller. A sentence that has an entry in advice-moved/ counts as said. The script may have read the old `fix` with the values that one caller passes, and the new actions without them. A value known only at run time then has another placeholder in each, so equal sentences don't match. */
-function saysAllWithoutCaller(entry, candidate, moved) {
+/**
+ * Compares an old sentence with the new actions, both read without the values that a caller of the function passes. Gives `{}` if the actions say it, `{ record }` if only an entry of advice-moved/ accounts for it, and otherwise `undefined`. The script may have read the old `fix` with the values that one caller passes, and the new actions without them. A value known only at run time then has another placeholder in each, so equal sentences don't match.
+ *
+ * It works only for a sentence whose words the function itself writes. Words that the caller passes are only a placeholder in this reading, so it can't show whether the new actions still have them.
+ */
+function matchWithoutCaller(sentence, entry, candidate, moved) {
   const reading = entry.readings.find(
     ({ where }) =>
       where.length === candidate.where.length &&
       where.every((key, i) => key === candidate.where[i]),
   );
-  if (reading === undefined) return false;
-  const known = comparedWithoutCaller.get(reading) ?? new Map();
-  comparedWithoutCaller.set(reading, known);
-  if (!known.has(candidate)) {
-    const texts = reading.texts.filter((text) => !isCopy(text) && /[A-Za-z]/.test(text));
-    const forms = formsOf(candidate, candidate.said);
-    const sentences = new Set(texts.flatMap(sentencesOf));
-    known.set(
-      candidate,
-      sentences.size > 0 &&
-        [...sentences].every((sentence) => {
-          const always = texts.every((text) => sentencesOf(text).includes(sentence));
-          return (
-            matchInForms(sentence, forms, always)?.missing.length === 0 ||
-            recordOf(moved, sentence, reading.where.at(-1)) !== undefined
-          );
-        }),
-    );
-  }
-  return known.get(candidate);
+  if (reading === undefined) return undefined;
+  const texts = reading.texts.filter((text) => !isCopy(text));
+  const own = [...new Set(texts.flatMap(sentencesOf))].filter((other) =>
+    differsOnlyInPlaceholders(other, sentence),
+  );
+  const forms = formsOf(candidate, candidate.said);
+  const isSaid = own.some((other) => {
+    const always = texts.every((text) => sentencesOf(text).includes(other));
+    return matchInForms(other, forms, always)?.missing.length === 0;
+  });
+  if (isSaid) return {};
+  const record = own
+    .map((other) => recordOf(moved, other, reading.where.at(-1)))
+    .find((entry) => entry !== undefined);
+  return record && { record };
 }
 
-const comparedWithoutCaller = new WeakMap();
+/** Whether `sentence` is `own` with other placeholders: the same words in the same order, and only placeholders or punctuation where `own` has a placeholder. False if `own` has no words outside its placeholders, because it would match too much. */
+function differsOnlyInPlaceholders(own, sentence) {
+  const pieces = own.split(PLACEHOLDER_ONLY);
+  if (!pieces.some((piece) => /[A-Za-z]/.test(piece))) return false;
+  let at = 0;
+  const between = [];
+  for (const [i, piece] of pieces.entries()) {
+    const last = i === pieces.length - 1;
+    const found = last ? sentence.length - piece.length : sentence.indexOf(piece, at);
+    if (found < at || !sentence.startsWith(piece, found)) return false;
+    between.push(sentence.slice(at, found));
+    at = found + piece.length;
+  }
+  return !between.some((text) => /[A-Za-z]/.test(text.replace(PLACEHOLDER_ONLY, '')));
+}
 
 /**
  * Lists the places whose advice a person has to compare, because the script can't tell whether the meaning is the same. Only a place is left out whose old advice was one text without a condition, and whose new actions say exactly its sentences, each as a whole and in the same order, without a condition either. Advice that stands apart from its error, such as in a constant, is always listed.
@@ -404,9 +447,9 @@ function pairOf(entry, siblings, there) {
     const missing = alike.map((candidate) => {
       const pieces = [
         ...candidate.texts,
-        ...candidate.lists.flat(),
+        ...candidate.lists.flat(2),
         ...candidate.said.flat().flatMap(sentencesOf),
-      ];
+      ].map((text) => [text]);
       return sentences.reduce((sum, sentence) => sum + matchIn(sentence, pieces).missing.length, 0);
     });
     const least = Math.min(...missing);
@@ -481,11 +524,12 @@ function remembered(version, file, collect) {
 }
 
 /**
- * The forms of an error, each as a list of pieces: one for each action, and one for each sentence of `why` and of the message. The list of actions, `why` and the message can each differ by condition, and the script doesn't know which alternatives go together. So it builds only enough forms for each alternative to occur at least once, not every combination.
+ * The forms of an error, each as a list of pieces: one for each action, and one for each sentence of `why` and of the message. A piece is the list of texts that it can be, of which an error has only one. The list of actions, `why` and the message can each differ by condition, and the script doesn't know which alternatives go together. So it builds only enough forms for each alternative to occur at least once, not every combination.
  */
 function formsOf({ lists }, said) {
-  const own = lists.filter((list) => !list.every(isCopy));
-  const parts = [own.length === 0 ? [[]] : own, ...said.map((texts) => texts.map(sentencesOf))];
+  const own = lists.filter((list) => !list.flat().every(isCopy));
+  const sentences = (text) => sentencesOf(text).map((sentence) => [sentence]);
+  const parts = [own.length === 0 ? [[]] : own, ...said.map((texts) => texts.map(sentences))];
   const count = Math.max(...parts.map((part) => part.length));
   return Array.from({ length: count }, (_, i) => parts.flatMap((part) => part[i % part.length]));
 }
@@ -500,24 +544,26 @@ function matchInForms(sentence, forms, always) {
   return matches.find(({ missing }) => missing.length === 0);
 }
 
-/** Which pieces say a sentence, and which of its words none of them has. */
+/** Which texts say a sentence, one of each piece at most, and which of its words none of them has. */
 function matchIn(sentence, pieces) {
   const whole = plain(sentence);
-  const same = pieces.find((piece) => plain(piece).includes(whole));
+  const same = pieces.flat().find((text) => plain(text).includes(whole));
   if (same !== undefined) return { missing: [], pieces: [same] };
   let missing = [...new Set(wordsOf(sentence))];
   const chosen = [];
-  const wordSets = pieces.map((piece) => ({ piece, words: new Set(wordsOf(piece)) }));
+  let left = pieces.map((texts) => texts.map((text) => ({ text, words: wordSetOf(text) })));
   while (missing.length > 0 && chosen.length < partsOf(sentence)) {
-    const scored = wordSets.map(({ piece, words }) => ({
-      piece,
-      words,
-      count: missing.filter((word) => words.has(word)).length,
-    }));
-    const best = scored.reduce((a, b) => (b.count > a.count ? b : a), { count: 0 });
+    let best = { count: 0 };
+    for (const piece of left) {
+      for (const { text, words } of piece) {
+        const count = missing.filter((word) => words.has(word)).length;
+        if (count > best.count) best = { count, text, words, piece };
+      }
+    }
     if (best.count === 0) break;
     missing = missing.filter((word) => !best.words.has(word));
-    chosen.push(best.piece);
+    chosen.push(best.text);
+    left = left.filter((piece) => piece !== best.piece);
   }
   return { missing, pieces: chosen };
 }
@@ -530,6 +576,8 @@ function partsOf(sentence) {
 }
 
 const PLACEHOLDER = new RegExp(`${OPEN}([^${CLOSE}]*)${CLOSE}`, 'g');
+/** Without a group, so that `split` leaves the placeholders out. */
+const PLACEHOLDER_ONLY = new RegExp(`${OPEN}[^${CLOSE}]*${CLOSE}`, 'g');
 
 /** Remembers what a function gave for a text, since the same texts are compared many times. */
 function remembering(read) {
@@ -566,6 +614,8 @@ const wordsOf = remembering((text) =>
     .filter((word) => word !== '' && !JOINING_WORDS.has(word))
     .map(withoutEnding),
 );
+
+const wordSetOf = remembering((text) => new Set(wordsOf(text)));
 
 /** A verb has another ending in a label ("this applies ...") than in the middle of a sentence ("after applying ..."). */
 function withoutEnding(word) {

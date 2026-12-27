@@ -19,7 +19,7 @@ const MAX_CALLERS_DEPTH = 4;
  *
  * - `where`: the declarations it goes through, such as `<file>#errorMissingFile`, the outermost caller last
  * - `texts`: for `fix`, each text it can give; for `nextActions`, the text of each action
- * - `lists`: for `nextActions`, the texts of each list it can give
+ * - `lists`: for `nextActions`, each list it can give, as the texts that each of its actions can have
  * - `forms`: the same texts or lists for printing, `{ when, parts }`, with the conditions they depend on
  * - `raisedBy`: the call that the error is raised with, without the advice; empty where the advice doesn't stand in such a call
  * - `standsUnder`: the conditions that the function sets before it gets there
@@ -89,16 +89,20 @@ export class Places {
       this.#evaluator.unbound = new Set();
       const given = this.#evaluator.eval(value, env);
       const lists = name === 'nextActions' ? this.#lists(given) : [];
-      const texts = name === 'fix' ? textsOf(given) : [...new Set(lists.flat())];
+      const texts = name === 'fix' ? textsOf(given) : [...new Set(lists.flat(2))];
       const forms = name === 'fix' ? textForms(given) : this.#listForms(given);
       return { texts, lists, forms, unbound: this.#evaluator.unbound };
     };
-    const add = (found, where, env, readings) => {
+    const add = (found, where, env, readings, calls) => {
       const entry = {
         where,
         line: lineOf(node),
-        // `fix` and `nextActions` of one error are read as two entries with the same `error`.
-        error: `${lineOf(objectAround(node))} ${where.join(' ')}`,
+        // `fix` and `nextActions` of one error are read as two entries with the same `error`. Two calls in one function are two errors.
+        error: [
+          lineOf(objectAround(node)),
+          ...where,
+          ...calls.map(({ call }) => lineOf(call)),
+        ].join(' '),
         source: value.getText(),
         texts: found.texts,
         lists: found.lists,
@@ -139,14 +143,14 @@ export class Places {
         any = true;
         const names = [...where, declarationKey(call)];
         if (!expand(inCaller, names, through, enclosingFunction(call), readings))
-          add(inCaller, names, env, readings);
+          add(inCaller, names, env, readings, through);
       }
       return any && all;
     };
     const alone = evaluate(NOTHING_GIVEN);
     const where = [declarationKey(node)];
     if (!expand(alone, where, [], enclosingFunction(node), []))
-      add(alone, where, NOTHING_GIVEN, []);
+      add(alone, where, NOTHING_GIVEN, [], []);
   }
 
   /** The parameters of the functions along a chain of calls, with what each call gives. */
@@ -165,12 +169,14 @@ export class Places {
     return env;
   }
 
-  /** The lists of actions that a value can be, each action as the text that the command line prints for it. */
+  /** The lists of actions that a value can be, each action as the texts that the command line can print for it. */
   #lists(value) {
     return value.flatMap((alt) => {
-      if (alt.k === 'unk') return [[`${OPEN}${alt.src}${CLOSE}`]];
+      if (alt.k === 'unk') return [[[`${OPEN}${alt.src}${CLOSE}`]]];
       if (alt.k !== 'arr') return [];
-      return [[...new Set(alt.items.flat().flatMap((action) => this.#actionTexts(action)))]];
+      return [
+        alt.items.map((item) => [...new Set(item.flatMap((action) => this.#actionTexts(action)))]),
+      ];
     });
   }
 

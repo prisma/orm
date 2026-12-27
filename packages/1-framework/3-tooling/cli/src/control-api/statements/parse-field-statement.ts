@@ -12,7 +12,7 @@ export interface ParsedFieldStatement extends StatementText {
   readonly field: readonly [string] | readonly [string, string] | readonly [string, string, string];
 }
 
-function formsFix(verb: FieldStatementVerb): string {
+function formsAdvice(verb: FieldStatementVerb): string {
   return verb === 'convert'
     ? 'Write the statement as --convert <field>, where the field is Model.field or namespace.Model.field as the destination contract names it, for example --convert User.age, or as --convert <variant>, Variant or namespace.Variant, for a variant whose discriminator value changed.'
     : `Write the statement as --${verb} <field>, where the field is Model.field or namespace.Model.field as the destination contract names it, for example --${verb} User.age.`;
@@ -23,7 +23,7 @@ export function parseFieldStatement(
   statement: StatementText & { readonly verb: FieldStatementVerb },
 ): Result<ParsedFieldStatement, CliStructuredError> {
   const invalid = (why: string) =>
-    notOk(errorStatementInvalid(statement, why, formsFix(statement.verb)));
+    notOk(errorStatementInvalid(statement, why, formsAdvice(statement.verb)));
   if (statement.text.includes(':')) {
     return invalid('The statement names one field, not an old and a new name.');
   }

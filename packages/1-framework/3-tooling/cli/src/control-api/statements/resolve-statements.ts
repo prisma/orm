@@ -40,7 +40,7 @@ import { type CliInvocation, cliCommand } from '../../utils/printed-command';
 import { parseConsentStatement } from './parse-consent';
 import { type ParsedFieldStatement, parseFieldStatement } from './parse-field-statement';
 import {
-  mixedSidesFix,
+  mixedSidesAdvice,
   type ParsedRename,
   parseRenameStatement,
   type StatementSide,
@@ -171,11 +171,11 @@ const MODEL_RENAMES = 'model';
 const FIELD_RENAMES = 'field';
 const LISTED_LIMIT = 20;
 
-const CHECK_NAMES_FIX =
+const CHECK_NAMES_ADVICE =
   'The old name must exist in the origin contract and not in the destination contract, and the new name the other way round. Names match exactly, including case.';
 const STORED_NAME_ONLY =
   'A model or field that keeps its name needs no statement when only its stored name changes (@map or @@map).';
-const REPEATED_NAME_FIX =
+const REPEATED_NAME_ADVICE =
   'Give each model, field or enum value at most one statement, and each new name to one model, field or enum value only.';
 
 function qualifiedModel(coordinate: ModelCoordinate): string {
@@ -263,7 +263,7 @@ function hasField(model: ContractModelBase, field: string): boolean {
 }
 
 function missing(reason: string): Refusal {
-  return { reason, nextActions: [chooseAction(CHECK_NAMES_FIX)] };
+  return { reason, nextActions: [chooseAction(CHECK_NAMES_ADVICE)] };
 }
 
 function valueObjectRefusal(name: string): Refusal {
@@ -790,7 +790,7 @@ function readSide(
     reason: `"${first}.${second}" resolves neither ${readings.slice(0, -1).join(', ')}${readings.length > 2 ? ',' : ''} nor ${readings.at(-1)}`,
     nextActions:
       sameButCase === undefined
-        ? [chooseAction(CHECK_NAMES_FIX)]
+        ? [chooseAction(CHECK_NAMES_ADVICE)]
         : [
             chooseAction(
               `Names match exactly, including case: write ${sameButCase}, not ${first}.`,
@@ -833,7 +833,7 @@ function resolveModelRename(
       errorStatementInvalid(
         statement,
         `An earlier statement already renames "${qualifiedModel(from)}".`,
-        REPEATED_NAME_FIX,
+        REPEATED_NAME_ADVICE,
       ),
     );
   }
@@ -842,7 +842,7 @@ function resolveModelRename(
       errorStatementInvalid(
         statement,
         `An earlier statement already renames a model to "${qualifiedModel(to)}".`,
-        REPEATED_NAME_FIX,
+        REPEATED_NAME_ADVICE,
       ),
     );
   }
@@ -868,7 +868,7 @@ function resolveModelRename(
       errorStatementUnresolved(
         statement,
         `"${qualifiedModel(to)}" already exists in the origin contract, so it cannot be the new name of a model.`,
-        [chooseAction(CHECK_NAMES_FIX)],
+        [chooseAction(CHECK_NAMES_ADVICE)],
       ),
     );
   }
@@ -877,7 +877,7 @@ function resolveModelRename(
       errorStatementUnresolved(
         statement,
         `"${qualifiedModel(from)}" still exists in the destination contract, so it was not renamed.`,
-        [chooseAction(CHECK_NAMES_FIX)],
+        [chooseAction(CHECK_NAMES_ADVICE)],
       ),
     );
   }
@@ -981,7 +981,7 @@ function resolveFieldRename(
       errorStatementInvalid(
         statement,
         `An earlier statement already renames "${qualifiedField(from.coordinate)}".`,
-        REPEATED_NAME_FIX,
+        REPEATED_NAME_ADVICE,
       ),
     );
   }
@@ -990,7 +990,7 @@ function resolveFieldRename(
       errorStatementInvalid(
         statement,
         `An earlier statement already renames a field to "${qualifiedField(to.coordinate)}".`,
-        REPEATED_NAME_FIX,
+        REPEATED_NAME_ADVICE,
       ),
     );
   }
@@ -1021,7 +1021,7 @@ function resolveFieldRename(
         `The field "${to.coordinate.field}" already exists on the origin model "${qualifiedModel(from.coordinate)}", so it cannot be the new name of a field.`,
         [
           chooseAction(
-            newNameTakenFix(state.emit, statement, from.coordinate.field, to.coordinate.field),
+            newNameTakenAdvice(state.emit, statement, from.coordinate.field, to.coordinate.field),
           ),
         ],
       ),
@@ -1034,7 +1034,7 @@ function resolveFieldRename(
         `The field "${from.coordinate.field}" still exists on the destination model "${toModel}", so it was not renamed.`,
         [
           chooseAction(
-            oldNameReusedFix(state.emit, statement, from.coordinate.field, to.coordinate.field),
+            oldNameReusedAdvice(state.emit, statement, from.coordinate.field, to.coordinate.field),
           ),
         ],
       ),
@@ -1077,7 +1077,7 @@ function resolveEnumValueRename(
       errorStatementInvalid(
         statement,
         `An earlier statement already renames "${qualifiedEnumValue(from.coordinate)}".`,
-        REPEATED_NAME_FIX,
+        REPEATED_NAME_ADVICE,
       ),
     );
   }
@@ -1086,7 +1086,7 @@ function resolveEnumValueRename(
       errorStatementInvalid(
         statement,
         `An earlier statement already renames a value to "${qualifiedEnumValue(to.coordinate)}".`,
-        REPEATED_NAME_FIX,
+        REPEATED_NAME_ADVICE,
       ),
     );
   }
@@ -1117,7 +1117,7 @@ function resolveEnumValueRename(
       errorStatementUnresolved(
         statement,
         `The value "${newMember}" already exists in the origin enum "${oldEnum}", so it cannot be the new name of a value.`,
-        [chooseAction(CHECK_NAMES_FIX)],
+        [chooseAction(CHECK_NAMES_ADVICE)],
       ),
     );
   }
@@ -1126,7 +1126,7 @@ function resolveEnumValueRename(
       errorStatementUnresolved(
         statement,
         `The value "${oldMember}" still exists in the destination enum "${newEnum}", so it was not renamed.`,
-        [chooseAction(CHECK_NAMES_FIX)],
+        [chooseAction(CHECK_NAMES_ADVICE)],
       ),
     );
   }
@@ -1174,7 +1174,7 @@ function resolveValueObjectFieldRename(
       errorStatementInvalid(
         statement,
         `An earlier statement already renames "${qualifiedValueObjectField(from.coordinate)}".`,
-        REPEATED_NAME_FIX,
+        REPEATED_NAME_ADVICE,
       ),
     );
   }
@@ -1183,7 +1183,7 @@ function resolveValueObjectFieldRename(
       errorStatementInvalid(
         statement,
         `An earlier statement already renames a field to "${qualifiedValueObjectField(to.coordinate)}".`,
-        REPEATED_NAME_FIX,
+        REPEATED_NAME_ADVICE,
       ),
     );
   }
@@ -1214,7 +1214,7 @@ function resolveValueObjectFieldRename(
       errorStatementUnresolved(
         statement,
         `The field "${newField}" already exists in the origin value object "${oldValueObject}", so it cannot be the new name of a field.`,
-        [chooseAction(newNameTakenFix(state.emit, statement, oldField, newField))],
+        [chooseAction(newNameTakenAdvice(state.emit, statement, oldField, newField))],
       ),
     );
   }
@@ -1223,7 +1223,7 @@ function resolveValueObjectFieldRename(
       errorStatementUnresolved(
         statement,
         `The field "${oldField}" still exists in the destination value object "${newValueObject}", so it was not renamed.`,
-        [chooseAction(oldNameReusedFix(state.emit, statement, oldField, newField))],
+        [chooseAction(oldNameReusedAdvice(state.emit, statement, oldField, newField))],
       ),
     );
   }
@@ -1242,23 +1242,23 @@ function resolveValueObjectFieldRename(
 }
 
 /** How to rename a field onto a name another field of the origin holds: free the name in one migration, then rename. */
-function newNameTakenFix(
+function newNameTakenAdvice(
   emit: string,
   statement: ParsedRename,
   oldName: string,
   newName: string,
 ): string {
-  return `${CHECK_NAMES_FIX} If another field holds the name "${newName}" in the origin and this change renames or removes it, make the change in two migrations: first change the contract source so that field has its new name or is gone, run ${emit}, and plan only that; then give "${oldName}" the name "${newName}", run ${emit} again, and plan it with ${statementFlag(statement)}.`;
+  return `${CHECK_NAMES_ADVICE} If another field holds the name "${newName}" in the origin and this change renames or removes it, make the change in two migrations: first change the contract source so that field has its new name or is gone, run ${emit}, and plan only that; then give "${oldName}" the name "${newName}", run ${emit} again, and plan it with ${statementFlag(statement)}.`;
 }
 
 /** How to give a renamed field's old name to another field: rename in one migration, then add or rename the other. */
-function oldNameReusedFix(
+function oldNameReusedAdvice(
   emit: string,
   statement: ParsedRename,
   oldName: string,
   newName: string,
 ): string {
-  return `${CHECK_NAMES_FIX} If "${oldName}" in the destination is another field that takes the name, make the change in two migrations: first change the contract source so that "${oldName}" is renamed to "${newName}" and no field has the name "${oldName}", run ${emit}, and plan it with ${statementFlag(statement)}; then add or rename the field that takes the name "${oldName}", run ${emit} again, and plan that.`;
+  return `${CHECK_NAMES_ADVICE} If "${oldName}" in the destination is another field that takes the name, make the change in two migrations: first change the contract source so that "${oldName}" is renamed to "${newName}" and no field has the name "${oldName}", run ${emit}, and plan it with ${statementFlag(statement)}; then add or rename the field that takes the name "${oldName}", run ${emit} again, and plan that.`;
 }
 
 /**
@@ -1397,7 +1397,7 @@ function resolveNamespaceRename(
       errorStatementInvalid(
         statement,
         `An earlier statement already renames namespace "${rename.from}".`,
-        REPEATED_NAME_FIX,
+        REPEATED_NAME_ADVICE,
       ),
     );
   }
@@ -1406,7 +1406,7 @@ function resolveNamespaceRename(
       errorStatementInvalid(
         statement,
         `An earlier statement already renames a namespace to "${rename.to}".`,
-        REPEATED_NAME_FIX,
+        REPEATED_NAME_ADVICE,
       ),
     );
   }
@@ -1572,7 +1572,7 @@ function resolveStatement(
     errorStatementInvalid(
       statement,
       'The statement names a model on one side and a field on the other.',
-      mixedSidesFix(statement.verb, statement.from, statement.to),
+      mixedSidesAdvice(statement.verb, statement.from, statement.to),
     ),
   );
 }
