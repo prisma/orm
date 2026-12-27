@@ -53,10 +53,12 @@ export function mapDriverError(error: DriverError): MappedError {
     }
 
     case 1263: {
-      const index = error.sqlMessage?.split(' ').pop()?.split("'").at(1)
+      // e.g. "Column set to default value; NULL supplied to NOT NULL column 'name' at row 1".
+      // The message ends with the row number, not the column name, so match the column explicitly.
+      const field = error.sqlMessage?.match(/ column '(.+)' at row \d+$/)?.at(1)
       return {
         kind: 'NullConstraintViolation',
-        constraint: index !== undefined ? { index } : undefined,
+        constraint: field !== undefined ? { fields: [field] } : undefined,
       }
     }
 
