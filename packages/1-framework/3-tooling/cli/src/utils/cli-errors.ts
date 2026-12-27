@@ -1045,7 +1045,7 @@ export function errorConvertAndDelete(field: string): ActionableCliError {
 }
 
 const OR_WITHOUT_THESE_STATEMENTS = chooseAction(
-  'Or run db update without these statements; it then asks before it loses any data',
+  'Or run db update without these statements; it then asks before it loses any data, unless the database permits data loss',
 );
 
 const MIGRATION_PLAN_VERBS: readonly string[] = ['rename', 'delete', 'convert', 'backfill'];
@@ -1130,7 +1130,7 @@ export function errorStatementNeedsMigrationFile(
         why: `${why} No migration can be planned for them either. ${plan.reason}.`,
         nextActions: [
           chooseAction(
-            'Run db update without these statements; it then asks before it loses any data',
+            'Run db update without these statements; it then asks before it loses any data, unless the database permits data loss',
           ),
         ],
         meta: { statements: refused.map(({ verb, text }) => ({ verb, text })) },

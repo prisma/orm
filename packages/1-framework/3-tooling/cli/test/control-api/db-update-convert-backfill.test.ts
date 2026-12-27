@@ -94,7 +94,7 @@ describe('executeDbUpdate with convert and backfill statements', () => {
       code: 'MIGRATION.STATEMENT_NEEDS_MIGRATION_FILE',
       nextActions: [
         chooseAction(
-          'Run db update without these statements; it then asks before it loses any data',
+          'Run db update without these statements; it then asks before it loses any data, unless the database permits data loss',
         ),
       ],
     });
