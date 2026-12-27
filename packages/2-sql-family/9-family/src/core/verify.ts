@@ -36,7 +36,11 @@ export function parseContractSignatureRow(row: unknown): ContractSignatureRecord
       {
         why: 'The contract signature row read from the database does not match the expected signature shape.',
         nextActions: [
-          { kind: 'run-command', label: 'Re-sign the database', command: '{bin} db sign' },
+          {
+            kind: 'user-choice',
+            label:
+              'Re-sign the database with `{bin} db sign`, and the --db and --config that you gave, if any',
+          },
           { kind: 'user-choice', label: 'Or repair the signature table by hand', reason: messages },
         ],
         meta: { issues: messages },

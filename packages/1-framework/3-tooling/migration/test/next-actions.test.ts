@@ -47,9 +47,9 @@ describe('errors.ts — converted factories carry typed nextActions', () => {
         command: '{bin} migration ref set staging <hash>',
       },
       {
-        kind: 'run-command',
-        label: 'Or advance the ref "staging" as part of an update',
-        command: '{bin} db update --advance-ref staging',
+        kind: 'user-choice',
+        label:
+          'Or advance the ref "staging" as part of an update with `{bin} db update --advance-ref staging`, and the --db and --config that you gave, if any',
       },
       {
         kind: 'user-choice',

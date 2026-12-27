@@ -46,10 +46,10 @@ Apply these steps in order.
    | `edit-file` | The part tells the reader to change a file that it names, such as `prisma.config.ts`, `package.json` or a path. |
    | `user-choice` | Everything else, including a change to the application's own code, such as "Pass a BigNumber". |
 
-   One exception: a command that changes a database, and that the text allows only if the database's change policy permits it, is a `user-choice` with the command in its label, when the code that raises the error hasn't read the policy. A program that runs the first command it finds must not change a database that forbids it.
+   One exception: a command that changes a database, and that the text allows only if the database's change policy permits it, is a `user-choice` with the command in its label, when the code that raises the error hasn't read the policy. A program that runs the first command it finds must not change a database that forbids it. The same holds for a command that changes a database in an error whose code doesn't know the `--db` and `--config` of the run: run as it stands, it could change another database.
 
    `done` is not used by a conversion.
-4. **Write the label.** Keep the old words. Change them only where the split needs it: remove the command or URL that moved to its own field, start a later alternative with "Or" and a later step with "Then", and drop the full stop before a command or URL. When one sentence covers several commands, repeat the shared condition in each label, and turn its effects into a clause after a semicolon. A condition, a warning, an effect or an example stays in the label of the action it belongs to. A command that is only mentioned, not advised, stays in the label.
+4. **Write the label.** Keep the old words. Change them only where the split needs it: remove the command or URL that moved to its own field, start a later alternative with "Or" and a later step with "Then", and drop the full stop before a command or URL. When one sentence covers several commands, repeat the shared condition in each label, and turn its effects into a clause after a semicolon, or into brackets when the label ends with the command. A condition, a warning, an effect or an example stays in the label of the action it belongs to. A command that is only mentioned, not advised, stays in the label.
 5. **Order the actions** as the reader carries them out: what must happen first comes first, and otherwise the old order stays. An ordered sequence of commands is one action per command, not `commands`.
 6. **Don't add a step for "run the command again".** When it only ends another step, it stays in that step's label, unless the text spells out the command to run.
 
@@ -103,8 +103,8 @@ nextActions: [{ kind: 'user-choice', label: 'Restore the snapshot from version c
 why: `${missingWhy(kind, problem)} No release of Prisma wrote this file. A command writes a contract snapshot only where none exists, so emitting the contract again does not change it.`,
 nextActions: [
   { kind: 'user-choice', label: 'Restore the snapshot from version control' },
-  { kind: 'run-command', label: 'Or, if it is the snapshot of the emitted contract and a migration ends at that contract, delete its folder and write it again; this applies any pending migrations to the configured database and moves the db ref to that contract', command: '{bin} db migrate --advance-ref db' },
-  { kind: 'run-command', label: 'Or, if it is the snapshot of the emitted contract and no migration ends at that contract, delete its folder and write it again; this checks that the configured database matches contract.json, records that in the database, and moves the db ref to that contract', command: '{bin} db sign' },
+  { kind: 'user-choice', label: 'Or, if it is the snapshot of the emitted contract and a migration ends at that contract, delete its folder and write it again (this applies any pending migrations to the database and moves the db ref to that contract) with `{bin} db migrate --advance-ref db`, and the --db and --config that you gave, if any' },
+  { kind: 'user-choice', label: 'Or, if it is the snapshot of the emitted contract and no migration ends at that contract, delete its folder and write it again (this checks that the database matches contract.json, records that in the database, and moves the db ref to that contract) with `{bin} db sign`, and the --db and --config that you gave, if any' },
   { kind: 'run-command', label: 'Or, if it is the head snapshot of an extension, delete its folder and write it again from the installed extension; this also emits contract.json from the contract source', command: '{bin} contract emit' },
 ],
 ```
@@ -185,7 +185,7 @@ They merge with the first conversion or before it, because from then on `error.f
 **Upgrade instructions for extensions,** in `upgrade-instructions/pending/<name>/extension/`. What they say about an extension that is already published depends on the choice below. The rest doesn't:
 
 - Replace `fix` by `nextActions`, with the conversion rule and one example. Put nothing only in `reason` or `commands`, because the command line doesn't print them. In `command`, write a Prisma command with `{bin}`, as in `{bin} db sign`: the command line puts the name of the running tool there. Write a command of your own tool with its own name.
-- `structuredError()` accepts `nextActions` since 8.0.1, so an extension can switch now and still support that release, where the command line and `--json` show them. A `migration.ts` run and the editor show them only from this release on.
+- `structuredError()` accepts `nextActions` since 8.0.1, so an extension can switch now and still support that release, where the command line and `--json` show them. A `migration.ts` run, the editor, and a log that prints the error inside another object show them only with core packages from this release on.
 - The six factories accept `nextActions` only from this release on; an older one ignores it.
 - An error that passes both fields shows only its `nextActions`.
 - JavaScript, and options passed through a variable, may get no compiler error, so search for `fix`.
@@ -245,7 +245,7 @@ The rule in prisma/orm#31718, that removing a field of an error is a breaking ch
 1. The final run of the check passes, and each entry in `advice-moved/` has been read by a reviewer.
 2. `fix` is gone from every type in "Types and options" and from every `api.txt`, apart from the two names in `@prisma/orm-family-sql` that stay.
 3. The tests for every place that shows an error pass. The command line, `--json`, a `migration.ts` run, the editor, schema diagnostics, `migration status` and a log print no `{bin}`.
-4. Where advice that stood only in `fix` told the reader to use a command, a URL or a named file, its action has them in the fields for that. The exception is a command that the database's change policy may forbid, as the conversion rule says. Actions that held the text of `fix` already stay as they are, also with a command inside a label.
+4. Where advice that stood only in `fix` told the reader to use a command, a URL or a named file, its action has them in the fields for that. The exceptions are the two that the conversion rule names: a command that the database's change policy may forbid, and one that changes a database in an error whose code doesn't know the flags of the run. Actions that held the text of `fix` already stay as they are, also with a command inside a label.
 5. A search finds no current doc, rule, skill, README or comment that says an error has `fix`.
 6. The hosted error reference describes `nextActions` and not `fix`.
 7. A call that passes `fix`, as an old extension makes it, does what the chosen design says, in `structuredError()`, the constructor and each factory.

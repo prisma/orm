@@ -19,13 +19,8 @@ async function refusalOf(options: Record<string, unknown>): Promise<unknown> {
 }
 
 function visibleTextOf(error: unknown): string {
-  const { message, why, nextActions, meta } = error as {
-    message?: string;
-    why?: string;
-    nextActions?: unknown;
-    meta?: unknown;
-  };
-  return JSON.stringify({ message, why, nextActions, meta });
+  expect(error).toBeInstanceOf(Error);
+  return JSON.stringify({ ...(error as Error), message: (error as Error).message });
 }
 
 describe('supabase() refuses a password', () => {

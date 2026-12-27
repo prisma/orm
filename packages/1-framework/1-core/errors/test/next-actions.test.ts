@@ -91,8 +91,24 @@ describe('converted factories carry typed nextActions', () => {
     const error = errorSignatureMissing();
 
     expect(error.nextActions).toEqual([
-      { kind: 'run-command', label: 'Sign the database', command: '{bin} db sign --db <url>' },
+      {
+        kind: 'user-choice',
+        label:
+          'Sign the database with `{bin} db sign`, and the --db and --config that you gave, if any',
+      },
     ]);
+  });
+
+  it("errorSignatureMissing gives the caller's next actions in place of its own", () => {
+    const nextActions = [
+      {
+        kind: 'run-command',
+        label: 'Sign the database',
+        command: '{bin} db sign --db <url> --config app/prisma.config.ts',
+      },
+    ] as const;
+
+    expect(errorSignatureMissing({ nextActions }).nextActions).toEqual(nextActions);
   });
 
   it('errorSignatureMismatch gives only the command that reads as a run-command, since it has not read the change policy', () => {
@@ -105,12 +121,12 @@ describe('converted factories carry typed nextActions', () => {
       {
         kind: 'user-choice',
         label:
-          "If migrations on disk lead to this contract and the database's change policy permits migrate, run `{bin} db migrate`",
+          "If migrations on disk lead to this contract and the database's change policy permits migrate, apply them with `{bin} db migrate`, and the --db and --config that you gave, if any",
       },
       {
         kind: 'user-choice',
         label:
-          "If this contract is the one the database should be at, no migration leads to it, and the database's change policy permits reconcile, change the database to it with `{bin} db update`",
+          "If this contract is the one the database should be at, no migration leads to it, and the database's change policy permits reconcile, change the database to it with `{bin} db update`, and the --db and --config that you gave, if any",
       },
       {
         kind: 'user-choice',
@@ -130,7 +146,7 @@ describe('converted factories carry typed nextActions', () => {
       {
         kind: 'user-choice',
         label:
-          "Where the database's change policy permits reconcile, delete the row, then run `{bin} db sign --db <url>` to write a fresh signature",
+          "Where the database's change policy permits reconcile, delete the row, then write a fresh signature with `{bin} db sign`, and the --db and --config that you gave, if any",
       },
       {
         kind: 'user-choice',

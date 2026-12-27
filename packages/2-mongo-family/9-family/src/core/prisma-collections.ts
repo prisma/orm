@@ -57,28 +57,24 @@ export function errorPrismaCollectionsMissing(
       why: prismaCollectionsMissingWhy(options.locations),
       nextActions: [
         {
-          kind: 'run-command',
+          kind: 'user-choice',
           label:
-            "Run this command, which brings Prisma's own collections up to date before it does its usual work",
-          command: '{bin} db sign',
+            "Run `{bin} db sign` with the --db and --config that you gave, if any; it brings Prisma's own collections up to date before it does its usual work",
         },
         {
-          kind: 'run-command',
+          kind: 'user-choice',
           label:
-            "Or run this command, which brings Prisma's own collections up to date before it does its usual work",
-          command: '{bin} db migrate',
+            "Or run `{bin} db migrate` with the --db and --config that you gave, if any; it brings Prisma's own collections up to date before it does its usual work",
         },
         {
-          kind: 'run-command',
+          kind: 'user-choice',
           label:
-            "Or run this command, which brings Prisma's own collections up to date before it does its usual work",
-          command: '{bin} db init',
+            "Or run `{bin} db init` with the --db and --config that you gave, if any; it brings Prisma's own collections up to date before it does its usual work",
         },
         {
-          kind: 'run-command',
+          kind: 'user-choice',
           label:
-            "Or run this command, which brings Prisma's own collections up to date before it does its usual work",
-          command: '{bin} db update',
+            "Or run `{bin} db update` with the --db and --config that you gave, if any; it brings Prisma's own collections up to date before it does its usual work",
         },
         {
           kind: 'user-choice',
