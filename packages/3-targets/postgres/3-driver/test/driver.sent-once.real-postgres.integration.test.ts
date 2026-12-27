@@ -271,6 +271,136 @@ describe.runIf(admin !== undefined)('a statement is sent once', () => {
     timeouts.databaseOperation,
   );
 
+  describe.each([
+    ['off', undefined],
+    ['on', '-c log_parameter_max_length_on_error=-1'],
+  ])('when something meets a stale plan, with parameters in the server log %s', (_, options) => {
+    /** Commits a row, and then runs a statement whose plan went stale on this connection. */
+    const commitsThenStale = () =>
+      `INSERT INTO ${table} (value) VALUES ('committed'); COMMIT; EXECUTE 'EXECUTE ${table}_inner';`;
+
+    async function withStaleInnerStatement() {
+      const driver = open('pool', { disabled: true }, { options });
+      await ask(`CREATE TABLE ${table}_other (value int)`);
+      cleanups.push(() => ask(`DROP TABLE ${table}_other`));
+      await driver.execute({ sql: `PREPARE ${table}_inner AS SELECT value FROM ${table}_other` });
+      await ask(`ALTER TABLE ${table}_other ALTER value TYPE text`);
+      return driver;
+    }
+
+    it.each(['CALL', 'call', '/* traced */ CALL'])(
+      'inside a procedure that has committed, called with %s',
+      async (call) => {
+        await ask(
+          `CREATE PROCEDURE ${table}_commits(x text) LANGUAGE plpgsql AS $$ BEGIN ${commitsThenStale()} END $$`,
+        );
+        const driver = await withStaleInnerStatement();
+        cleanups.push(() => ask(`DROP PROCEDURE ${table}_commits(text)`));
+
+        await expect(
+          driver.execute({
+            sql: `${call} ${table}_commits($1)`,
+            params: ['x'],
+            preparedStatementHandle: preparedHandle(),
+          }),
+        ).rejects.toMatchObject({ sqlState: '0A000' });
+
+        expect(await storedInTheEnd()).toEqual(['committed']);
+      },
+      timeouts.databaseOperation,
+    );
+
+    it(
+      'inside a DO block that has committed',
+      async () => {
+        const driver = await withStaleInnerStatement();
+
+        await expect(
+          driver.execute({
+            sql: `DO $$ BEGIN ${commitsThenStale()} END $$`,
+            preparedStatementHandle: preparedHandle(),
+          }),
+        ).rejects.toMatchObject({ sqlState: '0A000' });
+
+        expect(await storedInTheEnd()).toEqual(['committed']);
+      },
+      timeouts.databaseOperation,
+    );
+
+    it(
+      'that is the plan of the CALL itself, a later call works again',
+      async () => {
+        const create = (type: string) =>
+          ask(
+            `CREATE PROCEDURE ${table}_echo(INOUT x ${type}) LANGUAGE plpgsql AS $$ BEGIN INSERT INTO ${table} (value) VALUES (x); COMMIT; END $$`,
+          );
+        await create('text');
+        cleanups.push(() => ask(`DROP PROCEDURE ${table}_echo`));
+        const driver = open('pool', { disabled: true }, { options });
+        const call = async (value: string) => {
+          const rows: unknown[] = [];
+          for await (const row of driver.query({
+            sql: `CALL ${table}_echo($1::text)`,
+            params: [value],
+            preparedStatementHandle: handle,
+          })) {
+            rows.push(row);
+          }
+          return rows;
+        };
+        const handle = preparedHandle();
+        expect(await call('a')).toEqual([{ x: 'a' }]);
+        await ask(`DROP PROCEDURE ${table}_echo`);
+        await create('varchar');
+
+        const second = call('b');
+        if (options === undefined) await second;
+        else await expect(second).rejects.toMatchObject({ sqlState: '0A000' });
+
+        expect(await call('c')).toEqual([{ x: 'c' }]);
+        expect(await stored()).toEqual(options === undefined ? ['a', 'b', 'c'] : ['a', 'c']);
+      },
+      timeouts.databaseOperation,
+    );
+  });
+
+  it.each([
+    ['a promise of the cursor', async (cursor: unknown) => cursor],
+    ['nothing', () => undefined],
+  ])(
+    'when something wraps query() and returns %s',
+    async (what, change) => {
+      const query = pg.Client.prototype.query;
+      vi.spyOn(pg.Client.prototype, 'query').mockImplementation(function (
+        this: pg.Client,
+        first: unknown,
+        ...rest: unknown[]
+      ) {
+        const answer = Reflect.apply(query, this, [first, ...rest]);
+        return typeof first === 'object' && first !== null && 'read' in first
+          ? change(answer)
+          : answer;
+      } as typeof query);
+      const driver = open('pool', { batchSize: 1 });
+
+      if (what === 'nothing') {
+        await expect(insert(driver)).rejects.toThrow('returned neither the cursor nor a result');
+        await insert(driver).catch(() => undefined);
+      } else {
+        expect(await insert(driver)).toEqual(['written']);
+        await expect(
+          (async () => {
+            for await (const _row of driver.query({ sql: 'SELECT 1 / 0' })) {
+              // the statement fails
+            }
+          })(),
+        ).rejects.toMatchObject({ sqlState: '22012' });
+        expect(await storedInTheEnd()).toEqual(['written']);
+      }
+    },
+    timeouts.databaseOperation,
+  );
+
   it.each(['0A000', '26000'])(
     'when a prepared CALL commits its work and then fails with %s inside the procedure',
     async (code) => {
