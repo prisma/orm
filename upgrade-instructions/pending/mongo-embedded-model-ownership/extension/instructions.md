@@ -80,8 +80,6 @@ Your migration creates the collection. In a database that already has it, the mi
 3. Install the new version of the extension together with the Prisma release it requires, and follow that release's upgrade instruction `mongo-document-shapes` for applications: `prisma contract emit`, `prisma migration plan`, then `prisma db migrate`. Without the application's own migration, `db migrate` stops with `MIGRATION.PATH_UNREACHABLE`.
 4. Start the application with the new contract. A collection the documents were copied from stays. Drop it by hand when the copy is checked and nothing else uses it.
 
-The release notes also need the warning about `prisma db update` from step 4 of `mongo-document-shapes`: it can propose to drop this collection.
-
 The `createCollection` call in your migration's `migration.ts` has the options. The collection needs every option of that call, not only the validator: add the others, such as `changeStreamPreAndPostImages`, to the `collMod` command. Some, such as `capped` or `collation`, cannot be changed on an existing collection; if they differ, change the contract to match the collection. First find the documents that do not fit, and correct them, because `collMod` does not check them:
 
 ```js

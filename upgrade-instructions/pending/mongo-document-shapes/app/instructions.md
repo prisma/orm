@@ -28,7 +28,7 @@ Files that are already in the project stay as they are: do not edit or rewrite o
 3. **Bring the development database to the new contract.** Take the first case that fits:
    - **The project has migrations** (a `migrations/app` folder that holds migrations, not only `refs`), whichever language the schema is written in: run `prisma migration plan --name document-shapes`, read the plan, commit the migration, and run `prisma db migrate`. Do not use `prisma db sign` here: the next `prisma db migrate` would stop with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`.
    - **The contract source is a Prisma 6 schema, and the project has no migrations:** check the documents as described under "Before you sign", then run `prisma db sign`. Do this before you move the schema to Prisma 8's schema language, even if you signed the database before.
-   - **The project uses only `prisma db update`:** run it. If the project uses an extension with collections of its own, run `prisma db update --dry-run` first. If that lists a drop of one of them, do not run `db update`: use `prisma migration plan --name document-shapes` and `prisma db migrate` instead, from now on and in the pipeline too.
+   - **The project uses only `prisma db update`:** run it.
 
    Then run `prisma db verify`, which fails until this is done.
 4. **Leave every other database to the way the project deploys.** Do not run these commands on a production or shared database yourself. Where the pipeline runs `prisma db migrate` or `prisma db update`, the change reaches those databases with the next deployment after it is merged. A project that signs its databases may have no such step: tell the user which databases still need the check of the documents and `prisma db sign`. On each database `prisma db verify` fails until then. Running applications are not affected, because the MongoDB client does not compare signatures.
@@ -51,13 +51,13 @@ So if a stored name (`@map`) or a type in the schema changed since the database 
 
 ### Branches with a migration of their own
 
-1. Merge the upgrade into the branch.
+1. Merge the upgrade into the branch. If `contract.json` or `contract.d.ts` conflicts, take either side, because step 3 writes both again. If `migrations/app/refs/db.json` conflicts, keep the branch's side: step 5 moves it.
 2. Delete the branch's own migration folder. If its `migration.ts` has code written by hand, keep a copy first.
 3. Run `prisma contract emit`.
-4. Run `prisma migration plan --from <folder name of the document-shapes migration> --name <name>`, and put the code you kept into the new `migration.ts`. Always give `--from`. Without it the plan starts where the `db` ref points: it stops with `MIGRATION.HASH_NOT_IN_GRAPH` if that is the end of the deleted migration, and goes around the document-shapes migration if that is an older contract.
+4. Run `prisma migration plan --from <folder name of the document-shapes migration> --name <name>`, and put the code you kept into the new `migration.ts`. Always give `--from`. Without it the plan starts where the `db` ref points: it stops with `MIGRATION.HASH_NOT_IN_GRAPH` if that is the end of the deleted migration, and goes around the document-shapes migration if that is an older contract. The command ends by advising `prisma db update --advance-ref db`. Do not run that yet: step 5 says when.
 5. Bring your development database to the new contract:
    - **It has not run the deleted migration:** run `prisma db migrate`.
-   - **It has run it:** `prisma db migrate` stops with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`. Run `prisma db update --dry-run` and read the plan, which normally has no operations. Then run `prisma db update --advance-ref db`. The database keeps its documents, and `prisma db migrate` works again. If the plan drops or removes anything, such as a collection of an extension or a field, do not run `db update`: run `prisma db migrate` on a new development database, and leave the old one as it is until the user has decided what to do with it.
+   - **It has run it:** `prisma db migrate` stops with `MIGRATION.SIGNATURE_NOT_IN_GRAPH`. Run `prisma db update --dry-run` and read the plan, which normally has no operations. Then run `prisma db update --advance-ref db`. The database keeps its documents, and `prisma db migrate` works again. If the plan drops or removes anything, such as a field, do not run `db update`. Use a new development database instead: change the connection in the project's configuration, such as `DATABASE_URL`, to a new, empty database, and run `prisma db migrate`. Do not pass the new database with `--db`, because that leaves the `db` ref where it is, and the next `prisma migration plan` stops. Leave the old database as it is until the user has decided what to do with it.
 
 A shared database that has run the deleted migration stops in the same way at its next deployment. Do not change it yourself: tell the user, and follow the advice in the error, which depends on what the database allows.
 
