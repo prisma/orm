@@ -46,7 +46,9 @@ withTempDir(({ createTempDir }) => {
             why: expect.stringContaining('Invalid contract signature row'),
           },
         });
-        expect(JSON.stringify(envelope)).toContain('prisma-test db sign --db <url>');
+        expect(JSON.stringify(envelope)).toContain(
+          'write a fresh signature with `prisma-test db sign`, and the --db and --config that you gave, if any',
+        );
         expect(envelope?.ok).toBe(false);
         expect(envelope).not.toHaveProperty('error.fix');
       },
