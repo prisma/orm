@@ -45,6 +45,8 @@ import {
   collectOrderedParamRefs,
   isDdlNode,
   isMembershipInArray,
+  opaqueSql,
+  renderOpaqueSql,
 } from '@internal/sql-relational-core/ast';
 import type { RawCodecInferer } from '@internal/sql-relational-core/expression';
 import type { SqliteCodecDescriptorRegistry } from '@internal/target-sqlite/codec-descriptor';
@@ -905,11 +907,15 @@ function renderInsert(ast: InsertAst, ctx: SqliteRenderContext): string {
   if (ast.onConflict) {
     const conflictColumns = ast.onConflict.columns.map((col) => quoteIdentifier(col.column));
     const target = conflictColumns.length === 0 ? '' : ` (${conflictColumns.join(', ')})`;
+    const predicate =
+      conflictColumns.length > 0 && ast.onConflict.where !== undefined
+        ? ` WHERE ${renderOpaqueSql(opaqueSql(ast.onConflict.where))}`
+        : '';
 
     const action = ast.onConflict.action;
     switch (action.kind) {
       case 'do-nothing':
-        onConflictClause = ` ON CONFLICT${target} DO NOTHING`;
+        onConflictClause = ` ON CONFLICT${target}${predicate} DO NOTHING`;
         break;
       case 'do-update-set': {
         if (conflictColumns.length === 0) {
@@ -922,7 +928,7 @@ function renderInsert(ast: InsertAst, ctx: SqliteRenderContext): string {
         const updates = Object.entries(action.set).map(([colName, value]) => {
           return `${quoteIdentifier(colName)} = ${renderExpr(value, ctx)}`;
         });
-        onConflictClause = ` ON CONFLICT${target} DO UPDATE SET ${updates.join(', ')}`;
+        onConflictClause = ` ON CONFLICT${target}${predicate} DO UPDATE SET ${updates.join(', ')}`;
         break;
       }
       default:

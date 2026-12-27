@@ -1105,7 +1105,7 @@
 (not exported) type UniqueConstraintColumns<TContract extends Contract<SqlStorage>, ModelName extends string, NsId extends string = never> = ModelStorageTableDef<TContract, ModelName, NsId> extends { readonly uniques: infer Uniques; } ? Uniques extends ReadonlyArray<infer Unique> ? Unique extends { readonly columns: infer Columns extends readonly string[]; } ? Columns : never : never : never
 (not exported) type UniqueConstraint_2<FieldNames extends readonly string[] = readonly string[], Name extends string | undefined = string | undefined> = { readonly kind: 'unique'; readonly fields: FieldNames; readonly name?: Name; }
 (not exported) type UniqueIndexColumnName<Column> = Column extends string ? Column : Column extends { readonly name: infer Name extends string; } ? Name : never
-(not exported) type UniqueIndexConstraintColumns<TContract extends Contract<SqlStorage>, ModelName extends string, NsId extends string = never> = ModelStorageTableDef<TContract, ModelName, NsId> extends { readonly indexes: infer Indexes; } ? Indexes extends ReadonlyArray<infer Index> ? Index extends { readonly unique: true; readonly columns: infer Columns extends readonly unknown[]; } ? Index extends { readonly where: string; } ? never : { readonly [I in keyof Columns]: UniqueIndexColumnName<Columns[I]>; } : never : never : never
+(not exported) type UniqueIndexConstraintColumns<TContract extends Contract<SqlStorage>, ModelName extends string, NsId extends string = never> = ModelStorageTableDef<TContract, ModelName, NsId> extends { readonly indexes: infer Indexes; } ? Indexes extends ReadonlyArray<infer Index> ? Index extends { readonly unique: true; readonly columns: infer Columns extends readonly unknown[]; } ? { readonly [I in keyof Columns]: UniqueIndexColumnName<Columns[I]>; } : never : never : never
 (not exported) type UniqueName<Name> = Present<Name> extends (infer Defined extends string) ? Defined : never
 (not exported) type UntypedComparisonMethodFns<T, CodecId extends string, ListOperand> = { eq(value: Expression<{ codecId: CodecId; nullable: boolean; many?: never; }> | T): AnyExpression; neq(value: Expression<{ codecId: CodecId; nullable: boolean; many?: never; }> | T): AnyExpression; gt(value: NullableColumnOperand<CodecId> | T): AnyExpression; lt(value: NullableColumnOperand<CodecId> | T): AnyExpression; gte(value: NullableColumnOperand<CodecId> | T): AnyExpression; lte(value: NullableColumnOperand<CodecId> | T): AnyExpression; like(pattern: PredicateOperand<string, CodecId>): AnyExpression; in(values: ListOperand | readonly T[]): AnyExpression; notIn(values: ListOperand | readonly T[]): AnyExpression; isNull(): AnyExpression; isNotNull(): AnyExpression; asc: Orderable['asc']; desc: Orderable['desc']; }
 (not exported) type UpdateRelationFields<TContract extends Contract<SqlStorage>, ModelName extends string, NsId extends string = never> = [RelationNames<TContract, ModelName, ConcreteNsId<NsId>>] extends [never] ? unknown : RelationMutationFields<TContract, ModelName, 'update', NsId>
@@ -3414,14 +3414,15 @@
 ./relational-core/ast: class InsertAst, required method withRows(rows: ReadonlyArray<Record<string, InsertValue>>): InsertAst
 ./relational-core/ast: class InsertAst, static required method into(table: TableSource): InsertAst
 ./relational-core/ast: class InsertOnConflict extends AstNode
-./relational-core/ast: class InsertOnConflict, constructor(columns: ReadonlyArray<ColumnRef>, action: AnyInsertOnConflictAction)
+./relational-core/ast: class InsertOnConflict, constructor(columns: ReadonlyArray<ColumnRef>, action: AnyInsertOnConflictAction, where?: string)
 ./relational-core/ast: class InsertOnConflict, readonly required property action: AnyInsertOnConflictAction
 ./relational-core/ast: class InsertOnConflict, readonly required property columns: ReadonlyArray<ColumnRef>
 ./relational-core/ast: class InsertOnConflict, readonly required property kind: "insert-on-conflict"
+./relational-core/ast: class InsertOnConflict, readonly required property where: string | undefined
 ./relational-core/ast: class InsertOnConflict, required method doNothing(): InsertOnConflict
 ./relational-core/ast: class InsertOnConflict, required method doUpdateSet(set: Readonly<Record<string, AnyExpression>>): InsertOnConflict
 ./relational-core/ast: class InsertOnConflict, static required method doNothing(): InsertOnConflict
-./relational-core/ast: class InsertOnConflict, static required method on(columns: ReadonlyArray<ColumnRef>): InsertOnConflict
+./relational-core/ast: class InsertOnConflict, static required method on(columns: ReadonlyArray<ColumnRef>, where?: string): InsertOnConflict
 ./relational-core/ast: class JoinAst extends AstNode
 ./relational-core/ast: class JoinAst, constructor(joinType: 'full' | 'inner' | 'left' | 'right', source: AnyFromSource, on: JoinOnExpr, lateral?: boolean)
 ./relational-core/ast: class JoinAst, readonly required property joinType: 'full' | 'inner' | 'left' | 'right'
@@ -4361,14 +4362,15 @@
 ./relational-core: class InsertAst, required method withRows(rows: ReadonlyArray<Record<string, InsertValue>>): InsertAst
 ./relational-core: class InsertAst, static required method into(table: TableSource): InsertAst
 ./relational-core: class InsertOnConflict extends AstNode
-./relational-core: class InsertOnConflict, constructor(columns: ReadonlyArray<ColumnRef>, action: AnyInsertOnConflictAction)
+./relational-core: class InsertOnConflict, constructor(columns: ReadonlyArray<ColumnRef>, action: AnyInsertOnConflictAction, where?: string)
 ./relational-core: class InsertOnConflict, readonly required property action: AnyInsertOnConflictAction
 ./relational-core: class InsertOnConflict, readonly required property columns: ReadonlyArray<ColumnRef>
 ./relational-core: class InsertOnConflict, readonly required property kind: "insert-on-conflict"
+./relational-core: class InsertOnConflict, readonly required property where: string | undefined
 ./relational-core: class InsertOnConflict, required method doNothing(): InsertOnConflict
 ./relational-core: class InsertOnConflict, required method doUpdateSet(set: Readonly<Record<string, AnyExpression>>): InsertOnConflict
 ./relational-core: class InsertOnConflict, static required method doNothing(): InsertOnConflict
-./relational-core: class InsertOnConflict, static required method on(columns: ReadonlyArray<ColumnRef>): InsertOnConflict
+./relational-core: class InsertOnConflict, static required method on(columns: ReadonlyArray<ColumnRef>, where?: string): InsertOnConflict
 ./relational-core: class JoinAst extends AstNode
 ./relational-core: class JoinAst, constructor(joinType: 'full' | 'inner' | 'left' | 'right', source: AnyFromSource, on: JoinOnExpr, lateral?: boolean)
 ./relational-core: class JoinAst, readonly required property joinType: 'full' | 'inner' | 'left' | 'right'

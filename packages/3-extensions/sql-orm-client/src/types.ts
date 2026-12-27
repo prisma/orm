@@ -2825,9 +2825,7 @@ type UniqueIndexConstraintColumns<
           readonly unique: true;
           readonly columns: infer Columns extends readonly unknown[];
         }
-        ? Index extends { readonly where: string }
-          ? never
-          : { readonly [I in keyof Columns]: UniqueIndexColumnName<Columns[I]> }
+        ? { readonly [I in keyof Columns]: UniqueIndexColumnName<Columns[I]> }
         : never
       : never
     : never;
@@ -2852,7 +2850,7 @@ type KeyFieldSlots<Columns extends readonly string[], Fields extends string> = {
 };
 
 /**
- * One list per conflict target of the model, the primary key, a unique constraint or a unique index over plain columns with no condition: as many slots as the key has fields, each one of its fields, so its fields fit in any order. A repeated field fits the type and is refused when the call runs. A list of any field names when the contract's type does not name the keys.
+ * One list per conflict target of the model, the primary key, a unique constraint or a unique index over plain columns, partial ones included: as many slots as the key has fields, each one of its fields, so its fields fit in any order. A repeated field fits the type and is refused when the call runs. A list of any field names when the contract's type does not name the keys.
  */
 export type UniqueKeyFieldList<
   TContract extends Contract<SqlStorage>,

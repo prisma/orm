@@ -80,6 +80,21 @@ describe('ast/insert', () => {
     });
   });
 
+  it('stores a partial unique index predicate on on-conflict actions', () => {
+    const onConflict = InsertOnConflict.on([col('user', 'email')], 'email IS NOT NULL').doUpdateSet(
+      { email: param(2, 'updatedEmail') },
+    );
+    const rewritten = InsertAst.into(table('user'))
+      .withRows([{ id: param(0, 'id'), email: param(1, 'email') }])
+      .withOnConflict(onConflict)
+      .rewrite({ columnRef: (ref) => ref });
+
+    expect(onConflict.where).toBe('email IS NOT NULL');
+    expect(onConflict.doNothing().where).toBe('email IS NOT NULL');
+    expect(rewritten.onConflict?.where).toBe('email IS NOT NULL');
+    expect(InsertOnConflict.on([col('user', 'email')]).where).toBeUndefined();
+  });
+
   it('stores on-conflict do-nothing actions', () => {
     const insertAst = InsertAst.into(table('user'))
       .withRows([{ id: param(0, 'id') }])

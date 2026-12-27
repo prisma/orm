@@ -20,7 +20,11 @@ import { isExpression } from '@internal/sql-relational-core/expression';
 import { codecRefForStorageColumn } from '@internal/sql-relational-core/family-wiring';
 import { ifDefined } from '@internal/utils/defined';
 import { InvariantError } from '@internal/utils/invariant-error';
-import { getColumnsReadOnTable, resolvePrimaryKeyColumns } from './collection-contract';
+import {
+  getColumnsReadOnTable,
+  resolveConflictTargetWhere,
+  resolvePrimaryKeyColumns,
+} from './collection-contract';
 import type { CollectionTables } from './collection-tables';
 import { ormError } from './orm-errors';
 import { buildPrimaryKeyJoinOn } from './query-plan-source';
@@ -180,12 +184,26 @@ function conflictClause(
   if (!conflict) return undefined;
   if ('link' in conflict) {
     const columns = conflict.targeted ? conflict.columns : [];
-    return InsertOnConflict.on(columns.map((column) => target.column(column))).doUpdateSet(
-      linkAssignments(contract, target, conflict),
-    );
+    return InsertOnConflict.on(
+      columns.map((column) => target.column(column)),
+      conflictTargetWhere(contract, target, columns),
+    ).doUpdateSet(linkAssignments(contract, target, conflict));
   }
   if (conflict.columns.length === 0) return InsertOnConflict.doNothing();
-  return InsertOnConflict.on(conflict.columns.map((column) => target.column(column))).doNothing();
+  return InsertOnConflict.on(
+    conflict.columns.map((column) => target.column(column)),
+    conflictTargetWhere(contract, target, conflict.columns),
+  ).doNothing();
+}
+
+function conflictTargetWhere(
+  contract: Contract<SqlStorage>,
+  target: AliasedTable,
+  columns: readonly string[],
+): string | undefined {
+  if (columns.length === 0) return undefined;
+  const { namespaceId, tableName } = target.storage;
+  return resolveConflictTargetWhere(contract, namespaceId, tableName, columns);
 }
 
 function linkAssignments(
@@ -314,6 +332,7 @@ export function upsertAst(
   const createAssignments = toParamAssignments(contract, namespaceId, tableName, createValues);
   const conflictTarget = InsertOnConflict.on(
     conflictColumns.map((column) => target.column(column)),
+    conflictTargetWhere(contract, target, conflictColumns),
   );
   return InsertAst.into(target.tableSource(contract))
     .withRows([createAssignments.assignments])
