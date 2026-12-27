@@ -4,11 +4,15 @@ import {
   mongoModelsOf,
   ownEmbedStoredNamesOf,
   ownStoredNamesOf,
+  selectedVariantOf,
   storedNamesOf,
 } from '@internal/mongo-contract';
+import { MongoFieldFilter, type MongoFilterExpr } from '@internal/mongo-query-ast/execution';
+import { InvariantError } from '@internal/utils/invariant-error';
 import type { StructuredError } from '@internal/utils/structured-error';
 import type { MongoIncludeExpr } from './collection-state';
 import { ormError } from './orm-errors';
+import { ormParam } from './orm-param';
 
 /** A model's fields mapped to the names its documents store them under, and back, with the same for its embed relations. */
 export interface ModelStoredNames {
@@ -118,6 +122,21 @@ export function storedPathOfCallerPath(names: ModelStoredNames, path: string): s
       : [embed, next, storedPathOfCallerPath(embeddedStorage, afterNext.join('.'))].join('.');
   }
   return [embed, storedPathOfCallerPath(embeddedStorage, rest.join('.'))].join('.');
+}
+
+/** The condition that a document of the shared collection is of model `modelName`, or undefined when the model is not a variant. */
+export function variantFilterOf(
+  contract: MongoContract,
+  modelName: string,
+): MongoFilterExpr | undefined {
+  const namespaceId = defaultMongoDomainNamespaceId;
+  const base = mongoModelsOf(contract.domain, namespaceId)[modelName]?.base;
+  if (base === undefined) return undefined;
+  const variant = selectedVariantOf(contract.domain, { namespaceId, model: modelName });
+  if (variant === undefined) {
+    throw new InvariantError(`Base model "${base.model}" does not list its variant "${modelName}"`);
+  }
+  return MongoFieldFilter.eq(variant.field, ormParam(variant.value, variant.field));
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

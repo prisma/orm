@@ -76,6 +76,7 @@ import {
 } from '@internal/mongo-contract';
 import type { MongoAdapter, MongoQueryable } from '@internal/mongo-lowering';
 import type {
+  AnyMongoInspectionCommand,
   AnyMongoMigrationOperation,
   MongoDmlCheck,
   MongoDmlOperation,
@@ -117,6 +118,7 @@ import {
   RELEASE_CANDIDATE_COLLECTION_NAME,
 } from '../prisma-collections';
 import { FilterEvaluator } from './filter-evaluator';
+import { IndexFilterEvaluator } from './index-filter-evaluator';
 import { type RemoveStoredValueOptions, unrewritableFieldNameReason } from './migration-factories';
 import {
   type ApplyProgress,
@@ -1786,17 +1788,41 @@ function namesId(path: unknown): boolean {
   return typeof path === 'string' && (path === '_id' || path.startsWith('_id.'));
 }
 
+/** The fields that a `$unwind`, `$lookup` or `$geoNear` stage with `body` writes. */
+function fieldsWrittenBy(body: unknown): readonly unknown[] {
+  const written =
+    typeof body === 'object' && body !== null
+      ? ['path', 'includeArrayIndex', 'as', 'distanceField', 'includeLocs'].map((option): unknown =>
+          Reflect.get(body, option),
+        )
+      : [body];
+  return written.map((field) => (typeof field === 'string' ? field.replace(/^\$/, '') : field));
+}
+
 /** Whether a pipeline stage gives each document it passes on the `_id` it read. */
 function keepsId(stage: Readonly<Record<string, unknown>>): boolean {
   const [name, ...others] = Object.keys(stage);
   if (name === undefined || others.length > 0) return false;
   if (ID_KEEPING_STAGES.includes(name)) return true;
   const body = stage[name];
-  if (name === '$set' || name === '$addFields') {
-    return typeof body === 'object' && body !== null && !Object.keys(body).some(namesId);
+  if (name === '$set' || name === '$addFields' || name === '$project') {
+    if (typeof body !== 'object' || body === null) return false;
+    const included: unknown = name === '$project' ? Reflect.get(body, '_id') : undefined;
+    return (
+      included === 1 || included === true || !Object.keys(body).some((field) => namesId(field))
+    );
+  }
+  if (name === '$unwind' || name === '$lookup' || name === '$geoNear') {
+    return !fieldsWrittenBy(body).some((field) => namesId(field));
   }
   if (name === '$unset') return !(Array.isArray(body) ? body : [body]).some(namesId);
   return false;
+}
+
+function hasUpdatePipeline(merge: unknown): boolean {
+  return (
+    typeof merge === 'object' && merge !== null && Array.isArray(Reflect.get(merge, 'whenMatched'))
+  );
 }
 
 /** Whether a `$merge` stage writes each document under the `_id` of the source document: it matches on `_id` alone, and no `whenMatched` pipeline updates a matched document. */
@@ -1805,10 +1831,27 @@ function mergesById(merge: unknown): boolean {
   const on: unknown = Reflect.get(merge, 'on');
   const fields = Array.isArray(on) ? on : [on];
   const byId = on === undefined || (fields.length === 1 && fields[0] === '_id');
-  return byId && !Array.isArray(Reflect.get(merge, 'whenMatched'));
+  return byId && !hasUpdatePipeline(merge);
 }
 
-/** The document the validator rejected, as MongoDB's error names it, and where it is in the copy's source when the stages before the copy keep each document's `_id`. */
+const ID_GIVING_STAGES: readonly string[] = ['$group', '$bucket', '$bucketAuto', '$sortByCount'];
+
+/** Where the `_id` of the documents that leave `stages` comes from: the source document, a stage that gives one, or unknown, since a document without one gets an `_id` that MongoDB makes up when it writes it. */
+function idOriginAfter(
+  stages: ReadonlyArray<Readonly<Record<string, unknown>>>,
+): 'source' | 'stage' | 'unknown' {
+  return stages.reduce<'source' | 'stage' | 'unknown'>((origin, stage) => {
+    if (keepsId(stage)) return origin;
+    return ID_GIVING_STAGES.some((name) => Object.hasOwn(stage, name)) ? 'stage' : 'unknown';
+  }, 'source');
+}
+
+/**
+ * The document the validator rejected, as MongoDB's error names it, and where it is in the copy's
+ * source when it has the `_id` of a source document. Left out when that `_id` may belong to no
+ * document the user can find: when its origin is unknown, and for a `$merge` that matches on another
+ * field, where 8.0 names the document in the target and 9.0 the one the copy sent.
+ */
 function rejectedDocumentOf(
   error: object,
   command: RawAggregateCommand,
@@ -1817,10 +1860,17 @@ function rejectedDocumentOf(
   const info: unknown = Reflect.get(error, 'errInfo');
   const id: unknown =
     typeof info === 'object' && info !== null ? Reflect.get(info, 'failingDocumentId') : undefined;
-  if (id === undefined) return { text: '', findable: false };
+  const unnamed = { text: '', findable: false };
+  if (id === undefined) return unnamed;
   const value = mongoshValue(id);
-  const merge = command.pipeline.find((stage) => Object.hasOwn(stage, '$merge'));
-  if (merge !== undefined && !mergesById(merge['$merge'])) {
+  const merge = command.pipeline.find((stage) => Object.hasOwn(stage, '$merge'))?.['$merge'];
+  const copying = command.pipeline.filter((stage) =>
+    WRITING_STAGES.every((writing) => !Object.hasOwn(stage, writing)),
+  );
+  const origin = idOriginAfter(copying);
+  if (origin === 'unknown') return unnamed;
+  if (merge !== undefined && !mergesById(merge)) {
+    if (!hasUpdatePipeline(merge)) return unnamed;
     const name =
       target.database === undefined ? target.collection : `${target.database}.${target.collection}`;
     return {
@@ -1828,15 +1878,101 @@ function rejectedDocumentOf(
       findable: false,
     };
   }
-  const copying = command.pipeline.filter((stage) =>
-    WRITING_STAGES.every((writing) => !Object.hasOwn(stage, writing)),
-  );
-  return copying.every(keepsId)
+  return origin === 'source'
     ? {
         text: ` The rejected document has _id ${value}: find it with db.getCollection(${JSON.stringify(command.collection)}).find({ _id: ${value} }) in mongosh.`,
         findable: true,
       }
     : { text: ` The copy wrote the rejected document with _id ${value}.`, findable: false };
+}
+
+/** Whether a `$merge` may write another document than the copy sends: one merged into the document it matches, or, matched on another field than `_id`, one with that document's `_id`. */
+function mayChangeDocument(merge: unknown): boolean {
+  const whenMatched: unknown =
+    typeof merge === 'object' && merge !== null ? Reflect.get(merge, 'whenMatched') : undefined;
+  if (whenMatched === 'replace') return !mergesById(merge);
+  return whenMatched === undefined || whenMatched === 'merge' || Array.isArray(whenMatched);
+}
+
+/** The rules of a `$jsonSchema` validator that MongoDB's error says a document breaks, naming its fields and no value. */
+function brokenRulesOf(error: object): readonly string[] {
+  const rules: unknown = valueAt(error, ['errInfo', 'details', 'schemaRulesNotSatisfied']);
+  if (!Array.isArray(rules)) return [];
+  const naming = (names: unknown, say: (fields: string) => string): readonly string[] => {
+    const fields = (Array.isArray(names) ? names : [names]).filter(
+      (name) => typeof name === 'string',
+    );
+    return fields.length === 0 ? [] : [say(fields.map((name) => JSON.stringify(name)).join(', '))];
+  };
+  const wrongValue = (fields: string) => `the validator does not accept its value of ${fields}`;
+  return rules.flatMap((rule: unknown) => {
+    const name = valueAt(rule, ['operatorName']);
+    if (typeof name !== 'string') return [];
+    switch (name) {
+      case 'required':
+        return naming(valueAt(rule, ['missingProperties']), (fields) => `it lacks ${fields}`);
+      case 'additionalProperties':
+        return [
+          ...naming(
+            valueAt(rule, ['additionalProperties']),
+            (fields) => `it has ${fields}, which the validator does not allow`,
+          ),
+          ...naming(valueAt(rule, ['failingProperty']), wrongValue),
+        ];
+      case 'properties': {
+        const fields = valueAt(rule, ['propertiesNotSatisfied']);
+        return naming(
+          Array.isArray(fields)
+            ? fields.map((field: unknown) => valueAt(field, ['propertyName']))
+            : [],
+          wrongValue,
+        );
+      }
+      default:
+        return [`it does not meet the validator's ${name}`];
+    }
+  });
+}
+
+function valueAt(value: unknown, path: readonly string[]): unknown {
+  return path.reduce<unknown>(
+    (at, key) => (typeof at === 'object' && at !== null ? Reflect.get(at, key) : undefined),
+    value,
+  );
+}
+
+/**
+ * What to say of a rejected document that no `_id` identifies: how to list the documents that do
+ * not fit, where the copy writes each document as its pipeline sends it, and otherwise the rules
+ * that MongoDB says the document breaks. A `$merge` into an existing document gets no query, because
+ * 8.0 validates the merged document and 9.0 also the one the copy sends. The query gives a document
+ * without an `_id` one, as MongoDB does when it writes it, since a validator that requires `_id`
+ * would reject it otherwise. A validator of query operators gets no query either: MongoDB compares
+ * its strings by the target's collation, and the query would by the source's.
+ */
+function unidentifiedDocumentText(
+  error: object,
+  command: RawAggregateCommand,
+  target: CopyTarget,
+  source: OperationSource,
+): string {
+  const merge = command.pipeline.find((stage) => Object.hasOwn(stage, '$merge'))?.['$merge'];
+  if (merge !== undefined && mayChangeDocument(merge)) {
+    const rules = brokenRulesOf(error);
+    return rules.length === 0
+      ? ''
+      : ` MongoDB rejected a document that the copy writes: ${rules.join('; ')}.`;
+  }
+  const validatorKind = valueAt(error, ['errInfo', 'details', 'operatorName']);
+  if (validatorKind !== undefined && validatorKind !== '$jsonSchema') return '';
+  const database =
+    target.database === undefined ? 'db' : `db.getSiblingDB(${JSON.stringify(target.database)})`;
+  const place = source === 'appMigration' ? '' : ", which is in the migration's ops.json,";
+  const collation =
+    command.collation === undefined
+      ? ''
+      : ` with the copy's collation ${JSON.stringify(command.collation)} and`;
+  return ` To find the documents that do not fit, in mongosh run the copy's pipeline${place} on collection ${command.collection}${collation} without its last stage, followed by { $set: { _id: { $cond: [{ $eq: [{ $type: "$_id" }, "missing"] }, new ObjectId(), "$_id"] } } } and { $match: { $nor: [${database}.getCollectionInfos({ name: ${JSON.stringify(target.collection)} })[0].options.validator] } }.`;
 }
 
 /** Why a copy failed when the validator of its target rejected a document it wrote, and the one change that fits the migration. */
@@ -1846,6 +1982,8 @@ function copyRejectedWhy(
     readonly mongoError: string;
     readonly reason: string;
     readonly document: { readonly text: string; readonly findable: boolean };
+    /** See {@link unidentifiedDocumentText}. */
+    readonly unidentified: string;
   },
   later: LaterValidator,
   source: OperationSource,
@@ -1864,6 +2002,10 @@ function copyRejectedWhy(
   const orPipeline = !failure.document.findable
     ? pipeline
     : `fix that document in its source and run the command again, or ${pipeline}`;
+  const fitsByBypass =
+    source === 'appMigration' && (later.kind === 'replaced' || later.kind === 'removed');
+  const document =
+    failure.document.text === '' && !fitsByBypass ? failure.unidentified : failure.document.text;
   const advice = (() => {
     if (source !== 'appMigration') {
       const fix = failure.document.findable
@@ -1889,7 +2031,7 @@ function copyRejectedWhy(
         return `If a later validator update checks the documents of collection ${name} against a new validator, ${bypass}, so that update checks the moved documents; then ${node}. Otherwise ${orPipeline}.`;
     }
   })();
-  return `MongoDB error ${failure.mongoError}: ${failure.reason}.${failure.document.text} ${written} ${advice}`;
+  return `MongoDB error ${failure.mongoError}: ${failure.reason}.${document} ${written} ${advice}`;
 }
 
 /**
@@ -1946,6 +2088,10 @@ function rewriteFailure(
                 plan.command instanceof RawAggregateCommand
                   ? rejectedDocumentOf(error, plan.command, target)
                   : { text: '', findable: false },
+              unidentified:
+                plan.command instanceof RawAggregateCommand
+                  ? unidentifiedDocumentText(error, plan.command, target, position.source)
+                  : '',
             },
             laterValidator(target, position.plan.slice(position.operationIndex + 1)),
             position.source,
@@ -2100,6 +2246,17 @@ function isCollation(value: unknown): value is MongoCollation {
   return (
     typeof value === 'object' && value !== null && typeof Reflect.get(value, 'locale') === 'string'
   );
+}
+
+/** The default collation `listCollections` reports for the collection `name`. */
+function collectionCollationIn(
+  collections: readonly Record<string, unknown>[],
+  name: string,
+): MongoCollation | undefined {
+  const options = collections.find((info) => info['name'] === name)?.['options'];
+  const collation: unknown =
+    typeof options === 'object' && options !== null ? Reflect.get(options, 'collation') : undefined;
+  return isCollation(collation) ? collation : undefined;
 }
 
 export class MongoMigrationRunner {
@@ -3110,15 +3267,10 @@ export class MongoMigrationRunner {
     const collections = await this.deps.inspectionExecutor.listCollections(
       new ListCollectionsCommand(),
     );
-    const collationOf = (name: string) => {
-      const options: unknown = collections.find((info) => info['name'] === name)?.['options'];
-      const collation: unknown =
-        typeof options === 'object' && options !== null
-          ? Reflect.get(options, 'collation')
-          : undefined;
-      return isCollation(collation) ? collation : undefined;
-    };
-    return collationsMatch(collationOf(copy.into), collationOf(copy.source));
+    return collationsMatch(
+      collectionCollationIn(collections, copy.into),
+      collectionCollationIn(collections, copy.source),
+    );
   }
 
   /**
@@ -3226,14 +3378,56 @@ export class MongoMigrationRunner {
   ): Promise<MongoMigrationCheck | undefined> {
     for (const check of checks) {
       const matchFound = isInspectionCheckSource(check.source)
-        ? (await check.source.accept(inspectionExecutor)).some((doc) =>
-            filterEvaluator.evaluate(check.filter, doc),
+        ? await this.inspectionMatches(
+            check.filter,
+            check.source,
+            inspectionExecutor,
+            filterEvaluator,
           )
         : await this.documentsMatch(check, check.source, filterEvaluator);
       const passed = check.expect === 'exists' ? matchFound : !matchFound;
       if (!passed) return check;
     }
     return undefined;
+  }
+
+  private async inspectionMatches(
+    filter: MongoFilterExpr,
+    source: AnyMongoInspectionCommand,
+    inspectionExecutor: MongoInspectionCommandVisitor<Promise<Record<string, unknown>[]>>,
+    filterEvaluator: FilterEvaluator,
+  ): Promise<boolean> {
+    const documents = await source.accept(inspectionExecutor);
+    if (source.kind !== 'listIndexes') {
+      return documents.some((doc) => filterEvaluator.evaluate(filter, doc));
+    }
+    let collection: Promise<MongoCollation | undefined> | undefined;
+    for (const index of documents) {
+      const whenInherited = new IndexFilterEvaluator(index, true).evaluate(filter);
+      const whenOwn = new IndexFilterEvaluator(index, false).evaluate(filter);
+      // Listing the collections is expensive, so only an index whose match depends on it pays.
+      if (whenInherited === whenOwn) {
+        if (whenOwn) return true;
+        continue;
+      }
+      collection ??= this.collectionCollation(source.collection, inspectionExecutor);
+      const reported = index['collation'];
+      const inherits = collationsMatch(
+        isCollation(reported) ? reported : undefined,
+        await collection,
+      );
+      if (inherits ? whenInherited : whenOwn) return true;
+    }
+    return false;
+  }
+
+  /** The default collation of the collection, as MongoDB reports it. */
+  private async collectionCollation(
+    collection: string,
+    inspectionExecutor: MongoInspectionCommandVisitor<Promise<Record<string, unknown>[]>>,
+  ): Promise<MongoCollation | undefined> {
+    const collections = await inspectionExecutor.listCollections(new ListCollectionsCommand());
+    return collectionCollationIn(collections, collection);
   }
 
   private async allChecksSatisfied(
