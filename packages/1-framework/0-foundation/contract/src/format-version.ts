@@ -389,16 +389,14 @@ const BOTH_FIELDS_ACTIONS: readonly NextAction[] = [
 const SNAPSHOT_REMAKE_ACTIONS: readonly NextAction[] = [
   { kind: 'user-choice', label: 'Restore the snapshot from version control' },
   {
-    kind: 'run-command',
+    kind: 'user-choice',
     label:
-      'Or, if it is the snapshot of the emitted contract and a migration ends at that contract, delete its folder and write it again; this applies any pending migrations to the configured database and moves the db ref to that contract',
-    command: '{bin} db migrate --advance-ref db',
+      'Or, if it is the snapshot of the emitted contract and a migration ends at that contract, delete its folder and write it again (this applies any pending migrations to the database and moves the db ref to that contract) with `{bin} db migrate --advance-ref db`, and the --db and --config that you gave, if any',
   },
   {
-    kind: 'run-command',
+    kind: 'user-choice',
     label:
-      'Or, if it is the snapshot of the emitted contract and no migration ends at that contract, delete its folder and write it again; this checks that the configured database matches contract.json, records that in the database, and moves the db ref to that contract',
-    command: '{bin} db sign',
+      'Or, if it is the snapshot of the emitted contract and no migration ends at that contract, delete its folder and write it again (this checks that the database matches contract.json, records that in the database, and moves the db ref to that contract) with `{bin} db sign`, and the --db and --config that you gave, if any',
   },
   {
     kind: 'run-command',
@@ -430,16 +428,14 @@ const REMAKE_ACTIONS: Readonly<Record<StoredFileKind, readonly NextAction[]>> = 
   ref: [
     RESTORE_FROM_VERSION_CONTROL,
     {
-      kind: 'run-command',
+      kind: 'user-choice',
       label:
-        'Or, for the db ref, delete the file and run this command, which applies any pending migrations to the configured database, then moves the db ref to the contract the database is at',
-      command: '{bin} db migrate --advance-ref db',
+        'Or, for the db ref, delete the file and write it again (this applies any pending migrations to the database, then moves the db ref to the contract the database is at) with `{bin} db migrate --advance-ref db`, and the --db and --config that you gave, if any',
     },
     {
-      kind: 'run-command',
+      kind: 'user-choice',
       label:
-        'Or, for the db ref when no migration ends at contract.json, delete the file and run this command, which checks that the configured database matches contract.json and records that in the database, then moves the db ref to contract.json',
-      command: '{bin} db sign',
+        'Or, for the db ref when no migration ends at contract.json, delete the file and write it again (this checks that the database matches contract.json and records that in the database, then moves the db ref to contract.json) with `{bin} db sign`, and the --db and --config that you gave, if any',
     },
     {
       kind: 'run-command',
