@@ -6,6 +6,7 @@ import type { ExecutionContext } from '@internal/sql-relational-core/execution-c
 import { describe, expect, it, vi } from 'vitest';
 import { Collection } from '../../src/collection';
 import { all, and, or } from '../../src/filters';
+import { Graph } from '../../src/statement-graph/graph';
 import type { CollectionState } from '../../src/types';
 import { defineContract, field, model } from '../contract-builder';
 import polymorphicJson from '../fixtures/polymorphism/generated/contract.json' with {
@@ -28,7 +29,11 @@ import {
 
 type Step = 'readBack' | 'lookupOfUpdateAll' | 'lookupOfUpdateFirst';
 
-const route = vi.hoisted(() => ({ full: false, skipped: new Set<string>() }));
+const route = vi.hoisted(() => ({
+  full: false,
+  ranAlone: false,
+  skipped: new Set<string>(),
+}));
 
 vi.mock('../../src/statement-graph/skipped-steps', async (importOriginal) => {
   const steps = await importOriginal<typeof import('../../src/statement-graph/skipped-steps')>();
@@ -47,6 +52,16 @@ vi.mock('../../src/statement-graph/skipped-steps', async (importOriginal) => {
     skipsLookupOfUpdateAll: unlessFull('lookupOfUpdateAll', steps.skipsLookupOfUpdateAll),
     skipsLookupOfUpdateFirst: unlessFull('lookupOfUpdateFirst', steps.skipsLookupOfUpdateFirst),
   };
+});
+
+const { addLone, entriesToRun } = Graph.prototype;
+vi.spyOn(Graph.prototype, 'addLone').mockImplementation(function (this: Graph, ...args) {
+  return route.full ? undefined : addLone.apply(this, args);
+});
+vi.spyOn(Graph.prototype, 'entriesToRun').mockImplementation(function (this: Graph) {
+  const entries = entriesToRun.call(this);
+  if (entries.length === 1) route.ranAlone = true;
+  return entries;
 });
 
 type Data = Record<string, unknown>;
@@ -80,6 +95,8 @@ interface Chain {
   createAll(rows: readonly Data[], options?: Data): PromiseLike<unknown>;
   updateFirst(data: unknown): Promise<unknown>;
   updateAll(data: unknown): PromiseLike<unknown>;
+  createAndCount(rows: readonly Data[]): Promise<number>;
+  updateAndCount(data: unknown): Promise<number>;
   upsert(input: Data): Promise<unknown>;
 }
 
@@ -302,6 +319,13 @@ const operations: Record<string, (subject: Subject) => readonly Call[]> = {
       (c) => through(c).createAll([row], { onConflict: 'skip' }),
     ];
   },
+  createAndCount: ({ row, field, variant }) => {
+    const through = (c: Chain) => (variant === undefined ? c : c.variant(variant));
+    return [
+      (c) => through(c).createAndCount([row]),
+      (c) => through(c).createAndCount([row, { ...row, [field]: undefined }]),
+    ];
+  },
   upsert: ({ row, field, variant }) => {
     const through = (c: Chain) => (variant === undefined ? c : c.variant(variant));
     return [
@@ -311,6 +335,7 @@ const operations: Record<string, (subject: Subject) => readonly Call[]> = {
   },
   updateFirst: (subject) => updatesOf(subject).map((data) => (c) => c.updateFirst(data)),
   updateAll: (subject) => updatesOf(subject).map((data) => (c) => c.updateAll(data)),
+  updateAndCount: (subject) => updatesOf(subject).map((data) => (c) => c.updateAndCount(data)),
 };
 
 function updatesOf({ row, keys, field, nested }: Subject): readonly unknown[] {
@@ -389,13 +414,14 @@ const capabilitySets = {
   'no RETURNING': statedCapabilities.withoutReturning,
 };
 
-/** Plans and runs every case both ways, and returns the steps that were left out and whether some case left none out. */
+/** Plans and runs every case both ways, and returns the steps that were left out, whether some case left none out, and whether some case ran a write without the states of its tables. Those are always made on the full side, so no case is compared with itself. */
 async function compareRoutes(
   calls: (subject: Subject) => readonly Call[],
   capabilities: keyof typeof capabilitySets,
 ) {
   const skipped = new Set<string>();
   let builtInFull = false;
+  let ranAlone = false;
   for (const subject of subjects) {
     const context = contextOf(withCapabilities(subject.contract, capabilitySets[capabilities]));
     for (const { name, apply } of changesOf(subject)) {
@@ -403,11 +429,15 @@ async function compareRoutes(
         for (const found of [true, false]) {
           route.full = false;
           route.skipped.clear();
+          route.ranAlone = false;
           const skipping = await outcomeOf(subject, context, apply, call, found);
           for (const step of route.skipped) skipped.add(step);
           builtInFull ||= route.skipped.size === 0;
+          ranAlone ||= route.ranAlone;
           route.full = true;
+          route.ranAlone = false;
           const full = await outcomeOf(subject, context, apply, call, found);
+          expect(route.ranAlone).toBe(false);
           expect(skipping, `${name}; call ${index}; ${found ? 'a row' : 'no row'}`).toStrictEqual(
             full,
           );
@@ -415,16 +445,27 @@ async function compareRoutes(
       }
     }
   }
-  return { skipped: [...skipped].sort(), builtInFull };
+  return { skipped: [...skipped].sort(), builtInFull, ranAlone };
 }
 
 const stepsLeftOutBy: Record<string, readonly Step[]> = {
   create: ['readBack'],
   createAll: ['readBack'],
+  createAndCount: [],
   upsert: ['readBack'],
   updateFirst: ['lookupOfUpdateFirst', 'readBack'],
   updateAll: ['lookupOfUpdateAll', 'readBack'],
+  updateAndCount: [],
 };
+
+/** Those that return rows do so only for a table without a key, whose rows cannot be read back. */
+const runsAloneWithoutReturning = [
+  'create',
+  'createAll',
+  'createAndCount',
+  'updateAll',
+  'updateAndCount',
+];
 
 describe('a write whose plan leaves out the steps that the rules fold away', () => {
   describe.each(['one-query includes', 'one query per relation'] as const)('with %s', (set) => {
@@ -434,6 +475,7 @@ describe('a write whose plan leaves out the steps that the rules fold away', () 
         expect(await compareRoutes(calls, set)).toEqual({
           skipped: stepsLeftOutBy[operation],
           builtInFull: true,
+          ranAlone: operation !== 'upsert',
         });
       },
     );
@@ -441,10 +483,11 @@ describe('a write whose plan leaves out the steps that the rules fold away', () 
 
   it.each(Object.entries(operations))(
     '%s() leaves no step out on a database without RETURNING',
-    async (_, calls) => {
+    async (operation, calls) => {
       expect(await compareRoutes(calls, 'no RETURNING')).toEqual({
         skipped: [],
         builtInFull: true,
+        ranAlone: runsAloneWithoutReturning.includes(operation),
       });
     },
   );

@@ -308,7 +308,10 @@ describe('writeReporting() for the only write of a graph', () => {
   const users = TableSource.named('users', undefined, 'public');
   const loneInsert = () => {
     const graph = newGraph();
-    const write = graph.addLone(new Insert([insertInto('users', [{ email: 'a' }])], insertOwner));
+    const write = graph.addLone(
+      new Insert([insertInto('users', [{ email: 'a' }])], insertOwner),
+      {},
+    );
     if (write === undefined) throw new Error('the graph was empty');
     return { graph, write };
   };
@@ -319,7 +322,7 @@ describe('writeReporting() for the only write of a graph', () => {
     ['rows by a column that is no key', users, sameName, false],
   ])('answers for %s', (_name, table, columns, reports) => {
     const { graph, write } = loneInsert();
-    const read = { table, columns, write, state: undefined };
+    const read = { table, columns, write };
 
     expect(writeReporting(graph, getTestContract(), read) !== undefined).toBe(reports);
   });
