@@ -125,7 +125,7 @@ const forms = [new Binary(bytes, 3), bytes];
 For Java, reverse `[0, 8]` and `[8, 16]`. Without knowing the order, you can't look up a document by the text of its UUID, only by bytes read from a stored value.
 
 - **If another program looks for UUIDs,** it doesn't find the documents with plain bytes. Once no old version runs, write the form that it looks for: `uuid`, or `new Binary(bytes, 3)` if it uses the order of an older driver. Before that, make sure that `forms` in your own filters has that form, too.
-- **A unique index** takes the two forms for two values. Look for both before you insert.
+- **A unique index** takes each form for a value of its own. Look for every form that `count` shows, and the one you write, before you insert.
 - **An `include`** finds only documents that hold the same form on both sides. Otherwise load the related documents with a filter like the one above.
 - **An `_id`** can't be `Bson`. Read documents with such an `_id` with `db.raw`.
 
