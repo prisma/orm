@@ -16,7 +16,7 @@ import sql from 'mssql'
 
 import { name as packageName } from '../package.json'
 import { parseConnectionString } from './connection-string'
-import { isFloatArg, mapArg, mapColumnType, mapIsolationLevel, mapRow } from './conversion'
+import { isAsciiCharArg, isFloatArg, mapArg, mapColumnType, mapIsolationLevel, mapRow } from './conversion'
 import { convertDriverError } from './errors'
 
 const debug = Debug('prisma:driver-adapter:mssql')
@@ -63,6 +63,8 @@ class MssqlQueryable implements SqlQueryable {
           req.input(`P${i + 1}`, sql.VarBinary, null)
         } else if (isFloatArg(arg, argType)) {
           req.input(`P${i + 1}`, sql.Float, arg)
+        } else if (isAsciiCharArg(arg, argType)) {
+          req.input(`P${i + 1}`, sql.VarChar(8000), arg)
         } else {
           req.input(`P${i + 1}`, mapArg(arg, argType))
         }

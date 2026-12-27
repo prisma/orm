@@ -1,5 +1,7 @@
+import type { ArgType } from '@prisma/driver-adapter-utils'
 import { Mutex } from 'async-mutex'
-import { beforeEach, describe, expect, Mock, test, vi } from 'vitest'
+import sql from 'mssql'
+import { afterEach, beforeEach, describe, expect, Mock, test, vi } from 'vitest'
 
 import { PrismaMssql } from './index'
 
@@ -228,6 +230,80 @@ describe('null Bytes? field handling', () => {
           args: [],
           argTypes: [],
         })
+      } finally {
+        await adapter.dispose()
+      }
+    }
+  })
+})
+
+describe('CHAR parameters', () => {
+  const connectionString = process.env.TEST_MSSQL_URI
+  const charType = { scalarType: 'string', dbType: 'CHAR', arity: 'scalar' } as const
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  async function bindArg(arg: unknown, argType: ArgType) {
+    vi.spyOn(sql.ConnectionPool.prototype, 'connect').mockImplementation(function (this: sql.ConnectionPool) {
+      return Promise.resolve(this)
+    } as any)
+    const query = vi.spyOn(sql.Request.prototype, 'query').mockResolvedValue({ recordset: [], columns: [[]] } as any)
+    const adapter = await new PrismaMssql('sqlserver://localhost:1433;user=sa;password=unused').connect()
+
+    await adapter.queryRaw({ sql: 'SELECT @P1', args: [arg], argTypes: [argType] })
+
+    const { type, length, value } = (query.mock.contexts.at(-1) as any).parameters.P1
+    return { type, length, value }
+  }
+
+  test.each(['', 'abc', 'x'.repeat(8000)])('binds ASCII values as VARCHAR(8000)', async (value) => {
+    expect(await bindArg(value, charType)).toEqual({ type: sql.VarChar, length: 8000, value })
+  })
+
+  test.each(['жук', 'łodz', 'é', 'x'.repeat(8001)])(
+    'binds values that VARCHAR(8000) might not preserve as NVARCHAR',
+    async (value) => {
+      expect(await bindArg(value, charType)).toMatchObject({ type: sql.NVarChar, value })
+    },
+  )
+
+  test.each(['NCHAR', 'NVARCHAR', 'VARCHAR', undefined])('binds values of type %s as NVARCHAR', async (dbType) => {
+    expect(await bindArg('abc', { ...charType, dbType })).toMatchObject({ type: sql.NVarChar, value: 'abc' })
+  })
+
+  test.skipIf(!connectionString)('seeks the index and preserves text in any collation', async () => {
+    const adapter = await new PrismaMssql(connectionString!).connect()
+    const run = (sql: string, args: unknown[] = []) =>
+      adapter.queryRaw({ sql, args, argTypes: args.map(() => charType) })
+
+    try {
+      await run('DROP TABLE IF EXISTS dbo.PrismaCharLatin, dbo.PrismaCharCyrillic')
+      await run(
+        'CREATE TABLE dbo.PrismaCharLatin (id CHAR(10) COLLATE SQL_Latin1_General_CP1_CI_AS CONSTRAINT PK_PrismaCharLatin PRIMARY KEY)',
+      )
+      await run('CREATE TABLE dbo.PrismaCharCyrillic (id CHAR(10) COLLATE Cyrillic_General_CI_AS PRIMARY KEY)')
+
+      await run('INSERT INTO dbo.PrismaCharLatin VALUES (@P1), (@P2)', ['abc', 'lodz'])
+      const select = 'SELECT id FROM dbo.PrismaCharLatin WHERE id = @P1'
+      expect((await run(select, ['abc'])).rows).toEqual([['abc       ']])
+      expect((await run(select, ['łodz'])).rows).toEqual([])
+      expect((await run(select, ['abc       x'])).rows).toEqual([])
+
+      const plans = await run(
+        `SELECT CAST(p.query_plan AS NVARCHAR(MAX)) FROM sys.dm_exec_cached_plans c CROSS APPLY sys.dm_exec_sql_text(c.plan_handle) t CROSS APPLY sys.dm_exec_query_plan(c.plan_handle) p WHERE t.text LIKE '(@P1 varchar(8000))${select}'`,
+      )
+      expect(plans.rows).toHaveLength(1)
+      expect(plans.rows[0][0]).toContain('PhysicalOp="Clustered Index Seek"')
+
+      await run('INSERT INTO dbo.PrismaCharCyrillic VALUES (@P1)', ['жук'])
+      expect((await run('SELECT id FROM dbo.PrismaCharCyrillic WHERE id = @P1', ['жук'])).rows).toEqual([
+        ['жук       '],
+      ])
+    } finally {
+      try {
+        await run('DROP TABLE IF EXISTS dbo.PrismaCharLatin, dbo.PrismaCharCyrillic')
       } finally {
         await adapter.dispose()
       }

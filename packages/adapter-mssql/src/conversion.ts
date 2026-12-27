@@ -98,6 +98,15 @@ export function isFloatArg(arg: unknown, argType: ArgType): arg is number {
   return typeof arg === 'number' && (argType.dbType === 'FLOAT' || argType.dbType === 'REAL')
 }
 
+/**
+ * Whether a string can be bound as VARCHAR(8000). mssql binds strings as NVARCHAR, which makes SQL Server
+ * convert a CHAR column to compare it, and with SQL collations that prevents index seeks. Only ASCII is safe:
+ * other characters depend on the code page of the column, which can differ from the one of the database.
+ */
+export function isAsciiCharArg(arg: unknown, argType: ArgType): arg is string {
+  return typeof arg === 'string' && argType.dbType === 'CHAR' && arg.length <= 8000 && /^\p{ASCII}*$/u.test(arg)
+}
+
 export function mapArg<A>(arg: A | BigInt | Date, argType: ArgType): null | number | BigInt | string | Buffer | A {
   if (arg === null) {
     return null
