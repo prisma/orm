@@ -1,4 +1,5 @@
 import { MigrationToolsError } from '@internal/migration-tools/errors';
+import { ifDefined } from '@internal/utils/defined';
 import { notOk, type Result } from '@internal/utils/result';
 import { dirname, relative } from 'pathe';
 import {
@@ -85,7 +86,8 @@ export function mapContractAtError(
         return notOk(
           errorUnexpected(error.message, {
             why: error.why,
-            fix: error.fix,
+            ...ifDefined('fix', error.fix),
+            ...ifDefined('nextActions', error.nextActions),
             cause: error,
           }),
         );
@@ -101,7 +103,8 @@ export function mapContractAtError(
               role === 'to'
                 ? `Target migration is missing its contract snapshot at ${expectedPath}`
                 : `Predecessor migration is missing its contract snapshot at ${expectedPath}`,
-            fix: error.fix,
+            ...ifDefined('fix', error.fix),
+            ...ifDefined('nextActions', error.nextActions),
             cause: error,
           }),
         );

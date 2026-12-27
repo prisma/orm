@@ -160,7 +160,8 @@ export async function executeRefSetCommand(
         return notOk(
           errorFileNotFound(contractJsonPath, {
             why: `Migration bundle for hash ${resolvedHash} is missing its contract snapshot at ${contractJsonPath}`,
-            fix: readError.fix,
+            ...ifDefined('fix', readError.fix),
+            ...ifDefined('nextActions', readError.nextActions),
           }),
         );
       }

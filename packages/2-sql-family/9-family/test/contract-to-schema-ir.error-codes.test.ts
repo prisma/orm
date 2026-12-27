@@ -6,7 +6,7 @@ import {
 } from '@internal/contract/types';
 import type { CodecLookupWithDescriptors } from '@internal/framework-components/codec';
 import { SqlStorage, type StorageColumn, type StorageTable } from '@internal/sql-contract/types';
-import { isStructuredError } from '@internal/utils/structured-error';
+import { isStructuredError, structuredError } from '@internal/utils/structured-error';
 import { applicationDomainOf } from '@repo/test-utils';
 import { describe, expect, it } from 'vitest';
 import { createTestSqlNamespace } from '../../1-core/contract/test/test-support';
@@ -80,6 +80,37 @@ describe('contract-to-schema-ir structured error codes', () => {
       code: 'CONTRACT.CODEC_DESCRIPTOR_MISSING',
       meta: { codecId: 'app/unknown@1', table: 'widget', column: 'size' },
       fix: expect.stringContaining('pack that provides the codec'),
+    });
+  });
+
+  it('keeps the next actions of the error it adds the table and column to', () => {
+    const storage = new SqlStorage({
+      storageHash: 'test' as StorageHashBase<string>,
+      namespaces: {
+        [UNBOUND_NAMESPACE_ID]: createTestSqlNamespace({
+          id: UNBOUND_NAMESPACE_ID,
+          entries: { table: { widget: table({ size: intColumn }) } },
+        }),
+      },
+    });
+    const nextActions = [
+      { kind: 'user-choice', label: 'Add the pack that provides the codec' },
+    ] as const;
+    const codecLookup: CodecLookupWithDescriptors = {
+      ...testTypeLookups.codecLookup,
+      descriptorFor: () => {
+        throw structuredError('CONTRACT.CODEC_DESCRIPTOR_MISSING', 'No codec', { nextActions });
+      },
+    };
+
+    const error = captureError(() =>
+      contractToSchemaIR(wrap(storage), { annotationNamespace: 'pg', ...types, codecLookup }),
+    );
+
+    expect(error).toMatchObject({
+      code: 'CONTRACT.CODEC_DESCRIPTOR_MISSING',
+      nextActions,
+      meta: { table: 'widget', column: 'size' },
     });
   });
 

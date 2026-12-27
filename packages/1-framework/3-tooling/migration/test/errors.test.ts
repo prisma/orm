@@ -1,3 +1,4 @@
+import { inspect } from 'node:util';
 import { ContractValidationError } from '@internal/contract/contract-validation-error';
 import { CliStructuredError } from '@internal/errors/control';
 import { InvariantError } from '@internal/utils/invariant-error';
@@ -219,6 +220,26 @@ describe('errorUnknownInvariantToAdd', () => {
 });
 
 describe('MigrationToolsError base type', () => {
+  it('takes next actions in place of a fix', () => {
+    const nextActions = [
+      { kind: 'run-command', label: 'Sign the database', command: '{bin} db sign' },
+    ] as const;
+    const error = new MigrationToolsError('MIGRATION.EXAMPLE', 'It failed', {
+      why: 'Something is wrong.',
+      nextActions,
+    });
+
+    expect(error.toEnvelope()).toEqual({
+      ok: false,
+      code: 'MIGRATION.EXAMPLE',
+      severity: 'error',
+      summary: 'It failed',
+      why: 'Something is wrong.',
+      nextActions,
+    });
+    expect(inspect(new Error('outer', { cause: error }))).toContain("command: 'prisma db sign'");
+  });
+
   const graph = { nodes: new Set(['aaa']) } as unknown as MigrationGraph;
 
   const structuralEdge = {

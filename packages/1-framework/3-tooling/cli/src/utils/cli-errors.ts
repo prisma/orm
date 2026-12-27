@@ -111,7 +111,7 @@ export {
  * `nextActions`; it is left out when there is no advice.
  */
 export class ActionableCliError extends CliStructuredError {
-  override readonly nextActions: readonly NextAction[];
+  declare readonly nextActions: readonly NextAction[];
 
   constructor(
     code: `${string}.${string}`,
@@ -127,7 +127,6 @@ export class ActionableCliError extends CliStructuredError {
     },
   ) {
     super(code, summary, options);
-    this.nextActions = options.nextActions;
   }
 }
 

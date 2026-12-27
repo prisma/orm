@@ -366,6 +366,7 @@ function withColumnInErrors<T>(table: string, column: string, build: () => T): T
       cause,
       ...ifDefined('why', cause.why),
       ...ifDefined('fix', cause.fix),
+      ...ifDefined('nextActions', cause.nextActions),
       meta: { ...cause.meta, table, column },
     });
   }
