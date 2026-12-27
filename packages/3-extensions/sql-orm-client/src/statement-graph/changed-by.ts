@@ -30,8 +30,9 @@ export function storageOf(source: TableSource): TableStorageCoordinate {
   };
 }
 
-export function tableKey(table: TableStorageCoordinate): string {
-  return JSON.stringify([table.namespaceId, table.tableName]);
+/** No identifier can contain the character between the two. */
+export function tableKey({ namespaceId, tableName }: TableStorageCoordinate): string {
+  return `${namespaceId}\u0000${tableName}`;
 }
 
 export function changedBy(

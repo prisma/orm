@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changedBy } from '../../src/statement-graph/changed-by';
+import { changedBy, tableKey } from '../../src/statement-graph/changed-by';
 import { cascadeContract as contract } from './cascade-contract';
 
 function names(write: 'insert' | 'update' | 'delete', table: string): string[] {
@@ -46,5 +46,15 @@ describe('changedBy', () => {
 
   it('gives the table itself when no foreign key points at it', () => {
     expect(names('delete', 'Note')).toEqual(['public.Note']);
+  });
+});
+
+describe('tableKey', () => {
+  it('tells apart tables of one name in different namespaces', () => {
+    const keys = ['public', 'archive', undefined as unknown as string].map((namespaceId) =>
+      tableKey({ namespaceId, tableName: 'users' }),
+    );
+
+    expect(new Set(keys).size).toBe(3);
   });
 });

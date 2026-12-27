@@ -21,6 +21,7 @@ export interface ReadOfWrittenRows {
   readonly table: TableSource;
   readonly columns: readonly ColumnMapping[];
   readonly write: NodeId;
+  /** Not looked at while `write` is the graph's only step. */
   readonly state: NodeId | undefined;
 }
 
@@ -67,12 +68,12 @@ export function writeReporting(
   { table, columns, write: id, state }: ReadOfWrittenRows,
 ): Write | undefined {
   const write = graph.nodeAt(id);
-  return state !== undefined &&
-    isWriteTo(write, table) &&
-    [graph.inputsOf(state)['write'] ?? []].flat().some((edge) => edge.from === id) &&
-    readsByKey(contract, table, columns)
-    ? write
-    : undefined;
+  if (!isWriteTo(write, table)) return undefined;
+  const wroteLast =
+    graph.isLone(id) ||
+    (state !== undefined &&
+      [graph.inputsOf(state)['write'] ?? []].flat().some((edge) => edge.from === id));
+  return wroteLast && readsByKey(contract, table, columns) ? write : undefined;
 }
 
 function isWriteTo(node: Node | undefined, table: TableSource): node is Write {
