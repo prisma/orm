@@ -32,10 +32,16 @@ export function compareAdvice(before, after, moved = [], { final = false } = {})
     used: new Set(),
     counts: { places: 0, converted: 0, withEntry: 0, needEntry: 0 },
   };
-  for (const { line, text } of [...old.unfollowed, ...current.unfollowed]) {
-    result.problems.push(
-      `${line}: the script can't work out the text of this advice from the code: ${shown(text)}. Write it more directly, because the check fails until it can.`,
-    );
+  const unreadable = [
+    [old, 'old version', "The old version can't change, so teach the script to read it."],
+    [current, 'new version', 'Write the text where the error is raised, or in a constant.'],
+  ];
+  for (const [version, name, whatToDo] of unreadable) {
+    for (const { line, text } of version.unfollowed) {
+      result.problems.push(
+        `${line} (${name}): the script can't work out the text of this advice from the code: ${shown(text)}. ${whatToDo} The check fails until the script can read it.`,
+      );
+    }
   }
   if (final) {
     for (const { line, where } of current.fixes) {
@@ -50,14 +56,13 @@ export function compareAdvice(before, after, moved = [], { final = false } = {})
   return result;
 }
 
-/** The name in a key `<file>#<name>`. */
 export const nameOf = (key) => key.split('#')[1];
 
 const outermost = ({ where }) => where.at(-1);
 const withoutPath = (key) => key.replace(/(#[^.]+)\..*$/, '$1');
 
 /**
- * The entries of the new version that stand where an entry of the old one stood: in the same function, or in the same property of a constant, or in the same constant. If that declaration is gone, it may have been renamed. Then it takes the new declaration in the same file whose name shares the most words with the old one.
+ * Finds the new entries that stand where an old entry stood. It looks in the same function, then in the same property of a constant, then in the same constant, and stops at the first that has any. If the old declaration is gone, it may have been renamed, so this uses the new declaration in that file whose name shares the most words with the old name.
  */
 function inSamePlace(entry, entries, { old, current }) {
   const key = outermost(entry);
@@ -97,7 +102,7 @@ function sharedNameWords(a, b) {
 }
 
 /**
- * Some functions build an error from another one and copy its `fix`. Each such error must now copy `nextActions`. One that didn't in the old version may still copy only `fix`, because it isn't converted yet. Errors are counted in each function, so that one forgotten among several is found.
+ * Some functions build an error from another one and copy its `fix`. In the new version, each such error must copy `nextActions`, with one exception: if it copied only `fix` in the old version, it may still do so, because it isn't converted yet. Errors are counted in each function, so that one forgotten among several is found.
  */
 function checkCopies(old, current, result) {
   const passesOn = (entry) => /\.nextActions\b/.test(entry.source) || entry.texts.some(isCopy);
@@ -258,7 +263,7 @@ function listPlaces(old, current, moved, result) {
       ),
     );
     const conditional = hasCondition(was) || hasCondition(forms);
-    // When a function raises several errors with the same call, or returns the advice, only the conditions around each place tell them apart, so those are shown.
+    // When a function raises several errors with the same call, or returns the advice, only the conditions around each one tell them apart. A person has to compare those conditions, so such a place is always listed.
     const apart = entry.raisedBy === '' || now.length > 1 || isOneOfSeveral(entry, old.fixes);
     const saidAsBefore =
       now.length === 1 &&
@@ -328,7 +333,7 @@ const isOneOfSeveral = (entry, entries) =>
   new Set(entries.filter((other) => isAlike(entry, other)).map(({ line }) => line)).size > 1;
 
 /**
- * Finds the new entries for the same error. Errors raised by the same call are paired by their order in the file. Returned advice is paired with the entry that lacks the fewest of its words. If that leaves several, it returns all of them, for the reader to tell apart.
+ * Finds the new entries for the same error. Errors raised by the same call are paired by their order in the file. Advice that a function returns, instead of raising an error with it, is paired with the new entry that has the most of the old advice's words. If that leaves several, it returns all of them, for the reader to tell apart.
  */
 function pairOf(entry, siblings, there) {
   // One caller's advice is compared with what the same caller gets.
@@ -419,7 +424,7 @@ function remembered(version, file, collect) {
 }
 
 /**
- * The variants of an error, each as a list of pieces: one for each action, and one for each sentence of `why` and of the message. Which variants occur together isn't known. So it doesn't build every combination, only enough that each text occurs at least once.
+ * The variants of an error, each as a list of pieces: one for each action, and one for each sentence of `why` and of the message. The actions, `why` and the message can each have several versions, and it isn't known which go together. So this builds only enough variants for each version to occur at least once, not every combination.
  */
 function formsOf({ lists }, said) {
   const own = lists.filter((list) => !list.every(isCopy));

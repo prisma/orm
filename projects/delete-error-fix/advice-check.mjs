@@ -7,7 +7,8 @@ import { compareAdvice, nameOf, shown, withoutNames } from './advice-check/compa
 import { whenText } from './advice-check/evaluate.mjs';
 import { filesAtCommit } from './advice-check/sources.mjs';
 
-const HELP = `Usage: node projects/delete-error-fix/advice-check.mjs (--before <commit> --after <commit> | --slice <name>) [--final]
+const HELP = `Usage: node projects/delete-error-fix/advice-check.mjs --before <commit> --after <commit> [--slice <name>] [--final]
+       node projects/delete-error-fix/advice-check.mjs --slice <name> [--final]
 
 Fails when an error of the old version advises something in \`fix\` that the new version no longer says. It reads both versions from Git and needs no build, so commit what you want to check.
 
@@ -36,8 +37,8 @@ What the marks mean:
 [reached when x]    the code gets to this advice only when x is true
 
 What it can't show:
-- the condition under which an error is raised, unless one function raises several errors with the same call
-- the condition on a part of a single word; it prints the text with and without that word
+- the condition under which an error is raised. Exception: if a function raises several errors in the same way, with the same code and message, it shows the condition of each as [reached when x]
+- a condition that changes only one word of a text or less, such as the "s" in "files"; it prints the text in each form, and doesn't say when each applies
 - which command goes with which label, when both have several forms
 - \`.filter()\` and \`.slice()\` on a list of actions: it prints every action of the list, also those that are left out at run time`;
 
@@ -117,8 +118,11 @@ export function printToRead(toRead, print) {
   }
 }
 
-/** The function that has the advice, and those that call it with a part of it. */
-const calledBy = (where) => where.map(nameOf).join(', called by ');
+/** Text for the output: the function that sets the advice, then the callers that pass it some of the advice's text. */
+const calledBy = ([own, ...callers]) =>
+  callers.length === 0
+    ? nameOf(own)
+    : `${nameOf(own)} (called by ${callers.map(nameOf).join(', called by ')})`;
 
 function printPlace(
   { line, where, standsUnder, now, callers, uncertain, before, after, added, recorded },
@@ -148,8 +152,8 @@ function printPlace(
   for (const { where: caller, says } of callers) {
     print(
       says.length === 0
-        ? `    ${calledBy(caller)} changes in the same way, with other commands or names.`
-        : `    ${calledBy(caller)} gets its advice here too, with the same text in both versions: ${[...new Set(says)].map(shown).join(' | ')}`,
+        ? `    The advice of ${calledBy(caller)} changes in the same way. Only commands or names differ.`
+        : `    The advice of ${calledBy(caller)} stands here too, with the same text in both versions: ${[...new Set(says)].map(shown).join(' | ')}`,
     );
   }
   for (const { sentence, reason } of recorded) print(`    recorded: ${sentence} (${reason})`);
