@@ -98,6 +98,23 @@ testMatrix.setupTestSuite(() => {
     expectTypeOf(result).not.toHaveProperty('posts')
   })
 
+  test('conditionally skips relations in select', async () => {
+    const find = (withPosts: boolean) =>
+      prisma.user.findFirstOrThrow({
+        select: {
+          id: true,
+          posts: withPosts ? { select: { title: true } } : Prisma.skip,
+        },
+      })
+
+    const withPosts = await find(true)
+    const withoutPosts = await find(false)
+
+    expect(withPosts).toHaveProperty('posts')
+    expect(withoutPosts).not.toHaveProperty('posts')
+    expectTypeOf(withPosts).toEqualTypeOf<{ id: string; posts?: { title: string }[] }>()
+  })
+
   test('skips fields in omit', async () => {
     const result = await prisma.user.findFirstOrThrow({
       omit: {
