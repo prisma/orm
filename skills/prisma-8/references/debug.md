@@ -63,12 +63,12 @@ Every code is a dotted `NAMESPACE.SUBCODE`; the namespace is the prefix (`CONFIG
 
 `nextActions` is a list of steps, in order. Read all labels before you act: a label can start with a condition ("If an earlier release wrote the file, ...") or with "Or", and then only the steps that fit apply. Each step has a `label` and a `kind`:
 
-- `run-command`: run its `command`. Fill in anything in `<angle brackets>`. On an error your code caught, `{bin}` in a label or command stands for the CLI, so `{bin} db sign` is `prisma db sign`. The CLI's own output already has the name.
+- `run-command`: run its `command`. Fill in anything in `<angle brackets>`. On an error your code caught, `{bin}` in a label, a command or `fix` stands for the CLI, so `{bin} db sign` is `prisma db sign`. The CLI's own output already has the name.
 - `open-url`: read the page at its `url`.
 - `edit-file`: change the file that the label names.
 - `user-choice`: the label says it all. When it needs a decision, ask the user.
 
-A thrown error without `nextActions` can still have its advice as text in `fix`. The CLI's output never has `fix`: it turns that text into `nextActions`.
+A thrown error without `nextActions` can still have its advice as text in `fix`. It can also have both, and then `fix` can say more, so read it too. The CLI's output never has `fix`: it turns that text into `nextActions`.
 
 **3. SQL driver errors** — surface as `SqlQueryError` / `SqlConnectionError` (see `packages/2-sql-family/1-core/errors/`). Fields on `SqlQueryError`: `kind: 'sql_query'`, `sqlState` (Postgres SQLSTATE, e.g. `'23505'`), `constraint`, `table`, `column`, `detail`, `cause`. These carry no dotted code — route on `sqlState` and the constraint metadata. ORM calls, SQL builder queries and raw SQL all reject with them directly, so `error.sqlState` is on the caught error. The exceptions are a failed commit or rollback of a transaction: `RUNTIME.TRANSACTION_COMMIT_FAILED` has the commit error in `cause`; `RUNTIME.TRANSACTION_ROLLBACK_FAILED` has the callback's error in `cause` and the rollback error in `details.rollbackError`.
 
@@ -102,7 +102,7 @@ The single source of truth: read the envelope, find the row by `code`, follow th
 | `CONFIG.VALIDATION_FAILED` | Any command reading the malformed section | `meta.section` / `meta.field` name the config section. Fix `prisma.config.ts`. |
 | `CONTRACT.VALIDATION_FAILED` | `contract emit`, `db *` | Re-run `pnpm prisma contract emit` after fixing the contract source named in `where.path`; `meta.errors` lists the issues. See `references/contract.md`. |
 | `CONFIG.DB_CONNECTION_REQUIRED` | `db *`, `db migrate`, `migration status` / `log`, `contract infer` | Pass `--db <url>` or set `db.connection` in `prisma.config.ts`. If the connection string is missing or there is no database yet, follow [`database-connection.md`](database-connection.md). |
-| `DRIVER.CONNECTION_FAILED` | CLI commands that connect (`db *`, `migration status` / `log`, `contract infer`); serverless `connect({ url })` | Read `why`, `cause` and `nextActions` (or `fix` when there are none), then follow [`database-connection.md`](database-connection.md). |
+| `DRIVER.CONNECTION_FAILED` | CLI commands that connect (`db *`, `migration status` / `log`, `contract infer`); serverless `connect({ url })` | Read `why`, `cause`, `nextActions` and `fix`, then follow [`database-connection.md`](database-connection.md). |
 | `CONFIG.MISSING_EXTENSION_PACKS` | `contract emit` (e.g. contract uses `pgvector.Vector(...)` but config does not list the pgvector descriptor) | Add the descriptors named in `meta.missingExtensionPacks` to `extensions` in `prisma.config.ts`. See `references/contract.md`. |
 | `MIGRATION.PLANNING_FAILED` | `db init`, `db update`, `migration plan` | Inspect `meta.conflicts`. Recovery is per-conflict — chain to `references/migrations.md`. When `migration plan` raises it for a first migration whose contract describes nothing to create (conflict kind `nothingToCreate`), the conflict's `why` gives the next step: `migration new`, with the operations written by hand. A plan from an earlier contract with no operations is not refused: it is written, and `db migrate` moves the contract signature. |
 | `CLI.INIT_MISSING_FLAGS` / `CLI.INIT_INVALID_FLAG_VALUE` / `CLI.INIT_REINIT_NEEDS_FORCE` / `CLI.INIT_*` | `prisma orm init` | Re-run with the flags listed in `meta.missingFlags` or `meta.allowed`; a re-init needs `--confirm <directory name>`. `CLI.INIT_INSTALL_FAILED` and `CLI.INIT_EMIT_FAILED` fail the run at exit 2; what init already changed is in the error's `meta` (`filesWritten`, `filesDeleted`, `filesRenamed`, and after an install `packagesInstalled`). Fix the cause and run the step the next action names. |
@@ -194,7 +194,7 @@ For the live schema as a tree in the terminal, run `prisma db schema --db <url>`
 ## Checklist
 
 - [ ] Identified which envelope shape (`CliErrorEnvelope`, `RuntimeErrorEnvelope`, `SqlQueryError`).
-- [ ] Read every field — `code`, `severity`, `why`, `nextActions` (or `fix` when there are none), `meta` (or `details`), `where` if present.
+- [ ] Read every field — `code`, `severity`, `why`, `nextActions` and `fix`, `meta` (or `details`), `where` if present.
 - [ ] For an apply failure, read the typed `meta` keys (`schemaIssues`, `failedCheck`, `rowsWithoutValue`, `failedTypeChange`).
 - [ ] Routed on `code` to the next move (and chained to the matching authoring skill where the table says so).
 - [ ] Re-verified with the relevant CLI command (`db verify`, `migration status --json`, `contract emit`, `db migrate`).

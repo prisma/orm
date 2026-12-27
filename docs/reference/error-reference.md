@@ -8,13 +8,13 @@ Recognize an error programmatically with `isStructuredError` from your database 
 
 | `kind` | What to do |
 | --- | --- |
-| `run-command` | Run `command`, or each of `commands` in order. `<angle brackets>` mark a value that only you know. On an error that your code catches, `{bin}` in a label or command stands for the name of the command-line tool, `prisma`. |
+| `run-command` | Run `command`, or each of `commands` in order. `<angle brackets>` mark a value that only you know. On an error that your code catches, `{bin}` in a label, a command or `fix` stands for the name of the command-line tool, `prisma`. |
 | `open-url` | Read the page at `url`. |
 | `edit-file` | Change the file that the label names. |
 | `user-choice` | Do what the label says, or decide between what it offers. |
 | `done` | Nothing more. |
 
-An action can also have a `reason`. An error without `nextActions` can still have its advice as text in `fix`, so read `nextActions` first and `fix` when there are none. The command line and its `--json` output always show next actions, also for such an error. Where an entry below speaks of the fix text, it means the advice of the error, in whichever of the two it stands.
+An action can also have a `reason`. An error without `nextActions` can still have its advice as text in `fix`, so read `nextActions` first and `fix` when there are none. An error can also have both, and then `fix` can say more, so read it too. The command line and its `--json` output always show next actions, also for such an error. Where an entry below speaks of the fix text, it means the advice of the error, in whichever of the two it stands.
 
 This page describes the errors of the release it belongs to. What an error or warning says, what it suggests next and how Prisma handles the failure can improve in any release. For what is Generally Available, the structure of errors stays the same within a major version, as the [versioning and support policy](https://www.prisma.io/docs/versioning-and-support#what-may-still-change) says.
 
